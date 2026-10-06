@@ -335,6 +335,40 @@ export class AnimationSystem {
   }
 
   /**
+   * Di chuyển camera đến ô đỗ xe đã chọn với góc nhìn thẳng từ trên xuống (top-down)
+   */
+  flyToSlot(slot) {
+    if (!slot) return;
+    this._killAllTweens();
+    audio.playTransition();
+
+    // 1. Tự động isolate tầng chứa slot để các tầng trên không che khuất góc nhìn từ trên xuống
+    if (slot.floorIndex !== undefined && this.activeIsolatedFloor !== slot.floorIndex) {
+      this.isolateFloor(slot.floorIndex);
+    }
+
+    const floorGroup = this.floorGroups.find((fg) => fg.userData.floorIndex === slot.floorIndex);
+    const floorElev = floorGroup ? floorGroup.userData.baseElevation : (this.config.floors[slot.floorIndex]?.elevation ?? 0);
+
+    // 2. Điểm ngắm (target) đặt trực tiếp tại tâm ô đỗ xe
+    const target = {
+      x: slot.position.x,
+      y: floorElev + 0.05,
+      z: slot.position.z
+    };
+
+    // 3. Vị trí camera: ngay phía trên ô đỗ nhìn thẳng xuống
+    // Độ cao ~16m ngay trên slot, nghiêng Z nhẹ +3.2m để tạo chiều sâu 3D chân thực
+    const cameraPos = {
+      x: slot.position.x,
+      y: floorElev + 16.0,
+      z: slot.position.z + 3.2
+    };
+
+    this._animateCamera(cameraPos, target, 1.2, 'power2.inOut');
+  }
+
+  /**
    * Switches to camera preset viewpoints.
    */
   setCameraPreset(presetName) {
@@ -374,14 +408,64 @@ export class AnimationSystem {
         pos: { x: 84, y: 16, z: -3 },
         target: { x: 43, y: 7, z: -3 }
       },
-      // Top-down: place camera slightly off-center on Z to avoid gimbal lock with OrbitControls
+      // Top-down / Sky view: góc nhìn từ trên trời rọi thẳng xuống toàn bãi xe
       topDown: {
-        pos: { x: 0, y: 92, z: 1.5 },
+        pos: { x: 0, y: 96, z: 2.2 },
+        target: { x: 0, y: 0, z: 0 }
+      },
+      sky: {
+        pos: { x: 0, y: 110, z: 3 },
         target: { x: 0, y: 0, z: 0 }
       }
     };
 
-    const targetView = presets[presetName] || presets.overview;
+    const normalizedKey = presetName === 'topdown' ? 'topDown' : presetName;
+    const targetView = presets[normalizedKey] || presets.overview;
+
+    if (normalizedKey === 'overview') {
+      this.activeIsolatedFloor = null;
+      this.isExploded = false;
+      this.floorGroups.forEach((fGroup) => {
+        this._setFloorVisibility(fGroup, true);
+        fGroup.traverse((child) => {
+          if (child.isGroup && typeof child.name === 'string' && child.name.startsWith('ceiling_lights_')) {
+            child.visible = true;
+          }
+        });
+        gsap.to(fGroup.position, {
+          y: fGroup.userData.baseElevation,
+          duration: 0.8,
+          ease: 'power2.out'
+        });
+      });
+
+      if (this.buildingRoot) {
+        const rampCols = this.buildingRoot.getObjectByName('ramp_facade_columns');
+        if (rampCols) rampCols.visible = true;
+
+        [1, 2, 3].forEach((runId) => {
+          const run = this.buildingRoot.getObjectByName(`parallel_ramp_run_${runId}`);
+          if (run) run.visible = true;
+        });
+        const leftEntry1 = this.buildingRoot.getObjectByName('level_1_left_entry');
+        if (leftEntry1) leftEntry1.visible = true;
+        const leftEntry2 = this.buildingRoot.getObjectByName('level_2_left_entry');
+        if (leftEntry2) leftEntry2.visible = true;
+
+        const westPanel = this.buildingRoot.getObjectByName('west_billboard_panel');
+        const westCap = this.buildingRoot.getObjectByName('west_billboard_topcap');
+        const eastPanel = this.buildingRoot.getObjectByName('east_upper_cladding_panel');
+        const eastCap = this.buildingRoot.getObjectByName('east_upper_topcap');
+        if (westPanel) westPanel.visible = true;
+        if (westCap) westCap.visible = true;
+        if (eastPanel) eastPanel.visible = true;
+        if (eastCap) eastCap.visible = true;
+      }
+
+      bus.emit('floor:isolated', null);
+      bus.emit('view:exploded-changed', false);
+    }
+
     this._animateCamera(targetView.pos, targetView.target, 1.1);
   }
 }

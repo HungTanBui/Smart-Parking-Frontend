@@ -74,8 +74,9 @@ export class AutoTourSystem {
     this._isPaused  = false;
     this._stepIndex = 0;
     bus.emit('tour:stopped', {});
-    bus.emit('camera:preset', 'overview');
     bus.emit('hotspot:selected', null);
+    bus.emit('ui:isolate-floor', null);
+    bus.emit('camera:preset', 'overview');
   }
 
   // ─── Internal ───────────────────────────────────────────────────────────────
@@ -114,17 +115,16 @@ export class AutoTourSystem {
   }
 
   _complete() {
+    this._clearDwell();
     this._isRunning = false;
     this._isPaused  = false;
     this._stepIndex = 0;
 
-    // Brief pause so user can see the last hotspot before flying back
-    bus.emit('tour:completing', {});
-    setTimeout(() => {
-      bus.emit('tour:completed', {});
-      bus.emit('camera:preset', 'overview');
-      bus.emit('hotspot:selected', null);
-    }, 1200);
+    // Hoàn tất xem toàn bộ spot: Quay lại toàn cảnh bãi xe và chuyển nút play sang tạm dừng
+    bus.emit('tour:completed', {});
+    bus.emit('hotspot:selected', null);
+    bus.emit('ui:isolate-floor', null);
+    bus.emit('camera:preset', 'overview');
   }
 
   _clearDwell() {

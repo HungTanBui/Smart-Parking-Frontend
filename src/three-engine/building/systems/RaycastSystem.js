@@ -14,12 +14,14 @@ import { audio } from '../core/AudioManager.js';
  * - Raycaster only tests the top-most hit per floor to prevent ray penetration.
  */
 export class RaycastSystem {
-  constructor(camera, domElement, slots, slotBuilder, hotspotSystem) {
+  constructor(camera, domElement, slots, slotBuilder, hotspotSystem, scene = null, floorGroups = []) {
     this.camera = camera;
     this.domElement = domElement;
     this.slots = slots;
     this.slotBuilder = slotBuilder;
     this.hotspotSystem = hotspotSystem;
+    this.scene = scene;
+    this.floorGroups = floorGroups;
 
     this.raycaster = new THREE.Raycaster();
     this.mouse = new THREE.Vector2();
@@ -33,7 +35,57 @@ export class RaycastSystem {
     this._pointerDownPos = { x: 0, y: 0 };
     this._isDragging = false;
 
+    // Visual Outline Frame Indicators (Chỉ hiện viền màu vàng khi hover và khi chọn slot, không làm mất màu status)
+    this.hoverIndicator = this._createOutlineFrame(0xfacc15, 0.14, 0.85); // Viền vàng thanh thoát khi hover
+    this.selectedIndicator = this._createOutlineFrame(0xfacc15, 0.22, 1.0); // Viền vàng đậm nét nổi bật khi chọn
+    if (this.scene) {
+      this.scene.add(this.hoverIndicator);
+      this.scene.add(this.selectedIndicator);
+    }
+
     this._bindEvents();
+  }
+
+  /**
+   * Tạo khung viền chữ nhật 3D màu vàng nổi bật bao quanh ô đỗ xe (chỉ có viền 4 cạnh, không có nền che phủ màu status)
+   */
+  _createOutlineFrame(colorHex = 0xfacc15, strokeWidth = 0.16, opacity = 1.0) {
+    const group = new THREE.Group();
+    group.name = 'slot_outline_indicator';
+    group.visible = false;
+
+    const width = 2.7;
+    const length = 5.2;
+    const s = strokeWidth;
+    const halfW = width / 2;
+    const halfL = length / 2;
+
+    const borderMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -12,
+      polygonOffsetUnits: -12
+    });
+
+    const createStrip = (w, l, x, z) => {
+      const geo = new THREE.PlaneGeometry(w, l);
+      geo.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, borderMat);
+      mesh.position.set(x, 0, z);
+      return mesh;
+    };
+
+    // 4 viền xung quanh ô đỗ
+    group.add(createStrip(s, length, -halfW + s / 2, 0)); // Trái
+    group.add(createStrip(s, length, halfW - s / 2, 0));  // Phải
+    group.add(createStrip(width, s, 0, -halfL + s / 2));  // Sau
+    group.add(createStrip(width, s, 0, halfL - s / 2));   // Trước
+
+    return group;
   }
 
   setInteractiveMeshes(padMeshes) {
@@ -62,6 +114,18 @@ export class RaycastSystem {
     this.domElement.addEventListener('pointermove', this._onPointerMove);
     this.domElement.addEventListener('pointerdown', this._onPointerDown);
     this.domElement.addEventListener('pointerup', this._onPointerUp);
+
+    bus.on('slot:clear-selection', () => {
+      this.clearSelection();
+    });
+
+    bus.on('slot:select-by-id', (slotId) => {
+      const target = this.slots.find((s) => s.id === slotId);
+      if (target) {
+        this.setSelectedSlot(target);
+        bus.emit('camera:fly-to-slot', target);
+      }
+    });
   }
 
   _onPointerMove(event) {
@@ -101,7 +165,6 @@ export class RaycastSystem {
 
     // 2. Check Parking Slots (only visible InstancedMesh floors)
     const visibleMeshes = this.interactivePadMeshes.filter((m) => {
-      // Walk up the scene graph: skip if any ancestor is invisible
       let node = m;
       while (node) {
         if (!node.visible) return false;
@@ -124,27 +187,19 @@ export class RaycastSystem {
       const slot = mesh.userData.floorSlots ? mesh.userData.floorSlots[instanceId] : null;
 
       if (slot && this.hoveredSlot !== slot) {
-        // Reset previous hovered slot color
-        if (this.hoveredSlot && this.hoveredSlot !== this.selectedSlot) {
-          this.slotBuilder.updateSlotColor(
-            this.hoveredSlot.padMesh,
-            this.hoveredSlot.instanceId,
-            this.hoveredSlot.status,
-            false,
-            false
-          );
-        }
-
         this.hoveredSlot = slot;
         audio.playHover();
 
-        this.slotBuilder.updateSlotColor(
-          slot.padMesh,
-          slot.instanceId,
-          slot.status,
-          slot === this.selectedSlot,
-          true
-        );
+        // Hiển thị khung viền 3D màu vàng quanh ô đang hover (không làm mất màu status của slot)
+        if (slot !== this.selectedSlot && this.hoverIndicator) {
+          const floorGroup = this.floorGroups?.find((fg) => fg.userData.floorIndex === slot.floorIndex);
+          const worldY = (floorGroup ? floorGroup.position.y : 0) + 0.08;
+          this.hoverIndicator.position.set(slot.position.x, worldY, slot.position.z);
+          this.hoverIndicator.rotation.set(0, slot.rotationY, 0);
+          this.hoverIndicator.visible = true;
+        } else if (this.hoverIndicator) {
+          this.hoverIndicator.visible = false;
+        }
 
         this.domElement.style.cursor = 'pointer';
 
@@ -161,16 +216,10 @@ export class RaycastSystem {
 
   _clearSlotHover() {
     if (this.hoveredSlot) {
-      if (this.hoveredSlot !== this.selectedSlot) {
-        this.slotBuilder.updateSlotColor(
-          this.hoveredSlot.padMesh,
-          this.hoveredSlot.instanceId,
-          this.hoveredSlot.status,
-          false,
-          false
-        );
-      }
       this.hoveredSlot = null;
+      if (this.hoverIndicator) {
+        this.hoverIndicator.visible = false;
+      }
       this.domElement.style.cursor = 'default';
       bus.emit('tooltip:hide');
     }
@@ -236,45 +285,40 @@ export class RaycastSystem {
         audio.playClick();
         this.setSelectedSlot(slot);
         bus.emit('slot:selected', slot);
+        bus.emit('camera:fly-to-slot', slot);
       }
     }
   }
 
   setSelectedSlot(slot) {
-    // Restore previous selection color
-    if (this.selectedSlot) {
-      this.slotBuilder.updateSlotColor(
-        this.selectedSlot.padMesh,
-        this.selectedSlot.instanceId,
-        this.selectedSlot.status,
-        false,
-        false
-      );
-    }
-
     this.selectedSlot = slot;
 
     if (this.selectedSlot) {
-      this.slotBuilder.updateSlotColor(
-        this.selectedSlot.padMesh,
-        this.selectedSlot.instanceId,
-        this.selectedSlot.status,
-        true,
-        false
-      );
+      // Hiển thị khung viền chữ nhật 3D màu vàng nổi bật quanh ô được chọn (không làm mất màu status)
+      if (this.selectedIndicator) {
+        const floorGroup = this.floorGroups?.find((fg) => fg.userData.floorIndex === slot.floorIndex);
+        const worldY = (floorGroup ? floorGroup.position.y : 0) + 0.09;
+        this.selectedIndicator.position.set(slot.position.x, worldY, slot.position.z);
+        this.selectedIndicator.rotation.set(0, slot.rotationY, 0);
+        this.selectedIndicator.visible = true;
+      }
+      if (this.hoverIndicator) {
+        this.hoverIndicator.visible = false;
+      }
+    } else {
+      if (this.selectedIndicator) {
+        this.selectedIndicator.visible = false;
+      }
     }
   }
 
   clearSelection() {
-    if (this.selectedSlot) {
-      this.slotBuilder.updateSlotColor(
-        this.selectedSlot.padMesh,
-        this.selectedSlot.instanceId,
-        this.selectedSlot.status,
-        false,
-        false
-      );
-      this.selectedSlot = null;
+    this.selectedSlot = null;
+    if (this.selectedIndicator) {
+      this.selectedIndicator.visible = false;
+    }
+    if (this.hoverIndicator) {
+      this.hoverIndicator.visible = false;
     }
   }
 

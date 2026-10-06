@@ -73,8 +73,8 @@ export function createBuildingViewer(appContainer, options = {}) {
 
   // 4b. Auto Tour System
   const autoTourSystem = new AutoTourSystem(BUILDING_CONFIG.hotspots, {
-    dwellMs: 4500,
-    flyDuration: 1.4
+    dwellMs: 3200,
+    flyDuration: 1.2
   });
   if (import.meta.env?.DEV) {
     window.__AUTO_TOUR__ = autoTourSystem;
@@ -90,8 +90,8 @@ export function createBuildingViewer(appContainer, options = {}) {
   // 5. Initialize Animation System (GSAP Exploded View & Isolate Floor)
   const animationSystem = new AnimationSystem(camera, controls, floorGroups, BUILDING_CONFIG, buildingRoot);
 
-  // 6. Initialize Raycast System (Hover & Click detection)
-  const raycastSystem = new RaycastSystem(camera, domElement, slots, slotBuilder, hotspotSystem);
+  // 6. Initialize Raycast System (Hover & Click detection with 3D border frames)
+  const raycastSystem = new RaycastSystem(camera, domElement, slots, slotBuilder, hotspotSystem, scene, floorGroups);
   raycastSystem.setInteractiveMeshes(slotPadMeshes);
 
   // 7. Vehicle Builder — manages 3D car meshes per slot
@@ -131,7 +131,14 @@ export function createBuildingViewer(appContainer, options = {}) {
     hotspotSystem.setMarkersVisible(visible);
   });
 
-  let vehiclesVisible = true;
+  // Mặc định luôn KHÔNG hiển thị mô hình xe để tối ưu hiệu năng tối đa
+  let vehiclesVisible = false;
+  if (floorVehicleGroups) {
+    floorVehicleGroups.forEach((vg) => {
+      vg.visible = false;
+    });
+  }
+
   bus.on('ui:toggle-vehicles', (visible) => {
     vehiclesVisible = visible;
     if (floorVehicleGroups) {
@@ -163,26 +170,11 @@ export function createBuildingViewer(appContainer, options = {}) {
   bus.on('tour:request-stop',   () => autoTourSystem.stop());
 
   /**
-   * Fly camera to a slot's world position (used by search)
+   * Fly camera to a slot's world position with top-down view
    */
   bus.on('camera:fly-to-slot', (slot) => {
     if (!slot) return;
-    const floorGroup = floorGroups.find((fg) => fg.userData.floorIndex === slot.floorIndex);
-    const worldY = floorGroup ? floorGroup.position.y + slot.position.y + 4 : slot.position.y + 4;
-    gsap.killTweensOf(camera.position);
-    gsap.killTweensOf(controls.target);
-    gsap.to(controls.target, {
-      x: slot.position.x, y: worldY - 3, z: slot.position.z,
-      duration: 1.1, ease: 'power3.inOut',
-      onUpdate: () => controls.update()
-    });
-    gsap.to(camera.position, {
-      x: slot.position.x + 12,
-      y: worldY + 10,
-      z: slot.position.z + 16,
-      duration: 1.1, ease: 'power3.inOut',
-      onUpdate: () => controls.update()
-    });
+    animationSystem.flyToSlot(slot);
   });
 
   /**

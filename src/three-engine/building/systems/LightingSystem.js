@@ -16,8 +16,9 @@ export class LightingSystem {
     this.renderer = renderer;
     this.isNight = false;
     this.currentTheme = initialTheme;
-    this.studioBg = new THREE.Color(initialTheme === 'light' ? 0xf5f8f6 : 0x0b0e0c);
-    this.nightBg  = new THREE.Color(0x070a08);
+    // Nền 3D luôn giữ màu xám nguyên bản của ParkingBuilding3D (0x38393e), không đổi theo sáng/tối
+    this.studioBg = new THREE.Color(0x38393e);
+    this.nightBg  = new THREE.Color(0x181a1f);
     this.envMap   = null;
 
     this._init();
@@ -230,16 +231,10 @@ export class LightingSystem {
 
   setTheme(theme) {
     this.currentTheme = theme;
-    if (theme === 'light') {
-      this.studioBg.setHex(0xf5f8f6); // Trắng sáng dịu
-      if (!this.isNight) {
-        this.scene.background = this.studioBg;
-      }
-    } else {
-      this.studioBg.setHex(0x0b0e0c); // Đen xanh carbon
-      if (!this.isNight) {
-        this.scene.background = this.studioBg;
-      }
+    // Nền 3D không thay đổi theo sáng tối, vẫn luôn giữ là màu xám nguyên bản (0x38393e)
+    this.studioBg.setHex(0x38393e);
+    if (!this.isNight) {
+      this.scene.background = this.studioBg;
     }
   }
 }

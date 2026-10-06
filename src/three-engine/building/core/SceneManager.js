@@ -42,8 +42,13 @@ export class SceneManager {
       powerPreference: 'high-performance',
       stencil: false
     });
-    this.renderer.setSize(this.width, this.height);
+    this.renderer.setSize(this.width, this.height, false);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    // Đảm bảo canvas luôn chiếm 100% khung chứa trong bộ xử lý phần cứng GPU
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.display = 'block';
 
     // Shadow mapping: PCFSoftShadowMap
     this.renderer.shadowMap.enabled = true;
@@ -61,6 +66,7 @@ export class SceneManager {
   }
 
   _bindResize() {
+    let resizeTimeout = null;
     const handleResize = (w, h) => {
       this.width = w || this.container.clientWidth || window.innerWidth;
       this.height = h || this.container.clientHeight || window.innerHeight;
@@ -70,8 +76,16 @@ export class SceneManager {
       this.camera.aspect = this.width / this.height;
       this.camera.updateProjectionMatrix();
 
-      this.renderer.setSize(this.width, this.height);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      // Debounce renderer.setSize để tránh reallocate WebGL drawing buffers liên tục trong animation trượt (300ms)
+      if (resizeTimeout) clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(() => {
+        if (this.renderer && this.isRunning) {
+          const finalW = this.container.clientWidth || this.width;
+          const finalH = this.container.clientHeight || this.height;
+          this.renderer.setSize(finalW, finalH, false);
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        }
+      }, 80);
     };
 
     if (window.ResizeObserver) {

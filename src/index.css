@@ -2,26 +2,27 @@
 
 :root,
 [data-theme="dark"] {
-  /* ĐEN - XANH LÁ (Theo đúng hình mẫu Smart Parking Vietnam #121714, #22C55E) */
+  /* CHẾ ĐỘ TỐI: Nền đen carbon, panel xám đen, nút xanh lá dạ quang, chữ đen trên nút xanh lá */
   --bg-page: #0b0e0c;
-  --bg-surface: #121714;
+  --bg-surface: #000000;
   --bg-surface-2: #18201b;
   --bg-surface-3: #202a24;
   --bg-surface-hover: #26332c;
 
-  --border-main: #202a23;
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-accent: rgba(34, 197, 94, 0.35);
+  --border-main: #1f2923;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-accent: rgba(34, 197, 94, 0.4);
 
   --text-main: #f1f7f3;
-  --text-muted: #8e9f94;
-  --text-dim: #5b6c61;
+  --text-muted: #9ca3af;
+  --text-dim: #64748b;
 
   --primary: #22c55e;
   --primary-hover: #16a34a;
   --primary-soft: rgba(34, 197, 94, 0.15);
   --primary-glow: rgba(34, 197, 94, 0.35);
-  --on-primary: #000000;
+  --on-primary: #052e16;
+  /* Chữ đen/xanh đậm trên nền nút xanh neon */
   --secondary: #4ade80;
   --tertiary: #16a34a;
 
@@ -30,39 +31,43 @@
   --status-res: #f59e0b;
   --status-maint: #64748b;
 
-  --scene-bg: #0b0e0c;
+  /* Nền 3D tòa nhà luôn giữ màu xám nguyên bản của mô hình */
+  --scene-bg: #38393e;
 }
 
 [data-theme="light"] {
-  /* TRẮNG - XANH LÁ (Nền trắng, chữ đen, các nút màu xanh lá) */
-  --bg-page: #ffffff;
+  /* CHẾ ĐỘ SÁNG: Nền trắng, chữ đen, các nút màu xanh ngọc lục bảo (Emerald), chữ trắng trên nút xanh lá */
+  --bg-page: #f8fafc;
   --bg-surface: #ffffff;
-  --bg-surface-2: #f4f7f5;
-  --bg-surface-3: #e8ede9;
-  --bg-surface-hover: #e0e8e2;
+  --bg-surface-2: #f1f5f9;
+  --bg-surface-3: #e2e8f0;
+  --bg-surface-hover: #f1f5f9;
 
-  --border-main: #e0e7e2;
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-accent: rgba(34, 197, 94, 0.45);
+  --border-main: #e2e8f0;
+  --border-subtle: #f1f5f9;
+  --border-accent: rgba(0, 135, 90, 0.3);
 
-  --text-main: #0a0f0c;
-  --text-muted: #506056;
-  --text-dim: #7e9185;
+  --text-main: #0f172a;
+  --text-muted: #4b5563;
+  --text-dim: #94a3b8;
 
-  --primary: #22c55e;
-  --primary-hover: #16a34a;
-  --primary-soft: rgba(34, 197, 94, 0.12);
-  --primary-glow: rgba(34, 197, 94, 0.25);
-  --on-primary: #000000;
-  --secondary: #16a34a;
-  --tertiary: #15803d;
+  --primary: #00875a;
+  /* Xanh ngọc lục bảo chuẩn ảnh mẫu Image 1 */
+  --primary-hover: #00734c;
+  --primary-soft: rgba(0, 135, 90, 0.10);
+  --primary-glow: rgba(0, 135, 90, 0.20);
+  --on-primary: #ffffff;
+  /* Chữ trắng trên nền nút xanh lục bảo */
+  --secondary: #059669;
+  --tertiary: #047857;
 
-  --status-avail: #22c55e;
-  --status-occ: #dc2626;
-  --status-res: #d97706;
-  --status-maint: #64748b;
+  --status-avail: #00875a;
+  --status-occ: #ef4444;
+  --status-res: #f59e0b;
+  --status-maint: #94a3b8;
 
-  --scene-bg: #f5f8f6;
+  /* Nền 3D tòa nhà luôn giữ màu xám nguyên bản của mô hình */
+  --scene-bg: #38393e;
 }
 
 :root {
@@ -86,13 +91,16 @@ body {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: var(--border-main);
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-dim);
 }

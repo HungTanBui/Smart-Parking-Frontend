@@ -308,13 +308,11 @@ export class SlotBuilder {
   }
 
   /**
-   * Updates color of a slot instance dynamically
+   * Updates color of a slot instance dynamically (luôn giữ màu trạng thái status của ô đỗ)
    */
-  updateSlotColor(padMesh, instanceId, status, isSelected = false, isHovered = false) {
+  updateSlotColor(padMesh, instanceId, status) {
     if (!padMesh) return;
-    let col = this.colorMap[status] || this.colorMap.available;
-    if (isSelected) col = this.colorMap.selected;
-    else if (isHovered) col = this.colorMap.hover;
+    const col = this.colorMap[status] || this.colorMap.available;
 
     padMesh.setColorAt(instanceId, col);
     if (padMesh.instanceColor) {

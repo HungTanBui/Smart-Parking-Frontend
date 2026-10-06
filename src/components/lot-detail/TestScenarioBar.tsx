@@ -42,7 +42,7 @@ export const TestScenarioBar: React.FC<TestScenarioBarProps> = ({
               onClick={() => onScenarioChange(sc.id)}
               className={`px-2.5 py-1 rounded text-[11px] font-medium transition-all ${
                 isActive
-                  ? 'bg-[var(--primary)] text-black dark:text-[#0b140e] font-semibold shadow-xs'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold shadow-xs'
                   : 'bg-[var(--bg-surface-3)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)]'
               }`}
             >

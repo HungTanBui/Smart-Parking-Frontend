@@ -20,11 +20,19 @@ export class HotspotModal {
 
   _bindEvents() {
     bus.on('hotspot:selected', (spot) => {
+      if (!spot) {
+        this.close();
+        return;
+      }
       this.open(spot);
     });
   }
 
   open(spot) {
+    if (!spot) {
+      this.close();
+      return;
+    }
     this.currentSpot = spot;
     audio.playClick();
 
