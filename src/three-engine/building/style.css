@@ -2,27 +2,27 @@
    3D MULTI-STORY PARKING FACILITY VIEWER - DESIGN SYSTEM & UI STYLES
    ========================================================================== */
 
-:root {
-  --bg-primary: #0a0f1d;
-  --bg-surface: rgba(15, 23, 42, 0.82);
-  --bg-surface-elevated: rgba(30, 41, 59, 0.88);
-  --bg-surface-hover: rgba(51, 65, 85, 0.9);
+.pb3d-root {
+  --bg-primary: var(--bg-page, #0b0e0c);
+  --bg-surface: var(--bg-surface, #121714);
+  --bg-surface-elevated: var(--bg-surface-2, #18201b);
+  --bg-surface-hover: var(--bg-surface-hover, #26332c);
   
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-active: rgba(59, 130, 246, 0.5);
-  --border-glow: rgba(59, 130, 246, 0.25);
+  --border-subtle: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  --border-active: var(--border-accent, rgba(34, 197, 94, 0.5));
+  --border-glow: var(--primary-glow, rgba(34, 197, 94, 0.25));
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-primary: var(--text-main, #f1f7f3);
+  --text-secondary: var(--text-muted, #8e9f94);
+  --text-muted: var(--text-dim, #5b6c61);
 
-  --color-available: #10b981;
-  --color-occupied: #ef4444;
-  --color-reserved: #f59e0b;
-  --color-ev: #06b6d4;
-  --color-accent: #3b82f6;
+  --color-available: var(--status-avail, #22c55e);
+  --color-occupied: var(--status-occ, #ef4444);
+  --color-reserved: var(--status-res, #f59e0b);
+  --color-ev: var(--status-avail, #22c55e);
+  --color-accent: var(--primary, #22c55e);
 
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Be Vietnam Pro', 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
   --radius-sm: 8px;
@@ -31,7 +31,7 @@
   --radius-full: 9999px;
 
   --shadow-glass: 0 16px 36px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border-subtle);
-  --shadow-glow: 0 0 20px -3px rgba(59, 130, 246, 0.35);
+  --shadow-glow: 0 0 20px -3px var(--primary-glow, rgba(34, 197, 94, 0.35));
 }
 
 .pb3d-root,

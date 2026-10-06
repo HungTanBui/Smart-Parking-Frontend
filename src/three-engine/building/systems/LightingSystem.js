@@ -11,12 +11,13 @@ import { COLORS, LIGHTS } from '../data/colors.js';
  * - PointLights gầm tầng: Chiếu sáng dịu nhẹ bên trong nhà xe.
  */
 export class LightingSystem {
-  constructor(scene, renderer = null) {
+  constructor(scene, renderer = null, initialTheme = 'dark') {
     this.scene = scene;
     this.renderer = renderer;
     this.isNight = false;
-    this.studioBg = new THREE.Color(COLORS.background); // 0x38393e
-    this.nightBg  = new THREE.Color(0x0a0f1d);
+    this.currentTheme = initialTheme;
+    this.studioBg = new THREE.Color(initialTheme === 'light' ? 0xf5f8f6 : 0x0b0e0c);
+    this.nightBg  = new THREE.Color(0x070a08);
     this.envMap   = null;
 
     this._init();
@@ -226,4 +227,20 @@ export class LightingSystem {
 
     this.updateEmissives();
   }
+
+  setTheme(theme) {
+    this.currentTheme = theme;
+    if (theme === 'light') {
+      this.studioBg.setHex(0xf5f8f6); // Trắng sáng dịu
+      if (!this.isNight) {
+        this.scene.background = this.studioBg;
+      }
+    } else {
+      this.studioBg.setHex(0x0b0e0c); // Đen xanh carbon
+      if (!this.isNight) {
+        this.scene.background = this.studioBg;
+      }
+    }
+  }
 }
+

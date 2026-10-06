@@ -1,9 +1,73 @@
 @import "tailwindcss";
 
+:root,
+[data-theme="dark"] {
+  /* ĐEN - XANH LÁ (Theo đúng hình mẫu Smart Parking Vietnam #121714, #22C55E) */
+  --bg-page: #0b0e0c;
+  --bg-surface: #121714;
+  --bg-surface-2: #18201b;
+  --bg-surface-3: #202a24;
+  --bg-surface-hover: #26332c;
+
+  --border-main: #202a23;
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-accent: rgba(34, 197, 94, 0.35);
+
+  --text-main: #f1f7f3;
+  --text-muted: #8e9f94;
+  --text-dim: #5b6c61;
+
+  --primary: #22c55e;
+  --primary-hover: #16a34a;
+  --primary-soft: rgba(34, 197, 94, 0.15);
+  --primary-glow: rgba(34, 197, 94, 0.35);
+  --on-primary: #000000;
+  --secondary: #4ade80;
+  --tertiary: #16a34a;
+
+  --status-avail: #22c55e;
+  --status-occ: #ef4444;
+  --status-res: #f59e0b;
+  --status-maint: #64748b;
+
+  --scene-bg: #0b0e0c;
+}
+
+[data-theme="light"] {
+  /* TRẮNG - XANH LÁ (Nền trắng, chữ đen, các nút màu xanh lá) */
+  --bg-page: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f4f7f5;
+  --bg-surface-3: #e8ede9;
+  --bg-surface-hover: #e0e8e2;
+
+  --border-main: #e0e7e2;
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-accent: rgba(34, 197, 94, 0.45);
+
+  --text-main: #0a0f0c;
+  --text-muted: #506056;
+  --text-dim: #7e9185;
+
+  --primary: #22c55e;
+  --primary-hover: #16a34a;
+  --primary-soft: rgba(34, 197, 94, 0.12);
+  --primary-glow: rgba(34, 197, 94, 0.25);
+  --on-primary: #000000;
+  --secondary: #16a34a;
+  --tertiary: #15803d;
+
+  --status-avail: #22c55e;
+  --status-occ: #dc2626;
+  --status-res: #d97706;
+  --status-maint: #64748b;
+
+  --scene-bg: #f5f8f6;
+}
+
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
-  font-weight: 400;
   color-scheme: dark light;
 }
 
@@ -11,6 +75,24 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #0f172a;
-  color: #f8fafc;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  transition: background-color 0.2s ease, color 0.2s ease;
+  font-family: 'Be Vietnam Pro', sans-serif;
+}
+
+/* Custom scrollbars matching theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-main);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-dim);
 }

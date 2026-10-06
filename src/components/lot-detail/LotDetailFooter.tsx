@@ -1,0 +1,24 @@
+import React from 'react';
+import { PhoneCall, Activity } from 'lucide-react';
+
+export const LotDetailFooter: React.FC = () => {
+  return (
+    <footer className="h-10 px-4 md:px-6 flex items-center justify-between border-t border-[var(--border-main)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] select-none shrink-0 transition-colors">
+      <div>
+        © 2025 Smart Parking Vietnam. Nền tảng đỗ xe thông minh thời gian thực.
+      </div>
+      <div className="flex items-center gap-4">
+        <span className="flex items-center gap-1.5 hover:text-[var(--text-main)] transition-colors cursor-pointer">
+          <PhoneCall size={12} className="text-[var(--primary)]" />
+          Hỗ trợ kỹ thuật: 1900 6868
+        </span>
+        <span className="flex items-center gap-1.5 text-[var(--primary)] font-semibold">
+          <Activity size={12} className="animate-pulse" />
+          Tình trạng cảm biến: 100% Hoạt động
+        </span>
+      </div>
+    </footer>
+  );
+};
+
+export default LotDetailFooter;

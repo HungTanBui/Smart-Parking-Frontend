@@ -30,6 +30,9 @@ export function createBuildingViewer(appContainer, options = {}) {
   // Clear any existing bus listeners
   bus.clear();
 
+  const currentTheme = options.theme || 'dark';
+  const isEmbedded = options.ui === 'embedded';
+
   // 1. Initialize 3D Scene, Camera & Renderer
   const sceneManager = new SceneManager(appContainer);
   const scene = sceneManager.scene;
@@ -45,8 +48,8 @@ export function createBuildingViewer(appContainer, options = {}) {
     window.__BUILDING_CONFIG__ = BUILDING_CONFIG;
   }
 
-  // 2. Initialize Lighting System with Sky & PMREM Environment
-  const lightingSystem = new LightingSystem(scene, sceneManager.renderer);
+  // 2. Initialize Lighting System with Theme
+  const lightingSystem = new LightingSystem(scene, sceneManager.renderer, currentTheme);
 
   // 3. Generate Building Data & Procedural Geometry
   const slots = options.slots || generateBuildingSlots();
@@ -95,11 +98,19 @@ export function createBuildingViewer(appContainer, options = {}) {
   const vehicleBuilder = new VehicleBuilder();
   const vehicleMeshMap = new Map();
 
-  // 8. Initialize UI & HUD Overlays inside the viewer container
-  const hud = new HUD(slots, BUILDING_CONFIG, appContainer);
-  const floorNavigator = new FloorNavigator(BUILDING_CONFIG.floors, appContainer);
+  // 8. Initialize UI Overlays
+  // In embedded mode, the React UI renders top controls, floor tabs and spot drawer.
+  let hud = null;
+  let floorNavigator = null;
+  let slotModal = null;
+
+  if (!isEmbedded) {
+    hud = new HUD(slots, BUILDING_CONFIG, appContainer);
+    floorNavigator = new FloorNavigator(BUILDING_CONFIG.floors, appContainer);
+    slotModal = new SlotModal(appContainer);
+  }
+
   const tooltip = new Tooltip(appContainer);
-  const slotModal = new SlotModal(appContainer);
   const hotspotModal = new HotspotModal(BUILDING_CONFIG.hotspots, appContainer);
 
   // ── Event Bus Routing ────────────────────────────────────────────────────
@@ -258,6 +269,10 @@ export function createBuildingViewer(appContainer, options = {}) {
     raycastSystem.clearSelection();
   });
 
+  bus.on('ui:theme', (theme) => {
+    lightingSystem.setTheme(theme);
+  });
+
   // 9. Start Render Loop
   sceneManager.start();
 
@@ -268,17 +283,22 @@ export function createBuildingViewer(appContainer, options = {}) {
     sceneManager,
     buildingRoot,
     slots,
+    lightingSystem,
+    animationSystem,
+    setTheme(t) {
+      lightingSystem.setTheme(t);
+    },
     dispose() {
       // 1. Stop auto tour & timers
       autoTourSystem.dispose?.();
 
       // 2. Dispose UI components
-      hud.destroy?.();
-      floorNavigator.destroy?.();
-      tooltip.destroy?.();
-      slotModal.destroy?.();
-      hotspotModal.destroy?.();
-      hotspotSystem.dispose?.();
+      hud?.destroy?.();
+      floorNavigator?.destroy?.();
+      tooltip?.destroy?.();
+      slotModal?.destroy?.();
+      hotspotModal?.destroy?.();
+      hotspotSystem?.dispose?.();
 
       // 3. Dispose raycasting & audio
       raycastSystem.dispose?.();
