@@ -15,7 +15,7 @@ interface SelectedSpotCardProps {
   spot: SpotInfo | null;
   onClose: () => void;
   onConfirm: (spot: SpotInfo) => void;
-  onChangeSpot: () => void;
+  onChangeSpot?: () => void;
 }
 
 export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({

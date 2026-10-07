@@ -51,11 +51,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   React.useEffect(() => {
     const unsubComp = bus.on('tour:completed', () => {
       setCurrentFloor(null);
-      setViewMode('3d');
     });
     const unsubStop = bus.on('tour:stopped', () => {
       setCurrentFloor(null);
-      setViewMode('3d');
     });
     return () => {
       unsubComp?.();

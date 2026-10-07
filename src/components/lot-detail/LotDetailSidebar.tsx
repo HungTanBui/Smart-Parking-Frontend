@@ -11,8 +11,6 @@ import {
   Building,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
-  Compass,
   ChevronLeft,
 } from 'lucide-react';
 

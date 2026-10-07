@@ -10,7 +10,6 @@ import {
   Maximize2,
   Play,
   Pause,
-  ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
 // @ts-ignore

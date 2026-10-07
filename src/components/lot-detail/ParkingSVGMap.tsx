@@ -104,14 +104,14 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
         {floorSlots.map((slot: any) => {
           // Màu sắc dựa trên trạng thái (Chuẩn theo 3D)
           let color = '#22c55e'; // Xanh lá (Trống)
-          let bgColor = 'color-mix(in srgb, #22c55e 20%, transparent)';
+          let bgColor = 'rgba(34, 197, 94, 0.2)';
           
           if (slot.status === 'occupied') {
             color = '#ef4444'; // Đỏ (Có xe)
-            bgColor = 'color-mix(in srgb, #ef4444 20%, transparent)';
+            bgColor = 'rgba(239, 68, 68, 0.2)';
           } else if (slot.status === 'reserved') {
             color = '#eab308'; // Vàng (Đã đặt)
-            bgColor = 'color-mix(in srgb, #eab308 20%, transparent)';
+            bgColor = 'rgba(234, 179, 8, 0.2)';
           }
 
           // Kích thước ô đỗ
