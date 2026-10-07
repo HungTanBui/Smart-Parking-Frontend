@@ -25,3 +25,8 @@ dist-ssr
 
 # Screenshots & test artifacts
 screenshot_*.png
+
+# Secrets – KHÔNG commit
+.env
+.env.*
+!.env.example
