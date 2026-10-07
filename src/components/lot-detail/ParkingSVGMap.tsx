@@ -10,7 +10,7 @@ interface ParkingSVGMapProps {
 }
 
 export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({ 
-  lotId, 
+  lotId: _lotId, 
   floorId, 
   onSlotSelect, 
   className = '' 

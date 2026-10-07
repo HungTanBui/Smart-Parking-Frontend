@@ -22,7 +22,7 @@ export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
   spot,
   onClose,
   onConfirm,
-  onChangeSpot,
+  onChangeSpot: _onChangeSpot,
 }) => {
   if (!spot) return null;
 

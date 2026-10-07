@@ -27,8 +27,8 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   viewMode,
   onViewModeChange,
   onSelectOptimalSpot,
-  isSidebarCollapsed = false,
-  onToggleSidebar,
+  isSidebarCollapsed: _isSidebarCollapsed = false,
+  onToggleSidebar: _onToggleSidebar,
 }) => {
   // Mặc định luôn KHÔNG hiển thị xe để tối ưu hiệu năng
   const [showVehicles, setShowVehicles] = useState(false);
