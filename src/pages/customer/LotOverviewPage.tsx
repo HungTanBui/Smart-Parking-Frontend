@@ -8,6 +8,7 @@ import MapToolbar from '@/components/lot-detail/MapToolbar';
 import SelectedSpotCard, { SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import MapLegend from '@/components/lot-detail/MapLegend';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
+import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 
@@ -32,7 +33,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     }, 310);
     return () => clearTimeout(timer);
   }, [isSidebarCollapsed]);
-  
+
   // Currently selected spot
   const [selectedSpot, setSelectedSpot] = useState<SpotInfo | null>({
     id: 'F1-A-012',
@@ -124,7 +125,12 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
           {/* Toolbar trên bản đồ 3D */}
           <MapToolbar
             viewMode={viewMode}
-            onViewModeChange={setViewMode}
+            onViewModeChange={(mode) => {
+              setViewMode(mode);
+              if (mode === '2d' && currentFloor === null) {
+                handleFloorChange(0); // Mặc định về Tầng G khi chuyển sang 2D
+              }
+            }}
             onSelectOptimalSpot={handleSelectOptimalSpot}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={() => setIsSidebarCollapsed(false)}
@@ -146,16 +152,17 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
 
             {/* Floating Floor Selector at Top Right (Khu vực khoanh tròn đỏ của người dùng) */}
             <div className="absolute top-3.5 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
-              <button
-                onClick={() => handleFloorChange(null)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                  currentFloor === null
-                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                }`}
-              >
-                Tất cả tầng
-              </button>
+              {viewMode !== '2d' && (
+                <button
+                  onClick={() => handleFloorChange(null)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${currentFloor === null
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                    }`}
+                >
+                  Tất cả tầng
+                </button>
+              )}
               {[
                 { index: 0, label: 'Tầng G' },
                 { index: 1, label: 'Tầng F1' },
@@ -167,11 +174,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
                   <button
                     key={fl.index}
                     onClick={() => handleFloorChange(fl.index)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                      isActive
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${isActive
                         ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                    }`}
+                      }`}
                   >
                     {fl.label}
                   </button>
@@ -179,30 +185,52 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
               })}
             </div>
 
-            <ParkingCanvas
-              lotId={lotId || 'lot-central'}
-              floorId={currentFloor}
-              theme={theme}
-              ui="embedded"
-              className="w-full h-full"
-              onSlotSelect={(slot) => {
-                if (!slot) return;
-                if (slot.floorIndex !== undefined) {
-                  setCurrentFloor(slot.floorIndex);
-                }
-                const fName = floorNames[slot.floorIndex] || `Tầng ${slot.floorIndex}`;
-                const rowLabel = slot.rowName ? `${slot.rowName} (${slot.rowCode})` : (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
-                setSelectedSpot({
-                  id: slot.id,
-                  floorName: fName,
-                  zone: rowLabel,
-                  distanceToLift: slot.col <= 4 ? 'Cách thang máy 10m' : 'Cách thang máy 22m',
-                  pricePer90Min: '30.000 đ',
-                  isNearElevator: slot.col <= 4,
-                  status: slot.status,
-                });
-              }}
-            />
+            {viewMode === '3d' ? (
+              <ParkingCanvas
+                lotId={lotId || 'lot-central'}
+                floorId={currentFloor}
+                theme={theme}
+                ui="embedded"
+                className="w-full h-full"
+                onSlotSelect={(slot) => {
+                  if (!slot) return;
+                  if (slot.floorIndex !== undefined) {
+                    setCurrentFloor(slot.floorIndex);
+                  }
+                  const fName = floorNames[slot.floorIndex] || `Tầng ${slot.floorIndex}`;
+                  const rowLabel = slot.rowName ? `${slot.rowName} (${slot.rowCode})` : (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                  setSelectedSpot({
+                    id: slot.id,
+                    floorName: fName,
+                    zone: rowLabel,
+                    distanceToLift: slot.col <= 4 ? 'Cách thang máy 10m' : 'Cách thang máy 22m',
+                    pricePer90Min: '30.000 đ',
+                    isNearElevator: slot.col <= 4,
+                    status: slot.status,
+                  });
+                }}
+              />
+            ) : (
+              <ParkingSVGMap 
+                lotId={lotId || 'lot-central'}
+                floorId={currentFloor}
+                className="w-full h-full"
+                onSlotSelect={(slot) => {
+                  if (!slot) return;
+                  const fName = floorNames[slot.floorIndex] || `Tầng ${slot.floorIndex}`;
+                  const rowLabel = slot.rowName ? `${slot.rowName} (${slot.rowCode})` : (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                  setSelectedSpot({
+                    id: slot.id,
+                    floorName: fName,
+                    zone: rowLabel,
+                    distanceToLift: slot.col <= 4 ? 'Cách thang máy 10m' : 'Cách thang máy 22m',
+                    pricePer90Min: '30.000 đ',
+                    isNearElevator: slot.col <= 4,
+                    status: slot.status,
+                  });
+                }}
+              />
+            )}
 
             {/* Floating Selected Spot Card */}
             {selectedSpot && (
