@@ -149,26 +149,27 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
             : 'max-w-0 opacity-0 pointer-events-none'
             }`}
         >
-          <div className="flex items-center gap-2 w-max py-0.5">
-            {/* Nút Nhìn từ trên trời (Nằm bên nhóm công cụ) */}
+          <div className="flex items-center gap-1.5 w-max py-0.5">
+            {/* Nút Nhìn từ trên trời */}
             <button
               onClick={() => {
                 onViewModeChange('sky');
                 bus.emit('camera:preset', 'sky');
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${viewMode === 'sky'
+              className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center shrink-0 ${viewMode === 'sky'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                 }`}
               title="Nhìn từ trên trời xuống bao quát toàn bãi"
+              aria-label="Nhìn từ trên trời xuống"
             >
-              <Cloud size={15} className={viewMode === 'sky' ? 'text-[var(--on-primary)]' : 'text-[var(--text-muted)]'} />
+              <Cloud size={15} />
             </button>
 
-            {/* Nút Auto Play (Chỉ là icon nút play, hover hiện chữ auto play, khi xong thì tạm dừng báo hiệu) */}
+            {/* Nút Auto Play */}
             <button
               onClick={handleToggleTour}
-              className={`p-2 rounded-xl border transition-all flex items-center justify-center relative ${isTouring
+              className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center relative shrink-0 ${isTouring
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold animate-pulse'
                 : tourCompleted
                   ? 'bg-[var(--bg-surface-2)] text-[var(--primary)] border-[var(--primary)]/60 hover:border-[var(--primary)] shadow-xs'
@@ -178,9 +179,9 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
               aria-label={isTouring ? "Tạm dừng Auto Play" : tourCompleted ? "Đã xem xong - Bấm để xem lại" : "Auto Play"}
             >
               {isTouring ? (
-                <Pause size={16} className="text-[var(--on-primary)]" />
+                <Pause size={16} />
               ) : (
-                <Play size={16} className={tourCompleted ? "text-[var(--primary)] translate-x-[1px]" : "text-[var(--text-muted)] translate-x-[1px]"} />
+                <Play size={16} className={tourCompleted ? "translate-x-[1px]" : "translate-x-[1px]"} />
               )}
               {tourCompleted && !isTouring && (
                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[var(--primary)] border-2 border-[var(--bg-surface)] animate-ping" />
@@ -190,50 +191,54 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
               )}
             </button>
 
-            {/* Nút Xe 3D (Icon xe, khi bật thì sáng lên, mặc định tắt để tối ưu hiệu năng) */}
+            {/* Nút Xe 3D */}
             <button
               onClick={handleToggleVehicles}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${showVehicles
+              className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center shrink-0 ${showVehicles
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                 }`}
               title={showVehicles ? 'Đang hiện xe 3D (Bấm để ẩn)' : 'Đang ẩn xe 3D (Bấm để hiện)'}
+              aria-label="Bật tắt hiển thị xe 3D"
             >
-              <Car size={15} className={showVehicles ? 'text-[var(--on-primary)]' : 'text-[var(--text-muted)]'} />
+              <Car size={15} />
             </button>
 
-            {/* Nút Bật/Tắt màu trạng thái ô đỗ (Khi bật thì sáng lên) */}
+            {/* Nút Bật/Tắt màu trạng thái ô đỗ */}
             <button
               onClick={handleToggleStatusColors}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${showStatusColors
+              className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center shrink-0 ${showStatusColors
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold'
-                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)]'
+                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                 }`}
               title={showStatusColors ? 'Đang bật dải màu trạng thái (Bấm để tắt)' : 'Đang tắt dải màu trạng thái (Bấm để bật)'}
+              aria-label="Bật tắt màu trạng thái ô đỗ"
             >
-              <Palette size={15} className={showStatusColors ? 'text-[var(--on-primary)]' : 'text-[var(--text-muted)]'} />
+              <Palette size={15} />
             </button>
 
             {/* Nút Bung tầng (Explode) */}
             <button
               onClick={handleToggleExplode}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${isExploded
+              className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center shrink-0 ${isExploded
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent font-bold'
-                : 'bg-[var(--bg-surface-2)] text-[var(--text-main)] border-[var(--border-main)] hover:border-[var(--border-accent)]'
+                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                 }`}
               title="Bung các tầng lên cao để quan sát không gian bên trong"
+              aria-label="Bung tầng"
             >
-              <Layers2 size={14} className={isExploded ? 'text-[var(--on-primary)]' : 'text-[var(--text-muted)]'} />
+              <Layers2 size={15} />
             </button>
 
-            {/* Reset góc nhìn overview */}
+            {/* Reset góc nhìn overview - Thiết kế và hover hoàn toàn đồng bộ với các icon công cụ */}
             <button
               onClick={() => {
                 onViewModeChange('3d');
                 bus.emit('camera:preset', 'overview');
               }}
-              className="p-2 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors shrink-0"
+              className="w-9 h-9 p-2 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)] transition-all flex items-center justify-center shrink-0"
               title="Đặt lại toàn cảnh góc nhìn"
+              aria-label="Đặt lại toàn cảnh góc nhìn"
             >
               <Maximize2 size={15} />
             </button>

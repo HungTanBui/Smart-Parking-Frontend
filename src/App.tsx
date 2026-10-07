@@ -1,6 +1,5 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import LotDiscoveryPage from './pages/customer/LotDiscoveryPage';
 import LotOverviewPage from './pages/customer/LotOverviewPage';
 import MultiLotOverviewPage from './pages/admin/MultiLotOverviewPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
@@ -8,7 +7,7 @@ import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
 
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
 
-// Cấu hình Router: /lots, /lots/:lotId, /lots/:lotId/map
+// Cấu hình Router: /lots/:lotId (mặc định vào thẳng mô hình 3D tòa nhà)
 function App() {
   return (
     <BrowserRouter>
@@ -21,10 +20,10 @@ function App() {
         </div>
       }>
         <Routes>
-          <Route path="/" element={<Navigate to="/lots" replace />} />
+          <Route path="/" element={<Navigate to="/lots/lot-central" replace />} />
+          <Route path="/lots" element={<Navigate to="/lots/lot-central" replace />} />
           
           {/* Customer Routes */}
-          <Route path="/lots" element={<LotDiscoveryPage />} />
           <Route path="/lots/:lotId" element={<LotOverviewPage />} />
           <Route path="/lots/:lotId/map" element={<Lot3DViewerPage />} />
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -16,7 +16,6 @@ interface LotOverviewPageProps {
 }
 
 export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = 'map' }) => {
-  const { lotId } = useParams<{ lotId: string }>();
   const navigate = useNavigate();
   const { theme } = useThemeStore();
 
@@ -32,7 +31,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     }, 310);
     return () => clearTimeout(timer);
   }, [isSidebarCollapsed]);
-  
+
   // Currently selected spot
   const [selectedSpot, setSelectedSpot] = useState<SpotInfo | null>({
     id: 'F1-A-012',
@@ -97,15 +96,17 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     alert(`Xác nhận giữ chỗ thành công cho ô: ${spotId}\nMã đặt chỗ: PK-${Math.floor(100000 + Math.random() * 900000)}`);
   };
 
-  const floorNames = ['Tầng G', 'Tầng F1', 'Tầng F2', 'Rooftop'];
+  const floorList = [
+    { index: 0, label: 'Tầng G' },
+    { index: 1, label: 'Tầng F1' },
+    { index: 2, label: 'Tầng F2' },
+    { index: 3, label: 'Rooftop' },
+  ];
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden font-sans select-none transition-colors">
-      {/* 1. Header (Navbar tối giản: Tên bãi, trạng thái, chuyển sáng/tối, avatar) */}
-      <LotDetailHeader
-        lotName="Tòa nhà Nguyễn Huệ Plaza"
-        availableCount={48}
-      />
+      {/* 1. Header (Navbar chuẩn theo thiết kế Smart Parking) */}
+      <LotDetailHeader />
 
       {/* 2. Main Center Split (Sidebar + Canvas luôn hiển thị trên màn hình chính) */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
@@ -121,56 +122,66 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
 
         {/* Center / Right: 3D Multi-story Parking Viewer (Luôn hiển thị 100% thời gian) */}
         <main className="flex-1 flex flex-col relative overflow-hidden bg-[var(--bg-page)] min-w-0">
-          {/* Toolbar trên bản đồ 3D */}
+          {/* Toolbar trên bản đồ 3D / 2D */}
           <MapToolbar
             viewMode={viewMode}
-            onViewModeChange={setViewMode}
+            onViewModeChange={(mode) => {
+              setViewMode(mode);
+              if (mode === '2d' && currentFloor === null) {
+                handleFloorChange(0); // Chuyển sang 2D thì mặc định về Tầng G
+              }
+            }}
             onSelectOptimalSpot={handleSelectOptimalSpot}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={() => setIsSidebarCollapsed(false)}
           />
 
-          {/* 3D Canvas Area */}
+          {/* 3D / 2D Map Area */}
           <div className="flex-1 relative w-full h-full overflow-hidden bg-[var(--scene-bg)]">
-            {/* Nút nổi mở rộng thông tin tòa nhà khi sidebar thu gọn */}
-            {isSidebarCollapsed && (
-              <button
-                onClick={() => setIsSidebarCollapsed(false)}
-                className="absolute top-3.5 left-4 md:left-6 z-20 flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] hover:border-[var(--primary)] shadow-xl text-xs font-bold text-[var(--text-main)] hover:text-[var(--primary)] transition-all animate-in fade-in slide-in-from-left duration-200"
-                title="Mở rộng thông tin tòa nhà gửi xe"
-              >
-                <ChevronRight size={15} className="text-[var(--primary)]" />
-                <span>Thông tin tòa nhà</span>
-              </button>
-            )}
+            {/* Góc bên trái trên cùng trong map: Hiển thị còn bao nhiêu chỗ & nút mở rộng tòa nhà khi thu gọn */}
+            <div className="absolute top-3.5 left-4 md:left-6 z-20 flex items-center gap-2">
+              {isSidebarCollapsed && (
+                <button
+                  onClick={() => setIsSidebarCollapsed(false)}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] hover:border-[var(--primary)] shadow-xl text-xs font-bold text-[var(--text-main)] hover:text-[var(--primary)] transition-all animate-in fade-in slide-in-from-left duration-200"
+                  title="Mở rộng thông tin tòa nhà gửi xe"
+                >
+                  <ChevronRight size={15} className="text-[var(--primary)]" />
+                  <span>Thông tin tòa nhà</span>
+                </button>
+              )}
 
-            {/* Floating Floor Selector at Top Right (Khu vực khoanh tròn đỏ của người dùng) */}
+              {/* Badge góc trái trên cùng của map hiển thị số chỗ còn lại */}
+              <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl text-xs font-bold text-[var(--text-main)]">
+                <span className="w-2 h-2 rounded-full bg-[#00E575] animate-pulse shrink-0" />
+                <span>Còn <strong className="text-[#00E575] font-black text-sm">48</strong> chỗ trống</span>
+              </div>
+            </div>
+
+            {/* Floating Floor Selector at Top Right */}
             <div className="absolute top-3.5 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
-              <button
-                onClick={() => handleFloorChange(null)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                  currentFloor === null
-                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                }`}
-              >
-                Tất cả tầng
-              </button>
-              {[
-                { index: 0, label: 'Tầng G' },
-                { index: 1, label: 'Tầng F1' },
-                { index: 2, label: 'Tầng F2' },
-                { index: 3, label: 'Rooftop' },
-              ].map((fl) => {
+              {viewMode !== '2d' && floorList.length > 1 && (
+                <button
+                  onClick={() => handleFloorChange(null)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
+                    currentFloor === null
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  Tất cả tầng
+                </button>
+              )}
+              {floorList.map((fl) => {
                 const isActive = currentFloor === fl.index;
                 return (
                   <button
                     key={fl.index}
                     onClick={() => handleFloorChange(fl.index)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
                       isActive
                         ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     {fl.label}
@@ -180,7 +191,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
             </div>
 
             <ParkingCanvas
-              lotId={lotId || 'lot-central'}
+              lotId="lot-central"
               floorId={currentFloor}
               theme={theme}
               ui="embedded"
@@ -190,7 +201,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
                 if (slot.floorIndex !== undefined) {
                   setCurrentFloor(slot.floorIndex);
                 }
-                const fName = floorNames[slot.floorIndex] || `Tầng ${slot.floorIndex}`;
+                const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
                 const rowLabel = slot.rowName ? `${slot.rowName} (${slot.rowCode})` : (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
                 setSelectedSpot({
                   id: slot.id,

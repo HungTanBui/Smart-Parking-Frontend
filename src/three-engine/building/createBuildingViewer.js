@@ -27,8 +27,12 @@ export function createBuildingViewer(appContainer, options = {}) {
   // Ensure root styling class is present
   appContainer.classList.add('pb3d-root');
 
-  // Clear any existing bus listeners
-  bus.clear();
+  const unsubs = [];
+  const listen = (event, callback) => {
+    const unsub = bus.on(event, callback);
+    unsubs.push(unsub);
+    return unsub;
+  };
 
   const currentTheme = options.theme || 'dark';
   const isEmbedded = options.ui === 'embedded';
@@ -45,15 +49,20 @@ export function createBuildingViewer(appContainer, options = {}) {
     window.__CONTROLS__ = controls;
     window.__SCENE__ = scene;
     window.__BUS__ = bus;
-    window.__BUILDING_CONFIG__ = BUILDING_CONFIG;
   }
 
   // 2. Initialize Lighting System with Theme
   const lightingSystem = new LightingSystem(scene, sceneManager.renderer, currentTheme);
 
-  // 3. Generate Building Data & Procedural Geometry
-  const slots = options.slots || generateBuildingSlots();
-  const buildingBuilder = new BuildingBuilder(BUILDING_CONFIG, slots);
+  // 3. Resolve Building Data: From JSON options or default fallback
+  const activeBuildingConfig = options.buildingConfig?.building || options.buildingConfig || BUILDING_CONFIG;
+  const slots = options.slots || activeBuildingConfig.slots || generateBuildingSlots();
+
+  if (import.meta.env?.DEV) {
+    window.__BUILDING_CONFIG__ = activeBuildingConfig;
+  }
+
+  const buildingBuilder = new BuildingBuilder(activeBuildingConfig, slots);
   const { root: buildingRoot, floorGroups, floorVehicleGroups, slotPadMeshes, slotBuilder, updateElevator, materials } = buildingBuilder.build();
   scene.add(buildingRoot);
 
@@ -66,13 +75,13 @@ export function createBuildingViewer(appContainer, options = {}) {
   }
 
   // 4. Initialize Hotspot System (Numbered circular badges)
-  const hotspotSystem = new HotspotSystem(scene, camera, BUILDING_CONFIG.hotspots, appContainer);
+  const hotspotSystem = new HotspotSystem(scene, camera, activeBuildingConfig.hotspots || [], appContainer);
   if (import.meta.env?.DEV) {
     window.__HOTSPOT_SYSTEM__ = hotspotSystem;
   }
 
   // 4b. Auto Tour System
-  const autoTourSystem = new AutoTourSystem(BUILDING_CONFIG.hotspots, {
+  const autoTourSystem = new AutoTourSystem(activeBuildingConfig.hotspots || [], {
     dwellMs: 3200,
     flyDuration: 1.2
   });
@@ -88,7 +97,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   });
 
   // 5. Initialize Animation System (GSAP Exploded View & Isolate Floor)
-  const animationSystem = new AnimationSystem(camera, controls, floorGroups, BUILDING_CONFIG, buildingRoot);
+  const animationSystem = new AnimationSystem(camera, controls, floorGroups, activeBuildingConfig, buildingRoot);
 
   // 6. Initialize Raycast System (Hover & Click detection with 3D border frames)
   const raycastSystem = new RaycastSystem(camera, domElement, slots, slotBuilder, hotspotSystem, scene, floorGroups);
@@ -105,29 +114,29 @@ export function createBuildingViewer(appContainer, options = {}) {
   let slotModal = null;
 
   if (!isEmbedded) {
-    hud = new HUD(slots, BUILDING_CONFIG, appContainer);
-    floorNavigator = new FloorNavigator(BUILDING_CONFIG.floors, appContainer);
+    hud = new HUD(slots, activeBuildingConfig, appContainer);
+    floorNavigator = new FloorNavigator(activeBuildingConfig.floors || [], appContainer);
     slotModal = new SlotModal(appContainer);
   }
 
   const tooltip = new Tooltip(appContainer);
-  const hotspotModal = new HotspotModal(BUILDING_CONFIG.hotspots, appContainer);
+  const hotspotModal = new HotspotModal(activeBuildingConfig.hotspots || [], appContainer);
 
   // ── Event Bus Routing ────────────────────────────────────────────────────
 
-  bus.on('ui:isolate-floor', (floorIndex) => {
+  listen('ui:isolate-floor', (floorIndex) => {
     animationSystem.isolateFloor(floorIndex);
   });
 
-  bus.on('ui:toggle-explode', (isExploded) => {
+  listen('ui:toggle-explode', (isExploded) => {
     animationSystem.toggleExplode(isExploded);
   });
 
-  bus.on('ui:toggle-night', (isNight) => {
+  listen('ui:toggle-night', (isNight) => {
     lightingSystem.setNightMode(isNight);
   });
 
-  bus.on('ui:toggle-hotspots', (visible) => {
+  listen('ui:toggle-hotspots', (visible) => {
     hotspotSystem.setMarkersVisible(visible);
   });
 
@@ -139,7 +148,7 @@ export function createBuildingViewer(appContainer, options = {}) {
     });
   }
 
-  bus.on('ui:toggle-vehicles', (visible) => {
+  listen('ui:toggle-vehicles', (visible) => {
     vehiclesVisible = visible;
     if (floorVehicleGroups) {
       floorVehicleGroups.forEach((vg) => {
@@ -151,28 +160,28 @@ export function createBuildingViewer(appContainer, options = {}) {
     });
   });
 
-  bus.on('ui:toggle-status-colors', (visible) => {
+  listen('ui:toggle-status-colors', (visible) => {
     slotBuilder.setStatusColorsVisible(visible);
   });
 
-  bus.on('camera:preset', (presetName) => {
+  listen('camera:preset', (presetName) => {
     animationSystem.setCameraPreset(presetName);
   });
 
-  bus.on('camera:fly-to-hotspot', (spot) => {
+  listen('camera:fly-to-hotspot', (spot) => {
     animationSystem.flyToHotspot(spot);
   });
 
   // Auto Tour request routing
-  bus.on('tour:request-start',  () => autoTourSystem.start());
-  bus.on('tour:request-pause',  () => autoTourSystem.pause());
-  bus.on('tour:request-resume', () => autoTourSystem.start());
-  bus.on('tour:request-stop',   () => autoTourSystem.stop());
+  listen('tour:request-start', () => autoTourSystem.start());
+  listen('tour:request-pause', () => autoTourSystem.pause());
+  listen('tour:request-resume', () => autoTourSystem.start());
+  listen('tour:request-stop', () => autoTourSystem.stop());
 
   /**
    * Fly camera to a slot's world position with top-down view
    */
-  bus.on('camera:fly-to-slot', (slot) => {
+  listen('camera:fly-to-slot', (slot) => {
     if (!slot) return;
     animationSystem.flyToSlot(slot);
   });
@@ -180,7 +189,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   /**
    * Visual-only slot highlight from search (no modal)
    */
-  bus.on('slot:highlight', (slot) => {
+  listen('slot:highlight', (slot) => {
     if (!slot) return;
     raycastSystem.setSelectedSlot(slot);
   });
@@ -188,14 +197,14 @@ export function createBuildingViewer(appContainer, options = {}) {
   /**
    * Clear search highlight
    */
-  bus.on('slot:search-clear', () => {
+  listen('slot:search-clear', () => {
     raycastSystem.clearSelection();
   });
 
   /**
    * Update slot color when status changes (from modal actions)
    */
-  bus.on('slot:updated', (updatedSlot) => {
+  listen('slot:updated', (updatedSlot) => {
     slotBuilder.updateSlotColor(updatedSlot.padMesh, updatedSlot.instanceId, updatedSlot.status);
     if (raycastSystem.selectedSlot && raycastSystem.selectedSlot.id === updatedSlot.id) {
       raycastSystem.selectedSlot.status = updatedSlot.status;
@@ -205,7 +214,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   /**
    * Park Vehicle – create a 3D car mesh and position it in the slot
    */
-  bus.on('slot:park-vehicle', (slot) => {
+  listen('slot:park-vehicle', (slot) => {
     if (vehicleMeshMap.has(slot.id)) {
       const old = vehicleMeshMap.get(slot.id);
       old.parent?.remove(old);
@@ -226,7 +235,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   /**
    * Vacate Vehicle – remove the 3D car mesh from the scene
    */
-  bus.on('slot:vacate-vehicle', (slot) => {
+  listen('slot:vacate-vehicle', (slot) => {
     if (vehicleMeshMap.has(slot.id)) {
       const mesh = vehicleMeshMap.get(slot.id);
       mesh.parent?.remove(mesh);
@@ -247,7 +256,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   /**
    * Slot selected event: sync raycast selection and handle floor isolation
    */
-  bus.on('slot:selected', (slot) => {
+  listen('slot:selected', (slot) => {
     if (
       animationSystem.activeIsolatedFloor !== null &&
       animationSystem.activeIsolatedFloor !== slot.floorIndex
@@ -257,11 +266,11 @@ export function createBuildingViewer(appContainer, options = {}) {
     raycastSystem.setSelectedSlot(slot);
   });
 
-  bus.on('slot:deselected', () => {
+  listen('slot:deselected', () => {
     raycastSystem.clearSelection();
   });
 
-  bus.on('ui:theme', (theme) => {
+  listen('ui:theme', (theme) => {
     lightingSystem.setTheme(theme);
   });
 
@@ -299,8 +308,8 @@ export function createBuildingViewer(appContainer, options = {}) {
       // 4. Dispose scene & WebGL renderer
       sceneManager.dispose?.();
 
-      // 5. Clear EventBus handlers
-      bus.clear();
+      // 5. Cleanup internal EventBus listeners
+      unsubs.forEach((u) => u?.());
 
       // 6. Cleanup dev global references
       if (typeof window !== 'undefined') {

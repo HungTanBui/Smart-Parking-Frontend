@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2, Cuboid, Sparkles } from 'lucide-react';
 // @ts-ignore
 import { createBuildingViewer } from './building/createBuildingViewer.js';
 // @ts-ignore
@@ -10,6 +11,7 @@ interface ParkingCanvasProps {
   theme?: 'dark' | 'light';
   ui?: 'standalone' | 'embedded';
   className?: string;
+  configUrl?: string;
   onSlotSelect?: (slot: any) => void;
 }
 
@@ -19,30 +21,88 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   theme = 'dark',
   ui = 'embedded',
   className = '',
+  configUrl,
   onSlotSelect,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const onSlotSelectRef = useRef(onSlotSelect);
+  useEffect(() => {
+    onSlotSelectRef.current = onSlotSelect;
+  }, [onSlotSelect]);
+
+  // Reliable bus listener for slot selection from 3D canvas
+  useEffect(() => {
+    const unsub = bus.on('slot:selected', (slot: any) => {
+      onSlotSelectRef.current?.(slot);
+    });
+    return () => {
+      unsub?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!containerRef.current) return;
 
-    const viewer = createBuildingViewer(containerRef.current, {
-      theme,
-      ui,
-    });
-    viewerRef.current = viewer;
+    let isCancelled = false;
+    setIsLoading(true);
 
-    const unsubSlot = bus.on('slot:selected', (slot: any) => {
-      onSlotSelect?.(slot);
-    });
+    const initViewer = async () => {
+      let lotJsonConfig: any = null;
+
+      // 1. Tải cấu hình JSON riêng biệt của bãi xe (nếu có)
+      const targetUrl = configUrl || (lotId === 'lot-central' ? '/layouts/lot_nguyen_hue.json' : `/layouts/${lotId || 'lot_nguyen_hue'}.json`);
+      try {
+        const res = await fetch(targetUrl);
+        if (res.ok) {
+          lotJsonConfig = await res.json();
+          console.log(`[ParkingCanvas] Loaded JSON configuration for "${lotJsonConfig.name || lotId}":`, targetUrl);
+        }
+      } catch (err) {
+        console.warn(`[ParkingCanvas] Fallback to default config for "${lotId}":`, err);
+      }
+
+      if (isCancelled || !containerRef.current) return;
+
+      try {
+        const viewer = createBuildingViewer(containerRef.current, {
+          theme,
+          ui,
+          lotId,
+          buildingConfig: lotJsonConfig,
+          slots: lotJsonConfig?.slots,
+        });
+        viewerRef.current = viewer;
+
+        // If floorId was already selected before mount, apply isolation
+        if (floorId !== undefined && floorId !== null) {
+          bus.emit('ui:isolate-floor', floorId);
+        }
+      } catch (err) {
+        console.error('[ParkingCanvas] Error initializing 3D viewer:', err);
+      } finally {
+        if (!isCancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    // Yield control so React & browser paint the new page immediately (0ms router lag)
+    const timer = setTimeout(() => {
+      requestAnimationFrame(() => {
+        initViewer();
+      });
+    }, 35);
 
     return () => {
-      unsubSlot?.();
-      viewer?.dispose?.();
+      isCancelled = true;
+      clearTimeout(timer);
+      viewerRef.current?.dispose?.();
       viewerRef.current = null;
     };
-  }, [lotId, ui]);
+  }, [lotId, ui, configUrl]);
 
   // Update theme dynamically without recreating the 3D scene
   useEffect(() => {
@@ -53,17 +113,51 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
 
   // Floor isolation synchronization
   useEffect(() => {
-    if (floorId !== undefined) {
+    if (floorId !== undefined && !isLoading) {
       bus.emit('ui:isolate-floor', floorId);
     }
-  }, [floorId]);
+  }, [floorId, isLoading]);
 
   return (
     <div
       ref={containerRef}
       className={`relative w-full h-full min-h-[400px] overflow-hidden ${className}`}
-    />
+    >
+      {/* High-tech Digital Twin Loading Overlay with smooth fadeout */}
+      <div
+        className={`absolute inset-0 z-30 flex flex-col items-center justify-center bg-[var(--scene-bg)] transition-opacity duration-500 ease-out select-none ${isLoading
+            ? 'opacity-100 pointer-events-auto'
+            : 'opacity-0 pointer-events-none'
+          }`}
+      >
+        <div className="flex flex-col items-center p-6 md:p-7 rounded-3xl bg-[var(--bg-surface)]/95 backdrop-blur-xl border border-[var(--border-main)] shadow-2xl max-w-xs text-center select-none animate-in fade-in zoom-in-95 duration-300">
+          {/* Animated 3D Digital Twin Icon */}
+          <div className="relative w-16 h-16 mb-4 flex items-center justify-center">
+            <div className="absolute inset-0 rounded-2xl bg-emerald-500/20 animate-ping duration-1000" />
+            <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-emerald-400 flex items-center justify-center text-white shadow-lg shadow-emerald-500/30">
+              <Cuboid size={28} className="animate-pulse" />
+            </div>
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center shadow-xs">
+              <Loader2 size={13} className="text-emerald-400 animate-spin" />
+            </div>
+          </div>
+
+          <h4 className="text-sm font-extrabold text-[var(--text-main)] tracking-tight mb-1 flex items-center gap-1.5 justify-center">
+            <span>Khởi tạo Digital Twin 3D</span>
+            <Sparkles size={13} className="text-emerald-400" />
+          </h4>
+          <p className="text-xs text-[var(--text-muted)] font-medium leading-relaxed">
+            Đang tải dữ liệu không gian & cảm biến ô đỗ thời gian thực...
+          </p>
+
+          <div className="w-full mt-4 h-1.5 rounded-full bg-[var(--bg-surface-2)] overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full animate-pulse w-4/5" />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };
 
 export default ParkingCanvas;
+

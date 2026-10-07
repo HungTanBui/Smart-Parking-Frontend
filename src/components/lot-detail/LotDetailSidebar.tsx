@@ -41,17 +41,17 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           : 'w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)]'
       }`}
     >
-      {/* Scrollable Content (Đảm bảo độ rộng cố định bên trong để không bị co chữ khi trượt thu gọn) */}
+      {/* Scrollable Content */}
       <div className="w-[410px] xl:w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
         {/* Title & Badge */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="text-xl font-extrabold text-[var(--text-main)] tracking-tight truncate">
-                Tòa nhà Nguyễn Huệ Plaza
+                Bãi xe Nguyễn Huệ
               </h2>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] whitespace-nowrap shrink-0">
-                ● Mở 24/7
+                ● Đang mở
               </span>
             </div>
             {onToggleCollapse && (
@@ -75,31 +75,28 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
         <div className="grid grid-cols-3 p-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs font-medium text-center">
           <button
             onClick={() => onTabChange('overview')}
-            className={`py-1.5 rounded-lg transition-all ${
-              activeTab === 'overview'
+            className={`py-1.5 rounded-lg transition-all ${activeTab === 'overview'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
+              }`}
           >
             Tổng quan
           </button>
           <button
             onClick={() => onTabChange('map')}
-            className={`py-1.5 rounded-lg transition-all ${
-              activeTab === 'map'
+            className={`py-1.5 rounded-lg transition-all ${activeTab === 'map'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
+              }`}
           >
             Sơ đồ chỗ
           </button>
           <button
             onClick={() => onTabChange('pricing')}
-            className={`py-1.5 rounded-lg transition-all ${
-              activeTab === 'pricing'
+            className={`py-1.5 rounded-lg transition-all ${activeTab === 'pricing'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
+              }`}
           >
             Bảng giá
           </button>
@@ -131,15 +128,15 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 
             {/* 3 Metric Cards */}
             <div className="grid grid-cols-3 gap-2.5">
-              <div className="p-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-center">
+              <div className="p-3 rounded-2xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] text-center shadow-xs">
                 <div className="text-2xl font-black text-[var(--primary)] tracking-tight">12</div>
                 <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">Chỗ ô tô trống</div>
               </div>
-              <div className="p-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-center">
+              <div className="p-3 rounded-2xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] text-center shadow-xs">
                 <div className="text-2xl font-black text-[var(--text-main)] tracking-tight">600 m</div>
                 <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">Từ vị trí của bạn</div>
               </div>
-              <div className="p-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-center">
+              <div className="p-3 rounded-2xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] text-center shadow-xs">
                 <div className="text-2xl font-black text-[var(--text-main)] tracking-tight">5 phút</div>
                 <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">Thời gian lái xe</div>
               </div>
@@ -168,7 +165,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                   <Clock size={15} className="text-[var(--primary)] shrink-0" />
                   Thời gian vận hành
                 </span>
-                <span className="font-semibold text-[var(--text-main)]">24/7 (Cả ngày lễ)</span>
+                <span className="font-semibold text-emerald-500">Đang mở</span>
               </div>
               <div className="flex items-center justify-between text-[var(--text-muted)]">
                 <span className="flex items-center gap-2">
@@ -206,12 +203,12 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 className="w-full h-36 object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
-              <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-medium text-white/90">
-                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60">
+              <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-medium text-white/95 pointer-events-none">
+                <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10">
                   <Building size={12} className="text-emerald-400" />
                   Quy mô 4 Tầng nổi
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-black/60">
+                <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10">
                   Sức chứa 240 xe ô tô
                 </span>
               </div>
@@ -224,19 +221,19 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 Cấu trúc phân tầng nhà xe
               </h3>
               <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]">
-                <div className="p-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs">
                   <div className="font-bold text-[var(--text-main)]">Tầng G</div>
                   <div>Cổng vào/ra & Khách vãng lai</div>
                 </div>
-                <div className="p-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs">
                   <div className="font-bold text-[var(--text-main)]">Tầng F1</div>
                   <div>Sảnh TTTM & Đỗ ưu tiên</div>
                 </div>
-                <div className="p-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs">
                   <div className="font-bold text-[var(--text-main)]">Tầng F2</div>
                   <div>Khu xe lưu thông dài hạn</div>
                 </div>
-                <div className="p-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs">
                   <div className="font-bold text-[var(--text-main)]">Rooftop</div>
                   <div>Tầng mái ngoài trời thoáng mát</div>
                 </div>
@@ -252,30 +249,30 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
               <ul className="space-y-2 text-[11px] text-[var(--text-muted)]">
                 <li className="flex items-start gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                  <span><strong>Barrier LPR tự động:</strong> Nhận dạng biển số đa góc trong 0.8 giây.</span>
+                  <span><strong className="text-[var(--text-main)] font-semibold">Barrier LPR tự động:</strong> Nhận dạng biển số đa góc trong 0.8 giây.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                  <span><strong>Thang máy trung tâm:</strong> Kết nối trực tiếp khu mua sắm và ẩm thực.</span>
+                  <span><strong className="text-[var(--text-main)] font-semibold">Thang máy trung tâm:</strong> Kết nối trực tiếp khu mua sắm và ẩm thực.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                  <span><strong>Hệ thống PCCC tự động:</strong> Sprinkler & cảm biến nhiệt độ chuẩn quốc tế.</span>
+                  <span><strong className="text-[var(--text-main)] font-semibold">Hệ thống PCCC tự động:</strong> Sprinkler & cảm biến nhiệt độ chuẩn quốc tế.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                  <span><strong>An ninh giám sát 24/7:</strong> Camera AI quét liên tục chống va quẹt.</span>
+                  <span><strong className="text-[var(--text-main)] font-semibold">An ninh giám sát 24/7:</strong> Camera AI quét liên tục chống va quẹt.</span>
                 </li>
               </ul>
             </div>
 
-            {/* Quy định bãi đỗ */}
-            <div className="p-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-1.5 text-[11px] text-[var(--text-muted)]">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)]">
-                <AlertCircle size={13} className="text-amber-500" />
+            {/* Quy định bãi đỗ / an toàn tách biệt hẳn với nhóm tiện ích */}
+            <div className="p-3.5 rounded-2xl bg-[var(--warning-card-bg)] border border-[var(--warning-card-border)] space-y-1.5 text-[11px] text-[var(--warning-card-text)]">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--warning-card-title)]">
+                <AlertCircle size={14} className="text-[var(--warning-card-title)] shrink-0" />
                 Quy định an toàn
               </div>
-              <p>Tốc độ lưu thông tối đa trong nhà xe là 10 km/h. Vui lòng tắt máy xe khi đỗ quá 3 phút và khóa cửa cẩn thận.</p>
+              <p className="leading-relaxed">Tốc độ lưu thông tối đa trong nhà xe là 10 km/h. Vui lòng tắt máy xe khi đỗ quá 3 phút và khóa cửa cẩn thận.</p>
             </div>
           </div>
         )}
@@ -320,7 +317,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 Gói vé thuê bao tháng
               </div>
               <div className="space-y-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex justify-between items-center">
+                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs flex justify-between items-center">
                   <div>
                     <div className="font-bold text-[var(--text-main)]">Ô tô cố định vị trí</div>
                     <div className="text-[11px] text-[var(--text-muted)]">Giữ riêng 1 ô đỗ cá nhân</div>
@@ -330,7 +327,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                   </div>
                 </div>
 
-                <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex justify-between items-center">
+                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs flex justify-between items-center">
                   <div>
                     <div className="font-bold text-[var(--text-main)]">Ô tô linh hoạt</div>
                     <div className="text-[11px] text-[var(--text-muted)]">Tự do vào đỗ vị trí trống</div>
