@@ -82,6 +82,8 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
       setIsTouring(false);
     } else {
       setTourCompleted(false);
+      onViewModeChange('3d');
+      bus.emit('ui:isolate-floor', null);
       bus.emit('tour:request-start');
       setIsTouring(true);
     }
@@ -98,6 +100,7 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
           <button
             onClick={() => {
               onViewModeChange('3d');
+              bus.emit('ui:isolate-floor', null);
               bus.emit('camera:preset', 'isometric');
             }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === '3d'

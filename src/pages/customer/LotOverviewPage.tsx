@@ -49,13 +49,23 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   };
 
   React.useEffect(() => {
+    const unsubReqStart = bus.on('tour:request-start', () => {
+      handleFloorChange(null);
+      setViewMode('3d');
+    });
+    const unsubStart = bus.on('tour:started', () => {
+      handleFloorChange(null);
+      setViewMode('3d');
+    });
     const unsubComp = bus.on('tour:completed', () => {
-      setCurrentFloor(null);
+      handleFloorChange(null);
     });
     const unsubStop = bus.on('tour:stopped', () => {
-      setCurrentFloor(null);
+      handleFloorChange(null);
     });
     return () => {
+      unsubReqStart?.();
+      unsubStart?.();
       unsubComp?.();
       unsubStop?.();
     };
@@ -126,8 +136,12 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
             viewMode={viewMode}
             onViewModeChange={(mode) => {
               setViewMode(mode);
-              if (mode === '2d' && currentFloor === null) {
-                handleFloorChange(0); // Mặc định về Tầng G khi chuyển sang 2D
+              if (mode === '2d') {
+                if (currentFloor === null) {
+                  handleFloorChange(0); // Mặc định về Tầng G khi chuyển sang 2D
+                }
+              } else if (mode === '3d') {
+                handleFloorChange(null); // Luôn reset về trạng thái full tầng khi bấm nút 3D!
               }
             }}
             onSelectOptimalSpot={handleSelectOptimalSpot}
