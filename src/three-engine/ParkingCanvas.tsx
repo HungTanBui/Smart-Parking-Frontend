@@ -126,8 +126,8 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       {/* High-tech Digital Twin Loading Overlay with smooth fadeout */}
       <div
         className={`absolute inset-0 z-30 flex flex-col items-center justify-center bg-[var(--scene-bg)] transition-opacity duration-500 ease-out select-none ${isLoading
-            ? 'opacity-100 pointer-events-auto'
-            : 'opacity-0 pointer-events-none'
+          ? 'opacity-100 pointer-events-auto'
+          : 'opacity-0 pointer-events-none'
           }`}
       >
         <div className="flex flex-col items-center p-6 md:p-7 rounded-3xl bg-[var(--bg-surface)]/95 backdrop-blur-xl border border-[var(--border-main)] shadow-2xl max-w-xs text-center select-none animate-in fade-in zoom-in-95 duration-300">
@@ -143,11 +143,11 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           </div>
 
           <h4 className="text-sm font-extrabold text-[var(--text-main)] tracking-tight mb-1 flex items-center gap-1.5 justify-center">
-            <span>Khởi tạo Digital Twin 3D</span>
+            <span>Khởi tạo mô hình 3D</span>
             <Sparkles size={13} className="text-emerald-400" />
           </h4>
           <p className="text-xs text-[var(--text-muted)] font-medium leading-relaxed">
-            Đang tải dữ liệu không gian & cảm biến ô đỗ thời gian thực...
+            Đang tải dữ liệu...
           </p>
 
           <div className="w-full mt-4 h-1.5 rounded-full bg-[var(--bg-surface-2)] overflow-hidden">

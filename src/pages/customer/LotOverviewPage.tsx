@@ -8,6 +8,7 @@ import MapToolbar from '@/components/lot-detail/MapToolbar';
 import SelectedSpotCard, { SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import MapLegend from '@/components/lot-detail/MapLegend';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
+import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 
@@ -128,7 +129,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
             onViewModeChange={(mode) => {
               setViewMode(mode);
               if (mode === '2d' && currentFloor === null) {
-                handleFloorChange(0); // Chuyển sang 2D thì mặc định về Tầng G
+                handleFloorChange(0); // Mặc định về Tầng G khi chuyển sang 2D
               }
             }}
             onSelectOptimalSpot={handleSelectOptimalSpot}
@@ -190,30 +191,53 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
               })}
             </div>
 
-            <ParkingCanvas
-              lotId="lot-central"
-              floorId={currentFloor}
-              theme={theme}
-              ui="embedded"
-              className="w-full h-full"
-              onSlotSelect={(slot) => {
-                if (!slot) return;
-                if (slot.floorIndex !== undefined) {
-                  setCurrentFloor(slot.floorIndex);
-                }
-                const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                const rowLabel = slot.rowName ? `${slot.rowName} (${slot.rowCode})` : (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
-                setSelectedSpot({
-                  id: slot.id,
-                  floorName: fName,
-                  zone: rowLabel,
-                  distanceToLift: slot.col <= 4 ? 'Cách thang máy 10m' : 'Cách thang máy 22m',
-                  pricePer90Min: '30.000 đ',
-                  isNearElevator: slot.col <= 4,
-                  status: slot.status,
-                });
-              }}
-            />
+            {/* Chuyển đổi giữa Mô hình 3D và Bản vẽ 2D SVG */}
+            {viewMode === '3d' ? (
+              <ParkingCanvas
+                lotId="lot-central"
+                floorId={currentFloor}
+                theme={theme}
+                ui="embedded"
+                className="w-full h-full"
+                onSlotSelect={(slot) => {
+                  if (!slot) return;
+                  if (slot.floorIndex !== undefined) {
+                    setCurrentFloor(slot.floorIndex);
+                  }
+                  const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                  const rowLabel = slot.rowName ? `${slot.rowName} (${slot.rowCode})` : (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                  setSelectedSpot({
+                    id: slot.id,
+                    floorName: fName,
+                    zone: rowLabel,
+                    distanceToLift: slot.col <= 4 ? 'Cách thang máy 10m' : 'Cách thang máy 22m',
+                    pricePer90Min: '30.000 đ',
+                    isNearElevator: slot.col <= 4,
+                    status: slot.status,
+                  });
+                }}
+              />
+            ) : (
+              <ParkingSVGMap 
+                lotId="lot-central"
+                floorId={currentFloor}
+                className="w-full h-full"
+                onSlotSelect={(slot) => {
+                  if (!slot) return;
+                  const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                  const rowLabel = slot.rowName ? `${slot.rowName} (${slot.rowCode})` : (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                  setSelectedSpot({
+                    id: slot.id,
+                    floorName: fName,
+                    zone: rowLabel,
+                    distanceToLift: slot.col <= 4 ? 'Cách thang máy 10m' : 'Cách thang máy 22m',
+                    pricePer90Min: '30.000 đ',
+                    isNearElevator: slot.col <= 4,
+                    status: slot.status,
+                  });
+                }}
+              />
+            )}
 
             {/* Floating Selected Spot Card */}
             {selectedSpot && (
