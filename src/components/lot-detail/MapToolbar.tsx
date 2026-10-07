@@ -35,20 +35,17 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   const [showStatusColors, setShowStatusColors] = useState(true);
   const [isExploded, setIsExploded] = useState(false);
   const [isTouring, setIsTouring] = useState(false);
-  const [tourCompleted, setTourCompleted] = useState(false);
   const [isToolsExpanded, setIsToolsExpanded] = useState(true);
 
   useEffect(() => {
     const unsubStart = bus.on('tour:started', () => {
       setIsTouring(true);
-      setTourCompleted(false);
     });
     const unsubStop = bus.on('tour:stopped', () => {
       setIsTouring(false);
     });
     const unsubComplete = bus.on('tour:completed', () => {
       setIsTouring(false);
-      setTourCompleted(true);
     });
 
     return () => {
@@ -81,7 +78,6 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
       bus.emit('tour:request-stop');
       setIsTouring(false);
     } else {
-      setTourCompleted(false);
       onViewModeChange('3d');
       bus.emit('ui:isolate-floor', null);
       bus.emit('tour:request-start');
@@ -173,23 +169,15 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
               onClick={handleToggleTour}
               className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center relative shrink-0 ${isTouring
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold animate-pulse'
-                : tourCompleted
-                  ? 'bg-[var(--bg-surface-2)] text-[var(--primary)] border-[var(--primary)]/60 hover:border-[var(--primary)] shadow-xs'
-                  : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
+                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                 }`}
-              title={isTouring ? "Tạm dừng Auto Play" : tourCompleted ? "Đã xem xong - Bấm để xem lại" : "Auto Play"}
-              aria-label={isTouring ? "Tạm dừng Auto Play" : tourCompleted ? "Đã xem xong - Bấm để xem lại" : "Auto Play"}
+              title={isTouring ? "Tạm dừng Auto Play" : "Auto Play"}
+              aria-label={isTouring ? "Tạm dừng Auto Play" : "Auto Play"}
             >
               {isTouring ? (
                 <Pause size={16} />
               ) : (
-                <Play size={16} className={tourCompleted ? "translate-x-[1px]" : "translate-x-[1px]"} />
-              )}
-              {tourCompleted && !isTouring && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[var(--primary)] border-2 border-[var(--bg-surface)] animate-ping" />
-              )}
-              {tourCompleted && !isTouring && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[var(--primary)] border-2 border-[var(--bg-surface)]" />
+                <Play size={16} className="translate-x-[1px]" />
               )}
             </button>
 
