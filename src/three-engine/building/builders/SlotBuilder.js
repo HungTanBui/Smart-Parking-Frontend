@@ -30,8 +30,8 @@ export class SlotBuilder {
     });
 
     this.stallFrameGeo = this._createStallFrameGeometry(2.7, 5.2, 0.08);
-    this.straightArrowGeo = this._createStraightArrowGeometry(0.38, 1.4, 0.95, 0.9);
-    this.turnLeftArrowGeo = this._createTurnLeftArrowGeometry(1.3, 0.38, 0.95, 0.85);
+    this.straightArrowGeo = this._createStraightArrowGeometry(0.26, 0.98, 0.66, 0.63);
+    this.turnLeftArrowGeo = this._createTurnLeftArrowGeometry(1.3, 0.26, 0.66, 0.59);
     this.padMeshes = [];
     this.statusColorsVisible = true;
   }

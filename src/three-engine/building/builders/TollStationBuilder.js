@@ -770,6 +770,7 @@ export class TollStationBuilder {
     geo.rotateX(-Math.PI / 2);
 
     const mesh = new THREE.Mesh(geo, this.whiteMarkingMat);
+    mesh.scale.set(0.7, 1.0, 0.7);
     mesh.position.set(x, 0.028, z);
     mesh.rotation.y = rotY;
     return mesh;
@@ -779,6 +780,7 @@ export class TollStationBuilder {
    * Helper: Vector Shape Straight Arrow (Mũi tên đi thẳng sắc nét)
    */
   _createStraightArrow(x, z, scale = 1.0, rotY = 0) {
+    scale = scale * 0.7;
     const shape = new THREE.Shape();
     const hw = 0.22 * scale;
     const len = 1.4 * scale;
@@ -811,6 +813,7 @@ export class TollStationBuilder {
    * Helper: Vector Shape Bifurcation Arrow (Mũi tên 2 chiều: Đi thẳng & Rẽ phải khớp đúng ảnh thực tế)
    */
   _createBifurcationArrow(x, z, scale = 1.0, rotY = 0) {
+    scale = scale * 0.7;
     const shape = new THREE.Shape();
     const hw = 0.22 * scale;
 
