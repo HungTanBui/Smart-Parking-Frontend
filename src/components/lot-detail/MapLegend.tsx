@@ -6,7 +6,7 @@ export const MapLegend: React.FC = () => {
     <div className="h-10 px-4 md:px-6 flex items-center justify-between border-t border-[var(--border-main)] bg-[var(--bg-surface)] text-[11px] select-none shrink-0 overflow-x-auto gap-4 transition-colors z-10">
       {/* Left: Status indicators */}
       <div className="flex items-center gap-4 shrink-0 text-[var(--text-muted)] font-medium">
-        <span className="font-bold text-[var(--text-main)]">Chú giải ô đỗ:</span>
+        <span className="font-bold text-[var(--text-main)]">Chú thích:</span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-avail)] shadow-xs shadow-[var(--primary-glow)]" />
           Còn trống

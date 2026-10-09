@@ -761,3 +761,68 @@ export class TextureGenerator {
     return texture;
   }
 }
+
+// In-memory canvas cache for instant texture reuse across page navigations
+const _canvasCache = new Map();
+
+function memoizeTexture(targetMethod, name) {
+  return function (...args) {
+    const key = `${name}_${args.join('_')}`;
+    const cached = _canvasCache.get(key);
+    if (!cached) {
+      const tex = targetMethod.apply(this, args);
+      if (tex && tex.image) {
+        _canvasCache.set(key, {
+          canvas: tex.image,
+          wrapS: tex.wrapS,
+          wrapT: tex.wrapT,
+          colorSpace: tex.colorSpace,
+        });
+      }
+      return tex;
+    }
+    const tex = new THREE.CanvasTexture(cached.canvas);
+    tex.wrapS = cached.wrapS;
+    tex.wrapT = cached.wrapT;
+    if (cached.colorSpace) tex.colorSpace = cached.colorSpace;
+    return tex;
+  };
+}
+
+// Wrap all procedural texture methods for 0ms subsequent calls
+[
+  'createConcreteTexture',
+  'createRampRoadTexture',
+  'createGroundTexture',
+  'createConcreteBumpTexture',
+  'createBrickTexture',
+  'createBrickBumpTexture',
+  'createFacadePanelTexture',
+  'createWallTexture',
+  'createWeatheredWhiteMetalTexture',
+  'createBillboardTexture',
+  'createDirectionalArrowTexture',
+  'createColumnTexture',
+  'createColumnBumpTexture',
+].forEach((methodName) => {
+  if (typeof TextureGenerator[methodName] === 'function') {
+    TextureGenerator[methodName] = memoizeTexture(TextureGenerator[methodName], methodName);
+  }
+});
+
+// Prewarm function to run in background during idle time
+TextureGenerator.prewarm = function () {
+  TextureGenerator.createConcreteTexture();
+  TextureGenerator.createConcreteBumpTexture();
+  TextureGenerator.createGroundTexture();
+  TextureGenerator.createRampRoadTexture();
+  TextureGenerator.createWallTexture();
+  TextureGenerator.createFacadePanelTexture();
+  TextureGenerator.createBrickTexture();
+  TextureGenerator.createBrickBumpTexture();
+  TextureGenerator.createColumnTexture();
+  TextureGenerator.createColumnBumpTexture();
+  TextureGenerator.createBillboardTexture();
+  TextureGenerator.createWeatheredWhiteMetalTexture();
+  TextureGenerator.createDirectionalArrowTexture();
+};

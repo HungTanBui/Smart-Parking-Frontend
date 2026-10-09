@@ -133,7 +133,10 @@ export class AutoTourSystem {
   }
 
   dispose() {
-    this.stop();
     this._clearDwell();
+    this._isRunning = false;
+    this._isPaused  = false;
+    this._stepIndex = 0;
   }
 }
+

@@ -1,0 +1,22 @@
+## Build artifacts
+node_modules/
+dist/
+dist-ssr/
+
+## Secrets
+.env
+.env.*
+!.env.example
+
+## Git
+.git/
+.gitignore
+
+## Editor
+.vs/
+.vscode/
+*.log
+
+## Large assets không cần trong Docker build
+screenshot_dark.png
+screenshot_light.png

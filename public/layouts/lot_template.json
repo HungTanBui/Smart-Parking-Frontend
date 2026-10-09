@@ -1,0 +1,60 @@
+{
+  "id": "lot_template",
+  "name": "Tên Bãi Xe Mẫu",
+  "code": "MAU-01",
+  "address": "Địa chỉ bãi xe...",
+  "facilityType": "multi_level_building",
+  "totalSpots": 100,
+  "availableSpots": 50,
+  "dimensions": {
+    "width": 60,
+    "depth": 30,
+    "floorHeight": 3.5,
+    "slabThickness": 0.3
+  },
+  "ramp": {
+    "type": "switchback",
+    "length": 50,
+    "width": 5,
+    "frontZ": 15,
+    "wallHeight": 1.1
+  },
+  "floors": [
+    {
+      "id": "floor_0",
+      "index": 0,
+      "name": "Tầng Trệt",
+      "shortName": "G",
+      "elevation": 0,
+      "isRooftop": false,
+      "slotPrefix": "G"
+    },
+    {
+      "id": "floor_1",
+      "index": 1,
+      "name": "Tầng 1",
+      "shortName": "F1",
+      "elevation": 3.5,
+      "isRooftop": true,
+      "slotPrefix": "1"
+    }
+  ],
+  "slots": [
+    {
+      "id": "G-A01",
+      "index": 1,
+      "floorIndex": 0,
+      "floorName": "Tầng Trệt",
+      "rowCode": "A",
+      "rowName": "Dãy A",
+      "col": 1,
+      "position": {
+        "x": -10,
+        "y": 0.02,
+        "z": -8
+      },
+      "rotationY": 0,
+      "status": "available"
+    }
+  ]
+}

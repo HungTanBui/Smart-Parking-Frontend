@@ -1,62 +1,154 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, User, Sun, Moon } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { User, Sun, Moon, Bell, ChevronDown, Check } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { useUserStore, ROLE_LABELS, UserRole } from '@/stores/useUserStore';
 
-interface LotDetailHeaderProps {
-  lotName?: string;
-  availableCount?: number;
-}
-
-export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
-  lotName = 'Tòa nhà Nguyễn Huệ Plaza',
-  availableCount = 48,
-}) => {
-  const navigate = useNavigate();
+export const LotDetailHeader: React.FC = () => {
   const { theme, toggleTheme } = useThemeStore();
+  const { userName, role, setRole } = useUserStore();
+  const [activeTab, setActiveTab] = useState<'home' | 'find' | 'booking' | 'vehicles' | 'profile'>('booking');
+  const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
+  const roleMenuRef = useRef<HTMLDivElement>(null);
+
+  const navItems = [
+    { id: 'home' as const, label: 'Trang chủ' },
+    { id: 'find' as const, label: 'Tìm bãi' },
+    { id: 'booking' as const, label: 'Đặt chỗ' },
+    { id: 'vehicles' as const, label: 'Xe' },
+    { id: 'profile' as const, label: 'Tôi' },
+  ];
+
+  const roleOptions: { key: UserRole; label: string; desc: string }[] = [
+    { key: 'customer', label: 'Khách hàng', desc: 'Đặt chỗ & thanh toán gửi xe' },
+    { key: 'manager', label: 'Quản lý', desc: 'Quản lý hoạt động bãi xe' },
+    { key: 'staff', label: 'Nhân viên', desc: 'Soát vé & điều phối mặt bãi' },
+    { key: 'admin', label: 'Admin', desc: 'Toàn quyền cấu hình hệ thống' },
+  ];
+
+  // Close role menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (roleMenuRef.current && !roleMenuRef.current.contains(e.target as Node)) {
+        setIsRoleMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   return (
-    <header className="h-16 px-4 md:px-6 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors">
-      {/* Left: Back & Title & Status Badges */}
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => navigate('/lots')}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-sm font-medium transition-colors text-[var(--text-main)]"
-          title="Quay lại danh sách bãi xe"
-        >
-          <ChevronLeft size={16} />
-          <span className="hidden sm:inline">Tìm bãi xe</span>
-        </button>
-
-        <h1 className="text-base md:text-lg font-bold text-[var(--text-main)] tracking-tight">
-          {lotName}
-        </h1>
-
-        <div className="hidden sm:flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse" />
-            Hoạt động
-          </span>
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)]">
-            Còn {availableCount} chỗ
-          </span>
-        </div>
+    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-30 relative">
+      {/* 1. Left: SPACEIN Brand */}
+      <div className="flex items-center">
+        <Link to="/" className="flex items-center group shrink-0">
+          <img
+            src="/landing/spacein-logo.png"
+            alt="SPACEIN"
+            className="h-3.5 sm:h-4 w-auto object-contain transition-transform "
+          />
+        </Link>
       </div>
 
-      {/* Right: Actions (Theme Toggle, User Profile) */}
-      <div className="flex items-center gap-2.5">
-        {/* Dark/Light mode button */}
+      {/* 2. Center: Navigation Tabs (Trang chủ, Tìm bãi, Đặt chỗ, Xe, Tôi) */}
+      <nav className="flex items-center gap-5 sm:gap-7 md:gap-9">
+        {navItems.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex flex-col items-center cursor-pointer ${isActive
+                ? 'text-[var(--text-main)] font-bold'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+            >
+              <span>{item.label}</span>
+              {isActive && (
+                <span className="absolute -bottom-2 w-full h-[2px] bg-[#00E575] rounded-full" />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* 3. Right: Bell Notification, Profile & Theme Toggle */}
+      <div className="flex items-center gap-3 md:gap-4">
+        {/* Theme Toggle Button */}
         <button
           id="btn-theme-toggle"
           onClick={toggleTheme}
-          className="p-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs"
+          className="p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs"
           title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
         >
-          {theme === 'dark' ? <Sun size={17} className="text-amber-400" /> : <Moon size={17} className="text-emerald-700" />}
+          {theme === 'dark' ? (
+            <Sun size={15} className="text-amber-400" />
+          ) : (
+            <Moon size={15} className="text-emerald-700" />
+          )}
         </button>
 
-        <div className="w-8 h-8 rounded-full bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center font-bold text-xs shadow-sm">
-          <User size={16} />
+        {/* Notification Bell */}
+        <button
+          className="relative p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+          title="Thông báo"
+        >
+          <Bell size={18} />
+          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#00E575] ring-2 ring-[var(--bg-surface)]" />
+        </button>
+
+        {/* User Info & Avatar with Interactive Role Dropdown */}
+        <div className="relative" ref={roleMenuRef}>
+          <button
+            onClick={() => setIsRoleMenuOpen(!isRoleMenuOpen)}
+            className="flex items-center gap-2.5 pl-1 py-1 rounded-xl hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer text-left"
+            title="Nhấn để đổi vai trò tài khoản"
+          >
+            <div className="flex flex-col text-right leading-tight hidden sm:flex">
+              <span className="text-xs md:text-sm font-bold text-[var(--text-main)]">
+                {userName}
+              </span>
+              <span className="text-[11px] text-[var(--text-muted)] font-normal flex items-center justify-end gap-1">
+                <span>{ROLE_LABELS[role] || 'Khách hàng'}</span>
+                <ChevronDown size={11} className={`text-[var(--text-muted)] transition-transform ${isRoleMenuOpen ? 'rotate-180' : ''}`} />
+              </span>
+            </div>
+
+            <div className="w-8 h-8 rounded-full bg-[#00E575] text-[#0a0f18] flex items-center justify-center font-bold shadow-sm shrink-0">
+              <User size={17} />
+            </div>
+          </button>
+
+          {/* Role Selection Dropdown Menu */}
+          {isRoleMenuOpen && (
+            <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="px-3 py-2 text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider border-b border-[var(--border-main)] mb-1">
+                Vai trò tài khoản (Role)
+              </div>
+              {roleOptions.map((opt) => {
+                const isSelected = role === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    onClick={() => {
+                      setRole(opt.key);
+                      setIsRoleMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${isSelected
+                      ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
+                      : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                      }`}
+                  >
+                    <div>
+                      <div className="text-xs font-semibold">{opt.label}</div>
+                      <div className="text-[10px] text-[var(--text-muted)]">{opt.desc}</div>
+                    </div>
+                    {isSelected && <Check size={14} className="text-[#00E575] shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </header>
@@ -64,3 +156,4 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 };
 
 export default LotDetailHeader;
+

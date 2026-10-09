@@ -2,6 +2,8 @@
 @import "tailwindcss";
 
 @theme {
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --color-inverse-primary: #006e2f;
   --color-surface-dim: #101412;
   --color-on-error-container: #ffdad6;
@@ -115,41 +117,45 @@
   --text-display-hero-mobile--line-height: 40px;
   --text-display-hero-mobile--font-weight: 700;
 }
-
-
 :root,
 [data-theme="dark"] {
   /* CHẾ ĐỘ TỐI: Nền đen carbon, panel xám đen, nút xanh lá dạ quang, chữ đen trên nút xanh lá */
   --bg-page: #0b0e0c;
-  --bg-surface: #000000;
-  --bg-surface-2: #18201b;
-  --bg-surface-3: #202a24;
-  --bg-surface-hover: #26332c;
+  --bg-surface: #0B0F17;
+  --bg-surface-2: #161F30;
+  --bg-surface-3: #1E293B;
+  --bg-surface-hover: #223049;
 
-  --border-main: #1f2923;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-accent: rgba(34, 197, 94, 0.4);
+  --border-main: rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(255, 255, 255, 0.04);
+  --border-accent: rgba(16, 185, 129, 0.4);
 
-  --text-main: #f1f7f3;
-  --text-muted: #9ca3af;
-  --text-dim: #64748b;
+  --text-main: #F8FAFC;
+  --text-muted: #94A3B8;
+  --text-dim: #64748B;
 
-  --primary: #22c55e;
-  --primary-hover: #16a34a;
-  --primary-soft: rgba(34, 197, 94, 0.15);
-  --primary-glow: rgba(34, 197, 94, 0.35);
-  --on-primary: #052e16;
-  /* Chữ đen/xanh đậm trên nền nút xanh neon */
-  --secondary: #4ade80;
-  --tertiary: #16a34a;
+  --primary: #10B981;
+  --primary-hover: #059669;
+  --primary-soft: rgba(16, 185, 129, 0.15);
+  --primary-glow: rgba(16, 185, 129, 0.35);
+  --on-primary: #FFFFFF;
 
-  --status-avail: #22c55e;
-  --status-occ: #ef4444;
-  --status-res: #f59e0b;
-  --status-maint: #64748b;
+  --secondary: #34D399;
+  --tertiary: #059669;
 
-  /* Nền 3D tòa nhà luôn giữ màu xám nguyên bản của mô hình */
-  --scene-bg: #38393e;
+  --status-avail: #10B981;
+  --status-occ: #EF4444;
+  --status-res: #F59E0B;
+  --status-maint: #64748B;
+
+  /* Quy định an toàn (Warning card): Nền #1C1917, viền #F59E0B, chữ #FDE68A */
+  --warning-card-bg: #1C1917;
+  --warning-card-border: rgba(245, 158, 11, 0.5);
+  --warning-card-title: #F59E0B;
+  --warning-card-text: #FDE68A;
+
+  /* Nền 3D tòa nhà đồng bộ tone slate/navy */
+  --scene-bg: #151D2C;
 }
 
 [data-theme="light"] {
@@ -157,16 +163,16 @@
   --bg-page: #f8fafc;
   --bg-surface: #ffffff;
   --bg-surface-2: #f1f5f9;
-  --bg-surface-3: #e2e8f0;
-  --bg-surface-hover: #f1f5f9;
+  --bg-surface-3: #ffffff;
+  --bg-surface-hover: #e2e8f0;
 
   --border-main: #e2e8f0;
   --border-subtle: #f1f5f9;
   --border-accent: rgba(0, 135, 90, 0.3);
 
   --text-main: #0f172a;
-  --text-muted: #4b5563;
-  --text-dim: #94a3b8;
+  --text-muted: #475569;
+  --text-dim: #64748b;
 
   --primary: #00875a;
   /* Xanh ngọc lục bảo chuẩn ảnh mẫu Image 1 */
@@ -183,24 +189,72 @@
   --status-res: #f59e0b;
   --status-maint: #94a3b8;
 
+  /* Quy định an toàn (Warning card - Chế độ sáng đúng như ảnh mẫu) */
+  --warning-card-bg: #FEF3C7;
+  --warning-card-border: #FCD34D;
+  --warning-card-title: #B45309;
+  --warning-card-text: #92400E;
+
   /* Nền 3D tòa nhà luôn giữ màu xám nguyên bản của mô hình */
   --scene-bg: #38393e;
 }
 
 :root {
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color-scheme: dark light;
 }
 
-body {
+html,
+body,
+#root {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
   background-color: var(--bg-page);
   color: var(--text-main);
   transition: background-color 0.2s ease, color 0.2s ease;
-  font-family: 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+/* Hide native Edge / IE eye reveal icon for password inputs */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+/* Force clean white background on browser autofilled inputs */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #0b3b2c !important;
+  color: #0b3b2c !important;
+  caret-color: #0b3b2c !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Đổi con trỏ chuột sang dạng click (pointer) cho toàn bộ button */
+button,
+[role="button"],
+input[type="button"],
+input[type="submit"],
+input[type="reset"] {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"][aria-disabled="true"],
+input[type="button"]:disabled,
+input[type="submit"]:disabled {
+  cursor: not-allowed;
 }
 
 /* Custom scrollbars matching theme */
@@ -220,4 +274,245 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-dim);
+}
+
+/* Animations for simulated map & GPS route */
+@keyframes dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes bounceSubtle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-bounce-subtle {
+  animation: bounceSubtle 2s ease-in-out infinite;
+}
+
+/* P-Bot Mascot Animations */
+@keyframes pbotFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1.5deg);
+  }
+}
+
+@keyframes pbotHop {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  30% {
+    transform: translateY(-14px) scale(0.96, 1.05);
+  }
+  60% {
+    transform: translateY(2px) scale(1.05, 0.95);
+  }
+}
+
+@keyframes pbotWiggle {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(-6deg) scale(1.04);
+  }
+  75% {
+    transform: rotate(6deg) scale(1.04);
+  }
+}
+
+.animate-pbot-float {
+  animation: pbotFloat 3.2s ease-in-out infinite;
+}
+
+.animate-pbot-hop {
+  animation: pbotHop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.animate-pbot-wiggle {
+  animation: pbotWiggle 0.6s ease-in-out;
+}
+
+/* ==========================================================================
+   LANDING PAGE BUTTONS:
+   - Type A (.btn-landing-sweep): Nền trắng, hover quét màu xanh lá từ trái qua,
+     khi đưa chuột ra tiếp tục trôi qua bên phải để biến mất.
+   - Type B (.btn-landing-sweep-white): Giữ nền cũ, hover quét màu trắng từ trái qua,
+     khi đưa chuột ra tiếp tục trôi qua bên phải để biến mất.
+   ========================================================================== */
+
+/* Type A: Nền trắng mặc định, hover quét màu xanh lá chủ đạo (#1b5e20) */
+.btn-landing-sweep {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff !important;
+  color: #1b5e20 !important;
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  isolation: isolate;
+  z-index: 1;
+  transition: color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-sweep::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background: linear-gradient(90deg, #1b5e20 0%, #144718 100%);
+  transform: scaleX(0);
+  transform-origin: right; /* Chuột ra: co tiếp về bên phải */
+  transition: transform 0.42s cubic-bezier(0.25, 1, 0.5, 1);
+  z-index: -1;
+  border-radius: inherit;
+}
+
+.btn-landing-sweep:hover::before {
+  transform: scaleX(1);
+  transform-origin: left; /* Chuột vào: quét từ bên trái qua */
+}
+
+.btn-landing-sweep:hover {
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 8px 24px rgba(27, 94, 32, 0.35);
+}
+
+.btn-landing-sweep *,
+.btn-landing-sweep svg {
+  color: inherit;
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-sweep:hover *,
+.btn-landing-sweep:hover svg {
+  color: #ffffff !important;
+}
+
+.btn-landing-sweep:active {
+  transform: scale(0.97);
+}
+
+/* Type B: Giữ nền cũ, hover quét màu TRẮNG từ trái qua phải, chuột ra tiếp tục trôi sang phải */
+.btn-landing-sweep-white {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 1;
+  transition: color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-sweep-white::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background-color: #ffffff;
+  transform: scaleX(0);
+  transform-origin: right; /* Chuột ra: co tiếp về bên phải */
+  transition: transform 0.42s cubic-bezier(0.25, 1, 0.5, 1);
+  z-index: -1;
+  border-radius: inherit;
+}
+
+.btn-landing-sweep-white:hover::before {
+  transform: scaleX(1);
+  transform-origin: left; /* Chuột vào: quét từ bên trái qua */
+}
+
+.btn-landing-sweep-white:hover {
+  color: #1b5e20 !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 24px rgba(255, 255, 255, 0.22);
+}
+
+.btn-landing-sweep-white *,
+.btn-landing-sweep-white svg {
+  color: inherit;
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-sweep-white:hover *,
+.btn-landing-sweep-white:hover svg {
+  color: #1b5e20 !important;
+}
+
+.btn-landing-sweep-white:active {
+  transform: scale(0.97);
+}
+
+/* Type C: Nền xanh lá chủ đạo mặc định, hover quét màu TRẮNG từ trái qua phải, không viền, tràn đều 100% */
+.btn-landing-green-sweep-white {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #1b5e20 0%, #144718 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(27, 94, 32, 0.25);
+  isolation: isolate;
+  z-index: 1;
+  transition: color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-green-sweep-white::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background-color: #ffffff;
+  transform: scaleX(0);
+  transform-origin: right; /* Chuột ra: co tiếp về bên phải */
+  transition: transform 0.42s cubic-bezier(0.25, 1, 0.5, 1);
+  z-index: -1;
+  border-radius: inherit;
+}
+
+.btn-landing-green-sweep-white:hover::before {
+  transform: scaleX(1);
+  transform-origin: left; /* Chuột vào: quét từ bên trái qua */
+}
+
+.btn-landing-green-sweep-white:hover {
+  color: #1b5e20 !important;
+  border: none !important;
+  box-shadow: 0 6px 20px rgba(27, 94, 32, 0.25);
+}
+
+.btn-landing-green-sweep-white *,
+.btn-landing-green-sweep-white svg {
+  color: inherit;
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-green-sweep-white:hover *,
+.btn-landing-green-sweep-white:hover svg {
+  color: #1b5e20 !important;
+}
+
+.btn-landing-green-sweep-white:active {
+  transform: scale(0.97);
+}
+
+/* Force clean white background and dark text on browser autofill */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus, 
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #0b3b2c !important;
+  caret-color: #0b3b2c !important;
+  transition: background-color 5000s ease-in-out 0s;
 }

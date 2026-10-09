@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Screenshots & test artifacts
+screenshot_*.png
+
+# Secrets – KHÔNG commit
+.env
+.env.*
+!.env.example
