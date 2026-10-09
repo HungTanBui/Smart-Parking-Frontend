@@ -5,7 +5,7 @@ export const LotDetailFooter: React.FC = () => {
   return (
     <footer className="h-10 px-4 md:px-6 flex items-center justify-between border-t border-[var(--border-main)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] select-none shrink-0 transition-colors">
       <div>
-        © 2025 Smart Parking Vietnam. Nền tảng đỗ xe thông minh thời gian thực.
+        © 2025 SpaceIn Vietnam. Nền tảng đỗ xe thông minh thời gian thực.
       </div>
       <div className="flex items-center gap-4">
         <span className="flex items-center gap-1.5 hover:text-[var(--text-main)] transition-colors cursor-pointer">
