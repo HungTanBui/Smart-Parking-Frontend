@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/customer/LandingPage';
+import UserProfilePage from './pages/customer/UserProfilePage';
 import LotOverviewPage from './pages/customer/LotOverviewPage';
 import MultiLotOverviewPage from './pages/admin/MultiLotOverviewPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
@@ -29,6 +30,7 @@ function App() {
           <Route path="/lots" element={<Navigate to="/lots/lot-central" replace />} />
           
           {/* Customer Routes */}
+          <Route path="/profile" element={<UserProfilePage />} />
           <Route path="/lots/:lotId" element={<LotOverviewPage />} />
           <Route path="/lots/:lotId/map" element={<Lot3DViewerPage />} />
 
