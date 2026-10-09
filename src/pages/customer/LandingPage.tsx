@@ -1,7 +1,10 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
+
 import LandingNavbar from '@/components/landing/LandingNavbar';
 import HeroSection from '@/components/landing/HeroSection';
 import MetricsBar from '@/components/landing/MetricsBar';
@@ -18,7 +21,31 @@ export const LandingPage: React.FC = () => {
   const pageRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
-  // GSAP Top Scroll Progress Bar Scrub
+  // 1. Lenis Butter-Smooth Scroll & GSAP Sync
+  useEffect(() => {
+    const lenis = new Lenis({
+      duration: 1.1,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.5,
+    });
+
+    lenis.on('scroll', ScrollTrigger.update);
+
+    const updateTicker = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+
+    gsap.ticker.add(updateTicker);
+    gsap.ticker.lagSmoothing(0);
+
+    return () => {
+      gsap.ticker.remove(updateTicker);
+      lenis.destroy();
+    };
+  }, []);
+
+  // 2. GSAP Top Scroll Progress Bar Scrub
   useGSAP(() => {
     if (progressBarRef.current) {
       gsap.to(progressBarRef.current, {
@@ -28,14 +55,14 @@ export const LandingPage: React.FC = () => {
           trigger: pageRef.current,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 0.2,
+          scrub: 0.15,
         },
       });
     }
 
     const timer = setTimeout(() => {
       ScrollTrigger.refresh();
-    }, 200);
+    }, 250);
     return () => clearTimeout(timer);
   }, { scope: pageRef });
 
@@ -47,36 +74,36 @@ export const LandingPage: React.FC = () => {
       {/* GSAP Driven Scroll Progress Bar */}
       <div
         ref={progressBarRef}
-        className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#10b981] via-[#059669] to-[#6ee7b7] origin-left z-50 pointer-events-none scale-x-0"
+        className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#10b981] via-[#059669] to-[#6ee7b7] origin-left z-50 pointer-events-none scale-x-0 shadow-sm"
       />
 
-      {/* 1. Header & Navigation (Floating dark bar with Register button) */}
+      {/* 1. Header & Navigation */}
       <LandingNavbar />
 
       <main>
-        {/* 2. Hero Section (Launch Bay panel with HUGE headline, Register CTA & Static Navi car) */}
+        {/* 2. Hero Section */}
         <HeroSection />
 
-        {/* 3. Network Metric Strip (4 metrics with GSAP animated roll-up counters) */}
+        {/* 3. Network Metric Strip */}
         <MetricsBar />
 
-        {/* 4. Central Mascot Feature Grid (Sliding capability cards flanking Navi central mascot) */}
+        {/* 4. Central Mascot Feature Grid */}
         <FeaturesSection />
 
-        {/* 5. 3 Journey Steps with Prominent Animated Mascots */}
+        {/* 5. 3 Journey Steps with Animated Mascots */}
         <HowItWorksSection />
 
         {/* 6. Transparent Pricing Section */}
         <PricingSection />
 
-        {/* 7. Dark Promotion Banner (Tải app SPACEIN) */}
+        {/* 7. Dark Promotion Banner */}
         <CtaBanner />
       </main>
 
-      {/* 9. Site-wide Footer */}
+      {/* 8. Site-wide Footer */}
       <LandingFooter />
 
-      {/* 10. Interactive Navi AI Chatbot Widget (Replacing old 24/7 support widget) */}
+      {/* 9. Interactive Navi AI Chatbot Widget */}
       <NaviChatbot />
     </div>
   );

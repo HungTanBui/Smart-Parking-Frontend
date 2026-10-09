@@ -13,41 +13,92 @@ export const MetricsBar: React.FC = () => {
   const [val4, setVal4] = useState(0);
 
   useGSAP(() => {
-    // 1. Entrance stagger
+    // 1. Entrance and Exit transitions with dynamic toggleActions
     gsap.fromTo(
       '.metric-cell',
-      { y: 40, opacity: 0 },
+      { y: 45, opacity: 0, scale: 0.94 },
       {
         y: 0,
         opacity: 1,
-        duration: 0.8,
+        scale: 1,
+        duration: 0.75,
         stagger: 0.15,
         ease: 'power3.out',
         scrollTrigger: {
           trigger: containerRef.current,
           start: 'top 85%',
-          once: true,
+          end: 'bottom 15%',
+          toggleActions: 'play reverse play reverse',
         },
       }
     );
 
-    // 2. GSAP Animated Numerical Counters
+    // 2. GSAP Animated Numerical Counters (re-runs when scrolling back and forth)
     const counterObj = { count1: 0, count2: 0, count4: 0 };
-    gsap.to(counterObj, {
-      count1: 50,
-      count2: 12000,
-      count4: 100,
-      duration: 2.2,
-      ease: 'power2.out',
-      scrollTrigger: {
-        trigger: containerRef.current,
-        start: 'top 85%',
-        once: true,
+
+    ScrollTrigger.create({
+      trigger: containerRef.current,
+      start: 'top 85%',
+      end: 'bottom 15%',
+      onEnter: () => {
+        gsap.to(counterObj, {
+          count1: 50,
+          count2: 12000,
+          count4: 100,
+          duration: 1.8,
+          ease: 'power2.out',
+          overwrite: 'auto',
+          onUpdate: () => {
+            setVal1(Math.round(counterObj.count1));
+            setVal2(Math.round(counterObj.count2));
+            setVal4(Math.round(counterObj.count4));
+          },
+        });
       },
-      onUpdate: () => {
-        setVal1(Math.round(counterObj.count1));
-        setVal2(Math.round(counterObj.count2));
-        setVal4(Math.round(counterObj.count4));
+      onEnterBack: () => {
+        gsap.to(counterObj, {
+          count1: 50,
+          count2: 12000,
+          count4: 100,
+          duration: 1.8,
+          ease: 'power2.out',
+          overwrite: 'auto',
+          onUpdate: () => {
+            setVal1(Math.round(counterObj.count1));
+            setVal2(Math.round(counterObj.count2));
+            setVal4(Math.round(counterObj.count4));
+          },
+        });
+      },
+      onLeave: () => {
+        gsap.to(counterObj, {
+          count1: 0,
+          count2: 0,
+          count4: 0,
+          duration: 0.4,
+          ease: 'power1.in',
+          overwrite: 'auto',
+          onUpdate: () => {
+            setVal1(Math.round(counterObj.count1));
+            setVal2(Math.round(counterObj.count2));
+            setVal4(Math.round(counterObj.count4));
+          },
+        });
+      },
+      onLeaveBack: () => {
+        gsap.to(counterObj, {
+          count1: 0,
+          count2: 0,
+          count4: 0,
+          duration: 0.4,
+          ease: 'power1.in',
+          overwrite: 'auto',
+          onUpdate: () => {
+            setVal1(Math.round(counterObj.count1));
+            setVal2(Math.round(counterObj.count2));
+            setVal4(Math.round(counterObj.count4));
+          },
+        });
       },
     });
   }, { scope: containerRef });

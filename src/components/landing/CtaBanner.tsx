@@ -10,6 +10,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 export const CtaBanner: React.FC = () => {
   const bannerRef = useRef<HTMLDivElement>(null);
+  const ctaBtnRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
   const { isLoggedIn } = useUserStore();
 
@@ -22,22 +23,58 @@ export const CtaBanner: React.FC = () => {
   };
 
   useGSAP(() => {
+    // 1. Promo banner expands smoothly
     gsap.fromTo(
       '.promo-banner',
-      { y: 35, opacity: 0 },
+      { y: 50, opacity: 0, scale: 0.94 },
       {
         y: 0,
         opacity: 1,
-        duration: 0.8,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
+        scale: 1,
+        duration: 0.85,
+        ease: 'power3.out',
         scrollTrigger: {
           trigger: bannerRef.current,
           start: 'top 85%',
-          once: true,
+          end: 'bottom 15%',
+          toggleActions: 'play reverse play reverse',
         },
       }
     );
+
+    // 2. Tự động kích hoạt hiệu ứng hover 1 lần nhanh chóng, mượt mà khi cuộn tới bước tải ứng dụng
+    let hasAutoHovered = false;
+    ScrollTrigger.create({
+      trigger: bannerRef.current,
+      start: 'top 80%',
+      onEnter: () => {
+        const btn = ctaBtnRef.current;
+        if (!btn || hasAutoHovered) return;
+        hasAutoHovered = true;
+
+        // Kích hoạt ngay sau 0.25s khi banner vừa vào tầm mắt, quét nhanh trong 0.7s rồi thu lại gọn gàng
+        gsap.delayedCall(0.25, () => {
+          btn.classList.add('is-auto-hovering');
+          gsap.delayedCall(0.7, () => {
+            btn.classList.remove('is-auto-hovering');
+          });
+        });
+      },
+      onEnterBack: () => {
+        const btn = ctaBtnRef.current;
+        if (!btn) return;
+        gsap.delayedCall(0.2, () => {
+          btn.classList.add('is-auto-hovering');
+          gsap.delayedCall(0.7, () => {
+            btn.classList.remove('is-auto-hovering');
+          });
+        });
+      },
+      onLeaveBack: () => {
+        hasAutoHovered = false;
+        ctaBtnRef.current?.classList.remove('is-auto-hovering');
+      },
+    });
   }, { scope: bannerRef });
 
   return (
@@ -114,12 +151,13 @@ export const CtaBanner: React.FC = () => {
 
                 {/* 3. TRẢI NGHIỆM SPACEIN NGAY Button */}
                 <button
+                  ref={ctaBtnRef}
                   type="button"
                   onClick={handleExperienceClick}
                   className="btn-landing-green-sweep-white flex items-center gap-2.5 px-5 py-3 rounded-[12px] font-bold text-xs sm:text-sm tracking-wide cursor-pointer shrink-0 group shadow-lg"
                 >
                   <span>TRẢI NGHIỆM SPACEIN NGAY</span>
-                  <ArrowRight size={15} className="group-hover:translate-x-1 transition-transform shrink-0" />
+                  <ArrowRight size={15} className="btn-arrow-icon group-hover:translate-x-1 transition-transform shrink-0" />
                 </button>
 
               </div>

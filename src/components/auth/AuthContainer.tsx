@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUserStore } from '@/stores/useUserStore';
+import { authService } from '@/services/api/auth.service';
 
 export type AuthView = 'signin' | 'signup' | 'forgot' | 'otp';
 
@@ -66,6 +67,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   const [countdown, setCountdown] = useState(60);
   const [isResending, setIsResending] = useState(false);
   const [resendNotice, setResendNotice] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   // General Notification / Success State
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -79,14 +81,19 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       isValid: signUpPassword.length >= 8,
     },
     {
-      id: 'letter',
-      label: 'Có ít nhất 1 chữ cái (a-z, A-Z)',
-      isValid: /[a-zA-Z]/.test(signUpPassword),
+      id: 'uppercase',
+      label: 'Có ít nhất 1 chữ cái in hoa (A-Z)',
+      isValid: /[A-Z]/.test(signUpPassword),
     },
     {
       id: 'number',
       label: 'Có ít nhất 1 chữ số (0-9)',
       isValid: /[0-9]/.test(signUpPassword),
+    },
+    {
+      id: 'special',
+      label: 'Có ít nhất 1 ký tự đặc biệt (!@#$%^&*...)',
+      isValid: /[^a-zA-Z0-9]/.test(signUpPassword),
     },
   ];
 
@@ -178,22 +185,27 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
     otpInputRefs.current[focusIndex]?.focus();
   };
 
-  const handleResendOtp = () => {
-    if (countdown > 0) return;
+  const handleResendOtp = async () => {
+    if (countdown > 0 || isResending) return;
+    const emailToResend = signUpEmail || targetEmail;
     setIsResending(true);
     setResendNotice('Đang gửi lại mã xác nhận mới...');
-    setTimeout(() => {
+    try {
+      await authService.resendCode({ email: emailToResend });
       setCountdown(60);
-      setIsResending(false);
       setOtp(['', '', '', '', '', '']);
-      setResendNotice('Đã gửi mã OTP mới vào hộp thư của bạn!');
+      setResendNotice('Đã gửi lại mã OTP mới vào hộp thư của bạn!');
       otpInputRefs.current[0]?.focus();
       setTimeout(() => setResendNotice(''), 4000);
-    }, 800);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Không thể gửi lại mã OTP. Vui lòng thử lại sau.');
+    } finally {
+      setIsResending(false);
+    }
   };
 
   // ── Form Submissions ──
-  const handleSignInSubmit = (e: React.FormEvent) => {
+  const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     if (!signInEmail || !signInPassword) {
@@ -201,17 +213,45 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       return;
     }
 
-    login({ email: signInEmail });
-    setSuccessMessage('Đăng nhập thành công! Đang chuyển hướng...');
-    setTimeout(() => {
-      setSuccessMessage(null);
-      if (onSuccess) {
-        onSuccess({ email: signInEmail });
-      } else {
-        navigate('/lots/lot-central');
+    try {
+      setIsLoading(true);
+      const res = await authService.login({
+        email: signInEmail.trim(),
+        password: signInPassword,
+      });
+
+      if (res.data) {
+        login({
+          userId: res.data.user.userId,
+          email: res.data.user.email,
+          name: res.data.user.fullName,
+          role: res.data.user.role,
+          accessToken: res.data.accessToken,
+          refreshToken: res.data.refreshToken,
+        });
+
+        setSuccessMessage('Đăng nhập thành công! Đang chuyển hướng...');
+        setTimeout(() => {
+          setSuccessMessage(null);
+          if (onSuccess) {
+            onSuccess({ email: signInEmail, name: res.data?.user.fullName });
+          } else {
+            navigate('/lots/lot-central');
+          }
+          if (onClose) onClose();
+        }, 1000);
       }
-      if (onClose) onClose();
-    }, 1200);
+    } catch (err: any) {
+      let msg = err.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.';
+      if (msg.includes('Invalid email or password') || msg.includes('Invalid credentials')) {
+        msg = 'Email hoặc mật khẩu không chính xác.';
+      } else if (msg.includes('Email is not verified')) {
+        msg = 'Tài khoản chưa được kích hoạt email. Vui lòng xác thực mã OTP.';
+      }
+      setErrorMessage(msg);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleGoogleSignIn = () => {
@@ -232,7 +272,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
     }, 1000);
   };
 
-  const handleSignUpSubmit = (e: React.FormEvent) => {
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
@@ -251,12 +291,16 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       setErrorMessage('Mật khẩu cần có độ dài tối thiểu 8 ký tự.');
       return;
     }
-    if (!/[a-zA-Z]/.test(signUpPassword)) {
-      setErrorMessage('Mật khẩu phải chứa ít nhất 1 chữ cái.');
+    if (!/[A-Z]/.test(signUpPassword)) {
+      setErrorMessage('Mật khẩu phải chứa ít nhất 1 chữ cái in hoa (A-Z).');
       return;
     }
     if (!/[0-9]/.test(signUpPassword)) {
-      setErrorMessage('Mật khẩu phải chứa ít nhất 1 chữ số.');
+      setErrorMessage('Mật khẩu phải chứa ít nhất 1 chữ số (0-9).');
+      return;
+    }
+    if (!/[^a-zA-Z0-9]/.test(signUpPassword)) {
+      setErrorMessage('Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt (!@#$%^&*...).');
       return;
     }
     if (signUpPassword !== signUpConfirmPassword) {
@@ -264,12 +308,26 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       return;
     }
 
-    // Chuyển sang màn hình xác thực mã OTP dành riêng cho đăng ký tài khoản
-    setTargetEmail(emailTrim);
-    setCountdown(60);
-    setOtp(['', '', '', '', '', '']);
-    setResendNotice(`Mã OTP xác thực 6 số đã được gửi đến email ${emailTrim}!`);
-    setCurrentView('otp');
+    try {
+      setIsLoading(true);
+      await authService.register({
+        email: emailTrim,
+        fullName: nameTrim,
+        password: signUpPassword,
+        confirmPassword: signUpConfirmPassword,
+      });
+
+      // Chuyển sang màn hình xác thực mã OTP
+      setTargetEmail(emailTrim);
+      setCountdown(60);
+      setOtp(['', '', '', '', '', '']);
+      setResendNotice(`Mã OTP xác thực 6 số đã được gửi đến email ${emailTrim}!`);
+      setCurrentView('otp');
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Đăng ký tài khoản không thành công. Vui lòng thử lại.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleForgotSubmit = (e: React.FormEvent) => {
@@ -290,7 +348,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
     }, 2000);
   };
 
-  const handleOtpSubmit = (e: React.FormEvent) => {
+  const handleOtpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const fullOtp = otp.join('');
     if (fullOtp.length < 6) {
@@ -298,18 +356,61 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       return;
     }
 
-    // Kích hoạt tài khoản đăng ký thành công
-    login({ email: signUpEmail || targetEmail, name: signUpName });
-    setSuccessMessage('Kích hoạt tài khoản thành công! Đang chuyển hướng đến trang chủ...');
-    setTimeout(() => {
-      setSuccessMessage(null);
-      if (onSuccess) {
-        onSuccess({ email: signUpEmail || targetEmail, name: signUpName });
-      } else {
-        navigate('/lots/lot-central');
+    const emailToVerify = signUpEmail || targetEmail;
+
+    try {
+      setIsLoading(true);
+      await authService.verifyEmail({
+        email: emailToVerify,
+        code: fullOtp,
+      });
+
+      setSuccessMessage('Kích hoạt tài khoản thành công! Đang tự động đăng nhập...');
+
+      // Tự động đăng nhập nếu có thông tin mật khẩu vừa đăng ký
+      if (signUpPassword) {
+        try {
+          const loginRes = await authService.login({
+            email: emailToVerify,
+            password: signUpPassword,
+          });
+
+          if (loginRes.data) {
+            login({
+              userId: loginRes.data.user.userId,
+              email: loginRes.data.user.email,
+              name: loginRes.data.user.fullName,
+              role: loginRes.data.user.role,
+              accessToken: loginRes.data.accessToken,
+              refreshToken: loginRes.data.refreshToken,
+            });
+
+            setTimeout(() => {
+              setSuccessMessage(null);
+              if (onSuccess) {
+                onSuccess({ email: emailToVerify, name: signUpName });
+              } else {
+                navigate('/lots/lot-central');
+              }
+              if (onClose) onClose();
+            }, 1000);
+            return;
+          }
+        } catch {
+          // Bỏ qua lỗi auto-login, chuyển về màn hình đăng nhập
+        }
       }
-      if (onClose) onClose();
-    }, 1400);
+
+      setTimeout(() => {
+        setSuccessMessage(null);
+        setSignInEmail(emailToVerify);
+        setCurrentView('signin');
+      }, 1200);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Mã xác thực không hợp lệ hoặc đã hết hạn.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -395,8 +496,10 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         required
                         value={signInEmail}
                         onChange={(e) => setSignInEmail(e.target.value)}
-                        placeholder=""
-                        className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all"
+                        placeholder="ví dụ: yourname@gmail.com"
+                        spellCheck={false}
+                        autoComplete="email"
+                        className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                     </div>
                   </div>
@@ -416,7 +519,9 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         value={signInPassword}
                         onChange={(e) => setSignInPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full pl-10 pr-10 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all"
+                        spellCheck={false}
+                        autoComplete="current-password"
+                        className="w-full pl-10 pr-10 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                       <button
                         type="button"
@@ -459,9 +564,14 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                   {/* Sign In Submit Button */}
                   <button
                     type="submit"
-                    className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-md shadow-[#10b981]/25 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group"
+                    disabled={isLoading}
+                    className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-md shadow-[#10b981]/25 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <span>Đăng nhập</span>
+                    {isLoading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <span>Đăng nhập</span>
+                    )}
                   </button>
                 </form>
 
@@ -565,7 +675,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         required
                         value={signUpName}
                         onChange={(e) => setSignUpName(e.target.value)}
-                        placeholder=""
+                        placeholder="Họ và tên"
                         className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all"
                       />
                     </div>
@@ -585,7 +695,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         required
                         value={signUpEmail}
                         onChange={(e) => setSignUpEmail(e.target.value)}
-                        placeholder=""
+                        placeholder="Email"
                         className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all"
                       />
                     </div>
@@ -605,8 +715,10 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         required
                         value={signUpPassword}
                         onChange={(e) => setSignUpPassword(e.target.value)}
-                        placeholder="Tối thiểu 8 ký tự..."
-                        className="w-full pl-10 pr-10 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all"
+                        placeholder="Mật khẩu"
+                        spellCheck={false}
+                        autoComplete="new-password"
+                        className="w-full pl-10 pr-10 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                       <button
                         type="button"
@@ -662,7 +774,9 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         value={signUpConfirmPassword}
                         onChange={(e) => setSignUpConfirmPassword(e.target.value)}
                         placeholder="Nhập lại mật khẩu"
-                        className={`w-full pl-10 pr-10 py-2.5 bg-white border rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 transition-all ${isConfirmPasswordInvalid
+                        spellCheck={false}
+                        autoComplete="new-password"
+                        className={`w-full pl-10 pr-10 py-2.5 bg-white border rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] font-medium placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 transition-all ${isConfirmPasswordInvalid
                           ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
                           : isConfirmPasswordMatched
                             ? 'border-[#10b981] focus:border-[#10b981] focus:ring-[#10b981]/15'
@@ -697,10 +811,20 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                   {/* Sign Up Submit Button */}
                   <button
                     type="submit"
-                    className="w-full mt-3 py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-md shadow-[#10b981]/25 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group"
+                    disabled={isLoading || isSignUpSubmitDisabled}
+                    className={`w-full mt-3 py-3 px-4 rounded-xl font-bold text-sm text-white shadow-md transition-all flex items-center justify-center gap-2 group ${isSignUpSubmitDisabled || isLoading
+                      ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none'
+                      : 'bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[#10b981]/25 hover:shadow-lg cursor-pointer'
+                      }`}
                   >
-                    <span>Đăng ký tài khoản</span>
-                    <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                    {isLoading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <span>Đăng ký tài khoản</span>
+                        <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                      </>
+                    )}
                   </button>
                 </form>
 
@@ -889,15 +1013,21 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                   {/* Confirm OTP Action Button */}
                   <button
                     type="submit"
-                    disabled={otp.join('').length < 6}
-                    className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-md transition-all flex items-center justify-center gap-2 ${otp.join('').length < 6
+                    disabled={isLoading || otp.join('').length < 6}
+                    className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-md transition-all flex items-center justify-center gap-2 ${otp.join('').length < 6 || isLoading
                       ? 'bg-gray-300 cursor-not-allowed shadow-none text-gray-500'
                       : 'bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[#10b981]/25 hover:shadow-lg cursor-pointer group'
                       }`}
                   >
-                    <span>Xác thực & Hoàn tất đăng ký</span>
-                    {otp.join('').length === 6 && (
-                      <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                    {isLoading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <span>Xác thực & Hoàn tất đăng ký</span>
+                        {otp.join('').length === 6 && (
+                          <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                        )}
+                      </>
                     )}
                   </button>
                 </form>

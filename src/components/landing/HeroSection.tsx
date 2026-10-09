@@ -2,7 +2,10 @@ import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Search, MapPin, UserPlus } from 'lucide-react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+
+gsap.registerPlugin(ScrollTrigger);
 
 // Partner marks for the social proof rail below hero
 const PARTNER_LOGOS = [
@@ -20,7 +23,7 @@ export const HeroSection: React.FC = () => {
   const heroRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Visible GSAP Entrance Timeline
+  // GSAP Entrance Timeline & Parallax Exit
   useGSAP(() => {
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
@@ -46,13 +49,32 @@ export const HeroSection: React.FC = () => {
         { y: 25, opacity: 0 },
         { y: 0, opacity: 1, duration: 0.6 },
         '-=0.35'
-      )
-      .fromTo(
-        '.partner-rail',
-        { opacity: 0, y: 15 },
-        { opacity: 1, y: 0, duration: 0.6 },
-        '-=0.2'
       );
+
+    // Subtle Parallax & Exit fade when scrolling down past Hero
+    gsap.to('.hero-left-content', {
+      y: -50,
+      opacity: 0.15,
+      scale: 0.98,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: heroRef.current,
+        start: 'top top',
+        end: 'bottom 15%',
+        scrub: 0.4,
+      },
+    });
+
+    gsap.to('.hero-bg-img', {
+      yPercent: 16,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: heroRef.current,
+        start: 'top top',
+        end: 'bottom top',
+        scrub: true,
+      },
+    });
   }, { scope: heroRef });
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -71,11 +93,11 @@ export const HeroSection: React.FC = () => {
       ref={heroRef}
       className="hero-launch-bay w-full relative min-h-[500px] sm:min-h-[540px] lg:min-h-[580px] flex flex-col justify-between pt-20 sm:pt-24 pb-0 overflow-hidden bg-black font-['Be_Vietnam_Pro',sans-serif]"
     >
-      {/* 1. Full-width Background Image */}
+      {/* 1. Full-width Background Image with Parallax */}
       <img
         src="/landing/hero-bg.jpg"
         alt="Mạng lưới đỗ xe thông minh SPACEIN"
-        className="absolute inset-0 w-full h-full object-cover object-[center_right] select-none pointer-events-none"
+        className="hero-bg-img absolute inset-0 w-full h-full object-cover object-[center_right] select-none pointer-events-none"
       />
 
       {/* 2. Dark Gradient Overlay on the Left: distinct smooth black vignette behind text */}
@@ -114,7 +136,7 @@ export const HeroSection: React.FC = () => {
 
             <button
               onClick={() => navigate('/lots/lot-central')}
-              className="btn-landing-sweep-white px-5 sm:px-6 py-3 rounded-[12px] bg-white/15 border border-white/30 text-white font-semibold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 group backdrop-blur-md hover:border-white/50"
+              className="btn-landing-sweep-white px-5 sm:px-6 py-3 rounded-[12px] bg-white/15 hover:bg-white/25 border border-white/30 hover:border-white/50 text-white font-semibold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 group shadow-md transition-all"
             >
               <MapPin size={16} className="text-[#4ade80]" />
               <span>Xem bản đồ bãi đỗ</span>
@@ -151,7 +173,7 @@ export const HeroSection: React.FC = () => {
                   key={i}
                   type="button"
                   onClick={() => navigate('/lots/lot-central')}
-                  className="text-xs px-3 py-1 rounded-full bg-black/40 backdrop-blur-sm border border-white/20 text-gray-200 hover:border-[#10b981] hover:text-white transition-all cursor-pointer"
+                  className="text-xs px-3 py-1 rounded-full bg-black/50 border border-white/20 text-gray-200 hover:border-[#10b981] hover:text-white transition-all cursor-pointer"
                 >
                   {loc}
                 </button>

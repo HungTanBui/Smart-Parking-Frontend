@@ -56,55 +56,78 @@ export const FeaturesSection: React.FC = () => {
   const navigate = useNavigate();
 
   useGSAP(() => {
-    // Left capability cards slide in from left
+    // 0. Section Header entrance & exit
     gsap.fromTo(
-      '.left-capability-card',
-      { x: -50, opacity: 0 },
+      '.feature-header',
+      { y: 35, opacity: 0 },
       {
-        x: 0,
+        y: 0,
         opacity: 1,
-        duration: 0.85,
-        stagger: 0.18,
+        duration: 0.75,
         ease: 'power3.out',
         scrollTrigger: {
           trigger: containerRef.current,
-          start: 'top 80%',
-          once: true,
+          start: 'top 85%',
+          end: 'bottom 15%',
+          toggleActions: 'play reverse play reverse',
         },
       }
     );
 
-    // Center mascot zooms and pops in with elastic/back ease
+    // 1. Left capability cards slide in from left & reverse out
+    gsap.fromTo(
+      '.left-capability-card',
+      { x: -60, opacity: 0, scale: 0.95 },
+      {
+        x: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.85,
+        stagger: 0.16,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: 'top 78%',
+          end: 'bottom 15%',
+          toggleActions: 'play reverse play reverse',
+        },
+      }
+    );
+
+    // 2. Center mascot zooms and pops in with elastic/back ease & reverse out
     gsap.fromTo(
       '.center-mascot-img',
-      { scale: 0.75, opacity: 0 },
+      { scale: 0.7, opacity: 0 },
       {
         scale: 1,
         opacity: 1,
-        duration: 1,
-        ease: 'back.out(1.5)',
+        duration: 0.9,
+        ease: 'back.out(1.6)',
         scrollTrigger: {
           trigger: containerRef.current,
-          start: 'top 80%',
-          once: true,
+          start: 'top 78%',
+          end: 'bottom 15%',
+          toggleActions: 'play reverse play reverse',
         },
       }
     );
 
-    // Right capability cards slide in from right
+    // 3. Right capability cards slide in from right & reverse out
     gsap.fromTo(
       '.right-capability-card',
-      { x: 50, opacity: 0 },
+      { x: 60, opacity: 0, scale: 0.95 },
       {
         x: 0,
         opacity: 1,
+        scale: 1,
         duration: 0.85,
-        stagger: 0.18,
+        stagger: 0.16,
         ease: 'power3.out',
         scrollTrigger: {
           trigger: containerRef.current,
-          start: 'top 80%',
-          once: true,
+          start: 'top 78%',
+          end: 'bottom 15%',
+          toggleActions: 'play reverse play reverse',
         },
       }
     );
@@ -119,7 +142,7 @@ export const FeaturesSection: React.FC = () => {
       <div className="max-w-[1140px] mx-auto">
 
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+        <div className="feature-header text-center max-w-3xl mx-auto mb-16 space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-[9999px] bg-white border border-[#c6f6d5] text-[#10b981] text-xs font-bold uppercase tracking-wider shadow-xs">
             TRẢI NGHIỆM ĐỖ XE THẾ HỆ MỚI
           </div>

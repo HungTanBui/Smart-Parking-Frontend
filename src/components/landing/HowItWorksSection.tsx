@@ -47,11 +47,30 @@ export const HowItWorksSection: React.FC = () => {
   const navigate = useNavigate();
 
   useGSAP(() => {
+    // 0. Section Header entrance & exit
     gsap.fromTo(
-      '.step-big-card',
-      { y: 55, opacity: 0, scale: 0.96 },
+      '.steps-header',
+      { y: 30, opacity: 0 },
       {
         y: 0,
+        opacity: 1,
+        duration: 0.75,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: 'top 85%',
+          end: 'bottom 15%',
+          toggleActions: 'play reverse play reverse',
+        },
+      }
+    );
+
+    // 1. 3 Major Journey Cards (slide from right to left with stagger & reverse)
+    gsap.fromTo(
+      '.step-big-card',
+      { x: 100, opacity: 0, scale: 0.95 },
+      {
+        x: 0,
         opacity: 1,
         scale: 1,
         duration: 0.85,
@@ -59,8 +78,9 @@ export const HowItWorksSection: React.FC = () => {
         ease: 'power3.out',
         scrollTrigger: {
           trigger: containerRef.current,
-          start: 'top 80%',
-          once: true,
+          start: 'top 78%',
+          end: 'bottom 15%',
+          toggleActions: 'play reverse play reverse',
         },
       }
     );
@@ -75,7 +95,7 @@ export const HowItWorksSection: React.FC = () => {
       <div className="max-w-[1140px] mx-auto">
 
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+        <div className="steps-header text-center max-w-3xl mx-auto mb-16 space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-[9999px] bg-white border border-[#c6f6d5] text-[#10b981] text-xs font-bold uppercase tracking-wider shadow-xs">
             TỐI GIAN QUÁ TRÌNH
           </div>
