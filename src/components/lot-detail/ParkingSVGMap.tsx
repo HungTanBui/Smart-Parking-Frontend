@@ -177,6 +177,15 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
             </g>
           );
         })}
+
+        {/* P-Bot đứng chào ở lối vào mặt bằng 2D */}
+        <g transform="translate(-36, 17)" className="select-none pointer-events-none">
+          <image href="/mascot/pbot_waving.png" x="-2.2" y="-3.2" width="4.4" height="4.4" />
+          <rect x="-7.5" y="1.5" width="15" height="2.4" rx="0.6" fill="var(--bg-surface)" stroke="var(--primary)" strokeWidth="0.15" />
+          <text x="0" y="3.1" textAnchor="middle" fill="var(--primary)" fontSize="1.0" fontWeight="bold">
+            P-Bot Chào Bạn! 👋
+          </text>
+        </g>
       </svg>
     </div>
   );

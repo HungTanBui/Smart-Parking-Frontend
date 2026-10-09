@@ -13,6 +13,7 @@ import {
   AlertCircle,
   ChevronLeft,
 } from 'lucide-react';
+import PBotSticker from '@/components/common/PBotSticker';
 
 interface LotDetailSidebarProps {
   selectedSpotId?: string;
@@ -33,11 +34,10 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 }) => {
   return (
     <aside
-      className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${
-        isCollapsed
-          ? 'w-0 opacity-0 border-r-0 pointer-events-none'
-          : 'w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)]'
-      }`}
+      className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${isCollapsed
+        ? 'w-0 opacity-0 border-r-0 pointer-events-none'
+        : 'w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)]'
+        }`}
     >
       {/* Scrollable Content */}
       <div className="w-[410px] xl:w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
@@ -74,8 +74,8 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           <button
             onClick={() => onTabChange('overview')}
             className={`py-1.5 rounded-lg transition-all ${activeTab === 'overview'
-                ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
           >
             Tổng quan
@@ -83,8 +83,8 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           <button
             onClick={() => onTabChange('map')}
             className={`py-1.5 rounded-lg transition-all ${activeTab === 'map'
-                ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
           >
             Sơ đồ chỗ
@@ -92,8 +92,8 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           <button
             onClick={() => onTabChange('pricing')}
             className={`py-1.5 rounded-lg transition-all ${activeTab === 'pricing'
-                ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
           >
             Bảng giá
@@ -140,16 +140,18 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
               </div>
             </div>
 
-            {/* AI Forecast Card */}
-            <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-accent)] relative overflow-hidden">
+            {/* AI Forecast Card with P-Bot sticker */}
+            <div className="p-3.5 pr-16 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-accent)] relative overflow-visible">
+              {/* P-Bot Sticker nằm nhích xuống giữa thẻ */}
+              <div className="absolute top-1/2 -translate-y-1/2 right-2.5 z-10">
+                <PBotSticker pose="showing_app" size={48} tilt={4} />
+              </div>
+
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
                   <Sparkles size={15} />
                   Dự báo thông minh AI
                 </div>
-                <span className="text-[10px] font-medium text-[var(--text-muted)]">
-                  Độ tin cậy 94%
-                </span>
               </div>
               <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                 Tốc độ lấp đầy đang tăng 18%/h. Dự kiến <strong className="text-[var(--text-main)]">hết chỗ trống lúc 14:30</strong> do sự kiện tại phố đi bộ.

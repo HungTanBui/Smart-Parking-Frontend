@@ -114,7 +114,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden font-sans select-none transition-colors">
-      {/* 1. Header (Navbar chuẩn theo thiết kế Smart Parking) */}
+      {/* 1. Header (Navbar chuẩn theo thiết kế SPACEIN) */}
       <LotDetailHeader />
 
       {/* 2. Main Center Split (Sidebar + Canvas luôn hiển thị trên màn hình chính) */}
@@ -167,7 +167,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
               {/* Badge góc trái trên cùng của map hiển thị số chỗ còn lại */}
               <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl text-xs font-bold text-[var(--text-main)]">
                 <span className="w-2 h-2 rounded-full bg-[#00E575] animate-pulse shrink-0" />
-                <span>Còn <strong className="text-[#00E575] font-black text-sm">48</strong> chỗ trống</span>
+                <span>Còn <strong className="text-[var(--primary)] font-black text-sm">48</strong> chỗ trống</span>
               </div>
             </div>
 
@@ -176,11 +176,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
               {viewMode !== '2d' && floorList.length > 1 && (
                 <button
                   onClick={() => handleFloorChange(null)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
-                    currentFloor === null
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${currentFloor === null
                       ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
+                    }`}
                 >
                   Tất cả tầng
                 </button>
@@ -191,11 +190,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
                   <button
                     key={fl.index}
                     onClick={() => handleFloorChange(fl.index)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
-                      isActive
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${isActive
                         ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                    }`}
+                      }`}
                   >
                     {fl.label}
                   </button>
@@ -230,7 +228,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
                 }}
               />
             ) : (
-              <ParkingSVGMap 
+              <ParkingSVGMap
                 lotId="lot-central"
                 floorId={currentFloor}
                 className="w-full h-full"

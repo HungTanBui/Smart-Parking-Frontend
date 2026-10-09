@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { User, Sun, Moon, Bell, ChevronDown, Check } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, UserRole } from '@/stores/useUserStore';
@@ -37,12 +38,16 @@ export const LotDetailHeader: React.FC = () => {
   }, []);
 
   return (
-    <header className="h-16 px-4 md:px-8 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-30 relative">
-      {/* 1. Left: Smart Parking Brand */}
-      <div className="flex items-center gap-3">
-        <span className="text-base md:text-lg font-black tracking-tight text-[var(--text-main)]">
-          Smart Parking
-        </span>
+    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-30 relative">
+      {/* 1. Left: SPACEIN Brand */}
+      <div className="flex items-center">
+        <Link to="/" className="flex items-center group shrink-0">
+          <img
+            src="/landing/spacein-logo.png"
+            alt="SPACEIN"
+            className="h-3.5 sm:h-4 w-auto object-contain transition-transform "
+          />
+        </Link>
       </div>
 
       {/* 2. Center: Navigation Tabs (Trang chủ, Tìm bãi, Đặt chỗ, Xe, Tôi) */}
@@ -53,11 +58,10 @@ export const LotDetailHeader: React.FC = () => {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex flex-col items-center cursor-pointer ${
-                isActive
-                  ? 'text-[var(--text-main)] font-bold'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
+              className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex flex-col items-center cursor-pointer ${isActive
+                ? 'text-[var(--text-main)] font-bold'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
             >
               <span>{item.label}</span>
               {isActive && (
@@ -130,11 +134,10 @@ export const LotDetailHeader: React.FC = () => {
                       setRole(opt.key);
                       setIsRoleMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
-                        : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                    }`}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${isSelected
+                      ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
+                      : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                      }`}
                   >
                     <div>
                       <div className="text-xs font-semibold">{opt.label}</div>
