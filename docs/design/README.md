@@ -1,83 +1,59 @@
-# SPACEIN - UI/UX Design Specification
+# SPACEIN - UI/UX Design Mockups & Specifications
 
-Tài liệu và hình ảnh thiết kế giao diện **Landing Page** và **Hệ thống Xác thực (Authentication - Login/Register)** dành cho dự án **SPACEIN Smart Parking**.
-
----
-
-## 1. Thông tin tổng quan (Design Overview)
-
-- **Sản phẩm:** SPACEIN - Hệ Thống Quản Lý Bãi Đỗ Xe Thông Minh
-- **Nguồn thiết kế:** Google Stitch Design (`stitch_smart_parking_landing_page.zip`)
-- **Đối tượng sử dụng:** Khách hàng cá nhân (Drivers), Khách vãng lai, Doanh nghiệp & Ban quản trị bãi xe.
-- **Phong cách thiết kế:** Hiện đại, Tối giản, Công nghệ cao (Clean Tech, Dark/Light mode, Smooth Micro-animations).
+Tập hợp toàn bộ hình ảnh thiết kế giao diện từ **Google Stitch UI Design** dành cho hệ thống **SPACEIN Smart Parking**. Tất cả các ảnh đã được gom chung vào thư mục này và đặt tên theo từng màn hình/chức năng cụ thể để các thành viên, BA và Mentor dễ dàng xem và tham khảo.
 
 ---
 
-## 2. Hệ thống nhận diện & Thiết kế (Design Tokens)
+## 📑 Danh Sách Các Giao Diện (Screens Index)
 
-### Bảng màu chủ đạo (Color Palette)
-- **Primary Color:** `#10B981` / `#00875A` (Xanh ngọc lục bảo Emerald - đại diện cho sự thông minh, thân thiện và sẵn sàng phục vụ).
-- **Secondary & Accent:** `#00E676` (Xanh Neon dạ quang công nghệ) / `#34D399`.
-- **Background (Dark Mode):** `#0B0E0C` / `#0B0F17` (Tone carbon slate sang trọng, chiều sâu kiến trúc).
-- **Background (Light Mode):** `#F8FAFC` / `#FFFFFF` (Trắng tinh khiết, viền slate mảnh `#E2E8F0`).
-- **Semantic Status:**
-  - `Available` (Chỗ trống): `#22C55E` / `#10B981` (Xanh lá)
-  - `Occupied` (Đã có xe): `#EF4444` (Đỏ)
-  - `Reserved` (Đã đặt trước): `#F59E0B` (Vàng hổ phách)
-
-### Typography (Phông chữ)
-- **Chính (Body & Headings):** `Be Vietnam Pro` (Chuẩn tiếng Việt, nét chữ sắc sảo, hiện đại).
-- **Phụ (Numbers & Tech stats):** `Inter`, `JetBrains Mono` (Hiển thị biển số xe, mã ô đỗ, giá cước, thời gian).
+### 1. Trang Chủ & Landing Page
+| Tên File | Giao Diện / Màn Hình | Mô Tả |
+| :--- | :--- | :--- |
+| [`01_trang_chu_landing_page.png`](01_trang_chu_landing_page.png) | **Trang Chủ / Landing Page** | Giao diện trang chủ với Hero Section, Giới thiệu tính năng, Bảng giá, Thống kê |
+| [`02_trang_chu_tim_kiem_bai_xe.png`](02_trang_chu_tim_kiem_bai_xe.png) | **Tìm Kiếm Bãi Xe** | Bản đồ tương tác tìm kiếm vị trí bãi đỗ xe gần nhất |
+| [`16_mockup_toan_canh_landing_page.png`](16_mockup_toan_canh_landing_page.png) | **Toàn Cảnh Landing Page** | Bản vẽ mockup tổng thể toàn bộ trang chủ từ trên xuống dưới |
 
 ---
 
-## 3. Các phân hệ màn hình chính (Screens & Components)
-
-### 3.1. Landing Page (`/` hoặc `/landing`)
-1. **Header / Navbar:**
-   - Logo thương hiệu SPACEIN và biểu tượng icon.
-   - Menu điều hướng nhanh: Tính năng, Cách hoạt động, Bảng giá, Câu hỏi thường gặp (FAQ).
-   - Nút chuyển đổi giao diện Sáng / Tối (Dark / Light Theme).
-   - Nút Đăng nhập / Bắt đầu ngay (mở Auth Modal).
-2. **Hero Section:**
-   - Tiêu đề chính, slogan thông minh, nút CTA: *Tìm chỗ đỗ ngay* & *Khám phá bản đồ 3D*.
-   - Khung hình ảnh mô phỏng không gian bãi đỗ xe và linh vật P-Bot.
-3. **Metrics Bar (Số liệu ấn tượng):**
-   - 99.8% Tỷ lệ đỗ xe thành công, 15s Thời gian nhận diện biển số, 50k+ Lượt đỗ an toàn.
-4. **Features Section (Tính năng cốt lõi):**
-   - Mô hình 3D Digital Twin thời gian thực (Three.js).
-   - Đặt chỗ trước không lo hết chỗ (Real-time Reservation).
-   - AI nhận diện biển số xe tự động (ANPR/LPR) và thanh toán một chạm.
-5. **How It Works (Quy trình 3 bước):**
-   - Bước 1: Tra cứu & Chọn vị trí đỗ tối ưu trên bản đồ.
-   - Bước 2: Giữ chỗ trực tuyến và nhận mã QR Check-in.
-   - Bước 3: Di chuyển vào bãi, barie tự động mở theo biển số.
-6. **Pricing Section (Bảng giá minh bạch):**
-   - Gói gửi xe theo lượt, theo ngày và thẻ tháng tiết kiệm.
-7. **Linh vật P-Bot (Smart Assistant):**
-   - Robot trợ lý ảo điều hướng và giải đáp thắc mắc trực tuyến.
-
-### 3.2. Authentication System (Đăng nhập & Đăng ký)
-1. **Đăng nhập (Sign In):**
-   - Đăng nhập bằng Email / Tên tài khoản & Mật khẩu.
-   - Ghi nhớ đăng nhập (Remember me) & Quên mật khẩu.
-   - **Đăng nhập nhanh bằng Google (Google OAuth SSO).**
-2. **Đăng ký (Sign Up):**
-   - Nhập thông tin: Họ tên, Email, Mật khẩu với kiểm tra độ mạnh mật khẩu (Password Strength Indicator).
-   - Xác thực mã OTP bảo mật.
-3. **Các chế độ hiển thị:**
-   - **Modal Pop-up:** Tích hợp trực tiếp trên Landing Page cho thao tác nhanh.
-   - **Dedicated Pages:** Trang chuyên dụng chuẩn responsive tại `/login` và `/register`.
+### 2. Xác Thực Người Dùng (Authentication)
+| Tên File | Giao Diện / Màn Hình | Mô Tả |
+| :--- | :--- | :--- |
+| [`04_dang_nhap_va_xac_thuc.png`](04_dang_nhap_va_xac_thuc.png) | **Đăng Nhập & Xác Thực** | Giao diện đăng nhập tài khoản, đăng nhập Google SSO và OTP |
+| [`11_ho_so_cai_dat_tai_khoan.png`](11_ho_so_cai_dat_tai_khoan.png) | **Hồ Sơ & Cài Đặt** | Màn hình thông tin cá nhân, cài đặt bảo mật và thông báo |
 
 ---
 
-## 4. Hình ảnh thiết kế (Design Preview)
-
-Dưới đây là bản thiết kế mockup trích xuất từ file Stitch Design:
-
-![Stitch Landing Page Design](landing-page-stitch.png)
+### 3. Chi Tiết Bãi Đỗ Xe (Sơ Đồ 2D & 3D, Trợ Lý AI)
+| Tên File | Giao Diện / Màn Hình | Mô Tả |
+| :--- | :--- | :--- |
+| [`05_chi_tiet_bai_xe_so_do_2d_3d.png`](05_chi_tiet_bai_xe_so_do_2d_3d.png) | **Sơ Đồ Bãi Xe 2D & 3D** | Mô hình 3D toà nhà kết hợp sơ đồ mặt bằng 2D từng tầng |
+| [`06_chi_tiet_bai_xe_so_do_2d_3d_sang.png`](06_chi_tiet_bai_xe_so_do_2d_3d_sang.png) | **Sơ Đồ 2D/3D (Theme Sáng)** | Phiên bản giao diện Light Mode trắng xanh hiện đại |
+| [`07_chi_tiet_bai_xe_toi_gian.png`](07_chi_tiet_bai_xe_toi_gian.png) | **Chi Tiết Bãi Xe Tối Giản** | Thiết kế tập trung vào chọn slot đỗ và kiểm tra trạng thái |
+| [`08_chi_tiet_bai_xe_tro_ly_pbot_ai.png`](08_chi_tiet_bai_xe_tro_ly_pbot_ai.png) | **Trợ Lý P-Bot AI** | Tích hợp robot trợ lý điều hướng thông minh và chatbot tư vấn |
 
 ---
 
-## 5. Tệp đính kèm (Attachments)
-- File nguồn nén: [`stitch_smart_parking_landing_page.zip`](stitch_smart_parking_landing_page.zip)
+### 4. Quản Lý Phương Tiện & Giao Dịch
+| Tên File | Giao Diện / Màn Hình | Mô Tả |
+| :--- | :--- | :--- |
+| [`03_dashboard_nguoi_dung.png`](03_dashboard_nguoi_dung.png) | **Dashboard Cá Nhân** | Bảng điều khiển quản lý lượt đỗ, vé xe đang hoạt động và số dư |
+| [`09_quan_ly_phuong_tien.png`](09_quan_ly_phuong_tien.png) | **Quản Lý Xe** | Danh sách xe đã đăng ký, thêm/sửa/xóa biển số xe |
+| [`10_lich_su_giao_dich_thanh_toan.png`](10_lich_su_giao_dich_thanh_toan.png) | **Lịch Sử Giao Dịch** | Lịch sử đỗ xe, chi tiết hóa đơn thanh toán điện tử |
+
+---
+
+### 5. Bộ Nhận Diện Thương Hiệu & Banner
+| Tên File | Thành Phần | Mô Tả |
+| :--- | :--- | :--- |
+| [`12_logo_smart_parking_vietnam.png`](12_logo_smart_parking_vietnam.png) | **Logo Smart Parking Vietnam** | Logo nguyên bản của dự án |
+| [`13_logo_spacein.png`](13_logo_spacein.png) | **Logo SPACEIN** | Logo nhận diện thương hiệu SPACEIN chính thức |
+| [`14_icon_app_spacein.png`](14_icon_app_spacein.png) | **App Icon SPACEIN** | Biểu tượng icon ứng dụng |
+| [`15_banner_app_mobile_cta.jpg`](15_banner_app_mobile_cta.jpg) | **Banner App Mobile** | Hình ảnh banner kêu gọi tải ứng dụng di động iOS & Android |
+| [`17_mockup_giao_dien_tong_quan_1.png`](17_mockup_giao_dien_tong_quan_1.png) | **Mockup Tổng Quan 1** | Phối cảnh thiết kế đa thiết bị |
+| [`18_mockup_giao_dien_tong_quan_2.png`](18_mockup_giao_dien_tong_quan_2.png) | **Mockup Tổng Quan 2** | Phối cảnh chi tiết các module chức năng |
+| [`19_mockup_giao_dien_tong_quan_3.png`](19_mockup_giao_dien_tong_quan_3.png) | **Mockup Tổng Quan 3** | Phối cảnh hệ sinh thái bãi đỗ xe thông minh |
+
+---
+
+## 📦 Tệp Gốc Nén
+- File zip đầy đủ mã nguồn HTML/CSS trích xuất từ Stitch: [`stitch_smart_parking_landing_page.zip`](stitch_smart_parking_landing_page.zip)
