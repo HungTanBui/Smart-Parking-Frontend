@@ -15,45 +15,62 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   onSlotSelect, 
   className = '' 
 }) => {
-  // 1. Dùng chung Nguồn dữ liệu (Single Source of Truth)
+  // 1. Nguồn dữ liệu slot đồng bộ 100% với mô hình 3D
   const allSlots = useMemo(() => generateBuildingSlots(), []);
 
-  // 2. Lọc danh sách ô đỗ theo tầng hiện tại (Nếu không chọn tầng, mặc định là Tầng G)
+  // 2. Lọc danh sách ô đỗ theo tầng hiện tại (Nếu không chọn, mặc định là Tầng G)
   const activeFloorIndex = floorId !== null ? floorId : 0;
   const floorSlots = useMemo(() => {
     return allSlots.filter((s: any) => s.floorIndex === activeFloorIndex);
   }, [allSlots, activeFloorIndex]);
 
   // 3. Kích thước toà nhà từ config
-  const buildingWidth = BUILDING_CONFIG.dimensions.width; // 86
-  const buildingDepth = BUILDING_CONFIG.dimensions.depth; // 42
+  const buildingWidth = BUILDING_CONFIG.dimensions.width; // 86m (-43 đến +43)
+  const buildingDepth = BUILDING_CONFIG.dimensions.depth; // 42m (-21 đến +21)
 
   return (
-    <div className={`parking-svg-container relative w-full h-full flex items-center justify-center p-4 bg-[var(--scene-bg)] ${className}`}>
+    <div className={`parking-svg-container relative w-full h-full flex items-center justify-center p-2 bg-[var(--scene-bg)] select-none overflow-hidden ${className}`}>
       {/* 
-        ViewBox được tính toán để chứa toàn bộ toà nhà và các khu vực ngoại vi (ramp, cổng):
-        X từ -50 đến +50 (rộng 100)
-        Y từ -30 đến +30 (cao 60)
+        ViewBox bao quát toà nhà và các lối di chuyển:
+        X: -50 đến +50 (rộng 100m)
+        Y: -28 đến +30 (cao 58m)
       */}
       <svg
-        viewBox="-50 -30 100 60"
+        viewBox="-50 -28 100 58"
         xmlns="http://www.w3.org/2000/svg"
-        className="w-full h-full drop-shadow-xl"
+        className="w-full h-full max-h-[88vh]"
         preserveAspectRatio="xMidYMid meet"
       >
-        {/* Nền bản đồ (Mặt sàn toà nhà bao gồm cả khu vực phụ trợ xung quanh) */}
+        <defs>
+          {/* Mũi tên giao thông nhỏ và mảnh */}
+          <marker id="arrow-slim" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8 5 L 1 8 z" fill="var(--text-muted)" opacity="0.45" />
+          </marker>
+          <marker id="arrow-red-slim" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.8" markerHeight="3.8" orient="auto-start-reverse">
+            <path d="M 1 2 L 8 5 L 1 8 z" fill="#ef4444" />
+          </marker>
+          <marker id="arrow-green-slim" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.8" markerHeight="3.8" orient="auto-start-reverse">
+            <path d="M 1 2 L 8 5 L 1 8 z" fill="#10b981" />
+          </marker>
+          <marker id="arrow-blue-slim" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.8" markerHeight="3.8" orient="auto-start-reverse">
+            <path d="M 1 2 L 8 5 L 1 8 z" fill="#0284c7" />
+          </marker>
+        </defs>
+
+        {/* ── 1. SÀN VÀ KHU VỰC TOÀ NHÀ ────────────────────────────────────── */}
+        {/* Mặt sàn toà nhà */}
         <rect
-          x={-48}
-          y={-24.5}
-          width={96}
-          height={52.5}
+          x={-buildingWidth / 2}
+          y={-buildingDepth / 2}
+          width={buildingWidth}
+          height={buildingDepth}
           fill="var(--bg-surface)"
           stroke="var(--border-main)"
-          strokeWidth="0.5"
-          rx="1"
+          strokeWidth="0.4"
+          rx="0.5"
         />
 
-        {/* Khu vực Ramp dốc (ở phía Nam, bắt đầu từ z = 21.25) */}
+        {/* Khu vực Ramp dốc phía Nam */}
         <rect
           x={-buildingWidth / 2}
           y={BUILDING_CONFIG.ramp.frontZ}
@@ -61,97 +78,155 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
           height={BUILDING_CONFIG.ramp.width}
           fill="var(--bg-page)"
           stroke="var(--border-main)"
-          strokeWidth="0.2"
+          strokeWidth="0.25"
         />
 
-        {/* Mũi tên dẫn đường (Directional Arrows - Khớp 100% với mô hình 3D)
-        {[
-          // Làn xe phía Nam (South Aisle y = 9.4) -> Hướng Đông (rot = 0)
-          { x: -16, y: 9.4, rot: 0 },
-          { x: 2, y: 9.4, rot: 0 },
-          { x: 18, y: 9.4, rot: 0 },
-          // Góc Đông Nam (rẽ lên Bắc)
-          { x: 31.5, y: 9.4, rot: 270 },
+        {/* ── 2. MŨI TÊN DẪN ĐƯỜNG NỘI BỘ (NHỎ VÀ MẢNH) ──────────────────── */}
+        <g className="traffic-arrows-slim" opacity="0.4">
+          {/* Làn Nam (y = 9.4) -> Hướng Đông ➔ */}
+          <line x1="-20" y1="9.4" x2="-14" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+          <line x1="-4" y1="9.4" x2="2" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+          <line x1="12" y1="9.4" x2="18" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
 
-          // Làn xe phía Đông (East Aisle x = 31.5) -> Hướng Bắc (rot = 270)
-          { x: 31.5, y: 14.5, rot: 270 },
-          { x: 31.5, y: 1, rot: 270 },
-          // Góc Đông Bắc (rẽ sang Tây)
-          { x: 31.5, y: -10, rot: 180 },
+          {/* Làn Đông (x = 32.5) -> Hướng Bắc ⬆ */}
+          <line x1="32.5" y1="6" x2="32.5" y2="0" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+          <line x1="32.5" y1="-3" x2="32.5" y2="-8" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
 
-          // Làn xe phía Bắc (North Aisle y = -10.3) -> Hướng Tây (rot = 180)
-          { x: 20, y: -10.3, rot: 180 },
-          { x: 2, y: -10.3, rot: 180 },
-          { x: -16, y: -10.3, rot: 180 },
-          // Góc Tây Bắc (rẽ xuống Nam)
-          { x: -31.5, y: -10.3, rot: 90 },
+          {/* Làn Bắc (y = -10.3) -> Hướng Tây ⬅ */}
+          <line x1="18" y1="-10.3" x2="12" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+          <line x1="2" y1="-10.3" x2="-4" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+          <line x1="-14" y1="-10.3" x2="-20" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
 
-          // Làn xe phía Tây (West Aisle x = -32.5) -> Hướng Nam (rot = 90)
-          { x: -32.5, y: -1, rot: 90 },
-          // Góc Tây Nam (rẽ sang Đông)
-          { x: -32, y: 9.4, rot: 0 },
-          // Lối rẽ xuống ramp ở các tầng dưới
-          { x: -33.5, y: 12.5, rot: 90 }
-        ].map((arrow, idx) => (
-          <g key={`arrow-${idx}`} transform={`translate(${arrow.x}, ${arrow.y}) rotate(${arrow.rot}) scale(0.6)`} opacity="0.9">
-            <path d="M -1.5,-1 L 1.5,0 L -1.5,1 Z" fill="#94a3b8" />
-            <line x1="-3.5" y1="0" x2="0" y2="0" stroke="#94a3b8" strokeWidth="0.6" />
-          </g>
-        ))} */}
-
-        {/* Chú thích các vị trí quan trọng (Landmarks / Hotspots) */}
-        <g className="map-landmarks" fontSize="1.8" fontWeight="bold">
-          {/* Thang máy (Elevator) */}
-          <rect x={-17.6} y={-23.7} width={5.2} height={4.8} fill="var(--bg-surface)" stroke="var(--primary-main)" strokeWidth="0.4" rx="0.5" />
-          <text x={-15} y={-21.5} textAnchor="middle" fill="var(--text-main)" fontSize="1.5">
-            <tspan x={-15} dy="0">Thang</tspan>
-            <tspan x={-15} dy="1.8">máy</tspan>
-          </text>
-
-          {/* Cầu thang thoát hiểm (Stairs) */}
-          <rect x={35} y={-23} width={5} height={4} fill="var(--bg-surface)" stroke="var(--warning-main)" strokeWidth="0.4" rx="0.5" />
-          <text x={38} y={-21.5} textAnchor="middle" fill="var(--text-main)" fontSize="1.5">
-            <tspan x={38} dy="0">Thang</tspan>
-            <tspan x={38} dy="1.8">bộ</tspan>
-          </text>
-
-          {/* Cổng Check-in (Lối vào) */}
-          {/* <rect x={-42.8} y={22.3} width={10} height={3} fill="var(--status-avail)" opacity="0.1" rx="0.5" /> */}
-          <text x={-38} y={24.5} textAnchor="middle" fill="var(--status-avail)" fontSize="1.6">LỐI VÀO</text>
-
-          {/* Cổng Check-out (Lối ra) */}
-          {/* <rect x={27.5} y={22.3} width={10} height={3} fill="var(--status-occ)" opacity="0.1" rx="0.5" /> */}
-          <text x={32.5} y={24.5} textAnchor="middle" fill="var(--status-occ)" fontSize="1.6">LỐI RA</text>
-
-          {/* Khu vực Ramp */}
-          <text x={0} y={24.5} textAnchor="middle" fill="var(--text-dim)" fontSize="1.8" opacity="0.8">ĐƯỜNG RAMP LÊN / XUỐNG CÁC TẦNG</text>
+          {/* Làn Tây (x = -32.5) -> Hướng Nam ⬇ */}
+          <line x1="-32.5" y1="-6" x2="-32.5" y2="0" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+          <line x1="-32.5" y1="3" x2="-32.5" y2="7" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
         </g>
 
-        {/* Vẽ từng ô đỗ xe */}
+        {/* ── 3. KHUNG TRẮNG CHỮ ĐEN: THANG MÁY & THANG BỘ (RÕ NÉT DỄ NHÌN) ── */}
+        {/* Thang máy: Tọa độ X = -15, Y = -22.5 (ở giữa N08 và N09) */}
+        <g transform="translate(-15, -22.5)">
+          <rect
+            x="-6.5"
+            y="-1.8"
+            width="13"
+            height="3.6"
+            rx="0.6"
+            fill="#ffffff"
+            stroke="#cbd5e1"
+            strokeWidth="0.3"
+          />
+          <text
+            x="0"
+            y="0.6"
+            textAnchor="middle"
+            fill="#000000"
+            fontSize="1.5"
+            fontWeight="bold"
+          >
+            Thang máy
+          </text>
+        </g>
+
+        {/* Thang bộ: Tọa độ X = 37.0, Y = -22.5 (bên phải N23) */}
+        <g transform="translate(37, -22.5)">
+          <rect
+            x="-6"
+            y="-1.8"
+            width="12"
+            height="3.6"
+            rx="0.6"
+            fill="#ffffff"
+            stroke="#cbd5e1"
+            strokeWidth="0.3"
+          />
+          <text
+            x="0"
+            y="0.6"
+            textAnchor="middle"
+            fill="#000000"
+            fontSize="1.5"
+            fontWeight="bold"
+          >
+            Thang bộ
+          </text>
+        </g>
+
+        {/* ── 4. CHÚ THÍCH LỐI RA / VÀO VÀ ĐƯỜNG RAMP THEO TỪNG TẦNG ───────── */}
+        {/* A. TẦNG G (GROUND) */}
+        {activeFloorIndex === 0 && (
+          <g className="ground-labels">
+            {/* LỐI VÀO: Mũi tên chỉ lên, chữ ở dưới */}
+            <line x1="-38" y1="21.5" x2="-38" y2="15.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
+            <text x="-38" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.5" fontWeight="bold">
+              LỐI VÀO
+            </text>
+
+            {/* ĐƯỜNG RAMP LÊN CÁC TẦNG */}
+            <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.4" fontWeight="600">
+              ĐƯỜNG RAMP LÊN CÁC TẦNG
+            </text>
+
+            {/* LỐI RA (EXIT): Đúng vị trí mũi tên đỏ sang phải */}
+            <line x1="22" y1="9.4" x2="35" y2="9.4" stroke="#ef4444" strokeWidth="0.4" markerEnd="url(#arrow-red-slim)" />
+            <text x="37" y="10.0" fill="#ef4444" fontSize="1.6" fontWeight="bold">
+              EXIT
+            </text>
+          </g>
+        )}
+
+        {/* B. CÁC TẦNG KHÁC (TẦNG 1, TẦNG 2) */}
+        {(activeFloorIndex === 1 || activeFloorIndex === 2) && (
+          <g className="level-labels">
+            {/* LỐI VÀO TỪ DỐC LÊN: Mũi tên chỉ lên qua khoảng trống, chữ ở DƯỚI (không đè lên ô đỗ) */}
+            <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
+            <text x="28" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">
+              LỐI VÀO (TỪ DỐC LÊN)
+            </text>
+
+            {/* LỐI LÊN TẦNG TIẾP THEO: Mũi tên dọc CHỈ XUỐNG VÀ CHỮ Ở DƯỚI theo đúng yêu cầu */}
+            <line x1="-36" y1="13.0" x2="-36" y2="20.5" stroke="#0284c7" strokeWidth="0.4" markerEnd="url(#arrow-blue-slim)" />
+            <text x="-36" y="24.5" textAnchor="middle" fill="#0284c7" fontSize="1.3" fontWeight="bold">
+              LÊN TẦNG {activeFloorIndex + 1}
+            </text>
+
+            {/* ĐƯỜNG RAMP Ở GIỮA */}
+            <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.3" fontWeight="600">
+              ĐƯỜNG RAMP
+            </text>
+          </g>
+        )}
+
+        {/* C. SÂN THƯỢNG (ROOFTOP) */}
+        {activeFloorIndex === 3 && (
+          <g className="rooftop-labels">
+            {/* LỐI VÀO SÂN THƯỢNG: Mũi tên chỉ lên, chữ ở dưới */}
+            <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
+            <text x="28" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">
+              LỐI VÀO SÂN THƯỢNG
+            </text>
+
+            <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.3" fontWeight="600">
+              ĐƯỜNG RAMP
+            </text>
+          </g>
+        )}
+
+        {/* ── 5. VẼ CÁC Ô ĐỖ XE ────────────────────────────────────────────── */}
         {floorSlots.map((slot: any) => {
-          // Màu sắc dựa trên trạng thái (Chuẩn theo 3D)
-          let color = '#22c55e'; // Xanh lá (Trống)
+          let color = '#22c55e'; // Trống
           if (slot.status === 'occupied') {
-            color = '#ef4444'; // Đỏ (Có xe)
+            color = '#ef4444'; // Có xe
           } else if (slot.status === 'reserved') {
-            color = '#eab308'; // Vàng (Đã đặt)
+            color = '#eab308'; // Đã đặt
           }
 
-          // Kích thước ô đỗ (thu nhỏ 0.1 để tạo khoảng hở cực nhỏ, tránh các cạnh đè lên nhau)
           const w = (slot.width || 2.5) - 0.1;
           const h = (slot.length || 5.0) - 0.1;
-
-          // Trục Y trong 2D chính là trục Z trong 3D
           const x = slot.position.x;
           const y = slot.position.z;
-          // Góc xoay: Three.js dùng Radian. Đổi sang Degree cho SVG.
           const rotationDeg = (slot.rotationY * 180) / Math.PI;
 
           const label = `${slot.rowCode}${String(slot.col).padStart(2, '0')}`;
-          
-          // Phân loại ô đỗ dọc (đứng) hay ngang dựa trên góc xoay
-          // rotationY = 0 hoặc PI (Bắc/Nam): cos = 1 hoặc -1 -> ô đỗ đứng (dọc)
-          // rotationY = PI/2 (Đông/Tây): cos = 0 -> ô đỗ nằm ngang
           const isVerticalSlot = Math.abs(Math.cos(slot.rotationY)) > 0.5;
 
           return (
@@ -162,7 +237,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
               transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
               onClick={() => onSlotSelect?.(slot)}
             >
-              {/* Khung ô đỗ xe (Căn giữa tại toạ độ x,y) */}
+              {/* Khung ô đỗ xe */}
               <rect
                 x={-w / 2}
                 y={-h / 2}
@@ -175,7 +250,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
                 rx="0.3"
               />
 
-              {/* Tên ô đỗ (Luôn hiển thị thẳng đứng hướng về người xem bằng cách xoay ngược lại góc của thẻ <g>) */}
+              {/* Tên ô đỗ */}
               <text
                 x="0"
                 y="0"
@@ -199,15 +274,6 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
             </g>
           );
         })}
-
-        {/* P-Bot đứng chào ở lối vào mặt bằng 2D */}
-        <g transform="translate(-36, 17)" className="select-none pointer-events-none">
-          <image href="/mascot/pbot_waving.png" x="-2.2" y="-3.2" width="4.4" height="4.4" />
-          <rect x="-7.5" y="1.5" width="15" height="2.4" rx="0.6" fill="var(--bg-surface)" stroke="var(--primary)" strokeWidth="0.15" />
-          <text x="0" y="3.1" textAnchor="middle" fill="var(--primary)" fontSize="1.0" fontWeight="bold">
-            P-Bot Chào Bạn! 👋
-          </text>
-        </g>
       </svg>
     </div>
   );
