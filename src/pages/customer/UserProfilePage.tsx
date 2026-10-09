@@ -18,7 +18,7 @@ const UserProfilePage: React.FC = () => {
   const [activeSection, setActiveSection] = useState('personal-info');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-sans transition-colors">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors">
       <LotDetailHeader activeTab="profile" />
 
       <main className="flex-1 w-full bg-[var(--bg-page)]">
@@ -27,7 +27,7 @@ const UserProfilePage: React.FC = () => {
             {/* Top Metadata Header */}
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
               <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] font-mono">
+                <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
                   <span className="text-[var(--primary)] font-semibold">TÀI KHOẢN</span>
                   <span>/</span>
                   <span className="text-[var(--text-main)]" id="current-breadcrumb">{{
@@ -51,7 +51,7 @@ const UserProfilePage: React.FC = () => {
                   <span className="text-xs text-[var(--text-main)]">Đồng bộ Cloud: {UserData.lastSync}</span>
                 </div>
                 <div className="h-4 w-px bg-[var(--border-main)]"></div>
-                <div className="flex items-center gap-1.5 px-2 font-mono text-xs text-[var(--text-muted)]">
+                <div className="flex items-center gap-1.5 px-2 text-xs text-[var(--text-muted)]">
                   <span>IP: {UserData.ipAddress} ({UserData.location})</span>
                 </div>
               </div>
@@ -79,7 +79,7 @@ const UserProfilePage: React.FC = () => {
                   </div>
                   <div className="mt-4 pt-3 border-t border-[var(--border-main)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                     <span>SĐT: {UserData.phone}</span>
-                    <span className="font-mono text-[var(--text-main)]">UID: {UserData.uid}</span>
+                    <span className="font-medium text-[var(--text-main)]">UID: {UserData.uid}</span>
                   </div>
                 </div>
 
@@ -220,7 +220,7 @@ const UserProfilePage: React.FC = () => {
                       <span className="material-symbols-outlined text-[18px]">logout</span>
                       <span>Đăng xuất tài khoản</span>
                     </button>
-                    <div className="flex items-center justify-between px-2 text-[10px] text-[var(--text-dim)] font-mono">
+                    <div className="flex items-center justify-between px-2 text-[10px] text-[var(--text-dim)]">
                       <span>Hệ thống SpaceIn VN</span>
                       <span>Bảo mật 256-bit AES</span>
                     </div>

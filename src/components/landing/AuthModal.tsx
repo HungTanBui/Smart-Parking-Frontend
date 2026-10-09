@@ -47,6 +47,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           exit={{ opacity: 0, scale: 0.95, y: 16 }}
           transition={{ duration: 0.28, ease: 'easeOut' }}
           className="relative z-10 w-full max-w-[460px]"
+          style={{ colorScheme: 'light' }}
         >
           <AuthContainer
             initialView={viewMapping}

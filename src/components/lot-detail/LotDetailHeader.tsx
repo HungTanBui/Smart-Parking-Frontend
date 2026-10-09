@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Sun, Moon, Bell, ChevronDown, Check, LogOut, UserCheck } from 'lucide-react';
+import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
-import { useUserStore, ROLE_LABELS, UserRole } from '@/stores/useUserStore';
+import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
 
 export interface LotDetailHeaderProps {
   activeTab?: 'home' | 'find' | 'booking' | 'vehicles' | 'profile';
@@ -15,7 +15,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
-  const { userName, role, setRole, logout } = useUserStore();
+  const { userName, role, logout } = useUserStore();
   const [activeTab, setActiveTab] = useState<'home' | 'find' | 'booking' | 'vehicles' | 'profile'>(
     propActiveTab || 'booking'
   );
@@ -46,13 +46,6 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     }
   };
 
-  const roleOptions: { key: UserRole; label: string; desc: string }[] = [
-    { key: 'customer', label: 'Khách hàng', desc: 'Đặt chỗ & thanh toán gửi xe' },
-    { key: 'manager', label: 'Quản lý', desc: 'Quản lý hoạt động bãi xe' },
-    { key: 'staff', label: 'Nhân viên', desc: 'Soát vé & điều phối mặt bãi' },
-    { key: 'admin', label: 'Admin', desc: 'Toàn quyền cấu hình hệ thống' },
-  ];
-
   // Close role menu when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -65,7 +58,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   }, []);
 
   return (
-    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0">
+    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
       {/* 1. Left: SPACEIN Brand */}
       <div className="flex items-center">
         <Link to="/" className="flex items-center group shrink-0">
@@ -124,12 +117,12 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
           <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#00E575] ring-2 ring-[var(--bg-surface)]" />
         </button>
 
-        {/* User Info & Avatar with Interactive Role Dropdown */}
+        {/* User Info & Avatar with User Menu */}
         <div className="relative" ref={roleMenuRef}>
           <button
             onClick={() => setIsRoleMenuOpen(!isRoleMenuOpen)}
             className="flex items-center gap-2.5 pl-1 py-1 rounded-xl hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer text-left"
-            title="Nhấn để đổi vai trò tài khoản"
+            title="Tài khoản cá nhân"
           >
             <div className="flex flex-col text-right leading-tight hidden sm:flex">
               <span className="text-xs md:text-sm font-bold text-[var(--text-main)]">
@@ -146,35 +139,14 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
             </div>
           </button>
 
-          {/* Role Selection Dropdown Menu */}
+          {/* User Dropdown Menu */}
           {isRoleMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="px-3 py-2 text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider border-b border-[var(--border-main)] mb-1">
-                Vai trò tài khoản (Role)
+            <div className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="px-3 py-2 border-b border-[var(--border-main)] mb-1">
+                <div className="text-xs font-bold text-[var(--text-main)] truncate">{userName}</div>
+                <div className="text-[11px] text-[var(--text-muted)]">{ROLE_LABELS[role] || 'Khách hàng'}</div>
               </div>
-              {roleOptions.map((opt) => {
-                const isSelected = role === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    onClick={() => {
-                      setRole(opt.key);
-                      setIsRoleMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${isSelected
-                      ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
-                      : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                      }`}
-                  >
-                    <div>
-                      <div className="text-xs font-semibold">{opt.label}</div>
-                      <div className="text-[10px] text-[var(--text-muted)]">{opt.desc}</div>
-                    </div>
-                    {isSelected && <Check size={14} className="text-[#00E575] shrink-0" />}
-                  </button>
-                );
-              })}
-              <div className="my-1 border-t border-[var(--border-main)]" />
+
               <button
                 onClick={() => {
                   setIsRoleMenuOpen(false);
@@ -185,6 +157,9 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                 <UserCheck size={14} className="text-[#00E575]" />
                 <span>Hồ sơ cá nhân</span>
               </button>
+
+              <div className="my-1 border-t border-[var(--border-main)]" />
+
               <button
                 onClick={() => {
                   setIsRoleMenuOpen(false);

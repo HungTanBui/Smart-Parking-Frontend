@@ -113,7 +113,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   ];
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden font-sans select-none transition-colors">
+    <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden font-['Be_Vietnam_Pro',sans-serif] select-none transition-colors">
       {/* 1. Header (Navbar chuẩn theo thiết kế SPACEIN) */}
       <LotDetailHeader />
 

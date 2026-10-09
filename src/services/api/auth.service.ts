@@ -72,4 +72,30 @@ export const authService = {
   async login(data: LoginRequest): Promise<ApiResponse<LoginResponse>> {
     return apiClient.post<LoginResponse>('/auth/login', data);
   },
+
+  /**
+   * Yêu cầu gửi mã OTP đặt lại mật khẩu về email
+   */
+  async forgotPassword(data: { email: string }): Promise<ApiResponse<void>> {
+    return apiClient.post<void>('/auth/forgot-password', data);
+  },
+
+  /**
+   * Kiểm tra mã OTP đặt lại mật khẩu có hợp lệ không
+   */
+  async verifyResetCode(data: { email: string; code: string }): Promise<ApiResponse<void>> {
+    return apiClient.post<void>('/auth/verify-reset-code', data);
+  },
+
+  /**
+   * Đặt lại mật khẩu mới bằng mã OTP
+   */
+  async resetPassword(data: {
+    email: string;
+    code: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Promise<ApiResponse<void>> {
+    return apiClient.post<void>('/auth/reset-password', data);
+  },
 };

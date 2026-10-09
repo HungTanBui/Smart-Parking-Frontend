@@ -7,7 +7,10 @@ export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-[#f7fdf9] flex flex-col justify-between relative overflow-hidden font-['Be_Vietnam_Pro',sans-serif]">
+    <div
+      className="min-h-screen bg-[#f7fdf9] flex flex-col justify-between relative overflow-hidden font-['Be_Vietnam_Pro',sans-serif]"
+      style={{ colorScheme: 'light' }}
+    >
       {/* Background Ambience & Glows */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-b from-[#d1fae5]/50 to-transparent blur-3xl pointer-events-none -z-10" />
       <div className="absolute -bottom-20 -right-20 w-[450px] h-[450px] bg-[#10b981]/8 rounded-full blur-3xl pointer-events-none -z-10" />
@@ -42,7 +45,7 @@ export const RegisterPage: React.FC = () => {
         <AuthContainer
           initialView="signup"
           isModal={false}
-          onSuccess={() => navigate('/lots/lot-central')}
+          onSuccess={() => navigate('/lots/lot-central', { replace: true })}
         />
       </main>
 

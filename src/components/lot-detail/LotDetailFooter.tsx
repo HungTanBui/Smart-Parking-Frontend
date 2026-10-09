@@ -3,7 +3,7 @@ import { PhoneCall, Activity } from 'lucide-react';
 
 export const LotDetailFooter: React.FC = () => {
   return (
-    <footer className="h-11 px-4 md:px-10 flex items-center justify-between border-t border-[var(--border-main)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] select-none shrink-0 transition-colors">
+    <footer className="h-11 px-4 md:px-10 flex items-center justify-between border-t border-[var(--border-main)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] select-none shrink-0 transition-colors font-['Be_Vietnam_Pro',sans-serif]">
       <div className="flex items-center gap-2">
         <img src="/landing/spacein-icon.png" alt="SpaceIn" className="w-4 h-4 rounded-[3px] object-contain" />
         <span>© 2026 SpaceIn Vietnam. Nền tảng đỗ xe thông minh thời gian thực.</span>

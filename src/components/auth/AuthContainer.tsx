@@ -21,7 +21,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useUserStore } from '@/stores/useUserStore';
 import { authService } from '@/services/api/auth.service';
 
-export type AuthView = 'signin' | 'signup' | 'forgot' | 'otp';
+export type AuthView = 'signin' | 'signup' | 'forgot' | 'otp' | 'reset';
 
 interface AuthContainerProps {
   initialView?: AuthView;
@@ -43,6 +43,11 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   // Sync initial view when prop changes
   useEffect(() => {
     setCurrentView(initialView);
+    if (initialView === 'forgot') {
+      setOtpPurpose('reset_password');
+    } else if (initialView === 'signup') {
+      setOtpPurpose('verify_email');
+    }
   }, [initialView]);
 
   // Form State: Sign In
@@ -59,9 +64,14 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const [showSignUpConfirmPassword, setShowSignUpConfirmPassword] = useState(false);
 
-  // Form State: Forgot Password & OTP
+  // Form State: Forgot Password & Reset Password
   const [forgotEmail, setForgotEmail] = useState('');
   const [targetEmail, setTargetEmail] = useState('');
+  const [otpPurpose, setOtpPurpose] = useState<'verify_email' | 'reset_password'>('verify_email');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [countdown, setCountdown] = useState(60);
@@ -109,6 +119,42 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
     !isPasswordValid ||
     !isConfirmPasswordMatched;
 
+  // ── New Password Validation Criteria ──
+  const newPasswordCriteria = [
+    {
+      id: 'length',
+      label: 'Độ dài tối thiểu 8 ký tự',
+      isValid: newPassword.length >= 8,
+    },
+    {
+      id: 'uppercase',
+      label: 'Có ít nhất 1 chữ cái in hoa (A-Z)',
+      isValid: /[A-Z]/.test(newPassword),
+    },
+    {
+      id: 'number',
+      label: 'Có ít nhất 1 chữ số (0-9)',
+      isValid: /[0-9]/.test(newPassword),
+    },
+    {
+      id: 'special',
+      label: 'Có ít nhất 1 ký tự đặc biệt (!@#$%^&*...)',
+      isValid: /[^a-zA-Z0-9]/.test(newPassword),
+    },
+  ];
+
+  const isNewPasswordValid = newPasswordCriteria.every((item) => item.isValid);
+  const isConfirmNewPasswordMatched =
+    confirmNewPassword.length > 0 && confirmNewPassword === newPassword;
+  const isConfirmNewPasswordInvalid =
+    confirmNewPassword.length > 0 && confirmNewPassword !== newPassword;
+
+  const isResetSubmitDisabled =
+    !newPassword ||
+    !isNewPasswordValid ||
+    !isConfirmNewPasswordMatched ||
+    isLoading;
+
   // ── OTP Countdown Timer ──
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -140,6 +186,100 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
     return `${name.slice(0, 3)}***@${domain}`;
   };
 
+  // ── Execute OTP Verification ──
+  const executeOtpVerification = async (codeToVerify: string) => {
+    if (isLoading) return;
+    if (codeToVerify.length < 6) {
+      setErrorMessage('Vui lòng nhập đủ 6 chữ số mã OTP.');
+      return;
+    }
+
+    const emailToVerify = (targetEmail || signUpEmail || forgotEmail).trim();
+    if (!emailToVerify) {
+      setErrorMessage('Không tìm thấy thông tin email cần xác thực.');
+      return;
+    }
+
+    // ── XỬ LÝ CHO QUÊN MẬT KHẨU ──
+    if (otpPurpose === 'reset_password') {
+      try {
+        setIsLoading(true);
+        setErrorMessage(null);
+        await authService.verifyResetCode({
+          email: emailToVerify,
+          code: codeToVerify,
+        });
+
+        setSuccessMessage('Mã OTP chính xác! Đang chuyển sang bước tạo mật khẩu mới...');
+        setTimeout(() => {
+          setSuccessMessage(null);
+          setCurrentView('reset');
+        }, 900);
+      } catch (err: any) {
+        setErrorMessage(err.message || 'Mã xác thực không hợp lệ hoặc đã hết hạn.');
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // ── XỬ LÝ CHO ĐĂNG KÝ (KÍCH HOẠT EMAIL) ──
+    try {
+      setIsLoading(true);
+      setErrorMessage(null);
+      await authService.verifyEmail({
+        email: emailToVerify,
+        code: codeToVerify,
+      });
+
+      setSuccessMessage('Kích hoạt tài khoản thành công! Đang tự động đăng nhập...');
+
+      // Tự động đăng nhập nếu có thông tin mật khẩu vừa đăng ký
+      if (signUpPassword) {
+        try {
+          const loginRes = await authService.login({
+            email: emailToVerify,
+            password: signUpPassword,
+          });
+
+          if (loginRes.data) {
+            login({
+              userId: loginRes.data.user.userId,
+              email: loginRes.data.user.email,
+              name: loginRes.data.user.fullName,
+              role: loginRes.data.user.role,
+              accessToken: loginRes.data.accessToken,
+              refreshToken: loginRes.data.refreshToken,
+            });
+
+            setTimeout(() => {
+              setSuccessMessage(null);
+              if (onSuccess) {
+                onSuccess({ email: emailToVerify, name: signUpName });
+              } else {
+                navigate('/lots/lot-central');
+              }
+              if (onClose) onClose();
+            }, 1000);
+            return;
+          }
+        } catch {
+          // Bỏ qua lỗi auto-login, chuyển về màn hình đăng nhập
+        }
+      }
+
+      setTimeout(() => {
+        setSuccessMessage(null);
+        setSignInEmail(emailToVerify);
+        setCurrentView('signin');
+      }, 1200);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Mã xác thực không hợp lệ hoặc đã hết hạn.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // ── OTP Input Handlers ──
   const handleOtpChange = (index: number, val: string) => {
     // Only accept numeric characters
@@ -159,6 +299,13 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
     // Auto-focus next field
     if (lastDigit && index < 5) {
       otpInputRefs.current[index + 1]?.focus();
+    }
+
+    // Tự động xác thực ngay lập tức khi đã điền đủ 6 số
+    const fullCode = nextOtp.join('');
+    if (fullCode.length === 6 && !nextOtp.includes('')) {
+      otpInputRefs.current[index]?.blur();
+      executeOtpVerification(fullCode);
     }
   };
 
@@ -183,15 +330,25 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
 
     const focusIndex = Math.min(pastedData.length, 5);
     otpInputRefs.current[focusIndex]?.focus();
+
+    // Tự động xác thực ngay lập tức nếu dán đủ 6 số
+    if (pastedData.length === 6) {
+      otpInputRefs.current[focusIndex]?.blur();
+      executeOtpVerification(pastedData);
+    }
   };
 
   const handleResendOtp = async () => {
     if (countdown > 0 || isResending) return;
-    const emailToResend = signUpEmail || targetEmail;
+    const emailToResend = targetEmail || signUpEmail || forgotEmail;
     setIsResending(true);
     setResendNotice('Đang gửi lại mã xác nhận mới...');
     try {
-      await authService.resendCode({ email: emailToResend });
+      if (otpPurpose === 'reset_password') {
+        await authService.forgotPassword({ email: emailToResend });
+      } else {
+        await authService.resendCode({ email: emailToResend });
+      }
       setCountdown(60);
       setOtp(['', '', '', '', '', '']);
       setResendNotice('Đã gửi lại mã OTP mới vào hộp thư của bạn!');
@@ -319,6 +476,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
 
       // Chuyển sang màn hình xác thực mã OTP
       setTargetEmail(emailTrim);
+      setOtpPurpose('verify_email');
       setCountdown(60);
       setOtp(['', '', '', '', '', '']);
       setResendNotice(`Mã OTP xác thực 6 số đã được gửi đến email ${emailTrim}!`);
@@ -330,91 +488,86 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
     }
   };
 
-  const handleForgotSubmit = (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    if (!forgotEmail.trim()) {
-      setErrorMessage('Vui lòng nhập email để nhận liên kết khôi phục mật khẩu.');
+    const emailTrim = forgotEmail.trim();
+    if (!emailTrim || !emailTrim.includes('@')) {
+      setErrorMessage('Vui lòng nhập email hợp lệ để nhận mã xác nhận.');
       return;
     }
-
-    setSuccessMessage('Đã gửi liên kết khôi phục mật khẩu vào hòm thư của bạn!');
-    setTimeout(() => {
-      setSuccessMessage(null);
-      setCurrentView('signin');
-      if (!isModal) {
-        navigate('/login');
-      }
-    }, 2000);
-  };
-
-  const handleOtpSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const fullOtp = otp.join('');
-    if (fullOtp.length < 6) {
-      setErrorMessage('Vui lòng nhập đủ 6 chữ số mã OTP.');
-      return;
-    }
-
-    const emailToVerify = signUpEmail || targetEmail;
 
     try {
       setIsLoading(true);
-      await authService.verifyEmail({
-        email: emailToVerify,
-        code: fullOtp,
-      });
-
-      setSuccessMessage('Kích hoạt tài khoản thành công! Đang tự động đăng nhập...');
-
-      // Tự động đăng nhập nếu có thông tin mật khẩu vừa đăng ký
-      if (signUpPassword) {
-        try {
-          const loginRes = await authService.login({
-            email: emailToVerify,
-            password: signUpPassword,
-          });
-
-          if (loginRes.data) {
-            login({
-              userId: loginRes.data.user.userId,
-              email: loginRes.data.user.email,
-              name: loginRes.data.user.fullName,
-              role: loginRes.data.user.role,
-              accessToken: loginRes.data.accessToken,
-              refreshToken: loginRes.data.refreshToken,
-            });
-
-            setTimeout(() => {
-              setSuccessMessage(null);
-              if (onSuccess) {
-                onSuccess({ email: emailToVerify, name: signUpName });
-              } else {
-                navigate('/lots/lot-central');
-              }
-              if (onClose) onClose();
-            }, 1000);
-            return;
-          }
-        } catch {
-          // Bỏ qua lỗi auto-login, chuyển về màn hình đăng nhập
-        }
-      }
-
-      setTimeout(() => {
-        setSuccessMessage(null);
-        setSignInEmail(emailToVerify);
-        setCurrentView('signin');
-      }, 1200);
+      await authService.forgotPassword({ email: emailTrim });
+      setTargetEmail(emailTrim);
+      setOtpPurpose('reset_password');
+      setCountdown(60);
+      setOtp(['', '', '', '', '', '']);
+      setResendNotice(`Mã OTP 6 chữ số đã được gửi đến email ${emailTrim}!`);
+      setCurrentView('otp');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Mã xác thực không hợp lệ hoặc đã hết hạn.');
+      setErrorMessage(err.message || 'Không thể gửi mã xác nhận. Vui lòng kiểm tra lại email.');
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    if (newPassword.length < 8) {
+      setErrorMessage('Mật khẩu mới phải có tối thiểu 8 ký tự.');
+      return;
+    }
+    if (!isNewPasswordValid) {
+      setErrorMessage('Mật khẩu mới chưa đáp ứng đầy đủ các tiêu chuẩn bảo mật.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setErrorMessage('Mật khẩu xác nhận chưa trùng khớp.');
+      return;
+    }
+
+    const emailToVerify = (targetEmail || forgotEmail).trim();
+
+    try {
+      setIsLoading(true);
+      await authService.resetPassword({
+        email: emailToVerify,
+        code: otp.join(''),
+        newPassword,
+        confirmPassword: confirmNewPassword,
+      });
+
+      setSuccessMessage('Đặt lại mật khẩu thành công! Đang chuyển đến màn hình đăng nhập...');
+      setTimeout(() => {
+        setSuccessMessage(null);
+        setSignInEmail(emailToVerify);
+        setSignInPassword('');
+        setCurrentView('signin');
+        if (!isModal) {
+          navigate('/login');
+        }
+      }, 1500);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Không thể đặt lại mật khẩu. Vui lòng thử lại sau.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleOtpSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    executeOtpVerification(otp.join(''));
+  };
+
   return (
-    <div className="relative w-full max-w-[460px] bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_rgba(11,59,44,0.12)] border border-[#d1fae5] overflow-hidden">
+    <div
+      className="auth-container relative w-full max-w-[460px] bg-white text-[#0b3b2c] rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_rgba(11,59,44,0.12)] border border-[#d1fae5] overflow-hidden"
+      style={{ colorScheme: 'light' }}
+    >
       {/* Top Accent Gradient Bar */}
       <div className="h-1.5 w-full bg-gradient-to-r from-[#10b981] via-[#059669] to-[#34d399]" />
 
@@ -499,6 +652,13 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         placeholder="ví dụ: yourname@gmail.com"
                         spellCheck={false}
                         autoComplete="email"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
                         className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                     </div>
@@ -521,6 +681,13 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         placeholder="••••••••"
                         spellCheck={false}
                         autoComplete="current-password"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
                         className="w-full pl-10 pr-10 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                       <button
@@ -550,6 +717,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                       type="button"
                       onClick={() => {
                         setErrorMessage(null);
+                        setOtpPurpose('reset_password');
                         setCurrentView('forgot');
                         if (!isModal) {
                           navigate('/forgot-password');
@@ -676,7 +844,16 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         value={signUpName}
                         onChange={(e) => setSignUpName(e.target.value)}
                         placeholder="Họ và tên"
-                        className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all"
+                        spellCheck={false}
+                        autoComplete="name"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
+                        className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                     </div>
                   </div>
@@ -695,8 +872,17 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         required
                         value={signUpEmail}
                         onChange={(e) => setSignUpEmail(e.target.value)}
-                        placeholder="Email"
-                        className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all"
+                        placeholder="ví dụ: yourname@gmail.com"
+                        spellCheck={false}
+                        autoComplete="email"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
+                        className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                     </div>
                   </div>
@@ -718,6 +904,13 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         placeholder="Mật khẩu"
                         spellCheck={false}
                         autoComplete="new-password"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
                         className="w-full pl-10 pr-10 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                       <button
@@ -776,6 +969,13 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         placeholder="Nhập lại mật khẩu"
                         spellCheck={false}
                         autoComplete="new-password"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
                         className={`w-full pl-10 pr-10 py-2.5 bg-white border rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] font-medium placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 transition-all ${isConfirmPasswordInvalid
                           ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
                           : isConfirmPasswordMatched
@@ -890,17 +1090,31 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         required
                         value={forgotEmail}
                         onChange={(e) => setForgotEmail(e.target.value)}
-                        placeholder=""
-                        className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all"
+                        placeholder="ví dụ: yourname@gmail.com"
+                        spellCheck={false}
+                        autoComplete="email"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
+                        className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
                       />
                     </div>
                   </div>
 
                   <button
                     type="submit"
-                    className="w-full py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-md shadow-[#10b981]/25 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group"
+                    disabled={isLoading}
+                    className="w-full py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-md shadow-[#10b981]/25 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <span>Gửi mã xác nhận</span>
+                    {isLoading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <span>Gửi mã xác nhận</span>
+                    )}
                   </button>
                 </form>
 
@@ -939,12 +1153,12 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                     <Mail size={24} />
                   </div>
                   <h2 className="text-2xl font-black text-[#0b3b2c] tracking-tight">
-                    Xác thực Email
+                    {otpPurpose === 'reset_password' ? 'Xác thực Đặt lại mật khẩu' : 'Xác thực Email'}
                   </h2>
                   <p className="text-xs text-[#64748b] mt-1.5 leading-relaxed max-w-xs mx-auto">
                     Mã xác thực OTP gồm 6 chữ số đã được gửi đến:<br />
                     <strong className="text-[#0b3b2c] font-bold text-sm inline-block mt-0.5">
-                      {targetEmail || signUpEmail || 'email của bạn'}
+                      {targetEmail || signUpEmail || forgotEmail || 'email của bạn'}
                     </strong>
                   </p>
                 </div>
@@ -980,7 +1194,14 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                         onChange={(e) => handleOtpChange(idx, e.target.value)}
                         onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                         onPaste={handleOtpPaste}
-                        className={`w-11 h-13 sm:w-13 sm:h-14 text-center text-xl sm:text-2xl font-extrabold text-[#0b3b2c] bg-white border rounded-xl focus:bg-white focus:outline-none focus:ring-4 transition-all ${digit
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
+                        className={`w-11 h-13 sm:w-13 sm:h-14 text-center text-xl sm:text-2xl font-extrabold text-[#0b3b2c] focus:text-[#0b3b2c] bg-white border rounded-xl focus:bg-white focus:outline-none focus:ring-4 transition-all ${digit
                           ? 'border-[#10b981] bg-white ring-2 ring-[#10b981]/20'
                           : 'border-gray-200 focus:border-[#10b981] focus:ring-[#10b981]/15'
                           }`}
@@ -1023,7 +1244,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                       <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     ) : (
                       <>
-                        <span>Xác thực & Hoàn tất đăng ký</span>
+                        <span>Xác thực</span>
                         {otp.join('').length === 6 && (
                           <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
                         )}
@@ -1033,6 +1254,198 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                 </form>
 
                 {/* Return to Sign In Link */}
+                <div className="mt-6 pt-5 border-t border-gray-100 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMessage(null);
+                      setCurrentView('signin');
+                      if (!isModal) {
+                        navigate('/login');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748b] hover:text-[#0b3b2c] cursor-pointer transition-colors"
+                  >
+                    <ArrowLeft size={14} />
+                    <span>Quay lại Đăng nhập</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* ══════════════════════════════════════════════════════════
+                5. MÀN HÌNH ĐẶT LẠI MẬT KHẨU (RESET PASSWORD)
+            ══════════════════════════════════════════════════════════ */}
+            {currentView === 'reset' && (
+              <motion.div
+                key="reset"
+                initial={{ opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -16 }}
+                transition={{ duration: 0.22, ease: 'easeInOut' }}
+              >
+                <div className="text-center mb-5">
+                  <div className="w-12 h-12 rounded-2xl bg-[#e8f7ee] border border-[#d1fae5] text-[#10b981] flex items-center justify-center mx-auto mb-3 shadow-xs">
+                    <KeyRound size={24} />
+                  </div>
+                  <h2 className="text-2xl font-black text-[#0b3b2c] tracking-tight">
+                    Tạo mật khẩu mới
+                  </h2>
+                  <p className="text-xs text-[#64748b] mt-1.5 leading-relaxed max-w-xs mx-auto">
+                    Thiết lập mật khẩu an toàn mới cho tài khoản:<br />
+                    <strong className="text-[#0b3b2c] font-bold text-sm inline-block mt-0.5">
+                      {targetEmail || forgotEmail}
+                    </strong>
+                  </p>
+                </div>
+
+                {errorMessage && (
+                  <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs flex items-center gap-2">
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span>{errorMessage}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
+                  {/* New Password */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0b3b2c] mb-1">
+                      Mật khẩu mới
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                        <Lock size={16} />
+                      </div>
+                      <input
+                        type={showNewPassword ? 'text' : 'password'}
+                        required
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Mật khẩu mới"
+                        spellCheck={false}
+                        autoComplete="new-password"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
+                        className="w-full pl-10 pr-10 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-[#10b981] focus:ring-4 focus:ring-[#10b981]/10 transition-all font-medium"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer"
+                        tabIndex={-1}
+                      >
+                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+
+                    {/* ── Password Checklist ── */}
+                    <div className="mt-2.5 p-3 rounded-xl bg-[#f7fdf9] border border-[#d1fae5] space-y-1.5">
+                      <span className="block text-[11px] font-bold text-[#0b3b2c] uppercase tracking-wider">
+                        Tiêu chuẩn mật khẩu an toàn:
+                      </span>
+                      <ul className="space-y-1">
+                        {newPasswordCriteria.map((item) => (
+                          <li
+                            key={item.id}
+                            className={`flex items-center gap-2 text-xs transition-colors ${item.isValid
+                              ? 'text-[#059669] font-medium'
+                              : 'text-gray-400'
+                              }`}
+                          >
+                            <span
+                              className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 text-[10px] transition-all ${item.isValid
+                                ? 'bg-[#10b981] text-white shadow-xs'
+                                : 'bg-gray-200 text-gray-400'
+                                }`}
+                            >
+                              <Check size={11} strokeWidth={3} />
+                            </span>
+                            <span>{item.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Confirm New Password */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0b3b2c] mb-1">
+                      Xác nhận mật khẩu mới
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                        <Lock size={16} />
+                      </div>
+                      <input
+                        type={showConfirmNewPassword ? 'text' : 'password'}
+                        required
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        placeholder="Nhập lại mật khẩu mới"
+                        spellCheck={false}
+                        autoComplete="new-password"
+                        style={{
+                          color: '#0b3b2c',
+                          WebkitTextFillColor: '#0b3b2c',
+                          caretColor: '#10b981',
+                          backgroundColor: '#ffffff',
+                          colorScheme: 'light',
+                        }}
+                        className={`w-full pl-10 pr-10 py-2.5 bg-white border rounded-xl text-xs sm:text-sm text-[#0b3b2c] focus:text-[#0b3b2c] font-medium placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 transition-all ${isConfirmNewPasswordInvalid
+                          ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                          : isConfirmNewPasswordMatched
+                            ? 'border-[#10b981] focus:border-[#10b981] focus:ring-[#10b981]/15'
+                            : 'border-gray-200 focus:border-[#10b981] focus:ring-[#10b981]/10'
+                          }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmNewPassword(!showConfirmNewPassword)}
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer"
+                        tabIndex={-1}
+                      >
+                        {showConfirmNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+
+                    {isConfirmNewPasswordInvalid && (
+                      <div className="mt-1.5 flex items-center gap-1.5 text-xs text-red-500">
+                        <AlertCircle size={13} className="shrink-0" />
+                        <span>Mật khẩu xác nhận chưa trùng khớp.</span>
+                      </div>
+                    )}
+                    {isConfirmNewPasswordMatched && (
+                      <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[#059669]">
+                        <CheckCircle2 size={13} className="shrink-0" />
+                        <span>Mật khẩu xác nhận đã trùng khớp!</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isResetSubmitDisabled}
+                    className={`w-full mt-2 py-3 px-4 rounded-xl font-bold text-sm text-white shadow-md transition-all flex items-center justify-center gap-2 group ${isResetSubmitDisabled
+                      ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none'
+                      : 'bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[#10b981]/25 hover:shadow-lg cursor-pointer'
+                      }`}
+                  >
+                    {isLoading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <span>Xác nhận đổi mật khẩu</span>
+                        <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                      </>
+                    )}
+                  </button>
+                </form>
+
                 <div className="mt-6 pt-5 border-t border-gray-100 text-center">
                   <button
                     type="button"
