@@ -1,15 +1,28 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { User, Sun, Moon, Bell, ChevronDown, Check } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { User, Sun, Moon, Bell, ChevronDown, Check, LogOut, UserCheck } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, UserRole } from '@/stores/useUserStore';
 
-export const LotDetailHeader: React.FC = () => {
+export interface LotDetailHeaderProps {
+  activeTab?: 'home' | 'find' | 'booking' | 'vehicles' | 'profile';
+  onTabChange?: (tab: 'home' | 'find' | 'booking' | 'vehicles' | 'profile') => void;
+}
+
+export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
+  activeTab: propActiveTab,
+  onTabChange,
+}) => {
+  const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
-  const { userName, role, setRole } = useUserStore();
-  const [activeTab, setActiveTab] = useState<'home' | 'find' | 'booking' | 'vehicles' | 'profile'>('booking');
+  const { userName, role, setRole, logout } = useUserStore();
+  const [activeTab, setActiveTab] = useState<'home' | 'find' | 'booking' | 'vehicles' | 'profile'>(
+    propActiveTab || 'booking'
+  );
   const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
   const roleMenuRef = useRef<HTMLDivElement>(null);
+
+  const currentTab = propActiveTab || activeTab;
 
   const navItems = [
     { id: 'home' as const, label: 'Trang chủ' },
@@ -18,6 +31,20 @@ export const LotDetailHeader: React.FC = () => {
     { id: 'vehicles' as const, label: 'Xe' },
     { id: 'profile' as const, label: 'Tôi' },
   ];
+
+  const handleTabClick = (itemId: 'home' | 'find' | 'booking' | 'vehicles' | 'profile') => {
+    setActiveTab(itemId);
+    if (onTabChange) {
+      onTabChange(itemId);
+    }
+    if (itemId === 'home') {
+      navigate('/');
+    } else if (itemId === 'find' || itemId === 'booking') {
+      navigate('/lots/lot-central');
+    } else if (itemId === 'profile') {
+      navigate('/profile');
+    }
+  };
 
   const roleOptions: { key: UserRole; label: string; desc: string }[] = [
     { key: 'customer', label: 'Khách hàng', desc: 'Đặt chỗ & thanh toán gửi xe' },
@@ -38,14 +65,14 @@ export const LotDetailHeader: React.FC = () => {
   }, []);
 
   return (
-    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-30 relative">
+    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0">
       {/* 1. Left: SPACEIN Brand */}
       <div className="flex items-center">
         <Link to="/" className="flex items-center group shrink-0">
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"
-            className="h-3.5 sm:h-4 w-auto object-contain transition-transform "
+            className="h-3.5 sm:h-4 w-auto object-contain transition-transform"
           />
         </Link>
       </div>
@@ -53,11 +80,11 @@ export const LotDetailHeader: React.FC = () => {
       {/* 2. Center: Navigation Tabs (Trang chủ, Tìm bãi, Đặt chỗ, Xe, Tôi) */}
       <nav className="flex items-center gap-5 sm:gap-7 md:gap-9">
         {navItems.map((item) => {
-          const isActive = activeTab === item.id;
+          const isActive = currentTab === item.id;
           return (
             <button
               key={item.id}
-              onClick={() => setActiveTab(item.id)}
+              onClick={() => handleTabClick(item.id)}
               className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex flex-col items-center cursor-pointer ${isActive
                 ? 'text-[var(--text-main)] font-bold'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -147,6 +174,28 @@ export const LotDetailHeader: React.FC = () => {
                   </button>
                 );
               })}
+              <div className="my-1 border-t border-[var(--border-main)]" />
+              <button
+                onClick={() => {
+                  setIsRoleMenuOpen(false);
+                  navigate('/profile');
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+              >
+                <UserCheck size={14} className="text-[#00E575]" />
+                <span>Hồ sơ cá nhân</span>
+              </button>
+              <button
+                onClick={() => {
+                  setIsRoleMenuOpen(false);
+                  logout();
+                  navigate('/login');
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+              >
+                <LogOut size={14} className="text-red-400" />
+                <span>Đăng xuất</span>
+              </button>
             </div>
           )}
         </div>

@@ -119,17 +119,17 @@ export const PersonalInfoTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
         </div>
       ) : data ? (
         <>
-          <div className="bg-surface-container p-space-md rounded-xl shadow-md">
-            <h2 className="font-headline-sm text-headline-sm text-on-surface">Thông tin cá nhân &amp; Liên hệ</h2>
-            <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+          <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs">
+            <h2 className="text-lg font-bold text-[var(--text-main)]">Thông tin cá nhân &amp; Liên hệ</h2>
+            <p className="text-xs text-[var(--text-muted)] mt-1">
               Cập nhật hồ sơ tài xế và số điện thoại nhận thông báo, mã OTP hoặc biên lai SMS khi đỗ xe qua trạm.
             </p>
           </div>
-          <div className="bg-surface-container p-space-lg rounded-xl shadow-md flex flex-col gap-space-lg">
+          <div className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-col gap-5">
             {/* Avatar Upload Area */}
-            <div className="flex items-center gap-space-lg pb-space-md border-b border-surface-container-highest/40">
+            <div className="flex items-center gap-5 pb-5 border-b border-[var(--border-main)]">
               <div
-                className="w-20 h-20 rounded-full bg-surface-container-highest flex items-center justify-center text-primary font-label-numeric text-[24px] relative group overflow-hidden cursor-pointer shrink-0"
+                className="w-20 h-20 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--primary)] font-bold text-2xl relative group overflow-hidden cursor-pointer shrink-0"
                 onClick={() => fileInputRef.current?.click()}
                 title="Nhấn để tải lên ảnh đại diện mới (< 1MB)"
               >
@@ -138,8 +138,8 @@ export const PersonalInfoTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                 ) : (
                   data.initials
                 )}
-                <div className="absolute inset-0 bg-surface/75 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <span className="material-symbols-outlined text-on-surface text-[20px]">photo_camera</span>
+                <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="material-symbols-outlined text-white text-[20px]">photo_camera</span>
                 </div>
               </div>
               <input
@@ -150,13 +150,13 @@ export const PersonalInfoTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                 onChange={handleAvatarChange}
               />
               <div className="flex flex-col gap-1">
-                <span className="font-title-md text-title-md text-on-surface">Ảnh đại diện nhận diện</span>
-                <span className="font-body-sm text-body-sm text-on-surface-variant">
+                <span className="text-sm font-bold text-[var(--text-main)]">Ảnh đại diện nhận diện</span>
+                <span className="text-xs text-[var(--text-muted)]">
                   Nhấn vào ảnh để tải lên. Hỗ trợ JPG, PNG hoặc WebP. Dung lượng tối đa không quá 1MB.
                 </span>
-                <div className="flex items-center gap-space-xs mt-1">
+                <div className="flex items-center gap-2 mt-1">
                   <button
-                    className="px-3 py-1.5 rounded text-outline hover:text-error hover:bg-surface-container-high text-body-sm transition-colors"
+                    className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-main)] text-xs transition-colors cursor-pointer"
                     onClick={handleRemoveAvatar}
                     type="button"
                   >
@@ -164,25 +164,25 @@ export const PersonalInfoTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                   </button>
                 </div>
                 {avatarError && (
-                  <p className="text-[12px] text-error mt-1">{avatarError}</p>
+                  <p className="text-xs text-[var(--status-occ)] mt-1">{avatarError}</p>
                 )}
               </div>
             </div>
 
             {/* Form Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Full Name */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="font-body-sm text-body-sm text-on-surface-variant">
-                    Họ và tên hiển thị <span className="text-error">*</span>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[var(--text-muted)]">
+                    Họ và tên hiển thị <span className="text-[var(--status-occ)]">*</span>
                   </label>
-                  <span className="text-outline font-label-badge text-[11px] flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px]">edit</span> Có thể chỉnh sửa
+                  <span className="text-[var(--text-dim)] text-[11px] flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[13px]">edit</span> Có thể chỉnh sửa
                   </span>
                 </div>
                 <input
-                  className={`w-full h-11 px-4 rounded-lg bg-surface-container-high text-on-surface text-body-md focus:outline-none focus:ring-1 ${errors.name ? 'border border-error focus:ring-error' : 'focus:ring-primary'
+                  className={`w-full h-11 px-4 rounded-xl bg-[var(--bg-surface-2)] border text-[var(--text-main)] text-sm placeholder-[var(--text-dim)] focus:outline-none transition-colors ${errors.name ? 'border-[var(--status-occ)] focus:border-[var(--status-occ)]' : 'border-[var(--border-main)] focus:border-[var(--primary)]'
                     }`}
                   type="text"
                   placeholder="Nhập họ và tên"
@@ -200,22 +200,22 @@ export const PersonalInfoTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                   }}
                 />
                 {errors.name && (
-                  <p className="text-[12px] text-error mt-1">{errors.name}</p>
+                  <p className="text-xs text-[var(--status-occ)] mt-1">{errors.name}</p>
                 )}
               </div>
 
               {/* Date of Birth */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="font-body-sm text-body-sm text-on-surface-variant">
-                    Ngày sinh <span className="text-error">*</span>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[var(--text-muted)]">
+                    Ngày sinh <span className="text-[var(--status-occ)]">*</span>
                   </label>
-                  <span className="text-outline font-label-badge text-[11px] flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px]">edit</span> Có thể chỉnh sửa
+                  <span className="text-[var(--text-dim)] text-[11px] flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[13px]">edit</span> Có thể chỉnh sửa
                   </span>
                 </div>
                 <input
-                  className={`w-full h-11 px-4 rounded-lg bg-surface-container-high text-on-surface text-body-md focus:outline-none focus:ring-1 ${errors.dob ? 'border border-error focus:ring-error' : 'focus:ring-primary'
+                  className={`w-full h-11 px-4 rounded-xl bg-[var(--bg-surface-2)] border text-[var(--text-main)] text-sm placeholder-[var(--text-dim)] focus:outline-none transition-colors ${errors.dob ? 'border-[var(--status-occ)] focus:border-[var(--status-occ)]' : 'border-[var(--border-main)] focus:border-[var(--primary)]'
                     }`}
                   type="text"
                   placeholder="DD/MM/YYYY (ví dụ: 14/11/1992)"
@@ -235,44 +235,44 @@ export const PersonalInfoTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                   }}
                 />
                 {errors.dob ? (
-                  <p className="text-[12px] text-error mt-1">{errors.dob}</p>
+                  <p className="text-xs text-[var(--status-occ)] mt-1">{errors.dob}</p>
                 ) : (
-                  <p className="text-[11px] text-outline mt-1">Định dạng: DD/MM/YYYY (ví dụ: 14/11/1992).</p>
+                  <p className="text-[11px] text-[var(--text-dim)] mt-1">Định dạng: DD/MM/YYYY (ví dụ: 14/11/1992).</p>
                 )}
               </div>
 
               {/* Email - Primary Key (Locked, No Change Button) */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="font-body-sm text-body-sm text-on-surface-variant">Địa chỉ Email</label>
-                  <span className="text-primary font-label-badge text-[11px] flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px]">lock</span> Khóa tài khoản chính
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[var(--text-muted)]">Địa chỉ Email</label>
+                  <span className="text-[var(--primary)] text-[11px] font-semibold flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[13px]">lock</span> Khóa tài khoản chính
                   </span>
                 </div>
                 <div className="relative">
                   <input
-                    className="w-full h-11 px-4 pr-10 rounded-lg bg-surface-container-low text-on-surface-variant text-body-md cursor-not-allowed focus:outline-none"
+                    className="w-full h-11 px-4 pr-10 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-subtle)] text-[var(--text-muted)] text-sm cursor-not-allowed focus:outline-none"
                     readOnly
                     type="text"
                     value={data.emailMasked}
                   />
-                  <span className="material-symbols-outlined absolute right-3 top-3 text-[18px] text-outline pointer-events-none">lock</span>
+                  <span className="material-symbols-outlined absolute right-3.5 top-3 text-[17px] text-[var(--text-dim)] pointer-events-none">lock</span>
                 </div>
-                <p className="text-[11px] text-outline mt-1">Email được dùng làm định danh chính (Primary Key) khi đăng ký / đăng nhập và không thể thay đổi.</p>
+                <p className="text-[11px] text-[var(--text-dim)] mt-1">Email được dùng làm định danh chính (Primary Key) và không thể thay đổi.</p>
               </div>
 
               {/* Phone Number - Editable like Fullname and Bday */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="font-body-sm text-body-sm text-on-surface-variant">
-                    Số điện thoại tiếp nhận SMS <span className="text-error">*</span>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[var(--text-muted)]">
+                    Số điện thoại tiếp nhận SMS <span className="text-[var(--status-occ)]">*</span>
                   </label>
-                  <span className="text-outline font-label-badge text-[11px] flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px]">edit</span> Có thể chỉnh sửa
+                  <span className="text-[var(--text-dim)] text-[11px] flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[13px]">edit</span> Có thể chỉnh sửa
                   </span>
                 </div>
                 <input
-                  className={`w-full h-11 px-4 rounded-lg bg-surface-container-high text-on-surface text-body-md focus:outline-none focus:ring-1 ${errors.phone ? 'border border-error focus:ring-error' : 'focus:ring-primary'
+                  className={`w-full h-11 px-4 rounded-xl bg-[var(--bg-surface-2)] border text-[var(--text-main)] text-sm placeholder-[var(--text-dim)] focus:outline-none transition-colors ${errors.phone ? 'border-[var(--status-occ)] focus:border-[var(--status-occ)]' : 'border-[var(--border-main)] focus:border-[var(--primary)]'
                     }`}
                   type="text"
                   placeholder="Nhập số điện thoại (ví dụ: 0912345678)"
@@ -292,29 +292,28 @@ export const PersonalInfoTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                   }}
                 />
                 {errors.phone ? (
-                  <p className="text-[12px] text-error mt-1">{errors.phone}</p>
+                  <p className="text-xs text-[var(--status-occ)] mt-1">{errors.phone}</p>
                 ) : (
-                  <p className="text-[11px] text-outline mt-1">Dùng để nhận mã OTP và tin nhắn SMS biên lai đỗ xe.</p>
+                  <p className="text-[11px] text-[var(--text-dim)] mt-1">Dùng để nhận mã OTP và tin nhắn SMS biên lai đỗ xe.</p>
                 )}
               </div>
             </div>
 
             {/* Save CTA */}
-            <div className="flex flex-wrap items-center justify-end gap-space-md pt-space-sm border-t border-surface-container-highest/40">
-              {unsavedCount > 0 && (
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 font-label-badge text-body-sm shadow-sm">
-                  <span className="material-symbols-outlined text-[18px]">edit_notifications</span>
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border-main)]">
+              {unsavedCount > 0 ? (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-semibold shadow-xs">
+                  <span className="material-symbols-outlined text-[16px]">edit_notifications</span>
                   <span>{unsavedCount} thay đổi chưa lưu</span>
                 </div>
-              ) || (
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/30 text-green-500 font-label-badge text-body-sm shadow-sm">
-                    <span className="material-symbols-outlined text-[18px]">check</span>
-                    <span>Đã lưu tất cả thay đổi</span>
-                  </div>
-                )
-              }
+              ) : (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-semibold shadow-xs">
+                  <span className="material-symbols-outlined text-[16px]">check</span>
+                  <span>Đã lưu tất cả thay đổi</span>
+                </div>
+              )}
               <button
-                className="px-space-lg py-2.5 rounded-lg bg-primary-container text-on-primary-container font-body-md text-body-md font-semibold hover:opacity-95 shadow-md transition-all"
+                className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-sm font-bold shadow-xs transition-all cursor-pointer"
                 onClick={handleSave}
                 type="button"
               >
