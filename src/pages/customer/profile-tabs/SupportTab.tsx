@@ -27,6 +27,9 @@ export const SupportTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
       ) : data ? (
         <div className="bg-surface-container p-space-lg rounded-xl shadow-md flex flex-col gap-space-md">
           <h2 className="font-headline-sm text-headline-sm text-on-surface">Trung tâm hỗ trợ &amp; Trợ giúp 24/7</h2>
+          <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
+            UNIMPLEMENTED
+          </span>
           <p className="font-body-sm text-body-sm text-on-surface-variant">
             Liên hệ nhân viên hỗ trợ kỹ thuật hoặc tra cứu câu hỏi thường gặp về dịch vụ gửi xe thông minh.
           </p>

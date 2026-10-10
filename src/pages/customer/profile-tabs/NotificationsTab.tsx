@@ -29,6 +29,9 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
           <div className="bg-surface-container p-space-md rounded-xl shadow-md flex items-center justify-between">
             <div>
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Trung tâm thông báo &amp; Cài đặt đẩy</h2>
+              <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
+                UNIMPLEMENTED
+              </span>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">Quản lý kênh tiếp nhận thông điệp an toàn, biến động số dư và cảnh báo vị trí đỗ.</p>
             </div>
             <button className="text-primary hover:underline text-body-sm font-medium" type="button">Đánh dấu đã đọc tất cả</button>

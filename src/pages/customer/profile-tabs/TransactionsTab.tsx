@@ -29,6 +29,9 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
           <div className="bg-surface-container p-space-md rounded-xl shadow-md flex items-center justify-between">
             <div>
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Giao dịch &amp; Xuất hoá đơn VAT</h2>
+              <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
+                UNIMPLEMENTED
+              </span>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">Lịch sử thanh toán trạm đỗ, đối soát công nợ tự động và xuất hóa đơn điện tử.</p>
             </div>
             <button className="px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-body-sm text-body-sm flex items-center gap-1" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">

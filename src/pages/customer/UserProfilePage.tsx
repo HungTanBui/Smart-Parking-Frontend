@@ -1,21 +1,47 @@
-import React, { useState } from 'react';
-import { SecurityTab } from './profile-tabs/SecurityTab';
+import React, { useState, useEffect } from 'react';
 import { PersonalInfoTab } from './profile-tabs/PersonalInfoTab';
 import { TransactionsTab } from './profile-tabs/TransactionsTab';
 import { NotificationsTab } from './profile-tabs/NotificationsTab';
 import { PrivacyTab } from './profile-tabs/PrivacyTab';
 import { SupportTab } from './profile-tabs/SupportTab';
 import { profileService } from '../../services/profileService';
+import { userService, UserProfileData } from '../../services/api/user.service';
 import { useNavigate } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailFooter from '@/components/lot-detail/LotDetailFooter';
 import { useUserStore } from '@/stores/useUserStore';
 
+const getInitials = (name?: string): string => {
+  if (!name || !name.trim()) return '--';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
 const UserProfilePage: React.FC = () => {
-  const UserData = profileService.getMockDataSync();
+  const [userData, setUserData] = useState(() => profileService.getMockDataSync());
+  const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
   const navigate = useNavigate();
   const { logout } = useUserStore();
   const [activeSection, setActiveSection] = useState('personal-info');
+
+  const refreshUserData = () => {
+    // 1. Fetch real user profile from GET /api/user/profile
+    userService.getProfile().then(res => {
+      if (res.data) {
+        setUserProfile(res.data);
+      }
+    }).catch(() => {});
+
+    // 2. Fetch ancillary data (transactions, debt, etc.)
+    profileService.getSectionData('profile').then(data => {
+      setUserData({ ...data });
+    });
+  };
+
+  useEffect(() => {
+    refreshUserData();
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors">
@@ -31,8 +57,8 @@ const UserProfilePage: React.FC = () => {
                   <span className="text-[var(--primary)] font-semibold">TÀI KHOẢN</span>
                   <span>/</span>
                   <span className="text-[var(--text-main)]" id="current-breadcrumb">{{
-                    'personal-info': 'Thông tin cá nhân',
-                    'security': 'Bảo mật tài khoản',
+                    'personal-info': 'Thông tin cá nhân & Bảo mật',
+                    'security': 'Thông tin cá nhân & Bảo mật',
                     'transactions': 'Lịch sử giao dịch & Hóa đơn',
                     'notifications': 'Trung tâm thông báo',
                     'privacy': 'Quyền riêng tư & Dữ liệu',
@@ -41,18 +67,18 @@ const UserProfilePage: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-3">
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] tracking-tight">Hồ sơ &amp; Cài đặt</h1>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] text-xs font-semibold">{UserData.appVersion}</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] text-xs font-semibold">{userData.appVersion}</span>
                 </div>
               </div>
               {/* Quick Session Telemetry */}
               <div className="flex items-center gap-3 p-2.5 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl shadow-xs">
                 <div className="flex items-center gap-2 px-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-avail)] animate-pulse"></span>
-                  <span className="text-xs text-[var(--text-main)]">Đồng bộ Cloud: {UserData.lastSync}</span>
+                  <span className="text-xs text-[var(--text-main)]">Đồng bộ Cloud: {userData.lastSync}</span>
                 </div>
                 <div className="h-4 w-px bg-[var(--border-main)]"></div>
                 <div className="flex items-center gap-1.5 px-2 text-xs text-[var(--text-muted)]">
-                  <span>IP: {UserData.ipAddress} ({UserData.location})</span>
+                  <span>IP: {userData.ipAddress} ({userData.location})</span>
                 </div>
               </div>
             </div>
@@ -65,21 +91,37 @@ const UserProfilePage: React.FC = () => {
                 <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs relative overflow-hidden">
                   <div className="absolute -right-12 -top-12 w-32 h-32 rounded-full bg-[var(--primary)]/10 blur-2xl pointer-events-none"></div>
                   <div className="flex items-center gap-4 relative z-10">
-                    <div className="w-16 h-16 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--primary)] font-bold text-lg shadow-inner relative flex-shrink-0">
-                      {UserData.initials}
+                    <div className="w-16 h-16 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--primary)] font-bold text-lg shadow-inner relative flex-shrink-0 overflow-hidden">
+                      {userProfile?.avatarUrl ? (
+                        <img src={userProfile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                      ) : (
+                        getInitials(userProfile?.fullName)
+                      )}
                       <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-[var(--status-avail)] border-2 border-[var(--bg-surface)]" title="Trạng thái trực tuyến"></span>
                     </div>
                     <div className="flex flex-col min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-base font-bold text-[var(--text-main)] truncate">{UserData.name}</span>
-                        <span className="material-symbols-outlined text-[var(--primary)] text-[18px]" title="Tài khoản hoạt động">verified</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-base font-bold text-[var(--text-main)] truncate">
+                          {userProfile?.fullName || 'Đang tải...'}
+                        </span>
+                        {userProfile?.roleName && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] shrink-0">
+                            {userProfile.roleName}
+                          </span>
+                        )}
                       </div>
-                      <span className="text-xs text-[var(--text-muted)] truncate">{UserData.emailMasked}</span>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-xs text-[var(--text-muted)] truncate">
+                          {userProfile?.email || 'Chưa có email'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <div className="mt-4 pt-3 border-t border-[var(--border-main)] flex items-center justify-between text-xs text-[var(--text-muted)]">
-                    <span>SĐT: {UserData.phone}</span>
-                    <span className="font-medium text-[var(--text-main)]">UID: {UserData.uid}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[15px] text-[var(--primary)]">phone_iphone</span>
+                      <span>SĐT: {userProfile?.phoneNumber || 'Chưa cập nhật'}</span>
+                    </span>
                   </div>
                 </div>
 
@@ -92,10 +134,10 @@ const UserProfilePage: React.FC = () => {
                     <div className="flex flex-col flex-1">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-bold text-[var(--warning-card-title)]">Công nợ quá hạn</span>
-                        <span className="font-extrabold text-[var(--warning-card-title)]">{UserData.debtAmount.toLocaleString('vi-VN')} ₫</span>
+                        <span className="font-extrabold text-[var(--warning-card-title)]">{userData.debtAmount.toLocaleString('vi-VN')} ₫</span>
                       </div>
                       <p className="text-xs opacity-90 mt-1">
-                        {UserData.debtLocation}. Vui lòng tất toán để giữ tính năng mở barie tự động.
+                        {userData.debtLocation}. Vui lòng tất toán để giữ tính năng mở barie tự động.
                       </p>
                       <div className="mt-3 flex items-center gap-2">
                         <button className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold hover:bg-[var(--primary-hover)] transition-all flex-1 shadow-xs cursor-pointer" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">
@@ -122,23 +164,10 @@ const UserProfilePage: React.FC = () => {
                         type="button"
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="material-symbols-outlined text-[20px]">person</span>
-                          <span className="text-xs sm:text-sm">Thông tin cá nhân</span>
+                          <span className="material-symbols-outlined text-[20px]">manage_accounts</span>
+                          <span className="text-xs sm:text-sm">Thông tin cá nhân &amp; Bảo mật</span>
                         </div>
                         <span className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
-                      </button>
-
-                      <button
-                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'security' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
-                        id="nav-security"
-                        onClick={() => setActiveSection('security')}
-                        type="button"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="material-symbols-outlined text-[20px]">security</span>
-                          <span className="text-xs sm:text-sm">Bảo mật tài khoản (MFA)</span>
-                        </div>
-                        <span className="w-2 h-2 rounded-full bg-[var(--primary)]"></span>
                       </button>
                     </div>
                   </div>
@@ -157,7 +186,7 @@ const UserProfilePage: React.FC = () => {
                           <span className="material-symbols-outlined text-[20px]">receipt_long</span>
                           <span className="text-xs sm:text-sm">Giao dịch &amp; Hóa đơn</span>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 border border-red-500/20 text-[10px] font-bold">{UserData.debtCount} nợ</span>
+                        <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 border border-red-500/20 text-[10px] font-bold">{userData.debtCount} nợ</span>
                       </button>
 
                       <button
@@ -170,7 +199,7 @@ const UserProfilePage: React.FC = () => {
                           <span className="material-symbols-outlined text-[20px]">notifications_active</span>
                           <span className="text-xs sm:text-sm">Trung tâm thông báo</span>
                         </div>
-                        <span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[10px] flex items-center justify-center font-bold">{UserData.notificationsCount}</span>
+                        <span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[10px] flex items-center justify-center font-bold">{userData.notificationsCount}</span>
                       </button>
                     </div>
                   </div>
@@ -230,8 +259,7 @@ const UserProfilePage: React.FC = () => {
 
               {/* RIGHT COLUMN: Dynamic Content Area */}
               <main className="lg:col-span-8 w-full flex flex-col gap-6">
-                <SecurityTab isActive={activeSection === 'security'} />
-                <PersonalInfoTab isActive={activeSection === 'personal-info'} />
+                <PersonalInfoTab isActive={activeSection === 'personal-info' || activeSection === 'security'} onProfileUpdated={refreshUserData} />
                 <TransactionsTab isActive={activeSection === 'transactions'} />
                 <NotificationsTab isActive={activeSection === 'notifications'} />
                 <PrivacyTab isActive={activeSection === 'privacy'} />

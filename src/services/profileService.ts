@@ -4,7 +4,6 @@ export interface UserData {
   emailMasked: string;
   phone: string;
   uid: string;
-  dob: string;
   appVersion: string;
   lastSync: string;
   ipAddress: string;
@@ -26,16 +25,15 @@ const mockUserData: UserData = {
   emailMasked: "minhanh***@gmail.com",
   phone: "0914521778",
   uid: "#98421",
-  dob: "14/11/1992",
   appVersion: "v0.0.1-exp",
-  lastSync: "14:32:09",
-  ipAddress: "118.69.124.90",
+  lastSync: "unimplemented",
+  ipAddress: "unimplemented",
   location: "Hà Nội, VN",
   debtAmount: 120000,
   debtLocation: "Bãi xe Keangnam Hanoi Landmark (20/09/2026)",
   notificationsCount: 3,
   debtCount: 1,
-  passwordLastChanged: "20/09/2026",
+  passwordLastChanged: "unimplemented",
   mfaEnabled: true,
   activeDevicesCount: 2,
   devices: [
