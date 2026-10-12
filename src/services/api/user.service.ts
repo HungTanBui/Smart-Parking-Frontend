@@ -11,7 +11,8 @@ export interface UserProfileData {
 export interface UpdateProfileRequest {
   fullName?: string;
   phoneNumber?: string;
-  avatarUrl?: string;
+  avatarData?: Blob | null;
+  removeAvatar?: boolean;
 }
 
 export interface ChangePasswordRequest {
@@ -30,10 +31,25 @@ export const userService = {
   },
 
   /**
-   * Cập nhật thông tin hồ sơ người dùng
+   * Cập nhật thông tin hồ sơ người dùng (gửi FormData kèm avatarData dạng Blob và cờ removeAvatar)
    */
   async updateProfile(data: UpdateProfileRequest): Promise<ApiResponse<UserProfileData>> {
-    return apiClient.patch<UserProfileData>('/user/profile', data);
+    const formData = new FormData();
+    if (data.fullName !== undefined) {
+      formData.append('fullName', data.fullName);
+    }
+    if (data.phoneNumber !== undefined) {
+      formData.append('phoneNumber', data.phoneNumber);
+    }
+    if (data.removeAvatar !== undefined) {
+      formData.append('removeAvatar', String(data.removeAvatar));
+    }
+    if (data.avatarData) {
+      const fileName = data.avatarData instanceof File ? data.avatarData.name : 'avatar.jpg';
+      formData.append('avatarData', data.avatarData, fileName);
+    }
+
+    return apiClient.patch<UserProfileData>('/user/profile', formData);
   },
 
   /**

@@ -24,6 +24,9 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
 
     // Avatar upload
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [avatarFile, setAvatarFile] = useState<File | null>(null);
+    const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+    const [isAvatarRemoved, setIsAvatarRemoved] = useState(false);
     const [avatarError, setAvatarError] = useState<string | null>(null);
 
     // Status feedback
@@ -85,6 +88,9 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                 setFullName(resProfile.data.fullName || '');
                 setPhoneNumber(resProfile.data.phoneNumber || '');
                 setAvatarUrl(resProfile.data.avatarUrl || '');
+                setAvatarFile(null);
+                setAvatarPreviewUrl(null);
+                setIsAvatarRemoved(false);
             }
 
             if (resSecurity) {
@@ -128,24 +134,31 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
         const file = e.target.files?.[0];
         if (!file) return;
 
-        const MAX_SIZE = 1 * 1024 * 1024; // 1MB
+        const MAX_SIZE = 500 * 1024; // 500KB
         if (file.size > MAX_SIZE) {
-            setAvatarError('Dung lượng ảnh vượt quá 1MB. Vui lòng chọn ảnh nhỏ hơn 1MB.');
+            setAvatarError('Dung lượng ảnh vượt quá 500KB. Vui lòng chọn ảnh nhỏ hơn 500KB.');
             if (fileInputRef.current) fileInputRef.current.value = '';
             return;
         }
 
         setAvatarError(null);
+        setAvatarFile(file);
+        setIsAvatarRemoved(false);
         const reader = new FileReader();
         reader.onload = (event) => {
-            setAvatarUrl(event.target?.result as string);
+            setAvatarPreviewUrl(event.target?.result as string);
         };
         reader.readAsDataURL(file);
     };
 
     const handleRemoveAvatar = () => {
+        const hadAvatarInProfile = Boolean(profile?.avatarUrl && profile.avatarUrl.trim().length > 0);
+        setAvatarFile(null);
+        setAvatarPreviewUrl(null);
         setAvatarUrl('');
         setAvatarError(null);
+        // Only mark isAvatarRemoved as true if user actually had an avatar in their profile
+        setIsAvatarRemoved(hadAvatarInProfile);
         if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
@@ -177,10 +190,20 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
 
         try {
             setIsSaving(true);
+
+            // Convert uploaded avatar to Blob type if a new file was chosen
+            let avatarBlob: Blob | null | undefined = undefined;
+            if (avatarFile) {
+                // Convert File to Blob explicitly
+                const arrayBuffer = await avatarFile.arrayBuffer();
+                avatarBlob = new Blob([arrayBuffer], { type: avatarFile.type || 'image/jpeg' });
+            }
+
             const res = await userService.updateProfile({
                 fullName: fullName.trim(),
                 phoneNumber: phoneNumber.trim(),
-                avatarUrl: avatarUrl.trim(),
+                avatarData: avatarBlob,
+                removeAvatar: isAvatarRemoved,
             });
 
             if (res.data) {
@@ -188,6 +211,9 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                 setFullName(res.data.fullName);
                 setPhoneNumber(res.data.phoneNumber);
                 setAvatarUrl(res.data.avatarUrl || '');
+                setAvatarFile(null);
+                setAvatarPreviewUrl(null);
+                setIsAvatarRemoved(false);
             }
 
             setSuccessToast(res.message || 'Cập nhật hồ sơ thành công.');
@@ -207,7 +233,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                 msg = 'Không tìm thấy người dùng trong hệ thống (404).';
             }
             setErrorToast(msg);
-            setTimeout(() => setErrorToast(null), 4000);
+            setTimeout(() => setErrorToast(null), 5000);
         } finally {
             setIsSaving(false);
         }
@@ -348,9 +374,13 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
         setTimeout(() => setDevicesToast(null), 3000);
     };
 
+    const hasProfileAvatar = Boolean(profile?.avatarUrl && profile.avatarUrl.trim().length > 0);
+    const hasActiveAvatar = Boolean(avatarFile || avatarPreviewUrl || (avatarUrl && avatarUrl.trim().length > 0));
     const isNameChanged = profile ? fullName.trim() !== (profile.fullName || '').trim() : false;
     const isPhoneChanged = profile ? phoneNumber.trim() !== (profile.phoneNumber || '').trim() : false;
-    const isAvatarChanged = profile ? avatarUrl.trim() !== (profile.avatarUrl || '').trim() : false;
+    const isAvatarChanged = profile
+        ? (avatarFile !== null || (isAvatarRemoved && hasProfileAvatar))
+        : false;
     const unsavedCount = [isNameChanged, isPhoneChanged, isAvatarChanged].filter(Boolean).length;
 
     return (
@@ -377,10 +407,10 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             <div
                                 className="w-20 h-20 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--primary)] font-bold text-2xl relative group overflow-hidden cursor-pointer shrink-0"
                                 onClick={() => fileInputRef.current?.click()}
-                                title="Nhấn để tải lên ảnh đại diện mới (< 1MB)"
+                                title="Nhấn để tải lên ảnh đại diện mới (< 500KB)"
                             >
-                                {avatarUrl ? (
-                                    <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover rounded-full" />
+                                {(avatarPreviewUrl || avatarUrl) ? (
+                                    <img src={avatarPreviewUrl || avatarUrl} alt="Avatar" className="w-full h-full object-cover rounded-full" />
                                 ) : (
                                     getInitials(fullName)
                                 )}
@@ -398,12 +428,17 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             <div className="flex flex-col gap-1">
                                 <span className="text-sm font-bold text-[var(--text-main)]">Ảnh đại diện nhận diện</span>
                                 <span className="text-xs text-[var(--text-muted)]">
-                                    Nhấn vào ảnh để tải lên. Hỗ trợ JPG, PNG hoặc WebP. Dung lượng tối đa không quá 1MB.
+                                    Nhấn vào ảnh để tải lên. Hỗ trợ JPG, PNG hoặc WebP. Dung lượng tối đa không quá 500KB.
                                 </span>
                                 <div className="flex items-center gap-2 mt-1">
                                     <button
-                                        className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-main)] text-xs transition-colors cursor-pointer"
+                                        className={`px-3 py-1.5 rounded-xl border text-xs transition-colors ${
+                                            hasActiveAvatar
+                                                ? 'bg-[var(--bg-surface-2)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border-[var(--border-main)] cursor-pointer'
+                                                : 'bg-[var(--bg-surface-2)]/40 text-[var(--text-dim)] border-[var(--border-main)]/40 cursor-not-allowed opacity-40'
+                                        }`}
                                         onClick={handleRemoveAvatar}
+                                        disabled={!hasActiveAvatar}
                                         type="button"
                                     >
                                         Xoá ảnh
@@ -536,9 +571,14 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 </div>
                             )}
                             <button
-                                className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-sm font-bold shadow-xs transition-all cursor-pointer disabled:opacity-60 flex items-center gap-2"
-                                disabled={isSaving}
+                                className={`px-5 py-2.5 rounded-xl text-sm font-bold shadow-xs transition-all flex items-center gap-2 ${
+                                    unsavedCount === 0 || isSaving
+                                        ? 'bg-[var(--primary)]/50 text-[var(--on-primary)]/70 cursor-not-allowed opacity-60'
+                                        : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer'
+                                }`}
+                                disabled={isSaving || unsavedCount === 0}
                                 onClick={handleSave}
+                                title={unsavedCount === 0 ? 'Không có thay đổi nào để lưu' : 'Lưu cập nhật hồ sơ'}
                                 type="button"
                             >
                                 {isSaving ? (
