@@ -29,6 +29,10 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface GoogleLoginRequest {
+  idToken: string;
+}
+
 export interface UserInfo {
   userId: string;
   email: string;
@@ -71,6 +75,13 @@ export const authService = {
    */
   async login(data: LoginRequest): Promise<ApiResponse<LoginResponse>> {
     return apiClient.post<LoginResponse>('/auth/login', data);
+  },
+
+  /**
+   * Đăng nhập bằng Google: gửi ID token (credential) của Google, nhận JWT của hệ thống
+   */
+  async googleLogin(data: GoogleLoginRequest): Promise<ApiResponse<LoginResponse>> {
+    return apiClient.post<LoginResponse>('/auth/google', data);
   },
 
   /**
