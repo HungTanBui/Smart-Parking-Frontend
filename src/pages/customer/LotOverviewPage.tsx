@@ -24,7 +24,6 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   const location = useLocation();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'pricing'>(initialTab);
-  const [currentFloor, setCurrentFloor] = useState<number | null>(0); // Mặc định Tầng G ở chế độ 2D
 
   // Khôi phục viewMode từ URL param '?view=...' hoặc localStorage để không bị nhảy lại 2D khi reload trang
   const [viewMode, setViewMode] = useState<'3d' | '2d' | 'sky'>(() => {
@@ -34,6 +33,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     const saved = typeof window !== 'undefined' ? localStorage.getItem('spacein_lot_view_mode') : null;
     if (saved === '3d' || saved === '2d' || saved === 'sky') return saved as '3d' | '2d' | 'sky';
     return '2d';
+  });
+
+  // Mặc định: Nếu ở chế độ 3D -> xem toàn cảnh (null); nếu ở 2D -> xem tầng G (0)
+  const [currentFloor, setCurrentFloor] = useState<number | null>(() => {
+    const urlView = searchParams.get('view');
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('spacein_lot_view_mode') : null;
+    const activeMode = urlView || (location.pathname.endsWith('/map') ? '3d' : saved) || '2d';
+    return activeMode === '2d' ? 0 : null;
   });
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(null);
@@ -135,7 +142,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
       },
       { replace: true }
     );
-    if (mode === '2d' && currentFloor === null) {
+    if (mode === '3d' || mode === 'sky') {
+      // Phương án 1: Từ 2D sang 3D thì reset lại góc nhìn toàn cảnh tòa nhà (Tất cả tầng)
+      handleFloorChange(null);
+      setSelectedSpot(null);
+      bus.emit('slot:clear-selection');
+    } else if (mode === '2d' && currentFloor === null) {
+      // Chuyển sang 2D: Mặc định chọn Tầng G nếu trước đó đang xem toàn cảnh 3D
       handleFloorChange(0);
     }
   }, [currentFloor, setSearchParams]);
