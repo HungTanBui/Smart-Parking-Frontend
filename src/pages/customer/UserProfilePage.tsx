@@ -29,6 +29,10 @@ const UserProfilePage: React.FC = () => {
     userService.getProfile().then(res => {
       if (res.data) {
         setUserProfile(res.data);
+        if (res.data.fullName) {
+          useUserStore.getState().setUserName(res.data.fullName);
+        }
+        useUserStore.getState().setAvatarUrl(res.data.avatarUrl || null);
       }
     }).catch(() => { });
 

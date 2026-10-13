@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams, useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -19,10 +20,21 @@ interface LotOverviewPageProps {
 
 export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = 'overview' }) => {
   const { theme } = useThemeStore();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'pricing'>(initialTab);
   const [currentFloor, setCurrentFloor] = useState<number | null>(0); // Mặc định Tầng G ở chế độ 2D
-  const [viewMode, setViewMode] = useState<'3d' | '2d' | 'sky'>('2d'); // Mặc định 2D nằm trước 3D
+
+  // Khôi phục viewMode từ URL param '?view=...' hoặc localStorage để không bị nhảy lại 2D khi reload trang
+  const [viewMode, setViewMode] = useState<'3d' | '2d' | 'sky'>(() => {
+    const urlView = searchParams.get('view');
+    if (urlView === '3d' || urlView === '2d' || urlView === 'sky') return urlView;
+    if (location.pathname.endsWith('/map')) return '3d';
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('spacein_lot_view_mode') : null;
+    if (saved === '3d' || saved === '2d' || saved === 'sky') return saved as '3d' | '2d' | 'sky';
+    return '2d';
+  });
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(null);
 
@@ -61,11 +73,11 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   React.useEffect(() => {
     const unsubReqStart = bus.on('tour:request-start', () => {
       handleFloorChange(null);
-      setViewMode('3d');
+      handleViewModeChange('3d');
     });
     const unsubStart = bus.on('tour:started', () => {
       handleFloorChange(null);
-      setViewMode('3d');
+      handleViewModeChange('3d');
     });
     const unsubComp = bus.on('tour:completed', () => {
       handleFloorChange(null);
@@ -107,6 +119,26 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     setCurrentFloor(floorIndex);
     bus.emit('ui:isolate-floor', floorIndex);
   };
+
+  const handleViewModeChange = useCallback((mode: '3d' | '2d' | 'sky') => {
+    setViewMode(mode);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('spacein_lot_view_mode', mode);
+      } catch {}
+    }
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('view', mode);
+        return next;
+      },
+      { replace: true }
+    );
+    if (mode === '2d' && currentFloor === null) {
+      handleFloorChange(0);
+    }
+  }, [currentFloor, setSearchParams]);
 
   const handleSelectOptimalSpot = () => {
     handleFloorChange(1);
@@ -155,15 +187,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
           {/* Toolbar trên bản đồ 3D / 2D */}
           <MapToolbar
             viewMode={viewMode}
-            onViewModeChange={(mode) => {
-              setViewMode(mode);
-              if (mode === '2d') {
-                if (currentFloor === null) {
-                  handleFloorChange(0); // Mặc định về Tầng G khi chuyển sang 2D nếu trước đó đang ở tất cả tầng
-                }
-              }
-              // Khi chuyển lại 3D: Giữ nguyên currentFloor và góc nhìn camera cũ
-            }}
+            onViewModeChange={handleViewModeChange}
             onSelectOptimalSpot={handleSelectOptimalSpot}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={() => setIsSidebarCollapsed(false)}
@@ -217,61 +241,65 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
               })}
             </div>
 
-            {/* Chuyển đổi giữa Mô hình 3D và Bản vẽ 2D SVG: Giữ nguyên ParkingCanvas trong DOM để bảo toàn góc camera và không phải load lại */}
-            <div className={`w-full h-full ${viewMode === '3d' ? 'block' : 'hidden'}`}>
-              <ParkingCanvas
-                lotId="lot-central"
-                floorId={currentFloor}
-                theme={theme}
-                ui="embedded"
-                isActive={viewMode === '3d'}
-                className="w-full h-full"
-                onSlotSelect={(slot) => {
-                  if (!slot) {
-                    setSelectedSpot(null);
-                    return;
-                  }
-                  if (slot.floorIndex !== undefined) {
-                    setCurrentFloor(slot.floorIndex);
-                  }
-                  const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                  const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
-                  setSelectedSpot({
-                    id: slot.id,
-                    floorName: fName,
-                    zone: rowLabel,
-                    pricePer90Min: '30.000 đ',
-                    isNearElevator: slot.col <= 4,
-                    status: slot.status,
-                  });
-                }}
-              />
-            </div>
+            {/* Chuyển đổi giữa Mô hình 3D và Bản vẽ 2D SVG: Khi ở chế độ 2D, hoàn toàn giải phóng 3D WebGL để chống lag tuyệt đối */}
+            {(viewMode === '3d' || viewMode === 'sky') && (
+              <div className="w-full h-full">
+                <ParkingCanvas
+                  lotId="lot-central"
+                  floorId={currentFloor}
+                  theme={theme}
+                  ui="embedded"
+                  isActive={true}
+                  className="w-full h-full"
+                  onSlotSelect={(slot) => {
+                    if (!slot) {
+                      setSelectedSpot(null);
+                      return;
+                    }
+                    if (slot.floorIndex !== undefined) {
+                      setCurrentFloor(slot.floorIndex);
+                    }
+                    const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                    const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                    setSelectedSpot({
+                      id: slot.id,
+                      floorName: fName,
+                      zone: rowLabel,
+                      pricePer90Min: '30.000 đ',
+                      isNearElevator: slot.col <= 4,
+                      status: slot.status,
+                    });
+                  }}
+                />
+              </div>
+            )}
 
-            <div className={`w-full h-full ${viewMode === '2d' ? 'block' : 'hidden'}`}>
-              <ParkingSVGMap
-                lotId="lot-central"
-                floorId={currentFloor}
-                selectedSlotId={selectedSpot?.id}
-                className="w-full h-full"
-                onSlotSelect={(slot) => {
-                  if (!slot) {
-                    setSelectedSpot(null);
-                    return;
-                  }
-                  const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                  const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
-                  setSelectedSpot({
-                    id: slot.id,
-                    floorName: fName,
-                    zone: rowLabel,
-                    pricePer90Min: '30.000 đ',
-                    isNearElevator: slot.col <= 4,
-                    status: slot.status,
-                  });
-                }}
-              />
-            </div>
+            {viewMode === '2d' && (
+              <div className="w-full h-full">
+                <ParkingSVGMap
+                  lotId="lot-central"
+                  floorId={currentFloor}
+                  selectedSlotId={selectedSpot?.id}
+                  className="w-full h-full"
+                  onSlotSelect={(slot) => {
+                    if (!slot) {
+                      setSelectedSpot(null);
+                      return;
+                    }
+                    const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                    const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                    setSelectedSpot({
+                      id: slot.id,
+                      floorName: fName,
+                      zone: rowLabel,
+                      pricePer90Min: '30.000 đ',
+                      isNearElevator: slot.col <= 4,
+                      status: slot.status,
+                    });
+                  }}
+                />
+              </div>
+            )}
 
           </div>
 

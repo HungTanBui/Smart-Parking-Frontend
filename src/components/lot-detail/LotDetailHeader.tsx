@@ -9,18 +9,32 @@ export interface LotDetailHeaderProps {
   onTabChange?: (tab: 'home' | 'find' | 'booking' | 'vehicles' | 'profile') => void;
 }
 
+const getInitials = (name?: string): string => {
+  if (!name || !name.trim()) return '';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
 export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   activeTab: propActiveTab,
   onTabChange,
 }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
-  const { userName, role, logout } = useUserStore();
+  const { userName, role, avatarUrl, isLoggedIn, fetchProfile, logout } = useUserStore();
   const [activeTab, setActiveTab] = useState<'home' | 'find' | 'booking' | 'vehicles' | 'profile'>(
     propActiveTab || 'booking'
   );
   const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
   const roleMenuRef = useRef<HTMLDivElement>(null);
+
+  // Tự động đồng bộ hồ sơ và ảnh đại diện thật từ Backend khi Header xuất hiện
+  useEffect(() => {
+    if (isLoggedIn) {
+      fetchProfile();
+    }
+  }, [isLoggedIn, fetchProfile]);
 
   const currentTab = propActiveTab || activeTab;
 
@@ -85,7 +99,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
             >
               <span>{item.label}</span>
               {isActive && (
-                <span className="absolute -bottom-2 w-full h-[2px] bg-[#00E575] rounded-full" />
+                <span className="absolute -bottom-2 w-full h-[2px] bg-[var(--primary)] rounded-full" />
               )}
             </button>
           );
@@ -98,7 +112,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         <button
           id="btn-theme-toggle"
           onClick={toggleTheme}
-          className="p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs"
+          className="p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs cursor-pointer"
           title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
         >
           {theme === 'dark' ? (
@@ -114,7 +128,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
           title="Thông báo"
         >
           <Bell size={18} />
-          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#00E575] ring-2 ring-[var(--bg-surface)]" />
+          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--primary)] ring-2 ring-[var(--bg-surface)]" />
         </button>
 
         {/* User Info & Avatar with User Menu */}
@@ -134,17 +148,41 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
               </span>
             </div>
 
-            <div className="w-8 h-8 rounded-full bg-[#00E575] text-[#0a0f18] flex items-center justify-center font-bold shadow-sm shrink-0">
-              <User size={17} />
+            {/* Avatar container: Hiển thị ảnh đại diện Cloudinary nếu có, fallback chữ cái đầu hoặc icon User */}
+            <div className="w-8 h-8 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold shadow-xs shrink-0 overflow-hidden bg-[var(--primary)] text-[var(--on-primary)]">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={userName}
+                  className="w-full h-full object-cover"
+                />
+              ) : getInitials(userName) ? (
+                <span className="text-xs font-bold tracking-tight">
+                  {getInitials(userName)}
+                </span>
+              ) : (
+                <User size={16} />
+              )}
             </div>
           </button>
 
           {/* User Dropdown Menu */}
           {isRoleMenuOpen && (
             <div className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="px-3 py-2 border-b border-[var(--border-main)] mb-1">
-                <div className="text-xs font-bold text-[var(--text-main)] truncate">{userName}</div>
-                <div className="text-[11px] text-[var(--text-muted)]">{ROLE_LABELS[role] || 'Khách hàng'}</div>
+              <div className="px-3 py-2 border-b border-[var(--border-main)] mb-1 flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden bg-[var(--primary)] text-[var(--on-primary)]">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt={userName} className="w-full h-full object-cover" />
+                  ) : getInitials(userName) ? (
+                    <span>{getInitials(userName)}</span>
+                  ) : (
+                    <User size={14} />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-[var(--text-main)] truncate">{userName}</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">{ROLE_LABELS[role] || 'Khách hàng'}</div>
+                </div>
               </div>
 
               <button
@@ -154,7 +192,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                 }}
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
               >
-                <UserCheck size={14} className="text-[#00E575]" />
+                <UserCheck size={14} className="text-[var(--primary)]" />
                 <span>Hồ sơ cá nhân</span>
               </button>
 

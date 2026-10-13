@@ -91,6 +91,10 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                 setAvatarFile(null);
                 setAvatarPreviewUrl(null);
                 setIsAvatarRemoved(false);
+                if (resProfile.data.fullName) {
+                    useUserStore.getState().setUserName(resProfile.data.fullName);
+                }
+                useUserStore.getState().setAvatarUrl(resProfile.data.avatarUrl || null);
             }
 
             if (resSecurity) {
@@ -214,6 +218,10 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                 setAvatarFile(null);
                 setAvatarPreviewUrl(null);
                 setIsAvatarRemoved(false);
+                if (res.data.fullName) {
+                    useUserStore.getState().setUserName(res.data.fullName);
+                }
+                useUserStore.getState().setAvatarUrl(res.data.avatarUrl || null);
             }
 
             setSuccessToast(res.message || 'Cập nhật hồ sơ thành công.');

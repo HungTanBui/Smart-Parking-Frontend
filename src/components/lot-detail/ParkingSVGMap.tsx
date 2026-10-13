@@ -200,6 +200,7 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
         onSelect(slot);
       }}
     >
+      <title>{slot.id}</title>
       <rect
         x={-w / 2}
         y={-h / 2}

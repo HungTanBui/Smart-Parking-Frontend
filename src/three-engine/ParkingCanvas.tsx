@@ -19,6 +19,8 @@ interface ParkingCanvasProps {
   onSlotSelect?: (slot: any) => void;
 }
 
+const lotJsonConfigCache: Record<string, any> = {};
+
 export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   lotId,
   floorId,
@@ -57,16 +59,21 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
     const initViewer = async () => {
       let lotJsonConfig: any = null;
 
-      // 1. Tải cấu hình JSON riêng biệt của bãi xe (nếu có)
+      // 1. Tải cấu hình JSON riêng biệt của bãi xe (có bộ đệm cache trong RAM để mở lại 3D tức thì)
       const targetUrl = configUrl || (lotId === 'lot-central' ? '/layouts/lot_nguyen_hue.json' : `/layouts/${lotId || 'lot_nguyen_hue'}.json`);
-      try {
-        const res = await fetch(targetUrl);
-        if (res.ok) {
-          lotJsonConfig = await res.json();
-          console.log(`[ParkingCanvas] Loaded JSON configuration for "${lotJsonConfig.name || lotId}":`, targetUrl);
+      if (lotJsonConfigCache[targetUrl]) {
+        lotJsonConfig = lotJsonConfigCache[targetUrl];
+      } else {
+        try {
+          const res = await fetch(targetUrl);
+          if (res.ok) {
+            lotJsonConfig = await res.json();
+            lotJsonConfigCache[targetUrl] = lotJsonConfig;
+            console.log(`[ParkingCanvas] Loaded JSON configuration for "${lotJsonConfig.name || lotId}":`, targetUrl);
+          }
+        } catch (err) {
+          console.warn(`[ParkingCanvas] Fallback to default config for "${lotId}":`, err);
         }
-      } catch (err) {
-        console.warn(`[ParkingCanvas] Fallback to default config for "${lotId}":`, err);
       }
 
       if (isCancelled || !containerRef.current) return;
