@@ -12,6 +12,7 @@ export class SlotBuilder {
       available: new THREE.Color('#10b981'), // Green
       occupied: new THREE.Color('#ef4444'),  // Red
       reserved: new THREE.Color('#f59e0b'),  // Amber
+      maintenance: new THREE.Color('#94a3b8'), // Silver/Slate Gray bảo trì rõ nét
       ev: new THREE.Color('#06b6d4'),        // Cyan
       hover: new THREE.Color('#ffffff'),     // Bright White
       selected: new THREE.Color('#3b82f6')   // Vivid Blue

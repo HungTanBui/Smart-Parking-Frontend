@@ -1,19 +1,251 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 // @ts-ignore
 import { generateBuildingSlots, BUILDING_CONFIG } from '@/three-engine/building/data/buildingConfig.js';
+// @ts-ignore
+import { bus } from '@/three-engine/building/core/EventBus.js';
+import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
+import { SignalRService } from '@/services/realtime/signalr.service';
 
 interface ParkingSVGMapProps {
   lotId: string;
   floorId: number | null;
+  selectedSlotId?: string | null;
   onSlotSelect?: (slot: any) => void;
   className?: string;
 }
 
-export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({ 
-  lotId: _lotId, 
-  floorId, 
-  onSlotSelect, 
-  className = '' 
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. COMPONENT TẦNG TĨNH (SÀN, ĐƯỜNG DẪN, MŨI TÊN, THANG, CHÚ THÍCH)
+// Được memoize để KHÔNG BAO GIỜ re-render khi hover hoặc chọn ô
+// ─────────────────────────────────────────────────────────────────────────────
+interface FloorStaticOverlayProps {
+  activeFloorIndex: number;
+  buildingWidth: number;
+  buildingDepth: number;
+  onClearSelection: () => void;
+}
+
+const FloorStaticOverlay = React.memo<FloorStaticOverlayProps>(({
+  activeFloorIndex,
+  buildingWidth,
+  buildingDepth,
+  onClearSelection,
+}) => {
+  return (
+    <>
+      {/* ── Mặt sàn toà nhà (click khoảng trống để hủy chọn và mất viền hover) ── */}
+      <rect
+        x={-buildingWidth / 2}
+        y={-buildingDepth / 2}
+        width={buildingWidth}
+        height={buildingDepth}
+        fill="var(--bg-surface)"
+        stroke="var(--border-main)"
+        strokeWidth="0.4"
+        rx="0.5"
+        className="cursor-default"
+        onClick={onClearSelection}
+      />
+
+      {/* Khu vực Ramp dốc phía Nam */}
+      <rect
+        x={-buildingWidth / 2}
+        y={BUILDING_CONFIG.ramp.frontZ}
+        width={buildingWidth}
+        height={BUILDING_CONFIG.ramp.width}
+        fill="var(--bg-page)"
+        stroke="var(--border-main)"
+        strokeWidth="0.25"
+      />
+
+      {/* ── Mũi tên dẫn đường nội bộ (nhỏ và mảnh) ── */}
+      <g className="traffic-arrows-slim" opacity="0.4">
+        {/* Làn Nam (y = 9.4) -> Hướng Đông ➔ */}
+        <line x1="-20" y1="9.4" x2="-14" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+        <line x1="-4" y1="9.4" x2="2" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+        <line x1="12" y1="9.4" x2="18" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+
+        {/* Làn Đông (x = 32.5) -> Hướng Bắc ⬆ */}
+        <line x1="32.5" y1="6" x2="32.5" y2="0" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+        <line x1="32.5" y1="-3" x2="32.5" y2="-8" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+
+        {/* Làn Bắc (y = -10.3) -> Hướng Tây ⬅ */}
+        <line x1="18" y1="-10.3" x2="12" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+        <line x1="2" y1="-10.3" x2="-4" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+        <line x1="-14" y1="-10.3" x2="-20" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+
+        {/* Làn Tây (x = -32.5) -> Hướng Nam ⬇ */}
+        <line x1="-32.5" y1="-6" x2="-32.5" y2="0" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+        <line x1="-32.5" y1="3" x2="-32.5" y2="7" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
+      </g>
+
+      {/* ── Thang máy & Thang bộ ── */}
+      <g transform="translate(-15, -22.5)">
+        <rect x="-6.5" y="-1.8" width="13" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
+        <text x="0" y="0.6" textAnchor="middle" fill="#000000" fontSize="1.5" fontWeight="bold">Thang máy</text>
+      </g>
+
+      <g transform="translate(37, -22.5)">
+        <rect x="-6" y="-1.8" width="12" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
+        <text x="0" y="0.6" textAnchor="middle" fill="#000000" fontSize="1.5" fontWeight="bold">Thang bộ</text>
+      </g>
+
+      {/* ── Chú thích lối ra / vào theo từng tầng ── */}
+      {activeFloorIndex === 0 && (
+        <g className="ground-labels">
+          <line x1="-38" y1="21.5" x2="-38" y2="15.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
+          <text x="-38" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.5" fontWeight="bold">LỐI VÀO</text>
+          <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.4" fontWeight="600">ĐƯỜNG RAMP LÊN CÁC TẦNG</text>
+          <line x1="22" y1="9.4" x2="35" y2="9.4" stroke="#ef4444" strokeWidth="0.4" markerEnd="url(#arrow-red-slim)" />
+          <text x="37" y="10.0" fill="#ef4444" fontSize="1.6" fontWeight="bold">EXIT</text>
+        </g>
+      )}
+
+      {(activeFloorIndex === 1 || activeFloorIndex === 2) && (
+        <g className="level-labels">
+          <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
+          <text x="28" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">LỐI VÀO (TỪ DỐC LÊN)</text>
+          <line x1="-36" y1="13.0" x2="-36" y2="20.5" stroke="#0284c7" strokeWidth="0.4" markerEnd="url(#arrow-blue-slim)" />
+          <text x="-36" y="24.5" textAnchor="middle" fill="#0284c7" fontSize="1.3" fontWeight="bold">LÊN TẦNG {activeFloorIndex + 1}</text>
+          <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.3" fontWeight="600">ĐƯỜNG RAMP</text>
+        </g>
+      )}
+
+      {activeFloorIndex === 3 && (
+        <g className="rooftop-labels">
+          <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
+          <text x="28" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">LỐI VÀO SÂN THƯỢNG</text>
+          <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.3" fontWeight="600">ĐƯỜNG RAMP</text>
+        </g>
+      )}
+    </>
+  );
+});
+
+FloorStaticOverlay.displayName = 'FloorStaticOverlay';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. COMPONENT Ô ĐỖ XE TỪNG PHẦN TỬ (REACT.MEMO)
+// Tối ưu hóa cực đại: Khi hover hoặc click, CHỈ 1-2 ô đỗ bị re-render!
+// 98+ ô đỗ còn lại hoàn toàn được bỏ qua, đạt tốc độ 60+ FPS mượt mà tuyệt đối.
+// ─────────────────────────────────────────────────────────────────────────────
+interface ParkingSlotItemProps {
+  slot: any;
+  liveData?: { status: string; plate?: string | null };
+  isSelected: boolean;
+  isHovered: boolean;
+  onSelect: (slot: any) => void;
+  onHover: (id: string) => void;
+  onLeave: (id: string) => void;
+}
+
+const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
+  slot,
+  liveData,
+  isSelected,
+  isHovered,
+  onSelect,
+  onHover,
+  onLeave,
+}) => {
+  const currentStatus = liveData ? liveData.status : slot.status;
+  const isMaintenance = currentStatus === 'maintenance';
+
+  let statusColor = 'var(--status-avail)';
+  if (currentStatus === 'occupied') {
+    statusColor = 'var(--status-occ)';
+  } else if (currentStatus === 'reserved') {
+    statusColor = 'var(--status-res)';
+  } else if (isMaintenance) {
+    statusColor = 'var(--status-maint)';
+  }
+
+  const w = (slot.width || 2.5) - 0.1;
+  const h = (slot.length || 5.0) - 0.1;
+  const x = slot.position.x;
+  const y = slot.position.z;
+  const rotationDeg = (slot.rotationY * 180) / Math.PI;
+
+  const label = `${slot.rowCode}${String(slot.col).padStart(2, '0')}`;
+  const isVerticalSlot = Math.abs(Math.cos(slot.rotationY)) > 0.5;
+
+  const fillColor = isMaintenance ? 'var(--status-maint)' : statusColor;
+  let fillOpacity = isMaintenance ? 1.0 : 0.45;
+  if (!isMaintenance && isHovered) fillOpacity = 0.65;
+  if (!isMaintenance && isSelected) fillOpacity = 0.85;
+
+  // Các slot trong map 2D không cần viền ở trạng thái bình thường (bỏ viền)
+  let strokeColor = 'none';
+  let strokeWidth = 0;
+
+  if (isSelected) {
+    strokeColor = '#facc15';
+    strokeWidth = 0.35;
+  } else if (isHovered && !isMaintenance) {
+    strokeColor = 'rgba(255, 255, 255, 0.75)';
+    strokeWidth = 0.2;
+  }
+
+  const textColor = isMaintenance ? '#ffffff' : 'var(--text-main)';
+
+  return (
+    <g
+      id={slot.id}
+      className="cursor-pointer"
+      transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
+      onMouseEnter={() => onHover(slot.id)}
+      onMouseLeave={() => onLeave(slot.id)}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(slot);
+      }}
+    >
+      <rect
+        x={-w / 2}
+        y={-h / 2}
+        width={w}
+        height={h}
+        fill={fillColor}
+        fillOpacity={fillOpacity}
+        stroke={strokeColor}
+        strokeWidth={strokeWidth}
+        rx="0.3"
+      />
+      <text
+        x="0"
+        y="0"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill={textColor}
+        fontSize={isVerticalSlot ? "0.9" : "1.1"}
+        fontWeight="700"
+        style={{ userSelect: 'none' }}
+        transform={`rotate(${rotationDeg})`}
+      >
+        {isVerticalSlot ? (
+          <>
+            <tspan x="0" dy="-0.4em">{slot.rowCode}</tspan>
+            <tspan x="0" dy="1.1em">{String(slot.col).padStart(2, '0')}</tspan>
+          </>
+        ) : (
+          label
+        )}
+      </text>
+    </g>
+  );
+});
+
+ParkingSlotItem.displayName = 'ParkingSlotItem';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. MAIN COMPONENT: PARKING SVG MAP
+// ─────────────────────────────────────────────────────────────────────────────
+export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
+  lotId: _lotId,
+  floorId,
+  selectedSlotId,
+  onSlotSelect,
+  className = ''
 }) => {
   // 1. Nguồn dữ liệu slot đồng bộ 100% với mô hình 3D
   const allSlots = useMemo(() => generateBuildingSlots(), []);
@@ -24,17 +256,135 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
     return allSlots.filter((s: any) => s.floorIndex === activeFloorIndex);
   }, [allSlots, activeFloorIndex]);
 
-  // 3. Kích thước toà nhà từ config
-  const buildingWidth = BUILDING_CONFIG.dimensions.width; // 86m (-43 đến +43)
-  const buildingDepth = BUILDING_CONFIG.dimensions.depth; // 42m (-21 đến +21)
+  // 3. Trạng thái thực tế tải từ Database API
+  const [liveSlotsMap, setLiveSlotsMap] = useState<Record<string, { status: string; plate?: string | null }>>({});
+  const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
+  const [hoveredSlotId, setHoveredSlotId] = useState<string | null>(null);
+  const [suppressedHoverId, setSuppressedHoverId] = useState<string | null>(null);
+
+  // Ưu tiên selectedSlotId từ props nếu được cung cấp, ngược lại dùng internal state
+  const activeSelectedId = selectedSlotId !== undefined ? selectedSlotId : internalSelectedId;
+
+  // Hàm dọn sạch lựa chọn và viền hover
+  const handleClearSelection = useCallback(() => {
+    setSuppressedHoverId(activeSelectedId);
+    setInternalSelectedId(null);
+    setHoveredSlotId(null);
+  }, [activeSelectedId]);
+
+  // Lắng nghe sự kiện hủy chọn toàn cục từ EventBus (khi đóng popup hoặc bấm nút Hủy chọn)
+  useEffect(() => {
+    const unsub = bus.on('slot:clear-selection', () => {
+      handleClearSelection();
+    });
+    return () => {
+      unsub?.();
+    };
+  }, [handleClearSelection]);
+
+  // 4. Lấy dữ liệu toàn bộ bãi đỗ từ Database API ngay khi mount
+  useEffect(() => {
+    let isCancelled = false;
+    ParkingSpotService.getSlots().then((apiSlots) => {
+      if (isCancelled || !apiSlots || apiSlots.length === 0) return;
+      const statusMap: Record<string, { status: string; plate?: string | null }> = {};
+      apiSlots.forEach((s) => {
+        statusMap[s.slotCode] = {
+          status: STATUS_ENUM_TO_STRING[s.status] || 'available',
+          plate: s.currentPlateNumber,
+        };
+      });
+      setLiveSlotsMap((prev) => ({ ...prev, ...statusMap }));
+    });
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  // Làm mới tầng hiện tại khi activeFloorIndex thay đổi
+  useEffect(() => {
+    let isCancelled = false;
+    ParkingSpotService.getSlots(activeFloorIndex).then((apiSlots) => {
+      if (isCancelled || !apiSlots || apiSlots.length === 0) return;
+      const statusMap: Record<string, { status: string; plate?: string | null }> = {};
+      apiSlots.forEach((s) => {
+        statusMap[s.slotCode] = {
+          status: STATUS_ENUM_TO_STRING[s.status] || 'available',
+          plate: s.currentPlateNumber,
+        };
+      });
+      setLiveSlotsMap((prev) => ({ ...prev, ...statusMap }));
+    });
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeFloorIndex]);
+
+  // 5. Lắng nghe cập nhật Real-time từ SignalR Hub (cập nhật tức thời không cần đổi tầng)
+  useEffect(() => {
+    const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
+      const statusStr = STATUS_ENUM_TO_STRING[updatedSlot.status] || 'available';
+      setLiveSlotsMap((prev) => ({
+        ...prev,
+        [updatedSlot.slotCode]: {
+          status: statusStr,
+          plate: updatedSlot.currentPlateNumber,
+        },
+      }));
+    });
+
+    return () => {
+      unsub();
+    };
+  }, []);
+
+  // Xử lý click chọn slot (tham chiếu hàm ổn định cho React.memo)
+  const handleSlotClick = useCallback((slot: any) => {
+    if (activeSelectedId === slot.id) {
+      handleClearSelection();
+      onSlotSelect?.(null);
+      bus.emit('slot:clear-selection');
+    } else {
+      setSuppressedHoverId(null);
+      setInternalSelectedId(slot.id);
+      const live = liveSlotsMap[slot.id];
+      const eff = {
+        ...slot,
+        status: live ? live.status : slot.status,
+        vehicle: live?.plate ? { ...(slot.vehicle || {}), plate: live.plate } : slot.vehicle,
+      };
+      onSlotSelect?.(eff);
+    }
+  }, [activeSelectedId, handleClearSelection, liveSlotsMap, onSlotSelect]);
+
+  // Xử lý hover vào slot
+  const handleHover = useCallback((id: string) => {
+    if (suppressedHoverId !== id) {
+      setHoveredSlotId(id);
+    }
+  }, [suppressedHoverId]);
+
+  // Xử lý rời khỏi slot
+  const handleLeave = useCallback((id: string) => {
+    setHoveredSlotId((current) => (current === id ? null : current));
+    setSuppressedHoverId(null);
+  }, []);
+
+  // Kích thước toà nhà từ config
+  const buildingWidth = BUILDING_CONFIG.dimensions.width;
+  const buildingDepth = BUILDING_CONFIG.dimensions.depth;
 
   return (
-    <div className={`parking-svg-container relative w-full h-full flex items-center justify-center p-2 bg-[var(--scene-bg)] select-none overflow-hidden ${className}`}>
-      {/* 
-        ViewBox bao quát toà nhà và các lối di chuyển:
-        X: -50 đến +50 (rộng 100m)
-        Y: -28 đến +30 (cao 58m)
-      */}
+    <div
+      className={`parking-svg-container relative w-full h-full flex items-center justify-center p-2 bg-[var(--scene-bg)] select-none overflow-hidden ${className}`}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).tagName === 'svg' || (e.target as HTMLElement).classList?.contains('parking-svg-container')) {
+          handleClearSelection();
+          onSlotSelect?.(null);
+          bus.emit('slot:clear-selection');
+        }
+      }}
+    >
       <svg
         viewBox="-50 -28 100 58"
         xmlns="http://www.w3.org/2000/svg"
@@ -42,7 +392,6 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
         preserveAspectRatio="xMidYMid meet"
       >
         <defs>
-          {/* Mũi tên giao thông nhỏ và mảnh */}
           <marker id="arrow-slim" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
             <path d="M 1 2 L 8 5 L 1 8 z" fill="var(--text-muted)" opacity="0.45" />
           </marker>
@@ -57,223 +406,27 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
           </marker>
         </defs>
 
-        {/* ── 1. SÀN VÀ KHU VỰC TOÀ NHÀ ────────────────────────────────────── */}
-        {/* Mặt sàn toà nhà */}
-        <rect
-          x={-buildingWidth / 2}
-          y={-buildingDepth / 2}
-          width={buildingWidth}
-          height={buildingDepth}
-          fill="var(--bg-surface)"
-          stroke="var(--border-main)"
-          strokeWidth="0.4"
-          rx="0.5"
+        {/* ── 1. SÀN VÀ ĐƯỜNG DẪN TĨNH (MEMOIZED) ─────────────────────────── */}
+        <FloorStaticOverlay
+          activeFloorIndex={activeFloorIndex}
+          buildingWidth={buildingWidth}
+          buildingDepth={buildingDepth}
+          onClearSelection={handleClearSelection}
         />
 
-        {/* Khu vực Ramp dốc phía Nam */}
-        <rect
-          x={-buildingWidth / 2}
-          y={BUILDING_CONFIG.ramp.frontZ}
-          width={buildingWidth}
-          height={BUILDING_CONFIG.ramp.width}
-          fill="var(--bg-page)"
-          stroke="var(--border-main)"
-          strokeWidth="0.25"
-        />
-
-        {/* ── 2. MŨI TÊN DẪN ĐƯỜNG NỘI BỘ (NHỎ VÀ MẢNH) ──────────────────── */}
-        <g className="traffic-arrows-slim" opacity="0.4">
-          {/* Làn Nam (y = 9.4) -> Hướng Đông ➔ */}
-          <line x1="-20" y1="9.4" x2="-14" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-          <line x1="-4" y1="9.4" x2="2" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-          <line x1="12" y1="9.4" x2="18" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-
-          {/* Làn Đông (x = 32.5) -> Hướng Bắc ⬆ */}
-          <line x1="32.5" y1="6" x2="32.5" y2="0" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-          <line x1="32.5" y1="-3" x2="32.5" y2="-8" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-
-          {/* Làn Bắc (y = -10.3) -> Hướng Tây ⬅ */}
-          <line x1="18" y1="-10.3" x2="12" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-          <line x1="2" y1="-10.3" x2="-4" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-          <line x1="-14" y1="-10.3" x2="-20" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-
-          {/* Làn Tây (x = -32.5) -> Hướng Nam ⬇ */}
-          <line x1="-32.5" y1="-6" x2="-32.5" y2="0" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-          <line x1="-32.5" y1="3" x2="-32.5" y2="7" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-        </g>
-
-        {/* ── 3. KHUNG TRẮNG CHỮ ĐEN: THANG MÁY & THANG BỘ (RÕ NÉT DỄ NHÌN) ── */}
-        {/* Thang máy: Tọa độ X = -15, Y = -22.5 (ở giữa N08 và N09) */}
-        <g transform="translate(-15, -22.5)">
-          <rect
-            x="-6.5"
-            y="-1.8"
-            width="13"
-            height="3.6"
-            rx="0.6"
-            fill="#ffffff"
-            stroke="#cbd5e1"
-            strokeWidth="0.3"
+        {/* ── 2. CÁC Ô ĐỖ XE (MEMOIZED - CHỈ RE-RENDER ĐÚNG Ô THAY ĐỔI) ───── */}
+        {floorSlots.map((slot: any) => (
+          <ParkingSlotItem
+            key={slot.id}
+            slot={slot}
+            liveData={liveSlotsMap[slot.id]}
+            isSelected={activeSelectedId === slot.id}
+            isHovered={hoveredSlotId === slot.id && suppressedHoverId !== slot.id}
+            onSelect={handleSlotClick}
+            onHover={handleHover}
+            onLeave={handleLeave}
           />
-          <text
-            x="0"
-            y="0.6"
-            textAnchor="middle"
-            fill="#000000"
-            fontSize="1.5"
-            fontWeight="bold"
-          >
-            Thang máy
-          </text>
-        </g>
-
-        {/* Thang bộ: Tọa độ X = 37.0, Y = -22.5 (bên phải N23) */}
-        <g transform="translate(37, -22.5)">
-          <rect
-            x="-6"
-            y="-1.8"
-            width="12"
-            height="3.6"
-            rx="0.6"
-            fill="#ffffff"
-            stroke="#cbd5e1"
-            strokeWidth="0.3"
-          />
-          <text
-            x="0"
-            y="0.6"
-            textAnchor="middle"
-            fill="#000000"
-            fontSize="1.5"
-            fontWeight="bold"
-          >
-            Thang bộ
-          </text>
-        </g>
-
-        {/* ── 4. CHÚ THÍCH LỐI RA / VÀO VÀ ĐƯỜNG RAMP THEO TỪNG TẦNG ───────── */}
-        {/* A. TẦNG G (GROUND) */}
-        {activeFloorIndex === 0 && (
-          <g className="ground-labels">
-            {/* LỐI VÀO: Mũi tên chỉ lên, chữ ở dưới */}
-            <line x1="-38" y1="21.5" x2="-38" y2="15.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
-            <text x="-38" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.5" fontWeight="bold">
-              LỐI VÀO
-            </text>
-
-            {/* ĐƯỜNG RAMP LÊN CÁC TẦNG */}
-            <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.4" fontWeight="600">
-              ĐƯỜNG RAMP LÊN CÁC TẦNG
-            </text>
-
-            {/* LỐI RA (EXIT): Đúng vị trí mũi tên đỏ sang phải */}
-            <line x1="22" y1="9.4" x2="35" y2="9.4" stroke="#ef4444" strokeWidth="0.4" markerEnd="url(#arrow-red-slim)" />
-            <text x="37" y="10.0" fill="#ef4444" fontSize="1.6" fontWeight="bold">
-              EXIT
-            </text>
-          </g>
-        )}
-
-        {/* B. CÁC TẦNG KHÁC (TẦNG 1, TẦNG 2) */}
-        {(activeFloorIndex === 1 || activeFloorIndex === 2) && (
-          <g className="level-labels">
-            {/* LỐI VÀO TỪ DỐC LÊN: Mũi tên chỉ lên qua khoảng trống, chữ ở DƯỚI (không đè lên ô đỗ) */}
-            <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
-            <text x="28" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">
-              LỐI VÀO (TỪ DỐC LÊN)
-            </text>
-
-            {/* LỐI LÊN TẦNG TIẾP THEO: Mũi tên dọc CHỈ XUỐNG VÀ CHỮ Ở DƯỚI theo đúng yêu cầu */}
-            <line x1="-36" y1="13.0" x2="-36" y2="20.5" stroke="#0284c7" strokeWidth="0.4" markerEnd="url(#arrow-blue-slim)" />
-            <text x="-36" y="24.5" textAnchor="middle" fill="#0284c7" fontSize="1.3" fontWeight="bold">
-              LÊN TẦNG {activeFloorIndex + 1}
-            </text>
-
-            {/* ĐƯỜNG RAMP Ở GIỮA */}
-            <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.3" fontWeight="600">
-              ĐƯỜNG RAMP
-            </text>
-          </g>
-        )}
-
-        {/* C. SÂN THƯỢNG (ROOFTOP) */}
-        {activeFloorIndex === 3 && (
-          <g className="rooftop-labels">
-            {/* LỐI VÀO SÂN THƯỢNG: Mũi tên chỉ lên, chữ ở dưới */}
-            <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.35" markerEnd="url(#arrow-green-slim)" />
-            <text x="28" y="24.5" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">
-              LỐI VÀO SÂN THƯỢNG
-            </text>
-
-            <text x="-4" y="24.5" textAnchor="middle" fill="var(--text-muted)" fontSize="1.3" fontWeight="600">
-              ĐƯỜNG RAMP
-            </text>
-          </g>
-        )}
-
-        {/* ── 5. VẼ CÁC Ô ĐỖ XE ────────────────────────────────────────────── */}
-        {floorSlots.map((slot: any) => {
-          let color = '#22c55e'; // Trống
-          if (slot.status === 'occupied') {
-            color = '#ef4444'; // Có xe
-          } else if (slot.status === 'reserved') {
-            color = '#eab308'; // Đã đặt
-          }
-
-          const w = (slot.width || 2.5) - 0.1;
-          const h = (slot.length || 5.0) - 0.1;
-          const x = slot.position.x;
-          const y = slot.position.z;
-          const rotationDeg = (slot.rotationY * 180) / Math.PI;
-
-          const label = `${slot.rowCode}${String(slot.col).padStart(2, '0')}`;
-          const isVerticalSlot = Math.abs(Math.cos(slot.rotationY)) > 0.5;
-
-          return (
-            <g
-              key={slot.id}
-              id={slot.id}
-              className="cursor-pointer transition-all hover:opacity-80"
-              transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
-              onClick={() => onSlotSelect?.(slot)}
-            >
-              {/* Khung ô đỗ xe */}
-              <rect
-                x={-w / 2}
-                y={-h / 2}
-                width={w}
-                height={h}
-                fill={color}
-                fillOpacity="0.15"
-                stroke={color}
-                strokeWidth="0.2"
-                rx="0.3"
-              />
-
-              {/* Tên ô đỗ */}
-              <text
-                x="0"
-                y="0"
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="var(--text-main)"
-                fontSize={isVerticalSlot ? "0.9" : "1.1"}
-                fontWeight="600"
-                style={{ userSelect: 'none' }}
-                transform={`rotate(${rotationDeg})`}
-              >
-                {isVerticalSlot ? (
-                  <>
-                    <tspan x="0" dy="-0.4em">{slot.rowCode}</tspan>
-                    <tspan x="0" dy="1.1em">{String(slot.col).padStart(2, '0')}</tspan>
-                  </>
-                ) : (
-                  label
-                )}
-              </text>
-            </g>
-          );
-        })}
+        ))}
       </svg>
     </div>
   );

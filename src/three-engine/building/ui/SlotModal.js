@@ -103,7 +103,7 @@ export class SlotModal {
             <div class="vietnam-license-plate">
               <div class="plate-inner">
                 <span class="plate-badge-ico">${MODAL_ICONS.car}</span>
-                <span class="plate-number font-mono">${s.vehicle.plate}</span>
+                <span class="plate-number">${s.vehicle.plate}</span>
               </div>
             </div>
           </div>
@@ -122,7 +122,7 @@ export class SlotModal {
             </div>
             <div class="tele-item">
               <span class="tele-lbl">Thời gian vào:</span>
-              <span class="tele-val font-mono">${s.vehicle.parkedAt || 'Vừa đỗ'}</span>
+              <span class="tele-val">${s.vehicle.parkedAt || 'Vừa đỗ'}</span>
             </div>
             <div class="tele-item">
               <span class="tele-lbl">Trạng thái:</span>
@@ -141,7 +141,7 @@ export class SlotModal {
           <div class="reservation-card">
             <div class="res-row">
               <span class="lbl">Mã khách hàng:</span>
-              <span class="val font-mono font-bold">${s.reservedBy || 'Khách vãng lai'}</span>
+              <span class="val font-bold">${s.reservedBy || 'Khách vãng lai'}</span>
             </div>
             <div class="res-row">
               <span class="lbl">Hiệu lực đến:</span>
@@ -149,7 +149,7 @@ export class SlotModal {
             </div>
             <div class="res-row">
               <span class="lbl">Mã xác thực:</span>
-              <span class="val font-mono text-xs text-muted">TOKEN-${Math.floor(100000 + Math.random() * 900000)}</span>
+              <span class="val text-xs text-muted">TOKEN-${Math.floor(100000 + Math.random() * 900000)}</span>
             </div>
           </div>
         </div>
@@ -172,7 +172,7 @@ export class SlotModal {
             <span class="bc-sep">/</span>
             <span class="bc-floor">${s.floorName.toUpperCase()}</span>
           </div>
-          <h2 class="modal-title font-mono">VỊ TRÍ ${s.id}</h2>
+          <h2 class="modal-title">VỊ TRÍ ${s.id}</h2>
         </div>
         <button id="modal-close-btn" class="close-btn" title="Đóng bảng chi tiết" aria-label="Đóng">
           ${MODAL_ICONS.close}
@@ -205,7 +205,7 @@ export class SlotModal {
               <span class="spec-ico">${MODAL_ICONS.ruler}</span>
               <div class="spec-meta">
                 <span class="spec-lbl">Kích thước</span>
-                <span class="spec-val font-mono">${s.width}m × ${s.length}m</span>
+                <span class="spec-val">${s.width}m × ${s.length}m</span>
               </div>
             </div>
             <div class="spec-card">
@@ -219,7 +219,7 @@ export class SlotModal {
               <span class="spec-ico">${MODAL_ICONS.pin}</span>
               <div class="spec-meta">
                 <span class="spec-lbl">Tọa độ 3D</span>
-                <span class="spec-val font-mono text-xs">X:${s.position.x.toFixed(1)}, Z:${s.position.z.toFixed(1)}</span>
+                <span class="spec-val text-xs">X:${s.position.x.toFixed(1)}, Z:${s.position.z.toFixed(1)}</span>
               </div>
             </div>
             <div class="spec-card spec-card-wide">

@@ -8,7 +8,6 @@ import { profileService } from '../../services/profileService';
 import { userService, UserProfileData } from '../../services/api/user.service';
 import { useNavigate } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
-import LotDetailFooter from '@/components/lot-detail/LotDetailFooter';
 import { useUserStore } from '@/stores/useUserStore';
 
 const getInitials = (name?: string): string => {
@@ -31,7 +30,7 @@ const UserProfilePage: React.FC = () => {
       if (res.data) {
         setUserProfile(res.data);
       }
-    }).catch(() => {});
+    }).catch(() => { });
 
     // 2. Fetch ancillary data (transactions, debt, etc.)
     profileService.getSectionData('profile').then(data => {
@@ -67,18 +66,6 @@ const UserProfilePage: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-3">
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] tracking-tight">Hồ sơ &amp; Cài đặt</h1>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] text-xs font-semibold">{userData.appVersion}</span>
-                </div>
-              </div>
-              {/* Quick Session Telemetry */}
-              <div className="flex items-center gap-3 p-2.5 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl shadow-xs">
-                <div className="flex items-center gap-2 px-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-avail)] animate-pulse"></span>
-                  <span className="text-xs text-[var(--text-main)]">Đồng bộ Cloud: {userData.lastSync}</span>
-                </div>
-                <div className="h-4 w-px bg-[var(--border-main)]"></div>
-                <div className="flex items-center gap-1.5 px-2 text-xs text-[var(--text-muted)]">
-                  <span>IP: {userData.ipAddress} ({userData.location})</span>
                 </div>
               </div>
             </div>
@@ -239,7 +226,7 @@ const UserProfilePage: React.FC = () => {
                   {/* Action & System Info Footer */}
                   <div className="pt-2 border-t border-[var(--border-main)] flex flex-col gap-2">
                     <button
-                      className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-[var(--bg-surface-2)] hover:bg-red-500/15 text-red-400 hover:text-red-500 border border-[var(--border-main)] text-xs font-semibold transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[var(--status-occ)] text-[var(--on-primary)] hover:brightness-110 font-bold text-xs transition-all cursor-pointer shadow-xs"
                       onClick={() => {
                         logout();
                         navigate('/login');
@@ -247,12 +234,8 @@ const UserProfilePage: React.FC = () => {
                       type="button"
                     >
                       <span className="material-symbols-outlined text-[18px]">logout</span>
-                      <span>Đăng xuất tài khoản</span>
+                      <span>Đăng xuất</span>
                     </button>
-                    <div className="flex items-center justify-between px-2 text-[10px] text-[var(--text-dim)]">
-                      <span>Hệ thống SpaceIn VN</span>
-                      <span>Bảo mật 256-bit AES</span>
-                    </div>
                   </div>
                 </div>
               </aside>
@@ -269,8 +252,6 @@ const UserProfilePage: React.FC = () => {
           </div>
         </div>
       </main>
-
-      <LotDetailFooter />
     </div>
   );
 };

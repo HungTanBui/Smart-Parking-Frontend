@@ -4,6 +4,9 @@ import { Loader2, Cuboid, Sparkles } from 'lucide-react';
 import { createBuildingViewer } from './building/createBuildingViewer.js';
 // @ts-ignore
 import { bus } from './building/core/EventBus.js';
+// @ts-ignore
+import { generateBuildingSlots } from './building/data/buildingConfig.js';
+import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
 
 interface ParkingCanvasProps {
   lotId?: string;
@@ -12,6 +15,7 @@ interface ParkingCanvasProps {
   ui?: 'standalone' | 'embedded';
   className?: string;
   configUrl?: string;
+  isActive?: boolean;
   onSlotSelect?: (slot: any) => void;
 }
 
@@ -22,6 +26,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   ui = 'embedded',
   className = '',
   configUrl,
+  isActive = true,
   onSlotSelect,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -66,13 +71,45 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
 
       if (isCancelled || !containerRef.current) return;
 
+      // 2. Lấy dữ liệu thực tế từ Database API để đồng bộ 100% với 3D
+      const slots = generateBuildingSlots();
+      try {
+        const apiSlots = await ParkingSpotService.getSlots();
+        if (apiSlots && apiSlots.length > 0) {
+          const apiMap = new Map(apiSlots.map((s) => [s.slotCode, s]));
+          slots.forEach((slot: any) => {
+            const apiSlot = apiMap.get(slot.id);
+            if (apiSlot) {
+              const statusStr = STATUS_ENUM_TO_STRING[apiSlot.status] || 'available';
+              slot.status = statusStr;
+              if (statusStr === 'occupied') {
+                slot.vehicle = {
+                  type: 'sedan',
+                  color: '#ffffff',
+                  plate: apiSlot.currentPlateNumber || '30A-999.99',
+                  parkedAt: apiSlot.lastStatusChangedAt
+                    ? new Date(apiSlot.lastStatusChangedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                    : '10:00',
+                };
+              } else {
+                slot.vehicle = null;
+              }
+            }
+          });
+        }
+      } catch (err) {
+        console.warn('[ParkingCanvas] Không thể đồng bộ từ Database API, dùng fallback:', err);
+      }
+
+      if (isCancelled || !containerRef.current) return;
+
       try {
         const viewer = createBuildingViewer(containerRef.current, {
           theme,
           ui,
           lotId,
           buildingConfig: lotJsonConfig,
-          slots: lotJsonConfig?.slots,
+          slots,
         });
         viewerRef.current = viewer;
 
@@ -117,6 +154,22 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       bus.emit('ui:isolate-floor', floorId);
     }
   }, [floorId, isLoading]);
+
+  // Pause/resume 3D render loop when switching between 3D and 2D view
+  useEffect(() => {
+    if (!viewerRef.current?.sceneManager) return;
+    if (isActive === false) {
+      viewerRef.current.sceneManager.stop();
+      if (viewerRef.current.raycastSystem) {
+        viewerRef.current.raycastSystem.enabled = false;
+      }
+    } else {
+      viewerRef.current.sceneManager.start();
+      if (viewerRef.current.raycastSystem) {
+        viewerRef.current.raycastSystem.enabled = true;
+      }
+    }
+  }, [isActive]);
 
   return (
     <div

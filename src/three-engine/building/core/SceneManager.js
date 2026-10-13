@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { CONFIG, COLORS } from '../data/colors.js';
 import { CameraController } from './CameraController.js';
 
+// Lưu trữ tọa độ camera và điểm nhìn controls target toàn cục để bảo toàn góc nhìn
+let savedCameraPosition = null;
+let savedControlsTarget = null;
+
 /**
  * SceneManager - Initializes WebGLRenderer, PerspectiveCamera,
  * Fog, Viewport resize handler, and the main requestAnimationFrame loop.
@@ -32,9 +36,13 @@ export class SceneManager {
     this.scene.background = new THREE.Color(COLORS.background);
     this.scene.fog = null;
 
-    // 2. Camera
+    // 2. Camera - Khôi phục góc camera cũ nếu có
     this.camera = new THREE.PerspectiveCamera(45, this.width / this.height, 0.5, 600);
-    this.camera.position.set(75, 55, 85);
+    if (savedCameraPosition) {
+      this.camera.position.set(savedCameraPosition.x, savedCameraPosition.y, savedCameraPosition.z);
+    } else {
+      this.camera.position.set(75, 55, 85);
+    }
 
     // 3. WebGLRenderer
     this.renderer = new THREE.WebGLRenderer({
@@ -61,8 +69,11 @@ export class SceneManager {
 
     this.container.appendChild(this.renderer.domElement);
 
-    // 4. Camera Controller (OrbitControls)
+    // 4. Camera Controller (OrbitControls) - Khôi phục điểm nhìn target cũ nếu có
     this.cameraController = new CameraController(this.camera, this.renderer.domElement);
+    if (savedControlsTarget && this.cameraController.controls) {
+      this.cameraController.controls.target.set(savedControlsTarget.x, savedControlsTarget.y, savedControlsTarget.z);
+    }
   }
 
   _bindResize() {
@@ -119,6 +130,14 @@ export class SceneManager {
         this.cameraController.update();
       }
 
+      // Lưu liên tục vị trí camera và target để bảo toàn góc nhìn của người dùng
+      if (this.camera && this.cameraController?.controls) {
+        const cp = this.camera.position;
+        const ct = this.cameraController.controls.target;
+        savedCameraPosition = { x: cp.x, y: cp.y, z: cp.z };
+        savedControlsTarget = { x: ct.x, y: ct.y, z: ct.z };
+      }
+
       // Run registered update hooks
       for (let i = 0; i < this.updateCallbacks.length; i++) {
         this.updateCallbacks[i](time);
@@ -142,6 +161,14 @@ export class SceneManager {
   }
 
   dispose() {
+    // Lưu lại góc camera trước khi dispose
+    if (this.camera && this.cameraController?.controls) {
+      const cp = this.camera.position;
+      const ct = this.cameraController.controls.target;
+      savedCameraPosition = { x: cp.x, y: cp.y, z: cp.z };
+      savedControlsTarget = { x: ct.x, y: ct.y, z: ct.z };
+    }
+
     this.stop();
 
     if (this._resizeObserver) {

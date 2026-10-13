@@ -212,6 +212,47 @@ export function createBuildingViewer(appContainer, options = {}) {
   });
 
   /**
+   * Update slot in 3D Scene directly from SignalR broadcast
+   */
+  listen('slot:realtime-updated', (slotDto) => {
+    if (!slotDto) return;
+    const slotCode = slotDto.slotCode || slotDto.id;
+    const targetSlot = slots.find((s) => s.id === slotCode || s.code === slotCode);
+    if (!targetSlot) return;
+
+    const statusMap = {
+      0: 'available',
+      1: 'reserved',
+      2: 'occupied',
+      3: 'maintenance'
+    };
+
+    const statusString = typeof slotDto.status === 'number'
+      ? (statusMap[slotDto.status] || 'available')
+      : (slotDto.status || 'available');
+
+    targetSlot.status = statusString;
+    slotBuilder.updateSlotColor(targetSlot.padMesh, targetSlot.instanceId, statusString);
+
+    if (statusString === 'occupied') {
+      targetSlot.vehicle = {
+        type: 'sedan',
+        color: '#ffffff',
+        plate: slotDto.currentPlateNumber || '29A-' + Math.floor(10000 + Math.random() * 90000),
+        parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+      };
+      bus.emit('slot:park-vehicle', targetSlot);
+    } else if (statusString === 'available' || statusString === 'maintenance') {
+      bus.emit('slot:vacate-vehicle', targetSlot);
+      targetSlot.vehicle = null;
+    }
+
+    if (raycastSystem.selectedSlot && raycastSystem.selectedSlot.id === targetSlot.id) {
+      raycastSystem.selectedSlot.status = statusString;
+    }
+  });
+
+  /**
    * Park Vehicle – create a 3D car mesh and position it in the slot
    */
   listen('slot:park-vehicle', (slot) => {

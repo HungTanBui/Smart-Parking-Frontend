@@ -71,7 +71,7 @@ export class Tooltip {
       vehicleHtml = `
         <div class="tooltip-row tooltip-vehicle-row">
           <span class="label">${ICONS.car} Xe đỗ:</span>
-          <span class="val font-mono font-bold text-accent">${slot.vehicle.plate}</span>
+          <span class="val font-bold text-accent">${slot.vehicle.plate}</span>
         </div>
       `;
     } else if (slot.status === 'reserved') {
@@ -91,7 +91,7 @@ export class Tooltip {
     this.el.innerHTML = `
       <div class="tooltip-header">
         <div class="tooltip-title-group">
-          <span class="slot-id font-mono font-bold">${slot.id}</span>
+          <span class="slot-id font-bold">${slot.id}</span>
           <span class="tooltip-floor-tag">${slot.floorName}</span>
         </div>
         <span class="status-pill ${status.pillClass}">

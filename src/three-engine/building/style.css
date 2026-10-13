@@ -23,7 +23,6 @@
   --color-accent: var(--primary, #22c55e);
 
   --font-sans: 'Be Vietnam Pro', 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -141,7 +140,6 @@
 }
 
 .stat-num {
-  font-family: var(--font-mono);
   font-weight: 700;
   font-size: 14px;
 }
@@ -444,7 +442,6 @@
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 3px;
-  font-family: var(--font-mono);
   font-size: 9.5px;
   color: #94a3b8;
 }

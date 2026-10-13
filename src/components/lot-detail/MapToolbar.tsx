@@ -91,26 +91,11 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
       <div className="flex items-center gap-2 flex-wrap">
 
 
-        {/* 3D / 2D Switcher Capsule (Chỉ có 3D và 2D) */}
+        {/* 2D / 3D Switcher Capsule (2D nằm trước 3D) */}
         <div className="flex items-center bg-[var(--bg-surface-2)] p-1 rounded-xl border border-[var(--border-main)] shrink-0">
           <button
             onClick={() => {
-              onViewModeChange('3d');
-              bus.emit('ui:isolate-floor', null);
-              bus.emit('camera:preset', 'isometric');
-            }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === '3d'
-              ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
-          >
-            <Box size={14} />
-            3D
-          </button>
-          <button
-            onClick={() => {
               onViewModeChange('2d');
-              bus.emit('camera:preset', 'topdown');
             }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === '2d'
               ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
@@ -119,6 +104,18 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
           >
             <Layers size={14} />
             2D
+          </button>
+          <button
+            onClick={() => {
+              onViewModeChange('3d');
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === '3d'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+          >
+            <Box size={14} />
+            3D
           </button>
         </div>
 

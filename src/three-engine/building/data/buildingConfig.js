@@ -221,6 +221,43 @@ function isInForbiddenZone(x, z, floorIndex = 0) {
  *  [W x=-38.5]: slot dọc z ∈ [-11, +8.6]
  *  [E x=+38.5]: slot dọc z ∈ [-8.2, +8.6]
  */
+
+// ── Bảng ánh xạ 24 Zone liên tục từ A đến X theo tầng và vị trí hình học (khớp chuẩn 100% với Database) ──
+export const FLOOR_ZONE_MAP = {
+  0: {
+    S: { code: 'A', name: 'Khu A', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng G' },
+    W: { code: 'B', name: 'Khu B', desc: 'Dãy tường bên trái tầng G' },
+    E: { code: 'C', name: 'Khu C', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng G' },
+    N: { code: 'D', name: 'Khu D', desc: 'Dãy tường phía sau gần thang máy tầng G' },
+    CA: { code: 'E', name: 'Khu E', desc: 'Cụm đôi trung tâm hướng Bắc tầng G' },
+    CB: { code: 'F', name: 'Khu F', desc: 'Cụm đôi trung tâm hướng Nam tầng G' }
+  },
+  1: {
+    S: { code: 'G', name: 'Khu G', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng 1' },
+    W: { code: 'H', name: 'Khu H', desc: 'Dãy tường bên trái tầng 1' },
+    E: { code: 'I', name: 'Khu I', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng 1' },
+    N: { code: 'J', name: 'Khu J', desc: 'Dãy tường phía sau gần thang máy tầng 1' },
+    CA: { code: 'K', name: 'Khu K', desc: 'Cụm đôi trung tâm hướng Bắc tầng 1' },
+    CB: { code: 'L', name: 'Khu L', desc: 'Cụm đôi trung tâm hướng Nam tầng 1' }
+  },
+  2: {
+    S: { code: 'M', name: 'Khu M', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng 2' },
+    W: { code: 'N', name: 'Khu N', desc: 'Dãy tường bên trái tầng 2' },
+    E: { code: 'O', name: 'Khu O', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng 2' },
+    N: { code: 'P', name: 'Khu P', desc: 'Dãy tường phía sau gần thang máy tầng 2' },
+    CA: { code: 'Q', name: 'Khu Q', desc: 'Cụm đôi trung tâm hướng Bắc tầng 2' },
+    CB: { code: 'R', name: 'Khu R', desc: 'Cụm đôi trung tâm hướng Nam tầng 2' }
+  },
+  3: {
+    S: { code: 'S', name: 'Khu S', desc: 'Dãy tường phía Nam ngoài trời tầng mái' },
+    W: { code: 'T', name: 'Khu T', desc: 'Dãy phía Tây ngoài trời tầng mái' },
+    E: { code: 'U', name: 'Khu U', desc: 'Dãy phía Đông ngoài trời tầng mái' },
+    N: { code: 'V', name: 'Khu V', desc: 'Dãy phía Bắc ngoài trời tầng mái' },
+    CA: { code: 'W', name: 'Khu W', desc: 'Cụm đôi trung tâm hướng Bắc tầng mái' },
+    CB: { code: 'X', name: 'Khu X', desc: 'Cụm đôi trung tâm hướng Nam tầng mái' }
+  }
+};
+
 export function generateBuildingSlots() {
   const slots = [];
   const floors = BUILDING_CONFIG.floors;
@@ -409,7 +446,10 @@ export function generateBuildingSlots() {
     validDefs.forEach((def, sIdx) => {
       const localY = 0.02;
       const worldY = floor.elevation + localY;
-      const slotId = `${floor.slotPrefix}-${def.rowCode}${String(def.colNum).padStart(2, '0')}`;
+      const zoneInfo = FLOOR_ZONE_MAP[floor.index]?.[def.rowCode] || { code: def.rowCode, name: def.rowName };
+      const zoneCode = zoneInfo.code;
+      const zoneName = zoneInfo.name;
+      const slotId = `${floor.slotPrefix}-${zoneCode}${String(def.colNum).padStart(2, '0')}`;
 
       const hash = (floor.index * 179 + sIdx * 37 + def.colNum * 19) % 100;
       let status = 'available';
@@ -417,7 +457,10 @@ export function generateBuildingSlots() {
       const isHandicap = (def.rowCode === 'W' && def.colNum <= 2);
       const isVIP = (def.rowCode === 'S' && def.colNum <= 2);
 
-      if (hash < 55) {
+      if (slotId === '1-J02') {
+        status = 'available';
+        vehicle = null;
+      } else if (hash < 55) {
         status = 'occupied';
         vehicle = {
           type: vehicleModels[(hash + sIdx) % vehicleModels.length],
@@ -435,8 +478,9 @@ export function generateBuildingSlots() {
         floorId: floor.id,
         floorIndex: floor.index,
         floorName: floor.name,
-        rowCode: def.rowCode,
-        rowName: def.rowName,
+        rowCode: zoneCode,
+        physicalRow: def.rowCode,
+        rowName: zoneName,
         col: def.colNum,
         position: { x: def.x, y: localY, z: def.z },
         worldY,

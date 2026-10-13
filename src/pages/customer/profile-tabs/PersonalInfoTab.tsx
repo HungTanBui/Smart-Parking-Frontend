@@ -456,7 +456,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             <div className="md:col-span-2">
                                 <div className="flex items-center justify-between mb-1.5">
                                     <label className="text-xs font-semibold text-[var(--text-muted)]">
-                                        Họ và tên hiển thị <span className="text-[var(--status-occ)]">*</span>
+                                        Họ và tên <span className="text-[var(--status-occ)]">*</span>
                                     </label>
                                     <span className="text-[var(--text-dim)] text-[11px] flex items-center gap-1">
                                         <span className="material-symbols-outlined text-[13px]">edit</span> Có thể chỉnh sửa
@@ -509,7 +509,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             <div>
                                 <div className="flex items-center justify-between mb-1.5">
                                     <label className="text-xs font-semibold text-[var(--text-muted)]">
-                                        Số điện thoại tiếp nhận SMS <span className="text-[var(--status-occ)]">*</span>
+                                        Số điện thoại <span className="text-[var(--status-occ)]">*</span>
                                     </label>
                                     <span className="text-[var(--text-dim)] text-[11px] flex items-center gap-1">
                                         <span className="material-symbols-outlined text-[13px]">edit</span> Có thể chỉnh sửa
@@ -702,7 +702,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 {/* Password Quality Criteria */}
                                 <div>
                                     <span className="text-xs text-[var(--text-muted)] block mb-2">
-                                        Độ mạnh mật khẩu: <strong className={`font-mono ${pwdStrength.colorClass}`}>{pwdStrength.label}</strong>
+                                        Độ mạnh mật khẩu: <strong className={`${pwdStrength.colorClass}`}>{pwdStrength.label}</strong>
                                     </span>
                                     <div className="w-full h-1.5 bg-[var(--bg-surface)] rounded-full overflow-hidden flex gap-1">
                                         <div className={`h-full w-1/4 rounded-full transition-all ${pwdStrength.passed >= 1 ? 'bg-[var(--primary)]' : 'bg-transparent'}`}></div>
@@ -821,7 +821,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                         <span>{copiedCodes ? 'Đã sao chép!' : 'Sao chép tất cả'}</span>
                                     </button>
                                 </div>
-                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs">
+                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
                                     {backupCodes.map((code, idx) => (
                                         <span
                                             key={code}
@@ -854,7 +854,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                     <rect height="8" width="8" x="42" y="30"></rect>
                                     <rect height="8" width="8" x="14" y="44"></rect>
                                     <rect height="8" width="8" x="30" y="44"></rect>
-                                    <rect height="14" width="14" x="44" y="44"></rect>
+                                    <rect height="8" width="8" x="44" y="44"></rect>
                                     <rect height="8" width="8" x="66" y="44"></rect>
                                     <rect height="8" width="8" x="80" y="44"></rect>
                                     <rect height="8" width="8" x="44" y="70"></rect>
@@ -863,7 +863,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                     <rect height="8" width="8" x="60" y="80"></rect>
                                 </svg>
                                 <div className="flex items-center gap-1.5 mt-2">
-                                    <span className="font-mono text-xs text-[var(--primary)] font-bold">KHOÁ: SPVN-4482-XA</span>
+                                    <span className="text-xs text-[var(--primary)] font-bold tracking-wide">KHOÁ: SPVN-4482-XA</span>
                                     <button
                                         className="text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                                         onClick={handleCopyKey}
@@ -882,7 +882,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 </p>
                                 <div className="flex items-center gap-2 mt-1">
                                     <input
-                                        className="w-36 h-10 px-3 text-center tracking-widest font-mono text-base bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl text-[var(--primary)] focus:outline-none focus:border-[var(--primary)] font-bold"
+                                        className="w-36 h-10 px-3 text-center tracking-widest text-base bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl text-[var(--primary)] focus:outline-none focus:border-[var(--primary)] font-bold"
                                         maxLength={6}
                                         placeholder="000000"
                                         type="text"
@@ -921,7 +921,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             </div>
                             {devicesList.some((d) => !d.isCurrent) && (
                                 <button
-                                    className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-red-500/10 text-[var(--status-occ)] border border-[var(--border-main)] text-xs font-semibold transition-colors cursor-pointer"
+                                    className="px-3.5 py-1.5 rounded-xl bg-[var(--status-occ)] hover:brightness-110 text-[var(--on-primary)] font-bold text-xs transition-all cursor-pointer shadow-xs"
                                     onClick={handleLogoutOtherDevices}
                                     type="button"
                                 >

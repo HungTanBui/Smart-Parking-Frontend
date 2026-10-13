@@ -1,37 +1,80 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   MapPin,
-  Clock,
   Car,
   ShieldCheck,
-  Sparkles,
-  ArrowUpDown,
-  Camera,
-  CreditCard,
-  Building,
-  CheckCircle2,
-  AlertCircle,
   ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Check,
+  Star,
+  Camera,
+  Maximize2,
+  X,
+  Clock,
+  Navigation,
+  Bookmark,
+  Share2,
+  Phone,
+  CreditCard,
+  Layers,
 } from 'lucide-react';
-import PBotSticker from '@/components/common/PBotSticker';
+import { ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 
 interface LotDetailSidebarProps {
   selectedSpotId?: string;
   onBookSpot?: (spotId: string) => void;
-  activeTab: 'overview' | 'map' | 'pricing';
-  onTabChange: (tab: 'overview' | 'map' | 'pricing') => void;
+  activeTab: 'overview' | 'pricing';
+  onTabChange: (tab: 'overview' | 'pricing') => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  facilityInfo?: ParkingFacilityInfoDto | null;
 }
 
 export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
-  selectedSpotId = 'B1-A-012',
+  selectedSpotId = 'Chưa chọn',
   onBookSpot,
   activeTab,
   onTabChange,
   isCollapsed = false,
   onToggleCollapse,
+  facilityInfo,
 }) => {
+  // Dữ liệu fallback chuẩn từ database nếu API đang tải
+  const lotName = facilityInfo?.name || 'Bãi xe Nguyễn Huệ';
+  const lotAddress = facilityInfo?.address || '68A Đường Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh';
+  const totalCapacity = facilityInfo?.totalCapacity || 401;
+  const availableSlots = facilityInfo?.availableSlots ?? 86;
+  const occupiedSlots = facilityInfo?.occupiedSlots ?? 195;
+  const reservedSlots = facilityInfo?.reservedSlots ?? 99;
+  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 21;
+  const totalFloors = facilityInfo?.totalFloors || 4;
+  const width = facilityInfo?.width || 86;
+  const depth = facilityInfo?.depth || 42;
+  const floorHeight = facilityInfo?.floorHeight || 3.8;
+  const lotImage = facilityInfo?.imageUrl || '/parking_cctv.jpg';
+  const rating = facilityInfo?.rating ?? 4.9;
+  const reviewCount = facilityInfo?.reviewCount ?? 875;
+  const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [isCopiedShare, setIsCopiedShare] = useState(false);
+  const [isFloorsExpanded, setIsFloorsExpanded] = useState(true);
+
+  const floors: ParkingFloorSummaryDto[] = facilityInfo?.floors && facilityInfo.floors.length > 0
+    ? facilityInfo.floors
+    : [
+      { floorNumber: 0, name: 'Tầng G (Tầng trệt)', totalSlots: 101, availableSlots: 23 },
+      { floorNumber: 1, name: 'Tầng 1 (Tầng F1)', totalSlots: 98, availableSlots: 22 },
+      { floorNumber: 2, name: 'Tầng 2 (Tầng F2)', totalSlots: 98, availableSlots: 22 },
+      { floorNumber: 3, name: 'Tầng 3 (Sân thượng)', totalSlots: 104, availableSlots: 19 },
+    ];
+
+  // Tính tỷ lệ phần trăm các trạng thái
+  const availPercent = Math.round((availableSlots / totalCapacity) * 100);
+  const occPercent = Math.round((occupiedSlots / totalCapacity) * 100);
+  const resPercent = Math.round((reservedSlots / totalCapacity) * 100);
+  const maintPercent = Math.round((maintenanceSlots / totalCapacity) * 100);
+
   return (
     <aside
       className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${isCollapsed
@@ -41,318 +84,456 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
     >
       {/* Scrollable Content */}
       <div className="w-[410px] xl:w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
-        {/* Title & Badge */}
+        {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="text-xl font-extrabold text-[var(--text-main)] tracking-tight truncate">
-                Bãi xe Nguyễn Huệ
+                {lotName}
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] whitespace-nowrap shrink-0">
-                ● Đang mở
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold  text-[var(--primary)] whitespace-nowrap shrink-0">
+                ● Đang mở cửa
               </span>
             </div>
             {onToggleCollapse && (
               <button
                 onClick={onToggleCollapse}
-                className="p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)] transition-all shrink-0"
-                title="Thu gọn thông tin tòa nhà (Mở rộng bản đồ 3D)"
+                className="p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)] transition-all shrink-0 cursor-pointer"
+                title="Thu gọn thông tin tòa nhà (Mở rộng bản đồ)"
                 aria-label="Thu gọn thông tin tòa nhà"
               >
                 <ChevronLeft size={16} />
               </button>
             )}
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <MapPin size={14} className="text-[var(--primary)] shrink-0" />
-            <span className="truncate">68A Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM</span>
+
+
+          {/* Ảnh bãi xe nằm giữa dòng địa chỉ và dòng đánh giá */}
+          <div
+            className="relative w-full h-44 rounded-2xl overflow-hidden group cursor-pointer border border-[var(--border-main)] bg-[var(--bg-surface-3)] mt-2.5 mb-2.5 shadow-xs"
+            onClick={() => setIsImageModalOpen(true)}
+            title="Nhấn để phóng to ảnh bãi xe"
+          >
+            <img
+              src={lotImage}
+              alt={lotName}
+              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = '/parking_cctv.jpg';
+              }}
+            />
+
+            {/* Gradient che tối chân ảnh tạo độ tương phản */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
+
+            {/* Nút phóng to ở góc dưới phải */}
+            <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/65 text-white text-[11px] font-medium backdrop-blur-md border border-white/10 group-hover:bg-black/80 transition-colors">
+              <Maximize2 size={12} />
+              <span>Phóng to</span>
+            </div>
+          </div>
+
+          {/* Dòng đánh giá */}
+          <div className="flex items-center justify-between text-xs pb-1">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[var(--text-main)] text-xs leading-none">
+                {rating.toFixed(1)}
+              </span>
+
+              {/* Dải 5 ngôi sao (Tối đa 5 sao) */}
+              <div className="flex items-center gap-0.5" title={`${rating}/5.0 sao`}>
+                {[1, 2, 3, 4, 5].map((starIndex) => {
+                  const isFull = starIndex <= Math.floor(rating);
+                  const isHalf = !isFull && starIndex <= Math.ceil(rating);
+                  return (
+                    <Star
+                      key={starIndex}
+                      size={13}
+                      className={
+                        isFull
+                          ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                          : isHalf
+                            ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                            : 'text-[var(--text-dim)]/30'
+                      }
+                    />
+                  );
+                })}
+              </div>
+
+              <span className="text-[var(--text-muted)] font-medium">
+                ({reviewCount.toLocaleString('vi-VN')} đánh giá)
+              </span>
+            </div>
+          </div>
+
+          {/* Dải nút hành động tròn kiểu Google Maps */}
+          <div className="flex items-center justify-around pt-3 pb-1 border-t border-[var(--border-main)] text-center">
+            <button
+              onClick={() => {
+                window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lotAddress)}`, '_blank');
+              }}
+              className="flex flex-col items-center gap-1.5 group cursor-pointer"
+            >
+              <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--primary)] text-[var(--on-primary)] shadow-sm hover:scale-105 active:scale-95 transition-all">
+                <Navigation size={16} className="rotate-45" />
+              </div>
+              <span className="text-[11px] font-medium text-[var(--primary)] group-hover:underline">
+                Đường đi
+              </span>
+            </button>
+
+            <button
+              onClick={() => setIsSaved(!isSaved)}
+              className="flex flex-col items-center gap-1.5 group cursor-pointer"
+            >
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all ${isSaved
+                ? 'bg-[var(--primary-soft)] border-[var(--border-accent)] text-[var(--primary)]'
+                : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] text-[var(--primary)] hover:border-[var(--border-accent)]'
+                }`}>
+                <Bookmark size={16} className={isSaved ? 'fill-[var(--primary)]' : ''} />
+              </div>
+              <span className="text-[11px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text-main)]">
+                {isSaved ? 'Đã lưu' : 'Lưu'}
+              </span>
+            </button>
+
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText(window.location.href);
+                setIsCopiedShare(true);
+                setTimeout(() => setIsCopiedShare(false), 2000);
+              }}
+              className="flex flex-col items-center gap-1.5 group cursor-pointer"
+            >
+              <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--primary)] hover:border-[var(--border-accent)] transition-all">
+                <Share2 size={16} />
+              </div>
+              <span className="text-[11px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text-main)]">
+                {isCopiedShare ? 'Đã sao chép' : 'Chia sẻ'}
+              </span>
+            </button>
+
+            <a
+              href="tel:19006868"
+              className="flex flex-col items-center gap-1.5 group cursor-pointer"
+            >
+              <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--primary)] hover:border-[var(--border-accent)] transition-all">
+                <Phone size={16} />
+              </div>
+              <span className="text-[11px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text-main)]">
+                Gọi điện
+              </span>
+            </a>
           </div>
         </div>
 
-        {/* Tab switcher inside sidebar */}
-        <div className="grid grid-cols-3 p-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs font-medium text-center">
+        {/* Tab switcher gạch chân phẳng kiểu Google Maps */}
+        <div className="flex border-b border-[var(--border-main)] text-xs font-semibold">
           <button
             onClick={() => onTabChange('overview')}
-            className={`py-1.5 rounded-lg transition-all ${activeTab === 'overview'
-              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+            className={`flex-1 py-2.5 text-center border-b-2 transition-all cursor-pointer ${activeTab === 'overview'
+              ? 'border-[var(--primary)] text-[var(--primary)] font-bold'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
           >
             Tổng quan
           </button>
           <button
-            onClick={() => onTabChange('map')}
-            className={`py-1.5 rounded-lg transition-all ${activeTab === 'map'
-              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
-          >
-            Sơ đồ chỗ
-          </button>
-          <button
             onClick={() => onTabChange('pricing')}
-            className={`py-1.5 rounded-lg transition-all ${activeTab === 'pricing'
-              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+            className={`flex-1 py-2.5 text-center border-b-2 transition-all cursor-pointer ${activeTab === 'pricing'
+              ? 'border-[var(--primary)] text-[var(--primary)] font-bold'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
           >
-            Bảng giá
+            Bảng giá dịch vụ
           </button>
         </div>
 
-        {/* ── TAB 1: SƠ ĐỒ CHỖ (MẶC ĐỊNH) ──────────────────────────────── */}
-        {activeTab === 'map' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
-            {/* Live CCTV card */}
-            <div className="relative rounded-2xl overflow-hidden border border-[var(--border-main)] shadow-md group">
-              <img
-                src="/parking_cctv.jpg"
-                alt="CCTV Bãi đỗ xe"
-                className="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30 pointer-events-none" />
-
-              {/* Badges on CCTV */}
-              <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-medium text-white/90 pointer-events-none">
-                <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10">
-                  <Camera size={13} className="text-emerald-400" />
-                  Camera ANPR 99.8%
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10">
-                  Cập nhật 15s trước
-                </span>
-              </div>
-            </div>
-
-            {/* 3 Metric Cards */}
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="p-3 rounded-2xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] text-center shadow-xs">
-                <div className="text-2xl font-black text-[var(--primary)] tracking-tight">12</div>
-                <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">Chỗ ô tô trống</div>
-              </div>
-              <div className="p-3 rounded-2xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] text-center shadow-xs">
-                <div className="text-2xl font-black text-[var(--text-main)] tracking-tight">600 m</div>
-                <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">Từ vị trí của bạn</div>
-              </div>
-              <div className="p-3 rounded-2xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] text-center shadow-xs">
-                <div className="text-2xl font-black text-[var(--text-main)] tracking-tight">5 phút</div>
-                <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">Thời gian lái xe</div>
-              </div>
-            </div>
-
-            {/* AI Forecast Card with P-Bot sticker */}
-            <div className="p-3.5 pr-16 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-accent)] relative overflow-visible">
-              {/* P-Bot Sticker nằm nhích xuống giữa thẻ */}
-              <div className="absolute top-1/2 -translate-y-1/2 right-2.5 z-10">
-                <PBotSticker pose="showing_app" size={48} tilt={4} />
-              </div>
-
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
-                  <Sparkles size={15} />
-                  Dự báo thông minh AI
-                </div>
-              </div>
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                Tốc độ lấp đầy đang tăng 18%/h. Dự kiến <strong className="text-[var(--text-main)]">hết chỗ trống lúc 14:30</strong> do sự kiện tại phố đi bộ.
-              </p>
-            </div>
-
-            {/* Feature Specs List */}
-            <div className="space-y-2.5 pt-1 text-xs">
-              <div className="flex items-center justify-between text-[var(--text-muted)]">
-                <span className="flex items-center gap-2">
-                  <Clock size={15} className="text-[var(--primary)] shrink-0" />
-                  Thời gian vận hành
-                </span>
-                <span className="font-semibold text-emerald-500">Đang mở</span>
-              </div>
-              <div className="flex items-center justify-between text-[var(--text-muted)]">
-                <span className="flex items-center gap-2">
-                  <ShieldCheck size={15} className="text-[var(--primary)] shrink-0" />
-                  Loại bãi đỗ
-                </span>
-                <span className="font-semibold text-[var(--text-main)]">Tầng hầm có mái che & quạt hút</span>
-              </div>
-              <div className="flex items-center justify-between text-[var(--text-muted)]">
-                <span className="flex items-center gap-2">
-                  <ArrowUpDown size={15} className="text-[var(--primary)] shrink-0" />
-                  Chiều cao giới hạn
-                </span>
-                <span className="font-semibold text-[var(--text-main)]">Tối đa 2.1 mét</span>
-              </div>
-              <div className="flex items-center justify-between text-[var(--text-muted)]">
-                <span className="flex items-center gap-2">
-                  <Car size={15} className="text-[var(--primary)] shrink-0" />
-                  Cổng Barrier
-                </span>
-                <span className="font-semibold text-[var(--text-main)]">Tự động nhận diện biển số LPR</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── TAB 2: TỔNG QUAN (HIỂN THỊ TRONG SIDEBAR) ──────────────────── */}
+        {/* ── TAB 1: TỔNG QUAN (CÁCH NHAU BẰNG ĐƯỜNG KẺ, KHÔNG DÙNG KHUNG XÁM) ────────────────── */}
         {activeTab === 'overview' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
-            {/* Live CCTV card */}
-            <div className="relative rounded-2xl overflow-hidden border border-[var(--border-main)] shadow-md">
-              <img
-                src="/parking_cctv.jpg"
-                alt="CCTV Bãi đỗ xe"
-                className="w-full h-36 object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
-              <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-medium text-white/95 pointer-events-none">
-                <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10">
-                  <Building size={12} className="text-emerald-400" />
-                  Quy mô 4 Tầng nổi
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10">
-                  Sức chứa 240 xe ô tô
-                </span>
-              </div>
-            </div>
+          <div className="divide-y divide-[var(--border-main)] text-xs animate-in fade-in duration-200">
 
-            {/* Thông số cơ bản */}
-            <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2">
-              <h3 className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                <Building size={14} className="text-[var(--primary)]" />
-                Cấu trúc phân tầng nhà xe
-              </h3>
-              <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]">
-                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs">
-                  <div className="font-bold text-[var(--text-main)]">Tầng G</div>
-                  <div>Cổng vào/ra & Khách vãng lai</div>
+
+            {/* 2. Địa chỉ bãi xe */}
+            <div className="py-3.5 flex items-start gap-3">
+              <MapPin size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold text-[var(--text-main)] leading-snug">
+                  {lotAddress}
                 </div>
-                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs">
-                  <div className="font-bold text-[var(--text-main)]">Tầng F1</div>
-                  <div>Sảnh TTTM & Đỗ ưu tiên</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs">
-                  <div className="font-bold text-[var(--text-main)]">Tầng F2</div>
-                  <div>Khu xe lưu thông dài hạn</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs">
-                  <div className="font-bold text-[var(--text-main)]">Rooftop</div>
-                  <div>Tầng mái ngoài trời thoáng mát</div>
+                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  Quận 1, TP. Hồ Chí Minh • Trung tâm thành phố
                 </div>
               </div>
             </div>
 
-            {/* Danh sách tiện ích */}
-            <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2.5 text-xs">
-              <h3 className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                <CheckCircle2 size={14} className="text-[var(--primary)]" />
-                Tiện ích & Dịch vụ nổi bật
-              </h3>
-              <ul className="space-y-2 text-[11px] text-[var(--text-muted)]">
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                  <span><strong className="text-[var(--text-main)] font-semibold">Barrier LPR tự động:</strong> Nhận dạng biển số đa góc trong 0.8 giây.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                  <span><strong className="text-[var(--text-main)] font-semibold">Thang máy trung tâm:</strong> Kết nối trực tiếp khu mua sắm và ẩm thực.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                  <span><strong className="text-[var(--text-main)] font-semibold">Hệ thống PCCC tự động:</strong> Sprinkler & cảm biến nhiệt độ chuẩn quốc tế.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                  <span><strong className="text-[var(--text-main)] font-semibold">An ninh giám sát 24/7:</strong> Camera AI quét liên tục chống va quẹt.</span>
-                </li>
-              </ul>
+            {/* 3. Giờ hoạt động */}
+            <div className="py-3.5 flex items-start gap-3">
+              <Clock size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+
+                  <span className="text-xs text-[var(--text-main)] font-semibold">24/7 liên tục</span>
+                </div>
+
+              </div>
             </div>
 
-            {/* Quy định bãi đỗ / an toàn tách biệt hẳn với nhóm tiện ích */}
-            <div className="p-3.5 rounded-2xl bg-[var(--warning-card-bg)] border border-[var(--warning-card-border)] space-y-1.5 text-[11px] text-[var(--warning-card-text)]">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--warning-card-title)]">
-                <AlertCircle size={14} className="text-[var(--warning-card-title)] shrink-0" />
-                Quy định an toàn
+            {/* 4. Trạng thái chỗ đỗ & Sức chứa */}
+            <div className="py-3.5 flex items-start gap-3">
+              <Car size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-bold text-[var(--text-main)]">
+                    <span className="text-base font-black text-[var(--primary)]">{availableSlots}</span>
+                    <span className="text-[var(--text-muted)] font-normal text-xs"> / {totalCapacity} chỗ ô tô còn trống</span>
+                  </div>
+                  <span className="text-xs font-bold text-[var(--primary)]">
+                    {availPercent}% còn trống
+                  </span>
+                </div>
+
+                {/* Thanh tiến độ 4 màu */}
+                <div className="w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-surface-2)]">
+                  <div style={{ width: `${availPercent}%` }} className="bg-[var(--status-avail)] h-full" title={`Còn trống: ${availableSlots}`} />
+                  <div style={{ width: `${occPercent}%` }} className="bg-[var(--status-occ)] h-full" title={`Đang đỗ: ${occupiedSlots}`} />
+                  <div style={{ width: `${resPercent}%` }} className="bg-[var(--status-res)] h-full" title={`Đã đặt trước: ${reservedSlots}`} />
+                  <div style={{ width: `${maintPercent}%` }} className="bg-[var(--status-maint)] h-full" title={`Bảo trì: ${maintenanceSlots}`} />
+                </div>
+
+                {/* 4 trạng thái nhỏ gọn */}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] pt-0.5">
+                  <div className="flex items-center justify-between text-[var(--text-muted)]">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[var(--status-avail)] shrink-0" />
+                      Còn trống:
+                    </span>
+                    <span className="font-bold text-[var(--text-main)]">{availableSlots}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-[var(--text-muted)]">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[var(--status-occ)] shrink-0" />
+                      Đang đỗ:
+                    </span>
+                    <span className="font-bold text-[var(--text-main)]">{occupiedSlots}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-[var(--text-muted)]">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[var(--status-res)] shrink-0" />
+                      Đã đặt trước:
+                    </span>
+                    <span className="font-bold text-[var(--text-main)]">{reservedSlots}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-[var(--text-muted)]">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[var(--status-maint)] shrink-0" />
+                      Bảo trì:
+                    </span>
+                    <span className="font-bold text-[var(--text-main)]">{maintenanceSlots}</span>
+                  </div>
+                </div>
               </div>
-              <p className="leading-relaxed">Tốc độ lưu thông tối đa trong nhà xe là 10 km/h. Vui lòng tắt máy xe khi đỗ quá 3 phút và khóa cửa cẩn thận.</p>
+            </div>
+
+            {/* 5. Biểu phí & Giá cả */}
+            <div
+              onClick={() => onTabChange('pricing')}
+              className="py-3.5 flex items-start gap-3 cursor-pointer group hover:opacity-90 transition-opacity"
+            >
+              <CreditCard size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-main)]">
+                      30.000 đ <span className="text-xs font-normal text-[var(--text-muted)]">/ 90 phút đầu</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      Miễn phí dưới 15 phút • Vé tháng từ 1.600.000 đ
+                    </div>
+                  </div>
+                  <ChevronRight size={16} className="text-[var(--text-dim)] group-hover:text-[var(--primary)] transition-colors shrink-0" />
+                </div>
+              </div>
+            </div>
+
+            {/* 6. Quy mô & Phân tầng tòa nhà */}
+            <div className="py-3.5 flex items-start gap-3">
+              <Layers size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0 space-y-2">
+                <div
+                  onClick={() => setIsFloorsExpanded(!isFloorsExpanded)}
+                  className="flex items-center justify-between cursor-pointer group"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-main)]">
+                      {totalFloors} tầng nổi • {totalCapacity} chỗ đỗ
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      Mặt sàn {width}m × {depth}m • Chiều cao xe tối đa {floorHeight}m
+                    </div>
+                  </div>
+                  <ChevronDown size={16} className={`text-[var(--text-dim)] group-hover:text-[var(--primary)] transition-transform duration-200 ${isFloorsExpanded ? 'rotate-180' : ''}`} />
+                </div>
+
+                {/* Danh sách tầng */}
+                {isFloorsExpanded && (
+                  <div className="space-y-1.5 pt-1">
+                    {floors.map((fl) => (
+                      <div
+                        key={fl.floorNumber}
+                        className="flex items-center justify-between py-1 text-xs"
+                      >
+                        <span className="text-[var(--text-main)] font-medium">{fl.name}</span>
+                        <span className="font-bold text-[var(--primary)]">
+                          {fl.availableSlots}/{fl.totalSlots} chỗ
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 7. Quy định an toàn & vận hành */}
+            <div className="py-3.5 flex items-start gap-3">
+              <ShieldCheck size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-bold text-[var(--text-main)]">
+                  Quy định an toàn & vận hành
+                </div>
+                <ul className="mt-1.5 space-y-1 text-[11px] text-[var(--text-muted)]">
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0" />
+                    <span>Tốc độ lưu thông tối đa trong bãi: <strong className="text-[var(--text-main)] font-semibold">10 km/h</strong></span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0" />
+                    <span>Vui lòng tắt máy khi dừng đỗ quá <strong className="text-[var(--text-main)] font-semibold">3 phút</strong></span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0" />
+                    <span>Không để tài sản có giá trị trên xe khi rời khỏi bãi</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            {/* 8. Hotline hỗ trợ 24/7 */}
+            <div className="py-3.5 flex items-start gap-3">
+              <Phone size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-bold text-[var(--text-main)]">
+                  Tổng đài hỗ trợ bãi đỗ: <a href="tel:19006868" className="text-[var(--primary)] hover:underline font-bold">1900 6868</a>
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  Đội ngũ kỹ thuật & bảo vệ trực ban tiếp nhận xử lý 24/7
+                </div>
+              </div>
             </div>
           </div>
         )}
 
-        {/* ── TAB 3: BẢNG GIÁ (HIỂN THỊ TRONG SIDEBAR) ────────────────────── */}
+        {/* ── TAB 2: BẢNG GIÁ DỊCH VỤ (CÁCH NHAU BẰNG ĐƯỜNG KẺ, KHÔNG DÙNG KHUNG XÁM) ───────────── */}
         {activeTab === 'pricing' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
-            {/* Biểu phí lượt */}
-            <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">
-                  <CreditCard size={15} className="text-[var(--primary)]" />
-                  Biểu phí khách vãng lai
+          <div className="divide-y divide-[var(--border-main)] text-xs animate-in fade-in duration-200">
+            {/* 1. Vé lượt theo giờ */}
+            <div className="py-3.5 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Clock size={16} className="text-[var(--primary)]" />
+                <span className="text-sm font-bold text-[var(--text-main)]">Vé lượt theo giờ</span>
+              </div>
+
+              <div className="space-y-1.5 pl-6">
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-[var(--text-muted)] font-medium">Dưới 15 phút đầu:</span>
+                  <span className="font-bold text-[var(--status-avail)]">Miễn phí</span>
                 </div>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] font-semibold">
-                  Niêm yết 2025
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-[var(--text-muted)] font-medium">90 phút đầu tiên:</span>
+                  <span className="font-bold text-[var(--text-main)]">30.000 đ</span>
+                </div>
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-[var(--text-muted)] font-medium">Từ giờ thứ 2 trở đi:</span>
+                  <span className="font-bold text-[var(--text-main)]">+10.000 đ/giờ</span>
+                </div>
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-[var(--text-muted)] font-medium">Gửi qua đêm (sau 24h):</span>
+                  <span className="font-bold text-[var(--text-main)]">+75.000 đ/12h</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Vé tháng */}
+            <div className="py-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Car size={16} className="text-[var(--primary)]" />
+                  <span className="text-sm font-bold text-[var(--text-main)]">Gói thuê bao tháng</span>
+                </div>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] font-bold">
+                  Tiết kiệm nhất
                 </span>
               </div>
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1.5 border-b border-[var(--border-main)]">
-                  <span className="text-[var(--text-muted)]">90 phút đầu tiên (tiêu chuẩn):</span>
-                  <span className="font-extrabold text-[var(--text-main)]">30.000 đ</span>
-                </div>
-                <div className="flex justify-between py-1.5 border-b border-[var(--border-main)]">
-                  <span className="text-[var(--text-muted)]">Mỗi 60 phút tiếp theo:</span>
-                  <span className="font-extrabold text-[var(--text-main)]">20.000 đ</span>
-                </div>
-                <div className="flex justify-between py-1.5 border-b border-[var(--border-main)]">
-                  <span className="text-[var(--text-muted)]">Gửi qua đêm (22:00 - 06:00):</span>
-                  <span className="font-extrabold text-[var(--text-main)]">100.000 đ</span>
-                </div>
-                <div className="flex justify-between py-1 text-[11px] text-[var(--text-muted)]">
-                  <span>Miễn phí 15 phút đầu cho đón trả khách nhanh.</span>
-                </div>
-              </div>
-            </div>
 
-            {/* Gói thuê bao tháng */}
-            <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">
-                <Car size={15} className="text-[var(--primary)]" />
-                Gói vé thuê bao tháng
-              </div>
-              <div className="space-y-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs flex justify-between items-center">
-                  <div>
-                    <div className="font-bold text-[var(--text-main)]">Ô tô cố định vị trí</div>
-                    <div className="text-[11px] text-[var(--text-muted)]">Giữ riêng 1 ô đỗ cá nhân</div>
-                  </div>
-                  <div className="text-right font-extrabold text-[var(--primary)]">
-                    2.200.000 đ<span className="text-[10px] font-normal text-[var(--text-muted)]">/tháng</span>
-                  </div>
+              <div className="pl-6 space-y-2">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-medium text-[var(--text-muted)]">Vé tháng xe ô tô:</span>
+                  <span className="text-base font-black text-[var(--primary)]">1.600.000 đ<span className="text-[11px] font-normal text-[var(--text-muted)]">/tháng</span></span>
                 </div>
-
-                <div className="p-2.5 rounded-xl bg-[var(--bg-surface-3)] border border-[var(--border-main)] shadow-xs flex justify-between items-center">
-                  <div>
-                    <div className="font-bold text-[var(--text-main)]">Ô tô linh hoạt</div>
-                    <div className="text-[11px] text-[var(--text-muted)]">Tự do vào đỗ vị trí trống</div>
+                <div className="space-y-1 text-[11px] text-[var(--text-muted)]">
+                  <div className="flex items-center gap-1.5">
+                    <Check size={13} className="text-[var(--status-avail)] shrink-0" />
+                    <span>Ra vào bãi xe không giới hạn 24/7</span>
                   </div>
-                  <div className="text-right font-extrabold text-[var(--primary)]">
-                    1.800.000 đ<span className="text-[10px] font-normal text-[var(--text-muted)]">/tháng</span>
+                  <div className="flex items-center gap-1.5">
+                    <Check size={13} className="text-[var(--status-avail)] shrink-0" />
+                    <span>Giá cố định, không phụ thu giờ cao điểm</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Phương thức thanh toán */}
-            <div className="p-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-1.5 text-[11px] text-[var(--text-muted)]">
-              <div className="font-semibold text-xs text-[var(--text-main)]">Phương thức thanh toán hỗ trợ:</div>
-              <p>Tự động trừ tiền thẻ ETC (VETC / ePass), quét mã VietQR, MoMo, ZaloPay hoặc thanh toán trực tiếp qua App.</p>
+            {/* 3. Phụ thu điều tiết */}
+            <div className="py-3.5 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={16} className="text-[var(--status-res)]" />
+                <span className="text-sm font-bold text-[var(--text-main)]">Phụ thu phát sinh</span>
+              </div>
+
+              <div className="pl-6 space-y-1.5">
+                <div className="flex items-center justify-between py-1">
+                  <div>
+                    <div className="text-[var(--text-main)] font-medium">Khung giờ cao điểm</div>
+                    <div className="text-[10px] text-[var(--text-muted)]">07:00–09:00 & 17:00–19:00 (T2–T6)</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res)] bg-[var(--status-res)]/15">
+                    +20%
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-1">
+                  <div>
+                    <div className="text-[var(--text-main)] font-medium">Bãi xe gần đầy</div>
+                    <div className="text-[10px] text-[var(--text-muted)]">Khi ô trống còn lại dưới 15%</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res)] bg-[var(--status-res)]/15">
+                    +30%
+                  </span>
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] italic pt-1">
+                  * Chỉ áp dụng đối với vé lượt theo giờ khi gửi xe trong khung giờ tương ứng.
+                </div>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Sticky Bottom Booking & Pricing Section */}
+      {/* Sticky Bottom Booking Section */}
       <div className="p-4 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] space-y-3 shrink-0">
         <div className="flex items-center justify-between text-xs">
           <div>
-            <div className="text-[11px] text-[var(--text-muted)]">Tạm tính giữ chỗ:</div>
+            <div className="text-[11px] text-[var(--text-muted)]">Biểu phí tiêu chuẩn:</div>
             <div className="text-base font-extrabold text-[var(--primary)]">
               30.000 đ <span className="text-xs font-normal text-[var(--text-muted)]">/ 90 phút</span>
             </div>
@@ -367,12 +548,71 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 
         <button
           onClick={() => onBookSpot?.(selectedSpotId)}
-          className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99]"
+          className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
         >
           <Car size={18} />
           Tiếp tục đặt chỗ này
         </button>
       </div>
+
+      {/* Lightbox Modal xem ảnh bãi xe phóng to */}
+      {isImageModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setIsImageModalOpen(false)}
+        >
+          <div
+            className="relative max-w-2xl w-full rounded-2xl overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-3.5 border-b border-[var(--border-main)]">
+              <div className="flex items-center gap-2">
+                <Camera size={16} className="text-[var(--primary)]" />
+                <h4 className="font-bold text-sm text-[var(--text-main)]">
+                  {lotName} - Hình ảnh thực tế
+                </h4>
+              </div>
+              <button
+                onClick={() => setIsImageModalOpen(false)}
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                title="Đóng xem ảnh"
+                aria-label="Đóng xem ảnh"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="relative aspect-video w-full bg-black">
+              <img
+                src={lotImage}
+                alt={lotName}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="p-3.5 bg-[var(--bg-surface-2)] flex items-center justify-between text-xs text-[var(--text-muted)]">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-[var(--text-main)]">{rating.toFixed(1)}</span>
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((starIndex) => (
+                    <Star
+                      key={starIndex}
+                      size={12}
+                      className={
+                        starIndex <= Math.floor(rating)
+                          ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                          : starIndex <= Math.ceil(rating)
+                            ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                            : 'text-[var(--text-dim)]/30'
+                      }
+                    />
+                  ))}
+                </div>
+                <span>• {reviewCount.toLocaleString('vi-VN')} lượt đánh giá</span>
+              </div>
+              <span className="truncate max-w-[220px]">{lotAddress}</span>
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 };

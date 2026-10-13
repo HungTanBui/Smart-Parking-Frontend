@@ -605,7 +605,7 @@ export class HUD {
 
         let detailHtml = '';
         if (s.status === 'occupied' && s.vehicle) {
-          detailHtml = `<span class="sri-plate font-mono">${s.vehicle.plate}</span><span class="sri-type">(${s.vehicle.type})</span>`;
+          detailHtml = `<span class="sri-plate">${s.vehicle.plate}</span><span class="sri-type">(${s.vehicle.type})</span>`;
         } else if (s.status === 'reserved') {
           detailHtml = `<span class="sri-res">Đến ${s.reservedUntil || '18:00'}</span>`;
         } else {
@@ -620,7 +620,7 @@ export class HUD {
         return `
           <div class="search-result-item ${isHighlight ? 'active-highlight' : ''}" data-slot-id="${s.id}">
             <div class="sri-id-wrap">
-              <span class="sri-id font-mono font-bold">${s.id}</span>
+              <span class="sri-id font-bold">${s.id}</span>
               <span class="sri-floor-tag">${s.floorName}</span>
             </div>
             <div class="sri-detail">

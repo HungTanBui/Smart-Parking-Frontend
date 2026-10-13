@@ -1,6 +1,5 @@
 import React from 'react';
 import { X, Check } from 'lucide-react';
-import PBotSticker from '@/components/common/PBotSticker';
 
 export interface SpotInfo {
   id: string;
@@ -33,15 +32,6 @@ export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
 
   return (
     <div className="absolute bottom-12 right-4 md:right-6 w-84 md:w-92 p-4.5 rounded-2xl bg-[var(--bg-surface)]/95 backdrop-blur-md border border-[var(--border-main)] shadow-2xl z-20 select-none animate-in fade-in slide-in-from-bottom-3 duration-200">
-      {/* P-Bot Sticker dán mép trên thẻ */}
-      <div className="absolute -top-9 right-10 z-30">
-        <PBotSticker
-          pose={isAvailable ? 'holding_sign' : 'confused'}
-          size={isAvailable ? 68 : 52}
-          tilt={6}
-        />
-      </div>
-
       {/* Header */}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 flex-wrap">
