@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/customer/LandingPage';
 import UserProfilePage from './pages/customer/UserProfilePage';
+import VehiclesPage from './pages/customer/VehiclesPage';
 import LotOverviewPage from './pages/customer/LotOverviewPage';
 import MultiLotOverviewPage from './pages/admin/MultiLotOverviewPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
@@ -85,6 +86,15 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/vehicles"
+            element={
+              <ProtectedRoute>
+                <VehiclesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/cars" element={<Navigate to="/vehicles" replace />} />
 
           {/* Protected Admin Routes (Bắt buộc đăng nhập & yêu cầu quyền quản trị) */}
           <Route
