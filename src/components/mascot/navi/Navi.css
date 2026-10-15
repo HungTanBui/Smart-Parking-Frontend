@@ -1,0 +1,25 @@
+.navi {
+  --nv-spring: cubic-bezier(.34, 1.56, .64, 1);
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  user-select: none;
+}
+.navi-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.navi-fx-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; font-family: 'Be Vietnam Pro', system-ui, sans-serif; }
+
+.navi-fx { opacity: 0; transition: opacity .25s; }
+.s-think .navi-fx-think, .s-confused .navi-fx-confused, .s-happy .navi-fx-happy, .s-dance .navi-fx-happy { opacity: 1; }
+.navi-fx * { transform-box: fill-box; transform-origin: center; }
+.s-think .navi-dot { animation: nv-dot 1s ease-in-out infinite; }
+.s-confused .navi-q { animation: nv-float 1.6s ease-in-out infinite; }
+.s-confused .navi-q:nth-child(2) { animation-delay: .35s; }
+.s-confused .navi-q:nth-child(3) { animation-delay: .7s; }
+.s-happy .navi-spark, .s-dance .navi-spark { animation: nv-twinkle .9s ease-in-out infinite; }
+.navi-spark:nth-child(2n) { animation-delay: .45s; }
+@keyframes nv-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
+@keyframes nv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes nv-twinkle { 0%, 100% { transform: scale(.6) rotate(0); } 50% { transform: scale(1.15) rotate(25deg); } }
+
+.navi.navi-pop { animation: nv-pop .7s var(--nv-spring) both; transform-origin: 50% 100%; }
+@keyframes nv-pop { from { transform: translateY(30px) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
