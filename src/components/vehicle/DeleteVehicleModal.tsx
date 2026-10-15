@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Vehicle } from '@/domain/entities/vehicle.entity';
 
 interface DeleteVehicleModalProps {
   isOpen: boolean;
   onClose: () => void;
   vehicle: Vehicle | null;
-  onConfirmDelete: (vehicleId: string) => void;
+  onConfirmDelete: (vehicleId: string) => Promise<void> | void;
   onNavigateToPayment?: (vehicle: Vehicle) => void;
 }
 
@@ -16,7 +16,30 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
   onConfirmDelete,
   onNavigateToPayment,
 }) => {
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsDeleting(false);
+      setDeleteError(null);
+    }
+  }, [isOpen, vehicle]);
+
   if (!isOpen || !vehicle) return null;
+
+  const handleConfirm = async () => {
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await onConfirmDelete(vehicle.id);
+      onClose();
+    } catch (err: any) {
+      setDeleteError(err.message || 'Lỗi khi gỡ phương tiện khỏi tài khoản.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const isParked = vehicle.status === 'parked' || !!vehicle.activeParking;
   const isReserved = vehicle.status === 'reserved' || !!vehicle.activeReservation;
@@ -119,8 +142,15 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
         ) : (
           /* ALLOWED STATE */
           <div className="flex flex-col gap-4">
+            {deleteError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400 flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px] shrink-0">error</span>
+                <span>{deleteError}</span>
+              </div>
+            )}
+
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Bạn có chắc chắn muốn gỡ phương tiện <strong className="text-[var(--text-main)]">{vehicle.licensePlate}</strong> khỏi tài khoản cá nhân?
+              Bạn có chắc chắn muốn gỡ phương tiện <strong className="text-[var(--text-main)] font-mono">{vehicle.licensePlate}</strong> khỏi tài khoản cá nhân?
             </p>
             <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] text-[11px] text-[var(--text-muted)] border border-[var(--border-main)] flex items-start gap-2">
               <span className="material-symbols-outlined text-[16px] text-[var(--primary)] shrink-0 mt-0.5">info</span>
@@ -129,24 +159,32 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-main)]">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-main)]">
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl border border-[var(--border-main)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-[var(--border-main)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer disabled:opacity-50"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onConfirmDelete(vehicle.id);
-                  onClose();
-                }}
-                className="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-bold shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+                disabled={isDeleting}
+                onClick={handleConfirm}
+                className="px-4.5 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-bold shadow-md transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
               >
-                <span className="material-symbols-outlined text-[16px]">delete</span>
-                <span>Xác nhận xóa xe</span>
+                {isDeleting ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Đang gỡ...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-[16px]">delete</span>
+                    <span>Xác nhận xóa xe</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

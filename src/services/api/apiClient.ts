@@ -1,4 +1,7 @@
-const API_BASE_URL = import.meta.env.VITE_IDENTITY_API_URL || 'http://localhost:5001/api';
+export const IDENTITY_API_URL = import.meta.env.VITE_IDENTITY_API_URL || 'http://localhost:5001/api';
+export const VEHICLE_API_URL = import.meta.env.VITE_VEHICLE_API_URL || 'http://localhost:5003/api';
+
+const API_BASE_URL = IDENTITY_API_URL;
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -19,9 +22,13 @@ export class ApiError extends Error {
   }
 }
 
+export interface RequestOptions extends RequestInit {
+  baseUrl?: string;
+}
+
 export async function request<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestOptions = {}
 ): Promise<ApiResponse<T>> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
@@ -32,7 +39,17 @@ export async function request<T>(
     ...((options.headers as Record<string, string>) || {}),
   };
 
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+  const targetBaseUrl = options.baseUrl || API_BASE_URL;
+  let url = endpoint;
+  if (!endpoint.startsWith('http')) {
+    const cleanEndpoint = endpoint.startsWith('/api/')
+      ? endpoint.slice(4)
+      : endpoint.startsWith('api/')
+      ? endpoint.slice(3)
+      : endpoint;
+    const slashEndpoint = cleanEndpoint.startsWith('/') ? cleanEndpoint : `/${cleanEndpoint}`;
+    url = `${targetBaseUrl.replace(/\/+$/, '')}${slashEndpoint}`;
+  }
 
   try {
     const response = await fetch(url, {
@@ -64,40 +81,49 @@ export async function request<T>(
     // Network or CORS connection error
     if (error.name === 'TypeError' && error.message.includes('fetch')) {
       throw new ApiError(
-        'Không thể kết nối đến máy chủ Backend (http://localhost:5001). Vui lòng kiểm tra dịch vụ Backend đang chạy.'
+        `Không thể kết nối đến máy chủ Backend (${targetBaseUrl}). Vui lòng kiểm tra dịch vụ Backend đang chạy.`
       );
     }
     throw new ApiError(error.message || 'Đã xảy ra lỗi không xác định.');
   }
 }
 
-export const apiClient = {
-  get: <T>(endpoint: string, options?: RequestInit) =>
-    request<T>(endpoint, { method: 'GET', ...options }),
-  post: <T>(endpoint: string, body?: any, options?: RequestInit) => {
-    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-    return request<T>(endpoint, {
-      method: 'POST',
-      body: isFormData ? body : (body !== undefined ? JSON.stringify(body) : undefined),
-      ...options,
-    });
-  },
-  put: <T>(endpoint: string, body?: any, options?: RequestInit) => {
-    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-    return request<T>(endpoint, {
-      method: 'PUT',
-      body: isFormData ? body : (body !== undefined ? JSON.stringify(body) : undefined),
-      ...options,
-    });
-  },
-  patch: <T>(endpoint: string, body?: any, options?: RequestInit) => {
-    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-    return request<T>(endpoint, {
-      method: 'PATCH',
-      body: isFormData ? body : (body !== undefined ? JSON.stringify(body) : undefined),
-      ...options,
-    });
-  },
-  delete: <T>(endpoint: string, options?: RequestInit) =>
-    request<T>(endpoint, { method: 'DELETE', ...options }),
-};
+export function createApiClient(defaultBaseUrl: string) {
+  return {
+    get: <T>(endpoint: string, options?: RequestOptions) =>
+      request<T>(endpoint, { method: 'GET', baseUrl: defaultBaseUrl, ...options }),
+    post: <T>(endpoint: string, body?: any, options?: RequestOptions) => {
+      const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+      return request<T>(endpoint, {
+        method: 'POST',
+        body: isFormData ? body : (body !== undefined ? JSON.stringify(body) : undefined),
+        baseUrl: defaultBaseUrl,
+        ...options,
+      });
+    },
+    put: <T>(endpoint: string, body?: any, options?: RequestOptions) => {
+      const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+      return request<T>(endpoint, {
+        method: 'PUT',
+        body: isFormData ? body : (body !== undefined ? JSON.stringify(body) : undefined),
+        baseUrl: defaultBaseUrl,
+        ...options,
+      });
+    },
+    patch: <T>(endpoint: string, body?: any, options?: RequestOptions) => {
+      const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+      return request<T>(endpoint, {
+        method: 'PATCH',
+        body: isFormData ? body : (body !== undefined ? JSON.stringify(body) : undefined),
+        baseUrl: defaultBaseUrl,
+        ...options,
+      });
+    },
+    delete: <T>(endpoint: string, options?: RequestOptions) =>
+      request<T>(endpoint, { method: 'DELETE', baseUrl: defaultBaseUrl, ...options }),
+  };
+}
+
+export const apiClient = createApiClient(IDENTITY_API_URL);
+export const vehicleApiClient = createApiClient(VEHICLE_API_URL);
+

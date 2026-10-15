@@ -1,259 +1,178 @@
 import { 
   Vehicle, 
   VehicleType, 
+  getVehicleTypeLabel,
   normalizePlate, 
   formatPlateDisplay, 
   validateVietnamesePlate, 
   VIETNAMESE_PROVINCES 
 } from '@/domain/entities/vehicle.entity';
+import { vehicleApiClient, ApiError } from './apiClient';
 
-// Default mock vehicles matching concept screen
-const DEFAULT_VEHICLES: Vehicle[] = [
-  {
-    id: 'veh-51h-12345',
-    licensePlate: '51H-123.45',
-    normalizedPlate: '51H12345',
-    provinceCode: '51',
-    provinceName: 'TP. Hồ Chí Minh',
-    brand: 'VinFast',
-    model: 'VF 8',
-    nickname: 'Xe gia đình',
-    color: 'Đen Obsidian',
-    type: 'ev',
-    typeLabel: 'Thuần Điện',
-    isPrimary: true,
-    isShared: false,
-    registrationDate: '12/03/2023',
-    rfidTag: 'SP-VN-88492',
-    imageUrl: 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?q=80&w=1200&auto=format&fit=crop',
-    odoKm: 18420,
-    totalParks: 142,
-    totalSpent: 4850000,
-    insuranceTier: 'Toàn diện (PVI)',
-    ePassSynced: true,
-    status: 'parked',
-    ownershipStatus: 'verified',
-    activeParking: {
-      lotId: 'lot-nguyen-hue',
-      lotName: 'TTTM Nguyễn Huệ Plaza',
-      slotCode: 'B1-A-012',
-      zone: 'Khu vực A (Ưu tiên xe điện EV)',
-      floor: 'Tầng Hầm B1',
-      entryTime: '11:15 • Nay',
-      durationFormatted: '1h 45m',
-      durationMinutes: 105,
-      currentFee: 40000,
-      gateLpr: 'Camera LPR-02',
-      securityNote: 'Bãi đỗ có bảo vệ giám sát 24/7 & camera an ninh',
-      coordinates: { lat: 10.7742, lng: 106.7028 },
-    },
-    sharedUsers: [
-      {
-        id: 'user-shared-1',
-        name: 'Nguyễn Anh Tuấn',
-        email: 'anhtuan.nguyen@email.vn',
-        phone: '0988 123 456',
-        status: 'active',
-        permissions: 'Cấp toàn quyền mở cổng & thanh toán',
-        avatarInitials: 'AT',
-        invitedAt: '15/01/2024',
-      },
-      {
-        id: 'user-shared-2',
-        name: 'Lê Hoàng',
-        email: 'hoangle.88@gmail.com',
-        phone: '0912 999 888',
-        status: 'pending',
-        permissions: 'Chỉ quyền vào/ra bãi',
-        avatarInitials: 'LH',
-        invitedAt: 'Lời mời gửi lúc 09:30',
-      },
-    ],
-    parkingHistory: [
-      {
-        id: 'TX-20240510-01',
-        lotName: 'Tòa nhà Landmark 81 • Hầm B2',
-        floorZone: 'Hầm B2 - Ô C04',
-        timeRange: '10/05/2024 • 08:30 - 12:45',
-        duration: '4h 15m',
-        fee: 75000,
-        paymentMethod: 'Ví SPV',
-        paymentStatus: 'Đã thanh toán',
-        hasVatInvoice: true,
-        date: '10/05/2024',
-      },
-      {
-        id: 'TX-20240508-02',
-        lotName: 'Bãi xe Nhà hát Thành phố',
-        floorZone: 'Khu ngoài trời - Ô A12',
-        timeRange: '08/05/2024 • 19:10 - 22:00',
-        duration: '2h 50m',
-        fee: 50000,
-        paymentMethod: 'MoMo',
-        paymentStatus: 'Đã thanh toán',
-        hasVatInvoice: true,
-        date: '08/05/2024',
-      },
-      {
-        id: 'TX-20240502-03',
-        lotName: 'Sân bay Tân Sơn Nhất - Ga Quốc Nội',
-        floorZone: 'Nhà để xe TCP - Tầng 3',
-        timeRange: '02/05/2024 • 06:00 - 18:30',
-        duration: '12h 30m',
-        fee: 180000,
-        paymentMethod: 'VETC Auto',
-        paymentStatus: 'Đã thanh toán',
-        hasVatInvoice: true,
-        date: '02/05/2024',
-      },
-    ],
-  },
-  {
-    id: 'veh-51k-92811',
-    licensePlate: '51K-928.11',
-    normalizedPlate: '51K92811',
-    provinceCode: '51',
-    provinceName: 'TP. Hồ Chí Minh',
-    brand: 'Mazda',
-    model: 'CX-5',
-    nickname: 'Xe đi làm',
-    color: 'Đỏ Pha Lê',
-    type: 'gasoline',
-    typeLabel: 'Xăng Tự Động',
+const DEFAULT_VEHICLES: Vehicle[] = [];
+
+export function generateMaxLimitVehicles(): Vehicle[] {
+  return [];
+}
+
+
+/**
+ * Item structure received from backend for a vehicle
+ * GET api/user/vehicle/my-vehicles
+ * receive: http status (+ error), [all vehicles tied to user, each vehicle obj consists of: (vehicle id, license plate, engine type, vehicle brand, vehicle model, custom name, vehicle color)]
+ */
+export interface ApiVehicleItem {
+  id?: string;
+  vehicleId?: string;
+  'vehicle id'?: string;
+  licensePlate?: string;
+  'license plate'?: string;
+  engineType?: VehicleType | string;
+  'engine type'?: VehicleType | string;
+  vehicleBrand?: string;
+  'vehicle brand'?: string;
+  vehicleModel?: string;
+  'vehicle model'?: string;
+  customName?: string;
+  'custom name'?: string;
+  vehicleColor?: string;
+  'vehicle color'?: string;
+  [key: string]: any;
+}
+
+/**
+ * Payload sent to edit vehicle information
+ * POST api/user/vehicle/edit/{vehicleid}
+ * send: vehicle color, custom name, engine type / vehicle type
+ * receive: http status (+ error), vehicle id, license plate, engine type, vehicle brand, vehicle model, custom name, vehicle color
+ */
+export interface EditVehiclePayload {
+  customName?: string;
+  vehicleColor?: string;
+  engineType?: VehicleType;
+  vehicleType?: VehicleType;
+}
+
+/**
+ * Payload for registering a new car
+ * POST api/user/vehicle/add-vehicle
+ * send: license plate (*), engine type (otp), vehicle brand (*), vehicle model (*), custom name (opt), vehicle color (otp), auto payment
+ * receive: http status (+ error)
+ */
+export interface AddVehiclePayload {
+  licensePlate: string;
+  engineType?: VehicleType;
+  vehicleBrand: string;
+  vehicleModel: string;
+  customName?: string;
+  vehicleColor?: string;
+  autoPayment?: boolean;
+}
+
+/**
+ * Response from upload vehicle registration certificate
+ * POST api/user/vehicle/add-vehicle-certificate
+ * receive: http status (+ error), license plate, vehicle brand, vehicle model, vehicle color
+ */
+export interface CertificateOcrResult {
+  licensePlate?: string;
+  vehicleBrand?: string;
+  vehicleModel?: string;
+  vehicleColor?: string;
+}
+
+export interface RegisterVehicleDto extends AddVehiclePayload {
+  registrationCertificate?: File | null;
+}
+
+/**
+ * Maps raw API vehicle object to rich domain Vehicle entity
+ */
+export function mapApiVehicleToDomain(raw: any, existingVehicle?: Vehicle): Vehicle {
+  const id = String(raw.vehicleId || raw['vehicle id'] || raw.id || raw.VehicleId || existingVehicle?.id || `veh-${Date.now()}`);
+  const rawPlate = String(raw.licensePlate || raw['license plate'] || raw.plate || raw.Plate || existingVehicle?.licensePlate || '51H-000.00');
+  const formattedPlate = formatPlateDisplay(rawPlate);
+  const normalized = normalizePlate(rawPlate);
+  const provinceCode = normalized.slice(0, 2);
+  const provinceName = VIETNAMESE_PROVINCES[provinceCode] || 'Việt Nam';
+  const brand = String(raw.vehicleBrand || raw['vehicle brand'] || raw.brand || raw.Brand || existingVehicle?.brand || 'Khác');
+  const model = String(raw.vehicleModel || raw['vehicle model'] || raw.model || raw.Model || existingVehicle?.model || 'Tiêu chuẩn');
+  
+  const rawNickname = raw.customName ?? raw['custom name'] ?? raw.nickname ?? raw.CustomName;
+  const nickname = (rawNickname !== undefined && rawNickname !== null && String(rawNickname).trim() !== '')
+    ? String(rawNickname).trim()
+    : (existingVehicle?.nickname || `${brand} ${model}`);
+    
+  const rawColor = raw.vehicleColor ?? raw['vehicle color'] ?? raw.color ?? raw.VehicleColor;
+  const color = (rawColor !== undefined && rawColor !== null && String(rawColor).trim() !== '')
+    ? String(rawColor).trim()
+    : (existingVehicle?.color || 'Màu tiêu chuẩn');
+
+  const rawType = String(raw.engineType || raw['engine type'] || raw.type || raw.EngineType || existingVehicle?.type || 'unspecify').toLowerCase();
+  let engineType: VehicleType = 'unspecify';
+  if (rawType.includes('ev') || rawType.includes('electric') || rawType === 'điện') {
+    engineType = 'ev';
+  } else if (rawType.includes('hybrid')) {
+    engineType = 'hybrid';
+  } else if (rawType.includes('gas') || rawType.includes('oil') || rawType.includes('xăng') || rawType.includes('dầu')) {
+    engineType = 'gas/oil';
+  }
+
+  if (existingVehicle) {
+    return {
+      ...existingVehicle,
+      id,
+      licensePlate: formattedPlate,
+      normalizedPlate: normalized,
+      provinceCode,
+      provinceName,
+      brand,
+      model,
+      nickname,
+      color,
+      type: engineType,
+      typeLabel: getVehicleTypeLabel(engineType),
+    };
+  }
+
+  return {
+    id,
+    licensePlate: formattedPlate,
+    normalizedPlate: normalized,
+    provinceCode,
+    provinceName,
+    brand,
+    model,
+    nickname,
+    color,
+    type: engineType,
+    typeLabel: getVehicleTypeLabel(engineType),
     isPrimary: false,
     isShared: false,
-    registrationDate: '05/08/2023',
-    rfidTag: 'SP-VN-19042',
-    imageUrl: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?q=80&w=1200&auto=format&fit=crop',
-    odoKm: 9800,
-    totalParks: 58,
-    totalSpent: 1950000,
-    insuranceTier: 'Bảo Việt AutoCare',
+    registrationDate: new Date().toLocaleDateString('vi-VN'),
+    rfidTag: `SP-VN-${Math.floor(10000 + Math.random() * 89999)}`,
+    odoKm: 0,
+    totalParks: 0,
+    totalSpent: 0,
+    insuranceTier: 'Đang cập nhật',
     ePassSynced: true,
-    status: 'reserved',
-    ownershipStatus: 'verified',
-    activeReservation: {
-      reservationId: 'RES-883921',
-      lotId: 'lot-bitexco',
-      lotName: 'Bitexco Garage',
-      slotCode: 'A-024',
-      scheduledTime: '14:00 hôm nay',
-      holdExpiresAt: '14:15 hôm nay',
-    },
-    sharedUsers: [],
-    parkingHistory: [
-      {
-        id: 'TX-20240420-01',
-        lotName: 'Bitexco Financial Tower',
-        floorZone: 'Hầm B1 - Ô B08',
-        timeRange: '20/04/2024 • 09:00 - 17:30',
-        duration: '8h 30m',
-        fee: 120000,
-        paymentMethod: 'Ví SPV',
-        paymentStatus: 'Đã thanh toán',
-        hasVatInvoice: true,
-        date: '20/04/2024',
-      },
-    ],
-  },
-  {
-    id: 'veh-30a-67890',
-    licensePlate: '30A-678.90',
-    normalizedPlate: '30A67890',
-    provinceCode: '30',
-    provinceName: 'Hà Nội',
-    brand: 'Hyundai',
-    model: 'Tucson',
-    nickname: 'Xe gia đình mượn',
-    color: 'Trắng Polar',
-    type: 'gasoline',
-    typeLabel: 'Xăng Tự Động',
-    isPrimary: false,
-    isShared: true,
-    sharedBy: 'Trần B*** (0903***789)',
-    registrationDate: '10/11/2022',
-    rfidTag: 'SP-VN-55219',
-    imageUrl: 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?q=80&w=1200&auto=format&fit=crop',
-    odoKm: 34100,
-    totalParks: 24,
-    totalSpent: 820000,
-    insuranceTier: 'Bảo Minh',
-    ePassSynced: false,
+    autoPayment: true,
     status: 'available',
     ownershipStatus: 'verified',
     sharedUsers: [],
-    parkingHistory: [
-      {
-        id: 'TX-20240315-01',
-        lotName: 'Keangnam Landmark 72',
-        floorZone: 'Hầm B3 - Ô D11',
-        timeRange: '15/03/2024 • 14:00 - 16:30',
-        duration: '2h 30m',
-        fee: 45000,
-        paymentMethod: 'MoMo',
-        paymentStatus: 'Đã thanh toán',
-        hasVatInvoice: false,
-        date: '15/03/2024',
-      },
-    ],
-  },
-];
-
-// Generate 10 vehicles for limit scenario (BR-VEH-01)
-export function generateMaxLimitVehicles(): Vehicle[] {
-  const brandList = ['Toyota Camry', 'Honda CR-V', 'Kia Carnival', 'Porsche Macan', 'BMW 330i', 'Mercedes C300', 'VinFast VF 9'];
-  const colors = ['Trắng Ngọc Trai', 'Xám Xi Măng', 'Xanh Cavansite', 'Bạc Diamond', 'Đen Ánh Kim', 'Đỏ Ruby', 'Vàng Cát'];
-
-  const extraVehicles: Vehicle[] = brandList.map((bm, index) => {
-    const num = 1000 + index * 111;
-    const plate = `51L-${num.toString().slice(0, 3)}.${num.toString().slice(3)}0`;
-    const [b, ...mParts] = bm.split(' ');
-    return {
-      id: `veh-extra-${index}`,
-      licensePlate: plate,
-      normalizedPlate: normalizePlate(plate),
-      provinceCode: '51',
-      provinceName: 'TP. Hồ Chí Minh',
-      brand: b,
-      model: mParts.join(' '),
-      nickname: `Xe ${index + 4}`,
-      color: colors[index % colors.length],
-      type: (index % 2 === 0 ? 'gasoline' : 'ev') as VehicleType,
-      typeLabel: index % 2 === 0 ? 'Xăng Tự Động' : 'Thuần Điện',
-      isPrimary: false,
-      isShared: false,
-      registrationDate: '01/01/2024',
-      rfidTag: `SP-VN-${40000 + index}`,
-      imageUrl: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=1200&auto=format&fit=crop',
-      odoKm: 5000 + index * 1200,
-      totalParks: 12 + index * 3,
-      totalSpent: 450000 + index * 100000,
-      insuranceTier: 'Toàn diện',
-      ePassSynced: true,
-      status: 'available',
-      ownershipStatus: 'verified',
-      sharedUsers: [],
-      parkingHistory: [],
-    };
-  });
-
-  return [...DEFAULT_VEHICLES, ...extraVehicles];
+    parkingHistory: [],
+  };
 }
 
-export interface RegisterVehicleDto {
-  licensePlate: string;
-  brand: string;
-  model: string;
-  nickname?: string;
-  color?: string;
-  type: VehicleType;
-  registrationCertificate?: File | null;
-  ePassSynced?: boolean;
-}
+let _inMemoryVehicles: Vehicle[] = JSON.parse(JSON.stringify(DEFAULT_VEHICLES));
 
 export const vehicleService = {
   getDefaultVehicles(): Vehicle[] {
-    return JSON.parse(JSON.stringify(DEFAULT_VEHICLES));
+    return JSON.parse(JSON.stringify(_inMemoryVehicles));
+  },
+
+  resetInMemoryVehicles(): void {
+    _inMemoryVehicles = JSON.parse(JSON.stringify(DEFAULT_VEHICLES));
   },
 
   getMaxLimitVehicles(): Vehicle[] {
@@ -261,7 +180,349 @@ export const vehicleService = {
   },
 
   /**
-   * Validates and registers a new vehicle
+   * Upload vehicle registration certificate picture (back side of VRC, size < 1MB)
+   * POST api/user/vehicle/add-vehicle-certificate
+   * Send: vehicle registration certificate pictures
+   * Receive: http status (+ error), license plate, vehicle brand, vehicle model, vehicle color
+   */
+  async addVehicleCertificate(file: File): Promise<{
+    status: number;
+    error?: string;
+    data?: CertificateOcrResult;
+    isDemoFallback?: boolean;
+  }> {
+    const formData = new FormData();
+    formData.append('certificate', file, file.name);
+    formData.append('picture', file, file.name);
+    formData.append('pictures', file, file.name);
+    formData.append('file', file, file.name);
+
+    try {
+      // Call actual backend endpoint
+      const response = await vehicleApiClient.post<any>('/user/vehicle/add-vehicle-certificate', formData);
+      const raw = response?.data || response || {};
+
+      const licensePlate = raw.licensePlate || raw.LicensePlate || raw.plate || raw.Plate || '';
+      const vehicleBrand = raw.vehicleBrand || raw.VehicleBrand || raw.brand || raw.Brand || '';
+      const vehicleModel = raw.vehicleModel || raw.VehicleModel || raw.model || raw.Model || '';
+      const vehicleColor = raw.vehicleColor || raw.VehicleColor || raw.color || raw.Color || '';
+
+      return {
+        status: 200,
+        data: {
+          licensePlate: licensePlate ? formatPlateDisplay(licensePlate) : undefined,
+          vehicleBrand: vehicleBrand || undefined,
+          vehicleModel: vehicleModel || undefined,
+          vehicleColor: vehicleColor || undefined,
+        },
+      };
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status && err.status !== 0) {
+        return {
+          status: err.status,
+          error: err.message || `Lỗi máy chủ (${err.status})`,
+        };
+      }
+
+      return {
+        status: 500,
+        error: err?.message || 'Không thể quét thông tin cà-vẹt xe từ máy chủ.',
+      };
+    }
+  },
+
+  /**
+   * Register a new vehicle
+   * POST api/user/vehicle/add-vehicle
+   * Send: license plate (*), engine type (otp), vehicle brand (*), vehicle model (*), custom name (opt), vehicle color (otp), auto payment
+   * Receive: http status (+ error)
+   */
+  async addVehicle(payload: AddVehiclePayload): Promise<{
+    status: number;
+    success: boolean;
+    error?: string;
+    message?: string;
+    vehicle?: Vehicle;
+  }> {
+    // 1. Validation checks
+    const plateValidation = validateVietnamesePlate(payload.licensePlate);
+    if (!plateValidation.isValid) {
+      return {
+        status: 400,
+        success: false,
+        error: plateValidation.message || 'Biển số xe không đúng chuẩn quy định.',
+      };
+    }
+
+    if (!payload.vehicleBrand?.trim() || !payload.vehicleModel?.trim()) {
+      return {
+        status: 400,
+        success: false,
+        error: 'Vui lòng cung cấp đầy đủ Hãng xe và Dòng xe.',
+      };
+    }
+
+    const norm = normalizePlate(payload.licensePlate);
+    const provinceCode = norm.slice(0, 2);
+    const provinceName = VIETNAMESE_PROVINCES[provinceCode] || 'Việt Nam';
+    const formattedPlate = formatPlateDisplay(payload.licensePlate);
+    const rfidCode = `SP-VN-${Math.floor(10000 + Math.random() * 89999)}`;
+    const eType: VehicleType = payload.engineType || 'unspecify';
+
+    const localVehicle: Vehicle = {
+      id: `veh-${Date.now()}`,
+      licensePlate: formattedPlate,
+      normalizedPlate: norm,
+      provinceCode,
+      provinceName,
+      brand: payload.vehicleBrand.trim(),
+      model: payload.vehicleModel.trim(),
+      nickname: payload.customName?.trim() || `Xe ${payload.vehicleBrand} ${payload.vehicleModel}`,
+      color: payload.vehicleColor?.trim() || 'Màu tiêu chuẩn',
+      type: eType,
+      typeLabel: getVehicleTypeLabel(eType),
+      isPrimary: false,
+      isShared: false,
+      registrationDate: new Date().toLocaleDateString('vi-VN'),
+      rfidTag: rfidCode,
+      odoKm: 0,
+      totalParks: 0,
+      totalSpent: 0,
+      insuranceTier: 'Đang cập nhật',
+      ePassSynced: payload.autoPayment ?? true,
+      autoPayment: payload.autoPayment ?? true,
+      status: 'available',
+      ownershipStatus: 'pending_review',
+      sharedUsers: [],
+      parkingHistory: [],
+    };
+
+    try {
+      // Call actual backend API
+      const res = await vehicleApiClient.post<any>('/user/vehicle/add-vehicle', {
+        licensePlate: payload.licensePlate,
+        engineType: payload.engineType || 'unspecify',
+        vehicleBrand: payload.vehicleBrand,
+        vehicleModel: payload.vehicleModel,
+        customName: payload.customName || '',
+        vehicleColor: payload.vehicleColor || '',
+        autoPayment: payload.autoPayment ?? true,
+      });
+
+      const raw = res?.data || res;
+      const vehicle = mapApiVehicleToDomain(raw?.vehicle || raw || localVehicle);
+      _inMemoryVehicles = [vehicle, ..._inMemoryVehicles.filter((v) => v.id !== vehicle.id)];
+
+      return {
+        status: 200,
+        success: true,
+        message: res?.message || 'Thêm phương tiện thành công!',
+        vehicle,
+      };
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status && err.status !== 0) {
+        return {
+          status: err.status,
+          success: false,
+          error: err.message || `Lỗi máy chủ (${err.status})`,
+        };
+      }
+
+      return {
+        status: 500,
+        success: false,
+        error: err?.message || 'Không thể thêm phương tiện do lỗi kết nối máy chủ.',
+      };
+    }
+  },
+
+  /**
+   * Get all vehicles tied to user
+   * GET api/user/vehicle/my-vehicles
+   * receive: http status (+ error), [all vehicles tied to user, each vehicle obj consists of: (vehicle id, license plate, engine type, vehicle brand, vehicle model, custom name, vehicle color)]
+   */
+  async getMyVehicles(): Promise<{
+    status: number;
+    error?: string;
+    vehicles: Vehicle[];
+    rawVehicles?: ApiVehicleItem[];
+  }> {
+    try {
+      const response = await vehicleApiClient.get<any>('/user/vehicle/my-vehicles');
+      const raw = response?.data || response;
+      const rawList: any[] = Array.isArray(raw)
+        ? raw
+        : Array.isArray(raw?.vehicles)
+        ? raw.vehicles
+        : Array.isArray(raw?.data)
+        ? raw.data
+        : [];
+
+      if (rawList && rawList.length > 0) {
+        const mapped = rawList.map((item) => {
+          const itemVehicleId = String(item.vehicleId || item['vehicle id'] || item.id || item.VehicleId || '');
+          const itemPlate = String(item.licensePlate || item['license plate'] || item.plate || item.Plate || '');
+          const norm = normalizePlate(itemPlate);
+
+          const existing = _inMemoryVehicles.find(
+            (v) => (itemVehicleId && v.id === itemVehicleId) || (norm && v.normalizedPlate === norm)
+          );
+          return mapApiVehicleToDomain(item, existing);
+        });
+
+        _inMemoryVehicles = mapped;
+        return {
+          status: 200,
+          vehicles: mapped,
+          rawVehicles: rawList,
+        };
+      }
+
+      _inMemoryVehicles = [];
+      return {
+        status: 200,
+        vehicles: [],
+        rawVehicles: [],
+      };
+    } catch (err: any) {
+      _inMemoryVehicles = [];
+      if (err instanceof ApiError && err.status && err.status !== 0) {
+        return {
+          status: err.status,
+          error: err.message || `Lỗi máy chủ (${err.status})`,
+          vehicles: [],
+        };
+      }
+
+      return {
+        status: 500,
+        error: err?.message || 'Không thể tải danh sách phương tiện từ máy chủ.',
+        vehicles: [],
+      };
+    }
+  },
+
+  /**
+   * Modify info of a vehicle
+   * POST api/user/vehicle/edit/{vehicleid}
+   * send: vehicle color, custom name
+   * receive: http status (+ error), vehicle id, license plate, engine type, vehicle brand, vehicle model, custom name, vehicle color
+   */
+  async editVehicle(
+    vehicleId: string,
+    payload: EditVehiclePayload
+  ): Promise<{
+    status: number;
+    success: boolean;
+    error?: string;
+    vehicle?: Vehicle;
+  }> {
+    const existing = _inMemoryVehicles.find((v) => v.id === vehicleId);
+    const nextEngineType = payload.engineType || payload.vehicleType;
+
+    try {
+      const requestBody = {
+        customName: payload.customName ?? '',
+        vehicleColor: payload.vehicleColor ?? '',
+        ...(nextEngineType ? { engineType: nextEngineType, vehicleType: nextEngineType } : {}),
+        'custom name': payload.customName ?? '',
+        'vehicle color': payload.vehicleColor ?? '',
+        ...(nextEngineType ? { 'engine type': nextEngineType, 'vehicle type': nextEngineType } : {}),
+      };
+
+      const response = await vehicleApiClient.post<any>(
+        `/user/vehicle/edit/${encodeURIComponent(vehicleId)}`,
+        requestBody
+      );
+
+      const raw = response?.data || response;
+      const updatedVehicle = mapApiVehicleToDomain(
+        raw?.vehicle || raw?.data || raw || {
+          id: vehicleId,
+          customName: payload.customName,
+          vehicleColor: payload.vehicleColor,
+          engineType: nextEngineType,
+        },
+        existing
+      );
+
+      // If engineType was explicitly modified, make sure it is reflected on domain vehicle
+      if (nextEngineType) {
+        updatedVehicle.type = nextEngineType;
+        updatedVehicle.typeLabel = getVehicleTypeLabel(nextEngineType);
+      }
+
+      // Update in memory cache
+      const index = _inMemoryVehicles.findIndex((v) => v.id === vehicleId);
+      if (index !== -1) {
+        _inMemoryVehicles[index] = updatedVehicle;
+      } else {
+        _inMemoryVehicles.push(updatedVehicle);
+      }
+
+      return {
+        status: 200,
+        success: true,
+        vehicle: updatedVehicle,
+      };
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status && err.status !== 0) {
+        return {
+          status: err.status,
+          success: false,
+          error: err.message || `Lỗi máy chủ (${err.status})`,
+        };
+      }
+
+      return {
+        status: 500,
+        success: false,
+        error: err?.message || 'Không thể cập nhật thông tin phương tiện.',
+      };
+    }
+  },
+
+  /**
+   * Remove vehicle
+   * POST api/user/vehicle/remove/{vehicleid}
+   * receive: http status (+ error)
+   */
+  async removeVehicle(vehicleId: string): Promise<{
+    status: number;
+    success: boolean;
+    error?: string;
+  }> {
+    try {
+      await vehicleApiClient.post<any>(
+        `/user/vehicle/remove/${encodeURIComponent(vehicleId)}`,
+        {}
+      );
+
+      _inMemoryVehicles = _inMemoryVehicles.filter((v) => v.id !== vehicleId);
+
+      return {
+        status: 200,
+        success: true,
+      };
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status && err.status !== 0) {
+        return {
+          status: err.status,
+          success: false,
+          error: err.message || `Lỗi máy chủ (${err.status})`,
+        };
+      }
+
+      return {
+        status: 500,
+        success: false,
+        error: err?.message || 'Không thể gỡ phương tiện khỏi hệ thống.',
+      };
+    }
+  },
+
+  /**
+   * Validates and registers a new vehicle in the local collection
    * Implements BR-VEH-01, BR-VEH-02, LC-04, OR-USER-07
    */
   async registerVehicle(
@@ -297,61 +558,34 @@ export const vehicleService = {
       };
     }
 
-    // 4. Simulate conflict check with other accounts (OR-USER-07)
-    // If license plate contains "928" or conflict simulated pattern
-    if (norm.includes('928') || norm.includes('88888')) {
+    // 4. Call addVehicle API
+    const result = await this.addVehicle({
+      licensePlate: dto.licensePlate,
+      engineType: dto.engineType || 'unspecify',
+      vehicleBrand: dto.vehicleBrand,
+      vehicleModel: dto.vehicleModel,
+      customName: dto.customName,
+      vehicleColor: dto.vehicleColor,
+      autoPayment: dto.autoPayment,
+    });
+
+    if (!result.success) {
+      const isConflict = result.status === 409 || (result.error && (result.error.includes('tồn tại') || result.error.includes('liên kết') || result.error.includes('xung đột')));
       return {
         success: false,
-        conflict: true,
-        error: `Biển số ${formatPlateDisplay(dto.licensePlate)} hiện đang được liên kết với một tài khoản người dùng khác (Nguyễn T***).`,
+        conflict: !!isConflict,
+        error: result.error || 'Không thể đăng ký phương tiện.',
       };
     }
 
-    // 5. Create new vehicle entity
-    const provinceCode = norm.slice(0, 2);
-    const provinceName = VIETNAMESE_PROVINCES[provinceCode] || 'Việt Nam';
-    const formattedPlate = formatPlateDisplay(dto.licensePlate);
-    const rfidCode = `SP-VN-${Math.floor(10000 + Math.random() * 89999)}`;
-
-    const newVehicle: Vehicle = {
-      id: `veh-${Date.now()}`,
-      licensePlate: formattedPlate,
-      normalizedPlate: norm,
-      provinceCode,
-      provinceName,
-      brand: dto.brand.trim() || 'VinFast',
-      model: dto.model.trim() || 'VF 7',
-      nickname: dto.nickname?.trim() || 'Xe mới thêm',
-      color: dto.color?.trim() || 'Trắng Ngọc Trai',
-      type: dto.type || 'ev',
-      typeLabel: dto.type === 'ev' ? 'Thuần Điện' : dto.type === 'hybrid' ? 'Hybrid Xăng-Điện' : 'Xăng Tự Động',
-      isPrimary: currentList.length === 0,
-      isShared: false,
-      registrationDate: new Date().toLocaleDateString('vi-VN'),
-      rfidTag: rfidCode,
-      imageUrl: dto.type === 'ev'
-        ? 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?q=80&w=1200&auto=format&fit=crop'
-        : 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?q=80&w=1200&auto=format&fit=crop',
-      odoKm: 0,
-      totalParks: 0,
-      totalSpent: 0,
-      insuranceTier: 'Đang cập nhật',
-      ePassSynced: dto.ePassSynced ?? true,
-      status: 'available',
-      ownershipStatus: dto.registrationCertificate ? 'pending_review' : 'unverified',
-      sharedUsers: [],
-      parkingHistory: [],
-    };
-
     return {
       success: true,
-      vehicle: newVehicle,
+      vehicle: result.vehicle,
     };
   },
 
   /**
    * Checks if vehicle can be removed (OR-USER-08)
-   * Cannot be deleted if has open parking session or active reservation/subscription
    */
   canDeleteVehicle(vehicle: Vehicle): { canDelete: boolean; reason?: string } {
     if (vehicle.status === 'parked' || vehicle.activeParking) {
