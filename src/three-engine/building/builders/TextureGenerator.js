@@ -64,12 +64,11 @@ export class TextureGenerator {
       // Hạt mịn nền
       let n = (Math.random() - 0.5) * 22;
 
-      // Hạt sỏi sẫm màu (~7% xác suất)
-      if (Math.random() < 0.07) {
+      // Hạt sỏi sẫm màu & hạt thạch anh sáng
+      const randP = Math.random();
+      if (randP < 0.07) {
         n -= (12 + Math.random() * 22);
-      }
-      // Hạt cát/thạch anh sáng màu (~7% xác suất)
-      else if (Math.random() < 0.07) {
+      } else if (randP < 0.14) {
         n += (12 + Math.random() * 22);
       }
 
@@ -201,9 +200,9 @@ export class TextureGenerator {
     const imgData = ctx.getImageData(0, 0, width, height);
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
-      let n = (Math.random() - 0.5) * 24;
-      if (Math.random() < 0.07) n -= (15 + Math.random() * 20);
-      else if (Math.random() < 0.07) n += (15 + Math.random() * 20);
+      const randB = Math.random();
+      if (randB < 0.07) n -= (15 + Math.random() * 20);
+      else if (randB < 0.14) n += (15 + Math.random() * 20);
 
       const v = Math.min(255, Math.max(0, 128 + n));
       data[i]     = v;
@@ -214,6 +213,94 @@ export class TextureGenerator {
     ctx.putImageData(imgData, 0, 0);
 
     const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * Micro stone & sand aggregate roughness/bump map for concrete floor
+   * Breaks up plastic specular reflections, matching outdoor pavement
+   */
+  static createConcreteRoughnessTexture(width = 512, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Concrete base roughness (0.86)
+    ctx.fillStyle = '#dbdbdb';
+    ctx.fillRect(0, 0, width, height);
+
+    // Fine sand grit and micro aggregate voids
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const grit = (Math.random() - 0.5) * 50;
+      const v = Math.min(255, Math.max(60, 219 + grit));
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * High-realism macro concrete & pavement texture
+   * Slate asphalt/concrete base tone with organic aggregate variations
+   */
+  static createRealisticConcreteMacroTexture(width = 2048, height = 2048) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // 1. Natural slate asphalt base tone matching user reference photo: #58606d (rgb: 88, 96, 109)
+    ctx.fillStyle = '#58606d';
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Multi-layer organic bitumen & fine-aggregate tonal nuances (soft variance without blotches)
+    const cloudTones = ['#525a66', '#5c6472', '#505864', '#606876', '#565e6b', '#59616e'];
+    for (let i = 0; i < 40; i++) {
+      const cx = Math.random() * width;
+      const cy = Math.random() * height;
+      const r = 160 + Math.random() * 380;
+      const g = ctx.createRadialGradient(cx, cy, 20, cx, cy, r);
+      g.addColorStop(0, cloudTones[i % cloudTones.length]);
+      g.addColorStop(1, 'transparent');
+      ctx.globalAlpha = 0.04 + Math.random() * 0.04;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      let n = (Math.random() - 0.5) * 16;
+      const randM = Math.random();
+      if (randM < 0.035) {
+        n -= (10 + Math.random() * 20);
+      } else if (randM < 0.07) {
+        n += (10 + Math.random() * 20);
+      }
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
+      data[i + 1] = Math.min(255, Math.max(0, data[i] + n));
+      data[i + 2] = Math.min(255, Math.max(0, data[i] + n));
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     return texture;
@@ -804,6 +891,8 @@ function memoizeTexture(targetMethod, name) {
   'createDirectionalArrowTexture',
   'createColumnTexture',
   'createColumnBumpTexture',
+  'createConcreteRoughnessTexture',
+  'createRealisticConcreteMacroTexture',
 ].forEach((methodName) => {
   if (typeof TextureGenerator[methodName] === 'function') {
     TextureGenerator[methodName] = memoizeTexture(TextureGenerator[methodName], methodName);
@@ -814,6 +903,8 @@ function memoizeTexture(targetMethod, name) {
 TextureGenerator.prewarm = function () {
   TextureGenerator.createConcreteTexture();
   TextureGenerator.createConcreteBumpTexture();
+  TextureGenerator.createConcreteRoughnessTexture();
+  TextureGenerator.createRealisticConcreteMacroTexture();
   TextureGenerator.createGroundTexture();
   TextureGenerator.createRampRoadTexture();
   TextureGenerator.createWallTexture();

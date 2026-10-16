@@ -40,7 +40,7 @@ export class HUD {
     this.isNight = false;
     this.showHotspots = true;
     this.showVehicles = true;
-    this.showStatusColors = true;
+    this.showStatusColors = false;
     this.soundOn = true;
     this.isTourRunning = false;
     this.isTourPaused  = false;
@@ -258,12 +258,12 @@ export class HUD {
               </span>
             </button>
 
-            <button id="btn-toggle-status-colors" class="dock-tool-btn active" aria-label="Màu Trạng Thái (Status Colors)">
+            <button id="btn-toggle-status-colors" class="dock-tool-btn" aria-label="Màu Trạng Thái (Status Colors)">
               ${HUD_ICONS.statusColors}
               <span class="dock-indicator"></span>
               <span class="dock-tooltip">
                 <span class="tt-title">Màu Trạng Thái</span>
-                <span class="tt-sub" id="txt-status-color-status">Colors Visible (Bật)</span>
+                <span class="tt-sub" id="txt-status-color-status">Colors Hidden (Tắt)</span>
               </span>
             </button>
 
