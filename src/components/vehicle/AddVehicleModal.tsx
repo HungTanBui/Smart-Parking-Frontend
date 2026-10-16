@@ -20,7 +20,7 @@ const POPULAR_BRANDS = [
   'Hyundai', 'Kia', 'Mercedes-Benz', 'BMW', 'Ford'
 ];
 
-const MAX_CERTIFICATE_SIZE = 1 * 1024 * 1024; // Strictly < 1MB
+const MAX_CERTIFICATE_SIZE = 10 * 1024 * 1024; // Tối đa 10MB theo chuẩn API backend
 
 export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
   isOpen,
@@ -35,6 +35,8 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
   const [nickname, setNickname] = useState('');
   const [color, setColor] = useState('');
   const [vehicleType, setVehicleType] = useState<VehicleType>('unspecify');
+  const [vehicleCategory, setVehicleCategory] = useState<'Car' | 'Motorbike'>('Car');
+  const [autoPayment, setAutoPayment] = useState<boolean>(true);
 
   // Certificate upload & OCR state
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -60,9 +62,9 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate size < 1MB
-    if (file.size >= MAX_CERTIFICATE_SIZE) {
-      setFileError('Kích thước ảnh phải nhỏ hơn 1MB theo quy định (kích thước hiện tại: ' + (file.size / (1024 * 1024)).toFixed(2) + 'MB).');
+    // Validate size <= 10MB
+    if (file.size > MAX_CERTIFICATE_SIZE) {
+      setFileError('Kích thước ảnh phải nhỏ hơn hoặc bằng 10MB theo quy định (kích thước hiện tại: ' + (file.size / (1024 * 1024)).toFixed(2) + 'MB).');
       setUploadedFile(null);
       setFilePreview(null);
       return;
@@ -139,11 +141,13 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
     try {
       await onSubmit({
         licensePlate: formattedPlate,
+        vehicleType: vehicleCategory,
         engineType: vehicleType,
         vehicleBrand: brand.trim(),
         vehicleModel: model.trim(),
         customName: nickname.trim() || undefined,
         vehicleColor: color.trim() || undefined,
+        autoPayment,
         registrationCertificate: uploadedFile,
       });
 
@@ -154,6 +158,8 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
       setNickname('');
       setColor('');
       setVehicleType('unspecify');
+      setVehicleCategory('Car');
+      setAutoPayment(true);
       setUploadedFile(null);
       setFilePreview(null);
       onClose();
@@ -200,7 +206,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
                 <span>Ảnh mặt sau Giấy đăng ký xe (Cà-vẹt)</span>
               </label>
               <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                Tối đa &lt; 1MB • Quét tự động
+                Tối đa 10MB • Quét OCR tự động
               </span>
             </div>
 
@@ -228,7 +234,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
                   Bấm hoặc kéo thả ảnh mặt sau Cà-vẹt vào đây
                 </span>
                 <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Định dạng: JPG, PNG, WebP (Dung lượng bắt buộc <strong>&lt; 1MB</strong>)
+                  Định dạng: JPG, PNG, WebP (Dung lượng tối đa <strong>10MB</strong>)
                 </span>
               </div>
             ) : (
@@ -246,7 +252,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
                       {uploadedFile.name}
                     </p>
                     <p className="text-[11px] text-[var(--text-muted)]">
-                      {(uploadedFile.size / 1024).toFixed(0)} KB (&lt; 1MB) • Ảnh mặt sau Cà-vẹt
+                      {(uploadedFile.size / (1024 * 1024)).toFixed(2)} MB • Ảnh mặt sau Cà-vẹt
                     </p>
                   </div>
                 </div>
@@ -305,8 +311,50 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
             onChange={(conducted) => {
               setPlateInput(conducted);
               setFormError(null);
+              // Auto-detect vehicle category from plate
+              const val = validateVietnamesePlate(conducted);
+              if (val.isValid && val.vehicleCategory) {
+                setVehicleCategory(val.vehicleCategory === 'motorbike' ? 'Motorbike' : 'Car');
+              }
             }}
           />
+
+          {/* 2.5 Vehicle Category Selector (Ô tô / Xe máy) */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-bold text-[var(--text-main)] flex items-center justify-between">
+              <span>Phân loại phương tiện</span>
+              <span className="text-[10px] text-[var(--text-muted)]">
+                Tự động nhận diện: <strong>{vehicleCategory === 'Motorbike' ? 'Xe máy' : 'Ô tô'}</strong>
+              </span>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setVehicleCategory('Car')}
+                className={`py-2 px-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer ${
+                  vehicleCategory === 'Car'
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
+                    : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">directions_car</span>
+                <span>Ô tô (Car)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setVehicleCategory('Motorbike')}
+                className={`py-2 px-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer ${
+                  vehicleCategory === 'Motorbike'
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
+                    : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">two_wheeler</span>
+                <span>Xe máy / Mô tô (Motorbike)</span>
+              </button>
+            </div>
+          </div>
 
           {/* 3. Engine Type Selector (Optional, default unspecify, options: gas/oil, hybrid, ev, unspecify) */}
           <div>
@@ -415,6 +463,36 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
             </div>
           </div>
 
+          {/* 6. Auto Payment Option */}
+          <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--border-accent)]">
+                <span className="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+              </div>
+              <div>
+                <span className="text-xs font-bold text-[var(--text-main)] block">
+                  Tự động thanh toán qua ví (Auto-Payment)
+                </span>
+                <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
+                  Tự động trừ phí qua Ví SpaceIn và mở barie không dừng khi quét biển số tại cổng ra
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAutoPayment(!autoPayment)}
+              className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer p-0.5 shrink-0 ${
+                autoPayment ? 'bg-[var(--primary)]' : 'bg-slate-700'
+              }`}
+            >
+              <div
+                className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                  autoPayment ? 'translate-x-6' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
 
           {/* Form error alert */}
           {formError && (

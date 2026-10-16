@@ -1,4 +1,4 @@
-export type VehicleType = 'unspecify' | 'gas/oil' | 'hybrid' | 'ev';
+export type VehicleType = 'unspecify' | 'gas/oil' | 'hybrid' | 'ev' | 'diesel';
 
 export const ENGINE_TYPE_OPTIONS: {
   value: VehicleType;
@@ -6,20 +6,26 @@ export const ENGINE_TYPE_OPTIONS: {
   icon: string;
   desc: string;
 }[] = [
-    { value: 'unspecify', label: 'Không xác định', icon: 'help_outline', desc: 'Mặc định (Tùy chọn)' },
-    { value: 'gas/oil', label: 'Xăng / Dầu', icon: 'local_gas_station', desc: 'Động cơ đốt trong (Gas/Oil)' },
+    { value: 'ev', label: 'Điện (EV)', icon: 'electric_car', desc: 'Động cơ thuần điện, ưu tiên trụ sạc' },
+    { value: 'gas/oil', label: 'Xăng (Gasoline)', icon: 'local_gas_station', desc: 'Động cơ đốt trong chạy xăng' },
+    { value: 'diesel', label: 'Dầu (Diesel)', icon: 'oil_barrel', desc: 'Động cơ dầu Diesel' },
     { value: 'hybrid', label: 'Hybrid', icon: 'eco', desc: 'Lai Xăng - Điện' },
-    { value: 'ev', label: 'Điện (EV)', icon: 'electric_car', desc: 'Ưu tiên vị trí sạc' },
+    { value: 'unspecify', label: 'Không xác định', icon: 'help_outline', desc: 'Tùy chọn khác' },
   ];
 
 export function getVehicleTypeLabel(type?: VehicleType | string): string {
-  switch (type) {
+  switch (type?.toLowerCase()) {
     case 'ev':
+    case 'electric':
+    case 'điện':
       return 'Điện';
     case 'gas/oil':
     case 'gasoline':
+    case 'xăng':
+      return 'Xăng';
     case 'diesel':
-      return 'Xăng / Dầu';
+    case 'dầu':
+      return 'Diesel';
     case 'hybrid':
       return 'Hybrid';
     case 'unspecify':
@@ -79,29 +85,39 @@ export interface ParkingHistoryItem {
 }
 
 export interface Vehicle {
-  id: string;
+  id: string; // GUID from backend
+  vehicleCode?: string; // E.g. "veh-51h-12345"
   licensePlate: string; // E.g. "51H-123.45"
   normalizedPlate: string; // E.g. "51H12345"
   provinceCode: string; // E.g. "51"
   provinceName: string; // E.g. "TP. Hồ Chí Minh"
+  vehicleType?: string; // E.g. "Car"
   brand: string; // E.g. "VinFast"
   model: string; // E.g. "VF 8"
-  nickname?: string; // E.g. "Xe gia đình"
-  color?: string; // E.g. "Đen Obsidian"
-  type?: VehicleType;
-  typeLabel?: string; // E.g. "Điện", "Xăng / Dầu"
+  vehicleBrand?: string;
+  vehicleModel?: string;
+  nickname?: string; // E.g. "Xe gia đình" (maps to customName)
+  customName?: string; // Matching backend dataset
+  color?: string; // E.g. "Đen Obsidian" (maps to vehicleColor)
+  vehicleColor?: string; // Matching backend dataset
+  type?: VehicleType; // "ev" | "gas/oil" | "hybrid" | "diesel" | "unspecify"
+  typeLabel?: string; // E.g. "Điện", "Xăng", "Diesel", "Hybrid"
   isPrimary: boolean;
-  isShared: boolean;
+  isShared: boolean; // true if accessRole !== 'Owner'
+  accessRole?: 'Owner' | 'Shared' | string;
   sharedBy?: string;
-  registrationDate: string;
+  registrationDate: string; // e.g. "16/10/2026"
+  createdAt?: string; // ISO datetime
+  updatedAt?: string | null;
   rfidTag: string; // E.g. "SP-VN-88492"
-  imageUrl?: string;
+  hasImage?: boolean;
+  imageUrl?: string | null; // E.g. "/api/vehicles/3fa85f64-5717-4562-b3fc-2c963f66afa6/image"
   odoKm: number;
   totalParks: number;
   totalSpent: number;
   insuranceTier: string;
   ePassSynced: boolean;
-  autoPayment?: boolean;
+  autoPayment: boolean;
   status: VehicleStatus;
   activeParking?: ActiveParkingSession;
   activeReservation?: ActiveReservation;
@@ -228,41 +244,42 @@ export function normalizePlate(plate: string): string {
  */
 export function formatPlateDisplay(input: string): string {
   if (!input) return '';
+
+  // Helper to format 4-digit or 5-digit number suffix
+  const formatSuffix = (suffix: string): string => {
+    if (!suffix) return '';
+    if (suffix.length <= 4) return suffix; // e.g. 1123 or 1234
+    // 5 digits: 3 + dot + 2 (e.g. 876.56 or 123.45)
+    return `${suffix.slice(0, 3)}.${suffix.slice(3, 5)}`;
+  };
+
+  const rawClean = removeVietnameseTones(input).trim().toUpperCase();
+
+  // 1. Motorbike pattern with explicit separator (hyphen or space)
+  // Handles: "12-A6 1123", "12-A6-1123", "12A6-1123", "66-F1 876.56", "29-MD1 876.56"
+  const bikeSepMatch = rawClean.match(/^(\d{2})\s*[-]?\s*([A-Z]{1,2}\d)\s*[- ]\s*([0-9.]+)/);
+  if (bikeSepMatch) {
+    const p = bikeSepMatch[1];
+    const s = bikeSepMatch[2];
+    const digits = bikeSepMatch[3].replace(/\D/g, '').slice(0, 5);
+    return digits ? `${p}-${s} ${formatSuffix(digits)}` : `${p}-${s}`;
+  }
+
+  // 2. Car pattern with explicit separator
+  // Handles: "51H-123.45", "51H-12345", "29LD-123.45", "12A-456.78"
+  const carSepMatch = rawClean.match(/^(\d{2})([A-Z]{1,2})\s*[- ]\s*([0-9.]+)/);
+  if (carSepMatch) {
+    const p = carSepMatch[1];
+    const s = carSepMatch[2];
+    const digits = carSepMatch[3].replace(/\D/g, '').slice(0, 5);
+    return digits ? `${p}${s}-${formatSuffix(digits)}` : `${p}${s}`;
+  }
+
   const clean = normalizePlate(input);
   if (clean.length <= 3) return clean;
 
   const province = clean.slice(0, 2);
   const rest = clean.slice(2);
-
-  // Helper to format 4-digit or 5-digit number suffix
-  const formatSuffix = (suffix: string): string => {
-    if (!suffix) return '';
-    if (suffix.length <= 4) return suffix; // e.g. 1234
-    // 5 digits: 3 + dot + 2 (e.g. 876.56 or 123.45)
-    return `${suffix.slice(0, 3)}.${suffix.slice(3, 5)}`;
-  };
-
-  // Check if input was already explicitly formatted with hyphen or space
-  const rawClean = removeVietnameseTones(input).trim().toUpperCase();
-  if (/^\d{2}[A-Z]{1,2}\s*-\s*\d/.test(rawClean)) {
-    // Car pattern: e.g. 51H-12345, 51H-123.45 or 29LD-123.45
-    const match = rawClean.match(/^(\d{2})([A-Z]{1,2})\s*-\s*([0-9.]+)/);
-    if (match) {
-      const p = match[1];
-      const s = match[2];
-      const digits = match[3].replace(/\D/g, '');
-      return `${p}${s}-${formatSuffix(digits)}`;
-    }
-  } else if (/^\d{2}\s*-\s*[A-Z]{1,2}\d/.test(rawClean)) {
-    // Motorbike pattern: e.g. 66-F1 876.56 or 29-MD1 876.56
-    const match = rawClean.match(/^(\d{2})\s*-\s*([A-Z]{1,2}\d)\s*([0-9.]+)?/);
-    if (match) {
-      const p = match[1];
-      const s = match[2];
-      const digits = (match[3] || '').replace(/\D/g, '');
-      return digits ? `${p}-${s} ${formatSuffix(digits)}` : `${p}-${s}`;
-    }
-  }
 
   // Unformatted string rules:
   // Case 1: Electric motorbike - 2 letters + 1 digit (e.g. 29MD187656 -> 29-MD1 876.56)
@@ -273,12 +290,11 @@ export function formatPlateDisplay(input: string): string {
     return formattedNum ? `${province}-${series} ${formattedNum}` : `${province}-${series}`;
   }
 
-  // Case 2: Standard 5-digit car plate (e.g. 51H12345 -> 51H-123.45)
-  // 1 letter + 5 digits
-  if (/^[A-Z]\d{5}$/.test(rest)) {
-    const series = rest.slice(0, 1);
-    const suffix = rest.slice(1);
-    return `${province}${series}-${formatSuffix(suffix)}`;
+  // Case 2: 5-digit motorbike - 1 letter + 1 digit + 5 digits (e.g. 66F187656 -> 66-F1 876.56)
+  if (/^[A-Z]\d\d{5}$/.test(rest)) {
+    const series = rest.slice(0, 2);
+    const suffix = rest.slice(2);
+    return `${province}-${series} ${formatSuffix(suffix)}`;
   }
 
   // Case 3: 2-letter car plate (e.g. 29LD12345 -> 29LD-123.45, 51KT12345 -> 51KT-123.45)
@@ -288,11 +304,12 @@ export function formatPlateDisplay(input: string): string {
     return `${province}${series}-${formatSuffix(suffix)}`;
   }
 
-  // Case 4: 5-digit motorbike - 1 letter + 1 digit + 5 digits (e.g. 66F187656 -> 66-F1 876.56)
-  if (/^[A-Z]\d\d{5}$/.test(rest)) {
-    const series = rest.slice(0, 2);
-    const suffix = rest.slice(2);
-    return `${province}-${series} ${formatSuffix(suffix)}`;
+  // Case 4: Standard 5-digit car plate (e.g. 51H12345 -> 51H-123.45)
+  // 1 letter + 5 digits
+  if (/^[A-Z]\d{5}$/.test(rest)) {
+    const series = rest.slice(0, 1);
+    const suffix = rest.slice(1);
+    return `${province}${series}-${formatSuffix(suffix)}`;
   }
 
   // Case 5: 4-digit motorbike (e.g. 66F11234 -> 66-F1 1234)
@@ -300,6 +317,13 @@ export function formatPlateDisplay(input: string): string {
     const series = rest.slice(0, 2);
     const suffix = rest.slice(2);
     return `${province}-${series} ${formatSuffix(suffix)}`;
+  }
+
+  // Case 6: 4-digit car plate (e.g. 29A1234 -> 29A-1234)
+  if (/^[A-Z]\d{4}$/.test(rest)) {
+    const series = rest.slice(0, 1);
+    const suffix = rest.slice(1);
+    return `${province}${series}-${suffix}`;
   }
 
   // Fallback default: car format
@@ -311,7 +335,7 @@ export function formatPlateDisplay(input: string): string {
 
 /**
  * Validates a Vietnamese license plate format according to Circular 24/2023/TT-BCA & Circular 79/2024/TT-BCA
- * Supports both cars and motorbikes (including 66-F1 876.56)
+ * Supports both cars and motorbikes (including 66-F1 876.56, 12-A6 1123)
  */
 export function validateVietnamesePlate(plate: string): {
   isValid: boolean;
@@ -332,14 +356,20 @@ export function validateVietnamesePlate(plate: string): {
 
   // Regex pattern for Vietnam plates:
   // - Ô tô: 2 số tỉnh + 1-2 chữ cái + 4-5 số (VD: 51H-123.45, 29A-1234, 29LD-123.45)
-  // - Xe máy: 2 số tỉnh + 1 chữ cái + 1 số (hoặc 2 chữ cái như MD/AA) + 4-5 số (VD: 66-F1 876.56, 29-MD1 876.56)
+  // - Xe máy: 2 số tỉnh + 1 chữ cái + 1 số (hoặc 2 chữ cái như MD/AA) + 4-5 số (VD: 12-A6 1123, 66-F1 876.56, 29-MD1 876.56)
   const plateRegex = /^\d{2}([A-Z]{1,2}\d?|[A-Z]\d)[0-9]{4,5}$/;
   if (!plateRegex.test(normalized)) {
-    return { isValid: false, message: 'Định dạng sê-ri biển số không đúng chuẩn (VD: 51H-123.45 hoặc 66-F1 876.56)' };
+    return { isValid: false, message: 'Định dạng sê-ri biển số không đúng chuẩn (VD: 51H-123.45 hoặc 12-A6 1123)' };
   }
 
-  const rest = normalized.slice(2);
-  const isMotorbike = /^[A-Z]\d/.test(rest) || /^[A-Z]{2}\d/.test(rest);
+  const rawClean = removeVietnameseTones(plate).trim().toUpperCase();
+  const restNorm = normalized.slice(2);
+
+  // If plate has explicit series with digit (e.g. 12-A6 1123 or 12A6-1123 or 66-F1 876.56)
+  let isMotorbike = /^\d{2}\s*[-]?\s*[A-Z]{1,2}\d/.test(rawClean);
+  if (!isMotorbike) {
+    isMotorbike = /^[A-Z]\d/.test(restNorm) || /^[A-Z]{2}\d/.test(restNorm);
+  }
 
   return {
     isValid: true,
@@ -349,20 +379,43 @@ export function validateVietnamesePlate(plate: string): {
 }
 
 export interface PlateSegments {
-  province: string; // e.g. "51", "66", "29"
-  series: string;   // e.g. "H", "F1", "LD", "MD1"
-  numbers: string;  // e.g. "123.45", "876.56", "1234"
+  province: string; // e.g. "51", "66", "29", "12"
+  series: string;   // e.g. "H", "A6", "F1", "LD", "MD1"
+  numbers: string;  // e.g. "123.45", "1123", "876.56"
 }
 
 /**
  * Splits any license plate string (car or motorbike) into standard 3 segments:
  * [province, series, numbers]
- * Handles: "66-F1 876.56", "66F187656", "51H-123.45", "29LD-123.45", "29A1234", "29-MD1 876.56"
+ * Handles: "12-A6 1123", "66-F1 876.56", "51H-123.45", "29LD-123.45", "29A1234"
  */
 export function parsePlateSegments(plate: string): PlateSegments {
-  const clean = normalizePlate(plate);
-  if (!clean) return { province: '', series: '', numbers: '' };
+  if (!plate) return { province: '', series: '', numbers: '' };
 
+  const rawClean = removeVietnameseTones(plate).trim().toUpperCase();
+
+  // 1. Motorbike with separator: e.g. "12-A6 1123", "12-A6-1123", "12A6-1123"
+  const bikeMatch = rawClean.match(/^(\d{2})\s*[-]?\s*([A-Z]{1,2}\d)\s*[- ]\s*([0-9.]+)/);
+  if (bikeMatch) {
+    const province = bikeMatch[1];
+    const series = bikeMatch[2];
+    const digits = bikeMatch[3].replace(/\D/g, '').slice(0, 5);
+    const numbers = digits.length === 5 ? `${digits.slice(0, 3)}.${digits.slice(3, 5)}` : digits;
+    return { province, series, numbers };
+  }
+
+  // 2. Car with separator: e.g. "51H-123.45", "29LD-123.45", "12A-456.78"
+  const carMatch = rawClean.match(/^(\d{2})([A-Z]{1,2})\s*[- ]\s*([0-9.]+)/);
+  if (carMatch) {
+    const province = carMatch[1];
+    const series = carMatch[2];
+    const digits = carMatch[3].replace(/\D/g, '').slice(0, 5);
+    const numbers = digits.length === 5 ? `${digits.slice(0, 3)}.${digits.slice(3, 5)}` : digits;
+    return { province, series, numbers };
+  }
+
+  // 3. Fallback to normalized unformatted string
+  const clean = normalizePlate(plate);
   const province = clean.slice(0, 2);
   const rest = clean.slice(2);
 
@@ -370,11 +423,6 @@ export function parsePlateSegments(plate: string): PlateSegments {
     return { province, series: '', numbers: '' };
   }
 
-  // Detect series length:
-  // 1. Electric motorbike: 2 letters + 1 digit (e.g. MD1)
-  // 2. Motorbike: 1 letter + 1 digit (e.g. F1, C1, B2)
-  // 3. Car 2 letters: 2 letters (e.g. LD, KT, NN, NG)
-  // 4. Car 1 letter: 1 letter (e.g. H, A, B)
   let seriesLength = 1;
   if (/^[A-Z]{2}\d/.test(rest)) {
     seriesLength = 3;
@@ -396,7 +444,8 @@ export function parsePlateSegments(plate: string): PlateSegments {
 }
 
 /**
- * Combines [province, series, numbers] into fullstring plate (car or motorbike):
+ * Combines [province, series, numbers] into fullstring plate with strict segment preservation:
+ * e.g. ("12", "A6", "1123") -> "12-A6 1123" (NOT "12A-611.23")
  * e.g. ("66", "F1", "87656") -> "66-F1 876.56"
  * e.g. ("51", "H", "12345") -> "51H-123.45"
  * e.g. ("29", "A", "1234") -> "29A-1234"
@@ -404,9 +453,56 @@ export function parsePlateSegments(plate: string): PlateSegments {
 export function combinePlateSegments(segments: { province: string; series: string; numbers: string }): string {
   const p = segments.province.replace(/\D/g, '').slice(0, 2);
   const s = removeVietnameseTones(segments.series).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
-  const n = segments.numbers.replace(/\D/g, '').slice(0, 5);
+  const rawNum = segments.numbers.replace(/\D/g, '').slice(0, 5);
 
-  if (!p && !s && !n) return '';
-  return formatPlateDisplay(`${p}${s}${n}`);
+  if (!p && !s && !rawNum) return '';
+
+  const formatSuffix = (digits: string): string => {
+    if (!digits) return '';
+    if (digits.length <= 4) return digits; // 4 digits: e.g. 1123
+    return `${digits.slice(0, 3)}.${digits.slice(3, 5)}`; // 5 digits: e.g. 123.45
+  };
+
+  const formattedNum = formatSuffix(rawNum);
+
+  // If series contains a number (e.g. 'A6', 'F1', 'MD1'), it is definitely a motorbike series
+  const isMotorbikeSeries = /\d/.test(s);
+
+  if (isMotorbikeSeries) {
+    if (!formattedNum) return s ? `${p}-${s}` : p;
+    return `${p}-${s} ${formattedNum}`;
+  } else {
+    if (!formattedNum) return `${p}${s}`;
+    return `${p}${s}-${formattedNum}`;
+  }
+}
+
+/**
+ * Returns human-friendly Vietnamese label for vehicle category:
+ * 'Car' -> 'Ô tô'
+ * 'Motorbike' -> 'Xe máy'
+ */
+export function getVehicleCategoryLabel(vehicleType?: string, licensePlate?: string): string {
+  // If license plate is a motorbike plate (e.g. "12-A6 1123", "66-F1 876.56")
+  if (licensePlate) {
+    const check = validateVietnamesePlate(licensePlate);
+    if (check.isValid && check.vehicleCategory === 'motorbike') {
+      return 'Xe máy';
+    }
+  }
+
+  if (vehicleType) {
+    const vt = vehicleType.toLowerCase();
+    if (vt === 'motorbike' || vt === 'motorcycle' || vt === 'xe máy' || vt === 'xe_máy' || vt === 'mô tô') {
+      return 'Xe máy';
+    }
+    if (vt === 'car' || vt === 'oto' || vt === 'ô tô' || vt === 'ô_tô') {
+      return 'Ô tô';
+    }
+    if (vt === 'truck' || vt === 'xe tải') return 'Xe tải';
+    if (vt === 'van' || vt === 'xe khách') return 'Xe khách';
+  }
+
+  return 'Ô tô';
 }
 
