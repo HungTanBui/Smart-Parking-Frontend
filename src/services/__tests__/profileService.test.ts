@@ -11,8 +11,9 @@ describe('profileService', () => {
 
     // Assert
     expect(data).toBeDefined();
-    expect(data.name).toBe('Nguyễn Minh Anh');
-    expect(data.emailMasked).toContain('@gmail.com');
+    expect(data.name).toBe('');
+    expect(data.emailMasked).toBe('');
+    expect(data.passwordLastChanged).toBe('');
   });
 
   it('updateProfile should mutate and return updated user data', async () => {

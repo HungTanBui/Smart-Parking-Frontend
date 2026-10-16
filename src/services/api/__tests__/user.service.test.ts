@@ -18,6 +18,7 @@ describe('userService', () => {
         phoneNumber: '0988776655',
         roleName: 'customer',
         avatarUrl: 'https://cdn.spacein.vn/avatar.png',
+        passwordLastChanged: '2026-09-20T14:10:00Z',
       },
     };
     const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue(mockProfile as any);
@@ -28,6 +29,7 @@ describe('userService', () => {
     // Assert
     expect(getSpy).toHaveBeenCalledWith('/user/profile');
     expect(result.data?.email).toBe('test@spacein.vn');
+    expect(result.data?.passwordLastChanged).toBe('2026-09-20T14:10:00Z');
   });
 
   it('updateProfile should construct FormData with fields and File avatar', async () => {

@@ -118,6 +118,9 @@ const UserProfilePage: React.FC = () => {
 
                 {/* Outstanding Debt Alert Card (Styled with warning card tokens from lot-central) */}
                 <div className="p-4 rounded-2xl border relative overflow-hidden bg-[var(--warning-card-bg)] border-[var(--warning-card-border)] text-[var(--warning-card-text)]">
+                  <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
+                    UNIMPLEMENTED
+                  </span>
                   <div className="flex items-start gap-3">
                     <div className="p-2 rounded-xl bg-amber-500/20 text-amber-500 flex-shrink-0">
                       <span className="material-symbols-outlined text-[20px]">warning</span>

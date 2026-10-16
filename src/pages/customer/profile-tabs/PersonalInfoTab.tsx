@@ -11,7 +11,6 @@ export interface PersonalInfoTabProps {
 
 export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onProfileUpdated }) => {
     const [profile, setProfile] = useState<UserProfileData | null>(null);
-    const [securityData, setSecurityData] = useState<UserData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [hasFetched, setHasFetched] = useState(false);
@@ -44,24 +43,11 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
     const [passwordError, setPasswordError] = useState<string | null>(null);
     const [isSavingPassword, setIsSavingPassword] = useState(false);
 
-    const [showBackupCodes, setShowBackupCodes] = useState(false);
-    const [copiedCodes, setCopiedCodes] = useState(false);
-    const [copiedKey, setCopiedKey] = useState(false);
-
-    const [totpCode, setTotpCode] = useState('');
-    const [totpFeedback, setTotpFeedback] = useState<string | null>(null);
-    const [countdown, setCountdown] = useState(14);
-
     const [devicesList, setDevicesList] = useState<any[]>([]);
     const [devicesToast, setDevicesToast] = useState<string | null>(null);
 
     // Standard Vietnam mobile phone regex
     const PHONE_REGEX = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/;
-
-    const backupCodes = [
-        '8392-1029', '4410-9281', '1928-3012', '7721-0091', '5829-4100',
-        '9012-3341', '2201-9984', '4310-8812', '6719-2210', '8841-5520'
-    ];
 
     // Fetch profile and security data
     const loadData = async () => {
@@ -98,7 +84,6 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
             }
 
             if (resSecurity) {
-                setSecurityData(resSecurity);
                 setDevicesList(resSecurity.devices || []);
             }
 
@@ -115,15 +100,6 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
             loadData();
         }
     }, [isActive, hasFetched]);
-
-    // TOTP countdown ticker
-    useEffect(() => {
-        if (!isActive) return;
-        const interval = setInterval(() => {
-            setCountdown((prev) => (prev <= 1 ? 30 : prev - 1));
-        }, 1000);
-        return () => clearInterval(interval);
-    }, [isActive]);
 
     if (!isActive) return null;
 
@@ -322,6 +298,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
             });
 
             setPasswordToast(res.message || 'Đổi mật khẩu thành công!');
+            setProfile((prev) => prev ? { ...prev, passwordLastChanged: new Date().toISOString() } : prev);
             setTimeout(() => {
                 setIsChangingPassword(false);
                 setCurrentPassword('');
@@ -349,25 +326,20 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
         }
     };
 
-    const handleCopyBackupCodes = () => {
-        navigator.clipboard.writeText(backupCodes.join('\n'));
-        setCopiedCodes(true);
-        setTimeout(() => setCopiedCodes(false), 2000);
-    };
-
-    const handleCopyKey = () => {
-        navigator.clipboard.writeText('SPVN-4482-XA');
-        setCopiedKey(true);
-        setTimeout(() => setCopiedKey(false), 2000);
-    };
-
-    const handleVerifyTotp = () => {
-        if (!totpCode || totpCode.trim().length !== 6) {
-            setTotpFeedback('Vui lòng nhập đủ 6 chữ số mã xác thực.');
-            return;
+    const formatLastPasswordChange = (val?: string): string => {
+        if (!val) return 'Chưa từng đổi';
+        if (/^\d{2}\/\d{2}\/\d{4}/.test(val)) return val;
+        const d = new Date(val);
+        if (!isNaN(d.getTime())) {
+            return d.toLocaleDateString('vi-VN', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+            });
         }
-        setTotpFeedback('Mã TOTP hợp lệ! Đồng bộ thời gian hoàn tất (độ lệch: +0.2s).');
-        setTimeout(() => setTotpFeedback(null), 3500);
+        return val;
     };
 
     const handleLogoutOtherDevices = () => {
@@ -440,11 +412,10 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 </span>
                                 <div className="flex items-center gap-2 mt-1">
                                     <button
-                                        className={`px-3 py-1.5 rounded-xl border text-xs transition-colors ${
-                                            hasActiveAvatar
+                                        className={`px-3 py-1.5 rounded-xl border text-xs transition-colors ${hasActiveAvatar
                                                 ? 'bg-[var(--bg-surface-2)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border-[var(--border-main)] cursor-pointer'
                                                 : 'bg-[var(--bg-surface-2)]/40 text-[var(--text-dim)] border-[var(--border-main)]/40 cursor-not-allowed opacity-40'
-                                        }`}
+                                            }`}
                                         onClick={handleRemoveAvatar}
                                         disabled={!hasActiveAvatar}
                                         type="button"
@@ -579,11 +550,10 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 </div>
                             )}
                             <button
-                                className={`px-5 py-2.5 rounded-xl text-sm font-bold shadow-xs transition-all flex items-center gap-2 ${
-                                    unsavedCount === 0 || isSaving
+                                className={`px-5 py-2.5 rounded-xl text-sm font-bold shadow-xs transition-all flex items-center gap-2 ${unsavedCount === 0 || isSaving
                                         ? 'bg-[var(--primary)]/50 text-[var(--on-primary)]/70 cursor-not-allowed opacity-60'
                                         : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer'
-                                }`}
+                                    }`}
                                 disabled={isSaving || unsavedCount === 0}
                                 onClick={handleSave}
                                 title={unsavedCount === 0 ? 'Không có thay đổi nào để lưu' : 'Lưu cập nhật hồ sơ'}
@@ -611,7 +581,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 <div>
                                     <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">Mật khẩu đăng nhập</h3>
                                     <p className="text-xs text-[var(--text-muted)]">
-                                        Lần đổi mật khẩu gần nhất: <span className="text-[var(--text-main)] font-semibold">{securityData?.passwordLastChanged || 'Không tìm thấy thông tin'}</span>
+                                        Lần đổi mật khẩu gần nhất: <span className="text-[var(--text-main)] font-semibold">{formatLastPasswordChange(profile?.passwordLastChanged)}</span>
                                     </p>
                                 </div>
                             </div>
@@ -786,143 +756,14 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                         )}
                     </div>
 
-                    {/* CARD 3: 2-Factor Authentication (MFA) (Merged from SecurityTab) */}
-                    <div className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-col gap-4" id="section-security-mfa">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-main)]">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] flex items-center justify-center text-[var(--primary)]">
-                                    <span className="material-symbols-outlined text-[22px]">phonelink_lock</span>
-                                </div>
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">Xác thực hai yếu tố (2FA / MFA)</h3>
-                                        <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                                            UNIMPLEMENTED
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-[var(--text-muted)]">
-                                        Bảo vệ tài khoản bằng mã TOTP từ Google Authenticator hoặc Apple Keychain.
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                className="px-4 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] text-xs font-semibold transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-                                onClick={() => setShowBackupCodes((prev) => !prev)}
-                                type="button"
-                            >
-                                <span className="material-symbols-outlined text-[16px]">inventory_2</span>
-                                <span>{showBackupCodes ? 'Ẩn mã khôi phục' : 'Xem 10 mã khôi phục'}</span>
-                            </button>
-                        </div>
-
-                        {/* Expandable Backup Codes Panel */}
-                        {showBackupCodes && (
-                            <div className="p-4 bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-main)] flex flex-col gap-3 animate-in fade-in">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-bold text-[var(--text-main)]">10 Mã dự phòng dùng một lần:</span>
-                                    <button
-                                        className="text-[var(--primary)] text-xs hover:underline flex items-center gap-1 cursor-pointer"
-                                        onClick={handleCopyBackupCodes}
-                                        type="button"
-                                    >
-                                        <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                                        <span>{copiedCodes ? 'Đã sao chép!' : 'Sao chép tất cả'}</span>
-                                    </button>
-                                </div>
-                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-                                    {backupCodes.map((code, idx) => (
-                                        <span
-                                            key={code}
-                                            className={`p-2 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-lg text-center ${idx === 3 ? 'text-[var(--text-dim)] line-through' : 'text-[var(--text-main)]'
-                                                }`}
-                                            title={idx === 3 ? 'Đã sử dụng' : 'Khả dụng'}
-                                        >
-                                            {code}
-                                        </span>
-                                    ))}
-                                </div>
-                                <p className="text-[11px] text-[var(--text-dim)]">
-                                    Lưu giữ mã ở nơi an toàn. Mỗi mã chỉ dùng để đăng nhập được 01 lần duy nhất khi mất điện thoại.
-                                </p>
-                            </div>
-                        )}
-
-                        {/* Interactive Authenticator Device Mockup */}
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-[var(--bg-surface-2)] p-4 rounded-xl border border-[var(--border-main)]">
-                            <div className="md:col-span-4 flex flex-col items-center justify-center p-3 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-main)]">
-                                {/* SVG QR Code */}
-                                <svg className="w-28 h-28 text-[var(--text-main)] p-1 bg-[var(--bg-surface-2)] rounded-lg" fill="currentColor" viewBox="0 0 100 100">
-                                    <rect fill="none" height="24" stroke="currentColor" strokeWidth="4" width="24" x="10" y="10"></rect>
-                                    <rect height="12" width="12" x="16" y="16"></rect>
-                                    <rect fill="none" height="24" stroke="currentColor" strokeWidth="4" width="24" x="66" y="10"></rect>
-                                    <rect height="12" width="12" x="72" y="16"></rect>
-                                    <rect fill="none" height="24" stroke="currentColor" strokeWidth="4" width="24" x="10" y="66"></rect>
-                                    <rect height="12" width="12" x="16" y="72"></rect>
-                                    <rect height="8" width="8" x="42" y="14"></rect>
-                                    <rect height="8" width="8" x="42" y="30"></rect>
-                                    <rect height="8" width="8" x="14" y="44"></rect>
-                                    <rect height="8" width="8" x="30" y="44"></rect>
-                                    <rect height="8" width="8" x="44" y="44"></rect>
-                                    <rect height="8" width="8" x="66" y="44"></rect>
-                                    <rect height="8" width="8" x="80" y="44"></rect>
-                                    <rect height="8" width="8" x="44" y="70"></rect>
-                                    <rect height="8" width="8" x="70" y="70"></rect>
-                                    <rect height="8" width="8" x="80" y="80"></rect>
-                                    <rect height="8" width="8" x="60" y="80"></rect>
-                                </svg>
-                                <div className="flex items-center gap-1.5 mt-2">
-                                    <span className="text-xs text-[var(--primary)] font-bold tracking-wide">KHOÁ: SPVN-4482-XA</span>
-                                    <button
-                                        className="text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
-                                        onClick={handleCopyKey}
-                                        title="Sao chép khoá bí mật"
-                                        type="button"
-                                    >
-                                        <span className="material-symbols-outlined text-[14px]">{copiedKey ? 'done' : 'content_copy'}</span>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="md:col-span-8 flex flex-col gap-2">
-                                <span className="text-sm font-bold text-[var(--text-main)]">Kiểm tra đồng bộ khoá số</span>
-                                <p className="text-xs text-[var(--text-muted)]">
-                                    Nhập mã 6 chữ số từ ứng dụng để kiểm tra độ trễ xác thực thời gian thực (Time-drift sync).
-                                </p>
-                                <div className="flex items-center gap-2 mt-1">
-                                    <input
-                                        className="w-36 h-10 px-3 text-center tracking-widest text-base bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl text-[var(--primary)] focus:outline-none focus:border-[var(--primary)] font-bold"
-                                        maxLength={6}
-                                        placeholder="000000"
-                                        type="text"
-                                        value={totpCode}
-                                        onChange={(e) => setTotpCode(e.target.value.replace(/[^0-9]/g, ''))}
-                                    />
-                                    <button
-                                        className="px-4 py-2 h-10 bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold rounded-xl hover:bg-[var(--primary-hover)] transition-all cursor-pointer"
-                                        onClick={handleVerifyTotp}
-                                        type="button"
-                                    >
-                                        Xác nhận mã
-                                    </button>
-                                </div>
-                                {totpFeedback && (
-                                    <p className="text-xs font-semibold text-[var(--primary)]">{totpFeedback}</p>
-                                )}
-                                <span className="text-[11px] text-[var(--text-dim)]">
-                                    Chu kỳ đổi mã 30s. Lần làm mới tiếp theo sau {countdown} giây.
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* CARD 4: Active Devices Management (Merged from SecurityTab) */}
+                    {/* CARD 3: Active Devices Management */}
                     <div className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-col gap-4" id="section-security-devices">
+                        <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
+                            UNIMPLEMENTED
+                        </span>
                         <div className="flex items-center justify-between">
                             <div>
                                 <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">Thiết bị đang đăng nhập</h3>
-                                <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                                    UNIMPLEMENTED
-                                </span>
                                 <p className="text-xs text-[var(--text-muted)]">
                                     Đang có {devicesList.length} thiết bị duy trì phiên truy cập mã hoá an toàn.
                                 </p>
