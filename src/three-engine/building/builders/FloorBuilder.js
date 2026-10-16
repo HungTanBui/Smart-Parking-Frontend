@@ -28,11 +28,8 @@ export class FloorBuilder {
     const westW = (apronW - buildingW) / 2;
     const eastW = westW;
 
-    // Đồng bộ tuyệt đối hướng và tỷ lệ texture trải phẳng theo tọa độ thế giới (World-space UV Mapping)
-    // Đảm bảo tất cả các phần sàn (Bắc, Nam, Tây, Đông) đều NẰM NGANG đồng nhất 100%, không bị xoay dọc ở hai bên
-    const scaleX = 6 / apronW;  // 6 chu kỳ trên 130m = 0.0461538
-    const scaleZ = 4 / northD;  // 4 chu kỳ trên 20m  = 0.2000000
-
+    // Trải phẳng texture liền mạch 0..1 theo hệ tọa độ thế giới (Seamless World-space UV Mapping)
+    // Đảm bảo toàn bộ mặt sân ngoại cảnh là một mảng bê tông liên tục, không bị lặp ô hay kẻ viền
     const applyWorldUVs = (geo, meshX, meshZ) => {
       const pos = geo.attributes.position;
       const normal = geo.attributes.normal;
@@ -41,17 +38,16 @@ export class FloorBuilder {
       for (let i = 0; i < pos.count; i++) {
         const ny = normal.getY(i);
         if (ny > 0.5 || ny < -0.5) {
-          // Mặt phẳng sàn ngang trên & dưới
+          // Mặt phẳng sàn ngang trên & dưới: map mượt mà 0..1 từ góc Tây Bắc (-apronW/2, -apronD/2) đến Đông Nam (+apronW/2, +apronD/2)
           const wx = pos.getX(i) + meshX;
           const wz = pos.getZ(i) + meshZ;
-          uv.setXY(i, wx * scaleX, wz * scaleZ);
+          const u = (wx + apronW / 2) / apronW;
+          const v = (wz + apronD / 2) / apronD;
+          uv.setXY(i, u, v);
         } else {
           // Các cạnh viền đứng
-          const wx = pos.getX(i) + meshX;
-          const wz = pos.getZ(i) + meshZ;
           const wy = pos.getY(i);
-          const horiz = Math.abs(normal.getX(i)) > 0.5 ? wz : wx;
-          uv.setXY(i, horiz * scaleX, wy * scaleZ);
+          uv.setXY(i, 0.5, (wy + slabH) / slabH);
         }
       }
       uv.needsUpdate = true;
@@ -105,6 +101,17 @@ export class FloorBuilder {
     subMesh.position.set(0, -0.35 - slabH / 2, 0);
     subMesh.receiveShadow = true;
     group.add(subMesh);
+
+    // 6. Khối bệ đúc chân đế kiến trúc 3D (Solid Foundation Podium Block - Quy chuẩn AGENTS.md 5.2)
+    // Đồng bộ cấu trúc khối bệ đúc của bãi đỗ xe ngoài trời, tạo độ dày chân đế vững chắc, loại bỏ hoàn toàn cảm giác lơ lửng
+    const plinthH = 3.5;
+    const plinthGeo = new THREE.BoxGeometry(apronW - 0.1, plinthH, apronD - 0.1);
+    const plinthMat = this.materials.podiumPlinthMat || this.materials.wallBaseLower;
+    const plinthMesh = new THREE.Mesh(plinthGeo, plinthMat);
+    plinthMesh.position.set(0, -slabH - plinthH / 2, 0);
+    plinthMesh.receiveShadow = true;
+    plinthMesh.castShadow = true;
+    group.add(plinthMesh);
 
     // Perimeter curb border outlining the facility grounds
     const curbMat = this.materials.concreteWall;

@@ -32,39 +32,32 @@ export class BuildingBuilder {
   }
 
   _initMaterials() {
-    const concreteFloorTex = TextureGenerator.createConcreteTexture();
-    concreteFloorTex.repeat.set(6, 3);
-    concreteFloorTex.anisotropy = 8;
+    // 1. Macro concrete/asphalt texture map (2048x2048) covering entire surface seamlessly without tiles
+    const realisticMacroTex = TextureGenerator.createRealisticConcreteMacroTexture(2048, 2048);
+    realisticMacroTex.wrapS = THREE.ClampToEdgeWrapping;
+    realisticMacroTex.wrapT = THREE.ClampToEdgeWrapping;
+    realisticMacroTex.anisotropy = 8;
 
-    const concreteFloorBump = TextureGenerator.createConcreteBumpTexture();
-    concreteFloorBump.repeat.set(6, 3);
-    concreteFloorBump.anisotropy = 4;
-
-    const concreteGroundTex = TextureGenerator.createGroundTexture();
-    concreteGroundTex.wrapS = THREE.RepeatWrapping;
-    concreteGroundTex.wrapT = THREE.RepeatWrapping;
-    concreteGroundTex.repeat.set(1, 1);
-    concreteGroundTex.anisotropy = 8;
-
-    const concreteGroundBump = TextureGenerator.createConcreteBumpTexture();
-    concreteGroundBump.wrapS = THREE.RepeatWrapping;
-    concreteGroundBump.wrapT = THREE.RepeatWrapping;
-    concreteGroundBump.repeat.set(1, 1);
-    concreteGroundBump.anisotropy = 8;
+    // 2. Micro stone & sand aggregate roughness/bump map (repeats across surface)
+    const concreteRoughnessTex = TextureGenerator.createConcreteRoughnessTexture(512, 512);
+    concreteRoughnessTex.repeat.set(32, 32);
+    concreteRoughnessTex.wrapS = THREE.RepeatWrapping;
+    concreteRoughnessTex.wrapT = THREE.RepeatWrapping;
+    concreteRoughnessTex.anisotropy = 8;
 
     const concreteWallTex = TextureGenerator.createWallTexture();
     concreteWallTex.repeat.set(8, 3);
     concreteWallTex.anisotropy = 4;
 
-    const rampFloorTex = concreteFloorTex.clone();
-    rampFloorTex.repeat.set(4.3, 0.4);
-    rampFloorTex.anisotropy = 8;
-    rampFloorTex.needsUpdate = true;
+    const plinthWallTex = TextureGenerator.createWallTexture(512, 256);
+    plinthWallTex.repeat.set(16, 1);
+    const podiumPlinthMat = new THREE.MeshStandardMaterial({
+      color: 0x3d434d, // Khối bệ đúc chân đế kiến trúc (Solid 3D foundation podium)
+      map: plinthWallTex,
+      roughness: 0.75,
+      metalness: 0.08
+    });
 
-    const rampFloorBump = concreteFloorBump.clone();
-    rampFloorBump.repeat.set(4.3, 0.4);
-    rampFloorBump.anisotropy = 4;
-    rampFloorBump.needsUpdate = true;
 
     const facadePanelTex = TextureGenerator.createFacadePanelTexture();
     facadePanelTex.repeat.set(3, 2);
@@ -155,6 +148,9 @@ export class BuildingBuilder {
         0.020
       ),
 
+      // Khối bệ đúc kiến trúc chân đế (Solid base)
+      podiumPlinthMat,
+
       // [CỘT & DẦM] CỘT BÊ TÔNG CHỊU LỰC CÓ BĂNG SỌC VÀNG ĐEN CẢNH BÁO
       concreteColumns: new THREE.MeshStandardMaterial({
         color: 0xffffff,
@@ -172,13 +168,14 @@ export class BuildingBuilder {
         metalness: 0.02
       }),
 
-      // [RAMP] THÀNH LAN CAN TƯỜNG RAMP DỐC
-      rampWall: new THREE.MeshStandardMaterial({
-        color: COLORS.rampWall,
-        map: concreteWallTex,
-        roughness: 0.9,
-        metalness: 0.0
-      }),
+      // [RAMP] THÀNH LAN CAN TƯỜNG RAMP DỐC (Đồng bộ gạch kiến trúc running-bond)
+      rampWall: makeBrickMaterial(
+        COLORS.rampWall || COLORS.wallCladdingUpper,
+        8,
+        2,
+        0.84,
+        0.022
+      ),
 
       // [MẶT TIỀN ĐÔNG NAM]
       frontFacadeWall: makeBrickMaterial(
@@ -197,24 +194,30 @@ export class BuildingBuilder {
       }),
 
       // 2. MẶT SÀN TẦNG MÁI VÀ CÁC TẦNG ĐỖ XE
-      // Bê tông phủ bóng nhẹ (polished concrete / epoxy) tạo độ bóng phản chiếu chân thực
+      // Đồng bộ cấu trúc sàn bê tông/asphalt cao cấp giống bãi ngoài trời:
+      // Kết hợp map hạt cốt liệu và micro-roughness map để triệt tiêu hoàn toàn phản chiếu nhựa (plastic specular)
+      // 2. MẶT SÀN TẦNG MÁI VÀ CÁC TẦNG ĐỖ XE
+      // Đồng bộ cấu trúc sàn bê tông/asphalt cao cấp giống bãi ngoài trời:
+      // Nền màu slate #58606d tự nhiên, hạt cốt liệu thạch anh, không kẻ chia ô nhân tạo
       concreteFloor: new THREE.MeshStandardMaterial({
-        color: COLORS.floorDeck,
-        map: concreteFloorTex,
-        bumpMap: concreteFloorBump,
-        bumpScale: 0.012,
-        roughness: 0.50,
-        metalness: 0.08
+        color: 0xffffff,
+        map: realisticMacroTex,
+        roughnessMap: concreteRoughnessTex,
+        bumpMap: concreteRoughnessTex,
+        bumpScale: 0.002,
+        roughness: 0.72,
+        metalness: 0.04
       }),
 
       // 3. RAMP: Mặt đường dốc dùng chung cùng texture & vật liệu với mặt sàn các tầng
       rampRoad: new THREE.MeshStandardMaterial({
-        color: COLORS.floorDeck || COLORS.rampRoad,
-        map: rampFloorTex,
-        bumpMap: rampFloorBump,
-        bumpScale: 0.012,
-        roughness: 0.50,
-        metalness: 0.08
+        color: 0xffffff,
+        map: realisticMacroTex,
+        roughnessMap: concreteRoughnessTex,
+        bumpMap: concreteRoughnessTex,
+        bumpScale: 0.002,
+        roughness: 0.72,
+        metalness: 0.04
       }),
 
       // Vạch sơn trên ramp: vạch trắng mờ
@@ -227,11 +230,12 @@ export class BuildingBuilder {
 
       // 4. NỀN XUNG QUANH (GROUND): Sân bê tông ngoại cảnh
       concreteGround: new THREE.MeshStandardMaterial({
-        color: COLORS.groundApron,
-        map: concreteGroundTex,
-        bumpMap: concreteGroundBump,
-        bumpScale: 0.008,
-        roughness: 0.64,
+        color: 0xffffff,
+        map: realisticMacroTex,
+        roughnessMap: concreteRoughnessTex,
+        bumpMap: concreteRoughnessTex,
+        bumpScale: 0.002,
+        roughness: 0.72,
         metalness: 0.04
       }),
 
