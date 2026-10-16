@@ -30,42 +30,38 @@ export class SlotBuilder {
       polygonOffsetUnits: -6
     });
 
-    this.stallFrameGeo = this._createStallFrameGeometry(2.7, 5.2, 0.08);
+    this.stallFrameGeo = this._createStallFrameGeometry(2.7, 5.2, 0.10);
     this.straightArrowGeo = this._createStraightArrowGeometry(0.26, 0.98, 0.66, 0.63);
     this.turnLeftArrowGeo = this._createTurnLeftArrowGeometry(1.3, 0.26, 0.66, 0.59);
     this.padMeshes = [];
-    this.statusColorsVisible = true;
+    this.statusColorsVisible = false;
   }
 
   /**
-   * Constructs a continuous rectangular white perimeter outline frame (4 border strips)
-   * with guaranteed +Y normals for optimal visibility and zero culling.
+   * Constructs an open U-shaped white stall boundary (side stripes + back stripe, NO front stripe)
+   * Avoids turning parking bays into closed boxes ("kẻ ô") and matches outdoor parking lot standard.
    */
-  _createStallFrameGeometry(width = 2.7, length = 5.2, lineWidth = 0.16) {
+  _createStallFrameGeometry(width = 2.7, length = 5.2, lineWidth = 0.10) {
     const halfW = width / 2;
     const halfL = length / 2;
 
-    // 1. Left stripe
+    // 1. Left stripe (divider line between stalls)
     const leftGeo = new THREE.PlaneGeometry(lineWidth, length);
     leftGeo.rotateX(-Math.PI / 2);
     leftGeo.translate(-halfW + lineWidth / 2, 0, 0);
 
-    // 2. Right stripe
+    // 2. Right stripe (divider line between stalls)
     const rightGeo = new THREE.PlaneGeometry(lineWidth, length);
     rightGeo.rotateX(-Math.PI / 2);
     rightGeo.translate(halfW - lineWidth / 2, 0, 0);
 
-    // 3. Back curb stripe
+    // 3. Back curb stripe (back limit line)
     const backGeo = new THREE.PlaneGeometry(width, lineWidth);
     backGeo.rotateX(-Math.PI / 2);
     backGeo.translate(0, 0, -halfL + lineWidth / 2);
 
-    // 4. Front entrance stripe
-    const frontGeo = new THREE.PlaneGeometry(width, lineWidth);
-    frontGeo.rotateX(-Math.PI / 2);
-    frontGeo.translate(0, 0, halfL - lineWidth / 2);
-
-    return BufferGeometryUtils.mergeGeometries([leftGeo, rightGeo, backGeo, frontGeo]);
+    // NOTE: Bỏ front entrance stripe (NO front stripe) để tạo ô đỗ xe chữ U mở, không bị đóng hộp kín ("kẻ ô")
+    return BufferGeometryUtils.mergeGeometries([leftGeo, rightGeo, backGeo]);
   }
 
   /**
