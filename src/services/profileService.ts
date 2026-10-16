@@ -20,10 +20,10 @@ export interface UserData {
 }
 
 const mockUserData: UserData = {
-  name: "Nguyễn Minh Anh",
-  initials: "MA",
-  emailMasked: "minhanh***@gmail.com",
-  phone: "0914521778",
+  name: "",
+  initials: "",
+  emailMasked: "",
+  phone: "",
   uid: "#98421",
   appVersion: "v0.0.1-exp",
   lastSync: "unimplemented",
@@ -33,8 +33,8 @@ const mockUserData: UserData = {
   debtLocation: "Bãi xe Keangnam Hanoi Landmark (20/09/2026)",
   notificationsCount: 3,
   debtCount: 1,
-  passwordLastChanged: "unimplemented",
-  mfaEnabled: true,
+  passwordLastChanged: "",
+  mfaEnabled: false,
   activeDevicesCount: 2,
   devices: [
     {
