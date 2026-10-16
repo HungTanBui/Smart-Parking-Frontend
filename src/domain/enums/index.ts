@@ -1,0 +1,2 @@
+// Domain enums skeleton
+export {};
