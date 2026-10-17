@@ -80,19 +80,23 @@ build:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - if: '$CI_COMMIT_BRANCH =~ /^develop$/'
 
-# ── Test (Vitest) ─────────────────────────────────────────────────
-# Bỏ comment khi đã cài vitest và có file *.test.tsx
-# test:
-#   stage: build
-#   script:
-#     - npm run test -- --reporter=junit --outputFile=test-results/junit.xml
-#   needs:
-#     - install
-#   artifacts:
-#     when: always
-#     reports:
-#       junit: test-results/junit.xml
-#     expire_in: 7 days
-#   rules:
-#     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-#     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+# ── Test (Vitest + Coverage) ──────────────────────────────────────
+test:
+  stage: build
+  script:
+    - echo "==> Vitest unit tests and coverage"
+    - npm run test:coverage
+  artifacts:
+    when: always
+    paths:
+      - coverage/
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+    expire_in: 7 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH =~ /^develop$/'
+

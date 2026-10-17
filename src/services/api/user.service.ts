@@ -6,6 +6,7 @@ export interface UserProfileData {
   phoneNumber: string | "";
   roleName: string | "";
   avatarUrl: string | "";
+  passwordLastChanged?: string | "";
 }
 
 export interface UpdateProfileRequest {

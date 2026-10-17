@@ -118,6 +118,9 @@ const UserProfilePage: React.FC = () => {
 
                 {/* Outstanding Debt Alert Card (Styled with warning card tokens from lot-central) */}
                 <div className="p-4 rounded-2xl border relative overflow-hidden bg-[var(--warning-card-bg)] border-[var(--warning-card-border)] text-[var(--warning-card-text)]">
+                  <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
+                    UNIMPLEMENTED
+                  </span>
                   <div className="flex items-start gap-3">
                     <div className="p-2 rounded-xl bg-amber-500/20 text-amber-500 flex-shrink-0">
                       <span className="material-symbols-outlined text-[20px]">warning</span>
@@ -160,7 +163,6 @@ const UserProfilePage: React.FC = () => {
                         </div>
                         <span className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
                       </button>
-
                       <button
                         className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent"
                         id="nav-vehicles"

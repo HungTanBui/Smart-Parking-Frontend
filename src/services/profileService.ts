@@ -24,20 +24,56 @@ const mockUserData: UserData = {
   initials: "",
   emailMasked: "",
   phone: "",
-  uid: "",
-  appVersion: "v1.0.0",
-  lastSync: "",
-  ipAddress: "",
-  location: "",
-  debtAmount: 0,
-  debtLocation: "",
-  notificationsCount: 0,
-  debtCount: 0,
+  uid: "#98421",
+  appVersion: "v0.0.1-exp",
+  lastSync: "unimplemented",
+  ipAddress: "unimplemented",
+  location: "Hà Nội, VN",
+  debtAmount: 120000,
+  debtLocation: "Bãi xe Keangnam Hanoi Landmark (20/09/2026)",
+  notificationsCount: 3,
+  debtCount: 1,
   passwordLastChanged: "",
   mfaEnabled: false,
-  activeDevicesCount: 0,
-  devices: [],
-  transactions: []
+  activeDevicesCount: 2,
+  devices: [
+    {
+      id: 1,
+      name: "Chrome trên Windows 11",
+      isCurrent: true,
+      icon: "laptop_mac",
+      details: "Hà Nội, Việt Nam · Hoạt động vừa xong · IP: 118.69.124.90"
+    },
+    {
+      id: 2,
+      name: "SpaceIn App · iPhone 15 Pro Max",
+      isCurrent: false,
+      icon: "phone_iphone",
+      details: "Cầu Giấy, Hà Nội · Đăng nhập 3 giờ trước · iOS 18.2"
+    }
+  ],
+  transactions: [
+    {
+      id: "SPVN-994821",
+      date: "20/09/2026 · 14:10",
+      location: "Keangnam Landmark 72 (Hầm B2)",
+      plate: "30A-992.14",
+      amount: 120000,
+      status: "Chưa thanh toán",
+      isDebt: true,
+      hasVat: false
+    },
+    {
+      id: "SPVN-992019",
+      date: "18/09/2026 · 09:25",
+      location: "Vincom Center Bà Triệu",
+      plate: "30A-992.14",
+      amount: 60000,
+      status: "Thành công",
+      isDebt: false,
+      hasVat: true
+    }
+  ]
 };
 
 const delay = (ms: number) => new Promise(res => setTimeout(res, ms));

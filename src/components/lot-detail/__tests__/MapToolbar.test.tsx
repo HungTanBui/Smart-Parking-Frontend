@@ -1,0 +1,183 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import React from 'react';
+import { bus } from '@/three-engine/building/core/EventBus.js';
+import { MapToolbar } from '../MapToolbar';
+
+describe('MapToolbar', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should switch between 2D and 3D view modes on button click', () => {
+    // Arrange
+    const onViewModeChange = vi.fn();
+    render(<MapToolbar viewMode="3d" onViewModeChange={onViewModeChange} />);
+
+    // Act: Click 2D button
+    const btn2D = screen.getByRole('button', { name: /2D/i });
+    fireEvent.click(btn2D);
+
+    // Assert
+    expect(onViewModeChange).toHaveBeenCalledWith('2d');
+
+    // Act: Click 3D button
+    const btn3D = screen.getByRole('button', { name: /^3D$/ });
+    fireEvent.click(btn3D);
+
+    // Assert
+    expect(onViewModeChange).toHaveBeenCalledWith('3d');
+  });
+
+  it('should switch to sky mode and emit bus event', () => {
+    // Arrange
+    const onViewModeChange = vi.fn();
+    const busEmitSpy = vi.spyOn(bus, 'emit');
+    render(<MapToolbar viewMode="3d" onViewModeChange={onViewModeChange} />);
+
+    // Act: Click sky view button
+    const skyBtn = screen.getByLabelText('Nhìn từ trên trời xuống');
+    fireEvent.click(skyBtn);
+
+    // Assert
+    expect(onViewModeChange).toHaveBeenCalledWith('sky');
+    expect(busEmitSpy).toHaveBeenCalledWith('camera:preset', 'sky');
+  });
+
+  it('should toggle auto play tour and emit corresponding events', () => {
+    // Arrange
+    const onViewModeChange = vi.fn();
+    const busEmitSpy = vi.spyOn(bus, 'emit');
+    render(<MapToolbar viewMode="2d" onViewModeChange={onViewModeChange} />);
+
+    // Act: Start tour
+    const tourBtn = screen.getByLabelText('Auto Play');
+    fireEvent.click(tourBtn);
+
+    // Assert
+    expect(onViewModeChange).toHaveBeenCalledWith('3d');
+    expect(busEmitSpy).toHaveBeenCalledWith('ui:isolate-floor', null);
+    expect(busEmitSpy).toHaveBeenCalledWith('tour:request-start');
+
+    // Act: Stop tour
+    fireEvent.click(tourBtn);
+
+    // Assert
+    expect(busEmitSpy).toHaveBeenCalledWith('tour:request-stop');
+  });
+
+  it('should update tour state on bus events', () => {
+    // Arrange
+    render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
+
+    // Act: Simulate bus tour:started
+    act(() => {
+      bus.emit('tour:started');
+    });
+
+    // Assert
+    expect(screen.getByLabelText('Tạm dừng Auto Play')).toBeInTheDocument();
+
+    // Act: Simulate bus tour:stopped
+    act(() => {
+      bus.emit('tour:stopped');
+    });
+
+    // Assert
+    expect(screen.getByLabelText('Auto Play')).toBeInTheDocument();
+
+    // Act: Simulate bus tour:completed
+    act(() => {
+      bus.emit('tour:started');
+      bus.emit('tour:completed');
+    });
+
+    // Assert
+    expect(screen.getByLabelText('Auto Play')).toBeInTheDocument();
+  });
+
+  it('should toggle 3D vehicles and emit ui:toggle-vehicles event', () => {
+    // Arrange
+    const busEmitSpy = vi.spyOn(bus, 'emit');
+    render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
+
+    // Act: Click toggle vehicles
+    const vehicleBtn = screen.getByLabelText('Bật tắt hiển thị xe 3D');
+    fireEvent.click(vehicleBtn);
+
+    // Assert
+    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-vehicles', true);
+
+    // Act: Click again to turn off
+    fireEvent.click(vehicleBtn);
+
+    // Assert
+    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-vehicles', false);
+  });
+
+  it('should toggle status colors and emit ui:toggle-status-colors', () => {
+    // Arrange
+    const busEmitSpy = vi.spyOn(bus, 'emit');
+    render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
+
+    // Act: Click toggle status colors (default true -> false)
+    const colorBtn = screen.getByLabelText('Bật tắt màu trạng thái ô đỗ');
+    fireEvent.click(colorBtn);
+
+    // Assert
+    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-status-colors', false);
+  });
+
+  it('should toggle exploded view and emit ui:toggle-explode', () => {
+    // Arrange
+    const busEmitSpy = vi.spyOn(bus, 'emit');
+    render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
+
+    // Act: Click explode button
+    const explodeBtn = screen.getByLabelText('Bung tầng');
+    fireEvent.click(explodeBtn);
+
+    // Assert
+    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-explode', true);
+  });
+
+  it('should reset overview camera when reset button is clicked', () => {
+    // Arrange
+    const onViewModeChange = vi.fn();
+    const busEmitSpy = vi.spyOn(bus, 'emit');
+    render(<MapToolbar viewMode="2d" onViewModeChange={onViewModeChange} />);
+
+    // Act: Click overview reset button
+    const overviewBtn = screen.getByLabelText('Đặt lại toàn cảnh góc nhìn');
+    fireEvent.click(overviewBtn);
+
+    // Assert
+    expect(onViewModeChange).toHaveBeenCalledWith('3d');
+    expect(busEmitSpy).toHaveBeenCalledWith('camera:preset', 'overview');
+  });
+
+  it('should call onSelectOptimalSpot when AI button is clicked', () => {
+    // Arrange
+    const onSelectOptimalSpot = vi.fn();
+    render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} onSelectOptimalSpot={onSelectOptimalSpot} />);
+
+    // Act
+    const aiBtn = screen.getByRole('button', { name: /Chỗ tối ưu \(AI\)/i });
+    fireEvent.click(aiBtn);
+
+    // Assert
+    expect(onSelectOptimalSpot).toHaveBeenCalledTimes(1);
+  });
+
+  it('should expand and collapse toolbar on chevron button click', () => {
+    // Arrange
+    render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
+
+    // Act: Click collapse chevron
+    const chevronBtn = screen.getByTitle('Thu gọn danh sách công cụ');
+    fireEvent.click(chevronBtn);
+
+    // Assert
+    expect(screen.getByTitle('Mở rộng danh sách công cụ')).toBeInTheDocument();
+  });
+});

@@ -126,4 +126,3 @@ export function createApiClient(defaultBaseUrl: string) {
 
 export const apiClient = createApiClient(IDENTITY_API_URL);
 export const vehicleApiClient = createApiClient(VEHICLE_API_URL);
-
