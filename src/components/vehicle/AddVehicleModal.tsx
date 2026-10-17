@@ -20,7 +20,7 @@ const POPULAR_BRANDS = [
   'Hyundai', 'Kia', 'Mercedes-Benz', 'BMW', 'Ford'
 ];
 
-const MAX_CERTIFICATE_SIZE = 10 * 1024 * 1024; // Tối đa 10MB theo chuẩn API backend
+const MAX_CERTIFICATE_SIZE = 5 * 1024 * 1024; // Tối đa 5MB
 
 export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
   isOpen,
@@ -54,17 +54,17 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
   if (!isOpen) return null;
 
   /**
-   * Handles certificate upload (picture of back side of VRC, size < 1MB)
-   * Calls POST api/user/vehicle/add-vehicle-certificate
+   * Handles certificate upload (picture of back side of VRC, size <= 5MB)
+   * Calls POST /api/vehicles/certificate/ocr with single file
    * Updates all form fields with the received OCR infos
    */
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate size <= 10MB
+    // Validate size <= 5MB
     if (file.size > MAX_CERTIFICATE_SIZE) {
-      setFileError('Kích thước ảnh phải nhỏ hơn hoặc bằng 10MB theo quy định (kích thước hiện tại: ' + (file.size / (1024 * 1024)).toFixed(2) + 'MB).');
+      setFileError('Kích thước ảnh phải nhỏ hơn hoặc bằng 5MB.');
       setUploadedFile(null);
       setFilePreview(null);
       return;
@@ -86,13 +86,15 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
     reader.onload = () => setFilePreview(reader.result as string);
     reader.readAsDataURL(file);
 
-    // Call POST api/user/vehicle/add-vehicle-certificate
+    // Call POST /api/vehicles/certificate/ocr (single file)
     setIsUploadingCert(true);
     try {
       const res = await vehicleService.addVehicleCertificate(file);
 
       if (res.error) {
-        setFileError(`Lỗi trích xuất Cà-vẹt (${res.status}): ${res.error}`);
+        // Clean and simple error notice without status/error codes
+        const cleanMsg = res.error.replace(/\(\d{3}\)[:\s]*/g, '').trim();
+        setFileError(cleanMsg || 'Không thể trích xuất thông tin từ ảnh cà-vẹt, vui lòng nhập tay.');
       } else if (res.data) {
         // Automatically update/refresh all the fields with received infos
         const { licensePlate, vehicleBrand, vehicleModel, vehicleColor } = res.data;
@@ -101,12 +103,11 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
         if (vehicleModel) setModel(vehicleModel);
         if (vehicleColor) setColor(vehicleColor);
 
-        setCertSuccessNotice(
-          `Đã quét OCR mặt sau Cà-vẹt thành công! Tự động cập nhật: Biển số (${licensePlate || 'N/A'}), Hãng (${vehicleBrand || 'N/A'}), Model (${vehicleModel || 'N/A'}), Màu (${vehicleColor || 'N/A'}).`
-        );
+        setCertSuccessNotice('Đã trích xuất thông tin từ Cà-vẹt thành công.');
       }
     } catch (err: any) {
-      setFileError(err.message || 'Không thể tải lên ảnh Cà-vẹt xe.');
+      const cleanMsg = (err.message || 'Không thể tải lên ảnh Cà-vẹt xe.').replace(/\(\d{3}\)[:\s]*/g, '').trim();
+      setFileError(cleanMsg || 'Không thể tải lên ảnh Cà-vẹt xe.');
     } finally {
       setIsUploadingCert(false);
     }
@@ -206,7 +207,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
                 <span>Ảnh mặt sau Giấy đăng ký xe (Cà-vẹt)</span>
               </label>
               <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                Tối đa 10MB • Quét OCR tự động
+                Tối đa 5MB • Quét OCR tự động
               </span>
             </div>
 
@@ -234,7 +235,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
                   Bấm hoặc kéo thả ảnh mặt sau Cà-vẹt vào đây
                 </span>
                 <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Định dạng: JPG, PNG, WebP (Dung lượng tối đa <strong>10MB</strong>)
+                  Định dạng: JPG, PNG, WebP (Dung lượng tối đa <strong>5MB</strong>)
                 </span>
               </div>
             ) : (
@@ -311,11 +312,6 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
             onChange={(conducted) => {
               setPlateInput(conducted);
               setFormError(null);
-              // Auto-detect vehicle category from plate
-              const val = validateVietnamesePlate(conducted);
-              if (val.isValid && val.vehicleCategory) {
-                setVehicleCategory(val.vehicleCategory === 'motorbike' ? 'Motorbike' : 'Car');
-              }
             }}
           />
 
@@ -323,9 +319,6 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-bold text-[var(--text-main)] flex items-center justify-between">
               <span>Phân loại phương tiện</span>
-              <span className="text-[10px] text-[var(--text-muted)]">
-                Tự động nhận diện: <strong>{vehicleCategory === 'Motorbike' ? 'Xe máy' : 'Ô tô'}</strong>
-              </span>
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button

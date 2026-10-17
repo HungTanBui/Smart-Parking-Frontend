@@ -341,7 +341,6 @@ export function validateVietnamesePlate(plate: string): {
   isValid: boolean;
   message?: string;
   province?: string;
-  vehicleCategory?: 'car' | 'motorbike';
 } {
   const normalized = normalizePlate(plate);
   if (normalized.length < 6 || normalized.length > 10) {
@@ -362,19 +361,9 @@ export function validateVietnamesePlate(plate: string): {
     return { isValid: false, message: 'Định dạng sê-ri biển số không đúng chuẩn (VD: 51H-123.45 hoặc 12-A6 1123)' };
   }
 
-  const rawClean = removeVietnameseTones(plate).trim().toUpperCase();
-  const restNorm = normalized.slice(2);
-
-  // If plate has explicit series with digit (e.g. 12-A6 1123 or 12A6-1123 or 66-F1 876.56)
-  let isMotorbike = /^\d{2}\s*[-]?\s*[A-Z]{1,2}\d/.test(rawClean);
-  if (!isMotorbike) {
-    isMotorbike = /^[A-Z]\d/.test(restNorm) || /^[A-Z]{2}\d/.test(restNorm);
-  }
-
   return {
     isValid: true,
-    province: provinceName,
-    vehicleCategory: isMotorbike ? 'motorbike' : 'car'
+    province: provinceName
   };
 }
 
@@ -482,17 +471,9 @@ export function combinePlateSegments(segments: { province: string; series: strin
  * 'Car' -> 'Ô tô'
  * 'Motorbike' -> 'Xe máy'
  */
-export function getVehicleCategoryLabel(vehicleType?: string, licensePlate?: string): string {
-  // If license plate is a motorbike plate (e.g. "12-A6 1123", "66-F1 876.56")
-  if (licensePlate) {
-    const check = validateVietnamesePlate(licensePlate);
-    if (check.isValid && check.vehicleCategory === 'motorbike') {
-      return 'Xe máy';
-    }
-  }
-
+export function getVehicleCategoryLabel(vehicleType?: string): string {
   if (vehicleType) {
-    const vt = vehicleType.toLowerCase();
+    const vt = vehicleType.toLowerCase().trim();
     if (vt === 'motorbike' || vt === 'motorcycle' || vt === 'xe máy' || vt === 'xe_máy' || vt === 'mô tô') {
       return 'Xe máy';
     }

@@ -454,7 +454,7 @@ export const vehicleService = {
   /**
    * 6. Scan Vehicle Registration Certificate via OCR
    * POST /api/vehicles/certificate/ocr
-   * Form Data: file: <binary file, max 10MB>
+   * Form Data: file: <binary file, max 5MB>
    */
   async addVehicleCertificate(file: File): Promise<{
     status: number;
@@ -483,7 +483,7 @@ export const vehicleService = {
         return {
           status: err.status,
           success: false,
-          error: err.message || `Lỗi máy chủ (${err.status})`,
+          error: err.message || 'Lỗi xử lý từ máy chủ.',
         };
       }
 

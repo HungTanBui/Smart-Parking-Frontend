@@ -472,8 +472,8 @@ export const VehiclesPage: React.FC = () => {
                         <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[var(--primary)]" />
                       )}
 
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-3 min-w-0">
                           {vehicleImg ? (
                             <img
                               src={vehicleImg}
@@ -486,39 +486,40 @@ export const VehiclesPage: React.FC = () => {
                               : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]'
                               }`}>
                               <span className="material-symbols-outlined text-[24px]">
-                                {getVehicleCategoryLabel(vehicle.vehicleType, vehicle.licensePlate) === 'Xe máy'
+                                {getVehicleCategoryLabel(vehicle.vehicleType) === 'Xe máy'
                                   ? (vehicle.type === 'ev' ? 'electric_moped' : 'two_wheeler')
                                   : (vehicle.type === 'ev' ? 'electric_car' : vehicle.type === 'diesel' ? 'oil_barrel' : vehicle.type === 'hybrid' ? 'eco' : vehicle.isShared ? 'swap_horiz' : 'directions_car')}
                               </span>
                             </div>
                           )}
 
-                          <div>
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-bold tracking-wider text-sm text-[var(--text-main)] uppercase font-mono">
-                                {vehicle.licensePlate}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
-                                {getVehicleCategoryLabel(vehicle.vehicleType, vehicle.licensePlate)} • {getVehicleTypeLabel(vehicle.type)}
-                              </span>
-                              {vehicle.autoPayment && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" title="Đã kích hoạt tự động thanh toán qua Ví">
-                                  <span className="material-symbols-outlined text-[10px]">bolt</span>
-                                  <span>Auto-Pay</span>
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-[var(--text-muted)] truncate max-w-[190px] mt-0.5">
+                          <div className="min-w-0">
+                            <span className="font-bold tracking-wider text-sm text-[var(--text-main)] uppercase font-mono block leading-none">
+                              {vehicle.licensePlate}
+                            </span>
+                            <p className="text-xs text-[var(--text-muted)] truncate max-w-[170px] mt-1">
                               {vehicle.brand} {vehicle.model} • {vehicle.color}
                             </p>
-                            <p className="text-[11px] font-semibold text-[var(--primary)] truncate max-w-[190px]">
+                            <p className="text-[11px] font-semibold text-[var(--primary)] truncate max-w-[170px]">
                               {vehicle.nickname || vehicle.customName || `${vehicle.brand} ${vehicle.model}`}
                             </p>
                           </div>
                         </div>
 
-                        {/* Status Pills */}
-                        <div className="shrink-0 text-right">
+                        {/* Right: Vehicle Type & Auto-Pay (+ Status Pills) */}
+                        <div className="shrink-0 flex flex-col items-end gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                            <span className="inline-flex items-center h-5 px-1.5 rounded text-[10px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] leading-none whitespace-nowrap">
+                              {getVehicleCategoryLabel(vehicle.vehicleType)} • {getVehicleTypeLabel(vehicle.type)}
+                            </span>
+                            {vehicle.autoPayment && (
+                              <span className="inline-flex items-center gap-0.5 h-5 px-1.5 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 leading-none whitespace-nowrap" title="Đã kích hoạt tự động thanh toán qua Ví">
+                                <span className="material-symbols-outlined text-[11px] leading-none">bolt</span>
+                                <span>Auto-Pay</span>
+                              </span>
+                            )}
+                          </div>
+
                           {isParked && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[10px] font-bold border border-[var(--border-accent)]">
                               <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-ping" />
@@ -607,16 +608,6 @@ export const VehiclesPage: React.FC = () => {
                           <span className="material-symbols-outlined text-[16px]">delete</span>
                         </button>
                       </div>
-
-                      {/* Photo overlay badge */}
-                      <div className="absolute bottom-4 left-6 flex items-center gap-2">
-                        <span className="px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md text-white font-mono text-xs font-bold border border-white/20">
-                          {selectedVehicle.licensePlate}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-[11px] font-bold shadow-md">
-                          {selectedVehicle.brand} {selectedVehicle.model}
-                        </span>
-                      </div>
                     </div>
                   ) : (
                     <div className="w-full p-6 bg-gradient-to-r from-[var(--bg-surface-2)] via-[var(--bg-surface)] to-[var(--bg-surface-2)] border-b border-[var(--border-main)] flex items-center justify-between gap-4 flex-wrap">
@@ -655,19 +646,19 @@ export const VehiclesPage: React.FC = () => {
                         </div>
 
                         <div>
-                          <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-black text-[var(--text-main)] tracking-tight">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="inline-flex items-center px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-base sm:text-lg font-bold shadow-sm leading-none">
                               {selectedVehicle.brand} {selectedVehicle.model}
                             </h1>
-                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center gap-1">
-                              <span className="material-symbols-outlined text-[14px]">
-                                {getVehicleCategoryLabel(selectedVehicle.vehicleType, selectedVehicle.licensePlate) === 'Xe máy' ? 'two_wheeler' : 'directions_car'}
+                            <span className="inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] gap-1 leading-none">
+                              <span className="material-symbols-outlined text-[15px] leading-none">
+                                {getVehicleCategoryLabel(selectedVehicle.vehicleType) === 'Xe máy' ? 'two_wheeler' : 'directions_car'}
                               </span>
-                              <span>{getVehicleCategoryLabel(selectedVehicle.vehicleType, selectedVehicle.licensePlate)}</span>
+                              <span>{getVehicleCategoryLabel(selectedVehicle.vehicleType)}</span>
                               <span>•</span>
                               <span>{selectedVehicle.typeLabel || getVehicleTypeLabel(selectedVehicle.type)}</span>
                             </span>
-                            <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
+                            <span className={`inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-bold border leading-none ${
                               selectedVehicle.accessRole === 'Owner' || !selectedVehicle.isShared
                                 ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
                                 : 'bg-purple-500/10 text-purple-400 border-purple-500/20'
@@ -731,7 +722,7 @@ export const VehiclesPage: React.FC = () => {
                             {selectedVehicle.licensePlate}
                           </span>
                           <span className="text-[10px] text-[var(--text-muted)] block mt-0.5">
-                            Chuẩn hóa: <strong className="font-mono text-[var(--text-main)]">{selectedVehicle.normalizedPlate}</strong> • {selectedVehicle.provinceName || 'Việt Nam'} (Mã {selectedVehicle.provinceCode || 'VN'})
+                            {selectedVehicle.provinceName || 'Việt Nam'}
                           </span>
                         </div>
                       </div>
@@ -776,12 +767,12 @@ export const VehiclesPage: React.FC = () => {
                         <span className="text-[11px] text-[var(--text-muted)] flex items-center justify-between">
                           <span>Phân loại &amp; Động cơ</span>
                           <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)]">
-                            {getVehicleCategoryLabel(selectedVehicle.vehicleType, selectedVehicle.licensePlate) === 'Xe máy' ? 'two_wheeler' : 'directions_car'}
+                            {getVehicleCategoryLabel(selectedVehicle.vehicleType) === 'Xe máy' ? 'two_wheeler' : 'directions_car'}
                           </span>
                         </span>
                         <div>
                           <span className="text-xs font-bold text-[var(--text-main)] block">
-                            {getVehicleCategoryLabel(selectedVehicle.vehicleType, selectedVehicle.licensePlate)} • {getVehicleTypeLabel(selectedVehicle.type)}
+                            {getVehicleCategoryLabel(selectedVehicle.vehicleType)} • {getVehicleTypeLabel(selectedVehicle.type)}
                           </span>
                           <span className="text-[10px] text-[var(--text-muted)] block mt-0.5">
                             Màu sơn: {selectedVehicle.color || 'Màu tiêu chuẩn'}

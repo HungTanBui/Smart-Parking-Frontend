@@ -296,9 +296,7 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
             {validation?.isValid && (
               <span className="text-emerald-400 flex items-center gap-0.5 font-bold">
                 <span className="material-symbols-outlined text-[14px]">check_circle</span>
-                <span>
-                  Hợp lệ ({validation.vehicleCategory === 'motorbike' ? 'Xe máy' : 'Ô tô'} • {detectedProvince})
-                </span>
+                <span>Hợp lệ</span>
               </span>
             )}
           </div>
