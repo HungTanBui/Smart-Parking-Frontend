@@ -115,9 +115,9 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
       {/* ── Khung bao ranh giới Khu Sạc Xe Điện (nằm gọn 100% trong bãi) ── */}
       <rect
         x="-40.8"
-        y="4.0"
+        y="3.35"
         width="5.6"
-        height="25.0"
+        height="27.2"
         rx="0.8"
         fill="#0284c7"
         fillOpacity="0.06"
@@ -127,7 +127,7 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
       />
 
       {/* Huy hiệu Khu Sạc Xe Điện nằm gọn trong khung bản đồ */}
-      <g transform="translate(-38, 31.8)">
+      <g transform="translate(-38, 32.6)">
         <rect
           x="-4.2"
           y="-1.6"
@@ -382,10 +382,10 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         z = -33.5;
       } else if (z < 0) {
         // Dãy canopies Bắc & hàng viền Bắc: đẩy xuống gần đại lộ giữa (+6.0)
-        z = z + 6.0;
+        z = z + 5.6;
       } else {
         // Dãy canopies Nam & hàng viền Nam: kéo lên gần đại lộ giữa (-6.0)
-        z = z - 6.0;
+        z = z - 5.6;
       }
 
       // 2. Thu hẹp khoảng cách trục X (Ngang) cân đối giữa các làn
