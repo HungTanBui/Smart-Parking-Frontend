@@ -55,6 +55,8 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       navigate('/');
     } else if (itemId === 'find' || itemId === 'booking') {
       navigate('/lots/lot-central');
+    } else if (itemId === 'vehicles') {
+      navigate('/vehicles');
     } else if (itemId === 'profile') {
       navigate('/profile');
     }
