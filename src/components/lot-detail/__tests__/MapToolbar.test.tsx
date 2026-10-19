@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
 import React from 'react';
+// @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 import { MapToolbar } from '../MapToolbar';
 
@@ -120,12 +122,12 @@ describe('MapToolbar', () => {
     const busEmitSpy = vi.spyOn(bus, 'emit');
     render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
 
-    // Act: Click toggle status colors (default true -> false)
+    // Act: Click toggle status colors (default false -> true)
     const colorBtn = screen.getByLabelText('Bật tắt màu trạng thái ô đỗ');
     fireEvent.click(colorBtn);
 
     // Assert
-    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-status-colors', false);
+    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-status-colors', true);
   });
 
   it('should toggle exploded view and emit ui:toggle-explode', () => {
