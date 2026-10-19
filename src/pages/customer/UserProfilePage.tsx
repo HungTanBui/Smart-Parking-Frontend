@@ -163,6 +163,18 @@ const UserProfilePage: React.FC = () => {
                         </div>
                         <span className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
                       </button>
+                      <button
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent"
+                        id="nav-vehicles"
+                        onClick={() => navigate('/vehicles')}
+                        type="button"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="material-symbols-outlined text-[20px] text-[var(--primary)]">directions_car</span>
+                          <span className="text-xs sm:text-sm">Quản lý xe &amp; Đăng ký biển số</span>
+                        </div>
+                        <span className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
+                      </button>
                     </div>
                   </div>
 
