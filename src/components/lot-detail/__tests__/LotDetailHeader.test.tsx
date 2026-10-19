@@ -56,7 +56,7 @@ describe('LotDetailHeader', () => {
     // Act: Click "Tìm bãi"
     fireEvent.click(screen.getByText('Tìm bãi'));
     expect(onTabChange).toHaveBeenCalledWith('find');
-    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-central');
+    expect(mockNavigate).toHaveBeenCalledWith('/find');
 
     // Act: Click "Tôi"
     fireEvent.click(screen.getByText('Tôi'));

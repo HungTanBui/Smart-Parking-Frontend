@@ -29,6 +29,11 @@ vi.mock('framer-motion', () => ({
   AnimatePresence: ({ children }: any) => <>{children}</>,
 }));
 
+vi.mock('../googleAuthConfig', () => ({
+  GOOGLE_CLIENT_ID: 'mock-google-client-id.apps.googleusercontent.com',
+  isGoogleAuthEnabled: true,
+}));
+
 vi.mock('../GoogleSignInButton', () => ({
   GoogleSignInButton: ({ onCredential }: any) => (
     <button
