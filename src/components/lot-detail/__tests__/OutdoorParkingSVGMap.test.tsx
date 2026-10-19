@@ -54,7 +54,7 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
 
     // Gate and Zone markers
     expect(screen.getByText(/KHU SẠC XE ĐIỆN/)).toBeInTheDocument();
-    expect(screen.getByText('ZONE L')).toBeInTheDocument();
+    expect(screen.getAllByText('WC')).toHaveLength(2);
     expect(screen.getByText('Lối vào')).toBeInTheDocument();
     expect(screen.getByText('Exit')).toBeInTheDocument();
   });

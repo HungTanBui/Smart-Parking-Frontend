@@ -27,14 +27,10 @@ const STATUS_COLOR_MAP: Record<string, string> = {
 // Tối ưu React.memo để không bao giờ re-render khi hover hoặc chọn ô
 // ─────────────────────────────────────────────────────────────────────────────
 interface OutdoorFloorStaticOverlayProps {
-  lotWidth: number;
-  lotDepth: number;
   onClearSelection: () => void;
 }
 
 const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
-  lotWidth,
-  lotDepth,
   onClearSelection,
 }) => {
   return (
@@ -42,13 +38,13 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
       {/* ── Mặt phẳng sân bãi ngoài trời (click vào khoảng trống để hủy chọn ô) ── */}
       <rect
         data-lot-surface="true"
-        x={-lotWidth / 2}
-        y="-56"
-        width={lotWidth}
-        height={lotDepth}
+        x="-43"
+        y="-37.5"
+        width="86"
+        height="75"
         fill="var(--bg-surface)"
         stroke="var(--border-main)"
-        strokeWidth="0.45"
+        strokeWidth="0.4"
         rx="0.8"
         className="cursor-default"
         onClick={onClearSelection}
@@ -56,25 +52,23 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
 
       {/* Lề đường đón trả khách & khu vực phân luồng cổng Nam */}
       <rect
-        x="-50"
-        y="56"
-        width="100"
+        x="-43"
+        y="37.5"
+        width="86"
         height="8.5"
         fill="var(--bg-surface-2)"
         stroke="var(--border-main)"
         strokeWidth="0.3"
       />
 
-
-
-      {/* ── Khối tiện ích Nhà Vệ Sinh (NVS) ở hai cánh viền ── */}
-      {/* NVS Phía Tây (giữa Zone K và Khu Sạc EV) */}
-      <g transform="translate(-44.5, 0)">
+      {/* ── Khối tiện ích WC ở hai cánh viền ── */}
+      {/* WC Phía Tây (giữa Zone K và Khu Sạc EV) */}
+      <g transform="translate(-38, 0)">
         <rect
-          x="-4.5"
-          y="-4.2"
-          width="9"
-          height="8.4"
+          x="-3.8"
+          y="-3.2"
+          width="7.6"
+          height="6.4"
           rx="0.8"
           fill="var(--bg-surface-2)"
           stroke="var(--border-main)"
@@ -86,20 +80,20 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
           textAnchor="middle"
           fill="var(--text-muted)"
           fontSize="1.6"
-          fontWeight="700"
+          fontWeight="800"
           letterSpacing="0.08em"
         >
-          NVS
+          WC
         </text>
       </g>
 
-      {/* NVS Phía Đông (giữa Zone F và Zone E) */}
-      <g transform="translate(44.5, 0)">
+      {/* WC Phía Đông (giữa Zone F và Zone E) */}
+      <g transform="translate(38, 0)">
         <rect
-          x="-4.5"
-          y="-4.2"
-          width="9"
-          height="8.4"
+          x="-3.8"
+          y="-3.2"
+          width="7.6"
+          height="6.4"
           rx="0.8"
           fill="var(--bg-surface-2)"
           stroke="var(--border-main)"
@@ -111,19 +105,19 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
           textAnchor="middle"
           fill="var(--text-muted)"
           fontSize="1.6"
-          fontWeight="700"
+          fontWeight="800"
           letterSpacing="0.08em"
         >
-          NVS
+          WC
         </text>
       </g>
 
       {/* ── Khung bao ranh giới Khu Sạc Xe Điện (nằm gọn 100% trong bãi) ── */}
       <rect
-        x="-47.5"
-        y="9.0"
-        width="6.0"
-        height="27.0"
+        x="-40.8"
+        y="4.0"
+        width="5.6"
+        height="25.0"
         rx="0.8"
         fill="#0284c7"
         fillOpacity="0.06"
@@ -132,21 +126,13 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
         strokeDasharray="1.2 0.8"
       />
 
-      {/* ── Nhãn Phân Khu (Zone Labels) ── */}
-      <text x="0" y="-52.5" textAnchor="middle" fontSize="1.6" fontWeight="800" fill="var(--text-main)">
-        ZONE L
-      </text>
-      <text x="-44.5" y="-38.2" textAnchor="middle" fontSize="1.4" fontWeight="800" fill="var(--text-main)">
-        ZONE K
-      </text>
-
-      {/* Huy hiệu Khu Sạc Xe Điện nằm gọn trong khung bản đồ (x từ -49.3 đến -39.7) */}
-      <g transform="translate(-44.5, 38.6)">
+      {/* Huy hiệu Khu Sạc Xe Điện nằm gọn trong khung bản đồ */}
+      <g transform="translate(-38, 31.8)">
         <rect
-          x="-4.8"
-          y="-1.8"
-          width="9.6"
-          height="3.6"
+          x="-4.2"
+          y="-1.6"
+          width="8.4"
+          height="3.2"
           rx="0.8"
           fill="var(--bg-surface-2)"
           stroke="#0284c7"
@@ -156,7 +142,7 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
           x="0"
           y="0.45"
           textAnchor="middle"
-          fontSize="0.76"
+          fontSize="0.7"
           fontWeight="800"
           fill="#0284c7"
           letterSpacing="0.02em"
@@ -165,21 +151,14 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
         </text>
       </g>
 
-      <text x="44.5" y="-38.2" textAnchor="middle" fontSize="1.4" fontWeight="800" fill="var(--text-main)">
-        ZONE F
-      </text>
-      <text x="44.5" y="38.5" textAnchor="middle" fontSize="1.4" fontWeight="800" fill="var(--text-main)">
-        ZONE E
-      </text>
-
       {/* ── Cụm cổng kiểm soát Check-in (VÀO) và Check-out (RA) ── */}
       {/* Đảo phân cách giữa 2 làn cổng */}
       <rect
-        x="-0.9"
-        y="47.5"
-        width="1.8"
-        height="13"
-        rx="0.9"
+        x="-0.8"
+        y="31.5"
+        width="1.6"
+        height="11.5"
+        rx="0.8"
         fill="var(--bg-surface-2)"
         stroke="var(--border-main)"
         strokeWidth="0.35"
@@ -187,62 +166,61 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
 
       {/* Bốt kiểm soát VÀO */}
       <rect
-        x="-9.6"
-        y="49.2"
-        width="4.8"
-        height="4.2"
+        x="-7.5"
+        y="32.8"
+        width="4.2"
+        height="3.6"
         rx="0.6"
         fill="var(--bg-surface)"
         stroke="var(--border-main)"
         strokeWidth="0.35"
       />
-      <text x="-7.2" y="51.8" textAnchor="middle" fontSize="1.2" fontWeight="700" fill="var(--text-main)">
+      <text x="-5.4" y="35.2" textAnchor="middle" fontSize="1.1" fontWeight="700" fill="var(--text-main)">
         VÀO
       </text>
       <line
-        x1="-7.2"
-        y1="59.8"
-        x2="-7.2"
-        y2="54.2"
+        x1="-5.4"
+        y1="42.2"
+        x2="-5.4"
+        y2="37.2"
         stroke="#10b981"
         strokeWidth="0.45"
         markerEnd="url(#outdoor-entry-arrow)"
       />
-      <text x="-7.2" y="62.5" textAnchor="middle" fontSize="1.5" fontWeight="800" fill="#10b981">
+      <text x="-5.4" y="44.6" textAnchor="middle" fontSize="1.3" fontWeight="800" fill="#10b981">
         Lối vào
       </text>
 
       {/* Bốt kiểm soát RA */}
       <rect
-        x="4.8"
-        y="49.2"
-        width="4.8"
-        height="4.2"
+        x="3.3"
+        y="32.8"
+        width="4.2"
+        height="3.6"
         rx="0.6"
         fill="var(--bg-surface)"
         stroke="var(--border-main)"
         strokeWidth="0.35"
       />
-      <text x="7.2" y="51.8" textAnchor="middle" fontSize="1.2" fontWeight="700" fill="var(--text-main)">
+      <text x="5.4" y="35.2" textAnchor="middle" fontSize="1.1" fontWeight="700" fill="var(--text-main)">
         RA
       </text>
       <line
-        x1="7.2"
-        y1="54.2"
-        x2="7.2"
-        y2="59.8"
+        x1="5.4"
+        y1="37.2"
+        x2="5.4"
+        y2="42.2"
         stroke="#ef4444"
         strokeWidth="0.45"
         markerEnd="url(#outdoor-exit-arrow)"
       />
-      <text x="7.2" y="62.5" textAnchor="middle" fontSize="1.5" fontWeight="800" fill="#ef4444">
+      <text x="5.4" y="44.6" textAnchor="middle" fontSize="1.3" fontWeight="800" fill="#ef4444">
         Exit
       </text>
-
-
     </>
   );
 });
+
 
 OutdoorFloorStaticOverlay.displayName = 'OutdoorFloorStaticOverlay';
 
@@ -393,7 +371,50 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   onSlotSelect,
   className = '',
 }) => {
-  const allSlots = useMemo(() => generateOutdoorSlots(), []);
+  const allSlots = useMemo(() => {
+    const rawSlots = generateOutdoorSlots();
+    return rawSlots.map((slot: any) => {
+      let x = slot.position.x;
+      let z = slot.position.z;
+
+      // 1. Thu hẹp khoảng cách trục Z (Dọc)
+      if (slot.zoneCode === 'L') {
+        z = -33.5;
+      } else if (z < 0) {
+        // Dãy canopies Bắc & hàng viền Bắc: đẩy xuống gần đại lộ giữa (+6.0)
+        z = z + 6.0;
+      } else {
+        // Dãy canopies Nam & hàng viền Nam: kéo lên gần đại lộ giữa (-6.0)
+        z = z - 6.0;
+      }
+
+      // 2. Thu hẹp khoảng cách trục X (Ngang) cân đối giữa các làn
+      if (slot.zoneCode !== 'L') {
+        if (x < -40) {
+          x = -38.0; // Hàng viền Tây (Zone K & Khu Sạc EV)
+        } else if (x > 40) {
+          x = 38.0; // Hàng viền Đông (Zone F & Zone E)
+        } else if (x < -15) {
+          x = x + 2.0; // Canopies J & A
+        } else if (x < 0) {
+          x = x + 1.5; // Canopies I & B
+        } else if (x <= 15) {
+          x = x - 1.5; // Canopies H & C
+        } else {
+          x = x - 2.0; // Canopies G & D
+        }
+      }
+
+      return {
+        ...slot,
+        position: {
+          ...slot.position,
+          x,
+          z,
+        },
+      };
+    });
+  }, []);
   const [liveSlots, setLiveSlots] = useState<Record<string, LiveSlot>>({});
   const [hoveredSlotId, setHoveredSlotId] = useState<string | null>(null);
   const activeSelectedId = selectedSlotId ?? null;
@@ -568,7 +589,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         }}
       >
         <svg
-          viewBox="-51 -54.5 102 119"
+          viewBox="-44 -38 88 85"
           xmlns="http://www.w3.org/2000/svg"
           className="h-full w-full max-h-[92vh]"
           preserveAspectRatio="xMidYMid meet"
@@ -587,10 +608,8 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
             </marker>
           </defs>
 
-          {/* 1. Tầng tĩnh nền bãi, vạch chia cắt, cổng, NVS, Zone labels */}
+          {/* 1. Tầng tĩnh nền bãi, WC, trạm sạc EV, cổng kiểm soát */}
           <OutdoorFloorStaticOverlay
-            lotWidth={dimensions.lotWidth}
-            lotDepth={dimensions.lotDepth}
             onClearSelection={handleClearSelection}
           />
 
