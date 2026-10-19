@@ -193,9 +193,10 @@ export class RaycastSystem {
         // Hiển thị khung viền 3D màu vàng quanh ô đang hover (không làm mất màu status của slot)
         if (slot !== this.selectedSlot && this.hoverIndicator) {
           const floorGroup = this.floorGroups?.find((fg) => fg.userData.floorIndex === slot.floorIndex);
-          const worldY = (floorGroup ? floorGroup.position.y : 0) + 0.08;
+          const baseY = floorGroup ? floorGroup.position.y : (slot.position?.y || 0);
+          const worldY = baseY + 0.08;
           this.hoverIndicator.position.set(slot.position.x, worldY, slot.position.z);
-          this.hoverIndicator.rotation.set(0, slot.rotationY, 0);
+          this.hoverIndicator.rotation.set(0, slot.rotationY || 0, 0);
           this.hoverIndicator.visible = true;
         } else if (this.hoverIndicator) {
           this.hoverIndicator.visible = false;
@@ -297,9 +298,10 @@ export class RaycastSystem {
       // Hiển thị khung viền chữ nhật 3D màu vàng nổi bật quanh ô được chọn (không làm mất màu status)
       if (this.selectedIndicator) {
         const floorGroup = this.floorGroups?.find((fg) => fg.userData.floorIndex === slot.floorIndex);
-        const worldY = (floorGroup ? floorGroup.position.y : 0) + 0.09;
+        const baseY = floorGroup ? floorGroup.position.y : (slot.position?.y || 0);
+        const worldY = baseY + 0.09;
         this.selectedIndicator.position.set(slot.position.x, worldY, slot.position.z);
-        this.selectedIndicator.rotation.set(0, slot.rotationY, 0);
+        this.selectedIndicator.rotation.set(0, slot.rotationY || 0, 0);
         this.selectedIndicator.visible = true;
       }
       if (this.hoverIndicator) {
@@ -326,5 +328,10 @@ export class RaycastSystem {
     this.domElement.removeEventListener('pointermove', this._onPointerMove);
     this.domElement.removeEventListener('pointerdown', this._onPointerDown);
     this.domElement.removeEventListener('pointerup', this._onPointerUp);
+
+    if (this.scene) {
+      if (this.hoverIndicator) this.scene.remove(this.hoverIndicator);
+      if (this.selectedIndicator) this.scene.remove(this.selectedIndicator);
+    }
   }
 }

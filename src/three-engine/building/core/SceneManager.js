@@ -41,14 +41,15 @@ export class SceneManager {
     if (savedCameraPosition) {
       this.camera.position.set(savedCameraPosition.x, savedCameraPosition.y, savedCameraPosition.z);
     } else {
-      this.camera.position.set(75, 55, 85);
+      this.camera.position.set(0, 58, 92);
     }
 
     // 3. WebGLRenderer
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance',
-      stencil: false
+      stencil: false,
+      logarithmicDepthBuffer: true
     });
     this.renderer.setSize(this.width, this.height, false);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -73,6 +74,8 @@ export class SceneManager {
     this.cameraController = new CameraController(this.camera, this.renderer.domElement);
     if (savedControlsTarget && this.cameraController.controls) {
       this.cameraController.controls.target.set(savedControlsTarget.x, savedControlsTarget.y, savedControlsTarget.z);
+    } else if (this.cameraController.controls) {
+      this.cameraController.controls.target.set(0, 6.5, 0);
     }
   }
 

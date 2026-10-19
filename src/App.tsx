@@ -9,6 +9,7 @@ import LotManagementPage from './pages/admin/LotManagementPage';
 import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
 import LoginPage from './pages/customer/LoginPage';
 import RegisterPage from './pages/customer/RegisterPage';
+import FindParkingPage from './pages/customer/FindParkingPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
@@ -55,10 +56,18 @@ function App() {
 
           {/* Protected Customer Routes (BẮT BUỘC ĐĂNG NHẬP MỚI VÀO ĐƯỢC) */}
           <Route
+            path="/find"
+            element={
+              <ProtectedRoute>
+                <FindParkingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/lots"
             element={
               <ProtectedRoute>
-                <Navigate to="/lots/lot-central" replace />
+                <Navigate to="/find" replace />
               </ProtectedRoute>
             }
           />

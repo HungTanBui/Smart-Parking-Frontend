@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useSearchParams, useLocation } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { useSearchParams, useLocation, useParams } from 'react-router-dom';
+import { ChevronRight, Layers, Cuboid } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
@@ -20,37 +20,60 @@ interface LotOverviewPageProps {
 
 export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = 'overview' }) => {
   const { theme } = useThemeStore();
+  const { lotId = 'lot-central' } = useParams<{ lotId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
 
+  const isOutdoor = lotId === 'lot-outdoor' || lotId === 'lot-b' || lotId?.includes('outdoor');
+
   const [activeTab, setActiveTab] = useState<'overview' | 'pricing'>(initialTab);
 
-  // Khôi phục viewMode từ URL param '?view=...' hoặc localStorage để không bị nhảy lại 2D khi reload trang
+  // Khi vào bất kỳ bãi nào, mặc định luôn hiển thị chế độ 2D trước tiên theo yêu cầu
   const [viewMode, setViewMode] = useState<'3d' | '2d' | 'sky'>(() => {
     const urlView = searchParams.get('view');
     if (urlView === '3d' || urlView === '2d' || urlView === 'sky') return urlView;
     if (location.pathname.endsWith('/map')) return '3d';
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('spacein_lot_view_mode') : null;
-    if (saved === '3d' || saved === '2d' || saved === 'sky') return saved as '3d' | '2d' | 'sky';
     return '2d';
   });
 
-  // Mặc định: Nếu ở chế độ 3D -> xem toàn cảnh (null); nếu ở 2D -> xem tầng G (0)
-  const [currentFloor, setCurrentFloor] = useState<number | null>(() => {
-    const urlView = searchParams.get('view');
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('spacein_lot_view_mode') : null;
-    const activeMode = urlView || (location.pathname.endsWith('/map') ? '3d' : saved) || '2d';
-    return activeMode === '2d' ? 0 : null;
-  });
+  // Mặc định: Nếu ở chế độ 2D -> xem tầng G / Mặt sân (0)
+  const [currentFloor, setCurrentFloor] = useState<number | null>(0);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(null);
 
   // Tải thông tin tổng quan bãi xe từ Database khi mount
   useEffect(() => {
+    if (isOutdoor) {
+      setFacilityInfo({
+        id: 'lot-outdoor',
+        code: 'LOT-OUTDOOR-B',
+        name: 'Bãi xe ngoài trời B',
+        address: 'Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức',
+        totalFloors: 1,
+        totalCapacity: 200,
+        availableSlots: 68,
+        occupiedSlots: 108,
+        reservedSlots: 24,
+        maintenanceSlots: 0,
+        width: 100,
+        depth: 120,
+        floorHeight: 4,
+        imageUrl: '/lot-outdoor-b.jpg',
+        floors: [
+          {
+            floorNumber: 0,
+            name: 'Ngoài trời',
+            totalSlots: 200,
+            availableSlots: 68,
+          },
+        ],
+      });
+      return;
+    }
     ParkingSpotService.getFacilityInfo().then((info) => {
       if (info) setFacilityInfo(info);
     });
-  }, []);
+  }, [isOutdoor]);
 
   // Khi hoàn thành chuyển động thu gọn/mở rộng sidebar, cập nhật resize 1 lần để Three.js căn nét tuyệt đối
   useEffect(() => {
@@ -123,8 +146,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   }, []);
 
   const handleFloorChange = (floorIndex: number | null) => {
-    setCurrentFloor(floorIndex);
-    bus.emit('ui:isolate-floor', floorIndex);
+    const nextFloor = isOutdoor ? 0 : floorIndex;
+    setCurrentFloor(nextFloor);
+    bus.emit('ui:isolate-floor', nextFloor);
   };
 
   const handleViewModeChange = useCallback((mode: '3d' | '2d' | 'sky') => {
@@ -144,14 +168,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     );
     if (mode === '3d' || mode === 'sky') {
       // Phương án 1: Từ 2D sang 3D thì reset lại góc nhìn toàn cảnh tòa nhà (Tất cả tầng)
-      handleFloorChange(null);
+      handleFloorChange(isOutdoor ? 0 : null);
       setSelectedSpot(null);
       bus.emit('slot:clear-selection');
     } else if (mode === '2d' && currentFloor === null) {
       // Chuyển sang 2D: Mặc định chọn Tầng G nếu trước đó đang xem toàn cảnh 3D
       handleFloorChange(0);
     }
-  }, [currentFloor, setSearchParams]);
+  }, [currentFloor, setSearchParams, isOutdoor]);
 
   const handleSelectOptimalSpot = () => {
     handleFloorChange(1);
@@ -170,12 +194,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     alert(`Xác nhận giữ chỗ thành công cho ô: ${spotId}\nMã đặt chỗ: PK-${Math.floor(100000 + Math.random() * 900000)}`);
   };
 
-  const floorList = [
-    { index: 0, label: 'Tầng G' },
-    { index: 1, label: 'Tầng F1' },
-    { index: 2, label: 'Tầng F2' },
-    { index: 3, label: 'Rooftop' },
-  ];
+  const floorList = isOutdoor
+    ? [{ index: 0, label: 'Ngoài trời' }]
+    : [
+        { index: 0, label: 'Tầng G' },
+        { index: 1, label: 'Tầng F1' },
+        { index: 2, label: 'Tầng F2' },
+        { index: 3, label: 'Tầng thượng' },
+      ];
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden font-['Be_Vietnam_Pro',sans-serif] select-none transition-colors">
@@ -238,7 +264,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
                 </button>
               )}
               {floorList.map((fl) => {
-                const isActive = currentFloor === fl.index;
+                const isActive = isOutdoor || currentFloor === fl.index;
                 return (
                   <button
                     key={fl.index}
@@ -258,7 +284,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
             {(viewMode === '3d' || viewMode === 'sky') && (
               <div className="w-full h-full">
                 <ParkingCanvas
-                  lotId="lot-central"
+                  lotId={lotId}
                   floorId={currentFloor}
                   theme={theme}
                   ui="embedded"
@@ -289,28 +315,90 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
 
             {viewMode === '2d' && (
               <div className="w-full h-full">
-                <ParkingSVGMap
-                  lotId="lot-central"
-                  floorId={currentFloor}
-                  selectedSlotId={selectedSpot?.id}
-                  className="w-full h-full"
-                  onSlotSelect={(slot) => {
-                    if (!slot) {
-                      setSelectedSpot(null);
-                      return;
-                    }
-                    const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                    const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
-                    setSelectedSpot({
-                      id: slot.id,
-                      floorName: fName,
-                      zone: rowLabel,
-                      pricePer90Min: '30.000 đ',
-                      isNearElevator: slot.col <= 4,
-                      status: slot.status,
-                    });
-                  }}
-                />
+                {isOutdoor ? (
+                  /* Mặt phẳng trắng chưa có slot đang đợi khởi tạo cho Bãi B theo yêu cầu */
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-white text-slate-800 overflow-hidden relative select-none">
+                    {/* Architectural Blueprint Background Grid */}
+                    <svg
+                      className="absolute inset-0 w-full h-full pointer-events-none opacity-40"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <defs>
+                        <pattern id="whitePlaneGrid" width="30" height="30" patternUnits="userSpaceOnUse">
+                          <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#e2e8f0" strokeWidth="0.8" />
+                        </pattern>
+                      </defs>
+                      <rect width="100%" height="100%" fill="url(#whitePlaneGrid)" />
+                    </svg>
+
+                    {/* Outer Lot Perimeter Border Plane */}
+                    <div className="relative w-full max-w-4xl h-[70vh] max-h-[560px] bg-white rounded-3xl border-2 border-dashed border-slate-300 shadow-sm flex flex-col items-center justify-center p-8 z-10">
+                      {/* Corner Marks */}
+                      <span className="absolute top-3 left-4 text-[10px] font-['JetBrains_Mono',monospace] text-slate-400">
+                        [0.00, 0.00] - TÂY NAM
+                      </span>
+                      <span className="absolute top-3 right-4 text-[10px] font-['JetBrains_Mono',monospace] text-slate-400">
+                        [100.00m x 120.00m] - ĐÔNG NAM
+                      </span>
+                      <span className="absolute bottom-3 left-4 text-[10px] font-['JetBrains_Mono',monospace] text-slate-400">
+                        KHUÔN VIÊN BÃI NGOÀI TRỜI B
+                      </span>
+                      <span className="absolute bottom-3 right-4 text-[10px] font-['JetBrains_Mono',monospace] text-slate-400">
+                        200 Ô ĐỖ (MÁI CHE SOLAR)
+                      </span>
+
+                      {/* Center Card */}
+                      <div className="flex flex-col items-center p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-md max-w-sm text-center">
+                        <div className="size-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3 shadow-inner">
+                          <Layers size={24} />
+                        </div>
+
+                        <h3 className="text-base font-bold text-slate-900 tracking-tight mb-1">
+                          Bãi xe ngoài trời B
+                        </h3>
+
+                        <p className="text-xs font-semibold text-emerald-600 mb-2">
+                          Mặt phẳng 2D đang đợi khởi tạo
+                        </p>
+
+                        <p className="text-xs text-slate-500 leading-relaxed mb-4">
+                          Sơ đồ 2D vector của bãi này hiện chưa được khởi tạo. Bạn có thể chuyển sang chế độ 3D để trải nghiệm toàn cảnh bãi đỗ xe ngoài trời với đầy đủ 200 ô đỗ.
+                        </p>
+
+                        <button
+                          onClick={() => handleViewModeChange('3d')}
+                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+                        >
+                          <Cuboid size={14} />
+                          <span>Xem mô hình 3D thực tế</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <ParkingSVGMap
+                    lotId="lot-central"
+                    floorId={currentFloor}
+                    selectedSlotId={selectedSpot?.id}
+                    className="w-full h-full"
+                    onSlotSelect={(slot) => {
+                      if (!slot) {
+                        setSelectedSpot(null);
+                        return;
+                      }
+                      const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                      const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                      setSelectedSpot({
+                        id: slot.id,
+                        floorName: fName,
+                        zone: rowLabel,
+                        pricePer90Min: '30.000 đ',
+                        isNearElevator: slot.col <= 4,
+                        status: slot.status,
+                      });
+                    }}
+                  />
+                )}
               </div>
             )}
 

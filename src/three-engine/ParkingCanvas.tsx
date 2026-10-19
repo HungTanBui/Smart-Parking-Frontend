@@ -3,6 +3,8 @@ import { Loader2, Cuboid, Sparkles } from 'lucide-react';
 // @ts-ignore
 import { createBuildingViewer } from './building/createBuildingViewer.js';
 // @ts-ignore
+import { createOutdoorFacility } from './outdoor/createOutdoorFacility.js';
+// @ts-ignore
 import { bus } from './building/core/EventBus.js';
 // @ts-ignore
 import { generateBuildingSlots } from './building/data/buildingConfig.js';
@@ -58,6 +60,32 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
 
     const initViewer = async () => {
       let lotJsonConfig: any = null;
+
+      const isOutdoor =
+        lotId === 'lot-outdoor' ||
+        lotId === 'lot-b' ||
+        lotId === 'parking-facility-outdoor-aerial-200' ||
+        Boolean(lotId?.toLowerCase().includes('outdoor'));
+
+      if (isOutdoor) {
+        try {
+          if (!containerRef.current) return;
+          // @ts-ignore
+          const viewer = createOutdoorFacility(containerRef.current, {
+            theme,
+            ui,
+            lotId,
+          });
+          viewerRef.current = viewer;
+        } catch (err) {
+          console.error('[ParkingCanvas] Error initializing outdoor 3D viewer:', err);
+        } finally {
+          if (!isCancelled) {
+            setIsLoading(false);
+          }
+        }
+        return;
+      }
 
       // 1. Tải cấu hình JSON riêng biệt của bãi xe (có bộ đệm cache trong RAM để mở lại 3D tức thì)
       const targetUrl = configUrl || (lotId === 'lot-central' ? '/layouts/lot_nguyen_hue.json' : `/layouts/${lotId || 'lot_nguyen_hue'}.json`);

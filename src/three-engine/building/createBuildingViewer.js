@@ -44,6 +44,11 @@ export function createBuildingViewer(appContainer, options = {}) {
   const controls = sceneManager.cameraController.getControls();
   const domElement = sceneManager.getDomElement();
 
+  // Set initial camera perspective to direct frontal overview (góc chính diện)
+  camera.position.set(0, 58, 92);
+  controls.target.set(0, 6.5, 0);
+  controls.update();
+
   if (import.meta.env?.DEV) {
     window.__CAMERA__ = camera;
     window.__CONTROLS__ = controls;

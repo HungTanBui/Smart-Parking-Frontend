@@ -64,15 +64,16 @@ export class TextureGenerator {
       // Hạt mịn nền
       let n = (Math.random() - 0.5) * 22;
 
-      // Hạt sỏi sẫm màu & hạt thạch anh sáng
-      const randP = Math.random();
-      if (randP < 0.07) {
+      // Hạt sỏi sẫm màu (~7% xác suất)
+      if (Math.random() < 0.07) {
         n -= (12 + Math.random() * 22);
-      } else if (randP < 0.14) {
+      }
+      // Hạt cát/thạch anh sáng màu (~7% xác suất)
+      else if (Math.random() < 0.07) {
         n += (12 + Math.random() * 22);
       }
 
-      data[i]     = Math.min(255, Math.max(0, data[i] + n * 1.02));
+      data[i] = Math.min(255, Math.max(0, data[i] + n * 1.02));
       data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n * 0.98));
       data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n * 0.95));
       data[i + 3] = 255;
@@ -121,7 +122,7 @@ export class TextureGenerator {
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
       const n = (Math.random() - 0.5) * 12;
-      data[i]     = Math.min(255, Math.max(0, data[i] + n));
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
       data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
       data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
       data[i + 3] = 255;
@@ -171,7 +172,7 @@ export class TextureGenerator {
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
       const n = (Math.random() - 0.5) * 12;
-      data[i]     = Math.min(255, Math.max(0, data[i] + n));
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
       data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
       data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
       data[i + 3] = 255;
@@ -200,44 +201,11 @@ export class TextureGenerator {
     const imgData = ctx.getImageData(0, 0, width, height);
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
-      const randB = Math.random();
-      if (randB < 0.07) n -= (15 + Math.random() * 20);
-      else if (randB < 0.14) n += (15 + Math.random() * 20);
+      let n = (Math.random() - 0.5) * 24;
+      if (Math.random() < 0.07) n -= (15 + Math.random() * 20);
+      else if (Math.random() < 0.07) n += (15 + Math.random() * 20);
 
       const v = Math.min(255, Math.max(0, 128 + n));
-      data[i]     = v;
-      data[i + 1] = v;
-      data[i + 2] = v;
-      data[i + 3] = 255;
-    }
-    ctx.putImageData(imgData, 0, 0);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    return texture;
-  }
-
-  /**
-   * Micro stone & sand aggregate roughness/bump map for concrete floor
-   * Breaks up plastic specular reflections, matching outdoor pavement
-   */
-  static createConcreteRoughnessTexture(width = 512, height = 512) {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-
-    // Concrete base roughness (0.86)
-    ctx.fillStyle = '#dbdbdb';
-    ctx.fillRect(0, 0, width, height);
-
-    // Fine sand grit and micro aggregate voids
-    const imgData = ctx.getImageData(0, 0, width, height);
-    const data = imgData.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const grit = (Math.random() - 0.5) * 50;
-      const v = Math.min(255, Math.max(60, 219 + grit));
       data[i] = v;
       data[i + 1] = v;
       data[i + 2] = v;
@@ -246,61 +214,6 @@ export class TextureGenerator {
     ctx.putImageData(imgData, 0, 0);
 
     const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    return texture;
-  }
-
-  /**
-   * High-realism macro concrete & pavement texture
-   * Slate asphalt/concrete base tone with organic aggregate variations
-   */
-  static createRealisticConcreteMacroTexture(width = 2048, height = 2048) {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-
-    // 1. Natural slate asphalt base tone matching user reference photo: #58606d (rgb: 88, 96, 109)
-    ctx.fillStyle = '#58606d';
-    ctx.fillRect(0, 0, width, height);
-
-    // 2. Multi-layer organic bitumen & fine-aggregate tonal nuances (soft variance without blotches)
-    const cloudTones = ['#525a66', '#5c6472', '#505864', '#606876', '#565e6b', '#59616e'];
-    for (let i = 0; i < 40; i++) {
-      const cx = Math.random() * width;
-      const cy = Math.random() * height;
-      const r = 160 + Math.random() * 380;
-      const g = ctx.createRadialGradient(cx, cy, 20, cx, cy, r);
-      g.addColorStop(0, cloudTones[i % cloudTones.length]);
-      g.addColorStop(1, 'transparent');
-      ctx.globalAlpha = 0.04 + Math.random() * 0.04;
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1.0;
-
-    const imgData = ctx.getImageData(0, 0, width, height);
-    const data = imgData.data;
-    for (let i = 0; i < data.length; i += 4) {
-      let n = (Math.random() - 0.5) * 16;
-      const randM = Math.random();
-      if (randM < 0.035) {
-        n -= (10 + Math.random() * 20);
-      } else if (randM < 0.07) {
-        n += (10 + Math.random() * 20);
-      }
-      data[i] = Math.min(255, Math.max(0, data[i] + n));
-      data[i + 1] = Math.min(255, Math.max(0, data[i] + n));
-      data[i + 2] = Math.min(255, Math.max(0, data[i] + n));
-      data[i + 3] = 255;
-    }
-    ctx.putImageData(imgData, 0, 0);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     return texture;
@@ -363,7 +276,7 @@ export class TextureGenerator {
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
       const n = (Math.random() - 0.5) * 12;
-      data[i]     = Math.min(255, Math.max(0, data[i] + n));
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
       data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
       data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
       data[i + 3] = 255;
@@ -460,7 +373,7 @@ export class TextureGenerator {
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
       const n = (Math.random() - 0.5) * 8;
-      data[i]     = Math.min(255, Math.max(0, data[i] + n));
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
       data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
       data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
       data[i + 3] = 255;
@@ -530,7 +443,7 @@ export class TextureGenerator {
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
       const n = (Math.random() - 0.5) * 8;
-      data[i]     = Math.min(255, Math.max(0, data[i] + n));
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
       data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
       data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
       data[i + 3] = 255;
@@ -594,7 +507,7 @@ export class TextureGenerator {
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
       const n = (Math.random() - 0.5) * 10;
-      data[i]     = Math.min(255, Math.max(0, data[i] + n));
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
       data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
       data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
       data[i + 3] = 255;
@@ -791,7 +704,7 @@ export class TextureGenerator {
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
       const n = (Math.random() - 0.5) * 14;
-      data[i]     = Math.min(255, Math.max(0, data[i] + n));
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
       data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
       data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
       data[i + 3] = 255;
@@ -847,73 +760,809 @@ export class TextureGenerator {
     texture.wrapT = THREE.ClampToEdgeWrapping;
     return texture;
   }
-}
 
-// In-memory canvas cache for instant texture reuse across page navigations
-const _canvasCache = new Map();
+  /**
+   * Procedural outdoor dark asphalt road texture with subtle aggregate speckles and wear marks
+   */
+  static createAsphaltTexture(width = 1024, height = 1024) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
 
-function memoizeTexture(targetMethod, name) {
-  return function (...args) {
-    const key = `${name}_${args.join('_')}`;
-    const cached = _canvasCache.get(key);
-    if (!cached) {
-      const tex = targetMethod.apply(this, args);
-      if (tex && tex.image) {
-        _canvasCache.set(key, {
-          canvas: tex.image,
-          wrapS: tex.wrapS,
-          wrapT: tex.wrapT,
-          colorSpace: tex.colorSpace,
+    // 1. Base dark asphalt color
+    ctx.fillStyle = '#22262c';
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Subtle organic variations (tire wear / weathering)
+    const tones = ['#282c33', '#1e2126', '#252930', '#1b1e22', '#2c3138'];
+    for (let i = 0; i < 30; i++) {
+      const cx = Math.random() * width;
+      const cy = Math.random() * height;
+      const radius = 80 + Math.random() * 220;
+      const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, radius);
+      grad.addColorStop(0, tones[i % tones.length]);
+      grad.addColorStop(1, 'transparent');
+      ctx.globalAlpha = 0.08 + Math.random() * 0.08;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+
+    // 3. Fine mineral aggregate noise
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const noise = (Math.random() - 0.5) * 22;
+      data[i] = Math.min(255, Math.max(0, data[i] + noise));
+      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise));
+      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise));
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * Procedural photovoltaic solar panel texture with cell grid, busbars, and anti-reflective sheen
+   */
+  static createSolarPanelTexture(width = 512, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // 1. Silver aluminum module outer frame
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. White backsheet grid
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(4, 4, width - 8, height - 8);
+
+    // 3. 4x8 Photovoltaic Silicon Solar Cells Grid
+    const cols = 4;
+    const rows = 8;
+    const pad = 3;
+    const cellW = (width - 8 - (cols - 1) * pad) / cols;
+    const cellH = (height - 8 - (rows - 1) * pad) / rows;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = 4 + c * (cellW + pad);
+        const y = 4 + r * (cellH + pad);
+
+        // Deep crystalline photovoltaic blue gradient
+        const cellGrad = ctx.createLinearGradient(x, y, x + cellW, y + cellH);
+        cellGrad.addColorStop(0.0, '#1d3557');
+        cellGrad.addColorStop(0.5, '#15253e');
+        cellGrad.addColorStop(1.0, '#101d30');
+        ctx.fillStyle = cellGrad;
+        ctx.fillRect(x, y, cellW, cellH);
+
+        // Chamfered diamond corner cuts (monocrystalline wafer hallmark)
+        ctx.fillStyle = '#cbd5e1';
+        const ch = 5;
+        // Top-left
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ch, y); ctx.lineTo(x, y + ch); ctx.fill();
+        // Top-right
+        ctx.beginPath(); ctx.moveTo(x + cellW, y); ctx.lineTo(x + cellW - ch, y); ctx.lineTo(x + cellW, y + ch); ctx.fill();
+        // Bottom-left
+        ctx.beginPath(); ctx.moveTo(x, y + cellH); ctx.lineTo(x + ch, y + cellH); ctx.lineTo(x, y + cellH - ch); ctx.fill();
+        // Bottom-right
+        ctx.beginPath(); ctx.moveTo(x + cellW, y + cellH); ctx.lineTo(x + cellW - ch, y + cellH); ctx.lineTo(x + cellW, y + cellH - ch); ctx.fill();
+
+        // 2 Crisp silver busbar lines per cell (clean, no micro-fingers to prevent moire)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.6;
+        [0.33, 0.67].forEach((frac) => {
+          const bx = x + cellW * frac;
+          ctx.beginPath();
+          ctx.moveTo(bx, y);
+          ctx.lineTo(bx, y + cellH);
+          ctx.stroke();
         });
       }
-      return tex;
     }
-    const tex = new THREE.CanvasTexture(cached.canvas);
-    tex.wrapS = cached.wrapS;
-    tex.wrapT = cached.wrapT;
-    if (cached.colorSpace) tex.colorSpace = cached.colorSpace;
-    return tex;
-  };
+
+    // Heavy perimeter silver aluminum frame border
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, width - 4, height - 4);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.anisotropy = 8;
+    return texture;
+  }
+
+  /**
+   * Procedural manicured lawn / grass texture for landscape planter strips
+   */
+  static createGrassTexture(width = 512, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Base rich green
+    ctx.fillStyle = '#2d5a27';
+    ctx.fillRect(0, 0, width, height);
+
+    // Multitone grass flecks
+    const grassColors = ['#366e2f', '#24481f', '#3f7c37', '#1e3c1a', '#47893e'];
+    for (let i = 0; i < 25; i++) {
+      const cx = Math.random() * width;
+      const cy = Math.random() * height;
+      const r = 40 + Math.random() * 80;
+      const g = ctx.createRadialGradient(cx, cy, 5, cx, cy, r);
+      g.addColorStop(0, grassColors[i % grassColors.length]);
+      g.addColorStop(1, 'transparent');
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+
+    // Fine organic grass blade noise
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const n = (Math.random() - 0.5) * 35;
+      data[i] = Math.min(255, Math.max(0, data[i] + n * 0.7));
+      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
+      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n * 0.5));
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * Corrugated teal steel roofing texture with ribbed shadows and subtle metallic sheen
+   */
+  static createCorrugatedTealRoofTexture(width = 512, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Base pale teal/cyan color (matches photo)
+    ctx.fillStyle = '#94b8b9';
+    ctx.fillRect(0, 0, width, height);
+
+    // Standing seam metal roof panels (clean, wide 64px ribs to eliminate moire vibration)
+    const ribStep = 64;
+    for (let x = 0; x < width; x += ribStep) {
+      // Soft standing seam highlight and shadow
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
+      ctx.fillRect(x, 0, 3, height);
+      ctx.fillStyle = 'rgba(40, 75, 78, 0.25)';
+      ctx.fillRect(x + 3, 0, 3, height);
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.anisotropy = 8;
+    return texture;
+  }
+
+  /**
+   * Macro concrete ground texture for outdoor parking facility
+   * Pure architectural concrete floor matching user request:
+   * "bỏ vết bánh xe và ống cống trên sàn, tôi muốn nó giống như một sàn bê tông thật"
+   * - Natural concrete base tone (#d2d6da)
+   * - Multi-layered organic hydration/curing mottling
+   * - Subtle rotary power-trowel swirl arcs (vết xoa nền bê tông cơ học)
+   * - Precision saw-cut expansion joint grid (khe ron co giãn / rãnh cắt bê tông phân chia tấm slab)
+   * - Natural aggregate speckles (quartz sand & fine basalt mineral flecks)
+   * - Micro-porosity noise for authentic matte concrete scattering
+   * - NO tire marks, NO oil stains
+   */
+  static createRealisticConcreteMacroTexture(width = 2048, height = 2048) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // 1. Natural architectural slate asphalt/concrete base tone matching frontend reference: #585a5e
+    ctx.fillStyle = '#585a5e';
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Multi-layer organic bitumen & fine-aggregate tonal nuances (matching frontend reference without blue tint)
+    const cloudTones = ['#525458', '#5c5e62', '#505256', '#606266', '#56585c', '#595b5f'];
+    for (let i = 0; i < 40; i++) {
+      const cx = Math.random() * width;
+      const cy = Math.random() * height;
+      const r = 160 + Math.random() * 380;
+      const g = ctx.createRadialGradient(cx, cy, 20, cx, cy, r);
+      g.addColorStop(0, cloudTones[i % cloudTones.length]);
+      g.addColorStop(1, 'transparent');
+      ctx.globalAlpha = 0.04 + Math.random() * 0.04;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+
+    // 3. User requirement: "và tôi không muốn kẻ ô như vậy"
+    // Expansion joint grid completely removed - seamless continuous asphalt surface matching photo.
+
+    // 5. Aggregate speckles (quartz sand grains & dark basalt minerals)
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      // Subtle micro-porosity noise
+      let n = (Math.random() - 0.5) * 16;
+
+      // Dark mineral aggregate (~3.5% chance)
+      if (Math.random() < 0.035) {
+        n -= (10 + Math.random() * 20);
+      }
+      // Light quartz/silica sand grain (~3.5% chance)
+      else if (Math.random() < 0.035) {
+        n += (10 + Math.random() * 20);
+      }
+
+      data[i] = Math.min(255, Math.max(0, data[i] + n * 1.02));
+      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n * 0.98));
+      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n * 0.95));
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    return texture;
+  }
+
+  /**
+   * Alias for backward compatibility
+   */
+  static createRealisticAsphaltMacroTexture(width = 2048, height = 2048) {
+    return this.createRealisticConcreteMacroTexture(width, height);
+  }
+
+  /**
+   * High-frequency stone aggregate roughness/bump map to break up plastic specular reflections
+   */
+  static createAsphaltRoughnessTexture(width = 512, height = 512) {
+    return this.createConcreteRoughnessTexture(width, height);
+  }
+
+  /**
+   * Micro stone & sand aggregate roughness/bump map for concrete floor
+   */
+  static createConcreteRoughnessTexture(width = 512, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Concrete base roughness (0.86)
+    ctx.fillStyle = '#dbdbdb';
+    ctx.fillRect(0, 0, width, height);
+
+    // Fine sand grit and micro aggregate voids
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const grit = (Math.random() - 0.5) * 50;
+      const v = Math.min(255, Math.max(60, 219 + grit));
+      data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * Organic tree bark texture with vertical fibrous grain and fissures
+   */
+  static createBarkTexture(width = 256, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Dark woody brown base
+    ctx.fillStyle = '#3a2b1f';
+    ctx.fillRect(0, 0, width, height);
+
+    // Vertical grain furrows
+    for (let i = 0; i < 70; i++) {
+      const x = Math.random() * width;
+      const w = 2 + Math.random() * 4;
+      const g = ctx.createLinearGradient(x, 0, x + w, 0);
+      g.addColorStop(0, '#261b13');
+      g.addColorStop(0.5, '#4a382a');
+      g.addColorStop(1, '#231810');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, w, height);
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * Corrugated pale teal / cyan architectural metal roof texture
+   */
+  static createCorrugatedTealRoofTexture(width = 512, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Base pale teal
+    ctx.fillStyle = '#9ec0c2';
+    ctx.fillRect(0, 0, width, height);
+
+    // Corrugation ribs (horizontal rib crests and troughs)
+    const ribH = 16;
+    const numRibs = height / ribH;
+    for (let r = 0; r < numRibs; r++) {
+      const y = r * ribH;
+      const grad = ctx.createLinearGradient(0, y, 0, y + ribH);
+      grad.addColorStop(0, '#8aa8aa');
+      grad.addColorStop(0.3, '#9ec0c2');
+      grad.addColorStop(0.5, '#bad4d5'); // Highlight on rib crest
+      grad.addColorStop(0.7, '#9ec0c2');
+      grad.addColorStop(1, '#7e9a9c'); // Shadow in trough
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, y, width, ribH);
+    }
+
+    // Micro metallic noise
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const n = (Math.random() - 0.5) * 12;
+      data[i] = Math.min(255, Math.max(0, data[i] + n));
+      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
+      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * Photovoltaic (PV) Solar Panel Texture
+   * Monocrystalline silicon cells with dark navy blue gradient, chamfered diamond corners,
+   * silver busbars, grid fingers, white backsheet, and silver aluminum module frame.
+   */
+  static createSolarPanelTexture(width = 512, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // 1. Aluminum module frame border (silver metallic)
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(0, 0, width, height);
+
+    const frameMargin = Math.round(width * 0.025);
+    const innerW = width - frameMargin * 2;
+    const innerH = height - frameMargin * 2;
+
+    // 2. White backsheet background (visible at cell borders and chamfered diamond corners)
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(frameMargin, frameMargin, innerW, innerH);
+
+    // 3. Grid of Monocrystalline Silicon Cells (4 columns x 8 rows of wafer cells)
+    const cols = 4;
+    const rows = 8;
+    const cellMargin = 2.5;
+    const cellW = (innerW - cellMargin * (cols + 1)) / cols;
+    const cellH = (innerH - cellMargin * (rows + 1)) / rows;
+    const chamfer = Math.min(cellW, cellH) * 0.14; // Monocrystalline chamfered corners
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = frameMargin + cellMargin + c * (cellW + cellMargin);
+        const cy = frameMargin + cellMargin + r * (cellH + cellMargin);
+
+        // Draw wafer cell with chamfered octagonal corners
+        ctx.beginPath();
+        ctx.moveTo(cx + chamfer, cy);
+        ctx.lineTo(cx + cellW - chamfer, cy);
+        ctx.lineTo(cx + cellW, cy + chamfer);
+        ctx.lineTo(cx + cellW, cy + cellH - chamfer);
+        ctx.lineTo(cx + cellW - chamfer, cy + cellH);
+        ctx.lineTo(cx + chamfer, cy + cellH);
+        ctx.lineTo(cx, cy + cellH - chamfer);
+        ctx.lineTo(cx, cy + chamfer);
+        ctx.closePath();
+
+        // Dark navy blue / silicon gradient
+        const grad = ctx.createLinearGradient(cx, cy, cx + cellW, cy + cellH);
+        grad.addColorStop(0, '#152238'); // deep dark blue-grey
+        grad.addColorStop(0.5, '#1e293b'); // dark slate
+        grad.addColorStop(1, '#0f172a'); // midnight navy
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Anti-reflective coating subtle sheen
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.09)';
+        ctx.fill();
+
+        // Thin silver busbars (3 horizontal lines per cell)
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.0;
+        const numBusbars = 3;
+        for (let b = 1; b <= numBusbars; b++) {
+          const by = cy + (b / (numBusbars + 1)) * cellH;
+          ctx.beginPath();
+          ctx.moveTo(cx + 1, by);
+          ctx.lineTo(cx + cellW - 1, by);
+          ctx.stroke();
+        }
+
+        // Very fine grid contact fingers (vertical micro lines)
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.32)';
+        ctx.lineWidth = 0.5;
+        const fingers = 7;
+        for (let f = 1; f <= fingers; f++) {
+          const fx = cx + (f / (fingers + 1)) * cellW;
+          ctx.beginPath();
+          ctx.moveTo(fx, cy + 2);
+          ctx.lineTo(fx, cy + cellH - 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 8;
+    return texture;
+  }
+
+  /**
+   * Welded security wire mesh texture for perimeter fence panels
+   */
+  static createWireFenceTexture(width = 256, height = 256) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Transparent background
+    ctx.clearRect(0, 0, width, height);
+
+    // Dark charcoal / galvanized wire lines
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.88)';
+    ctx.lineWidth = 2.0;
+
+    const grid = 16;
+    for (let x = 0; x <= width; x += grid) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= height; y += grid) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * High-detail architectural sidewalk interlocking paver texture
+   * User requirement: "vỉa hè sẽ thật chi tiết, các cấu trúc xếp gạch"
+   * Features:
+   * - Running-bond interlocking rectangular stone paver grid
+   * - Multi-tone natural granite/concrete stone variations
+   * - Chamfered beveled edges on every individual paver
+   * - Crisp recessed dark cement mortar joints
+   * - Micro-aggregate mineral speckles
+   */
+  static createSidewalkPaverTexture(width = 1024, height = 1024) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // 1. Dark cement grout mortar base layer
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, width, height);
+
+    const rows = 16;
+    const cols = 16;
+    const cellH = height / rows;
+    const cellW = width / cols;
+    const mortar = 3.5; // 3.5px mortar joint
+
+    // Realistic palette of architectural paver stones (multi-tone natural stone pavers)
+    const stonePalettes = [
+      { base: '#d1d5db', hi: '#f3f4f6', lo: '#9ca3af' }, // Light stone
+      { base: '#cbd5e1', hi: '#f1f5f9', lo: '#94a3b8' }, // Slate gray
+      { base: '#e2e8f0', hi: '#ffffff', lo: '#cbd5e1' }, // Pearl gray
+      { base: '#d6d3d1', hi: '#f5f5f4', lo: '#a8a29e' }, // Warm limestone
+      { base: '#b0bec5', hi: '#eceff1', lo: '#78909c' }, // Cool quartz
+      { base: '#94a3b8', hi: '#e2e8f0', lo: '#64748b' }, // Darker granite
+      { base: '#c7d2fe', hi: '#e0e7ff', lo: '#a5b4fc' }, // Subtle mineral tint
+      { base: '#e5e7eb', hi: '#ffffff', lo: '#d1d5db' }  // White granite
+    ];
+
+    for (let r = 0; r < rows; r++) {
+      const isOffset = r % 2 === 1;
+      const xOffset = isOffset ? cellW / 2 : 0;
+
+      for (let c = -1; c <= cols + 1; c++) {
+        const x = c * cellW + xOffset + mortar / 2;
+        const y = r * cellH + mortar / 2;
+        const w = cellW - mortar;
+        const h = cellH - mortar;
+
+        // Deterministic pseudo-random seed based on grid position for tile seamlessness
+        const seed = Math.abs(Math.sin((r + 1) * 12.9898 + (c + 1) * 78.233)) * 43758.5453;
+        const palIdx = Math.floor((seed - Math.floor(seed)) * stonePalettes.length);
+        const pal = stonePalettes[palIdx];
+
+        // Paver body with subtle linear gradient for 3D crown bevel
+        const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+        grad.addColorStop(0, pal.hi);
+        grad.addColorStop(0.45, pal.base);
+        grad.addColorStop(1, pal.lo);
+        ctx.fillStyle = grad;
+
+        // Rounded chamfered paver corners
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 2.5);
+        ctx.fill();
+
+        // Paver border chamfer highlight (top and left edge catch sunlight)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x + 2, y + h - 2);
+        ctx.lineTo(x + 2, y + 2);
+        ctx.lineTo(x + w - 2, y + 2);
+        ctx.stroke();
+
+        // Paver bottom/right bevel shadow (casts shadow into mortar groove)
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.50)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x + w - 2, y + 2);
+        ctx.lineTo(x + w - 2, y + h - 2);
+        ctx.lineTo(x + 2, y + h - 2);
+        ctx.stroke();
+      }
+    }
+
+    // 2. Fine quartz & granite aggregate stipple noise
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (Math.random() < 0.15) {
+        const noise = (Math.random() - 0.5) * 26;
+        data[i] = Math.min(255, Math.max(0, data[i] + noise));
+        data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise));
+        data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise));
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 8;
+    return texture;
+  }
+
+  /**
+   * Bump map for sidewalk pavers providing authentic physical mortar joint depth
+   */
+  static createSidewalkPaverBumpTexture(width = 1024, height = 1024) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Deep recessed mortar joints = pure black (0)
+    ctx.fillStyle = '#050505';
+    ctx.fillRect(0, 0, width, height);
+
+    const rows = 16;
+    const cols = 16;
+    const cellH = height / rows;
+    const cellW = width / cols;
+    const mortar = 3.5;
+
+    for (let r = 0; r < rows; r++) {
+      const isOffset = r % 2 === 1;
+      const xOffset = isOffset ? cellW / 2 : 0;
+
+      for (let c = -1; c <= cols + 1; c++) {
+        const x = c * cellW + xOffset + mortar / 2;
+        const y = r * cellH + mortar / 2;
+        const w = cellW - mortar;
+        const h = cellH - mortar;
+
+        // Raised paver surface with pillowed bevel gradient towards edges
+        const grad = ctx.createRadialGradient(
+          x + w / 2, y + h / 2, 4,
+          x + w / 2, y + h / 2, Math.max(w, h) / 1.4
+        );
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.75, '#eaeaea');
+        grad.addColorStop(1, '#666666'); // edge chamfer drops down into groove
+        ctx.fillStyle = grad;
+
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 2.5);
+        ctx.fill();
+      }
+    }
+
+    // Micro surface roughness on raised paver faces
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 60) {
+        const n = (Math.random() - 0.5) * 14;
+        const val = Math.min(255, Math.max(0, data[i] + n));
+        data[i] = val;
+        data[i + 1] = val;
+        data[i + 2] = val;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 8;
+    return texture;
+  }
+
+  /**
+   * Tactile warning & directional guide paver texture (Gạch xúc giác màu vàng)
+   * High-visibility safety yellow with raised 3D directional guide bars
+   */
+  static createTactilePaverTexture(width = 512, height = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Vibrant safety yellow base
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, 0, width, height);
+
+    // 4 longitudinal directional guide bars
+    const numBars = 4;
+    const barPitch = width / numBars;
+    const barW = barPitch * 0.44;
+
+    for (let i = 0; i < numBars; i++) {
+      const bx = i * barPitch + (barPitch - barW) / 2;
+      // Ridge gradient
+      const grad = ctx.createLinearGradient(bx, 0, bx + barW, 0);
+      grad.addColorStop(0, '#ca8a04'); // left shadow
+      grad.addColorStop(0.25, '#fef08a'); // top highlight
+      grad.addColorStop(0.75, '#fef08a');
+      grad.addColorStop(1, '#a16207'); // right shadow
+      ctx.fillStyle = grad;
+      ctx.fillRect(bx, 0, barW, height);
+
+      // Top ridge highlight strip
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.fillRect(bx + barW * 0.25, 0, barW * 0.5, height);
+    }
+
+    // Grid divider groove between tiles
+    ctx.strokeStyle = '#a16207';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(0, 0, width, height);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /**
+   * Segmented architectural granite curb stone texture with cut joints
+   */
+  static createGraniteCurbTexture(width = 512, height = 128) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Base architectural granite stone
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(0, 0, width, height);
+
+    // Segmented curb blocks (every 128px is one 1m block)
+    const blockW = 128;
+    for (let x = blockW; x < width; x += blockW) {
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(x + 2, 0);
+      ctx.lineTo(x + 2, height);
+      ctx.stroke();
+    }
+
+    // Granite aggregate speckles
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (Math.random() < 0.2) {
+        const noise = (Math.random() - 0.5) * 32;
+        data[i] = Math.min(255, Math.max(0, data[i] + noise));
+        data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise));
+        data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise));
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
 }
 
-// Wrap all procedural texture methods for 0ms subsequent calls
-[
-  'createConcreteTexture',
-  'createRampRoadTexture',
-  'createGroundTexture',
-  'createConcreteBumpTexture',
-  'createBrickTexture',
-  'createBrickBumpTexture',
-  'createFacadePanelTexture',
-  'createWallTexture',
-  'createWeatheredWhiteMetalTexture',
-  'createBillboardTexture',
-  'createDirectionalArrowTexture',
-  'createColumnTexture',
-  'createColumnBumpTexture',
-  'createConcreteRoughnessTexture',
-  'createRealisticConcreteMacroTexture',
-].forEach((methodName) => {
-  if (typeof TextureGenerator[methodName] === 'function') {
-    TextureGenerator[methodName] = memoizeTexture(TextureGenerator[methodName], methodName);
-  }
-});
 
-// Prewarm function to run in background during idle time
-TextureGenerator.prewarm = function () {
-  TextureGenerator.createConcreteTexture();
-  TextureGenerator.createConcreteBumpTexture();
-  TextureGenerator.createConcreteRoughnessTexture();
-  TextureGenerator.createRealisticConcreteMacroTexture();
-  TextureGenerator.createGroundTexture();
-  TextureGenerator.createRampRoadTexture();
-  TextureGenerator.createWallTexture();
-  TextureGenerator.createFacadePanelTexture();
-  TextureGenerator.createBrickTexture();
-  TextureGenerator.createBrickBumpTexture();
-  TextureGenerator.createColumnTexture();
-  TextureGenerator.createColumnBumpTexture();
-  TextureGenerator.createBillboardTexture();
-  TextureGenerator.createWeatheredWhiteMetalTexture();
-  TextureGenerator.createDirectionalArrowTexture();
-};
+
