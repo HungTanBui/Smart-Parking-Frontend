@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams } from 'react-router-dom';
-import { ChevronRight, Layers, Cuboid } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
@@ -9,6 +9,7 @@ import { type SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import MapLegend from '@/components/lot-detail/MapLegend';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
+import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto } from '@/services/api/parking-spot.service';
 // @ts-ignore
@@ -134,10 +135,12 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
           status: newStatus,
         };
       });
-      // Tự động đồng bộ lại số liệu thống kê bãi xe từ Database khi có biến động slot
-      ParkingSpotService.getFacilityInfo().then((info) => {
-        if (info) setFacilityInfo(info);
-      });
+      // Tự động đồng bộ lại số liệu thống kê bãi xe từ Database khi có biến động slot (cho bãi trung tâm)
+      if (!isOutdoor) {
+        ParkingSpotService.getFacilityInfo().then((info) => {
+          if (info) setFacilityInfo(info);
+        });
+      }
     });
 
     return () => {
@@ -298,8 +301,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
                     if (slot.floorIndex !== undefined) {
                       setCurrentFloor(slot.floorIndex);
                     }
-                    const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                    const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                    const fName = isOutdoor
+                      ? 'BÃI XE NĂNG LƯỢNG MẶT TRỜI (MẶT ĐẤT)'
+                      : (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                    const rowLabel = isOutdoor ? '' : (slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A'));
                     setSelectedSpot({
                       id: slot.id,
                       floorName: fName,
@@ -316,65 +321,26 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
             {viewMode === '2d' && (
               <div className="w-full h-full">
                 {isOutdoor ? (
-                  /* Mặt phẳng trắng chưa có slot đang đợi khởi tạo cho Bãi B theo yêu cầu */
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-white text-slate-800 overflow-hidden relative select-none">
-                    {/* Architectural Blueprint Background Grid */}
-                    <svg
-                      className="absolute inset-0 w-full h-full pointer-events-none opacity-40"
-                      xmlns="http://www.w3.org/2000/svg"
-                    >
-                      <defs>
-                        <pattern id="whitePlaneGrid" width="30" height="30" patternUnits="userSpaceOnUse">
-                          <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#e2e8f0" strokeWidth="0.8" />
-                        </pattern>
-                      </defs>
-                      <rect width="100%" height="100%" fill="url(#whitePlaneGrid)" />
-                    </svg>
-
-                    {/* Outer Lot Perimeter Border Plane */}
-                    <div className="relative w-full max-w-4xl h-[70vh] max-h-[560px] bg-white rounded-3xl border-2 border-dashed border-slate-300 shadow-sm flex flex-col items-center justify-center p-8 z-10">
-                      {/* Corner Marks */}
-                      <span className="absolute top-3 left-4 text-[10px] font-['JetBrains_Mono',monospace] text-slate-400">
-                        [0.00, 0.00] - TÂY NAM
-                      </span>
-                      <span className="absolute top-3 right-4 text-[10px] font-['JetBrains_Mono',monospace] text-slate-400">
-                        [100.00m x 120.00m] - ĐÔNG NAM
-                      </span>
-                      <span className="absolute bottom-3 left-4 text-[10px] font-['JetBrains_Mono',monospace] text-slate-400">
-                        KHUÔN VIÊN BÃI NGOÀI TRỜI B
-                      </span>
-                      <span className="absolute bottom-3 right-4 text-[10px] font-['JetBrains_Mono',monospace] text-slate-400">
-                        200 Ô ĐỖ (MÁI CHE SOLAR)
-                      </span>
-
-                      {/* Center Card */}
-                      <div className="flex flex-col items-center p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-md max-w-sm text-center">
-                        <div className="size-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3 shadow-inner">
-                          <Layers size={24} />
-                        </div>
-
-                        <h3 className="text-base font-bold text-slate-900 tracking-tight mb-1">
-                          Bãi xe ngoài trời B
-                        </h3>
-
-                        <p className="text-xs font-semibold text-emerald-600 mb-2">
-                          Mặt phẳng 2D đang đợi khởi tạo
-                        </p>
-
-                        <p className="text-xs text-slate-500 leading-relaxed mb-4">
-                          Sơ đồ 2D vector của bãi này hiện chưa được khởi tạo. Bạn có thể chuyển sang chế độ 3D để trải nghiệm toàn cảnh bãi đỗ xe ngoài trời với đầy đủ 200 ô đỗ.
-                        </p>
-
-                        <button
-                          onClick={() => handleViewModeChange('3d')}
-                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
-                        >
-                          <Cuboid size={14} />
-                          <span>Xem mô hình 3D thực tế</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  <OutdoorParkingSVGMap
+                    lotId={lotId}
+                    floorId={currentFloor}
+                    selectedSlotId={selectedSpot?.id}
+                    className="w-full h-full"
+                    onSlotSelect={(slot) => {
+                      if (!slot) {
+                        setSelectedSpot(null);
+                        return;
+                      }
+                      setSelectedSpot({
+                        id: slot.id,
+                        floorName: 'BÃI XE NĂNG LƯỢNG MẶT TRỜI (MẶT ĐẤT)',
+                        zone: '',
+                        pricePer90Min: '30.000 đ',
+                        isNearElevator: false,
+                        status: slot.status,
+                      });
+                    }}
+                  />
                 ) : (
                   <ParkingSVGMap
                     lotId="lot-central"
