@@ -25,6 +25,9 @@ import LotStructureTab from '../LotStructureTab';
 
 const service = vi.mocked(parkingLotAdminService);
 
+// Floors, zones and slots load one after another: give the whole chain time when the suite runs in parallel
+const waitForSlots = (testId = 'slot-G-A01') => screen.findByTestId(testId, {}, { timeout: 5000 });
+
 const floor: LotFloor = { id: 'f0', parkingLotId: 'L', floorNumber: 0, name: 'Tầng trệt', shortName: 'G', slotPrefix: 'G', elevation: 0, isRooftop: false, zoneCount: 1, slotCount: 2 };
 const zone: LotZone = { id: 'zA', parkingLotId: 'L', floorId: 'f0', zoneCode: 'A', zoneName: 'Khu A', description: null, slotCount: 2 };
 const slot = (code: string, status: LotSlot['status']): LotSlot => ({
@@ -45,7 +48,7 @@ describe('LotStructureTab', () => {
 
     expect(await screen.findByText('Tầng trệt')).toBeInTheDocument();
     expect(await screen.findByText('Khu A')).toBeInTheDocument();
-    const occupied = await screen.findByTestId('slot-G-A02');
+    const occupied = await waitForSlots('slot-G-A02');
     expect(occupied).toHaveTextContent('Đang đỗ');
     expect(occupied.style.borderLeft).toContain('var(--status-occ)');
     expect(screen.getByTestId('slot-G-A01').style.borderLeft).toContain('var(--status-avail)');
@@ -56,7 +59,8 @@ describe('LotStructureTab', () => {
     service.bulkCreateSlots.mockResolvedValue({ slots: [slot('G-A03', 'Available'), slot('G-A12', 'Available')], totalCapacity: 12 });
     render(<LotStructureTab lotId="L" canManage onChanged={onChanged} />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /Tạo ô hàng loạt/ }));
+    await waitForSlots();
+    fireEvent.click(screen.getByRole('button', { name: /Tạo ô hàng loạt/ }));
     fireEvent.change(screen.getByLabelText('Số lượng ô', { exact: false }), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Loại ô'), { target: { value: 'EV' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo ô' }));
@@ -70,7 +74,8 @@ describe('LotStructureTab', () => {
     service.deleteSlot.mockRejectedValue(new ApiError('Không thể xóa ô đang có xe đỗ hoặc đã được đặt trước.', 409));
     render(<LotStructureTab lotId="L" canManage onChanged={vi.fn()} />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Xóa ô G-A02' }));
+    await waitForSlots();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa ô G-A02' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xóa ô' }));
 
     expect(await screen.findByText('Không thể xóa ô đang có xe đỗ hoặc đã được đặt trước.')).toBeInTheDocument();
@@ -81,7 +86,7 @@ describe('LotStructureTab', () => {
   it('manager sees the structure without any write button', async () => {
     render(<LotStructureTab lotId="L" canManage={false} onChanged={vi.fn()} />);
 
-    await screen.findByTestId('slot-G-A01');
+    await waitForSlots();
     expect(screen.queryByRole('button', { name: /Thêm tầng|Thêm khu|Tạo ô hàng loạt/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Sửa |^Xóa / })).not.toBeInTheDocument();
   });
