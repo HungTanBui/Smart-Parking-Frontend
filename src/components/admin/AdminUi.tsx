@@ -249,8 +249,12 @@ export const ConfirmDialog: React.FC<{
   </Modal>
 );
 
+// index.css forces a dark green text color (!important) on every input for the light cards of the
+// customer pages; the admin inputs follow the theme text color instead so values stay readable in dark mode
 const inputClass =
-  'w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]';
+  'w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-sm ' +
+  '![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)] placeholder:text-[var(--text-muted)] ' +
+  'focus:outline-none focus:border-[var(--primary)]';
 
 export const Field: React.FC<{
   label: string;
