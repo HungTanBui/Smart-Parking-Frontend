@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useSearchParams, useLocation } from 'react-router-dom';
+import { useSearchParams, useLocation, useParams } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -10,6 +10,7 @@ import MapLegend from '@/components/lot-detail/MapLegend';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 import NaviChatbot from '@/components/landing/NaviChatbot';
+import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto } from '@/services/api/parking-spot.service';
 // @ts-ignore
@@ -21,37 +22,60 @@ interface LotOverviewPageProps {
 
 export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = 'overview' }) => {
   const { theme } = useThemeStore();
+  const { lotId = 'lot-central' } = useParams<{ lotId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
 
+  const isOutdoor = lotId === 'lot-outdoor' || lotId === 'lot-b' || lotId?.includes('outdoor');
+
   const [activeTab, setActiveTab] = useState<'overview' | 'pricing'>(initialTab);
 
-  // Khôi phục viewMode từ URL param '?view=...' hoặc localStorage để không bị nhảy lại 2D khi reload trang
+  // Khi vào bất kỳ bãi nào, mặc định luôn hiển thị chế độ 2D trước tiên theo yêu cầu
   const [viewMode, setViewMode] = useState<'3d' | '2d' | 'sky'>(() => {
     const urlView = searchParams.get('view');
     if (urlView === '3d' || urlView === '2d' || urlView === 'sky') return urlView;
     if (location.pathname.endsWith('/map')) return '3d';
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('spacein_lot_view_mode') : null;
-    if (saved === '3d' || saved === '2d' || saved === 'sky') return saved as '3d' | '2d' | 'sky';
     return '2d';
   });
 
-  // Mặc định: Nếu ở chế độ 3D -> xem toàn cảnh (null); nếu ở 2D -> xem tầng G (0)
-  const [currentFloor, setCurrentFloor] = useState<number | null>(() => {
-    const urlView = searchParams.get('view');
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('spacein_lot_view_mode') : null;
-    const activeMode = urlView || (location.pathname.endsWith('/map') ? '3d' : saved) || '2d';
-    return activeMode === '2d' ? 0 : null;
-  });
+  // Mặc định: Nếu ở chế độ 2D -> xem tầng G / Mặt sân (0)
+  const [currentFloor, setCurrentFloor] = useState<number | null>(0);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(null);
 
   // Tải thông tin tổng quan bãi xe từ Database khi mount
   useEffect(() => {
+    if (isOutdoor) {
+      setFacilityInfo({
+        id: 'lot-outdoor',
+        code: 'LOT-OUTDOOR-B',
+        name: 'Bãi xe ngoài trời B',
+        address: 'Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức',
+        totalFloors: 1,
+        totalCapacity: 200,
+        availableSlots: 68,
+        occupiedSlots: 108,
+        reservedSlots: 24,
+        maintenanceSlots: 0,
+        width: 100,
+        depth: 120,
+        floorHeight: 4,
+        imageUrl: '/lot-outdoor-b.jpg',
+        floors: [
+          {
+            floorNumber: 0,
+            name: 'Ngoài trời',
+            totalSlots: 200,
+            availableSlots: 68,
+          },
+        ],
+      });
+      return;
+    }
     ParkingSpotService.getFacilityInfo().then((info) => {
       if (info) setFacilityInfo(info);
     });
-  }, []);
+  }, [isOutdoor]);
 
   // Khi hoàn thành chuyển động thu gọn/mở rộng sidebar, cập nhật resize 1 lần để Three.js căn nét tuyệt đối
   useEffect(() => {
@@ -112,10 +136,12 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
           status: newStatus,
         };
       });
-      // Tự động đồng bộ lại số liệu thống kê bãi xe từ Database khi có biến động slot
-      ParkingSpotService.getFacilityInfo().then((info) => {
-        if (info) setFacilityInfo(info);
-      });
+      // Tự động đồng bộ lại số liệu thống kê bãi xe từ Database khi có biến động slot (cho bãi trung tâm)
+      if (!isOutdoor) {
+        ParkingSpotService.getFacilityInfo().then((info) => {
+          if (info) setFacilityInfo(info);
+        });
+      }
     });
 
     return () => {
@@ -124,8 +150,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   }, []);
 
   const handleFloorChange = (floorIndex: number | null) => {
-    setCurrentFloor(floorIndex);
-    bus.emit('ui:isolate-floor', floorIndex);
+    const nextFloor = isOutdoor ? 0 : floorIndex;
+    setCurrentFloor(nextFloor);
+    bus.emit('ui:isolate-floor', nextFloor);
   };
 
   const handleViewModeChange = useCallback((mode: '3d' | '2d' | 'sky') => {
@@ -145,14 +172,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     );
     if (mode === '3d' || mode === 'sky') {
       // Phương án 1: Từ 2D sang 3D thì reset lại góc nhìn toàn cảnh tòa nhà (Tất cả tầng)
-      handleFloorChange(null);
+      handleFloorChange(isOutdoor ? 0 : null);
       setSelectedSpot(null);
       bus.emit('slot:clear-selection');
     } else if (mode === '2d' && currentFloor === null) {
       // Chuyển sang 2D: Mặc định chọn Tầng G nếu trước đó đang xem toàn cảnh 3D
       handleFloorChange(0);
     }
-  }, [currentFloor, setSearchParams]);
+  }, [currentFloor, setSearchParams, isOutdoor]);
 
   const handleSelectOptimalSpot = () => {
     handleFloorChange(1);
@@ -171,12 +198,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     alert(`Xác nhận giữ chỗ thành công cho ô: ${spotId}\nMã đặt chỗ: PK-${Math.floor(100000 + Math.random() * 900000)}`);
   };
 
-  const floorList = [
-    { index: 0, label: 'Tầng G' },
-    { index: 1, label: 'Tầng F1' },
-    { index: 2, label: 'Tầng F2' },
-    { index: 3, label: 'Rooftop' },
-  ];
+  const floorList = isOutdoor
+    ? [{ index: 0, label: 'Ngoài trời' }]
+    : [
+        { index: 0, label: 'Tầng G' },
+        { index: 1, label: 'Tầng F1' },
+        { index: 2, label: 'Tầng F2' },
+        { index: 3, label: 'Tầng thượng' },
+      ];
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden font-['Be_Vietnam_Pro',sans-serif] select-none transition-colors">
@@ -239,7 +268,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
                 </button>
               )}
               {floorList.map((fl) => {
-                const isActive = currentFloor === fl.index;
+                const isActive = isOutdoor || currentFloor === fl.index;
                 return (
                   <button
                     key={fl.index}
@@ -259,7 +288,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
             {(viewMode === '3d' || viewMode === 'sky') && (
               <div className="w-full h-full">
                 <ParkingCanvas
-                  lotId="lot-central"
+                  lotId={lotId}
                   floorId={currentFloor}
                   theme={theme}
                   ui="embedded"
@@ -273,8 +302,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
                     if (slot.floorIndex !== undefined) {
                       setCurrentFloor(slot.floorIndex);
                     }
-                    const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                    const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                    const fName = isOutdoor
+                      ? 'BÃI XE NĂNG LƯỢNG MẶT TRỜI (MẶT ĐẤT)'
+                      : (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                    const rowLabel = isOutdoor ? '' : (slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A'));
                     setSelectedSpot({
                       id: slot.id,
                       floorName: fName,
@@ -290,28 +321,51 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
 
             {viewMode === '2d' && (
               <div className="w-full h-full">
-                <ParkingSVGMap
-                  lotId="lot-central"
-                  floorId={currentFloor}
-                  selectedSlotId={selectedSpot?.id}
-                  className="w-full h-full"
-                  onSlotSelect={(slot) => {
-                    if (!slot) {
-                      setSelectedSpot(null);
-                      return;
-                    }
-                    const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                    const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
-                    setSelectedSpot({
-                      id: slot.id,
-                      floorName: fName,
-                      zone: rowLabel,
-                      pricePer90Min: '30.000 đ',
-                      isNearElevator: slot.col <= 4,
-                      status: slot.status,
-                    });
-                  }}
-                />
+                {isOutdoor ? (
+                  <OutdoorParkingSVGMap
+                    lotId={lotId}
+                    floorId={currentFloor}
+                    selectedSlotId={selectedSpot?.id}
+                    className="w-full h-full"
+                    onSlotSelect={(slot) => {
+                      if (!slot) {
+                        setSelectedSpot(null);
+                        return;
+                      }
+                      setSelectedSpot({
+                        id: slot.id,
+                        floorName: 'BÃI XE NĂNG LƯỢNG MẶT TRỜI (MẶT ĐẤT)',
+                        zone: '',
+                        pricePer90Min: '30.000 đ',
+                        isNearElevator: false,
+                        status: slot.status,
+                      });
+                    }}
+                  />
+                ) : (
+                  <ParkingSVGMap
+                    lotId="lot-central"
+                    floorId={currentFloor}
+                    selectedSlotId={selectedSpot?.id}
+                    className="w-full h-full"
+                    onSlotSelect={(slot) => {
+                      if (!slot) {
+                        setSelectedSpot(null);
+                        return;
+                      }
+                      const fName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                      const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Khu A');
+                      setSelectedSpot({
+                        id: slot.id,
+                        floorName: fName,
+                        zone: rowLabel,
+                        pricePer90Min: '30.000 đ',
+                        isNearElevator: slot.col <= 4,
+                        status: slot.status,
+                      });
+                    }}
+                  />
+                )}
               </div>
             )}
 

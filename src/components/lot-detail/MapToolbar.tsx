@@ -30,9 +30,9 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   isSidebarCollapsed: _isSidebarCollapsed = false,
   onToggleSidebar: _onToggleSidebar,
 }) => {
-  // Mặc định luôn KHÔNG hiển thị xe để tối ưu hiệu năng
+  // Mặc định luôn KHÔNG hiển thị xe và dải màu trạng thái để tối ưu hiệu năng và giao diện sạch
   const [showVehicles, setShowVehicles] = useState(false);
-  const [showStatusColors, setShowStatusColors] = useState(true);
+  const [showStatusColors, setShowStatusColors] = useState(false);
   const [isExploded, setIsExploded] = useState(false);
   const [isTouring, setIsTouring] = useState(false);
   const [isToolsExpanded, setIsToolsExpanded] = useState(true);

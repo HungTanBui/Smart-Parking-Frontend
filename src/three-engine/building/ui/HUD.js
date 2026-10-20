@@ -164,10 +164,10 @@ export class HUD {
               </span>
             </button>
 
-            <button class="dock-tool-btn" data-view="rooftop" aria-label="Sân Thượng (Rooftop)">
+            <button class="dock-tool-btn" data-view="rooftop" aria-label="Tầng Thượng (Rooftop)">
               ${HUD_ICONS.rooftop}
               <span class="dock-tooltip">
-                <span class="tt-title">Sân Thượng</span>
+                <span class="tt-title">Tầng Thượng</span>
                 <span class="tt-sub">Rooftop Deck</span>
               </span>
             </button>

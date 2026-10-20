@@ -17,6 +17,7 @@ export class HotspotSystem {
     this.hoveredMarker = null;
     this.activeSpot = null;
 
+    this._unsubs = [];
     this._createPillElement();
     this._createMarkers();
     this._bindEvents();
@@ -24,6 +25,11 @@ export class HotspotSystem {
   }
 
   _createPillElement() {
+    // Remove any leftover floating pills to guarantee single-instance across the app
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('.hotspot-floating-pill').forEach((el) => el.remove());
+    }
+
     this.pill = document.createElement('div');
     this.pill.className = 'hotspot-floating-pill';
     this.pill.style.display = 'none';
@@ -37,19 +43,19 @@ export class HotspotSystem {
   }
 
   _bindEvents() {
-    bus.on('hotspot:selected', (spot) => {
-      this.setActiveSpot(spot);
-    });
-
-    bus.on('camera:preset', (preset) => {
-      if (preset !== 'hotspot') {
+    this._unsubs.push(
+      bus.on('hotspot:selected', (spot) => {
+        this.setActiveSpot(spot);
+      }),
+      bus.on('camera:preset', (preset) => {
+        if (preset !== 'hotspot') {
+          this.clearActiveSpot();
+        }
+      }),
+      bus.on('ui:isolate-floor', () => {
         this.clearActiveSpot();
-      }
-    });
-
-    bus.on('ui:isolate-floor', () => {
-      this.clearActiveSpot();
-    });
+      })
+    );
   }
 
   _createBadgeTexture(number) {
@@ -178,8 +184,9 @@ export class HotspotSystem {
       return;
     }
 
-    const screenX = (vec.x * 0.5 + 0.5) * window.innerWidth;
-    const screenY = (-vec.y * 0.5 + 0.5) * window.innerHeight;
+    const rect = this.container ? this.container.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const screenX = rect.left + (vec.x * 0.5 + 0.5) * rect.width;
+    const screenY = rect.top + (-vec.y * 0.5 + 0.5) * rect.height;
 
     this.pill.style.display = 'flex';
     this.pill.style.left = `${Math.round(screenX + 26)}px`;
@@ -218,10 +225,17 @@ export class HotspotSystem {
   }
 
   dispose() {
+    this._unsubs?.forEach((u) => u?.());
+    this._unsubs = [];
+
     if (this.pill && this.pill.parentNode) {
       this.pill.parentNode.removeChild(this.pill);
     }
     this.pill = null;
+
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('.hotspot-floating-pill').forEach((el) => el.remove());
+    }
 
     if (this.markersGroup) {
       this.markersGroup.traverse((child) => {

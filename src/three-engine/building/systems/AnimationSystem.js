@@ -27,8 +27,8 @@ export class AnimationSystem {
     this.activeIsolatedFloor = null; // null = overview, 0..N = isolated floor index
 
     this.cameraDefault = {
-      pos: { x: 75, y: 55, z: 85 },
-      target: { x: 0, y: 6, z: 0 }
+      pos: { x: 0, y: 58, z: 92 },
+      target: { x: 0, y: 6.5, z: 0 }
     };
   }
 
@@ -377,8 +377,8 @@ export class AnimationSystem {
 
     const presets = {
       overview: {
-        pos: { x: 75, y: 55, z: 85 },
-        target: { x: 0, y: 6, z: 0 }
+        pos: { x: 0, y: 58, z: 92 },
+        target: { x: 0, y: 6.5, z: 0 }
       },
       rooftop: {
         pos: { x: 37.5, y: 11.4 + 5.8, z: -6.8 },
@@ -393,8 +393,8 @@ export class AnimationSystem {
         target: { x: 2, y: 6.5, z: -21.8 }
       },
       front: {
-        pos: { x: 2, y: 13, z: -98 },
-        target: { x: 2, y: 6.5, z: -21.8 }
+        pos: { x: 0, y: 58, z: 92 },
+        target: { x: 0, y: 6.5, z: 0 }
       },
       back: {
         pos: { x: 0, y: 22, z: -82 },
