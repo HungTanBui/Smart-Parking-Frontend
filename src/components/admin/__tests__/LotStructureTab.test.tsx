@@ -74,6 +74,8 @@ describe('LotStructureTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xóa ô' }));
 
     expect(await screen.findByText('Không thể xóa ô đang có xe đỗ hoặc đã được đặt trước.')).toBeInTheDocument();
+    // The slots are reloaded so a status changed elsewhere is shown
+    await waitFor(() => expect(service.getZoneSlots).toHaveBeenCalledTimes(2));
   });
 
   it('manager sees the structure without any write button', async () => {

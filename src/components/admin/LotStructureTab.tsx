@@ -82,6 +82,8 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
       done(text);
     } catch (error) {
       setConfirmError(toApiErrorInfo(error, 'Không xóa được.').message);
+      // Trạng thái ô có thể đã đổi từ nơi khác (vd ô vừa có xe): tải lại để hiển thị đúng
+      setReloadCount((c) => c + 1);
     } finally {
       setConfirmBusy(false);
     }
