@@ -6,6 +6,7 @@ import VehiclesPage from './pages/customer/VehiclesPage';
 import LotOverviewPage from './pages/customer/LotOverviewPage';
 import MultiLotOverviewPage from './pages/admin/MultiLotOverviewPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
+import LotAdminDetailPage from './pages/admin/LotAdminDetailPage';
 import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
 import LoginPage from './pages/customer/LoginPage';
 import RegisterPage from './pages/customer/RegisterPage';
@@ -119,6 +120,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['admin', 'manager']}>
                 <LotManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/lots/:lotId"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'manager']}>
+                <LotAdminDetailPage />
               </ProtectedRoute>
             }
           />
