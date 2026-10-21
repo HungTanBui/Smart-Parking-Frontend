@@ -26,7 +26,7 @@ export interface ParkingLot {
 export const MOCK_PARKING_LOTS: ParkingLot[] = [
   {
     id: 'lot-central',
-    name: 'Bãi xe Nguyễn Huệ',
+    name: 'Bãi xe nhiều tầng A',
     address: '68 Nguyễn Huệ, P. Bến Nghé, Quận 1',
     category: 'Tòa nhà đỗ xe thông minh',
     distanceM: 600,

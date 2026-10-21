@@ -59,7 +59,7 @@ export interface ParkingLotSummary {
 export const PARKING_LOTS: ParkingLotSummary[] = [
   {
     id: 'lot-central',
-    name: 'Bãi xe Nguyễn Huệ',
+    name: 'Bãi xe nhiều tầng A',
     distance: '600 m',
     distanceMeters: 600,
     availableSpots: 12,

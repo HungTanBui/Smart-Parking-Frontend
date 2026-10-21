@@ -43,7 +43,7 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     );
 
     // Assert
-    expect(screen.getByText('Bãi xe Nguyễn Huệ')).toBeInTheDocument();
+    expect(screen.getByText('Bãi xe nhiều tầng A')).toBeInTheDocument();
     expect(screen.getByText(/68A Đường Nguyễn Huệ/)).toBeInTheDocument();
     expect(screen.queryByText('Đang mở cửa')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Quay lại/i })).not.toBeInTheDocument();

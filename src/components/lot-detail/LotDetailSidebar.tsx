@@ -44,7 +44,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   onBack,
 }) => {
   // Dữ liệu fallback chuẩn từ database nếu API đang tải
-  const lotName = facilityInfo?.name || 'Bãi xe Nguyễn Huệ';
+  const lotName = facilityInfo?.name || 'Bãi xe nhiều tầng A';
   const lotAddress = facilityInfo?.address || '68A Đường Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh';
   const totalCapacity = facilityInfo?.totalCapacity || 401;
   const availableSlots = facilityInfo?.availableSlots ?? 86;

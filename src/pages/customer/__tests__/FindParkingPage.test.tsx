@@ -48,7 +48,7 @@ vi.mock('@/services/api/parking-spot.service', () => ({
       }
       return Promise.resolve({
         id: 'lot-central',
-        name: 'Bãi xe Nguyễn Huệ',
+        name: 'Bãi xe nhiều tầng A',
         code: 'bai-xe-nguyen-hue',
         address: '68 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP. Hồ Chí Minh',
         totalFloors: 4,
@@ -83,7 +83,7 @@ describe('FindParkingPage', () => {
     expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
 
     // 2 lots in sidebar
-    expect(screen.getAllByText('Bãi xe Nguyễn Huệ').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
 
     // Check map controls
