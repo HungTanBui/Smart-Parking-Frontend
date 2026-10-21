@@ -347,7 +347,7 @@ describe('FindParkingPage', () => {
     );
 
     const toggleExpandBtn = screen.getByTestId('btn-toggle-expand-filters');
-    expect(toggleExpandBtn).toHaveAttribute('aria-label', 'Dàn hàng bộ lọc');
+    expect(toggleExpandBtn).toHaveAttribute('aria-label', 'Mở rộng bộ lọc');
 
     // Click to expand filters to multiple rows
     fireEvent.click(toggleExpandBtn);
@@ -355,7 +355,7 @@ describe('FindParkingPage', () => {
 
     // Click again to collapse
     fireEvent.click(toggleExpandBtn);
-    expect(toggleExpandBtn).toHaveAttribute('aria-label', 'Dàn hàng bộ lọc');
+    expect(toggleExpandBtn).toHaveAttribute('aria-label', 'Mở rộng bộ lọc');
   });
 
   it('should support filter toggling, clear filter button, and additional filters in dropdown', () => {

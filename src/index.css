@@ -352,6 +352,27 @@ input[type="submit"]:disabled {
   background: var(--text-dim);
 }
 
+.filter-chip-scrollbar {
+  scrollbar-color: #94a3b8 transparent;
+}
+
+.filter-chip-scrollbar::-webkit-scrollbar {
+  height: 6px;
+}
+
+.filter-chip-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.filter-chip-scrollbar::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 9999px;
+}
+
+.filter-chip-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #cbd5e1;
+}
+
 /* Animations for simulated map & GPS route */
 @keyframes dash {
   to {
