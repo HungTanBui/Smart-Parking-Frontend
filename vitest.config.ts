@@ -32,6 +32,7 @@ export default defineConfig({
         'src/components/lot-detail/LotDetailHeader.tsx',
         'src/components/lot-detail/ParkingSVGMap.tsx',
         'src/components/lot-detail/naviRoute.ts',
+        'src/components/lot-detail/optimalSpot.ts',
         'src/components/lot-detail/LotDetailSidebar.tsx',
         'src/components/common/PBotSticker.tsx',
         'src/components/parking-multi-ui/**',
