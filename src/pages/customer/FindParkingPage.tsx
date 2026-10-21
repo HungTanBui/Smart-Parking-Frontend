@@ -28,7 +28,6 @@ import {
   Camera,
   Maximize2,
   SlidersHorizontal,
-  ChevronsUpDown,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useThemeStore } from '@/stores/useThemeStore';
@@ -883,7 +882,7 @@ export default function FindParkingPage() {
                   className={`flex items-center gap-1.5 text-xs transition-all ${
                     isFilterExpanded
                       ? 'flex-wrap py-1'
-                      : 'overflow-x-auto pb-1.5 scrollbar-thin'
+                      : 'overflow-x-auto pb-1.5 filter-chip-scrollbar'
                   }`}
                   style={{
                     scrollbarWidth: 'thin',
@@ -899,10 +898,14 @@ export default function FindParkingPage() {
                         ? activeFilterChip
                         : inactiveFilterChip
                     }`}
-                    aria-label={isFilterExpanded ? 'Thu gọn bộ lọc' : 'Dàn hàng bộ lọc'}
-                    title={isFilterExpanded ? 'Thu gọn bộ lọc về 1 hàng (có thanh trượt)' : 'Dàn bộ lọc xuống hàng 2, hàng 3'}
+                    aria-label={isFilterExpanded ? 'Thu gọn bộ lọc' : 'Mở rộng bộ lọc'}
+                    title={isFilterExpanded ? 'Thu gọn bộ lọc về 1 hàng' : 'Mở bộ lọc ra nhiều hàng'}
                   >
-                    {isFilterExpanded ? 'Thu gọn' : <ChevronsUpDown size={16} aria-hidden="true" />}
+                    <ChevronDown
+                      size={16}
+                      aria-hidden="true"
+                      className={`transition-transform ${isFilterExpanded ? 'rotate-180' : ''}`}
+                    />
                   </button>
 
                   {/* Chip Tất cả */}
@@ -1422,21 +1425,6 @@ export default function FindParkingPage() {
                         </span>
                       </div>
                     </div>
-
-                    {/* Danh sách tiện ích đặc trưng của bãi xe */}
-                    {selectedLot.tags && selectedLot.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1 pb-1">
-                        {selectedLot.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--bg-surface-2)] text-[var(--text-main)] border border-[var(--border-main)]"
-                          >
-                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0" />
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
 
                     {/* Dải nút hành động tròn kiểu Google Maps */}
                     <div className="flex items-center justify-around pt-3 pb-1 border-t border-[var(--border-main)] text-center">
