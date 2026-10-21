@@ -30,7 +30,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-['Be_Vietnam_Pro',sans-serif]">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         {/* Backdrop with smooth blur */}
         <motion.div
           initial={{ opacity: 0 }}

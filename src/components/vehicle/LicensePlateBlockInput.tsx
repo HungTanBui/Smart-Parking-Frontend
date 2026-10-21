@@ -199,11 +199,10 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
               onFocus={() => setActiveBlock('province')}
               onBlur={() => setActiveBlock(null)}
               placeholder="66"
-              className={`w-18 sm:w-22 h-13 text-center text-xl font-bold font-mono tracking-wider rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${
-                activeBlock === 'province'
+              className={`w-18 sm:w-22 h-13 text-center text-xl font-bold font-sans tracking-wider rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'province'
                   ? 'border-[var(--primary)] ring-2 ring-[var(--primary-soft)]'
                   : 'border-[var(--border-main)] hover:border-[var(--border-accent)]'
-              }`}
+                }`}
               required
             />
             <span className="text-[10px] font-semibold text-[var(--text-muted)] tracking-tight">
@@ -233,11 +232,10 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
               onFocus={() => setActiveBlock('series')}
               onBlur={() => setActiveBlock(null)}
               placeholder="F1"
-              className={`w-20 sm:w-24 h-13 text-center text-xl font-bold font-mono tracking-wider uppercase rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${
-                activeBlock === 'series'
+              className={`w-20 sm:w-24 h-13 text-center text-xl font-bold font-sans tracking-wider uppercase rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'series'
                   ? 'border-[var(--primary)] ring-2 ring-[var(--primary-soft)]'
                   : 'border-[var(--border-main)] hover:border-[var(--border-accent)]'
-              }`}
+                }`}
               required
             />
             <span className="text-[10px] font-semibold text-[var(--text-muted)] tracking-tight">
@@ -265,11 +263,10 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
               onFocus={() => setActiveBlock('numbers')}
               onBlur={() => setActiveBlock(null)}
               placeholder="876.56"
-              className={`w-full h-13 text-center text-xl font-bold font-mono tracking-widest rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${
-                activeBlock === 'numbers'
+              className={`w-full h-13 text-center text-xl font-bold font-sans tracking-widest rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'numbers'
                   ? 'border-[var(--primary)] ring-2 ring-[var(--primary-soft)]'
                   : 'border-[var(--border-main)] hover:border-[var(--border-accent)]'
-              }`}
+                }`}
               required
             />
             <span className="text-[10px] font-semibold text-[var(--text-muted)] tracking-tight">
@@ -290,7 +287,7 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
         ) : conductedPlate ? (
           <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] flex-wrap">
             <span>Biển số hoàn chỉnh:</span>
-            <span className="font-mono font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md border border-[var(--border-accent)] tracking-wider">
+            <span className="font-sans font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md border border-[var(--border-accent)] tracking-wider">
               {conductedPlate}
             </span>
             {validation?.isValid && (

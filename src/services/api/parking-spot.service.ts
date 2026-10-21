@@ -56,11 +56,21 @@ export interface ParkingFacilityInfoDto {
 }
 
 export class ParkingSpotService {
-  static async getSlots(floorNumber?: number | null): Promise<ParkingSlotApiDto[]> {
+  static async getSlots(floorNumber?: number | null, lotId?: string | null): Promise<ParkingSlotApiDto[]> {
     try {
-      const url = floorNumber !== undefined && floorNumber !== null
-        ? `${PARKING_API_URL}/slots/floor-number/${floorNumber}`
-        : `${PARKING_API_URL}/slots`;
+      let url: string;
+      if (lotId) {
+        const params = new URLSearchParams();
+        if (floorNumber !== undefined && floorNumber !== null) {
+          params.append('floor', floorNumber.toString());
+        }
+        params.append('lotId', lotId);
+        url = `${PARKING_API_URL}/slots?${params.toString()}`;
+      } else if (floorNumber !== undefined && floorNumber !== null) {
+        url = `${PARKING_API_URL}/slots/floor-number/${floorNumber}`;
+      } else {
+        url = `${PARKING_API_URL}/slots`;
+      }
       const res = await fetch(url);
       if (!res.ok) return [];
       const json = await res.json();
@@ -71,9 +81,10 @@ export class ParkingSpotService {
     }
   }
 
-  static async getFacilityInfo(): Promise<ParkingFacilityInfoDto | null> {
+  static async getFacilityInfo(lotId?: string | null): Promise<ParkingFacilityInfoDto | null> {
     try {
-      const url = `${PARKING_API_URL}/slots/facility-info`;
+      const qs = lotId ? `?lotId=${encodeURIComponent(lotId)}` : '';
+      const url = `${PARKING_API_URL}/slots/facility-info${qs}`;
       const res = await fetch(url);
       if (!res.ok) return null;
       const json = await res.json();

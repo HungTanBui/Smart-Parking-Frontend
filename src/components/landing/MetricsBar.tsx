@@ -110,7 +110,7 @@ export const MetricsBar: React.FC = () => {
   return (
     <section
       ref={containerRef}
-      className="py-14 px-4 sm:px-6 bg-[#f7fdf9] border-b border-[#d1fae5] font-['Be_Vietnam_Pro',sans-serif]"
+      className="py-14 px-4 sm:px-6 bg-[#f7fdf9] border-b border-[#d1fae5]"
     >
       <div className="max-w-[1080px] mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-4 divide-y md:divide-y-0 md:divide-x divide-[#d1fae5]">

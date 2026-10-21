@@ -78,7 +78,7 @@ export const CtaBanner: React.FC = () => {
   }, { scope: bannerRef });
 
   return (
-    <section id="tai-ung-dung" ref={bannerRef} className="py-20 px-4 sm:px-6 bg-[#e8f7ee] font-['Be_Vietnam_Pro',sans-serif]">
+    <section id="tai-ung-dung" ref={bannerRef} className="py-20 px-4 sm:px-6 bg-[#e8f7ee]">
       <div className="max-w-[1180px] mx-auto">
         {/* Dark Emerald Promotion Banner with rich gradient */}
         <div

@@ -3,6 +3,7 @@ import {
   MapPin,
   Car,
   ShieldCheck,
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -29,6 +30,7 @@ interface LotDetailSidebarProps {
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   facilityInfo?: ParkingFacilityInfoDto | null;
+  onBack?: () => void;
 }
 
 export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
@@ -39,6 +41,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   isCollapsed = false,
   onToggleCollapse,
   facilityInfo,
+  onBack,
 }) => {
   // Dữ liệu fallback chuẩn từ database nếu API đang tải
   const lotName = facilityInfo?.name || 'Bãi xe Nguyễn Huệ';
@@ -76,33 +79,29 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   const maintPercent = Math.round((maintenanceSlots / totalCapacity) * 100);
 
   return (
-    <aside
-      className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${isCollapsed
-        ? 'w-0 opacity-0 border-r-0 pointer-events-none'
-        : 'w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)]'
-        }`}
-    >
+    <div className="relative h-full shrink-0 flex z-30">
+      <aside
+        className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${isCollapsed
+          ? 'w-0 opacity-0 border-r-0 pointer-events-none'
+          : 'w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)]'
+          }`}
+      >
       {/* Scrollable Content */}
       <div className="w-[410px] xl:w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
         {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-xl font-extrabold text-[var(--text-main)] tracking-tight truncate">
-                {lotName}
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold  text-[var(--primary)] whitespace-nowrap shrink-0">
-                ● Đang mở cửa
-              </span>
-            </div>
-            {onToggleCollapse && (
+            <h2 className="text-2xl font-semibold text-[var(--text-main)] tracking-tight truncate min-w-0">
+              {lotName}
+            </h2>
+            {onBack && (
               <button
-                onClick={onToggleCollapse}
-                className="p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)] transition-all shrink-0 cursor-pointer"
-                title="Thu gọn thông tin tòa nhà (Mở rộng bản đồ)"
-                aria-label="Thu gọn thông tin tòa nhà"
+                onClick={onBack}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer"
+                title="Quay lại"
               >
-                <ChevronLeft size={16} />
+                <ArrowLeft size={14} />
+                <span>Quay lại</span>
               </button>
             )}
           </div>
@@ -614,7 +613,20 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
         </div>
       )}
     </aside>
-  );
+
+    {/* Nút thu gọn / mở rộng ở giữa cạnh phải của sidebar card */}
+    {onToggleCollapse && (
+      <button
+        onClick={onToggleCollapse}
+        className="absolute top-1/2 -translate-y-1/2 left-full z-40 flex items-center justify-center w-6 h-12 rounded-r-xl border border-l-0 border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)] shadow-md transition-all cursor-pointer"
+        title={isCollapsed ? 'Mở rộng thông tin tòa nhà' : 'Thu gọn thông tin tòa nhà (Mở rộng bản đồ)'}
+        aria-label={isCollapsed ? 'Mở rộng thông tin tòa nhà' : 'Thu gọn thông tin tòa nhà'}
+      >
+        {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+      </button>
+    )}
+  </div>
+);
 };
 
 export default LotDetailSidebar;

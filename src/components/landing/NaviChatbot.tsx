@@ -115,7 +115,7 @@ export const NaviChatbot: React.FC = () => {
   };
 
   return (
-    <div className="font-['Be_Vietnam_Pro',sans-serif]">
+    <div>
       {/* Floating Navi Avatar Trigger (Bottom-Right) */}
       {!isOpen && (
         <motion.div

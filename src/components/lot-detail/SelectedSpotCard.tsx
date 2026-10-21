@@ -9,6 +9,7 @@ export interface SpotInfo {
   pricePer90Min?: string;
   isNearElevator?: boolean;
   status?: string;
+  vehicle?: any;
 }
 
 interface SelectedSpotCardProps {

@@ -69,7 +69,7 @@ export const LandingPage: React.FC = () => {
   return (
     <div
       ref={pageRef}
-      className="relative min-h-screen bg-[#e8f7ee] text-[#0b3b2c] selection:bg-[#c6f6d5] selection:text-[#0b3b2c] font-['Be_Vietnam_Pro',sans-serif] antialiased"
+      className="relative min-h-screen bg-[#e8f7ee] text-[#0b3b2c] selection:bg-[#c6f6d5] selection:text-[#0b3b2c] antialiased"
     >
       {/* GSAP Driven Scroll Progress Bar */}
       <div

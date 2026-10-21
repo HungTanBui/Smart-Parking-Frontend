@@ -187,11 +187,11 @@ export function generateOutdoorSlots() {
 
     for (let i = 0; i < numZ; i++) {
       const z = startZ + i * slotW;
-      const col = i + 1;
+      const colW = i + 1;
 
       // West Row of this canopy (car parked facing East into center spine)
       // X = c.x - 2.8m, rotY = -Math.PI / 2
-      const slotWId = `${c.code}-W${String(col).padStart(2, '0')}`;
+      const slotWId = `${c.code}${String(colW).padStart(2, '0')}`;
       const hashW = (slotIndexGlobal * 37 + i * 19 + 13) % 100;
       let statusW = 'available';
       let vehicleW = null;
@@ -217,8 +217,8 @@ export function generateOutdoorSlots() {
         zoneCode: c.code,
         zoneName: c.name,
         rowCode: 'W',
-        rowName: `${c.name} - Dãy Tây`,
-        col,
+        rowName: c.name,
+        col: colW,
         position: { x: c.x - 2.8, y: 0.02, z },
         worldY: 0.02,
         rotationY: -Math.PI / 2, // Head into canopy center spine
@@ -236,7 +236,8 @@ export function generateOutdoorSlots() {
 
       // East Row of this canopy (car parked facing West into center spine)
       // X = c.x + 2.8m, rotY = Math.PI / 2
-      const slotEId = `${c.code}-E${String(col).padStart(2, '0')}`;
+      const colE = i + 11;
+      const slotEId = `${c.code}${String(colE).padStart(2, '0')}`;
       const hashE = (slotIndexGlobal * 41 + i * 23 + 29) % 100;
       let statusE = 'available';
       let vehicleE = null;
@@ -262,8 +263,8 @@ export function generateOutdoorSlots() {
         zoneCode: c.code,
         zoneName: c.name,
         rowCode: 'E',
-        rowName: `${c.name} - Dãy Đông`,
-        col,
+        rowName: c.name,
+        col: colE,
         position: { x: c.x + 2.8, y: 0.02, z },
         worldY: 0.02,
         rotationY: Math.PI / 2, // Head into canopy center spine
@@ -297,7 +298,7 @@ export function generateOutdoorSlots() {
     for (let i = 0; i < numZ; i++) {
       const z = startZNorth + i * slotW;
       const col = i + 1;
-      const sId = `${northZoneCode}-${String(col).padStart(2, '0')}`;
+      const sId = `${northZoneCode}${String(col).padStart(2, '0')}`;
       const hash = (slotIndexGlobal * 47 + i * 31) % 100;
       let status = hash < 55 ? 'occupied' : (hash < 72 ? 'reserved' : 'available');
       let vehicle = null;
@@ -344,7 +345,7 @@ export function generateOutdoorSlots() {
     for (let i = 0; i < numZ; i++) {
       const z = startZSouth + i * slotW;
       const col = i + 1;
-      const sId = `${southZoneCode}-${String(col).padStart(2, '0')}`;
+      const sId = `${southZoneCode}${String(col).padStart(2, '0')}`;
       const hash = (slotIndexGlobal * 53 + i * 37) % 100;
       let status = hash < 62 ? 'occupied' : (hash < 80 ? 'reserved' : 'available');
       let vehicle = null;
@@ -393,7 +394,7 @@ export function generateOutdoorSlots() {
   for (let i = 0; i < numNorth; i++) {
     const x = startXNorth + i * northSlotW;
     const col = i + 1;
-    const sId = `L-${String(col).padStart(2, '0')}`;
+    const sId = `L${String(col).padStart(2, '0')}`;
     const hash = (slotIndexGlobal * 43 + i * 17 + 7) % 100;
     let status = hash < 60 ? 'occupied' : (hash < 78 ? 'reserved' : 'available');
     let vehicle = null;

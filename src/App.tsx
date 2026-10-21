@@ -10,6 +10,8 @@ import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
 import LoginPage from './pages/customer/LoginPage';
 import RegisterPage from './pages/customer/RegisterPage';
 import FindParkingPage from './pages/customer/FindParkingPage';
+import BookingPage from './pages/customer/BookingPage';
+import BookingHistoryPage from './pages/customer/BookingHistoryPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
@@ -22,7 +24,7 @@ function App() {
   return (
     <BrowserRouter>
       <Suspense fallback={
-        <div className="w-screen h-screen flex items-center justify-center bg-[#080d0c] text-slate-300 font-['Be_Vietnam_Pro',sans-serif]">
+        <div className="w-screen h-screen flex items-center justify-center bg-[#080d0c] text-slate-300">
           <div className="flex flex-col items-center gap-3">
             <div className="w-8 h-8 border-2 border-[#00E676] border-t-transparent rounded-full animate-spin" />
             <span className="text-sm">Đang tải SPACEIN...</span>
@@ -84,6 +86,22 @@ function App() {
             element={
               <ProtectedRoute>
                 <Lot3DViewerPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/booking"
+            element={
+              <ProtectedRoute>
+                <BookingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/history"
+            element={
+              <ProtectedRoute>
+                <BookingHistoryPage />
               </ProtectedRoute>
             }
           />

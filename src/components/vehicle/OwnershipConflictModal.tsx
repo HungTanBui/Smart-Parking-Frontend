@@ -39,7 +39,7 @@ export const OwnershipConflictModal: React.FC<OwnershipConflictModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-surface)] border border-amber-500/30 shadow-2xl p-6 flex flex-col gap-5 text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
+      <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-surface)] border border-amber-500/30 shadow-2xl p-6 flex flex-col gap-5 text-[var(--text-main)]">
         
         {/* Header with Amber Warning Icon */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">

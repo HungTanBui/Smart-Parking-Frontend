@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import OutdoorParkingSVGMap from '../OutdoorParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
@@ -45,18 +46,18 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
     expect(container.querySelector('[data-lot-surface="true"]')).toBeInTheDocument();
 
     // Check key slots
-    expect(container.querySelector('[data-slot-id="A-W01"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-slot-id="L-01"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-slot-id="K-01"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot-id="A01"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot-id="L01"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot-id="K01"]')).toBeInTheDocument();
 
     // Total slots count
     expect(container.querySelectorAll('[data-parking-slot="true"]')).toHaveLength(232);
 
     // Gate and Zone markers
-    expect(screen.getByText(/KHU SẠC XE ĐIỆN/)).toBeInTheDocument();
+    expect(screen.getByText('XE ĐIỆN')).toBeInTheDocument();
     expect(screen.getAllByText('WC')).toHaveLength(2);
-    expect(screen.getByText('Lối vào')).toBeInTheDocument();
-    expect(screen.getByText('Exit')).toBeInTheDocument();
+    expect(screen.getByText(/lối vào/i)).toBeInTheDocument();
+    expect(screen.getByText(/lối ra/i)).toBeInTheDocument();
   });
 
   it('passes the clicked slot with live layout data to onSlotSelect callback', () => {
@@ -65,12 +66,12 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
       <OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} onSlotSelect={onSlotSelect} />
     );
 
-    const slotNode = container.querySelector('[data-slot-id="A-W01"]')!;
+    const slotNode = container.querySelector('[data-slot-id="A01"]')!;
     fireEvent.click(slotNode);
 
     expect(onSlotSelect).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: 'A-W01',
+        id: 'A01',
         zoneCode: 'A',
         status: expect.any(String),
       })
@@ -83,12 +84,12 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
       <OutdoorParkingSVGMap
         lotId="lot-outdoor"
         floorId={0}
-        selectedSlotId="A-W01"
+        selectedSlotId="A01"
         onSlotSelect={onSlotSelect}
       />
     );
 
-    const slotNode = container.querySelector('[data-slot-id="A-W01"]')!;
+    const slotNode = container.querySelector('[data-slot-id="A01"]')!;
     fireEvent.click(slotNode);
 
     expect(onSlotSelect).toHaveBeenCalledWith(null);
@@ -100,24 +101,24 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
       <OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} onSlotSelect={onSlotSelect} />
     );
 
-    const slotNode = container.querySelector('[data-slot-id="B-W02"]')!;
+    const slotNode = container.querySelector('[data-slot-id="B02"]')!;
     
     // Press Space
     fireEvent.keyDown(slotNode, { key: ' ' });
-    expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'B-W02' }));
+    expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'B02' }));
 
     // Press Enter on another slot
-    const slotNode2 = container.querySelector('[data-slot-id="C-W03"]')!;
+    const slotNode2 = container.querySelector('[data-slot-id="C03"]')!;
     fireEvent.keyDown(slotNode2, { key: 'Enter' });
-    expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'C-W03' }));
+    expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'C03' }));
   });
 
   it('applies yellow stroke highlight to the selected slot', () => {
     const { container } = render(
-      <OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} selectedSlotId="A-W01" />
+      <OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} selectedSlotId="A01" />
     );
 
-    const rect = container.querySelector('[data-slot-id="A-W01"] rect');
+    const rect = container.querySelector('[data-slot-id="A01"] rect');
     expect(rect).toHaveAttribute('stroke', '#facc15');
     expect(rect).toHaveAttribute('stroke-width', '0.35');
   });
@@ -132,22 +133,22 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
     expect(signalRHandler).not.toBeNull();
     await waitFor(() => {
       signalRHandler!({
-        slotCode: 'A-W01',
+        slotCode: 'A01',
         status: 1, // occupied
         currentPlateNumber: '51K-999.88',
       });
     });
 
     await waitFor(() => {
-      const rect = container.querySelector('[data-slot-id="A-W01"] rect');
+      const rect = container.querySelector('[data-slot-id="A01"] rect');
       expect(rect).toHaveAttribute('fill', 'var(--status-occ)');
     });
 
     // Clicking the slot now includes the live vehicle plate
-    fireEvent.click(container.querySelector('[data-slot-id="A-W01"]')!);
+    fireEvent.click(container.querySelector('[data-slot-id="A01"]')!);
     expect(onSlotSelect).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: 'A-W01',
+        id: 'A01',
         status: 'occupied',
         vehicle: expect.objectContaining({ plate: '51K-999.88' }),
       })
@@ -156,13 +157,13 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
 
   it('loads initial slot statuses from ParkingSpotService and handles errors gracefully', async () => {
     (ParkingSpotService.getSlots as any).mockResolvedValueOnce([
-      { slotCode: 'A-W02', status: 2, currentPlateNumber: '51F-123.45' }, // reserved
+      { slotCode: 'A02', status: 2, currentPlateNumber: '51F-123.45' }, // reserved
     ]);
 
     const { container } = render(<OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} />);
 
     await waitFor(() => {
-      const rect = container.querySelector('[data-slot-id="A-W02"] rect');
+      const rect = container.querySelector('[data-slot-id="A02"] rect');
       expect(rect).toHaveAttribute('fill', 'var(--status-res)');
     });
   });
@@ -174,5 +175,35 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
 
     // Should still render fallback default layout safely
     expect(container.querySelectorAll('[data-parking-slot="true"]')).toHaveLength(232);
+  });
+
+  it('always renders all 3 zoom control buttons (+, -, and reset) by default', () => {
+    render(<OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} />);
+
+    const zoomInBtn = screen.getByTitle('Phóng to bản đồ');
+    const zoomOutBtn = screen.getByTitle('Thu nhỏ bản đồ');
+    const resetBtn = screen.getByTitle('Khôi phục góc nhìn chuẩn');
+
+    // All 3 buttons must be in the document immediately at 100%
+    expect(zoomInBtn).toBeInTheDocument();
+    expect(zoomOutBtn).toBeInTheDocument();
+    expect(resetBtn).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+
+    // Zoom out and reset are initially disabled at 100%
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
+
+    // Click Zoom In
+    fireEvent.click(zoomInBtn);
+    expect(screen.getByText('125%')).toBeInTheDocument();
+    expect(zoomOutBtn).not.toBeDisabled();
+    expect(resetBtn).not.toBeDisabled();
+
+    // Click Reset
+    fireEvent.click(resetBtn);
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
   });
 });

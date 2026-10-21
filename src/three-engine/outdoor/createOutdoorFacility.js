@@ -14,6 +14,8 @@ import { HUD } from '../building/ui/HUD.js';
 import { Tooltip } from '../building/ui/Tooltip.js';
 import { SlotModal } from '../building/ui/SlotModal.js';
 import { HotspotModal } from '../building/ui/HotspotModal.js';
+import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
+import { SignalRService } from '@/services/realtime/signalr.service';
 
 /**
  * createOutdoorFacility - Standalone factory for Outdoor Solar Campus Facility
@@ -114,6 +116,61 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       }
       tooltip = new Tooltip(container);
       hotspotModal = new HotspotModal(OUTDOOR_LOT_CONFIG.hotspots, container);
+
+      // 8. Đồng bộ trạng thái ô đỗ trực tiếp từ Database
+      const lotId = options.lotId || 'lot-outdoor';
+      ParkingSpotService.getSlots(null, lotId)
+        .then((apiSlots) => {
+          if (!apiSlots || !apiSlots.length) return;
+          const apiMap = new Map(apiSlots.map((s) => [s.slotCode, s]));
+          slots.forEach((slot) => {
+            const apiSlot = apiMap.get(slot.id);
+            if (apiSlot) {
+              const statusStr = STATUS_ENUM_TO_STRING[apiSlot.status] || 'available';
+              slot.status = statusStr;
+              slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr);
+              if (statusStr === 'occupied') {
+                slot.vehicle = {
+                  type: 'sedan',
+                  color: '#ffffff',
+                  plate: apiSlot.currentPlateNumber || '30A-999.99',
+                  parkedAt: apiSlot.lastStatusChangedAt
+                    ? new Date(apiSlot.lastStatusChangedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                    : '10:00',
+                };
+              } else {
+                slot.vehicle = null;
+              }
+            }
+          });
+          hud?.updateStats?.();
+        })
+        .catch(() => {});
+
+      // 9. Lắng nghe cập nhật thời gian thực từ SignalR
+      const unsubSignalR = SignalRService.onSlotStatusChanged((updatedSlot) => {
+        const slot = slots.find((s) => s.id === updatedSlot.slotCode);
+        if (slot) {
+          const statusStr = STATUS_ENUM_TO_STRING[updatedSlot.status] || 'available';
+          slot.status = statusStr;
+          slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr);
+          if (statusStr === 'occupied') {
+            slot.vehicle = {
+              type: 'sedan',
+              color: '#ffffff',
+              plate: updatedSlot.currentPlateNumber || '30A-999.99',
+              parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+            };
+          } else {
+            slot.vehicle = null;
+          }
+          if (raycastSystem?.selectedSlot && raycastSystem.selectedSlot.id === slot.id) {
+            raycastSystem.selectedSlot.status = statusStr;
+          }
+          hud?.updateStats?.();
+        }
+      });
+      unsubs.push(unsubSignalR);
 
       // Helper function to animate camera smoothly
       function animateCamera(pos, target, duration = 1.2) {

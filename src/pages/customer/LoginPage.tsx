@@ -20,7 +20,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
 
   return (
     <div
-      className="min-h-screen bg-[#f7fdf9] flex flex-col justify-between relative overflow-hidden font-['Be_Vietnam_Pro',sans-serif]"
+      className="min-h-screen bg-[#f7fdf9] flex flex-col justify-between relative overflow-hidden"
       style={{ colorScheme: 'light' }}
     >
       {/* Background Ambience & Glows */}

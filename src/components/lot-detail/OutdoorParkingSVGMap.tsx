@@ -38,10 +38,10 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
       {/* ── Mặt phẳng sân bãi ngoài trời (click vào khoảng trống để hủy chọn ô) ── */}
       <rect
         data-lot-surface="true"
-        x="-43"
-        y="-37.5"
-        width="86"
-        height="75"
+        x="-48"
+        y="-40.5"
+        width="96"
+        height="78"
         fill="var(--bg-surface)"
         stroke="var(--border-main)"
         strokeWidth="0.4"
@@ -52,9 +52,9 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
 
       {/* Lề đường đón trả khách & khu vực phân luồng cổng Nam */}
       <rect
-        x="-43"
+        x="-48"
         y="37.5"
-        width="86"
+        width="96"
         height="8.5"
         fill="var(--bg-surface-2)"
         stroke="var(--border-main)"
@@ -62,160 +62,193 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
       />
 
       {/* ── Khối tiện ích WC ở hai cánh viền ── */}
-      {/* WC Phía Tây (giữa Zone K và Khu Sạc EV) */}
-      <g transform="translate(-38, 0)">
+      {/* WC Phía Tây (giữa Zone K và Khu Sạc EV) - Căn giữa cột viền Tây (x = -43.85), kích thước gọn gàng */}
+      <g transform="translate(-43.85, 0)">
         <rect
-          x="-3.8"
-          y="-3.2"
-          width="7.6"
-          height="6.4"
-          rx="0.8"
+          x="-2.375"
+          y="-1.8"
+          width="4.75"
+          height="3.6"
+          rx="0.6"
           fill="var(--bg-surface-2)"
           stroke="var(--border-main)"
           strokeWidth="0.35"
-        />
-        <text
-          x="0"
-          y="0.6"
-          textAnchor="middle"
-          fill="var(--text-muted)"
-          fontSize="1.6"
-          fontWeight="800"
-          letterSpacing="0.08em"
-        >
-          WC
-        </text>
-      </g>
-
-      {/* WC Phía Đông (giữa Zone F và Zone E) */}
-      <g transform="translate(38, 0)">
-        <rect
-          x="-3.8"
-          y="-3.2"
-          width="7.6"
-          height="6.4"
-          rx="0.8"
-          fill="var(--bg-surface-2)"
-          stroke="var(--border-main)"
-          strokeWidth="0.35"
-        />
-        <text
-          x="0"
-          y="0.6"
-          textAnchor="middle"
-          fill="var(--text-muted)"
-          fontSize="1.6"
-          fontWeight="800"
-          letterSpacing="0.08em"
-        >
-          WC
-        </text>
-      </g>
-
-      {/* ── Khung bao ranh giới Khu Sạc Xe Điện (nằm gọn 100% trong bãi) ── */}
-      <rect
-        x="-40.8"
-        y="3.35"
-        width="5.6"
-        height="27.2"
-        rx="0.8"
-        fill="#0284c7"
-        fillOpacity="0.06"
-        stroke="#0284c7"
-        strokeWidth="0.25"
-        strokeDasharray="1.2 0.8"
-      />
-
-      {/* Huy hiệu Khu Sạc Xe Điện nằm gọn trong khung bản đồ */}
-      <g transform="translate(-38, 32.6)">
-        <rect
-          x="-4.2"
-          y="-1.6"
-          width="8.4"
-          height="3.2"
-          rx="0.8"
-          fill="var(--bg-surface-2)"
-          stroke="#0284c7"
-          strokeWidth="0.28"
         />
         <text
           x="0"
           y="0.45"
           textAnchor="middle"
-          fontSize="0.7"
+          fill="var(--text-muted)"
+          fontSize="1.3"
           fontWeight="800"
-          fill="#0284c7"
-          letterSpacing="0.02em"
+          letterSpacing="0.08em"
         >
-          ⚡ KHU SẠC XE ĐIỆN
+          WC
         </text>
       </g>
 
-      {/* ── Cụm cổng kiểm soát Check-in (VÀO) và Check-out (RA) ── */}
+      {/* WC Phía Đông (giữa Zone F và Zone E) - Căn giữa cột viền Đông (x = 43.85), kích thước gọn gàng */}
+      <g transform="translate(43.85, 0)">
+        <rect
+          x="-2.375"
+          y="-1.8"
+          width="4.75"
+          height="3.6"
+          rx="0.6"
+          fill="var(--bg-surface-2)"
+          stroke="var(--border-main)"
+          strokeWidth="0.35"
+        />
+        <text
+          x="0"
+          y="0.45"
+          textAnchor="middle"
+          fill="var(--text-muted)"
+          fontSize="1.3"
+          fontWeight="800"
+          letterSpacing="0.08em"
+        >
+          WC
+        </text>
+      </g>
+
+      {/* ── Vùng màu xanh biểu thị Khu Sạc Xe Điện ── */}
+      <rect
+        x="-46.6"
+        y="3.2"
+        width="5.5"
+        height="27.4"
+        rx="0.8"
+        fill="#0284c7"
+        fillOpacity="0.14"
+        stroke="#0284c7"
+        strokeWidth="0.3"
+      />
+
+      {/* ── Nhãn Xe Điện (font giống chữ LỐI VÀO bãi Nguyễn Huệ, màu xanh dương) ── */}
+      <text
+        x="-43.85"
+        y="33.0"
+        textAnchor="middle"
+        fontSize="1.5"
+        fontWeight="700"
+        fill="#0284c7"
+        letterSpacing="0.04em"
+      >
+        XE ĐIỆN
+      </text>
+
+      {/* ── Cụm cổng kiểm soát Check-in và Check-out ── */}
       {/* Đảo phân cách giữa 2 làn cổng */}
       <rect
         x="-0.8"
-        y="31.5"
+        y="31.8"
         width="1.6"
-        height="11.5"
+        height="11.0"
         rx="0.8"
         fill="var(--bg-surface-2)"
         stroke="var(--border-main)"
         strokeWidth="0.35"
       />
 
-      {/* Bốt kiểm soát VÀO */}
+      {/* Bốt kiểm soát CHECK-IN (khung mở rộng, chữ to rõ) */}
       <rect
-        x="-7.5"
-        y="32.8"
-        width="4.2"
-        height="3.6"
-        rx="0.6"
+        x="-11.2"
+        y="31.8"
+        width="9.4"
+        height="4.2"
+        rx="0.8"
         fill="var(--bg-surface)"
         stroke="var(--border-main)"
         strokeWidth="0.35"
       />
-      <text x="-5.4" y="35.2" textAnchor="middle" fontSize="1.1" fontWeight="700" fill="var(--text-main)">
-        VÀO
-      </text>
-      <line
-        x1="-5.4"
-        y1="42.2"
-        x2="-5.4"
-        y2="37.2"
-        stroke="#10b981"
-        strokeWidth="0.45"
-        markerEnd="url(#outdoor-entry-arrow)"
-      />
-      <text x="-5.4" y="44.6" textAnchor="middle" fontSize="1.3" fontWeight="800" fill="#10b981">
-        Lối vào
+      <text
+        x="-6.5"
+        y="34.4"
+        textAnchor="middle"
+        fontSize="1.3"
+        fontWeight="700"
+        fill="var(--text-main)"
+        letterSpacing="0.05em"
+      >
+        CỔNG VÀO
       </text>
 
-      {/* Bốt kiểm soát RA */}
+      {/* Mũi tên và chữ Lối vào (Mũi tên gọn gàng thanh thoát, chữ to rõ) */}
+      <g className="gate-entry-arrow">
+        <line
+          x1="-6.5"
+          y1="41.8"
+          x2="-6.5"
+          y2="38.3"
+          stroke="#10b981"
+          strokeWidth="0.38"
+          strokeLinecap="round"
+        />
+        <polygon
+          points="-6.5,37.2 -7.3,38.5 -5.7,38.5"
+          fill="#10b981"
+        />
+      </g>
+      <text
+        x="-6.5"
+        y="44.8"
+        textAnchor="middle"
+        fontSize="1.65"
+        fontWeight="700"
+        fill="#10b981"
+      >
+        LỐI VÀO
+      </text>
+
+      {/* Bốt kiểm soát CHECK-OUT (khung mở rộng, chữ to rõ) */}
       <rect
-        x="3.3"
-        y="32.8"
-        width="4.2"
-        height="3.6"
-        rx="0.6"
+        x="1.8"
+        y="31.8"
+        width="9.4"
+        height="4.2"
+        rx="0.8"
         fill="var(--bg-surface)"
         stroke="var(--border-main)"
         strokeWidth="0.35"
       />
-      <text x="5.4" y="35.2" textAnchor="middle" fontSize="1.1" fontWeight="700" fill="var(--text-main)">
-        RA
+      <text
+        x="6.5"
+        y="34.4"
+        textAnchor="middle"
+        fontSize="1.3"
+        fontWeight="700"
+        fill="var(--text-main)"
+        letterSpacing="0.05em"
+      >
+        CỔNG RA
       </text>
-      <line
-        x1="5.4"
-        y1="37.2"
-        x2="5.4"
-        y2="42.2"
-        stroke="#ef4444"
-        strokeWidth="0.45"
-        markerEnd="url(#outdoor-exit-arrow)"
-      />
-      <text x="5.4" y="44.6" textAnchor="middle" fontSize="1.3" fontWeight="800" fill="#ef4444">
-        Exit
+
+      {/* Mũi tên và chữ Lối ra (Mũi tên gọn gàng thanh thoát, chữ to rõ) */}
+      <g className="gate-exit-arrow">
+        <line
+          x1="6.5"
+          y1="37.2"
+          x2="6.5"
+          y2="40.7"
+          stroke="#ef4444"
+          strokeWidth="0.38"
+          strokeLinecap="round"
+        />
+        <polygon
+          points="6.5,41.8 5.7,40.5 7.3,40.5"
+          fill="#ef4444"
+        />
+      </g>
+      <text
+        x="6.5"
+        y="44.8"
+        textAnchor="middle"
+        fontSize="1.65"
+        fontWeight="700"
+        fill="#ef4444"
+      >
+        LỐI RA
       </text>
     </>
   );
@@ -250,7 +283,6 @@ const OutdoorSlotItem = React.memo<OutdoorSlotItemProps>(({
   const currentStatus = liveData ? liveData.status : slot.status;
   const isMaintenance = currentStatus === 'maintenance';
   const isNorthRow = slot.zoneCode === 'L';
-  const isEV = slot.isEV || slot.zoneCode === 'EV' || (typeof slot.id === 'string' && slot.id.startsWith('EV-'));
 
   const statusColor = STATUS_COLOR_MAP[currentStatus] || STATUS_COLOR_MAP.available;
   const fillColor = isMaintenance ? STATUS_COLOR_MAP.maintenance : statusColor;
@@ -267,10 +299,6 @@ const OutdoorSlotItem = React.memo<OutdoorSlotItemProps>(({
   } else if (isHovered && !isMaintenance) {
     strokeColor = 'rgba(255, 255, 255, 0.75)';
     strokeWidth = 0.2;
-  } else if (isEV) {
-    // Viền xanh điện đặc trưng cho ô sạc xe điện
-    strokeColor = '#0284c7';
-    strokeWidth = 0.24;
   }
 
   // Tỷ lệ ô: Dãy Bắc L (rộng 2.35m x dài 4.75m), các Dãy ngang khác (rộng 4.75m x dài 2.35m)
@@ -278,12 +306,6 @@ const OutdoorSlotItem = React.memo<OutdoorSlotItemProps>(({
   const height = isNorthRow ? 4.75 : 2.35;
   const x = slot.position.x;
   const y = slot.position.z;
-
-  // Nhãn hiển thị 2 dòng: Hàng trên là Zone hoặc Zone-Row, Hàng dưới là số cột (01..32)
-  let labelTop = slot.zoneCode;
-  if (!isNorthRow && ['A', 'B', 'C', 'D', 'G', 'H', 'I', 'J'].includes(slot.zoneCode)) {
-    labelTop = `${slot.zoneCode}-${slot.rowCode}`;
-  }
 
   const textColor = isMaintenance ? '#ffffff' : 'var(--text-main)';
 
@@ -322,39 +344,35 @@ const OutdoorSlotItem = React.memo<OutdoorSlotItemProps>(({
         strokeWidth={strokeWidth}
       />
 
-      {/* Điểm nhấn nhận diện trạm sạc xe điện EV */}
-      {isEV && (
-        <g transform={`translate(${x - width / 2 + 0.65}, ${y})`}>
-          <circle cx="0" cy="0" r="0.45" fill="#0284c7" />
-          {/* Biểu tượng tia chớp trắng */}
-          <path
-            d="M -0.15 -0.3 L 0.2 -0.3 L 0.02 -0.05 L 0.22 -0.05 L -0.22 0.35 L -0.08 0.05 L -0.22 0.05 Z"
-            fill="#ffffff"
-          />
-        </g>
+      {isNorthRow ? (
+        /* Dãy Bắc Zone L: ô dựng đứng dọc nên nhãn hiển thị 2 dòng (chữ L ở trên, số ở dưới) */
+        <text
+          x={x}
+          y={y - 0.2}
+          textAnchor="middle"
+          fontSize={1.15}
+          fontWeight="800"
+          fill={textColor}
+          pointerEvents="none"
+        >
+          <tspan x={x} dy="0">{slot.zoneCode}</tspan>
+          <tspan x={x} dy="1.15em">{String(slot.col).padStart(2, '0')}</tspan>
+        </text>
+      ) : (
+        /* Các Zone còn lại: ô nằm ngang rộng rãi nên slot name để ngang nguyên khối (A-01, B-01, EV-01...) */
+        <text
+          x={x}
+          y={y}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={1.1}
+          fontWeight="800"
+          fill={textColor}
+          pointerEvents="none"
+        >
+          {slot.id}
+        </text>
       )}
-
-      <text
-        x={isEV ? x + 0.35 : x}
-        y={y - 0.2}
-        textAnchor="middle"
-        fontSize={isNorthRow ? 1.15 : 1.05}
-        fontWeight="800"
-        fill={textColor}
-        pointerEvents="none"
-      >
-        {isEV ? (
-          <>
-            <tspan x={x + 0.35} dy="0" fill="#0284c7" fontWeight="900">EV</tspan>
-            <tspan x={x + 0.35} dy="1.15em">{String(slot.col).padStart(2, '0')}</tspan>
-          </>
-        ) : (
-          <>
-            <tspan x={x} dy="0">{labelTop}</tspan>
-            <tspan x={x} dy="1.15em">{String(slot.col).padStart(2, '0')}</tspan>
-          </>
-        )}
-      </text>
     </g>
   );
 });
@@ -379,7 +397,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
 
       // 1. Thu hẹp khoảng cách trục Z (Dọc)
       if (slot.zoneCode === 'L') {
-        z = -33.5;
+        z = -35.8; // Cách Zone L ra xa dãy canopies Bắc (tạo làn lưu thông 3.2m rộng rãi)
       } else if (z < 0) {
         // Dãy canopies Bắc & hàng viền Bắc: đẩy xuống gần đại lộ giữa (+6.0)
         z = z + 5.6;
@@ -388,21 +406,30 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         z = z - 5.6;
       }
 
-      // 2. Thu hẹp khoảng cách trục X (Ngang) cân đối giữa các làn
-      if (slot.zoneCode !== 'L') {
-        if (x < -40) {
-          x = -38.0; // Hàng viền Tây (Zone K & Khu Sạc EV)
-        } else if (x > 40) {
-          x = 38.0; // Hàng viền Đông (Zone F & Zone E)
-        } else if (x < -15) {
-          x = x + 2.0; // Canopies J & A
-        } else if (x < 0) {
-          x = x + 1.5; // Canopies I & B
-        } else if (x <= 15) {
-          x = x - 1.5; // Canopies H & C
-        } else {
-          x = x - 2.0; // Canopies G & D
-        }
+      // 2. Phân bố trục X (Ngang) cân đối tuyệt đối:
+      // - Cạnh phải của Zone K / EV (mép trong) nằm bằng đúng cạnh ngoài (mép trái) của Zone L (-41.475m) -> tâm x = -43.85m
+      // - Cạnh trái của Zone F / E (mép trong) nằm bằng đúng cạnh ngoài (mép phải) của Zone L (+41.475m) -> tâm x = +43.85m
+      // - Tất cả 5 làn xe / khoảng cách giữa các Zone (Aisle 1, 2, Boulevard, 4, 5) đều nhau tuyệt đối: 8.31m
+      if (slot.zoneCode === 'L') {
+        // Zone L giữ nguyên tọa độ X từ generateOutdoorSlots() (từ -40.3 đến +40.3, mép ngoài ±41.475m)
+      } else if (['K', 'EV'].includes(slot.zoneCode)) {
+        // Hàng viền Tây: tâm x = -43.85 (mép phải = -41.475m, khớp đúng mép ngoài bên trái của Zone L)
+        x = -43.85;
+      } else if (['F', 'E'].includes(slot.zoneCode)) {
+        // Hàng viền Đông: tâm x = 43.85 (mép trái = +41.475m, khớp đúng mép ngoài bên phải của Zone L)
+        x = 43.85;
+      } else if (['J', 'A'].includes(slot.zoneCode)) {
+        // Canopy J (Bắc) / Canopy A (Nam)
+        x = slot.col <= 10 ? -30.79 : -25.19;
+      } else if (['I', 'B'].includes(slot.zoneCode)) {
+        // Canopy I (Bắc) / Canopy B (Nam)
+        x = slot.col <= 10 ? -12.13 : -6.53;
+      } else if (['H', 'C'].includes(slot.zoneCode)) {
+        // Canopy H (Bắc) / Canopy C (Nam)
+        x = slot.col <= 10 ? 6.53 : 12.13;
+      } else if (['G', 'D'].includes(slot.zoneCode)) {
+        // Canopy G (Bắc) / Canopy D (Nam)
+        x = slot.col <= 10 ? 25.19 : 30.79;
       }
 
       return {
@@ -428,7 +455,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   // Nạp dữ liệu slot ban đầu từ Parking API
   useEffect(() => {
     let cancelled = false;
-    ParkingSpotService.getSlots()
+    ParkingSpotService.getSlots(null, lotId)
       .then((slots) => {
         if (cancelled || !slots?.length) return;
         const next: Record<string, LiveSlot> = {};
@@ -553,6 +580,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
           type="button"
           onClick={handleZoomIn}
           title="Phóng to bản đồ"
+          aria-label="Phóng to bản đồ"
           className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] active:scale-95 transition-all cursor-pointer"
         >
           <ZoomIn size={16} />
@@ -561,21 +589,22 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
           type="button"
           onClick={handleZoomOut}
           title="Thu nhỏ bản đồ"
+          aria-label="Thu nhỏ bản đồ"
           disabled={zoomLevel <= 1.0}
           className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer"
         >
           <ZoomOut size={16} />
         </button>
-        {zoomLevel > 1.0 && (
-          <button
-            type="button"
-            onClick={handleResetZoom}
-            title="Khôi phục góc nhìn chuẩn"
-            className="size-8 rounded-xl flex items-center justify-center text-[var(--primary)] hover:bg-[var(--bg-surface-2)] active:scale-95 transition-all cursor-pointer text-xs font-bold"
-          >
-            <RotateCcw size={14} />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={handleResetZoom}
+          title="Khôi phục góc nhìn chuẩn"
+          aria-label="Khôi phục góc nhìn chuẩn"
+          disabled={zoomLevel <= 1.0 && panOffset.x === 0 && panOffset.y === 0}
+          className="size-8 rounded-xl flex items-center justify-center text-[var(--primary)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer text-xs font-bold"
+        >
+          <RotateCcw size={14} />
+        </button>
         <div className="text-[9px] font-bold text-center text-[var(--text-muted)] py-0.5">
           {Math.round(zoomLevel * 100)}%
         </div>
@@ -589,7 +618,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         }}
       >
         <svg
-          viewBox="-44 -38 88 85"
+          viewBox="-49 -41.5 98 88.5"
           xmlns="http://www.w3.org/2000/svg"
           className="h-full w-full max-h-[92vh]"
           preserveAspectRatio="xMidYMid meet"
@@ -597,13 +626,13 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
           aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"
         >
           <defs>
-            <marker id="outdoor-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="2.5" markerHeight="2.5" orient="auto">
+            <marker id="outdoor-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
               <path d="M 1 2 L 8 5 L 1 8 z" fill="var(--text-muted)" />
             </marker>
-            <marker id="outdoor-entry-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto">
+            <marker id="outdoor-entry-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse">
               <path d="M 1 2 L 8 5 L 1 8 z" fill="#10b981" />
             </marker>
-            <marker id="outdoor-exit-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto">
+            <marker id="outdoor-exit-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse">
               <path d="M 1 2 L 8 5 L 1 8 z" fill="#ef4444" />
             </marker>
           </defs>

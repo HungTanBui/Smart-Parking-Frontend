@@ -1,24 +1,42 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LotOverviewPage from '../LotOverviewPage';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 
 vi.mock('@/services/api/parking-spot.service', () => ({
   ParkingSpotService: {
-    getFacilityInfo: vi.fn().mockResolvedValue({
-      id: 'lot-central',
-      name: 'Tòa nhà Nguyễn Huệ',
-      code: 'LOT-CENTRAL',
-      address: '68 Nguyễn Huệ, Q.1',
-      totalFloors: 4,
-      totalCapacity: 120,
-      availableSlots: 45,
-      occupiedSlots: 65,
-      reservedSlots: 10,
-      maintenanceSlots: 0,
-      floors: [],
+    getFacilityInfo: vi.fn().mockImplementation((lotId?: string) => {
+      if (lotId === 'lot-outdoor' || lotId?.includes('outdoor')) {
+        return Promise.resolve({
+          id: 'lot-outdoor',
+          name: 'Bãi xe ngoài trời B',
+          code: 'lot-outdoor',
+          address: 'Khu Công nghệ cao, Phường Long Thạnh Mỹ, TP. Thủ Đức',
+          totalFloors: 1,
+          totalCapacity: 232,
+          availableSlots: 68,
+          occupiedSlots: 108,
+          reservedSlots: 56,
+          maintenanceSlots: 0,
+          floors: [{ floorNumber: 0, name: 'Ngoài trời', totalSlots: 232, availableSlots: 68 }],
+        });
+      }
+      return Promise.resolve({
+        id: 'lot-central',
+        name: 'Tòa nhà Nguyễn Huệ',
+        code: 'LOT-CENTRAL',
+        address: '68 Nguyễn Huệ, Q.1',
+        totalFloors: 4,
+        totalCapacity: 120,
+        availableSlots: 45,
+        occupiedSlots: 65,
+        reservedSlots: 10,
+        maintenanceSlots: 0,
+        floors: [],
+      });
     }),
     getSlots: vi.fn().mockResolvedValue([]),
   },
@@ -59,12 +77,12 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
     );
   };
 
-  it('renders OutdoorParkingSVGMap by default when viewing outdoor lot B (2D mode)', () => {
+  it('renders OutdoorParkingSVGMap by default when viewing outdoor lot B (2D mode)', async () => {
     const { container } = renderWithLotId('lot-outdoor');
 
     // Outdoor SVG Map must be present
     expect(container.querySelector('svg[aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"]')).toBeInTheDocument();
-    expect(screen.getByText('Bãi xe ngoài trời B')).toBeInTheDocument();
+    expect(await screen.findByText('Bãi xe ngoài trời B')).toBeInTheDocument();
 
     // Floor list must only show 1 floor: "Ngoài trời"
     expect(screen.getByRole('button', { name: 'Ngoài trời' })).toBeInTheDocument();
@@ -94,12 +112,12 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
   it('selects an outdoor slot when clicked in 2D map and updates the legend/sidebar', () => {
     const { container } = renderWithLotId('lot-outdoor');
 
-    // Click on slot A-W01 in outdoor SVG
-    const slotNode = container.querySelector('[data-slot-id="A-W01"]')!;
+    // Click on slot A01 in outdoor SVG
+    const slotNode = container.querySelector('[data-slot-id="A01"]')!;
     expect(slotNode).toBeInTheDocument();
     fireEvent.click(slotNode);
 
     // Selected spot ID appears in UI
-    expect(screen.getAllByText('A-W01').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('A01').length).toBeGreaterThan(0);
   });
 });

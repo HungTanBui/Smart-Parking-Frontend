@@ -91,7 +91,7 @@ export const HeroSection: React.FC = () => {
   return (
     <section
       ref={heroRef}
-      className="hero-launch-bay w-full relative min-h-[500px] sm:min-h-[540px] lg:min-h-[580px] flex flex-col justify-between pt-20 sm:pt-24 pb-0 overflow-hidden bg-black font-['Be_Vietnam_Pro',sans-serif]"
+      className="hero-launch-bay w-full relative min-h-[500px] sm:min-h-[540px] lg:min-h-[580px] flex flex-col justify-between pt-20 sm:pt-24 pb-0 overflow-hidden bg-black"
     >
       {/* 1. Full-width Background Image with Parallax */}
       <img

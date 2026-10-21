@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -14,9 +14,58 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
+let mockOutdoorSlots = 68;
+let triggerSlotStatusChange: (() => void) | null = null;
+
+vi.mock('@/services/realtime/signalr.service', () => ({
+  SignalRService: {
+    onSlotStatusChanged: vi.fn((cb) => {
+      triggerSlotStatusChange = cb;
+      return () => {
+        triggerSlotStatusChange = null;
+      };
+    }),
+    onFloorCapacityChanged: vi.fn(() => () => {}),
+  },
+}));
+
+vi.mock('@/services/api/parking-spot.service', () => ({
+  ParkingSpotService: {
+    getFacilityInfo: vi.fn().mockImplementation((lotId?: string) => {
+      if (lotId === 'lot-outdoor' || lotId?.includes('outdoor')) {
+        return Promise.resolve({
+          id: 'lot-outdoor',
+          name: 'Bãi xe ngoài trời B',
+          code: 'lot-outdoor',
+          address: 'Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức',
+          totalFloors: 1,
+          totalCapacity: 232,
+          availableSlots: mockOutdoorSlots,
+          occupiedSlots: 232 - mockOutdoorSlots,
+          reservedSlots: 56,
+          maintenanceSlots: 0,
+        });
+      }
+      return Promise.resolve({
+        id: 'lot-central',
+        name: 'Bãi xe Nguyễn Huệ',
+        code: 'bai-xe-nguyen-hue',
+        address: '68 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+        totalFloors: 4,
+        totalCapacity: 120,
+        availableSlots: 12,
+        occupiedSlots: 98,
+        reservedSlots: 10,
+        maintenanceSlots: 0,
+      });
+    }),
+  },
+}));
+
 describe('FindParkingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockOutdoorSlots = 68;
   });
 
   it('should render search bar, 2 parking lots, and header correctly', () => {
@@ -37,8 +86,8 @@ describe('FindParkingPage', () => {
     expect(screen.getAllByText('Bãi xe Nguyễn Huệ').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
 
-    // Check status preview button
-    expect(screen.getByText('Quy chuẩn 4 trạng thái')).toBeInTheDocument();
+    // Check map controls
+    expect(screen.getByTitle('Phóng to')).toBeInTheDocument();
   });
 
   it('should switch active lot when clicking on Bãi xe ngoài trời B', () => {
@@ -54,45 +103,169 @@ describe('FindParkingPage', () => {
 
     // Floating card should display Bãi xe ngoài trời B details
     expect(screen.getByText('Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức')).toBeInTheDocument();
-    expect(screen.getByText('68 chỗ khả dụng')).toBeInTheDocument();
+    expect(screen.getByText('68 chỗ trống')).toBeInTheDocument();
   });
 
-  it('should open and close the 4-status standard modal', () => {
-    render(
+  it('should close adjacent detail tab and remove active selection styling when clicking close button', async () => {
+    const { container } = render(
       <MemoryRouter>
         <FindParkingPage />
       </MemoryRouter>
     );
 
-    const standardBtn = screen.getByText('Quy chuẩn 4 trạng thái');
-    fireEvent.click(standardBtn);
+    // Initially active lot has emerald left border
+    expect(container.querySelector('.border-l-emerald-600')).toBeInTheDocument();
 
-    // Modal title appears
-    expect(screen.getByText('Quy chuẩn 4 trạng thái chỗ đỗ')).toBeInTheDocument();
-
-    // Click "Đã hiểu" to close
-    const closeBtn = screen.getByText('Đã hiểu');
+    const closeBtn = screen.getByTitle('Đóng tab chi tiết');
     fireEvent.click(closeBtn);
 
-    expect(screen.queryByText('Quy chuẩn 4 trạng thái chỗ đỗ')).not.toBeInTheDocument();
+    // Active border should disappear immediately or upon close
+    expect(container.querySelector('.border-l-emerald-600')).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.queryByTitle('Đóng tab chi tiết')).not.toBeInTheDocument();
+    });
   });
 
-  it('should navigate to lot detail page when clicking "Xem chi tiết & Đặt chỗ"', () => {
+  it('should navigate to lot detail page when clicking "Đặt chỗ"', () => {
     render(
       <MemoryRouter>
         <FindParkingPage />
       </MemoryRouter>
     );
 
-    const ctaBtn = screen.getByText('Xem chi tiết & Đặt chỗ');
+    const ctaBtn = screen.getByTestId('btn-book-lot');
     fireEvent.click(ctaBtn);
 
     expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-central');
 
     // Switch to outdoor lot and click CTA
     fireEvent.click(screen.getAllByText('Bãi xe ngoài trời B')[0]);
-    fireEvent.click(screen.getByText('Xem chi tiết & Đặt chỗ'));
+    fireEvent.click(screen.getByTestId('btn-book-lot'));
 
     expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-outdoor');
   });
+
+  it('should show instant search suggestions when typing and select a result', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    const searchInput = screen.getByPlaceholderText('Tìm bãi xe gần bạn');
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: 'Thủ Đức' } });
+
+    // Autocomplete dropdown appears
+    expect(screen.getByText(/Kết quả tìm kiếm/i)).toBeInTheDocument();
+    const suggestions = screen.getAllByText('Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức');
+    expect(suggestions.length).toBeGreaterThan(0);
+
+    // Click on suggestion
+    fireEvent.click(suggestions[0]);
+
+    // Detail tab is shown
+    expect(screen.getByTitle('Đóng tab chi tiết')).toBeInTheDocument();
+  });
+
+  it('should navigate to lot directly on double click', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    const lotBCard = screen.getAllByText('Bãi xe ngoài trời B')[0];
+    fireEvent.doubleClick(lotBCard);
+
+    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-outdoor');
+  });
+
+  it('should open and close adjacent detail drawer when clicking lot card and close button', async () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Click on lot card to ensure detail tab is open
+    const lotBCard = screen.getAllByText('Bãi xe ngoài trời B')[0];
+    fireEvent.click(lotBCard);
+
+    expect(screen.getByTitle('Đóng tab chi tiết')).toBeInTheDocument();
+
+    // Click close button
+    const closeBtn = screen.getByTitle('Đóng tab chi tiết');
+    fireEvent.click(closeBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByTitle('Đóng tab chi tiết')).not.toBeInTheDocument();
+    });
+  });
+
+  it('should toggle between map and satellite tile layers', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    const satelliteBtn = screen.getByText('Vệ tinh');
+    fireEvent.click(satelliteBtn);
+
+    const mapBtn = screen.getByText('Bản đồ');
+    expect(mapBtn).toBeInTheDocument();
+  });
+
+  it('should open and close the image lightbox modal via close button and Escape key', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Click on lot image in detail panel to open modal
+    const imageHero = screen.getByTitle('Nhấn để phóng to ảnh bãi xe');
+    fireEvent.click(imageHero);
+
+    // Modal is visible
+    expect(screen.getByText(/Hình ảnh thực tế/i)).toBeInTheDocument();
+    const closeImageBtn = screen.getByTitle('Đóng xem ảnh');
+    expect(closeImageBtn).toBeInTheDocument();
+
+    // Click close button
+    fireEvent.click(closeImageBtn);
+    expect(screen.queryByText(/Hình ảnh thực tế/i)).not.toBeInTheDocument();
+
+    // Open again and close via Escape key
+    fireEvent.click(imageHero);
+    expect(screen.getByText(/Hình ảnh thực tế/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText(/Hình ảnh thực tế/i)).not.toBeInTheDocument();
+  });
+
+  it('should synchronize live available spots from API and update in realtime when SignalR fires', async () => {
+    mockOutdoorSlots = 55;
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Initial fetch should update available slots to 55 chỗ trống
+    await waitFor(() => {
+      expect(screen.getByText('55 chỗ trống')).toBeInTheDocument();
+    });
+
+    // Simulate SignalR slot status changed with a car parking (slots drop to 54)
+    mockOutdoorSlots = 54;
+    triggerSlotStatusChange?.();
+
+    await waitFor(() => {
+      expect(screen.getByText('54 chỗ trống')).toBeInTheDocument();
+    });
+  });
 });
+

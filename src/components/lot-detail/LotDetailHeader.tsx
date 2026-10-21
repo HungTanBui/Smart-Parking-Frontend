@@ -4,9 +4,11 @@ import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck } from 'lucide-re
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
 
+export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile';
+
 export interface LotDetailHeaderProps {
-  activeTab?: 'home' | 'find' | 'booking' | 'vehicles' | 'profile';
-  onTabChange?: (tab: 'home' | 'find' | 'booking' | 'vehicles' | 'profile') => void;
+  activeTab?: HeaderTab;
+  onTabChange?: (tab: HeaderTab) => void;
 }
 
 const getInitials = (name?: string): string => {
@@ -23,7 +25,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
   const { userName, role, avatarUrl, isLoggedIn, fetchProfile, logout } = useUserStore();
-  const [activeTab, setActiveTab] = useState<'home' | 'find' | 'booking' | 'vehicles' | 'profile'>(
+  const [activeTab, setActiveTab] = useState<HeaderTab>(
     propActiveTab || 'booking'
   );
   const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
@@ -42,11 +44,12 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     { id: 'home' as const, label: 'Trang chủ' },
     { id: 'find' as const, label: 'Tìm bãi' },
     { id: 'booking' as const, label: 'Đặt chỗ' },
+    { id: 'history' as const, label: 'Lịch sử' },
     { id: 'vehicles' as const, label: 'Xe' },
     { id: 'profile' as const, label: 'Tôi' },
   ];
 
-  const handleTabClick = (itemId: 'home' | 'find' | 'booking' | 'vehicles' | 'profile') => {
+  const handleTabClick = (itemId: HeaderTab) => {
     setActiveTab(itemId);
     if (onTabChange) {
       onTabChange(itemId);
@@ -56,7 +59,9 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     } else if (itemId === 'find') {
       navigate('/find');
     } else if (itemId === 'booking') {
-      navigate('/lots/lot-central');
+      navigate('/booking');
+    } else if (itemId === 'history') {
+      navigate('/history');
     } else if (itemId === 'vehicles') {
       navigate('/vehicles');
     } else if (itemId === 'profile') {
@@ -76,7 +81,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   }, []);
 
   return (
-    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
+    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0">
       {/* 1. Left: SPACEIN Brand */}
       <div className="flex items-center">
         <Link to="/" className="flex items-center group shrink-0">
@@ -88,7 +93,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         </Link>
       </div>
 
-      {/* 2. Center: Navigation Tabs (Trang chủ, Tìm bãi, Đặt chỗ, Xe, Tôi) */}
+      {/* 2. Center: Navigation Tabs (Trang chủ, Tìm bãi, Đặt chỗ, Lịch sử, Xe, Tôi) */}
       <nav className="flex items-center gap-5 sm:gap-7 md:gap-9">
         {navItems.map((item) => {
           const isActive = currentTab === item.id;

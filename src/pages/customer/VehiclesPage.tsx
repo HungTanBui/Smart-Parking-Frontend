@@ -320,7 +320,7 @@ export const VehiclesPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors selection:bg-[var(--primary)] selection:text-[var(--on-primary)]">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors selection:bg-[var(--primary)] selection:text-[var(--on-primary)]">
 
       {/* 1. Global Header Navigation */}
       <LotDetailHeader activeTab="vehicles" />
@@ -494,7 +494,7 @@ export const VehiclesPage: React.FC = () => {
                           )}
 
                           <div className="min-w-0">
-                            <span className="font-bold tracking-wider text-sm text-[var(--text-main)] uppercase font-mono block leading-none">
+                            <span className="font-bold tracking-wider text-sm text-[var(--text-main)] uppercase font-sans block leading-none">
                               {vehicle.licensePlate}
                             </span>
                             <p className="text-xs text-[var(--text-muted)] truncate max-w-[170px] mt-1">
@@ -544,7 +544,7 @@ export const VehiclesPage: React.FC = () => {
 
                       {/* Sub-details row with Vehicle Code */}
                       <div className="mt-2.5 pt-2 border-t border-[var(--border-main)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                        <span className="font-mono text-[10px] text-[var(--text-muted)] truncate max-w-[150px]">
+                        <span className="font-sans text-[10px] text-[var(--text-muted)] truncate max-w-[150px]">
                           {vehicle.vehicleCode || `veh-${vehicle.id.slice(0, 8)}`}
                         </span>
                         <span className="text-[10px] font-semibold text-[var(--text-main)]">
@@ -589,7 +589,7 @@ export const VehiclesPage: React.FC = () => {
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-transparent to-black/40" />
-                      
+
                       {/* Photo action controls */}
                       <div className="absolute top-4 right-4 flex items-center gap-2">
                         <button
@@ -639,7 +639,7 @@ export const VehiclesPage: React.FC = () => {
                         {/* Authentic Vietnamese License Plate Mockup */}
                         <div className="px-4 py-2 rounded-xl bg-slate-50 text-slate-950 border-2 border-slate-900 shadow-md flex items-center gap-2.5 select-none ring-1 ring-slate-200">
                           <div className="w-2 h-2 rounded-full border border-slate-400 bg-slate-300 shrink-0" title="Đinh tán biển số" />
-                          <span className="text-lg sm:text-xl font-black tracking-widest uppercase font-mono">
+                          <span className="text-lg sm:text-xl font-black tracking-widest uppercase font-sans">
                             {selectedVehicle.licensePlate}
                           </span>
                           <div className="w-2 h-2 rounded-full border border-slate-400 bg-slate-300 shrink-0" title="Đinh tán biển số" />
@@ -658,11 +658,10 @@ export const VehiclesPage: React.FC = () => {
                               <span>•</span>
                               <span>{selectedVehicle.typeLabel || getVehicleTypeLabel(selectedVehicle.type)}</span>
                             </span>
-                            <span className={`inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-bold border leading-none ${
-                              selectedVehicle.accessRole === 'Owner' || !selectedVehicle.isShared
+                            <span className={`inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-bold border leading-none ${selectedVehicle.accessRole === 'Owner' || !selectedVehicle.isShared
                                 ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
                                 : 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-                            }`}>
+                              }`}>
                               {selectedVehicle.accessRole === 'Owner' || !selectedVehicle.isShared ? 'Chủ sở hữu' : 'Được chia sẻ'}
                             </span>
                           </div>
@@ -688,7 +687,7 @@ export const VehiclesPage: React.FC = () => {
 
                     {/* DATASET SPECIFICATION GRID (Mapped from Backend VehicleResponse) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[var(--border-main)]">
-                      
+
                       {/* 1. Vehicle Code */}
                       <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
                         <span className="text-[11px] text-[var(--text-muted)] flex items-center justify-between">
@@ -696,7 +695,7 @@ export const VehiclesPage: React.FC = () => {
                           <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)]">tag</span>
                         </span>
                         <div className="flex items-center justify-between gap-1.5">
-                          <span className="font-mono text-xs font-bold text-[var(--text-main)] truncate">
+                          <span className="font-sans text-xs font-bold text-[var(--text-main)] truncate">
                             {selectedVehicle.vehicleCode || `veh-${selectedVehicle.id.slice(0, 8)}`}
                           </span>
                           <button
@@ -718,7 +717,7 @@ export const VehiclesPage: React.FC = () => {
                           <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)]">pin</span>
                         </span>
                         <div>
-                          <span className="font-mono text-sm font-black text-[var(--text-main)] block">
+                          <span className="font-sans text-sm font-black text-[var(--text-main)] block">
                             {selectedVehicle.licensePlate}
                           </span>
                           <span className="text-[10px] text-[var(--text-muted)] block mt-0.5">
@@ -735,22 +734,19 @@ export const VehiclesPage: React.FC = () => {
                             type="button"
                             disabled={isUpdatingAutoPayment}
                             onClick={() => handleToggleAutoPayment(selectedVehicle)}
-                            className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer p-0.5 shrink-0 ${
-                              selectedVehicle.autoPayment ? 'bg-[var(--primary)]' : 'bg-slate-700'
-                            }`}
+                            className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer p-0.5 shrink-0 ${selectedVehicle.autoPayment ? 'bg-[var(--primary)]' : 'bg-slate-700'
+                              }`}
                             title="Nhấp để bật/tắt tự động thanh toán qua ví"
                           >
                             <div
-                              className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                                selectedVehicle.autoPayment ? 'translate-x-4' : 'translate-x-0'
-                              }`}
+                              className={`w-4 h-4 rounded-full bg-white transition-transform ${selectedVehicle.autoPayment ? 'translate-x-4' : 'translate-x-0'
+                                }`}
                             />
                           </button>
                         </div>
                         <div>
-                          <span className={`text-xs font-bold flex items-center gap-1 ${
-                            selectedVehicle.autoPayment ? 'text-emerald-400' : 'text-[var(--text-muted)]'
-                          }`}>
+                          <span className={`text-xs font-bold flex items-center gap-1 ${selectedVehicle.autoPayment ? 'text-emerald-400' : 'text-[var(--text-muted)]'
+                            }`}>
                             <span className="material-symbols-outlined text-[14px]">
                               {selectedVehicle.autoPayment ? 'check_circle' : 'do_not_disturb_on'}
                             </span>

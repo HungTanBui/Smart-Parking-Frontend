@@ -41,7 +41,7 @@ export const LandingNavbar: React.FC = () => {
       </div>
 
       {/* Center: Navigation Links (Chuyển qua ở giữa) */}
-      <nav className="hidden md:flex items-center gap-6 lg:gap-8 text-[15px] font-semibold  font-['Be_Vietnam_Pro',sans-serif] absolute left-1/2 -translate-x-1/2 h-full">
+      <nav className="hidden md:flex items-center gap-6 lg:gap-8 text-[15px] font-semibold absolute left-1/2 -translate-x-1/2 h-full">
         <button
           onClick={() => scrollToSection('nang-luc-mang-luoi')}
           className="hover:text-[#144718] transition-colors cursor-pointer"
@@ -69,7 +69,7 @@ export const LandingNavbar: React.FC = () => {
       </nav>
 
       {/* Right Actions: When logged in, 'Đăng ký' button becomes 'Trang chủ' (docked right flush). No logout button. */}
-      <div className="flex items-stretch h-full font-['Be_Vietnam_Pro',sans-serif]">
+      <div className="flex items-stretch h-full">
         {isLoggedIn ? (
           <button
             onClick={() => navigate('/lots/lot-central')}

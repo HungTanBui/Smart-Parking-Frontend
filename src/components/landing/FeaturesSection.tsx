@@ -137,7 +137,7 @@ export const FeaturesSection: React.FC = () => {
     <section
       ref={containerRef}
       id="nang-luc-mang-luoi"
-      className="py-24 px-4 sm:px-6 bg-[#e8f7ee] text-[#0b3b2c] font-['Be_Vietnam_Pro',sans-serif] overflow-hidden"
+      className="py-24 px-4 sm:px-6 bg-[#e8f7ee] text-[#0b3b2c] overflow-hidden"
     >
       <div className="max-w-[1140px] mx-auto">
 
