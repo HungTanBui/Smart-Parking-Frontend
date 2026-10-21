@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ParkingSVGMap } from '../ParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
@@ -196,6 +196,89 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
         })
       );
     }
+  });
+
+  describe('Navi route guide', () => {
+    const ROUTE_STROKE = 'path[stroke="#0284c7"]';
+    let restoreGeometry: () => void;
+
+    beforeEach(() => {
+      // Real ground-floor slot codes so the API status reaches the map
+      (ParkingSpotService.getSlots as any).mockResolvedValue([
+        { slotCode: 'G-D02', status: 0, currentPlateNumber: null },
+        { slotCode: 'G-D01', status: 2, currentPlateNumber: '51F-888.88' },
+      ]);
+
+      // jsdom has no SVG geometry: give the route a 1-unit length that walks to the left
+      const proto = SVGElement.prototype as any;
+      const svgProto = (globalThis.SVGSVGElement ?? SVGElement).prototype as any;
+      const saved = { len: proto.getTotalLength, at: proto.getPointAtLength, ctm: svgProto.getScreenCTM, point: (globalThis as any).DOMPoint };
+      proto.getTotalLength = () => 1;
+      proto.getPointAtLength = (l: number) => ({ x: -l, y: 0 });
+      svgProto.getScreenCTM = () => ({});
+      (globalThis as any).DOMPoint = class {
+        constructor(public x: number, public y: number) {}
+        matrixTransform() {
+          return { x: this.x, y: this.y };
+        }
+      };
+      restoreGeometry = () => {
+        proto.getTotalLength = saved.len;
+        proto.getPointAtLength = saved.at;
+        svgProto.getScreenCTM = saved.ctm;
+        (globalThis as any).DOMPoint = saved.point;
+      };
+    });
+
+    afterEach(() => restoreGeometry());
+
+    const renderAndLoad = async () => {
+      const view = render(<ParkingSVGMap lotId="lot-central" floorId={0} />);
+      // Wait until the API statuses are applied (G-D01 shows as occupied)
+      await waitFor(() =>
+        expect(view.container.querySelector('g[id="G-D01"] rect')?.getAttribute('fill')).toBe('var(--status-occ)'));
+      return view;
+    };
+
+    it('should draw a route and show Navi when a free slot is selected', async () => {
+      // Arrange
+      const { container } = await renderAndLoad();
+      const freeSlot = container.querySelector('g[id="G-D02"]') as Element;
+
+      // Act
+      fireEvent.click(freeSlot);
+
+      // Assert
+      expect(container.querySelector(ROUTE_STROKE)).toBeInTheDocument();
+      expect(container.querySelector('.pointer-events-none.z-10')).toBeInTheDocument();
+    });
+
+    it('should not guide to a slot that is occupied', async () => {
+      // Arrange
+      const { container } = await renderAndLoad();
+      const occupiedSlot = container.querySelector('g[id="G-D01"]') as Element;
+
+      // Act
+      fireEvent.click(occupiedSlot);
+
+      // Assert
+      expect(container.querySelector(ROUTE_STROKE)).not.toBeInTheDocument();
+      expect(container.querySelector('.pointer-events-none.z-10')).not.toBeInTheDocument();
+    });
+
+    it('should walk Navi along the route and switch to pointing at the end', async () => {
+      // Arrange
+      const { container } = await renderAndLoad();
+      const freeSlot = container.querySelector('g[id="G-D02"]') as Element;
+
+      // Act
+      fireEvent.click(freeSlot);
+
+      // Assert
+      const walker = container.querySelector('.pointer-events-none.z-10') as HTMLElement;
+      await waitFor(() => expect(walker.style.visibility).toBe('visible'));
+      await waitFor(() => expect((walker.firstElementChild as HTMLElement).style.transform).toMatch(/^translate\(-/));
+    });
   });
 
   it('clears selection when receiving EventBus "slot:clear-selection"', () => {
