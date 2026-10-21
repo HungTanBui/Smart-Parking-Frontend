@@ -179,7 +179,7 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
 
     // Assert
     expect(openSpy).toHaveBeenCalledWith(
-      expect.stringContaining('google.com/maps/search'),
+      expect.stringContaining('google.com/maps/dir'),
       '_blank'
     );
   });

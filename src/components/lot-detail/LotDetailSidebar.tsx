@@ -21,6 +21,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
+import { NavigationService } from '@/services/api/navigation.service';
 
 interface LotDetailSidebarProps {
   selectedSpotId?: string;
@@ -170,7 +171,11 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           <div className="flex items-center justify-around pt-3 pb-1 border-t border-[var(--border-main)] text-center">
             <button
               onClick={() => {
-                window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lotAddress)}`, '_blank');
+                const isLotB = lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor');
+                const lat = isLotB ? 10.7853 : 10.7730;
+                const lng = isLotB ? 106.6676 : 106.6628;
+                const directionsUrl = NavigationService.getDirectionsUrl({ lat, lng, address: lotAddress });
+                window.open(directionsUrl, '_blank');
               }}
               className="flex flex-col items-center gap-1.5 group cursor-pointer"
             >

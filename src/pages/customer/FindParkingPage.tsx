@@ -33,6 +33,7 @@ import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { ParkingSpotService, ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { NavigationService } from '@/services/api/navigation.service';
 
 export interface ParkingLotSummary {
   id: string;
@@ -115,6 +116,37 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
 
 const LEAFLET_CSS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+const MAPLIBRE_CSS_URL = 'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css';
+const MAPLIBRE_JS_URL = 'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js';
+const MAPLIBRE_LEAFLET_URL = 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.21/leaflet-maplibre-gl.js';
+
+const GOONG_MAPTILES_KEY = import.meta.env.VITE_GOONG_MAPTILES_KEY || '';
+
+const createMapLayer = (L: any, currentTheme: string, currentMapType: 'vector' | 'satellite') => {
+  if (currentMapType === 'satellite') {
+    return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}', {
+      maxZoom: 19,
+    });
+  }
+
+  // Dùng Goong Map Vector Tiles nếu đã cấu hình key và có L.maplibreGL
+  if (GOONG_MAPTILES_KEY && typeof L.maplibreGL === 'function') {
+    const styleUrl = currentTheme === 'dark'
+      ? `https://tiles.goong.io/assets/goong_map_dark.json?api_key=${GOONG_MAPTILES_KEY}`
+      : `https://tiles.goong.io/assets/goong_map_web.json?api_key=${GOONG_MAPTILES_KEY}`;
+    return L.maplibreGL({ style: styleUrl });
+  }
+
+  // Fallback sang OpenStreetMap & ESRI Canvas (miễn phí, không watermark, tiếng Việt)
+  const fallbackUrl = currentTheme === 'dark'
+    ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{x}/{y}'
+    : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+  return L.tileLayer(fallbackUrl, {
+    maxZoom: 19,
+    subdomains: 'abc',
+  });
+};
 
 export default function FindParkingPage() {
   const navigate = useNavigate();
@@ -171,12 +203,24 @@ export default function FindParkingPage() {
   const [isMapReady, setIsMapReady] = useState(false);
 
   const [facilityInfoMap, setFacilityInfoMap] = useState<Record<string, ParkingFacilityInfoDto>>({});
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [etaMap, setEtaMap] = useState<Record<string, { distanceText: string; durationText: string; distanceMeters: number }>>({});
 
   // Đồng bộ số chỗ trống và thông tin thực tế từ database cho từng bãi xe bên ngoài
   const syncedLots = useMemo(() => {
     return PARKING_LOTS.map((lot) => {
       const dbInfo = facilityInfoMap[lot.id];
-      if (!dbInfo) return lot;
+      const eta = etaMap[lot.id];
+      const distance = eta?.distanceText || lot.distance;
+      const distanceMeters = eta?.distanceMeters || lot.distanceMeters;
+
+      if (!dbInfo) {
+        return {
+          ...lot,
+          distance,
+          distanceMeters,
+        };
+      }
 
       const liveAvailable = dbInfo.availableSlots ?? lot.availableSpots;
       const liveTotal = dbInfo.totalCapacity || lot.totalSpots;
@@ -185,6 +229,8 @@ export default function FindParkingPage() {
         ...lot,
         name: dbInfo.name || lot.name,
         address: dbInfo.address || lot.address,
+        distance,
+        distanceMeters,
         availableSpots: liveAvailable,
         totalSpots: liveTotal,
         capacityText: `${liveTotal} ô`,
@@ -193,7 +239,7 @@ export default function FindParkingPage() {
         status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied',
       };
     });
-  }, [facilityInfoMap]);
+  }, [facilityInfoMap, etaMap]);
 
   // Selected Lot object
   const selectedLot = useMemo(() => {
@@ -238,6 +284,33 @@ export default function FindParkingPage() {
       unsubSlot?.();
       unsubCap?.();
     };
+  }, []);
+
+  // Tự động tính khoảng cách và thời gian di chuyển thực tế (ETA) qua Goong Maps API
+  useEffect(() => {
+    NavigationService.getUserLocation().then((loc) => {
+      const origin = loc || { lat: 10.7760, lng: 106.7000 };
+      if (loc) setUserLocation(loc);
+
+      PARKING_LOTS.forEach((lot) => {
+        NavigationService.calculateEta(origin.lat, origin.lng, lot.lat, lot.lng)
+          .then((est) => {
+            if (est?.distanceText) {
+              setEtaMap((prev) => ({
+                ...prev,
+                [lot.id]: {
+                  distanceText: est.distanceText,
+                  durationText: est.durationText,
+                  distanceMeters: est.distanceMeters,
+                },
+              }));
+            }
+          })
+          .catch((err) => {
+            console.warn('[FindParkingPage] ETA calculation failed for lot:', lot.id, err);
+          });
+      });
+    });
   }, []);
 
   // Lắng nghe phím ESC để đóng Lightbox modal xem ảnh
@@ -298,10 +371,20 @@ export default function FindParkingPage() {
     const resPercent = Math.round((reservedSlots / totalCapacity) * 100);
     const maintPercent = Math.round((maintenanceSlots / totalCapacity) * 100);
 
+    const eta = etaMap[selectedLot.id];
+    const distanceText = eta?.distanceText || selectedLot.distance;
+    const durationText = eta?.durationText;
+    const lat = selectedLot.lat;
+    const lng = selectedLot.lng;
+
     return {
       name,
       address,
       areaSubtext,
+      lat,
+      lng,
+      distanceText,
+      durationText,
       totalCapacity,
       availableSlots,
       occupiedSlots,
@@ -322,7 +405,7 @@ export default function FindParkingPage() {
       resPercent,
       maintPercent,
     };
-  }, [selectedLot, facilityInfoMap]);
+  }, [selectedLot, facilityInfoMap, etaMap]);
 
   // Instant Search Results (matches name, address, district, tags)
   const searchResults = useMemo(() => {
@@ -493,36 +576,69 @@ export default function FindParkingPage() {
         });
       }
 
+      // 3. Inject MapLibre GL & Leaflet plugin for Goong Vector Map
+      if (GOONG_MAPTILES_KEY) {
+        if (!document.querySelector(`link[href="${MAPLIBRE_CSS_URL}"]`)) {
+          const mlLink = document.createElement('link');
+          mlLink.rel = 'stylesheet';
+          mlLink.href = MAPLIBRE_CSS_URL;
+          document.head.appendChild(mlLink);
+        }
+
+        const injectScript = (src: string) =>
+          new Promise<void>((resolve, reject) => {
+            const existing = document.querySelector(`script[src="${src}"]`);
+            if (existing) {
+              if ((existing as any).dataset.loaded === 'true') return resolve();
+              existing.addEventListener('load', () => resolve());
+              existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)));
+              return;
+            }
+            const s = document.createElement('script');
+            s.src = src;
+            s.async = false;
+            s.onload = () => {
+              s.dataset.loaded = 'true';
+              resolve();
+            };
+            s.onerror = () => reject(new Error(`Failed to load ${src}`));
+            document.body.appendChild(s);
+          });
+
+        if (!(window as any).maplibregl) {
+          try {
+            await injectScript(MAPLIBRE_JS_URL);
+          } catch (e) {
+            console.warn('[FindParkingPage] MapLibre JS unavailable:', e);
+          }
+        }
+        if (!(window as any).L?.maplibreGL) {
+          try {
+            await injectScript(MAPLIBRE_LEAFLET_URL);
+          } catch (e) {
+            console.warn('[FindParkingPage] MapLibre Leaflet plugin unavailable:', e);
+          }
+        }
+      }
+
       if (isCancelled || !mapContainerRef.current) return;
 
       const L = (window as any).L;
       if (!L) return;
 
-      // Initialize map instance centered on Ho Chi Minh City / Nguyen Hue
+      // Initialize map instance centered between Lot A (Tô Hiến Thành) and Lot B (Cách Mạng Tháng Tám)
       if (!mapInstanceRef.current) {
         const map = L.map(mapContainerRef.current, {
-          center: [10.7735, 106.7020],
-          zoom: 15,
+          center: [10.7791, 106.6652],
+          zoom: 14,
           zoomControl: false,
           attributionControl: false,
         });
         mapInstanceRef.current = map;
 
-        // Tile layer based on theme and mapType
-        const getTileUrl = () => {
-          if (mapType === 'satellite') {
-            return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-          }
-          return theme === 'dark'
-            ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-            : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-        };
-
-        const tileLayer = L.tileLayer(getTileUrl(), {
-          maxZoom: 19,
-          subdomains: 'abcd',
-        }).addTo(map);
-        tileLayerRef.current = tileLayer;
+        const baseLayer = createMapLayer(L, theme, mapType);
+        baseLayer.addTo(map);
+        tileLayerRef.current = baseLayer;
 
         setIsMapReady(true);
       }
@@ -548,17 +664,8 @@ export default function FindParkingPage() {
     if (!L) return;
 
     mapInstanceRef.current.removeLayer(tileLayerRef.current);
-    const tileUrl =
-      mapType === 'satellite'
-        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-        : theme === 'dark'
-          ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-          : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-
-    const newLayer = L.tileLayer(tileUrl, {
-      maxZoom: 19,
-      subdomains: 'abcd',
-    }).addTo(mapInstanceRef.current);
+    const newLayer = createMapLayer(L, theme, mapType);
+    newLayer.addTo(mapInstanceRef.current);
     tileLayerRef.current = newLayer;
   }, [theme, mapType]);
 
@@ -1430,10 +1537,11 @@ export default function FindParkingPage() {
                     <div className="flex items-center justify-around pt-3 pb-1 border-t border-[var(--border-main)] text-center">
                       <button
                         onClick={() => {
-                          window.open(
-                            `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lotDetails.address)}`,
-                            '_blank'
+                          const url = NavigationService.getDirectionsUrl(
+                            { lat: lotDetails.lat, lng: lotDetails.lng, address: lotDetails.address },
+                            userLocation
                           );
+                          window.open(url, '_blank');
                         }}
                         className="flex flex-col items-center gap-1.5 group cursor-pointer"
                       >
