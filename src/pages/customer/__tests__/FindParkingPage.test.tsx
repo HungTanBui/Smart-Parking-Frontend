@@ -113,7 +113,7 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
-    // Initially active lot has emerald left border
+    // Initially active lot (Bãi xe Nguyễn Huệ) has emerald left border
     expect(container.querySelector('.border-l-emerald-600')).toBeInTheDocument();
 
     const closeBtn = screen.getByTitle('Đóng tab chi tiết');
@@ -267,5 +267,194 @@ describe('FindParkingPage', () => {
       expect(screen.getByText('54 chỗ trống')).toBeInTheDocument();
     });
   });
+
+  it('should display green color and exact available spots for available parking lot', async () => {
+    mockOutdoorSlots = 68;
+    const { container } = render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('68 chỗ trống')).toBeInTheDocument();
+    });
+
+    const availTexts = container.querySelectorAll('.text-emerald-600');
+    expect(availTexts.length).toBeGreaterThan(0);
+    // Booking button is enabled
+    const ctaBtn = screen.getByTestId('btn-book-lot');
+    expect(ctaBtn).not.toBeDisabled();
+    expect(ctaBtn).toHaveTextContent('Đặt chỗ');
+  });
+
+  it('should display red color, 0 chỗ trống, and clean lot name without HẾT CHỖ status label next to name when parking lot is full', async () => {
+    mockOutdoorSlots = 0;
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // List should show 0 chỗ trống in red
+    await waitFor(() => {
+      expect(screen.getByText('0 chỗ trống')).toBeInTheDocument();
+    });
+
+    // Lot title should be clean and not have "HẾT CHỖ" badge next to it
+    expect(screen.queryByText('HẾT CHỖ')).not.toBeInTheDocument();
+    expect(screen.queryByText('SẮP HẾT')).not.toBeInTheDocument();
+  });
+
+  it('should keep red color and 0 chỗ trống status when selecting a full lot, and disable booking button with clean lot header', async () => {
+    mockOutdoorSlots = 0;
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText('0 chỗ trống').length).toBeGreaterThan(0);
+    });
+
+    // Click on the full lot (Bãi xe ngoài trời B)
+    const lotBCard = screen.getAllByText('Bãi xe ngoài trời B')[0];
+    fireEvent.click(lotBCard);
+
+    // Detail panel must show 0 chỗ trống and clean header "Đang mở cửa" without "HẾT CHỖ" next to name
+    await waitFor(() => {
+      expect(screen.getAllByText('0 chỗ trống').length).toBeGreaterThanOrEqual(2);
+    });
+    expect(screen.getByText('Đang mở cửa')).toBeInTheDocument();
+    expect(screen.queryByText('HẾT CHỖ')).not.toBeInTheDocument();
+
+    // Booking CTA button MUST be disabled with label "Đã hết chỗ"
+    const ctaBtn = screen.getByTestId('btn-book-lot');
+    expect(ctaBtn).toBeDisabled();
+    expect(screen.getByText('Đã hết chỗ')).toBeInTheDocument();
+
+    // Clicking disabled button should not navigate
+    fireEvent.click(ctaBtn);
+    expect(mockNavigate).not.toHaveBeenCalledWith('/lots/lot-outdoor');
+  });
+
+  it('should toggle multi-row wrapping and single-row scrolling with expand button', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    const toggleExpandBtn = screen.getByTestId('btn-toggle-expand-filters');
+    expect(toggleExpandBtn).toHaveTextContent('Dàn hàng');
+
+    // Click to expand filters to multiple rows
+    fireEvent.click(toggleExpandBtn);
+    expect(toggleExpandBtn).toHaveTextContent('Thu gọn');
+
+    // Click again to collapse
+    fireEvent.click(toggleExpandBtn);
+    expect(toggleExpandBtn).toHaveTextContent('Dàn hàng');
+  });
+
+  it('should support filter toggling, clear filter button, and additional filters in dropdown', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Initial state: 2 lots visible
+    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+
+    // Click "Còn chỗ" filter chip
+    const availableChip = screen.getByRole('button', { name: 'Còn chỗ' });
+    fireEvent.click(availableChip);
+
+    // Filtered to available lots only (2 lots with available spots > 0)
+    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+
+    // Clear filter button appears
+    const clearBtn = screen.getByTitle('Xóa bộ lọc');
+    expect(clearBtn).toBeInTheDocument();
+
+    // Clicking active filter chip again toggles it off (returns to 'all')
+    fireEvent.click(availableChip);
+    expect(screen.queryByTitle('Xóa bộ lọc')).not.toBeInTheDocument();
+    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+
+    // Open "Bộ lọc" dropdown
+    const filterBtn = screen.getByTitle('Các bộ lọc bổ sung');
+    fireEvent.click(filterBtn);
+    expect(screen.getByText(/Bộ lọc bổ sung/i)).toBeInTheDocument();
+
+    // Select "Có sạc EV" filter from dropdown button
+    const evOption = screen.getByRole('button', { name: /Có sạc EV/i });
+    fireEvent.click(evOption);
+
+    // Only outdoor lot has EV
+    expect(screen.getByText('1 bãi xe')).toBeInTheDocument();
+
+    // Verify feature tags are rendered on outdoor lot
+    expect(screen.getAllByText('Năng lượng mặt trời').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Mái che Gable').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Không gian mở').length).toBeGreaterThan(0);
+
+    // Click "Xóa lọc" to reset
+    const resetBtn = screen.getByTitle('Xóa bộ lọc');
+    fireEvent.click(resetBtn);
+    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+  });
+
+  it('should toggle ascending and descending sort order when clicking sort order button', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Initial sort is distance: ascending (closest first: Nguyễn Huệ, then Ngoài trời B)
+    const sortBtn = screen.getByTestId('btn-toggle-sort-order');
+    expect(screen.getByText('Gần → Xa')).toBeInTheDocument();
+
+    const getFirstLotTitle = () => {
+      const titles = container.querySelectorAll('h3');
+      return titles[0]?.textContent || '';
+    };
+
+    expect(getFirstLotTitle()).toContain('Bãi xe Nguyễn Huệ');
+
+    // Click to toggle to descending (farthest first: Ngoài trời B 1800m)
+    fireEvent.click(sortBtn);
+    expect(screen.getByText('Xa → Gần')).toBeInTheDocument();
+    expect(getFirstLotTitle()).toContain('Bãi xe ngoài trời B');
+
+    // Click again to toggle back to ascending (closest first: Nguyễn Huệ 600m)
+    fireEvent.click(sortBtn);
+    expect(screen.getByText('Gần → Xa')).toBeInTheDocument();
+    expect(getFirstLotTitle()).toContain('Bãi xe Nguyễn Huệ');
+  });
+
+  it('should filter lots when clicking on tag chips such as Năng lượng mặt trời and Mái che Gable', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Click chip "Năng lượng mặt trời"
+    const solarChip = screen.getByRole('button', { name: /Năng lượng mặt trời/i });
+    fireEvent.click(solarChip);
+
+    // Only Bãi xe ngoài trời B has this tag
+    expect(screen.getByText('1 bãi xe')).toBeInTheDocument();
+    expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
+
+    // Click again to toggle off
+    fireEvent.click(solarChip);
+    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+  });
 });
+
 

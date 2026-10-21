@@ -5,6 +5,9 @@ import {
   Navigation,
   ChevronDown,
   ArrowDownUp,
+  ArrowUp,
+  ArrowDown,
+  Check,
   Plus,
   Minus,
   Crosshair,
@@ -24,6 +27,8 @@ import {
   CreditCard,
   Camera,
   Maximize2,
+  SlidersHorizontal,
+  ChevronsUpDown,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useThemeStore } from '@/stores/useThemeStore';
@@ -105,7 +110,7 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     hasEV: true,
     isOpen: true,
     status: 'available',
-    tags: ['Năng lượng mặt trời', 'Có sạc EV', 'Mái che Gable', 'Không gian mở'],
+    tags: ['Năng lượng mặt trời', 'Có sạc EV', 'Có mái che', 'Không gian mở'],
   },
 ];
 
@@ -118,15 +123,43 @@ export default function FindParkingPage() {
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'available' | 'canopy' | 'ev'>('all');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'available' | 'canopy' | 'ev' | 'indoor'>('all');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const filterDropdownRef = useRef<HTMLDivElement>(null);
   const [selectedLotId, setSelectedLotId] = useState<string | null>('lot-central');
   const [isDetailOpen, setIsDetailOpen] = useState(true);
   const [isDetailExiting, setIsDetailExiting] = useState(false);
   const exitTimeoutRef = useRef<any>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [sortBy, setSortBy] = useState<'distance' | 'available' | 'rating'>('distance');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [mapType, setMapType] = useState<'vector' | 'satellite'>('vector');
+  const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [isSidebarOpen] = useState(true);
+
+  // Helper phân loại 2 trạng thái: Hết chỗ (Đỏ: full) và Còn chỗ (Xanh: available)
+  const getLotAvailabilityStatus = useCallback((lot?: ParkingLotSummary | null): 'full' | 'available' => {
+    if (!lot) return 'available';
+    return typeof lot.availableSpots === 'number' && lot.availableSpots === 0 ? 'full' : 'available';
+  }, []);
+
+  // Helper xác định chính xác bãi đỗ xe đã hết chỗ (chỉ khi availableSpots === 0)
+  const isLotFull = useCallback((lot?: ParkingLotSummary | null): boolean => {
+    return getLotAvailabilityStatus(lot) === 'full';
+  }, [getLotAvailabilityStatus]);
+
+  // Đóng dropdown bộ lọc khi click ra ngoài
+  useEffect(() => {
+    if (!isFilterDropdownOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (filterDropdownRef.current && !filterDropdownRef.current.contains(e.target as Node)) {
+        setIsFilterDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [isFilterDropdownOpen]);
 
   // Leaflet map instance refs
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -155,7 +188,7 @@ export default function FindParkingPage() {
         capacityText: `${liveTotal} ô`,
         rating: dbInfo.rating ?? lot.rating,
         reviewsCount: dbInfo.reviewCount ?? lot.reviewsCount,
-        status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied' | 'warning',
+        status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied',
       };
     });
   }, [facilityInfoMap]);
@@ -317,7 +350,7 @@ export default function FindParkingPage() {
       );
     }
 
-    // Filter by category
+    // Filter by category chip
     if (activeFilter === 'open') {
       result = result.filter((l) => l.isOpen);
     } else if (activeFilter === 'available') {
@@ -326,18 +359,46 @@ export default function FindParkingPage() {
       result = result.filter((l) => l.hasCanopy);
     } else if (activeFilter === 'ev') {
       result = result.filter((l) => l.hasEV);
+    } else if (activeFilter === 'indoor') {
+      result = result.filter((l) => l.isIndoor);
     }
 
-    // Sort
+    // Filter by selected tags (checkbox multi-select)
+    if (selectedTags.length > 0) {
+      result = result.filter((lot) => {
+        return selectedTags.every((st) => {
+          if (st === 'available') return lot.availableSpots > 0;
+          if (st === 'indoor') return lot.isIndoor;
+          if (st === 'open_hours') return lot.isOpen;
+          if (st === 'Có sạc EV') return lot.hasEV || lot.tags?.some((t) => t.toLowerCase().includes('sạc ev'));
+          if (st === 'Có mái che') return lot.hasCanopy || lot.tags?.some((t) => t.toLowerCase().includes('mái che'));
+          return lot.tags?.some((t) => t.toLowerCase() === st.toLowerCase());
+        });
+      });
+    }
+
+    // Sort with ascending and descending support
     result.sort((a, b) => {
-      if (sortBy === 'distance') return a.distanceMeters - b.distanceMeters;
-      if (sortBy === 'available') return b.availableSpots - a.availableSpots;
-      if (sortBy === 'rating') return b.rating - a.rating;
+      let diff = 0;
+      if (sortBy === 'distance') {
+        diff = a.distanceMeters - b.distanceMeters;
+        return sortOrder === 'asc' ? diff : -diff;
+      }
+      if (sortBy === 'available') {
+        // Mặc định nhiều chỗ trống trước (desc), khi click đảo chiều (asc: ít chỗ trống trước)
+        diff = b.availableSpots - a.availableSpots;
+        return sortOrder === 'desc' ? diff : -diff;
+      }
+      if (sortBy === 'rating') {
+        // Mặc định sao cao trước (desc), khi click đảo chiều (asc: sao thấp trước)
+        diff = b.rating - a.rating;
+        return sortOrder === 'desc' ? diff : -diff;
+      }
       return 0;
     });
 
     return result;
-  }, [syncedLots, searchQuery, activeFilter, sortBy]);
+  }, [syncedLots, searchQuery, activeFilter, selectedTags, sortBy, sortOrder]);
 
   // Handle Double-click on lot: Go straight to detailed 3D/2D visualizer
   const handleDoubleClickLot = useCallback(
@@ -511,9 +572,42 @@ export default function FindParkingPage() {
 
     syncedLots.forEach((lot) => {
       const isSelected = isDetailOpen && !isDetailExiting && lot.id === selectedLotId;
+      const isFull = getLotAvailabilityStatus(lot) === 'full';
+
+      // Màu trạng thái: Hết chỗ màu đỏ, Còn chỗ màu xanh
+      const statusColor = isFull ? '#ef4444' : (theme === 'dark' ? '#10b981' : '#00875a');
+
+      const bgBadge = isFull
+        ? (isSelected ? '#ef4444' : (theme === 'dark' ? '#1e293b' : '#ffffff'))
+        : (isSelected ? statusColor : (theme === 'dark' ? '#1e293b' : '#ffffff'));
+
+      const textBadge = isFull
+        ? (isSelected ? '#ffffff' : (theme === 'dark' ? '#f87171' : '#dc2626'))
+        : (isSelected ? '#ffffff' : (theme === 'dark' ? '#f8fafc' : '#0f172a'));
+
+      const borderBadge = isFull
+        ? (isSelected ? '#ffffff' : '#ef4444')
+        : (isSelected ? statusColor : (theme === 'dark' ? '#334155' : '#cbd5e1'));
+
+      const arrowColor = isFull
+        ? (isSelected ? '#ef4444' : (theme === 'dark' ? '#1e293b' : '#ffffff'))
+        : (isSelected ? statusColor : (theme === 'dark' ? '#1e293b' : '#ffffff'));
+
+      const pointColor = isFull ? '#ef4444' : (isSelected ? statusColor : '#0f172a');
+
+      const selectedRing = isSelected
+        ? (isFull
+            ? '0 0 0 3px rgba(239, 68, 68, 0.45), 0 4px 12px rgba(239, 68, 68, 0.35)'
+            : '0 0 0 3px rgba(16, 185, 129, 0.45), 0 4px 12px rgba(0, 0, 0, 0.25)')
+        : '0 3px 8px rgba(0, 0, 0, 0.18)';
 
       const badgeHtml = `
-        <div class="custom-map-pin ${isSelected ? 'is-selected' : ''}" style="
+        <div class="custom-map-pin ${isSelected ? 'is-selected' : ''} ${isFull ? 'is-full' : 'is-available'}"
+             data-testid="map-pin-${lot.id}"
+             data-lot-id="${lot.id}"
+             data-status="${isFull ? 'full' : 'available'}"
+             style="
+          font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
           display: inline-flex;
           flex-direction: column;
           align-items: center;
@@ -521,18 +615,20 @@ export default function FindParkingPage() {
           transform: translate(-50%, -100%);
           filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
         ">
-          <!-- Tên bãi đỗ -->
+          <!-- Chỉ hiển thị tên bãi đỗ trên bản đồ -->
           <div style="
+            font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             display: flex;
             align-items: center;
-            padding: 6px 14px;
-            background: ${isSelected ? 'var(--primary)' : '#ffffff'};
-            color: ${isSelected ? 'var(--on-primary)' : '#0f172a'};
-            border: 2px solid ${isSelected ? 'var(--primary)' : '#cbd5e1'};
+            padding: 6px 12px;
+            background: ${bgBadge};
+            color: ${textBadge};
+            border: 2px solid ${borderBadge};
             border-radius: 9999px;
             font-size: 13px;
             font-weight: 700;
             white-space: nowrap;
+            box-shadow: ${selectedRing};
             transition: all 0.2s ease;
           ">
             <span>${lot.name}</span>
@@ -544,7 +640,7 @@ export default function FindParkingPage() {
             height: 0;
             border-left: 6px solid transparent;
             border-right: 6px solid transparent;
-            border-top: 7px solid ${isSelected ? 'var(--primary)' : '#ffffff'};
+            border-top: 7px solid ${arrowColor};
             margin-top: -1px;
             transition: all 0.2s ease;
           "></div>
@@ -554,7 +650,7 @@ export default function FindParkingPage() {
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: ${isSelected ? 'var(--primary)' : '#0f172a'};
+            background: ${pointColor};
             border: 2px solid #ffffff;
             margin-top: 1px;
             box-shadow: 0 0 4px rgba(0, 0, 0, 0.35);
@@ -675,6 +771,20 @@ export default function FindParkingPage() {
           .animate-drawer-close-card {
             animation: drawerSlideIn 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
           }
+          *,
+          *::before,
+          *::after,
+          input,
+          select,
+          button,
+          textarea,
+          .leaflet-container,
+          .leaflet-pane,
+          .leaflet-custom-marker,
+          .custom-map-pin,
+          .custom-map-pin * {
+            font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+          }
         `}</style>
 
         {/* ── 3. FLOATING SIDEBAR (Dual Side-by-Side: Search/List + Adjacent Detail Tab) ── */}
@@ -738,12 +848,20 @@ export default function FindParkingPage() {
                             <SquareParking className="size-4" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-slate-900 truncate">{item.name}</div>
-                            <div className="text-[11px] text-slate-500 truncate">{item.address}</div>
+                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{item.name}</div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.address}</div>
                           </div>
                         </div>
-                        <div className="text-[11px] font-sans text-emerald-600 shrink-0 font-semibold">
-                          {item.availableSpots > 0 ? `${item.availableSpots} chỗ` : 'Hết chỗ'}
+                        <div
+                          className={`text-[11px] shrink-0 font-bold ${
+                            item.availableSpots === 0
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {item.availableSpots === 0
+                            ? '0 chỗ trống'
+                            : `${item.availableSpots} chỗ trống`}
                         </div>
                       </div>
                     ))
@@ -755,70 +873,380 @@ export default function FindParkingPage() {
                 </div>
               )}
 
-              {/* Quick Filter Chips */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none text-xs">
-                {[
-                  { id: 'all', label: 'Tất cả' },
-                  { id: 'open', label: 'Đang mở' },
-                  { id: 'available', label: 'Còn chỗ' },
-                  { id: 'ev', label: '⚡ Sạc EV' },
-                  { id: 'canopy', label: 'Có mái che' },
-                ].map((chip) => {
-                  const isActive = activeFilter === chip.id;
-                  return (
+              {/* Quick Filter Chips & Dropdown Bộ lọc tích chọn (Checkbox) & Nút Dàn hàng / Thu gọn */}
+              <div className="relative">
+                <div
+                  className={`flex items-center gap-1.5 text-xs transition-all ${
+                    isFilterExpanded
+                      ? 'flex-wrap py-1'
+                      : 'overflow-x-auto pb-1.5 scrollbar-thin'
+                  }`}
+                  style={{
+                    scrollbarWidth: 'thin',
+                  }}
+                >
+                  {/* Nút Dàn hàng / Thu gọn 1 hàng */}
+                  <button
+                    type="button"
+                    data-testid="btn-toggle-expand-filters"
+                    onClick={() => setIsFilterExpanded((prev) => !prev)}
+                    className={`px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer shrink-0 ${
+                      isFilterExpanded
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700 font-semibold'
+                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                    aria-label={isFilterExpanded ? 'Thu gọn bộ lọc' : 'Dàn hàng bộ lọc'}
+                    title={isFilterExpanded ? 'Thu gọn bộ lọc về 1 hàng (có thanh trượt)' : 'Dàn bộ lọc xuống hàng 2, hàng 3'}
+                  >
+                    {isFilterExpanded ? 'Thu gọn' : <ChevronsUpDown size={16} aria-hidden="true" />}
+                  </button>
+
+                  {/* Chip Tất cả */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveFilter('all');
+                      setSelectedTags([]);
+                    }}
+                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                      activeFilter === 'all' && selectedTags.length === 0
+                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Tất cả
+                  </button>
+
+                  {/* Chip Còn chỗ */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeFilter === 'available') {
+                        setActiveFilter('all');
+                      } else {
+                        setActiveFilter('available');
+                      }
+                    }}
+                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                      activeFilter === 'available'
+                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Còn chỗ
+                  </button>
+
+                  {/* Chip Năng lượng mặt trời */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedTags((prev) =>
+                        prev.includes('Năng lượng mặt trời')
+                          ? prev.filter((t) => t !== 'Năng lượng mặt trời')
+                          : [...prev, 'Năng lượng mặt trời']
+                      );
+                    }}
+                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                      selectedTags.includes('Năng lượng mặt trời')
+                        ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Năng lượng mặt trời
+                  </button>
+
+                  {/* Chip Có sạc EV */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeFilter === 'ev' || selectedTags.includes('Có sạc EV')) {
+                        setActiveFilter('all');
+                        setSelectedTags((prev) => prev.filter((t) => t !== 'Có sạc EV'));
+                      } else {
+                        setActiveFilter('ev');
+                        setSelectedTags((prev) => [...prev, 'Có sạc EV']);
+                      }
+                    }}
+                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                      activeFilter === 'ev' || selectedTags.includes('Có sạc EV')
+                        ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Có sạc EV
+                  </button>
+
+                  {/* Chip Có mái che */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedTags((prev) =>
+                        prev.includes('Có mái che')
+                          ? prev.filter((t) => t !== 'Có mái che')
+                          : [...prev, 'Có mái che']
+                      );
+                    }}
+                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                      selectedTags.includes('Có mái che')
+                        ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Có mái che
+                  </button>
+
+                  {/* Chip Không gian mở */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedTags((prev) =>
+                        prev.includes('Không gian mở')
+                          ? prev.filter((t) => t !== 'Không gian mở')
+                          : [...prev, 'Không gian mở']
+                      );
+                    }}
+                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                      selectedTags.includes('Không gian mở')
+                        ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Không gian mở
+                  </button>
+
+                  {/* Nút "Bộ lọc" Popover với Checkbox tích chọn */}
+                  <div className="relative shrink-0" ref={filterDropdownRef}>
                     <button
-                      key={chip.id}
-                      onClick={() => setActiveFilter(chip.id as any)}
-                      className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${isActive
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
+                      type="button"
+                      onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
+                      className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer flex items-center gap-1.5 ${
+                        selectedTags.length > 0 || (activeFilter !== 'all' && activeFilter !== 'available')
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                      }`}
+                      title="Các bộ lọc bổ sung"
                     >
-                      {chip.label}
+                      <span>
+                        Bộ lọc{selectedTags.length > 0 && ` (${selectedTags.length})`}
+                      </span>
+                      {(selectedTags.length > 0 || (activeFilter !== 'all' && activeFilter !== 'available')) && (
+                        <span className="size-1.5 rounded-full bg-emerald-400 dark:bg-white" />
+                      )}
                     </button>
-                  );
-                })}
+
+                    {/* Menu popover dropdown với Checkbox tích chọn đa dạng */}
+                    {isFilterDropdownOpen && (
+                      <div className="absolute left-0 mt-1.5 w-60 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-50 p-2.5 text-xs">
+                        <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100 dark:border-slate-700">
+                          <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                            Bộ lọc bổ sung
+                          </span>
+                          {(selectedTags.length > 0 || activeFilter !== 'all') && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedTags([]);
+                                setActiveFilter('all');
+                              }}
+                              className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold cursor-pointer"
+                            >
+                              Xóa tất cả
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="space-y-1 max-h-64 overflow-y-auto pr-1">
+                          {[
+                            { tag: 'Năng lượng mặt trời', label: 'Năng lượng mặt trời' },
+                            { tag: 'Có sạc EV', label: 'Có sạc EV' },
+                            { tag: 'Không gian mở', label: 'Không gian mở' },
+                            { tag: 'Có mái che', label: 'Có mái che' },
+                            { tag: 'available', label: 'Còn chỗ trống' },
+                            { tag: 'indoor', label: 'Bãi trong nhà' },
+                            { tag: 'open_hours', label: 'Đang mở cửa (24/7)' },
+                          ].map((item) => {
+                            const isChecked =
+                              item.tag === 'available'
+                                ? activeFilter === 'available' || selectedTags.includes('available')
+                                : item.tag === 'indoor'
+                                  ? activeFilter === 'indoor' || selectedTags.includes('indoor')
+                                  : item.tag === 'open_hours'
+                                    ? activeFilter === 'open' || selectedTags.includes('open_hours')
+                                    : selectedTags.includes(item.tag) || (item.tag === 'Có sạc EV' && activeFilter === 'ev');
+
+                            return (
+                              <label
+                                key={item.tag}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  if (item.tag === 'available') {
+                                    setActiveFilter(activeFilter === 'available' ? 'all' : 'available');
+                                  } else if (item.tag === 'indoor') {
+                                    setActiveFilter(activeFilter === 'indoor' ? 'all' : 'indoor');
+                                  } else if (item.tag === 'open_hours') {
+                                    setActiveFilter(activeFilter === 'open' ? 'all' : 'open');
+                                  } else if (item.tag === 'Có sạc EV') {
+                                    if (activeFilter === 'ev' || selectedTags.includes('Có sạc EV')) {
+                                      setActiveFilter('all');
+                                      setSelectedTags((prev) => prev.filter((t) => t !== 'Có sạc EV'));
+                                    } else {
+                                      setActiveFilter('ev');
+                                      setSelectedTags((prev) => [...prev, 'Có sạc EV']);
+                                    }
+                                  } else {
+                                    setSelectedTags((prev) =>
+                                      prev.includes(item.tag)
+                                        ? prev.filter((t) => t !== item.tag)
+                                        : [...prev, item.tag]
+                                    );
+                                  }
+                                }}
+                                className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between transition-colors cursor-pointer select-none ${
+                                  isChecked
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-semibold'
+                                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="truncate">{item.label}</span>
+                                </div>
+                                <div
+                                  className={`size-4 rounded flex items-center justify-center border transition-all ${
+                                    isChecked
+                                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                                      : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700'
+                                  }`}
+                                >
+                                  {isChecked && <Check className="size-3 stroke-[3]" />}
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+
+                        <div className="pt-2 mt-1.5 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-500">
+                          <span>{displayedLots.length} bãi xe khớp</span>
+                          <button
+                            type="button"
+                            onClick={() => setIsFilterDropdownOpen(false)}
+                            className="px-2 py-0.5 rounded bg-emerald-600 text-white font-medium hover:bg-emerald-700 cursor-pointer"
+                          >
+                            Xong
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Nút Xóa lọc nhanh khi có filter hoặc tag đang chọn */}
+                  {(activeFilter !== 'all' || selectedTags.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveFilter('all');
+                        setSelectedTags([]);
+                      }}
+                      className="px-2 py-1 text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1 shrink-0"
+                      title="Xóa bộ lọc"
+                    >
+                      <X className="size-3" />
+                      <span>Xóa lọc</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* List Header with Sort */}
-            <div className="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-200 text-xs bg-slate-50/70">
-              <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+            {/* List Header with Sort & Ascending/Descending Toggle */}
+            <div className="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 text-xs bg-slate-50/70 dark:bg-slate-900/60">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
                 <span>Gần bạn</span>
-                <span className="text-slate-500 font-normal">{displayedLots.length} bãi xe</span>
+                <span className="text-slate-500 dark:text-slate-400 font-normal">{displayedLots.length} bãi xe</span>
               </div>
-              <div className="flex items-center gap-1 text-slate-500">
-                <ArrowDownUp className="size-3" />
+              <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                {/* Nút bấm mũi tên đảo chiều sắp xếp: Ascending (Tăng dần) vs Descending (Giảm dần) */}
+                <button
+                  type="button"
+                  data-testid="btn-toggle-sort-order"
+                  onClick={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
+                  title={`Thứ tự: ${
+                    sortBy === 'distance'
+                      ? sortOrder === 'asc'
+                        ? 'Gần nhất đến xa nhất (Click để đảo thành xa nhất trước)'
+                        : 'Xa nhất đến gần nhất (Click để đảo thành gần nhất trước)'
+                      : sortBy === 'available'
+                        ? sortOrder === 'desc'
+                          ? 'Nhiều chỗ đến ít chỗ (Click để đảo thành ít chỗ trước)'
+                          : 'Ít chỗ đến nhiều chỗ (Click để đảo thành nhiều chỗ trước)'
+                        : sortOrder === 'desc'
+                          ? 'Đánh giá cao đến thấp (Click để đảo thành thấp trước)'
+                          : 'Đánh giá thấp đến cao (Click để đảo thành cao trước)'
+                  }`}
+                  aria-label="Đảo chiều sắp xếp"
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shadow-2xs cursor-pointer select-none"
+                >
+                  {sortOrder === 'asc' ? (
+                    <ArrowUp className="size-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                  ) : (
+                    <ArrowDown className="size-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                  )}
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    {sortBy === 'distance'
+                      ? sortOrder === 'asc'
+                        ? 'Gần → Xa'
+                        : 'Xa → Gần'
+                      : sortBy === 'available'
+                        ? sortOrder === 'desc'
+                          ? 'Nhiều → Ít'
+                          : 'Ít → Nhiều'
+                        : sortOrder === 'desc'
+                          ? 'Cao → Thấp'
+                          : 'Thấp → Cao'}
+                  </span>
+                </button>
+
+                {/* Dropdown Tiêu chí sắp xếp */}
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
-                  className="bg-transparent text-slate-800 font-medium focus:outline-none cursor-pointer text-xs"
+                  onChange={(e) => {
+                    const nextSort = e.target.value as any;
+                    setSortBy(nextSort);
+                    if (nextSort === 'distance') setSortOrder('asc');
+                    else setSortOrder('desc');
+                  }}
+                  className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium rounded-lg px-2 py-1 focus:outline-none focus:border-emerald-500 cursor-pointer text-xs shadow-2xs"
                 >
-                  <option value="distance" className="bg-white">Khoảng cách</option>
-                  <option value="available" className="bg-white">Số chỗ trống</option>
-                  <option value="rating" className="bg-white">Đánh giá cao</option>
+                  <option value="distance" className="bg-white dark:bg-slate-800">Khoảng cách</option>
+                  <option value="available" className="bg-white dark:bg-slate-800">Số chỗ trống</option>
+                  <option value="rating" className="bg-white dark:bg-slate-800">Đánh giá cao</option>
                 </select>
               </div>
             </div>
 
             {/* Flat Lots List: No individual cards, no rounded borders on items, separated by dividers */}
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 bg-white">
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
               {displayedLots.map((lot) => {
                 const isSelected = isDetailOpen && !isDetailExiting && lot.id === selectedLotId;
+                const availability = getLotAvailabilityStatus(lot);
+                const isFull = availability === 'full';
 
                 return (
                   <div
                     key={lot.id}
+                    data-testid={`lot-card-${lot.id}`}
                     onClick={() => handleSelectLot(lot, true)}
                     onDoubleClick={() => handleDoubleClickLot(lot)}
-                    className={`group p-3 transition-colors cursor-pointer border-b border-slate-100 relative rounded-none ${isSelected
-                      ? 'bg-emerald-50/40 border-l-4 border-l-emerald-600'
-                      : 'bg-white hover:bg-slate-50/80 border-l-4 border-l-transparent'
-                      }`}
+                    className={`group p-3 transition-colors cursor-pointer border-b border-slate-100 dark:border-slate-800 relative rounded-none ${
+                      isSelected
+                        ? isFull
+                          ? 'bg-rose-50/50 dark:bg-rose-950/20 border-l-4 border-l-rose-600'
+                          : 'bg-emerald-50/40 dark:bg-emerald-950/20 border-l-4 border-l-emerald-600'
+                        : 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/80 border-l-4 border-l-transparent'
+                    }`}
                   >
                     <div className="flex items-start gap-3">
                       {/* Thumbnail with slight rounding */}
-                      <div className="relative size-16 overflow-hidden bg-slate-100 shrink-0 border border-slate-200 rounded-lg">
+                      <div className="relative size-16 overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 rounded-lg">
                         <img
                           src={lot.thumbnail}
                           alt={lot.name}
@@ -836,46 +1264,63 @@ export default function FindParkingPage() {
                       {/* Content */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <h3 className="text-sm font-semibold text-slate-900 truncate group-hover:text-emerald-700 transition-colors">
-                            {lot.name}
-                          </h3>
-                          <span className="text-[11px] font-sans text-slate-500 shrink-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {/* Chỉ để lại tên bãi xe, không thêm status Hết chỗ / Sắp hết bên cạnh */}
+                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
+                              {lot.name}
+                            </h3>
+                          </div>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
                             {lot.distance}
                           </span>
                         </div>
 
-                        <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                           {lot.address.split(',').slice(-2).join(', ').trim() || lot.address}
                         </p>
 
-                        <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-100 text-xs">
+                        {/* Các tags đặc trưng bãi xe */}
+                        {lot.tags && lot.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {lot.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 whitespace-nowrap"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-xs">
                           <div className="flex items-center gap-1.5">
                             <span
-                              className={`size-2 rounded-full ${lot.status === 'available'
-                                ? 'bg-emerald-500'
-                                : lot.status === 'occupied'
+                              className={`size-2 rounded-full shrink-0 ${
+                                isFull
                                   ? 'bg-rose-500'
-                                  : lot.status === 'warning'
-                                    ? 'bg-amber-500'
-                                    : 'bg-slate-400'
-                                }`}
+                                  : 'bg-emerald-500'
+                              }`}
                             />
                             <span
-                              className={`text-[11px] font-semibold font-sans ${lot.availableSpots > 0 ? 'text-emerald-600' : 'text-rose-600'
-                                }`}
+                              className={`text-[11px] ${
+                                isFull
+                                  ? 'text-rose-600 dark:text-rose-400 font-bold'
+                                  : 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                              }`}
                             >
-                              {lot.availableSpots > 0 ? `${lot.availableSpots} chỗ trống` : 'Đã đầy'}
+                              {isFull
+                                ? '0 chỗ trống'
+                                : `${lot.availableSpots} chỗ trống`}
                             </span>
                           </div>
 
-                          <span className="text-[11px] font-semibold text-slate-800">
+                          <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
                             {lot.priceDisplay}
                           </span>
                         </div>
                       </div>
                     </div>
-
-
                   </div>
                 );
               })}
@@ -894,14 +1339,14 @@ export default function FindParkingPage() {
               >
                 {/* Scrollable Content - Hoàn toàn đồng bộ với thông tin tổng quan của tab Đặt chỗ */}
                 <div className="w-full shrink-0 flex-1 flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
-                  {/* Header: Tên bãi xe, Badge đang mở cửa & Nút đóng trang */}
+                  {/* Header: Tên bãi xe, Badge đang mở cửa & Nút đóng trang (Không thêm chữ Hết chỗ bên cạnh tên bãi xe) */}
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2 min-w-0">
                         <h2 className="text-xl font-semibold text-[var(--text-main)] tracking-tight truncate">
                           {lotDetails.name}
                         </h2>
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--primary)] whitespace-nowrap shrink-0">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--primary)] bg-[var(--primary-soft)] whitespace-nowrap shrink-0">
                           Đang mở cửa
                         </span>
                       </div>
@@ -966,6 +1411,21 @@ export default function FindParkingPage() {
                         </span>
                       </div>
                     </div>
+
+                    {/* Danh sách tiện ích đặc trưng của bãi xe */}
+                    {selectedLot.tags && selectedLot.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1 pb-1">
+                        {selectedLot.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--bg-surface-2)] text-[var(--text-main)] border border-[var(--border-main)]"
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0" />
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Dải nút hành động tròn kiểu Google Maps */}
                     <div className="flex items-center justify-around pt-3 pb-1 border-t border-[var(--border-main)] text-center">
@@ -1083,20 +1543,48 @@ export default function FindParkingPage() {
 
                       {/* 4. Trạng thái chỗ đỗ & Sức chứa */}
                       <div className="py-3.5 flex items-start gap-3">
-                        <Car size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+                        <Car
+                          size={18}
+                          className={`shrink-0 mt-0.5 ${
+                            isLotFull(selectedLot)
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-[var(--primary)]'
+                          }`}
+                        />
                         <div className="flex-1 min-w-0 space-y-2">
                           <div className="flex items-center justify-between">
                             <div className="text-sm font-bold text-[var(--text-main)]">
-                              <span className="text-base font-black text-[var(--primary)]">
-                                {lotDetails.availableSlots}
-                              </span>
-                              <span className="text-[var(--text-muted)] font-normal text-xs">
-                                {' '}
-                                / {lotDetails.totalCapacity} chỗ ô tô còn trống
-                              </span>
+                              {isLotFull(selectedLot) ? (
+                                <div className="flex items-center gap-2">
+                                  <span className="text-base font-black text-rose-600 dark:text-rose-400">
+                                    0 chỗ trống
+                                  </span>
+                                  <span className="text-[var(--text-muted)] font-normal text-xs">
+                                    / {lotDetails.totalCapacity} chỗ ô tô
+                                  </span>
+                                </div>
+                              ) : (
+                                <>
+                                  <span className="text-base font-black text-[var(--primary)]">
+                                    {lotDetails.availableSlots}
+                                  </span>
+                                  <span className="text-[var(--text-muted)] font-normal text-xs">
+                                    {' '}
+                                    / {lotDetails.totalCapacity} chỗ ô tô còn trống
+                                  </span>
+                                </>
+                              )}
                             </div>
-                            <span className="text-xs font-bold text-[var(--primary)]">
-                              {lotDetails.availPercent}% còn trống
+                            <span
+                              className={`text-xs font-bold ${
+                                isLotFull(selectedLot)
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-[var(--primary)]'
+                              }`}
+                            >
+                              {isLotFull(selectedLot)
+                                ? 'Hết chỗ'
+                                : `${lotDetails.availPercent}% còn trống`}
                             </span>
                           </div>
 
@@ -1367,14 +1855,25 @@ export default function FindParkingPage() {
 
                 {/* Sticky Bottom Booking Section: Chỉ có nút đặt chỗ */}
                 <div className="p-4 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] shrink-0">
-                  <button
-                    data-testid="btn-book-lot"
-                    onClick={() => handleDoubleClickLot(selectedLot)}
-                    className="w-full py-3.5 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
-                  >
-                    <Zap size={18} className="fill-current" />
-                    <span>Đặt chỗ</span>
-                  </button>
+                  {isLotFull(selectedLot) ? (
+                    <button
+                      data-testid="btn-book-lot"
+                      disabled={true}
+                      className="w-full py-3.5 px-4 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 font-bold text-sm flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 cursor-not-allowed select-none transition-colors"
+                      title="Bãi xe hiện tại đã hết chỗ trống"
+                    >
+                      <span>Đã hết chỗ</span>
+                    </button>
+                  ) : (
+                    <button
+                      data-testid="btn-book-lot"
+                      onClick={() => handleDoubleClickLot(selectedLot)}
+                      className="w-full py-3.5 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                    >
+                      <Zap size={18} className="fill-current" />
+                      <span>Đặt chỗ</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
