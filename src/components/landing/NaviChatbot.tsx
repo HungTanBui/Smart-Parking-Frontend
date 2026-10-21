@@ -1,28 +1,45 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
 import {
   X,
   Send,
-  Sparkles,
-  MapPin,
-  CreditCard,
-  ShieldCheck,
   ChevronRight,
+  ChevronDown,
+  Trash2,
+  Check,
+  Phone,
+  Mic,
+  Square,
+  RotateCcw,
   Maximize2,
   Minimize2,
-  Trash2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ApiError } from '@/services/api/apiClient';
+import {
+  assistantService,
+  type AssistantAction,
+  type ChatReply,
+  type GeoLocation,
+  type PendingAction,
+} from '@/services/api/assistant.service';
+import { isSttSupported, listen, speak, stopSpeaking, unlockAudio } from '@/services/voice/naviVoice';
+
+// three.js is heavy: load it only when Navi has to show up
+const Navi = lazy(() => import('@/components/mascot/navi/Navi'));
+
+type Channel = 'text' | 'voice';
 
 interface Message {
   id: string;
   sender: 'navi' | 'user';
   text: string;
   timestamp: string;
-  quickAction?: {
-    label: string;
-    path: string;
-  };
+  actions?: AssistantAction[];
+  pendingActions?: PendingAction[];
+  degraded?: boolean;
+  isError?: boolean;
+  isNote?: boolean;
+  retry?: { query: string; channel: Channel };
 }
 
 const INITIAL_MESSAGES: Message[] = [
@@ -35,19 +52,134 @@ const INITIAL_MESSAGES: Message[] = [
 ];
 
 const SUGGESTED_QUESTIONS = [
-  { label: '📍 Tìm bãi đỗ Quận 1', query: 'Tìm bãi đỗ xe gần Quận 1' },
+  { label: '📍 Bãi gần tôi', query: 'Bãi nào gần đây còn chỗ trống?' },
   { label: '💰 Biểu phí gửi xe', query: 'Biểu phí gửi xe tính thế nào?' },
-  { label: '⏱️ Cách giữ chỗ 15 phút', query: 'Quyền lợi giữ chỗ 15 phút hoạt động ra sao?' },
-  { label: '🚗 Khách vãng lai gửi xe', query: 'Khách không có app có vào gửi xe được không?' },
+  { label: '⏱️ Giữ chỗ 15 phút', query: 'Quyền lợi giữ chỗ 15 phút hoạt động ra sao?' },
+  { label: '🚗 Xe của tôi ở đâu', query: 'Xe của tôi đang đỗ ở đâu?' },
 ];
+
+const MAX_INPUT_HEIGHT = 112;
+
+const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+const toNaviMessage = (data: ChatReply): Message => ({
+  id: newId(),
+  sender: 'navi',
+  text: data.reply,
+  timestamp: now(),
+  actions: data.actions ?? undefined,
+  pendingActions: data.pendingActions ?? undefined,
+  degraded: data.degraded,
+});
+
+const errorText = (err: unknown) =>
+  // 4xx carries the server's Vietnamese message (e.g. message too long); 5xx/network/timeout get a generic one
+  err instanceof ApiError && err.status && err.status < 500
+    ? err.message
+    : 'Navi chưa kết nối được tới máy chủ trợ lý. Bạn thử lại sau ít phút nhé!';
+
+/** **bold** */
+const renderInline = (line: string) =>
+  line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.length > 4 && part.startsWith('**') && part.endsWith('**') ? (
+      <strong key={i} className="font-bold">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+
+/** The model answers in light markdown: paragraphs, **bold**, "-" and "1." lists. */
+const RichText: React.FC<{ text: string }> = ({ text }) => {
+  const blocks: React.ReactNode[] = [];
+  let items: string[] = [];
+  let ordered = false;
+  const flush = () => {
+    if (!items.length) return;
+    const Tag = ordered ? 'ol' : 'ul';
+    blocks.push(
+      <Tag key={blocks.length} className={`${ordered ? 'list-decimal' : 'list-disc'} pl-4 space-y-1 marker:text-[#10b981]`}>
+        {items.map((item, i) => (
+          <li key={i}>{renderInline(item)}</li>
+        ))}
+      </Tag>,
+    );
+    items = [];
+  };
+
+  for (const line of text.split('\n')) {
+    const item = line.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/);
+    if (item) {
+      if (items.length && ordered !== !!item[1]) flush();
+      ordered = !!item[1];
+      items.push(item[2]);
+      continue;
+    }
+    flush();
+    if (line.trim()) blocks.push(<p key={blocks.length}>{renderInline(line)}</p>);
+  }
+  flush();
+  return <div className="space-y-1.5">{blocks}</div>;
+};
+
+/** Navi thinks in the middle of the chat, inside the scroll area so older messages stay readable. */
+const ThinkingStage: React.FC<{ onCancel: () => void }> = ({ onCancel }) => {
+  const [startedAt] = useState(() => Date.now());
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [startedAt]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex flex-col items-center gap-1.5 py-2 text-center"
+      role="status"
+      aria-live="polite"
+    >
+      <Suspense fallback={<img src="/mascot/pbot_waving.png" alt="" className="w-24 h-24 object-contain animate-bounce" />}>
+        <Navi state="think" size={130} fidget={false} className="navi-pop" />
+      </Suspense>
+      <span className="text-xs font-semibold text-[#0b3b2c]">
+        Navi đang suy nghĩ… <span className="tabular-nums text-gray-400">{seconds}s</span>
+      </span>
+      {seconds >= 20 && (
+        <span className="max-w-[260px] text-[11px] leading-snug text-gray-500">
+          Câu cần tra cứu bãi đỗ có thể mất 1–3 phút. Bạn cứ lướt xem tin nhắn cũ trong lúc chờ nhé.
+        </span>
+      )}
+      <button
+        onClick={onCancel}
+        className="mt-0.5 px-3 py-1 rounded-full border border-gray-300 bg-white text-[11px] font-semibold text-gray-600 hover:bg-gray-50 cursor-pointer"
+      >
+        Huỷ câu hỏi
+      </button>
+    </motion.div>
+  );
+};
 
 export const NaviChatbot: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
-  const [isTyping, setIsTyping] = useState(false);
+  const [isThinking, setIsThinking] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [hasUnseen, setHasUnseen] = useState(false);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const atBottom = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
+  const stopListening = useRef<(() => void) | null>(null);
+  const conversationId = useRef<string | undefined>(undefined);
+  const location = useRef<Promise<GeoLocation | undefined> | undefined>(undefined);
 
   useEffect(() => {
     // Listen for custom event to open chatbot from anywhere
@@ -56,63 +188,210 @@ export const NaviChatbot: React.FC = () => {
     return () => window.removeEventListener('open-navi-chat', handleOpenChat);
   }, []);
 
+  // Follow new content only when the user is already at the bottom; never yank them away from older messages
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!isOpen) return;
+    const last = messages[messages.length - 1];
+    if (atBottom.current || last?.sender === 'user') {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
-  }, [messages, isOpen, isTyping]);
+  }, [messages, isOpen, isThinking]);
 
-  const handleSend = (textToSend?: string) => {
-    const query = (textToSend || input).trim();
-    if (!query) return;
+  useEffect(() => {
+    if (!isOpen) return;
+    atBottom.current = true;
+    messagesEndRef.current?.scrollIntoView({ block: 'end' });
+    // Desktop only: on phones focusing pops the keyboard over the chat
+    if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
 
-    const userMsg: Message = {
-      id: Date.now().toString(),
-      sender: 'user',
-      text: query,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (atBottom.current) setHasUnseen(false);
+  };
 
-    setMessages((prev) => [...prev, userMsg]);
-    if (!textToSend) setInput('');
-    setIsTyping(true);
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    setHasUnseen(false);
+  };
 
-    setTimeout(() => {
-      let replyText = '';
-      let quickAction: Message['quickAction'] | undefined = undefined;
+  const push = (...items: Message[]) => {
+    setMessages((prev) => [...prev, ...items]);
+    if (!atBottom.current && items.every((m) => m.sender === 'navi')) setHasUnseen(true);
+  };
 
-      const lower = query.toLowerCase();
-      if (lower.includes('quận 1') || lower.includes('tìm bãi') || lower.includes('nguyễn huệ') || lower.includes('vincom')) {
-        replyText = 'SPACEIN hiện có Nguyễn Huệ Tower (12 chỗ trống) và Vincom Center Đồng Khởi (38 chỗ trống) tại Quận 1. Cả hai bãi đều hỗ trợ camera nhận diện biển số tự động và sơ đồ 3D dẫn đường.';
-        quickAction = { label: 'Xem sơ đồ 3D Nguyễn Huệ Tower', path: '/lots/lot-central' };
-      } else if (lower.includes('giá') || lower.includes('phí') || lower.includes('bao nhiêu')) {
-        replyText = 'Biểu phí được tính minh bạch theo block 15 phút. Bạn được MIỄN PHÍ 15 phút đầu tiên để đón trả khách nhanh. Sau đó giá dao động từ 25.000 đ – 30.000 đ / giờ tùy bãi đỗ.';
-      } else if (lower.includes('giữ chỗ') || lower.includes('15 phút') || lower.includes('đặt trước')) {
-        replyText = 'Khi bạn chọn vị trí ô đỗ trên ứng dụng, Navi sẽ khóa độc quyền ô đó cho biển số của bạn trong 15 phút. Không ai có thể chiếm chỗ! Nếu quá 15 phút chưa đến, ô sẽ tự động mở lại miễn phí 100%.';
-        quickAction = { label: 'Thử đặt chỗ trước', path: '/lots/lot-central' };
-      } else if (lower.includes('vãng lai') || lower.includes('không có app') || lower.includes('thẻ')) {
-        replyText = 'Khách vãng lai vào bãi hoàn toàn bình thường! Bạn nhận vé in mã QR hoặc thẻ từ tại cổng. Khi ra bãi, bạn có thể quét VietQR, quẹt thẻ POS hoặc trả tiền mặt trực tiếp.';
-      } else {
-        replyText = `Navi đã ghi nhận câu hỏi: "${query}". Bạn có thể tra cứu sơ đồ 3D trực tiếp hoặc đặt trước vị trí đỗ ngay bây giờ!`;
-        quickAction = { label: 'Mở bản đồ đỗ xe', path: '/lots/lot-central' };
+  // Shared promise: a question sent while the permission prompt is open waits for the answer instead of going without GPS
+  const getLocation = useCallback(() => {
+    location.current ??= new Promise<GeoLocation | undefined>((resolve) => {
+      if (!navigator.geolocation) return resolve(undefined);
+      const giveUp = setTimeout(() => resolve(undefined), 20_000); // prompt left unanswered
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          clearTimeout(giveUp);
+          resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+        },
+        () => {
+          clearTimeout(giveUp);
+          location.current = undefined; // retry on the next question, e.g. after the user allows it in site settings
+          resolve(undefined);
+        },
+        { timeout: 10_000, maximumAge: 300_000 },
+      );
+    });
+    return location.current;
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) getLocation();
+  }, [isOpen, getLocation]);
+
+  const ask = async (
+    call: (signal: AbortSignal) => Promise<{ data?: ChatReply }>,
+    options: { readAloud?: boolean; retry?: Message['retry'] } = {},
+  ) => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setIsThinking(true);
+    try {
+      const res = await call(controller.signal);
+      if (res.data) {
+        const data = res.data;
+        conversationId.current = data.conversationId;
+        push(toNaviMessage(data));
+        if (options.readAloud) {
+          setIsSpeaking(true);
+          speak(data.reply, data.speechId ? assistantService.speechUrl(data.speechId) : null).finally(() =>
+            setIsSpeaking(false),
+          );
+        }
       }
+    } catch (err) {
+      push(
+        controller.signal.aborted && !(err instanceof ApiError && err.status)
+          ? { id: newId(), sender: 'navi', text: 'Đã huỷ câu hỏi.', timestamp: now(), isNote: true, retry: options.retry }
+          : { id: newId(), sender: 'navi', text: errorText(err), timestamp: now(), isError: true, retry: options.retry },
+      );
+    } finally {
+      abortRef.current = null;
+      setIsThinking(false);
+    }
+  };
 
-      const botMsg: Message = {
-        id: (Date.now() + 1).toString(),
+  const sendQuery = (query: string, channel: Channel) => {
+    // Spoken questions get spoken answers; the voice channel also makes the server keep replies short
+    ask(
+      async (signal) =>
+        assistantService.chat(query, conversationId.current, await getLocation(), channel, signal),
+      { readAloud: channel === 'voice', retry: { query, channel } },
+    );
+  };
+
+  const handleSend = (textToSend?: string, channel: Channel = 'text') => {
+    const query = (textToSend || input).trim();
+    if (!query || isThinking) return;
+
+    stopSpeaking();
+    push({ id: newId(), sender: 'user', text: query, timestamp: now() });
+    setInput('');
+    if (inputRef.current) inputRef.current.style.height = '';
+    sendQuery(query, channel);
+  };
+
+  const handleRetry = (messageId: string, retry: NonNullable<Message['retry']>) => {
+    if (isThinking) return;
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    sendQuery(retry.query, retry.channel);
+  };
+
+  const handleMic = () => {
+    unlockAudio();
+    if (isListening) {
+      stopListening.current?.();
+      return;
+    }
+    stopSpeaking(); // talking over Navi interrupts it
+    if (!isSttSupported()) {
+      push({
+        id: newId(),
         sender: 'navi',
-        text: replyText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        quickAction,
-      };
+        text: 'Trình duyệt này chưa hỗ trợ hỏi bằng giọng nói. Bạn dùng Chrome hoặc Edge, hoặc gõ câu hỏi nhé!',
+        timestamp: now(),
+        isError: true,
+      });
+      return;
+    }
+    setIsListening(true);
+    stopListening.current = listen({
+      onInterim: setInput,
+      onFinal: (text) => handleSend(text, 'voice'),
+      onError: (text) => push({ id: newId(), sender: 'navi', text, timestamp: now(), isError: true }),
+      onEnd: () => {
+        setIsListening(false);
+        stopListening.current = null;
+      },
+    });
+  };
 
-      setIsTyping(false);
-      setMessages((prev) => [...prev, botMsg]);
-    }, 800);
+  const stopVoice = () => {
+    stopListening.current?.();
+    stopSpeaking();
+  };
+
+  useEffect(() => {
+    if (!isOpen) stopVoice();
+  }, [isOpen]);
+
+  useEffect(
+    () => () => {
+      stopVoice();
+      abortRef.current?.abort();
+    },
+    [],
+  );
+
+  const handleResolve = (messageId: string, action: PendingAction, confirm: boolean) => {
+    if (!conversationId.current || isThinking) return;
+    const convId = conversationId.current;
+    // Each draft can be answered once
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, pendingActions: m.pendingActions?.filter((p) => p.id !== action.id) } : m,
+      ),
+    );
+    push({ id: newId(), sender: 'user', text: confirm ? 'Xác nhận' : 'Huỷ', timestamp: now() });
+    ask((signal) => assistantService.resolveAction(convId, action.id, confirm, signal));
   };
 
   const handleClearHistory = () => {
+    stopVoice();
+    if (conversationId.current) {
+      assistantService.endConversation(conversationId.current).catch(() => {});
+      conversationId.current = undefined;
+    }
     setMessages(INITIAL_MESSAGES);
+    setHasUnseen(false);
   };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInput(e.target.value);
+    e.target.style.height = 'auto';
+    e.target.style.height = `${Math.min(e.target.scrollHeight, MAX_INPUT_HEIGHT)}px`;
+  };
+
+  const statusText = isThinking
+    ? 'Navi đang suy nghĩ…'
+    : isListening
+      ? 'Navi đang nghe…'
+      : isSpeaking
+        ? 'Navi đang trả lời…'
+        : 'Hỗ trợ tìm bãi & giải đáp dịch vụ';
+
+  const micLabel = isSpeaking ? 'Dừng đọc' : isListening ? 'Dừng nghe' : 'Hỏi bằng giọng nói';
 
   return (
     <div>
@@ -161,17 +440,20 @@ export const NaviChatbot: React.FC = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: 25 }}
             transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="fixed bottom-6 right-6 z-50 w-[92vw] sm:w-[410px] h-[580px] max-h-[85vh] bg-white rounded-[24px] border border-emerald-500/25 shadow-[0_20px_60px_rgba(6,35,25,0.22)] flex flex-col overflow-hidden"
+            // Lenis (smooth scroll on the landing page) swallows wheel events unless told to skip this subtree
+            data-lenis-prevent
+            role="dialog"
+            aria-label="Trợ lý ảo Navi"
+            className={`fixed z-50 bg-white flex flex-col overflow-hidden shadow-[0_20px_60px_rgba(6,35,25,0.22)]
+              inset-0 h-[100dvh] w-full
+              sm:inset-auto sm:bottom-6 sm:right-6 sm:rounded-[24px] sm:border sm:border-emerald-500/25 sm:max-h-[calc(100dvh-3rem)]
+              ${isExpanded ? 'sm:w-[min(720px,calc(100vw-3rem))] sm:h-[85vh]' : 'sm:w-[410px] sm:h-[620px]'}`}
           >
             {/* Header */}
-            <div className="bg-[#062319] p-4 sm:px-5 flex items-center justify-between text-white border-b border-emerald-500/30">
+            <div className="bg-[#062319] p-4 sm:px-5 flex items-center justify-between text-white border-b border-emerald-500/30 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="relative w-10 h-10 rounded-full bg-emerald-950 border border-emerald-500/40 p-1 flex items-center justify-center">
-                  <img
-                    src="/mascot/pbot_waving.png"
-                    alt="Navi"
-                    className="w-8 h-8 object-contain"
-                  />
+                  <img src="/mascot/pbot_waving.png" alt="Navi" className="w-8 h-8 object-contain" />
                   <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#10b981] border border-[#062319]" />
                 </div>
                 <div>
@@ -181,133 +463,255 @@ export const NaviChatbot: React.FC = () => {
                       AI 24/7
                     </span>
                   </div>
-                  <span className="text-[11px] text-[#a7f3d0]/80">Hỗ trợ tìm bãi & giải đáp dịch vụ</span>
+                  <span className="text-[11px] text-[#a7f3d0]/80" aria-live="polite">
+                    {statusText}
+                  </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-1">
                 <button
                   onClick={handleClearHistory}
+                  disabled={isThinking}
                   title="Xóa đoạn chat"
-                  className="p-1.5 rounded-lg text-emerald-200/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  aria-label="Xóa đoạn chat"
+                  className="p-2 rounded-lg text-emerald-200/70 hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer"
                 >
-                  <Trash2 size={15} />
+                  <Trash2 size={16} />
+                </button>
+                <button
+                  onClick={() => setIsExpanded((v) => !v)}
+                  title={isExpanded ? 'Thu nhỏ' : 'Phóng to'}
+                  aria-label={isExpanded ? 'Thu nhỏ' : 'Phóng to'}
+                  className="hidden sm:block p-2 rounded-lg text-emerald-200/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                 </button>
                 <button
                   onClick={() => setIsOpen(false)}
-                  title="Đóng chat"
-                  className="p-1.5 rounded-lg text-emerald-200/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  title="Đóng chat (Esc)"
+                  aria-label="Đóng chat"
+                  className="p-2 rounded-lg text-emerald-200/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
 
-            {/* Messages Scroll Area */}
-            <div className="flex-1 p-4 overflow-y-auto space-y-3.5 bg-[#f7fdf9]">
-              {messages.map((msg) => {
-                const isNavi = msg.sender === 'navi';
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex items-start gap-2.5 ${isNavi ? 'justify-start' : 'justify-end'}`}
-                  >
-                    {isNavi && (
-                      <div className="w-7 h-7 rounded-full bg-[#e8f7ee] border border-[#c6f6d5] p-0.5 shrink-0 flex items-center justify-center mt-0.5">
-                        <img
-                          src="/mascot/pbot_waving.png"
-                          alt="Navi"
-                          className="w-5 h-5 object-contain"
-                        />
-                      </div>
-                    )}
-
-                    <div className={`max-w-[82%] space-y-1.5 ${isNavi ? 'text-left' : 'text-right'}`}>
-                      <div
-                        className={`p-3.5 rounded-[16px] text-xs sm:text-[13px] leading-relaxed shadow-xs ${isNavi
-                            ? 'bg-white text-[#0b3b2c] border border-[#d1fae5] rounded-tl-sm'
-                            : 'bg-gradient-to-r from-[#10b981] to-[#059669] text-white rounded-tr-sm font-medium'
-                          }`}
-                      >
-                        {msg.text}
-
-                        {/* Quick CTA button attached to message */}
-                        {msg.quickAction && (
-                          <div className="pt-2.5 mt-2 border-t border-[#f0fbf5]">
-                            <button
-                              onClick={() => {
-                                setIsOpen(false);
-                                navigate(msg.quickAction!.path);
-                              }}
-                              className="px-3 py-1.5 rounded-[8px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                            >
-                              <span>{msg.quickAction.label}</span>
-                              <ChevronRight size={14} />
-                            </button>
-                          </div>
+            {/* Messages */}
+            <div className="relative flex-1 min-h-0">
+              <div
+                ref={scrollRef}
+                onScroll={handleScroll}
+                role="log"
+                aria-live="polite"
+                className="absolute inset-0 p-4 overflow-y-auto overscroll-contain space-y-3.5 bg-[#f7fdf9]"
+              >
+                {messages.map((msg) => {
+                  const isNavi = msg.sender === 'navi';
+                  if (msg.isNote) {
+                    return (
+                      <div key={msg.id} className="flex items-center justify-center gap-2 text-[11px] text-gray-400">
+                        <span>{msg.text}</span>
+                        {msg.retry && (
+                          <button
+                            onClick={() => handleRetry(msg.id, msg.retry!)}
+                            disabled={isThinking}
+                            className="font-semibold text-[#059669] hover:underline disabled:opacity-40 cursor-pointer"
+                          >
+                            Hỏi lại
+                          </button>
                         )}
                       </div>
+                    );
+                  }
+                  return (
+                    <div key={msg.id} className={`flex items-start gap-2.5 ${isNavi ? 'justify-start' : 'justify-end'}`}>
+                      {isNavi && (
+                        <div className="w-7 h-7 rounded-full bg-[#e8f7ee] border border-[#c6f6d5] p-0.5 shrink-0 flex items-center justify-center mt-0.5">
+                          <img src="/mascot/pbot_waving.png" alt="Navi" className="w-5 h-5 object-contain" />
+                        </div>
+                      )}
 
-                      <span className="text-[10px] text-gray-400 px-1 inline-block">
-                        {msg.timestamp}
-                      </span>
+                      <div className={`max-w-[85%] space-y-1 ${isNavi ? 'text-left' : 'text-right'}`}>
+                        <div
+                          className={`inline-block text-left p-3.5 rounded-[16px] text-[13px] sm:text-sm leading-relaxed shadow-xs break-words ${isNavi
+                              ? msg.isError
+                                ? 'bg-red-50 text-red-700 border border-red-200 rounded-tl-sm'
+                                : 'bg-white text-[#0b3b2c] border border-[#d1fae5] rounded-tl-sm'
+                              : 'bg-gradient-to-r from-[#10b981] to-[#059669] text-white rounded-tr-sm font-medium whitespace-pre-line'
+                            }`}
+                        >
+                          {isNavi ? <RichText text={msg.text} /> : msg.text}
+
+                          {msg.isError && msg.retry && (
+                            <button
+                              onClick={() => handleRetry(msg.id, msg.retry!)}
+                              disabled={isThinking}
+                              className="mt-2 px-3 py-1.5 rounded-[8px] bg-white border border-red-200 hover:bg-red-100 disabled:opacity-40 text-red-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RotateCcw size={13} /> Thử lại
+                            </button>
+                          )}
+
+                          {/* Server-built buttons (directions, support) – URLs come from the server, not the model */}
+                          {msg.actions && msg.actions.length > 0 && (
+                            <div className="pt-2.5 mt-2.5 border-t border-[#f0fbf5] flex flex-col gap-1.5">
+                              {msg.actions.map((a, i) =>
+                                a.url ? (
+                                  <a
+                                    key={i}
+                                    href={a.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                                  >
+                                    <span className="flex-1">{a.label}</span>
+                                    <ChevronRight size={14} />
+                                  </a>
+                                ) : (
+                                  <div
+                                    key={i}
+                                    className="px-3 py-2 rounded-[10px] bg-[#e8f7ee] text-[#0b3b2c] font-semibold text-xs flex items-center gap-1.5"
+                                  >
+                                    <Phone size={13} className="shrink-0" />
+                                    <span>
+                                      {a.label}
+                                      {a.detail ? `: ${a.detail}` : ''}
+                                    </span>
+                                  </div>
+                                ),
+                              )}
+                            </div>
+                          )}
+
+                          {/* Reservation/cancellation drafts run only after the user confirms */}
+                          {msg.pendingActions?.map((p) => (
+                            <div key={p.id} className="pt-2.5 mt-2.5 border-t border-[#f0fbf5] space-y-2">
+                              <p className="font-semibold">{p.summary}</p>
+                              <div className="flex gap-2">
+                                <button
+                                  onClick={() => handleResolve(msg.id, p, true)}
+                                  disabled={isThinking}
+                                  className="px-3 py-1.5 rounded-[8px] bg-[#10b981] hover:bg-[#059669] disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Check size={14} /> Xác nhận
+                                </button>
+                                <button
+                                  onClick={() => handleResolve(msg.id, p, false)}
+                                  disabled={isThinking}
+                                  className="px-3 py-1.5 rounded-[8px] bg-white border border-gray-300 hover:bg-gray-50 disabled:opacity-40 text-gray-700 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                                >
+                                  <X size={14} /> Huỷ
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <span className="block text-[10px] text-gray-400 px-1">
+                          {msg.timestamp}
+                          {msg.degraded && ' · chế độ dự phòng'}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
 
-              {/* Typing indicator */}
-              {isTyping && (
-                <div className="flex items-center gap-2 text-xs text-[#64748b] pl-9">
-                  <div className="flex items-center gap-1 bg-white border border-[#d1fae5] py-2 px-3 rounded-full shadow-xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] animate-bounce" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] animate-bounce [animation-delay:0.2s]" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] animate-bounce [animation-delay:0.4s]" />
-                  </div>
-                  <span className="text-[11px]">Navi đang soạn câu trả lời...</span>
-                </div>
-              )}
+                {isThinking && <ThinkingStage onCancel={() => abortRef.current?.abort()} />}
 
-              <div ref={messagesEndRef} />
+                <div ref={messagesEndRef} />
+              </div>
+
+              <AnimatePresence>
+                {hasUnseen && (
+                  <motion.button
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 8 }}
+                    onClick={scrollToBottom}
+                    className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-[#062319] text-white text-[11px] font-semibold shadow-lg flex items-center gap-1 cursor-pointer"
+                  >
+                    <ChevronDown size={14} /> Tin nhắn mới
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
 
-            {/* Quick Suggestions Chips */}
-            <div className="px-3 pt-2 pb-1.5 bg-white border-t border-[#e8f7ee] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {SUGGESTED_QUESTIONS.map((item, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleSend(item.query)}
-                  className="px-2.5 py-1 rounded-full bg-[#e8f7ee] hover:bg-[#10b981] text-[#0b3b2c] hover:text-white border border-[#c6f6d5] text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            {/* Quick suggestions: wrap instead of a horizontal strip a mouse wheel can't scroll */}
+            {!isThinking && (
+              <div className="px-3 pt-2 pb-1.5 bg-white border-t border-[#e8f7ee] flex flex-wrap gap-1.5 shrink-0">
+                {SUGGESTED_QUESTIONS.map((item) => (
+                  <button
+                    key={item.query}
+                    onClick={() => {
+                      unlockAudio();
+                      handleSend(item.query);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-[#e8f7ee] hover:bg-[#10b981] text-[#0b3b2c] hover:text-white border border-[#c6f6d5] text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
-            {/* Message Input Box */}
-            <div className="p-3 bg-white border-t border-[#d1fae5]">
+            {/* Input */}
+            <div className="p-3 bg-white border-t border-[#d1fae5] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  unlockAudio();
                   handleSend();
                 }}
-                className="flex items-center gap-2"
+                className="flex items-end gap-2"
               >
-                <input
-                  type="text"
+                <textarea
+                  ref={inputRef}
+                  rows={1}
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Hỏi Navi bất cứ điều gì về bãi đỗ..."
-                  className="flex-1 px-3.5 py-2.5 rounded-[12px] bg-[#f8fefb] border border-[#d1fae5] focus:border-[#10b981] focus:bg-white text-xs sm:text-sm text-[#0b3b2c] placeholder-gray-400 outline-none transition-all"
+                  onChange={handleInputChange}
+                  onKeyDown={(e) => {
+                    // Enter sends, Shift+Enter breaks the line; ignore Enter while a Vietnamese IME is composing
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      unlockAudio();
+                      handleSend();
+                    }
+                  }}
+                  readOnly={isListening}
+                  maxLength={2000}
+                  aria-label="Câu hỏi cho Navi"
+                  placeholder={isListening ? 'Đang nghe, bạn nói đi…' : 'Hỏi Navi về bãi đỗ, giá, đặt chỗ…'}
+                  className="flex-1 resize-none px-3.5 py-2.5 rounded-[12px] bg-[#f8fefb] border border-[#d1fae5] focus:border-[#10b981] focus:bg-white text-sm text-[#0b3b2c] placeholder-gray-400 outline-none transition-colors leading-snug"
+                  style={{ maxHeight: MAX_INPUT_HEIGHT }}
                 />
                 <button
+                  type="button"
+                  onClick={isSpeaking ? stopSpeaking : handleMic}
+                  disabled={isThinking}
+                  title={micLabel}
+                  aria-label={micLabel}
+                  className={`w-10 h-10 rounded-[12px] flex items-center justify-center transition-all cursor-pointer shrink-0 disabled:opacity-40 ${isListening
+                      ? 'bg-red-500 text-white animate-pulse'
+                      : 'bg-[#e8f7ee] text-[#059669] hover:bg-[#d1fae5] border border-[#c6f6d5]'
+                    }`}
+                >
+                  {isSpeaking ? <Square size={14} /> : <Mic size={16} />}
+                </button>
+                <button
                   type="submit"
-                  disabled={!input.trim()}
+                  disabled={!input.trim() || isThinking || isListening}
+                  title="Gửi (Enter)"
+                  aria-label="Gửi"
                   className="w-10 h-10 rounded-[12px] bg-gradient-to-b from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] disabled:opacity-40 text-white flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-xs"
                 >
                   <Send size={16} />
                 </button>
               </form>
+              <p className="hidden sm:block mt-1.5 text-[10px] text-gray-400 text-center">
+                Enter để gửi · Shift + Enter xuống dòng · Navi có thể nhầm, hãy kiểm tra lại thông tin quan trọng
+              </p>
             </div>
           </motion.div>
         )}
