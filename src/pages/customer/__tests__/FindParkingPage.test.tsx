@@ -414,7 +414,7 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
-    // Initial sort is distance: ascending (closest first: Nguyễn Huệ, then Ngoài trời B)
+    // Initial sort is distance: ascending (closest first: Bãi xe nhiều tầng A, then Ngoài trời B)
     const sortBtn = screen.getByTestId('btn-toggle-sort-order');
     expect(screen.getByText('Gần → Xa')).toBeInTheDocument();
 
@@ -423,17 +423,17 @@ describe('FindParkingPage', () => {
       return titles[0]?.textContent || '';
     };
 
-    expect(getFirstLotTitle()).toContain('Bãi xe Nguyễn Huệ');
+    expect(getFirstLotTitle()).toContain('Bãi xe nhiều tầng A');
 
     // Click to toggle to descending (farthest first: Ngoài trời B 1800m)
     fireEvent.click(sortBtn);
     expect(screen.getByText('Xa → Gần')).toBeInTheDocument();
     expect(getFirstLotTitle()).toContain('Bãi xe ngoài trời B');
 
-    // Click again to toggle back to ascending (closest first: Nguyễn Huệ 600m)
+    // Click again to toggle back to ascending (closest first: Bãi xe nhiều tầng A 600m)
     fireEvent.click(sortBtn);
     expect(screen.getByText('Gần → Xa')).toBeInTheDocument();
-    expect(getFirstLotTitle()).toContain('Bãi xe Nguyễn Huệ');
+    expect(getFirstLotTitle()).toContain('Bãi xe nhiều tầng A');
   });
 
   it('should filter lots when clicking on tag chips such as Năng lượng mặt trời and Có mái che', () => {
