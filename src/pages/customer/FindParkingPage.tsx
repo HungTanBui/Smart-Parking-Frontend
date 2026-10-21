@@ -137,6 +137,9 @@ export default function FindParkingPage() {
   const [mapType, setMapType] = useState<'vector' | 'satellite'>('vector');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [isSidebarOpen] = useState(true);
+  const filterChipBase = 'px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)]';
+  const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]';
+  const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold';
 
   // Helper phân loại 2 trạng thái: Hết chỗ (Đỏ: full) và Còn chỗ (Xanh: available)
   const getLotAvailabilityStatus = useCallback((lot?: ParkingLotSummary | null): 'full' | 'available' => {
@@ -793,21 +796,22 @@ export default function FindParkingPage() {
             }`}
         >
           {/* PANEL 1: SEARCH & LOTS FLAT LIST */}
-          <div className="w-[360px] sm:w-[380px] shrink-0 bg-white border border-slate-200 rounded-2xl shadow-xl flex flex-col h-full pointer-events-auto overflow-hidden relative z-10">
+          <div className="w-[360px] sm:w-[380px] shrink-0 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl shadow-xl flex flex-col h-full pointer-events-auto overflow-hidden relative z-10">
             {/* Top Search & Filter Bar */}
-            <div className="p-3.5 border-b border-slate-200 bg-white flex flex-col gap-2.5 relative">
+            <div className="p-3.5 border-b border-[var(--border-main)] bg-[var(--bg-surface)] flex flex-col gap-2.5 relative">
               <div className="flex items-center gap-2">
                 <div className="flex-1 relative flex items-center">
-                  <div className="absolute left-3 text-emerald-600 pointer-events-none flex items-center">
+                  <div className="absolute left-3 text-[var(--primary)] pointer-events-none flex items-center">
                     <MapPin className="size-4" />
                   </div>
                   <input
+                    id="parking-search-input"
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onFocus={() => setIsSearchFocused(true)}
                     placeholder="Tìm bãi xe gần bạn"
-                    className="w-full pl-9 pr-8 py-2 bg-white text-slate-900 placeholder:text-slate-400 text-sm font-medium border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 transition-all"
+                    className="w-full pl-9 pr-8 py-2 bg-[var(--bg-surface-2)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-sm font-medium border border-[var(--border-main)] rounded-xl focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all"
                   />
                   {searchQuery ? (
                     <button
@@ -890,10 +894,10 @@ export default function FindParkingPage() {
                     type="button"
                     data-testid="btn-toggle-expand-filters"
                     onClick={() => setIsFilterExpanded((prev) => !prev)}
-                    className={`px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer shrink-0 ${
+                    className={`px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] ${
                       isFilterExpanded
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700 font-semibold'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                        ? activeFilterChip
+                        : inactiveFilterChip
                     }`}
                     aria-label={isFilterExpanded ? 'Thu gọn bộ lọc' : 'Dàn hàng bộ lọc'}
                     title={isFilterExpanded ? 'Thu gọn bộ lọc về 1 hàng (có thanh trượt)' : 'Dàn bộ lọc xuống hàng 2, hàng 3'}
@@ -908,10 +912,10 @@ export default function FindParkingPage() {
                       setActiveFilter('all');
                       setSelectedTags([]);
                     }}
-                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                    className={`${filterChipBase} ${
                       activeFilter === 'all' && selectedTags.length === 0
-                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
-                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                        ? activeFilterChip
+                        : inactiveFilterChip
                     }`}
                   >
                     Tất cả
@@ -927,10 +931,10 @@ export default function FindParkingPage() {
                         setActiveFilter('available');
                       }
                     }}
-                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                    className={`${filterChipBase} ${
                       activeFilter === 'available'
-                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
-                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                        ? activeFilterChip
+                        : inactiveFilterChip
                     }`}
                   >
                     Còn chỗ
@@ -946,10 +950,10 @@ export default function FindParkingPage() {
                           : [...prev, 'Năng lượng mặt trời']
                       );
                     }}
-                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                    className={`${filterChipBase} ${
                       selectedTags.includes('Năng lượng mặt trời')
-                        ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
-                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                        ? activeFilterChip
+                        : inactiveFilterChip
                     }`}
                   >
                     Năng lượng mặt trời
@@ -967,10 +971,10 @@ export default function FindParkingPage() {
                         setSelectedTags((prev) => [...prev, 'Có sạc EV']);
                       }
                     }}
-                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                    className={`${filterChipBase} ${
                       activeFilter === 'ev' || selectedTags.includes('Có sạc EV')
-                        ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
-                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                        ? activeFilterChip
+                        : inactiveFilterChip
                     }`}
                   >
                     Có sạc EV
@@ -986,10 +990,10 @@ export default function FindParkingPage() {
                           : [...prev, 'Có mái che']
                       );
                     }}
-                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                    className={`${filterChipBase} ${
                       selectedTags.includes('Có mái che')
-                        ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
-                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                        ? activeFilterChip
+                        : inactiveFilterChip
                     }`}
                   >
                     Có mái che
@@ -1005,10 +1009,10 @@ export default function FindParkingPage() {
                           : [...prev, 'Không gian mở']
                       );
                     }}
-                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer ${
+                    className={`${filterChipBase} ${
                       selectedTags.includes('Không gian mở')
-                        ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
-                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                        ? activeFilterChip
+                        : inactiveFilterChip
                     }`}
                   >
                     Không gian mở
@@ -1019,10 +1023,10 @@ export default function FindParkingPage() {
                     <button
                       type="button"
                       onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
-                      className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer flex items-center gap-1.5 ${
+                      className={`${filterChipBase} flex items-center gap-1.5 ${
                         selectedTags.length > 0 || (activeFilter !== 'all' && activeFilter !== 'available')
-                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600 font-semibold'
-                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                          ? activeFilterChip
+                          : inactiveFilterChip
                       }`}
                       title="Các bộ lọc bổ sung"
                     >
@@ -1036,9 +1040,9 @@ export default function FindParkingPage() {
 
                     {/* Menu popover dropdown với Checkbox tích chọn đa dạng */}
                     {isFilterDropdownOpen && (
-                      <div className="absolute left-0 mt-1.5 w-60 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-50 p-2.5 text-xs">
-                        <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100 dark:border-slate-700">
-                          <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                      <div className="absolute left-0 mt-1.5 w-60 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl shadow-2xl z-50 p-2.5 text-xs text-[var(--text-main)]">
+                        <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[var(--border-main)]">
+                          <span className="text-[11px] font-bold text-[var(--text-main)]">
                             Bộ lọc bổ sung
                           </span>
                           {(selectedTags.length > 0 || activeFilter !== 'all') && (
@@ -1048,7 +1052,7 @@ export default function FindParkingPage() {
                                 setSelectedTags([]);
                                 setActiveFilter('all');
                               }}
-                              className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold cursor-pointer"
+                              className="text-[10px] text-[var(--primary)] hover:underline font-semibold cursor-pointer"
                             >
                               Xóa tất cả
                             </button>
@@ -1103,8 +1107,8 @@ export default function FindParkingPage() {
                                 }}
                                 className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between transition-colors cursor-pointer select-none ${
                                   isChecked
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-semibold'
-                                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60'
+                                    ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
+                                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)]'
                                 }`}
                               >
                                 <div className="flex items-center gap-2 min-w-0">
@@ -1113,8 +1117,8 @@ export default function FindParkingPage() {
                                 <div
                                   className={`size-4 rounded flex items-center justify-center border transition-all ${
                                     isChecked
-                                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                                      : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700'
+                                      ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                                      : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]'
                                   }`}
                                 >
                                   {isChecked && <Check className="size-3 stroke-[3]" />}
@@ -1124,12 +1128,12 @@ export default function FindParkingPage() {
                           })}
                         </div>
 
-                        <div className="pt-2 mt-1.5 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-500">
+                        <div className="pt-2 mt-1.5 border-t border-[var(--border-main)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                           <span>{displayedLots.length} bãi xe khớp</span>
                           <button
                             type="button"
                             onClick={() => setIsFilterDropdownOpen(false)}
-                            className="px-2 py-0.5 rounded bg-emerald-600 text-white font-medium hover:bg-emerald-700 cursor-pointer"
+                            className="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--on-primary)] font-medium hover:bg-[var(--primary-hover)] cursor-pointer"
                           >
                             Xong
                           </button>
@@ -1146,7 +1150,7 @@ export default function FindParkingPage() {
                         setActiveFilter('all');
                         setSelectedTags([]);
                       }}
-                      className="px-2 py-1 text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1 shrink-0"
+                      className="px-2 py-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1 shrink-0"
                       title="Xóa bộ lọc"
                     >
                       <X className="size-3" />
@@ -1186,9 +1190,9 @@ export default function FindParkingPage() {
                   className="flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shadow-2xs cursor-pointer select-none"
                 >
                   {sortOrder === 'asc' ? (
-                    <ArrowUp className="size-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                    <ArrowUp className="size-3.5 text-[var(--status-avail)] stroke-[2.5]" />
                   ) : (
-                    <ArrowDown className="size-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                    <ArrowDown className="size-3.5 text-[var(--status-avail)] stroke-[2.5]" />
                   )}
                   <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                     {sortBy === 'distance'
@@ -1206,20 +1210,27 @@ export default function FindParkingPage() {
                 </button>
 
                 {/* Dropdown Tiêu chí sắp xếp */}
-                <select
-                  value={sortBy}
-                  onChange={(e) => {
-                    const nextSort = e.target.value as any;
-                    setSortBy(nextSort);
-                    if (nextSort === 'distance') setSortOrder('asc');
-                    else setSortOrder('desc');
-                  }}
-                  className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium rounded-lg px-2 py-1 focus:outline-none focus:border-emerald-500 cursor-pointer text-xs shadow-2xs"
-                >
-                  <option value="distance" className="bg-white dark:bg-slate-800">Khoảng cách</option>
-                  <option value="available" className="bg-white dark:bg-slate-800">Số chỗ trống</option>
-                  <option value="rating" className="bg-white dark:bg-slate-800">Đánh giá cao</option>
-                </select>
+                <div className="relative">
+                  <select
+                    id="sort-by-select"
+                    value={sortBy}
+                    onChange={(e) => {
+                      const nextSort = e.target.value as any;
+                      setSortBy(nextSort);
+                      if (nextSort === 'distance') setSortOrder('asc');
+                      else setSortOrder('desc');
+                    }}
+                    className="appearance-none bg-transparent border border-[var(--border-accent)] text-[var(--status-avail)] font-semibold rounded-lg pl-2 pr-7 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--status-avail)] cursor-pointer text-xs shadow-2xs"
+                  >
+                    <option value="distance" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Khoảng cách</option>
+                    <option value="available" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Số chỗ trống</option>
+                    <option value="rating" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Đánh giá</option>
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-[var(--status-avail)]"
+                  />
+                </div>
               </div>
             </div>
 

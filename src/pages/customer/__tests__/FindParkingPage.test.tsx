@@ -347,15 +347,15 @@ describe('FindParkingPage', () => {
     );
 
     const toggleExpandBtn = screen.getByTestId('btn-toggle-expand-filters');
-    expect(toggleExpandBtn).toHaveTextContent('Dàn hàng');
+    expect(toggleExpandBtn).toHaveAttribute('aria-label', 'Dàn hàng bộ lọc');
 
     // Click to expand filters to multiple rows
     fireEvent.click(toggleExpandBtn);
-    expect(toggleExpandBtn).toHaveTextContent('Thu gọn');
+    expect(toggleExpandBtn).toHaveAttribute('aria-label', 'Thu gọn bộ lọc');
 
     // Click again to collapse
     fireEvent.click(toggleExpandBtn);
-    expect(toggleExpandBtn).toHaveTextContent('Dàn hàng');
+    expect(toggleExpandBtn).toHaveAttribute('aria-label', 'Dàn hàng bộ lọc');
   });
 
   it('should support filter toggling, clear filter button, and additional filters in dropdown', () => {
@@ -398,7 +398,7 @@ describe('FindParkingPage', () => {
 
     // Verify feature tags are rendered on outdoor lot
     expect(screen.getAllByText('Năng lượng mặt trời').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Mái che Gable').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Có mái che').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Không gian mở').length).toBeGreaterThan(0);
 
     // Click "Xóa lọc" to reset
@@ -436,7 +436,7 @@ describe('FindParkingPage', () => {
     expect(getFirstLotTitle()).toContain('Bãi xe Nguyễn Huệ');
   });
 
-  it('should filter lots when clicking on tag chips such as Năng lượng mặt trời and Mái che Gable', () => {
+  it('should filter lots when clicking on tag chips such as Năng lượng mặt trời and Có mái che', () => {
     render(
       <MemoryRouter>
         <FindParkingPage />
