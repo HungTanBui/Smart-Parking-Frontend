@@ -53,7 +53,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
           id: 'lot-outdoor',
           code: 'lot-outdoor',
           name: 'Bãi xe ngoài trời B',
-          address: 'Khu Công nghệ cao, Phường Long Thạnh Mỹ, TP. Thủ Đức, TP. Hồ Chí Minh',
+          address: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam',
           totalFloors: 1,
           totalCapacity: 232,
           availableSlots: 68,

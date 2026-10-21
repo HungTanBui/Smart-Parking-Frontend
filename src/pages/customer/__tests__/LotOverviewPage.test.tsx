@@ -14,7 +14,7 @@ vi.mock('@/services/api/parking-spot.service', () => ({
           id: 'lot-outdoor',
           name: 'Bãi xe ngoài trời B',
           code: 'lot-outdoor',
-          address: 'Khu Công nghệ cao, Phường Long Thạnh Mỹ, TP. Thủ Đức',
+          address: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam',
           totalFloors: 1,
           totalCapacity: 232,
           availableSlots: 68,
@@ -26,9 +26,9 @@ vi.mock('@/services/api/parking-spot.service', () => ({
       }
       return Promise.resolve({
         id: 'lot-central',
-        name: 'Tòa nhà Nguyễn Huệ',
+        name: 'Bãi xe nhiều tầng A',
         code: 'LOT-CENTRAL',
-        address: '68 Nguyễn Huệ, Q.1',
+        address: '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam',
         totalFloors: 4,
         totalCapacity: 120,
         availableSlots: 45,

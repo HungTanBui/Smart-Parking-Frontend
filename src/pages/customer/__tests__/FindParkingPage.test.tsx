@@ -37,7 +37,7 @@ vi.mock('@/services/api/parking-spot.service', () => ({
           id: 'lot-outdoor',
           name: 'Bãi xe ngoài trời B',
           code: 'lot-outdoor',
-          address: 'Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức',
+          address: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam',
           totalFloors: 1,
           totalCapacity: 232,
           availableSlots: mockOutdoorSlots,
@@ -50,7 +50,7 @@ vi.mock('@/services/api/parking-spot.service', () => ({
         id: 'lot-central',
         name: 'Bãi xe nhiều tầng A',
         code: 'bai-xe-nguyen-hue',
-        address: '68 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+        address: '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam',
         totalFloors: 4,
         totalCapacity: 120,
         availableSlots: 12,
@@ -102,7 +102,7 @@ describe('FindParkingPage', () => {
     fireEvent.click(lotBCard);
 
     // Floating card should display Bãi xe ngoài trời B details
-    expect(screen.getByText('Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức')).toBeInTheDocument();
+    expect(screen.getByText('550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam')).toBeInTheDocument();
     expect(screen.getByText('68 chỗ trống')).toBeInTheDocument();
   });
 
@@ -155,11 +155,11 @@ describe('FindParkingPage', () => {
 
     const searchInput = screen.getByPlaceholderText('Tìm bãi xe gần bạn');
     fireEvent.focus(searchInput);
-    fireEvent.change(searchInput, { target: { value: 'Thủ Đức' } });
+    fireEvent.change(searchInput, { target: { value: 'Cách Mạng Tháng Tám' } });
 
     // Autocomplete dropdown appears
     expect(screen.getByText(/Kết quả tìm kiếm/i)).toBeInTheDocument();
-    const suggestions = screen.getAllByText('Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức');
+    const suggestions = screen.getAllByText('550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam');
     expect(suggestions.length).toBeGreaterThan(0);
 
     // Click on suggestion

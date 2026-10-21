@@ -68,13 +68,13 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     unitPrice: '30.000 đ',
     capacityText: '120 ô',
     openingHours: '24/7',
-    address: '68 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    address: '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam',
     rating: 4.9,
     reviewsCount: 342,
     thumbnail: '/parking_cctv.jpg',
     routeId: 'lot-central',
-    lat: 10.7745,
-    lng: 106.7035,
+    lat: 10.7730,
+    lng: 106.6628,
     hasCanopy: true,
     isIndoor: true,
     hasEV: false,
@@ -93,13 +93,13 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     unitPrice: '25.000 đ',
     capacityText: '200 ô',
     openingHours: '24/7',
-    address: 'Khuôn viên Công nghệ Cao, P. Long Thạnh Mỹ, TP. Thủ Đức',
+    address: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam',
     rating: 4.8,
     reviewsCount: 189,
     thumbnail: '/lot-outdoor-b.jpg',
     routeId: 'lot-outdoor',
-    lat: 10.7712,
-    lng: 106.6980,
+    lat: 10.7853,
+    lng: 106.6676,
     hasCanopy: true,
     isIndoor: false,
     hasEV: true,
@@ -243,8 +243,8 @@ export default function FindParkingPage() {
     const reviewCount = dbInfo?.reviewCount ?? selectedLot.reviewsCount ?? (isOutdoor ? 342 : 875);
     const basePrice = isOutdoor ? '25.000 đ' : '30.000 đ';
     const areaSubtext = isOutdoor
-      ? 'TP. Thủ Đức, TP. Hồ Chí Minh • Khu Công nghệ cao'
-      : 'Quận 1, TP. Hồ Chí Minh • Trung tâm thành phố';
+      ? 'Nhiêu Lộc, TP. Hồ Chí Minh • 550 Cách Mạng Tháng Tám'
+      : 'Diên Hồng, TP. Hồ Chí Minh • 332 Tô Hiến Thành';
 
     const floors: ParkingFloorSummaryDto[] =
       dbInfo?.floors && dbInfo.floors.length > 0

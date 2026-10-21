@@ -27,7 +27,7 @@ export const MOCK_PARKING_LOTS: ParkingLot[] = [
   {
     id: 'lot-central',
     name: 'Bãi xe nhiều tầng A',
-    address: '68 Nguyễn Huệ, P. Bến Nghé, Quận 1',
+    address: '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam',
     category: 'Tòa nhà đỗ xe thông minh',
     distanceM: 600,
     distanceText: '600 m',

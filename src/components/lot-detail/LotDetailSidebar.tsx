@@ -45,7 +45,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 }) => {
   // Dữ liệu fallback chuẩn từ database nếu API đang tải
   const lotName = facilityInfo?.name || 'Bãi xe nhiều tầng A';
-  const lotAddress = facilityInfo?.address || '68A Đường Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh';
+  const lotAddress = facilityInfo?.address || (lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor') ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam' : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
   const totalCapacity = facilityInfo?.totalCapacity || 401;
   const availableSlots = facilityInfo?.availableSlots ?? 86;
   const occupiedSlots = facilityInfo?.occupiedSlots ?? 195;
@@ -262,7 +262,9 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                   {lotAddress}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Quận 1, TP. Hồ Chí Minh • Trung tâm thành phố
+                  {lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor')
+                    ? 'Nhiêu Lộc, TP. Hồ Chí Minh • Bãi xe ngoài trời'
+                    : 'Diên Hồng, TP. Hồ Chí Minh • Tòa nhà đỗ xe'}
                 </div>
               </div>
             </div>
