@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { LayoutGridSpot } from '@/domain/entities';
 // @ts-ignore
 import { generateBuildingSlots } from '@/three-engine/building/data/buildingConfig.js';
+// @ts-ignore
+import { generateOutdoorSlots } from '@/three-engine/outdoor/data/outdoorLotConfig.js';
 
 interface Architectural2DMapProps {
   spots: LayoutGridSpot[];
@@ -17,6 +19,7 @@ interface Architectural2DMapProps {
   hasRamp?: boolean;
   hasElevator?: boolean;
   hasStairs?: boolean;
+  isOutdoor?: boolean;
 }
 
 export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
@@ -31,12 +34,61 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
   hasRamp,
   hasElevator,
   hasStairs,
+  isOutdoor = false,
 }) => {
   const [hoveredSpotId, setHoveredSpotId] = useState<string | null>(null);
 
   // 0. Bảng tra cứu ô đỗ chuẩn từ mô hình 3D Digital Twin để đồng bộ vị trí kiến trúc
   const canonicalSlotMap = useMemo(() => {
     try {
+      if (isOutdoor) {
+        const rawSlots = generateOutdoorSlots();
+        const map = new Map<string, any>();
+        rawSlots.forEach((slot: any) => {
+          let x = slot.position.x;
+          let z = slot.position.z;
+
+          // Thu hẹp khoảng cách trục Z (Dọc)
+          if (slot.zoneCode === 'L') {
+            z = -35.8;
+          } else if (z < 0) {
+            z = z + 5.6;
+          } else {
+            z = z - 5.6;
+          }
+
+          // Phân bố trục X (Ngang) cân đối tuyệt đối
+          if (slot.zoneCode === 'L') {
+            // Giữ nguyên tọa độ X
+          } else if (['K', 'EV'].includes(slot.zoneCode)) {
+            x = -43.85;
+          } else if (['F', 'E'].includes(slot.zoneCode)) {
+            x = 43.85;
+          } else if (['J', 'A'].includes(slot.zoneCode)) {
+            x = slot.col <= 10 ? -30.79 : -25.19;
+          } else if (['I', 'B'].includes(slot.zoneCode)) {
+            x = slot.col <= 10 ? -12.13 : -6.53;
+          } else if (['H', 'C'].includes(slot.zoneCode)) {
+            x = slot.col <= 10 ? 6.53 : 12.13;
+          } else if (['G', 'D'].includes(slot.zoneCode)) {
+            x = slot.col <= 10 ? 25.19 : 30.79;
+          }
+
+          const calibrated = {
+            ...slot,
+            position: { ...slot.position, x, z },
+            width: slot.zoneCode === 'L' ? 2.35 : 4.75,
+            length: slot.zoneCode === 'L' ? 4.75 : 2.35,
+            rotationY: 0,
+          };
+          map.set(slot.id, calibrated);
+          map.set(slot.code, calibrated);
+          map.set(`${slot.zoneCode}${slot.col}`, calibrated);
+          map.set(`${slot.zoneCode}${String(slot.col).padStart(2, '0')}`, calibrated);
+        });
+        return map;
+      }
+
       const slots = generateBuildingSlots();
       const map = new Map<string, any>();
       slots.forEach((s: any) => {
@@ -46,7 +98,7 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
     } catch {
       return new Map<string, any>();
     }
-  }, []);
+  }, [isOutdoor]);
 
   // Tính toán kích thước & bounding box linh hoạt cho BẤT KỲ mô hình bãi xe nào
   const bounds = useMemo(() => {
@@ -99,6 +151,17 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
     const centerX = width ? 0 : (minX + maxX) / 2;
     const centerZ = depth ? 0 : (minZ + maxZ) / 2;
 
+    if (isOutdoor) {
+      return {
+        width: 96,
+        depth: 78,
+        centerX: 0,
+        centerZ: -1.5,
+        viewBox: '-49 -41.5 98 88.5',
+        isDigitalTwinStandard: false,
+      };
+    }
+
     const isDigitalTwinStandard =
       (width === undefined || Math.abs(width - 86) < 1) &&
       (depth === undefined || Math.abs(depth - 42) < 1);
@@ -127,11 +190,11 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
       viewBox: `${viewBoxX} ${viewBoxZ} ${viewBoxW} ${viewBoxH}`,
       isDigitalTwinStandard: false,
     };
-  }, [spots, width, depth]);
+  }, [spots, width, depth, isOutdoor]);
 
-  const showRamp = hasRamp !== undefined ? hasRamp : bounds.isDigitalTwinStandard;
-  const showElevator = hasElevator !== undefined ? hasElevator : bounds.isDigitalTwinStandard;
-  const showStairs = hasStairs !== undefined ? hasStairs : bounds.isDigitalTwinStandard;
+  const showRamp = isOutdoor ? false : (hasRamp !== undefined ? hasRamp : bounds.isDigitalTwinStandard);
+  const showElevator = isOutdoor ? false : (hasElevator !== undefined ? hasElevator : bounds.isDigitalTwinStandard);
+  const showStairs = isOutdoor ? false : (hasStairs !== undefined ? hasStairs : bounds.isDigitalTwinStandard);
 
   // Tính toán màu theo trạng thái sử dụng (lot status) và chế độ vận hành (lot state)
   const getSlotVisuals = (spot: LayoutGridSpot, isSelected: boolean, isHovered: boolean) => {
@@ -221,117 +284,320 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
           </marker>
         </defs>
 
-        {/* ── 1. KHUNG SÀN TOÀ NHÀ / BÃI XE ĐỘNG THEO BOUNDS ── */}
-        <rect
-          x={bounds.centerX - bounds.width / 2}
-          y={bounds.centerZ - bounds.depth / 2}
-          width={bounds.width}
-          height={bounds.depth}
-          fill="var(--bg-surface, #ffffff)"
-          stroke="var(--border-main, #cbd5e1)"
-          strokeWidth="0.5"
-          rx="1.2"
-        />
+        {/* ── BÃI XE NGOÀI TRỜI (OUTDOOR LOT) HOẶC TOÀ NHÀ TRONG NHÀ ── */}
+        {isOutdoor ? (
+          <>
+            {/* ── Mặt phẳng sân bãi ngoài trời ── */}
+            <rect
+              data-lot-surface="true"
+              x="-48"
+              y="-40.5"
+              width="96"
+              height="78"
+              fill="var(--bg-surface)"
+              stroke="var(--border-main)"
+              strokeWidth="0.4"
+              rx="0.8"
+            />
 
-        {/* ── 2. ĐƯỜNG RAMP DỐC (NẾU MÔ HÌNH CÓ RAMP) ── */}
-        {showRamp && (
-          <rect
-            x={bounds.centerX - bounds.width / 2}
-            y={bounds.centerZ + bounds.depth / 2 + 0.25}
-            width={bounds.width}
-            height={5.5}
-            fill="var(--bg-surface-2, #f8fafc)"
-            stroke="var(--border-main, #cbd5e1)"
-            strokeWidth="0.3"
-            rx="0.6"
-          />
-        )}
+            {/* Lề đường đón trả khách & khu vực phân luồng cổng Nam */}
+            <rect
+              x="-48"
+              y="37.5"
+              width="96"
+              height="8.5"
+              fill="var(--bg-surface-2)"
+              stroke="var(--border-main)"
+              strokeWidth="0.3"
+            />
 
-        {/* ── 3. HỆ THỐNG MŨI TÊN LƯU THÔNG NỘI BỘ ── */}
-        {bounds.isDigitalTwinStandard && (
-          <g opacity="0.45">
-            {/* Làn Nam (y = 9.4) -> Hướng Đông ➔ */}
-            <line x1="-20" y1="9.4" x2="-14" y2="9.4" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
-            <line x1="-4" y1="9.4" x2="2" y2="9.4" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
-            <line x1="12" y1="9.4" x2="18" y2="9.4" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+            {/* WC Phía Tây */}
+            <g transform="translate(-43.85, 0)">
+              <rect
+                x="-2.375"
+                y="-1.8"
+                width="4.75"
+                height="3.6"
+                rx="0.6"
+                fill="var(--bg-surface-2)"
+                stroke="var(--border-main)"
+                strokeWidth="0.35"
+              />
+              <text
+                x="0"
+                y="0.45"
+                textAnchor="middle"
+                fill="var(--text-muted)"
+                fontSize="1.3"
+                fontWeight="800"
+                letterSpacing="0.08em"
+              >
+                WC
+              </text>
+            </g>
 
-            {/* Làn Đông (x = 32.5) -> Hướng Bắc ⬆ */}
-            <line x1="32.5" y1="6" x2="32.5" y2="0" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
-            <line x1="32.5" y1="-3" x2="32.5" y2="-8" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+            {/* WC Phía Đông */}
+            <g transform="translate(43.85, 0)">
+              <rect
+                x="-2.375"
+                y="-1.8"
+                width="4.75"
+                height="3.6"
+                rx="0.6"
+                fill="var(--bg-surface-2)"
+                stroke="var(--border-main)"
+                strokeWidth="0.35"
+              />
+              <text
+                x="0"
+                y="0.45"
+                textAnchor="middle"
+                fill="var(--text-muted)"
+                fontSize="1.3"
+                fontWeight="800"
+                letterSpacing="0.08em"
+              >
+                WC
+              </text>
+            </g>
 
-            {/* Làn Bắc (y = -10.3) -> Hướng Tây ⬅ */}
-            <line x1="18" y1="-10.3" x2="12" y2="-10.3" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
-            <line x1="2" y1="-10.3" x2="-4" y2="-10.3" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
-            <line x1="-14" y1="-10.3" x2="-20" y2="-10.3" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
-
-            {/* Làn Tây (x = -32.5) -> Hướng Nam ⬇ */}
-            <line x1="-32.5" y1="-6" x2="-32.5" y2="0" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
-            <line x1="-32.5" y1="3" x2="-32.5" y2="7" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
-          </g>
-        )}
-
-        {/* ── 4. KHỐI THANG MÁY & THANG BỘ ── */}
-        {showElevator && (
-          <g transform={`translate(${bounds.centerX - 15}, ${bounds.centerZ - bounds.depth / 2 - 1.5})`}>
-            <rect x="-6.5" y="-1.8" width="13" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
-            <text x="0" y="0.6" textAnchor="middle" fill="#0f172a" fontSize="1.5" fontWeight="bold">
-              Thang máy
+            {/* Vùng màu xanh biểu thị Khu Sạc Xe Điện */}
+            <rect
+              x="-46.6"
+              y="3.2"
+              width="5.5"
+              height="27.4"
+              rx="0.8"
+              fill="#0284c7"
+              fillOpacity="0.14"
+              stroke="#0284c7"
+              strokeWidth="0.3"
+            />
+            <text
+              x="-43.85"
+              y="33.0"
+              textAnchor="middle"
+              fontSize="1.5"
+              fontWeight="700"
+              fill="#0284c7"
+              letterSpacing="0.04em"
+            >
+              XE ĐIỆN
             </text>
-          </g>
-        )}
 
-        {showStairs && (
-          <g transform={`translate(${bounds.centerX + 37}, ${bounds.centerZ - bounds.depth / 2 - 1.5})`}>
-            <rect x="-6" y="-1.8" width="12" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
-            <text x="0" y="0.6" textAnchor="middle" fill="#0f172a" fontSize="1.5" fontWeight="bold">
-              Thang bộ
+            {/* Đảo phân cách giữa 2 làn cổng */}
+            <rect
+              x="-0.8"
+              y="31.8"
+              width="1.6"
+              height="11.0"
+              rx="0.8"
+              fill="var(--bg-surface-2)"
+              stroke="var(--border-main)"
+              strokeWidth="0.35"
+            />
+
+            {/* Bốt kiểm soát CỔNG VÀO */}
+            <rect
+              x="-11.2"
+              y="31.8"
+              width="9.4"
+              height="4.2"
+              rx="0.8"
+              fill="var(--bg-surface)"
+              stroke="var(--border-main)"
+              strokeWidth="0.35"
+            />
+            <text
+              x="-6.5"
+              y="34.4"
+              textAnchor="middle"
+              fontSize="1.3"
+              fontWeight="700"
+              fill="var(--text-main)"
+              letterSpacing="0.05em"
+            >
+              CỔNG VÀO
             </text>
-          </g>
-        )}
-
-        {/* ── 5. CỔNG VÀO / RA / CHỈ DẪN ── */}
-        {showRamp && activeFloorIndex === 0 && (
-          <g>
-            <line x1="-38" y1="21.5" x2="-38" y2="15.5" stroke="#10b981" strokeWidth="0.4" markerEnd="url(#map-arrow-green)" />
-            <text x="-38" y="24.8" textAnchor="middle" fill="#10b981" fontSize="1.6" fontWeight="bold">
+            <line
+              x1="-6.5"
+              y1="41.8"
+              x2="-6.5"
+              y2="38.3"
+              stroke="#10b981"
+              strokeWidth="0.38"
+              strokeLinecap="round"
+            />
+            <polygon points="-6.5,37.2 -7.3,38.5 -5.7,38.5" fill="#10b981" />
+            <text
+              x="-6.5"
+              y="44.8"
+              textAnchor="middle"
+              fontSize="1.65"
+              fontWeight="700"
+              fill="#10b981"
+            >
               LỐI VÀO
             </text>
-            <text x="-4" y="24.8" textAnchor="middle" fill="var(--text-muted, #64748b)" fontSize="1.4" fontWeight="600">
-              ĐƯỜNG RAMP LÊN CÁC TẦNG
-            </text>
-            <line x1="22" y1="9.4" x2="35" y2="9.4" stroke="#ef4444" strokeWidth="0.45" markerEnd="url(#map-arrow-red)" />
-            <text x="37" y="10.0" fill="#ef4444" fontSize="1.7" fontWeight="bold">
-              EXIT
-            </text>
-          </g>
-        )}
 
-        {showRamp && (activeFloorIndex === 1 || activeFloorIndex === 2) && (
-          <g>
-            <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.4" markerEnd="url(#map-arrow-green)" />
-            <text x="28" y="24.8" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">
-              LỐI VÀO (TỪ DỐC LÊN)
+            {/* Bốt kiểm soát CỔNG RA */}
+            <rect
+              x="1.8"
+              y="31.8"
+              width="9.4"
+              height="4.2"
+              rx="0.8"
+              fill="var(--bg-surface)"
+              stroke="var(--border-main)"
+              strokeWidth="0.35"
+            />
+            <text
+              x="6.5"
+              y="34.4"
+              textAnchor="middle"
+              fontSize="1.3"
+              fontWeight="700"
+              fill="var(--text-main)"
+              letterSpacing="0.05em"
+            >
+              CỔNG RA
             </text>
-            <line x1="-36" y1="13.0" x2="-36" y2="20.5" stroke="#0284c7" strokeWidth="0.4" markerEnd="url(#map-arrow-blue)" />
-            <text x="-36" y="24.8" textAnchor="middle" fill="#0284c7" fontSize="1.3" fontWeight="bold">
-              LÊN TẦNG {activeFloorIndex + 1}
+            <line
+              x1="6.5"
+              y1="37.2"
+              x2="6.5"
+              y2="40.7"
+              stroke="#ef4444"
+              strokeWidth="0.38"
+              strokeLinecap="round"
+            />
+            <polygon points="6.5,41.8 5.7,40.5 7.3,40.5" fill="#ef4444" />
+            <text
+              x="6.5"
+              y="44.8"
+              textAnchor="middle"
+              fontSize="1.65"
+              fontWeight="700"
+              fill="#ef4444"
+            >
+              LỐI RA
             </text>
-            <text x="-4" y="24.8" textAnchor="middle" fill="var(--text-muted, #64748b)" fontSize="1.3" fontWeight="600">
-              ĐƯỜNG RAMP
-            </text>
-          </g>
-        )}
+          </>
+        ) : (
+          <>
+            {/* ── 1. KHUNG SÀN TOÀ NHÀ / BÃI XE ĐỘNG THEO BOUNDS ── */}
+            <rect
+              x={bounds.centerX - bounds.width / 2}
+              y={bounds.centerZ - bounds.depth / 2}
+              width={bounds.width}
+              height={bounds.depth}
+              fill="var(--bg-surface, #ffffff)"
+              stroke="var(--border-main, #cbd5e1)"
+              strokeWidth="0.5"
+              rx="1.2"
+            />
 
-        {showRamp && activeFloorIndex === 3 && (
-          <g>
-            <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.4" markerEnd="url(#map-arrow-green)" />
-            <text x="28" y="24.8" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">
-              LỐI VÀO SÂN THƯỢNG
-            </text>
-            <text x="-4" y="24.8" textAnchor="middle" fill="var(--text-muted, #64748b)" fontSize="1.3" fontWeight="600">
-              ĐƯỜNG RAMP
-            </text>
-          </g>
+            {/* ── 2. ĐƯỜNG RAMP DỐC (NẾU MÔ HÌNH CÓ RAMP) ── */}
+            {showRamp && (
+              <rect
+                x={bounds.centerX - bounds.width / 2}
+                y={bounds.centerZ + bounds.depth / 2 + 0.25}
+                width={bounds.width}
+                height={5.5}
+                fill="var(--bg-surface-2, #f8fafc)"
+                stroke="var(--border-main, #cbd5e1)"
+                strokeWidth="0.3"
+                rx="0.6"
+              />
+            )}
+
+            {/* ── 3. HỆ THỐNG MŨI TÊN LƯU THÔNG NỘI BỘ ── */}
+            {bounds.isDigitalTwinStandard && (
+              <g opacity="0.45">
+                {/* Làn Nam (y = 9.4) -> Hướng Đông ➔ */}
+                <line x1="-20" y1="9.4" x2="-14" y2="9.4" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+                <line x1="-4" y1="9.4" x2="2" y2="9.4" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+                <line x1="12" y1="9.4" x2="18" y2="9.4" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+
+                {/* Làn Đông (x = 32.5) -> Hướng Bắc ⬆ */}
+                <line x1="32.5" y1="6" x2="32.5" y2="0" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+                <line x1="32.5" y1="-3" x2="32.5" y2="-8" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+
+                {/* Làn Bắc (y = -10.3) -> Hướng Tây ⬅ */}
+                <line x1="18" y1="-10.3" x2="12" y2="-10.3" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+                <line x1="2" y1="-10.3" x2="-4" y2="-10.3" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+                <line x1="-14" y1="-10.3" x2="-20" y2="-10.3" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+
+                {/* Làn Tây (x = -32.5) -> Hướng Nam ⬇ */}
+                <line x1="-32.5" y1="-6" x2="-32.5" y2="0" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+                <line x1="-32.5" y1="3" x2="-32.5" y2="7" stroke="var(--text-muted, #64748b)" strokeWidth="0.25" markerEnd="url(#map-arrow-slim)" />
+              </g>
+            )}
+
+            {/* ── 4. KHỐI THANG MÁY & THANG BỘ ── */}
+            {showElevator && (
+              <g transform={`translate(${bounds.centerX - 15}, ${bounds.centerZ - bounds.depth / 2 - 1.5})`}>
+                <rect x="-6.5" y="-1.8" width="13" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
+                <text x="0" y="0.6" textAnchor="middle" fill="#0f172a" fontSize="1.5" fontWeight="bold">
+                  Thang máy
+                </text>
+              </g>
+            )}
+
+            {showStairs && (
+              <g transform={`translate(${bounds.centerX + 37}, ${bounds.centerZ - bounds.depth / 2 - 1.5})`}>
+                <rect x="-6" y="-1.8" width="12" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
+                <text x="0" y="0.6" textAnchor="middle" fill="#0f172a" fontSize="1.5" fontWeight="bold">
+                  Thang bộ
+                </text>
+              </g>
+            )}
+
+            {/* ── 5. CỔNG VÀO / RA / CHỈ DẪN ── */}
+            {showRamp && activeFloorIndex === 0 && (
+              <g>
+                <line x1="-38" y1="21.5" x2="-38" y2="15.5" stroke="#10b981" strokeWidth="0.4" markerEnd="url(#map-arrow-green)" />
+                <text x="-38" y="24.8" textAnchor="middle" fill="#10b981" fontSize="1.6" fontWeight="bold">
+                  LỐI VÀO
+                </text>
+                <text x="-4" y="24.8" textAnchor="middle" fill="var(--text-muted, #64748b)" fontSize="1.4" fontWeight="600">
+                  ĐƯỜNG RAMP LÊN CÁC TẦNG
+                </text>
+                <line x1="22" y1="9.4" x2="35" y2="9.4" stroke="#ef4444" strokeWidth="0.45" markerEnd="url(#map-arrow-red)" />
+                <text x="37" y="10.0" fill="#ef4444" fontSize="1.7" fontWeight="bold">
+                  EXIT
+                </text>
+              </g>
+            )}
+
+            {showRamp && (activeFloorIndex === 1 || activeFloorIndex === 2) && (
+              <g>
+                <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.4" markerEnd="url(#map-arrow-green)" />
+                <text x="28" y="24.8" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">
+                  LỐI VÀO (TỪ DỐC LÊN)
+                </text>
+                <line x1="-36" y1="13.0" x2="-36" y2="20.5" stroke="#0284c7" strokeWidth="0.4" markerEnd="url(#map-arrow-blue)" />
+                <text x="-36" y="24.8" textAnchor="middle" fill="#0284c7" fontSize="1.3" fontWeight="bold">
+                  LÊN TẦNG {activeFloorIndex + 1}
+                </text>
+                <text x="-4" y="24.8" textAnchor="middle" fill="var(--text-muted, #64748b)" fontSize="1.3" fontWeight="600">
+                  ĐƯỜNG RAMP
+                </text>
+              </g>
+            )}
+
+            {showRamp && activeFloorIndex === 3 && (
+              <g>
+                <line x1="28" y1="21.0" x2="28" y2="14.5" stroke="#10b981" strokeWidth="0.4" markerEnd="url(#map-arrow-green)" />
+                <text x="28" y="24.8" textAnchor="middle" fill="#10b981" fontSize="1.3" fontWeight="bold">
+                  LỐI VÀO SÂN THƯỢNG
+                </text>
+                <text x="-4" y="24.8" textAnchor="middle" fill="var(--text-muted, #64748b)" fontSize="1.3" fontWeight="600">
+                  ĐƯỜNG RAMP
+                </text>
+              </g>
+            )}
+          </>
         )}
 
         {/* ── 6. VẼ TOÀN BỘ CÁC VỊ TRÍ Ô ĐỖ XE (TỰ ĐỘNG THEO TỌA ĐỘ BẤT KỲ) ── */}
@@ -354,7 +620,7 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
           </g>
         )}
         {spots.map((spot, idx) => {
-          const canonical = canonicalSlotMap.get(spot.code) || canonicalSlotMap.get(spot.id);
+          const canonical = canonicalSlotMap.get(spot.code) || canonicalSlotMap.get(spot.id) || (isOutdoor ? canonicalSlotMap.get(`${spot.zoneCode}${spot.col}`) : null);
 
           const hasCalibratedCoords =
             typeof spot.positionX === 'number' &&
@@ -375,19 +641,25 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
                 ? spot.position.z
                 : (spot.row ? (spot.row - 3.5) * 5.2 : 0));
 
-          const rotationRad = canonical?.rotationY ??
-            ((typeof spot.rotationY === 'number' && spot.rotationY !== 0)
-              ? spot.rotationY
-              : 0);
+          const rotationRad = isOutdoor
+            ? 0
+            : (canonical?.rotationY ??
+              ((typeof spot.rotationY === 'number' && spot.rotationY !== 0)
+                ? spot.rotationY
+                : 0));
           const rotationDeg = (rotationRad * 180) / Math.PI;
 
           const isSelected = selectedSpotId === spot.id;
           const isHovered = hoveredSpotId === spot.id;
 
-          const w = (canonical?.width || spot.width || 2.5) - 0.1;
-          const h = (canonical?.length || spot.height || (spot as any).length || 5.0) - 0.1;
+          const isNorthRow = isOutdoor && spot.zoneCode === 'L';
+          const defaultW = isNorthRow ? 2.35 : isOutdoor ? 4.75 : 2.5;
+          const defaultH = isNorthRow ? 4.75 : isOutdoor ? 2.35 : 5.0;
 
-          const isVerticalSlot = Math.abs(Math.cos(rotationRad)) > 0.5;
+          const w = (canonical?.width || defaultW) - 0.1;
+          const h = (canonical?.length || defaultH) - 0.1;
+
+          const isVerticalSlot = isNorthRow || Math.abs(Math.cos(rotationRad)) > 0.5;
 
           const { fillColor, fillOpacity, strokeColor, strokeWidth, strokeDasharray, textColor, isUnavailable, isPending, isOccupied, isReserved, lotState } = getSlotVisuals(
             spot,
@@ -398,17 +670,19 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
           // Nhãn hiển thị ô đỗ: Tự động trích xuất ZoneCode + SlotNumber
           const zoneLetter =
             spot.zoneCode ||
+            canonical?.zoneCode ||
             canonical?.rowCode ||
             (spot.code?.includes('-') ? spot.code.split('-')[1]?.charAt(0) : spot.code?.charAt(0)) ||
             'A';
-          const slotNumStr =
-            spot.slotNumber !== undefined
-              ? String(spot.slotNumber).padStart(2, '0')
-              : canonical?.col !== undefined
-              ? String(canonical.col).padStart(2, '0')
-              : spot.col !== undefined
-              ? String(spot.col).padStart(2, '0')
-              : String(idx + 1).padStart(2, '0');
+          const slotNumStr = isOutdoor
+            ? String(spot.col || canonical?.col || spot.slotNumber || 1).padStart(2, '0')
+            : spot.slotNumber !== undefined
+            ? String(spot.slotNumber).padStart(2, '0')
+            : canonical?.col !== undefined
+            ? String(canonical.col).padStart(2, '0')
+            : spot.col !== undefined
+            ? String(spot.col).padStart(2, '0')
+            : String(idx + 1).padStart(2, '0');
 
           return (
             <g
@@ -418,7 +692,7 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
               style={{
                 opacity: isUnavailable ? 0.8 : 1,
               }}
-              transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
+              transform={isOutdoor ? `translate(${x}, ${y})` : `translate(${x}, ${y}) rotate(${-rotationDeg})`}
               filter={isSelected ? 'url(#select-glow)' : undefined}
               onMouseEnter={() => setHoveredSpotId(spot.id)}
               onMouseLeave={() => setHoveredSpotId(null)}
@@ -492,9 +766,20 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
                 fontSize={isVerticalSlot ? '0.9' : '1.1'}
                 fontWeight="700"
                 style={{ userSelect: 'none' }}
-                transform={`rotate(${rotationDeg})`}
+                transform={isOutdoor ? undefined : `rotate(${rotationDeg})`}
               >
-                {isVerticalSlot ? (
+                {isNorthRow ? (
+                  <>
+                    <tspan x="0" dy="-0.4em">
+                      {zoneLetter}
+                    </tspan>
+                    <tspan x="0" dy="1.15em">
+                      {slotNumStr}
+                    </tspan>
+                  </>
+                ) : isOutdoor ? (
+                  `${zoneLetter}${slotNumStr}`
+                ) : isVerticalSlot ? (
                   <>
                     <tspan x="0" dy="-0.4em">
                       {zoneLetter}

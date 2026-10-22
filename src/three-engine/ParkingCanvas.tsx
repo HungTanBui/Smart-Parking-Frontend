@@ -19,6 +19,7 @@ interface ParkingCanvasProps {
   configUrl?: string;
   isActive?: boolean;
   onSlotSelect?: (slot: any) => void;
+  isOutdoor?: boolean;
 }
 
 const lotJsonConfigCache: Record<string, any> = {};
@@ -32,6 +33,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   configUrl,
   isActive = true,
   onSlotSelect,
+  isOutdoor: isOutdoorProp,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
@@ -62,6 +64,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       let lotJsonConfig: any = null;
 
       const isOutdoor =
+        isOutdoorProp ||
         lotId === 'lot-outdoor' ||
         lotId === 'lot-b' ||
         lotId === 'parking-facility-outdoor-aerial-200' ||
@@ -74,7 +77,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           const viewer = createOutdoorFacility(containerRef.current, {
             theme,
             ui,
-            lotId,
+            lotId: lotId || 'lot-outdoor',
           });
           viewerRef.current = viewer;
         } catch (err) {

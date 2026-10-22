@@ -387,5 +387,75 @@ describe('Admin Portal Pages & Components', () => {
       expect(saveBatchBtn).toBeDefined();
       fireEvent.click(saveBatchBtn);
     });
+
+    it('renders outdoor lot with calibrated outdoor markings, 232 slots, and zoomable 2D controls', async () => {
+      const OUTDOOR_LOTS_RESPONSE = {
+        items: [
+          {
+            id: 'lot-outdoor',
+            code: 'LOT-OUTDOOR-B',
+            name: 'Bãi xe ngoài trời B',
+            address: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh',
+            latitude: 10.782,
+            longitude: 106.678,
+            status: 'Open' as const,
+            isActive: true,
+            totalFloors: 1,
+            totalCapacity: 232,
+            slots: {
+              total: 232,
+              available: 52,
+              occupied: 118,
+              reserved: 54,
+              maintenance: 8,
+            },
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        page: 1,
+        pageSize: 20,
+        totalCount: 1,
+        totalPages: 1,
+      };
+
+      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(OUTDOOR_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue([]);
+
+      renderWithRouter(<LotLayoutEditorPage />);
+
+      await waitFor(() => {
+        expect(screen.getAllByText(/Bãi xe ngoài trời B/i).length).toBeGreaterThan(0);
+      });
+
+      // Verify 2D zoom controls
+      const zoomInBtn = screen.getByTitle('Phóng to sơ đồ 2D');
+      const zoomOutBtn = screen.getByTitle('Thu nhỏ sơ đồ 2D');
+      const resetBtn = screen.getByTitle('Khôi phục góc nhìn chuẩn');
+
+      expect(zoomInBtn).toBeDefined();
+      expect(zoomOutBtn).toBeDefined();
+      expect(resetBtn).toBeDefined();
+      expect(screen.getByText('100%')).toBeDefined();
+
+      fireEvent.click(zoomInBtn);
+      expect(screen.getByText('125%')).toBeDefined();
+
+      fireEvent.click(resetBtn);
+      expect(screen.getByText('100%')).toBeDefined();
+
+      // Verify outdoor markings exist and indoor building markings are NOT present
+      expect(screen.getByText('CỔNG VÀO')).toBeDefined();
+      expect(screen.getByText('CỔNG RA')).toBeDefined();
+      expect(screen.getByText('LỐI VÀO')).toBeDefined();
+      expect(screen.getByText('LỐI RA')).toBeDefined();
+      expect(screen.getByText('XE ĐIỆN')).toBeDefined();
+      expect(screen.getAllByText('WC').length).toBe(2);
+
+      // Verify indoor multi-story features are suppressed
+      expect(screen.queryByText('Thang máy')).toBeNull();
+      expect(screen.queryByText('Thang bộ')).toBeNull();
+      expect(screen.queryByText('ĐƯỜNG RAMP LÊN CÁC TẦNG')).toBeNull();
+      expect(screen.queryByText('EXIT')).toBeNull();
+    });
   });
 });

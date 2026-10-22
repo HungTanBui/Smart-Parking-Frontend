@@ -25,6 +25,9 @@ import {
   Search,
   Layers,
   Cuboid,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import {
@@ -35,6 +38,8 @@ import {
 import Architectural2DMap from '@/components/admin/Architectural2DMap';
 // @ts-ignore
 import { generateBuildingSlots } from '@/three-engine/building/data/buildingConfig.js';
+// @ts-ignore
+import { generateOutdoorSlots } from '@/three-engine/outdoor/data/outdoorLotConfig.js';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
@@ -149,6 +154,71 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     setTimeout(() => setSingleSaveSuccessNotification(null), 3200);
   };
 
+  // 2D Canvas Zoom & Pan interaction state
+  const [zoomLevel, setZoomLevel] = useState<number>(1.0);
+  const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const isDraggingRef = useRef(false);
+  const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const hasDraggedRef = useRef(false);
+
+  const handleZoomIn = () => {
+    setZoomLevel((prev) => Math.min(3.0, +(prev + 0.25).toFixed(2)));
+  };
+
+  const handleZoomOut = () => {
+    setZoomLevel((prev) => {
+      const next = Math.max(1.0, +(prev - 0.25).toFixed(2));
+      if (next === 1.0) setPanOffset({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  const handleResetZoom = () => {
+    setZoomLevel(1.0);
+    setPanOffset({ x: 0, y: 0 });
+  };
+
+  // Reset zoom whenever floor, lot, or view mode changes
+  useEffect(() => {
+    handleResetZoom();
+  }, [activeFloorIndex, selectedLot?.id, canvasViewMode]);
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey || zoomLevel > 1.0) {
+      e.preventDefault();
+      if (e.deltaY < 0) {
+        handleZoomIn();
+      } else {
+        handleZoomOut();
+      }
+    }
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (zoomLevel > 1.0) {
+      isDraggingRef.current = true;
+      hasDraggedRef.current = false;
+      dragStartRef.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isDraggingRef.current && zoomLevel > 1.0) {
+      const dist = Math.hypot(e.clientX - dragStartRef.current.x - panOffset.x, e.clientY - dragStartRef.current.y - panOffset.y);
+      if (dist > 4) {
+        hasDraggedRef.current = true;
+      }
+      setPanOffset({
+        x: e.clientX - dragStartRef.current.x,
+        y: e.clientY - dragStartRef.current.y,
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    isDraggingRef.current = false;
+  };
+
   // Lot switcher custom dropdown state
   const [isLotDropdownOpen, setIsLotDropdownOpen] = useState(false);
   const lotDropdownRef = useRef<HTMLDivElement>(null);
@@ -163,9 +233,76 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Xác định bãi ngoài trời dựa vào lotId, code, tên bãi hoặc tên tầng
+  const isOutdoor = useMemo(() => {
+    const id = (selectedLot?.id || '').toLowerCase();
+    const code = (selectedLot?.code || '').toLowerCase();
+    const name = (selectedLot?.name || '').toLowerCase();
+    const floorName = (activeFloor?.name || '').toLowerCase();
+    return (
+      id === 'lot-outdoor' ||
+      id === 'lot-b' ||
+      id === 'parking-facility-outdoor-aerial-200' ||
+      id.includes('outdoor') ||
+      code.includes('outdoor') ||
+      name.includes('ngoài trời') ||
+      name.includes('outdoor') ||
+      floorName.includes('ngoài trời') ||
+      floorName.includes('outdoor')
+    );
+  }, [selectedLot?.id, selectedLot?.code, selectedLot?.name, activeFloor?.name]);
+
   // 0. Bảng tra cứu ô đỗ chuẩn từ mô hình 3D Digital Twin để đồng bộ vị trí kiến trúc
   const canonicalSlotMap = useMemo(() => {
     try {
+      if (isOutdoor) {
+        const rawSlots = generateOutdoorSlots();
+        const map = new Map<string, any>();
+        rawSlots.forEach((slot: any) => {
+          let x = slot.position.x;
+          let z = slot.position.z;
+
+          // Thu hẹp khoảng cách trục Z (Dọc)
+          if (slot.zoneCode === 'L') {
+            z = -35.8;
+          } else if (z < 0) {
+            z = z + 5.6;
+          } else {
+            z = z - 5.6;
+          }
+
+          // Phân bố trục X (Ngang) cân đối tuyệt đối
+          if (slot.zoneCode === 'L') {
+            // Giữ nguyên tọa độ X
+          } else if (['K', 'EV'].includes(slot.zoneCode)) {
+            x = -43.85;
+          } else if (['F', 'E'].includes(slot.zoneCode)) {
+            x = 43.85;
+          } else if (['J', 'A'].includes(slot.zoneCode)) {
+            x = slot.col <= 10 ? -30.79 : -25.19;
+          } else if (['I', 'B'].includes(slot.zoneCode)) {
+            x = slot.col <= 10 ? -12.13 : -6.53;
+          } else if (['H', 'C'].includes(slot.zoneCode)) {
+            x = slot.col <= 10 ? 6.53 : 12.13;
+          } else if (['G', 'D'].includes(slot.zoneCode)) {
+            x = slot.col <= 10 ? 25.19 : 30.79;
+          }
+
+          const calibrated = {
+            ...slot,
+            position: { ...slot.position, x, z },
+            width: slot.zoneCode === 'L' ? 2.35 : 4.75,
+            length: slot.zoneCode === 'L' ? 4.75 : 2.35,
+            rotationY: 0,
+          };
+          map.set(slot.id, calibrated);
+          map.set(slot.code, calibrated);
+          map.set(`${slot.zoneCode}${slot.col}`, calibrated);
+          map.set(`${slot.zoneCode}${String(slot.col).padStart(2, '0')}`, calibrated);
+        });
+        return map;
+      }
+
       const slots = generateBuildingSlots();
       const map = new Map<string, any>();
       slots.forEach((s: any) => {
@@ -175,7 +312,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     } catch {
       return new Map<string, any>();
     }
-  }, []);
+  }, [isOutdoor]);
 
   // 1. Tải danh sách bãi đỗ xe thực tế từ Backend API (Không trộn mock data)
   useEffect(() => {
@@ -321,11 +458,126 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
       setSelectedSpotId(null);
       return;
     }
-    const floorNum = activeFloor?.floorNumber ?? activeFloorIndex;
+    const floorNum = isOutdoor ? null : (activeFloor?.floorNumber ?? activeFloorIndex);
 
     ParkingSpotService.getSlots(floorNum, selectedLot.id)
       .then((realSlots) => {
         if (!isMounted) return;
+
+        if (isOutdoor) {
+          const rawSlots = generateOutdoorSlots();
+          const realSlotMap = new Map<string, any>();
+          if (realSlots && realSlots.length > 0) {
+            realSlots.forEach((rs, idx) => {
+              if (rs.slotCode) {
+                realSlotMap.set(rs.slotCode, rs);
+                realSlotMap.set(rs.slotCode.replace('-', ''), rs);
+              }
+              if (rs.id) realSlotMap.set(rs.id, rs);
+              realSlotMap.set(`idx-${idx}`, rs);
+            });
+          }
+
+          const mappedSpots: LayoutGridSpot[] = rawSlots.map((slot: any, index: number) => {
+            const canonicalSlot = canonicalSlotMap.get(slot.id) || slot;
+            const rs =
+              realSlotMap.get(slot.id) ||
+              realSlotMap.get(slot.code) ||
+              realSlotMap.get(`${slot.zoneCode}${slot.col}`) ||
+              realSlotMap.get(`${slot.zoneCode}${String(slot.col).padStart(2, '0')}`) ||
+              realSlotMap.get(`idx-${index}`);
+
+            const posX = canonicalSlot.position.x;
+            const posY = 0.02;
+            const posZ = canonicalSlot.position.z;
+            const rotY = 0;
+
+            const isEVZone = slot.zoneCode === 'EV';
+            const typeStr: LayoutGridSpot['type'] =
+              rs?.slotType === 3 || isEVZone
+                ? 'ev'
+                : rs?.slotType === 2 || slot.isHandicap
+                  ? 'handicap'
+                  : rs?.slotType === 4 || rs?.slotType === 5
+                    ? 'motorbike'
+                    : 'car';
+
+            const statusStr: LayoutGridSpot['status'] =
+              rs?.status === 2 || (!rs && slot.status === 'occupied')
+                ? 'occupied'
+                : rs?.status === 1 || (!rs && slot.status === 'reserved')
+                  ? 'reserved'
+                  : rs?.status === 3 || (!rs && slot.status === 'maintenance')
+                    ? 'maintenance'
+                    : rs?.status === 4 || (!rs && slot.status === 'unavailable')
+                      ? 'unavailable'
+                      : 'available';
+
+            const spotLotStatus: LayoutGridSpot['lotStatus'] =
+              statusStr === 'occupied'
+                ? 'occupied'
+                : statusStr === 'reserved'
+                  ? 'registered'
+                  : 'free';
+
+            const spotLotState: LayoutGridSpot['lotState'] =
+              statusStr === 'maintenance'
+                ? 'maintenance'
+                : statusStr === 'unavailable'
+                  ? 'unavailable'
+                  : 'available';
+
+            const pendingState: LayoutGridSpot['pendingState'] =
+              rs?.pendingStatus === 3
+                ? 'maintenance'
+                : rs?.pendingStatus === 4
+                  ? 'unavailable'
+                  : null;
+
+            return {
+              id: rs?.id || slot.id,
+              code: slot.id,
+              row: slot.row || 1,
+              col: slot.col,
+              type: typeStr,
+              status: statusStr,
+              lotStatus: spotLotStatus,
+              lotState: spotLotState,
+              pendingState,
+              slotNumber: slot.col,
+              zoneCode: slot.zoneCode,
+              zoneName: slot.zoneName,
+              position: {
+                x: posX,
+                y: posY,
+                z: posZ,
+              },
+              positionX: posX,
+              positionY: posY,
+              positionZ: posZ,
+              rotationY: rotY,
+              width: canonicalSlot.width || (slot.zoneCode === 'L' ? 2.35 : 4.75),
+              height: canonicalSlot.length || (slot.zoneCode === 'L' ? 4.75 : 2.35),
+              plateNumber: rs?.currentPlateNumber || slot.vehicle?.plate || undefined,
+              isNearElevator: false,
+              isVIP: slot.isVIP || false,
+              isHandicap: slot.isHandicap || false,
+              sensorId: rs?.sensorId || `SNS-${slot.id}`,
+              cameraId: rs?.cameraId || undefined,
+              orientation: slot.zoneCode === 'L' ? 'vertical' : 'horizontal',
+            };
+          });
+
+          setSpots(mappedSpots);
+          setPersistedSpots(mappedSpots);
+          if (mappedSpots.length > 0) {
+            setSelectedSpotId((prev) => (prev && mappedSpots.some((s) => s.id === prev) ? prev : mappedSpots[0].id));
+          } else {
+            setSelectedSpotId(null);
+          }
+          return;
+        }
+
         if (realSlots && realSlots.length > 0) {
           const mappedSpots: LayoutGridSpot[] = realSlots.map((slot, index) => {
             const canonicalSlot = canonicalSlotMap.get(slot.slotCode) || canonicalSlotMap.get(slot.id);
@@ -443,7 +695,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     return () => {
       isMounted = false;
     };
-  }, [activeFloorIndex, selectedLot.id, activeFloor?.floorNumber]);
+  }, [activeFloorIndex, selectedLot.id, activeFloor?.floorNumber, isOutdoor, canonicalSlotMap]);
 
   // Switch Lot Handler (Add back the change lot to view option)
   const handleLotChange = (newLotId: string) => {
@@ -1109,11 +1361,12 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
             >
               <div
                 id="arch-map-wrapper"
-                className={`w-full h-full min-h-[500px] rounded-2xl border flex flex-col justify-between p-3.5 shadow-sm cursor-default transition-colors ${canvasViewMode === '3d'
+                className={`relative overflow-hidden w-full h-full min-h-[500px] rounded-2xl border flex flex-col justify-between p-3.5 shadow-sm cursor-default transition-colors ${canvasViewMode === '3d'
                   ? 'bg-[#0f172a] border-slate-700 text-slate-100'
                   : 'bg-white dark:bg-slate-900 border-[var(--border-main)] text-[var(--text-main)]'
                   }`}
                 onClick={(e) => {
+                  if (hasDraggedRef.current) return;
                   if (e.target === e.currentTarget && canvasViewMode === '2d' && inspectorTab === 'single') {
                     if (hasUnsavedSingleChanges && persistedSpot) {
                       setSpots((prev) =>
@@ -1128,8 +1381,9 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                 {canvasViewMode === '3d' ? (
                   <div className="flex-1 w-full h-full min-h-[460px] relative rounded-xl overflow-hidden bg-[#0f172a]">
                     <ParkingCanvas
-                      lotId={selectedLot.id}
-                      floorId={activeFloorIndex}
+                      lotId={isOutdoor ? 'lot-outdoor' : selectedLot.id}
+                      isOutdoor={isOutdoor}
+                      floorId={isOutdoor ? 0 : activeFloorIndex}
                       theme="dark"
                       ui="embedded"
                       isActive={true}
@@ -1149,15 +1403,70 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                     />
                   </div>
                 ) : (
-                  <div className="flex-1 flex items-center justify-center py-2">
-                    <Architectural2DMap
-                      spots={spots}
-                      activeFloorIndex={activeFloorIndex}
-                      selectedSpotId={selectedSpotId}
-                      batchSelectedSpotIds={inspectorTab === 'batch' ? batchSelectedSpotIds : []}
-                      onSelectSpot={handleSpotClick}
-                      isEditable={true}
-                    />
+                  <div
+                    className="relative flex-1 w-full h-full min-h-[460px] flex items-center justify-center overflow-hidden py-2 select-none"
+                    onWheel={handleWheel}
+                    onMouseDown={handleMouseDown}
+                    onMouseMove={handleMouseMove}
+                    onMouseUp={handleMouseUp}
+                    style={{ cursor: zoomLevel > 1.0 ? (isDraggingRef.current ? 'grabbing' : 'grab') : 'default' }}
+                  >
+                    {/* Thanh điều khiển Zoom 2D trực quan */}
+                    <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-1.5 p-1 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-lg">
+                      <button
+                        type="button"
+                        onClick={handleZoomIn}
+                        title="Phóng to sơ đồ 2D"
+                        aria-label="Phóng to sơ đồ 2D"
+                        className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] active:scale-95 transition-all cursor-pointer"
+                      >
+                        <ZoomIn size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleZoomOut}
+                        title="Thu nhỏ sơ đồ 2D"
+                        aria-label="Thu nhỏ sơ đồ 2D"
+                        disabled={zoomLevel <= 1.0}
+                        className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer"
+                      >
+                        <ZoomOut size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleResetZoom}
+                        title="Khôi phục góc nhìn chuẩn"
+                        aria-label="Khôi phục góc nhìn chuẩn"
+                        disabled={zoomLevel <= 1.0 && panOffset.x === 0 && panOffset.y === 0}
+                        className="size-8 rounded-xl flex items-center justify-center text-[var(--primary)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer text-xs font-bold"
+                      >
+                        <RotateCcw size={14} />
+                      </button>
+                      <div className="text-[9px] font-bold text-center text-[var(--text-muted)] py-0.5 select-none">
+                        {Math.round(zoomLevel * 100)}%
+                      </div>
+                    </div>
+
+                    <div
+                      className="w-full h-full flex items-center justify-center transition-transform duration-75"
+                      style={{
+                        transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomLevel})`,
+                        transformOrigin: 'center center',
+                      }}
+                    >
+                      <Architectural2DMap
+                        spots={spots}
+                        activeFloorIndex={activeFloorIndex}
+                        selectedSpotId={selectedSpotId}
+                        batchSelectedSpotIds={inspectorTab === 'batch' ? batchSelectedSpotIds : []}
+                        onSelectSpot={(spot) => {
+                          if (hasDraggedRef.current) return;
+                          handleSpotClick(spot);
+                        }}
+                        isEditable={true}
+                        isOutdoor={isOutdoor}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
