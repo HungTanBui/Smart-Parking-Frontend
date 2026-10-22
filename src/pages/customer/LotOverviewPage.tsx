@@ -10,9 +10,7 @@ import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 import NaviChatbot from '@/components/landing/NaviChatbot';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
-import { pickOptimalSpot } from '@/components/lot-detail/optimalSpot';
-// @ts-ignore
-import { generateBuildingSlots } from '@/three-engine/building/data/buildingConfig.js';
+import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto } from '@/services/api/parking-spot.service';
 // @ts-ignore
@@ -30,6 +28,33 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   const navigate = useNavigate();
 
   const isOutdoor = lotId === 'lot-outdoor' || lotId === 'lot-b' || lotId?.includes('outdoor');
+  // Backend code of the lot shown here (facility-info, Navi's slot suggestions)
+  const lotCode = isOutdoor ? 'lot-outdoor' : 'bai-xe-nguyen-hue';
+
+  const floorList = isOutdoor
+    ? [{ index: 0, label: 'Ngoài trời' }]
+    : [
+      { index: 0, label: 'Tầng G' },
+      { index: 1, label: 'Tầng F1' },
+      { index: 2, label: 'Tầng F2' },
+      { index: 3, label: 'Tầng thượng' },
+    ];
+
+  // A slot Navi picked, as the legend and sidebar show it
+  const spotFor = (slotCode: string, floorNumber: number): SpotInfo => {
+    const zoneCode = slotCode.match(/([A-Z])\d+$/)?.[1];
+    return {
+      id: slotCode,
+      floorName: floorList.find((f) => f.index === floorNumber)?.label ?? `Tầng ${floorNumber}`,
+      zone: zoneCode ? `Khu ${zoneCode}` : '',
+      pricePer90Min: '30.000 đ',
+      isNearElevator: false,
+      status: 'available',
+    };
+  };
+  // Opened from Navi's "Xem ô …" link: start on that slot
+  const linkedSlot = searchParams.get('slot');
+  const linkedFloor = Number(searchParams.get('floor') ?? 0);
 
   const [activeTab, setActiveTab] = useState<'overview' | 'pricing'>(initialTab);
 
@@ -42,14 +67,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   });
 
   // Mặc định: Nếu ở chế độ 2D -> xem tầng G / Mặt sân (0)
-  const [currentFloor, setCurrentFloor] = useState<number | null>(0);
+  const [currentFloor, setCurrentFloor] = useState<number | null>(linkedSlot && !isOutdoor ? linkedFloor : 0);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(null);
 
   // Tải thông tin tổng quan bãi xe từ Database khi mount
   useEffect(() => {
-    const lotParam = isOutdoor ? 'lot-outdoor' : 'bai-xe-nguyen-hue';
-    ParkingSpotService.getFacilityInfo(lotParam).then((info) => {
+    ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
       if (info) {
         setFacilityInfo(info);
       } else if (isOutdoor) {
@@ -79,7 +103,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
         });
       }
     });
-  }, [isOutdoor]);
+  }, [lotCode, isOutdoor]);
 
   // Khi hoàn thành chuyển động thu gọn/mở rộng sidebar, cập nhật resize 1 lần để Three.js căn nét tuyệt đối
   useEffect(() => {
@@ -100,7 +124,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   }, [viewMode]);
 
   // Ô đỗ đang được chọn (mặc định null, hiển thị khi người dùng chạm vào slot)
-  const [selectedSpot, setSelectedSpot] = useState<SpotInfo | null>(null);
+  const [selectedSpot, setSelectedSpot] = useState<SpotInfo | null>(() => (linkedSlot ? spotFor(linkedSlot, linkedFloor) : null));
 
   const handleTabChange = (tab: 'overview' | 'pricing') => {
     setActiveTab(tab);
@@ -141,8 +165,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
         };
       });
       // Tự động đồng bộ lại số liệu thống kê bãi xe từ Database khi có biến động slot
-      const lotParam = isOutdoor ? 'lot-outdoor' : 'bai-xe-nguyen-hue';
-      ParkingSpotService.getFacilityInfo(lotParam).then((info) => {
+      ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
         if (info) setFacilityInfo(info);
       });
     });
@@ -184,41 +207,24 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     }
   }, [currentFloor, setSearchParams, isOutdoor]);
 
-  const handleSelectOptimalSpot = async () => {
-    if (isOutdoor) {
-      alert('Bãi này chưa hỗ trợ gợi ý chỗ tối ưu.');
-      return;
-    }
-    const best = pickOptimalSpot(generateBuildingSlots(), await ParkingSpotService.getSlots());
-    if (!best) {
-      alert('Hiện không còn chỗ trống phù hợp trong bãi.');
-      return;
-    }
-    const { slot, isNearElevator } = best;
-    handleFloorChange(slot.floorIndex);
-    setSelectedSpot({
-      id: slot.id,
-      floorName: floorList.find((f) => f.index === slot.floorIndex)?.label ?? `Tầng ${slot.floorIndex}`,
-      zone: slot.rowName ?? '',
-      pricePer90Min: '30.000 đ',
-      isNearElevator,
-      status: 'available',
-    });
-    bus.emit('slot:select-by-id', slot.id);
+  // A slot Navi picked in the chat: 2D switches floor and Navi walks there, 3D flies the camera to it
+  const selectSlot = (slotCode: string, floorNumber: number) => {
+    handleFloorChange(floorNumber);
+    setSelectedSpot(spotFor(slotCode, floorNumber));
+    bus.emit('slot:select-by-id', slotCode);
+  };
+
+  // No dependency list: re-subscribing each render is cheap and always uses the current selectSlot
+  useEffect(() => listenForSlot(lotCode, (slot) => selectSlot(slot.slotCode, slot.floorNumber)));
+
+  // "Chỗ tối ưu (AI)": Navi picks the slot from live Backend data and the user's vehicles, then answers in the chat
+  const handleSelectOptimalSpot = () => {
+    askNavi(`Gợi ý chỗ đỗ tối ưu cho mình ở ${facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A')}`);
   };
 
   const handleBookSpot = (spotId: string) => {
     alert(`Xác nhận giữ chỗ thành công cho ô: ${spotId}\nMã đặt chỗ: PK-${Math.floor(100000 + Math.random() * 900000)}`);
   };
-
-  const floorList = isOutdoor
-    ? [{ index: 0, label: 'Ngoài trời' }]
-    : [
-      { index: 0, label: 'Tầng G' },
-      { index: 1, label: 'Tầng F1' },
-      { index: 2, label: 'Tầng F2' },
-      { index: 3, label: 'Tầng thượng' },
-    ];
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">

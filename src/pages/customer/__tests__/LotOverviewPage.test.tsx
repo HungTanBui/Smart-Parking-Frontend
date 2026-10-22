@@ -1,10 +1,13 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LotOverviewPage from '../LotOverviewPage';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { OPEN_NAVI_CHAT, selectSlotOnPage } from '@/components/lot-detail/naviSlot';
+// @ts-ignore
+import { bus } from '@/three-engine/building/core/EventBus.js';
 
 vi.mock('@/services/api/parking-spot.service', () => ({
   ParkingSpotService: {
@@ -59,8 +62,15 @@ vi.mock('@/three-engine/ParkingCanvas', () => ({
 }));
 
 vi.mock('@/components/lot-detail/ParkingSVGMap', () => ({
-  default: ({ lotId }: any) => <div data-testid="mock-indoor-svg-map">Indoor SVG Map for {lotId}</div>,
+  default: ({ lotId, floorId, selectedSlotId }: any) => (
+    <div data-testid="mock-indoor-svg-map" data-floor={floorId} data-selected={selectedSlotId ?? ''}>
+      Indoor SVG Map for {lotId}
+    </div>
+  ),
 }));
+
+// The chat is tested through naviSlot; here it would call the assistant API
+vi.mock('@/components/landing/NaviChatbot', () => ({ default: () => null }));
 
 describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
   beforeEach(() => {
@@ -77,6 +87,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
     );
   };
 
+  // First test of the file: it also pays for loading the page's modules (~2 s alone, over 5 s in a full run with coverage)
   it('renders OutdoorParkingSVGMap by default when viewing outdoor lot B (2D mode)', async () => {
     const { container } = renderWithLotId('lot-outdoor');
 
@@ -88,7 +99,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
     expect(screen.getByRole('button', { name: 'Ngoài trời' })).toBeInTheDocument();
     expect(screen.queryByText('Tầng F1')).not.toBeInTheDocument();
     expect(screen.queryByText('Tầng F2')).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('renders indoor SVG map when viewing central lot in 2D mode', () => {
     renderWithLotId('lot-central', '?view=2d');
@@ -119,5 +130,80 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
 
     // Selected spot ID appears in UI
     expect(screen.getAllByText('A01').length).toBeGreaterThan(0);
+  });
+
+  describe('"Chỗ tối ưu (AI)" – Navi picks the slot', () => {
+    it('asks Navi in the chat for the best slot of this lot', async () => {
+      // Arrange
+      const onOpen = vi.fn();
+      window.addEventListener(OPEN_NAVI_CHAT, onOpen);
+      renderWithLotId('lot-central', '?view=2d');
+      await screen.findByText('Bãi xe nhiều tầng A');
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: /Chỗ tối ưu \(AI\)/ }));
+      window.removeEventListener(OPEN_NAVI_CHAT, onOpen);
+
+      // Assert
+      expect((onOpen.mock.calls[0][0] as CustomEvent).detail).toEqual({
+        message: 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe nhiều tầng A',
+      });
+    });
+
+    it('selects the slot Navi picked for this lot: switches floor and tells the 3D view', () => {
+      // Arrange
+      const emit = vi.spyOn(bus, 'emit');
+      renderWithLotId('lot-central', '?view=2d');
+
+      // Act
+      let taken = false;
+      act(() => {
+        taken = selectSlotOnPage({ lotCode: 'bai-xe-nguyen-hue', slotCode: '2-E03', floorNumber: 2 });
+      });
+
+      // Assert
+      expect(taken).toBe(true);
+      const map = screen.getByTestId('mock-indoor-svg-map');
+      expect(map).toHaveAttribute('data-selected', '2-E03');
+      expect(map).toHaveAttribute('data-floor', '2');
+      expect(emit).toHaveBeenCalledWith('slot:select-by-id', '2-E03');
+      expect(screen.getAllByText(/Khu E/).length).toBeGreaterThan(0);
+      emit.mockRestore();
+    });
+
+    it('leaves a slot of another lot alone', () => {
+      // Arrange
+      renderWithLotId('lot-central', '?view=2d');
+
+      // Act
+      const taken = selectSlotOnPage({ lotCode: 'lot-outdoor', slotCode: 'A02', floorNumber: 0 });
+
+      // Assert
+      expect(taken).toBe(false);
+      expect(screen.getByTestId('mock-indoor-svg-map')).toHaveAttribute('data-selected', '');
+    });
+
+    it("opens on the slot of Navi's link from another page", () => {
+      // Act
+      renderWithLotId('lot-central', '?view=2d&slot=1-A01&floor=1');
+
+      // Assert
+      const map = screen.getByTestId('mock-indoor-svg-map');
+      expect(map).toHaveAttribute('data-selected', '1-A01');
+      expect(map).toHaveAttribute('data-floor', '1');
+    });
+
+    it('selects a slot of outdoor lot B too', () => {
+      // Arrange
+      renderWithLotId('lot-outdoor');
+
+      // Act
+      act(() => {
+        selectSlotOnPage({ lotCode: 'lot-outdoor', slotCode: 'A02', floorNumber: 0 });
+      });
+
+      // Assert
+      expect(screen.getAllByText('A02').length).toBeGreaterThan(0);
+    });
   });
 });

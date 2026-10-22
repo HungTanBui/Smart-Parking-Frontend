@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Maximize2,
   Minimize2,
+  MapPin,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ApiError } from '@/services/api/apiClient';
@@ -23,6 +24,13 @@ import {
   type PendingAction,
 } from '@/services/api/assistant.service';
 import { isSttSupported, listen, speak, stopSpeaking, unlockAudio } from '@/services/voice/naviVoice';
+import {
+  OPEN_NAVI_CHAT,
+  selectSlotOnPage,
+  slotLink,
+  slotOf,
+  type OpenNaviChatDetail,
+} from '@/components/lot-detail/naviSlot';
 
 // three.js is heavy: load it only when Navi has to show up
 const Navi = lazy(() => import('@/components/mascot/navi/Navi'));
@@ -181,11 +189,18 @@ export const NaviChatbot: React.FC = () => {
   const conversationId = useRef<string | undefined>(undefined);
   const location = useRef<Promise<GeoLocation | undefined> | undefined>(undefined);
 
+  // The listener below is registered once, so it reaches the latest handleSend through this ref
+  const sendRef = useRef<(text: string) => void>(() => {});
+
   useEffect(() => {
-    // Listen for custom event to open chatbot from anywhere
-    const handleOpenChat = () => setIsOpen(true);
-    window.addEventListener('open-navi-chat', handleOpenChat);
-    return () => window.removeEventListener('open-navi-chat', handleOpenChat);
+    // Listen for custom event to open chatbot from anywhere; a message in the event is sent as a question
+    const handleOpenChat = (e: Event) => {
+      setIsOpen(true);
+      const message = (e as CustomEvent<OpenNaviChatDetail | undefined>).detail?.message;
+      if (message) sendRef.current(message);
+    };
+    window.addEventListener(OPEN_NAVI_CHAT, handleOpenChat);
+    return () => window.removeEventListener(OPEN_NAVI_CHAT, handleOpenChat);
   }, []);
 
   // Follow new content only when the user is already at the bottom; never yank them away from older messages
@@ -263,6 +278,9 @@ export const NaviChatbot: React.FC = () => {
         const data = res.data;
         conversationId.current = data.conversationId;
         push(toNaviMessage(data));
+        // Navi picked a slot: the open map page of that lot selects it right away (2D: Navi walks there, 3D: the camera flies)
+        const slot = data.actions?.map(slotOf).find((s) => s !== null);
+        if (slot) selectSlotOnPage(slot);
         if (options.readAloud) {
           setIsSpeaking(true);
           speak(data.reply, data.speechId ? assistantService.speechUrl(data.speechId) : null).finally(() =>
@@ -301,6 +319,10 @@ export const NaviChatbot: React.FC = () => {
     if (inputRef.current) inputRef.current.style.height = '';
     sendQuery(query, channel);
   };
+
+  useEffect(() => {
+    sendRef.current = (text: string) => handleSend(text);
+  });
 
   const handleRetry = (messageId: string, retry: NonNullable<Message['retry']>) => {
     if (isThinking) return;
@@ -557,8 +579,27 @@ export const NaviChatbot: React.FC = () => {
                           {/* Server-built buttons (directions, support) – URLs come from the server, not the model */}
                           {msg.actions && msg.actions.length > 0 && (
                             <div className="pt-2.5 mt-2.5 border-t border-[#f0fbf5] flex flex-col gap-1.5">
-                              {msg.actions.map((a, i) =>
-                                a.url ? (
+                              {msg.actions.map((a, i) => {
+                                const slot = slotOf(a);
+                                if (slot) {
+                                  const href = slotLink(slot);
+                                  // On that lot's map page the slot is selected in place; elsewhere the link opens the page
+                                  return href ? (
+                                    <a
+                                      key={i}
+                                      href={href}
+                                      onClick={(e) => {
+                                        if (selectSlotOnPage(slot)) e.preventDefault();
+                                      }}
+                                      className="px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                                    >
+                                      <MapPin size={13} className="shrink-0" />
+                                      <span className="flex-1">{a.label}</span>
+                                      <ChevronRight size={14} />
+                                    </a>
+                                  ) : null;
+                                }
+                                return a.url ? (
                                   <a
                                     key={i}
                                     href={a.url}
@@ -580,8 +621,8 @@ export const NaviChatbot: React.FC = () => {
                                       {a.detail ? `: ${a.detail}` : ''}
                                     </span>
                                   </div>
-                                ),
-                              )}
+                                );
+                              })}
                             </div>
                           )}
 
