@@ -168,19 +168,19 @@ export class RestroomBuilder {
     });
 
     // 6. Frosted privacy glass transom windows & canopy glass
-    this.glassMat = new THREE.MeshPhysicalMaterial({
+    this.glassMat = new THREE.MeshStandardMaterial({
       color: 0xe2e8f0,
       transparent: true,
       opacity: 0.75,
       roughness: 0.35,
-      transmission: 0.4
+      depthWrite: false
     });
-    this.canopyGlassMat = new THREE.MeshPhysicalMaterial({
+    this.canopyGlassMat = new THREE.MeshStandardMaterial({
       color: 0x93c5fd,
       transparent: true,
       opacity: 0.65,
       roughness: 0.2,
-      transmission: 0.6
+      depthWrite: false
     });
 
     // 7. Polished stainless steel (handles, kick plates, tension rods, vents, downspout, faucet)

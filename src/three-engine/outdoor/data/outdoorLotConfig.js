@@ -13,7 +13,7 @@ export const OUTDOOR_LOT_CONFIG = {
   id: 'parking-facility-outdoor-aerial-200',
   name: 'Bãi xe ngoài trời B',
   title: 'BÃI XE NGOÀI TRỜI B',
-  subtitle: 'BÃI XE NGOÀI TRỜI B - 200 Ô ĐỖ (MÁI CHE SOLAR)',
+  subtitle: 'BÃI XE NGOÀI TRỜI B - 232 Ô ĐỖ (MÁI CHE SOLAR)',
   hideExplode: true,
   hotspotLabel: 'Điểm Trọng Yếu ①-⑤ (Bật)',
 

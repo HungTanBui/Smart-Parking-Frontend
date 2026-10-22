@@ -4,6 +4,7 @@ import { OutdoorSlotBuilder } from './OutdoorSlotBuilder.js';
 import { CanopyBuilder } from './CanopyBuilder.js';
 import { OutdoorGateBuilder } from './OutdoorGateBuilder.js';
 import { VehicleBuilder } from '../../building/builders/VehicleBuilder.js';
+import { InstancedVehicleBuilder } from '../../building/builders/InstancedVehicleBuilder.js';
 import { PerimeterFenceBuilder } from './PerimeterFenceBuilder.js';
 import { RestroomBuilder } from './RestroomBuilder.js';
 import { EVChargingStationBuilder } from './EVChargingStationBuilder.js';
@@ -26,6 +27,7 @@ export class OutdoorLotBuilder {
     this.gateBuilder = new OutdoorGateBuilder(this.materials);
     this.fenceBuilder = new PerimeterFenceBuilder();
     this.vehicleBuilder = new VehicleBuilder();
+    this.vehicleInstancer = new InstancedVehicleBuilder(this.vehicleBuilder);
     this.landscapeBuilder = new LandscapeBuilder(this.materials);
     this.restroomBuilder = new RestroomBuilder();
     this.evBuilder = new EVChargingStationBuilder();
@@ -103,32 +105,13 @@ export class OutdoorLotBuilder {
     const signage = this.signageBuilder.buildSignageNetwork();
     root.add(signage);
 
-    // 10. Occupied 3D Vehicles (200 slots distribution)
-    const vehiclesGroup = new THREE.Group();
-    vehiclesGroup.name = 'parked_vehicles_system';
-
-    this.slots.forEach((slot) => {
-      if (slot.status === 'occupied' && slot.vehicle) {
-        const car = this.vehicleBuilder.createVehicle(slot.vehicle);
-        car.position.set(slot.position.x, 0.05, slot.position.z);
-        car.rotation.y = slot.rotationY;
-        vehiclesGroup.add(car);
-
-        // Concrete wheel-stop curb behind vehicle
-        const stopGeo = new THREE.BoxGeometry(1.6, 0.12, 0.22);
-        const stop = new THREE.Mesh(stopGeo, this.materials.wheelStop);
-        const stopOffset = new THREE.Vector3(0, 0.06, -1.9);
-        stopOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotationY);
-        stop.position.set(
-          slot.position.x + stopOffset.x,
-          0.06,
-          slot.position.z + stopOffset.z
-        );
-        stop.rotation.y = slot.rotationY;
-        stop.receiveShadow = true;
-        vehiclesGroup.add(stop);
-      }
+    // 10. Occupied 3D Vehicles (232 slots distribution) — vẽ dạng InstancedMesh để bật/tắt xe không bị giật.
+    // Mỗi ô giữ sẵn 1 xe (màu theo slot.vehicle, ẩn khi ô trống).
+    this.carSet = this.vehicleInstancer.build(this.slots, {
+      name: 'parked_vehicles_system',
+      castShadow: false
     });
+    const vehiclesGroup = this.carSet.group;
 
     root.add(vehiclesGroup);
     this.floorVehicleGroups.push(vehiclesGroup);
@@ -138,6 +121,8 @@ export class OutdoorLotBuilder {
       slotPadMeshes: this.slotPadMeshes,
       slotBuilder: this.slotBuilder,
       floorVehicleGroups: this.floorVehicleGroups,
+      // Cho xe vào / ra một ô: chỉ hiện / ẩn instance có sẵn của ô đó
+      setVehicleParked: (slotId, parked, vehicle) => this.carSet.setParked(slotId, parked, vehicle),
       canopyLedMat: canopyResults.ledMaterial,
       streetLightsGroup: streetLampsGroup
     };

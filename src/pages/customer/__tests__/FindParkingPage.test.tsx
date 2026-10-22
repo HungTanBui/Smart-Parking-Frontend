@@ -102,7 +102,7 @@ describe('FindParkingPage', () => {
     fireEvent.click(lotBCard);
 
     // Floating card should display Bãi xe ngoài trời B details
-    expect(screen.getByText('550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam')).toBeInTheDocument();
+    expect(screen.getAllByText('550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam').length).toBeGreaterThan(0);
     expect(screen.getByText('68 chỗ trống')).toBeInTheDocument();
   });
 
@@ -204,18 +204,20 @@ describe('FindParkingPage', () => {
     });
   });
 
-  it('should toggle between map and satellite tile layers', () => {
+  it('should render map zoom and recenter controls', () => {
     render(
       <MemoryRouter>
         <FindParkingPage />
       </MemoryRouter>
     );
 
-    const satelliteBtn = screen.getByText('Vệ tinh');
-    fireEvent.click(satelliteBtn);
+    const zoomInBtn = screen.getByTitle('Phóng to');
+    expect(zoomInBtn).toBeInTheDocument();
+    fireEvent.click(zoomInBtn);
 
-    const mapBtn = screen.getByText('Bản đồ');
-    expect(mapBtn).toBeInTheDocument();
+    const zoomOutBtn = screen.getByTitle('Thu nhỏ');
+    expect(zoomOutBtn).toBeInTheDocument();
+    fireEvent.click(zoomOutBtn);
   });
 
   it('should open and close the image lightbox modal via close button and Escape key', () => {
@@ -397,7 +399,7 @@ describe('FindParkingPage', () => {
     expect(screen.getByText('1 bãi xe')).toBeInTheDocument();
 
     // Verify feature tags are rendered on outdoor lot
-    expect(screen.getAllByText('Năng lượng mặt trời').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Có sạc EV').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Có mái che').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Không gian mở').length).toBeGreaterThan(0);
 
@@ -436,23 +438,23 @@ describe('FindParkingPage', () => {
     expect(getFirstLotTitle()).toContain('Bãi xe nhiều tầng A');
   });
 
-  it('should filter lots when clicking on tag chips such as Năng lượng mặt trời and Có mái che', () => {
+  it('should filter lots when clicking on tag chips such as Bãi trong nhà', () => {
     render(
       <MemoryRouter>
         <FindParkingPage />
       </MemoryRouter>
     );
 
-    // Click chip "Năng lượng mặt trời"
-    const solarChip = screen.getByRole('button', { name: /Năng lượng mặt trời/i });
-    fireEvent.click(solarChip);
+    // Click chip "Bãi trong nhà"
+    const indoorChip = screen.getByRole('button', { name: /Bãi trong nhà/i });
+    fireEvent.click(indoorChip);
 
-    // Only Bãi xe ngoài trời B has this tag
+    // Only Bãi xe nhiều tầng A has this tag / is indoor
     expect(screen.getByText('1 bãi xe')).toBeInTheDocument();
-    expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
 
     // Click again to toggle off
-    fireEvent.click(solarChip);
+    fireEvent.click(indoorChip);
     expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
   });
 });

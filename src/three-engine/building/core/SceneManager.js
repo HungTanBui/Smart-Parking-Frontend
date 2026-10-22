@@ -59,9 +59,9 @@ export class SceneManager {
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.display = 'block';
 
-    // Shadow mapping: PCFSoftShadowMap
+    // Shadow mapping: PCFShadowMap
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     // BƯỚC 1: Tone Mapping & Exposure
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
