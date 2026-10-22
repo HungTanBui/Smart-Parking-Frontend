@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck } from 'lucide-react';
+import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck, Shield } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
 
@@ -38,13 +38,18 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 
   const currentTab = propActiveTab || activeTab;
 
+  const isGuest = !isLoggedIn || role === 'guest';
+  const isUser = role === 'user';
+  const isUserOrAdmin = role === 'admin' || role === 'user';
+  const isAdminOrManager = role === 'admin' || role === 'manager';
+
   const navItems = [
-    { id: 'home' as const, label: 'Trang chủ' },
-    { id: 'find' as const, label: 'Tìm bãi' },
-    { id: 'booking' as const, label: 'Đặt chỗ' },
-    { id: 'vehicles' as const, label: 'Xe' },
-    { id: 'profile' as const, label: 'Tôi' },
-  ];
+    { id: 'home' as const, label: 'Trang chủ', visible: true },
+    { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
+    { id: 'booking' as const, label: 'Đặt chỗ', visible: isUserOrAdmin },
+    { id: 'vehicles' as const, label: 'Xe', visible: isUser },
+    { id: 'profile' as const, label: 'Tôi', visible: true },
+  ].filter((item) => item.visible);
 
   const handleTabClick = (itemId: 'home' | 'find' | 'booking' | 'vehicles' | 'profile') => {
     setActiveTab(itemId);
@@ -52,7 +57,11 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       onTabChange(itemId);
     }
     if (itemId === 'home') {
-      navigate('/');
+      if (isAdminOrManager) {
+        navigate('/admin');
+      } else {
+        navigate('/');
+      }
     } else if (itemId === 'find' || itemId === 'booking') {
       navigate('/lots/lot-central');
     } else if (itemId === 'vehicles') {
@@ -77,7 +86,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
       {/* 1. Left: SPACEIN Brand */}
       <div className="flex items-center">
-        <Link to="/" className="flex items-center group shrink-0">
+        <Link to={isAdminOrManager ? '/admin' : '/'} className="flex items-center group shrink-0">
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"
@@ -86,7 +95,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         </Link>
       </div>
 
-      {/* 2. Center: Navigation Tabs (Trang chủ, Tìm bãi, Đặt chỗ, Xe, Tôi) */}
+      {/* 2. Center: Navigation Tabs (Phân quyền theo vai trò) */}
       <nav className="flex items-center gap-5 sm:gap-7 md:gap-9">
         {navItems.map((item) => {
           const isActive = currentTab === item.id;
@@ -133,6 +142,17 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
           <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--primary)] ring-2 ring-[var(--bg-surface)]" />
         </button>
 
+        {/* Guest Login Quick Action Button */}
+        {isGuest && (
+          <Link
+            to="/login"
+            className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            <User size={13} />
+            <span>Đăng nhập</span>
+          </Link>
+        )}
+
         {/* User Info & Avatar with User Menu */}
         <div className="relative" ref={roleMenuRef}>
           <button
@@ -142,16 +162,18 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
           >
             <div className="flex flex-col text-right leading-tight hidden sm:flex">
               <span className="text-xs md:text-sm font-bold text-[var(--text-main)]">
-                {userName}
+                {isGuest ? 'Khách vãng lai' : userName}
               </span>
               <span className="text-[11px] text-[var(--text-muted)] font-normal flex items-center justify-end gap-1">
-                <span>{ROLE_LABELS[role] || 'Khách hàng'}</span>
+                <span>{ROLE_LABELS[role] || 'Khách vãng lai'}</span>
                 <ChevronDown size={11} className={`text-[var(--text-muted)] transition-transform ${isRoleMenuOpen ? 'rotate-180' : ''}`} />
               </span>
             </div>
 
-            {/* Avatar container: Hiển thị ảnh đại diện Cloudinary nếu có, fallback chữ cái đầu hoặc icon User */}
-            <div className="w-8 h-8 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold shadow-xs shrink-0 overflow-hidden bg-[var(--primary)] text-[var(--on-primary)]">
+            {/* Avatar container */}
+            <div className={`w-8 h-8 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold shadow-xs shrink-0 overflow-hidden ${
+              isGuest ? 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]' : 'bg-[var(--primary)] text-[var(--on-primary)]'
+            }`}>
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
@@ -170,9 +192,11 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 
           {/* User Dropdown Menu */}
           {isRoleMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="px-3 py-2 border-b border-[var(--border-main)] mb-1 flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden bg-[var(--primary)] text-[var(--on-primary)]">
+                <div className={`w-7 h-7 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ${
+                  isGuest ? 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]' : 'bg-[var(--primary)] text-[var(--on-primary)]'
+                }`}>
                   {avatarUrl ? (
                     <img src={avatarUrl} alt={userName} className="w-full h-full object-cover" />
                   ) : getInitials(userName) ? (
@@ -182,35 +206,79 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-[var(--text-main)] truncate">{userName}</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">{ROLE_LABELS[role] || 'Khách hàng'}</div>
+                  <div className="text-xs font-bold text-[var(--text-main)] truncate">
+                    {isGuest ? 'Khách vãng lai' : userName}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {ROLE_LABELS[role] || 'Khách vãng lai'}
+                  </div>
                 </div>
               </div>
 
-              <button
-                onClick={() => {
-                  setIsRoleMenuOpen(false);
-                  navigate('/profile');
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
-              >
-                <UserCheck size={14} className="text-[var(--primary)]" />
-                <span>Hồ sơ cá nhân</span>
-              </button>
+              {isGuest ? (
+                <>
+                  <button
+                    onClick={() => {
+                      setIsRoleMenuOpen(false);
+                      navigate('/login');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-bold text-[var(--primary)] hover:bg-[var(--primary-soft)] transition-colors cursor-pointer"
+                  >
+                    <User size={14} className="text-[var(--primary)]" />
+                    <span>Đăng nhập tài khoản</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsRoleMenuOpen(false);
+                      navigate('/register');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                  >
+                    <UserCheck size={14} className="text-[var(--text-muted)]" />
+                    <span>Đăng ký thành viên mới</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => {
+                      setIsRoleMenuOpen(false);
+                      navigate('/profile');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                  >
+                    <UserCheck size={14} className="text-[var(--primary)]" />
+                    <span>Hồ sơ cá nhân</span>
+                  </button>
 
-              <div className="my-1 border-t border-[var(--border-main)]" />
+                  {isAdminOrManager && (
+                    <button
+                      onClick={() => {
+                        setIsRoleMenuOpen(false);
+                        navigate('/admin');
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                    >
+                      <Shield size={14} className="text-emerald-500" />
+                      <span>Quản trị hệ thống (Admin)</span>
+                    </button>
+                  )}
 
-              <button
-                onClick={() => {
-                  setIsRoleMenuOpen(false);
-                  logout();
-                  navigate('/login');
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-              >
-                <LogOut size={14} className="text-red-400" />
-                <span>Đăng xuất</span>
-              </button>
+                  <div className="my-1 border-t border-[var(--border-main)]" />
+
+                  <button
+                    onClick={() => {
+                      setIsRoleMenuOpen(false);
+                      logout();
+                      navigate('/login');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                  >
+                    <LogOut size={14} className="text-red-400" />
+                    <span>Đăng xuất</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>

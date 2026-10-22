@@ -17,9 +17,17 @@ import {
   vehicleService,
   RegisterVehicleDto
 } from '@/services/api/vehicle.service';
+import { useUserStore } from '@/stores/useUserStore';
+import StaffVehicleLookupView from '@/components/vehicle/StaffVehicleLookupView';
+import ManagerVehicleApprovalView from '@/components/vehicle/ManagerVehicleApprovalView';
 
 export const VehiclesPage: React.FC = () => {
   const navigate = useNavigate();
+  const { role } = useUserStore();
+
+  // Active view determination
+  const isStaffView = role === 'staff';
+  const isManagerView = role === 'manager';
 
   // State
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -337,31 +345,37 @@ export const VehiclesPage: React.FC = () => {
       {/* Main Container */}
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-        {/* Notice Banner */}
-        {notice && (
-          <div className={`w-full mb-6 p-4 rounded-2xl shadow-sm flex items-center justify-between border ${notice.type === 'warning'
-            ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-            : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] text-[var(--text-main)]'
-            }`}>
-            <div className="flex items-center gap-3">
-              <span className={`material-symbols-outlined text-[22px] ${notice.type === 'warning' ? 'text-amber-500' : 'text-[var(--primary)]'
+        {isStaffView ? (
+          <StaffVehicleLookupView />
+        ) : isManagerView ? (
+          <ManagerVehicleApprovalView />
+        ) : (
+          <>
+            {/* Notice Banner */}
+            {notice && (
+              <div className={`w-full mb-6 p-4 rounded-2xl shadow-sm flex items-center justify-between border ${notice.type === 'warning'
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] text-[var(--text-main)]'
                 }`}>
-                {notice.type === 'warning' ? 'warning' : 'info'}
-              </span>
-              <span className="text-xs sm:text-sm font-medium">{notice.text}</span>
-            </div>
-            <button
-              onClick={() => setNotice(null)}
-              className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-lg"
-            >
-              <span className="material-symbols-outlined text-[18px]">close</span>
-            </button>
-          </div>
-        )}
+                <div className="flex items-center gap-3">
+                  <span className={`material-symbols-outlined text-[22px] ${notice.type === 'warning' ? 'text-amber-500' : 'text-[var(--primary)]'
+                    }`}>
+                    {notice.type === 'warning' ? 'warning' : 'info'}
+                  </span>
+                  <span className="text-xs sm:text-sm font-medium">{notice.text}</span>
+                </div>
+                <button
+                  onClick={() => setNotice(null)}
+                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-lg"
+                >
+                  <span className="material-symbols-outlined text-[18px]">close</span>
+                </button>
+              </div>
+            )}
 
-        {/* EMPTY STATE VIEW */}
-        {vehicles.length === 0 ? (
-          <div className="w-full flex flex-col items-center justify-center py-20 px-4 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-3xl shadow-sm text-center">
+            {/* EMPTY STATE VIEW */}
+            {vehicles.length === 0 ? (
+              <div className="w-full flex flex-col items-center justify-center py-20 px-4 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-3xl shadow-sm text-center">
             <div className="w-20 h-20 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center justify-center mb-5 shadow-[0_0_30px_rgba(16,185,129,0.25)]">
               <span className="material-symbols-outlined text-[42px]">directions_car</span>
             </div>
@@ -1078,6 +1092,8 @@ export const VehiclesPage: React.FC = () => {
             ) : null}
           </div>
         )}
+        </>
+      )}
       </main>
 
       {/* Floating Toast Notification */}

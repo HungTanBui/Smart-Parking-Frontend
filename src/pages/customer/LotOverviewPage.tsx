@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useSearchParams, useLocation } from 'react-router-dom';
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { useUserStore } from '@/stores/useUserStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
 import MapToolbar from '@/components/lot-detail/MapToolbar';
@@ -19,6 +20,8 @@ interface LotOverviewPageProps {
 }
 
 export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = 'overview' }) => {
+  const navigate = useNavigate();
+  const { isLoggedIn, role } = useUserStore();
   const { theme } = useThemeStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -167,6 +170,12 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   };
 
   const handleBookSpot = (spotId: string) => {
+    if (!isLoggedIn || role === 'guest') {
+      if (window.confirm('Tính năng đặt chỗ trước yêu cầu đăng nhập tài khoản. Bạn có muốn đăng nhập ngay?')) {
+        navigate('/login', { state: { from: location } });
+      }
+      return;
+    }
     alert(`Xác nhận giữ chỗ thành công cho ô: ${spotId}\nMã đặt chỗ: PK-${Math.floor(100000 + Math.random() * 900000)}`);
   };
 

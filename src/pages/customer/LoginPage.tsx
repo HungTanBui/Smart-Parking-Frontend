@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import AuthContainer from '@/components/auth/AuthContainer';
+import { useUserStore } from '@/stores/useUserStore';
 
 interface LoginPageProps {
   initialMode?: 'signin' | 'forgot';
@@ -11,12 +12,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { role, isLoggedIn } = useUserStore();
 
   const isForgot =
     location.pathname.includes('forgot') ||
     searchParams.get('mode') === 'forgot' ||
     initialMode === 'forgot';
   const mode = isForgot ? 'forgot' : 'signin';
+
+  const homeTarget = isLoggedIn && (role === 'admin' || role === 'manager') ? '/admin' : '/';
 
   return (
     <div
@@ -30,7 +34,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
 
       {/* Top Navbar */}
       <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between relative z-10">
-        <Link to="/" className="flex items-center gap-2.5 group">
+        <Link to={homeTarget} className="flex items-center gap-2.5 group">
           <img
             src="/landing/spacein-icon.png"
             alt="SPACEIN"
@@ -44,7 +48,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
         </Link>
 
         <Link
-          to="/"
+          to={homeTarget}
           className="inline-flex items-center gap-2 text-xs font-semibold text-[#0b3b2c] hover:text-[#10b981] px-3.5 py-2 rounded-xl bg-white/80 border border-[#d1fae5] shadow-xs backdrop-blur-sm transition-all"
         >
           <ArrowLeft size={14} />
@@ -58,7 +62,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
           key={mode}
           initialView={mode}
           onSuccess={() => {
-            const destination = (location.state as any)?.from?.pathname || '/lots/lot-central';
+            const currentRole = useUserStore.getState().role;
+            const defaultTarget = currentRole === 'admin' || currentRole === 'manager' ? '/admin' : '/lots/lot-central';
+            const from = (location.state as any)?.from?.pathname;
+            const destination = (from && from !== '/' && from !== '/landing' && from !== '/login' && from !== '/register')
+              ? from
+              : defaultTarget;
             navigate(destination, { replace: true });
           }}
         />

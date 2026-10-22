@@ -1,22 +1,38 @@
 import { create } from 'zustand';
 import { userService } from '@/services/api/user.service';
 
-export type UserRole = 'customer' | 'manager' | 'staff' | 'admin';
+export type UserRole = 'guest' | 'user' | 'manager' | 'staff' | 'admin' | 'customer';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-  customer: 'Khách hàng',
+  guest: 'Khách vãng lai',
+  user: 'Khách hàng',
   manager: 'Quản lý',
   staff: 'Nhân viên',
   admin: 'Admin',
+  customer: 'Khách vãng lai',
 };
 
 export const normalizeRole = (role?: string): UserRole => {
-  if (!role) return 'customer';
+  if (!role) return 'guest';
   const lower = role.toLowerCase();
   if (lower === 'admin') return 'admin';
   if (lower === 'manager') return 'manager';
   if (lower === 'staff') return 'staff';
-  return 'customer';
+  if (lower === 'user') return 'user';
+  if (lower === 'guest' || lower === 'customer') return 'guest';
+  return 'guest';
+};
+
+export const isUserRole = (role?: string | null): boolean => {
+  if (!role) return false;
+  const lower = role.toLowerCase();
+  return lower === 'user';
+};
+
+export const isGuestRole = (role?: string | null): boolean => {
+  if (!role) return true;
+  const lower = role.toLowerCase();
+  return lower === 'guest' || lower === 'customer';
 };
 
 interface UserState {
@@ -51,27 +67,30 @@ const savedUser = typeof window !== 'undefined' ? localStorage.getItem('spacein_
 const savedAccessToken = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
 const savedRefreshToken = typeof window !== 'undefined' ? localStorage.getItem('spacein_refresh_token') : null;
 
-let initialUserName = 'Khách hàng';
+let initialUserName = 'Khách vãng lai';
 let initialEmail: string | null = null;
 let initialUserId: string | null = savedLogin ? 'USR-001' : null;
-let initialRole: UserRole = 'customer';
+let initialRole: UserRole = savedLogin ? 'user' : 'guest';
 let initialAvatarUrl: string | null = null;
 
-if (savedUser) {
+if (savedUser && savedLogin) {
   try {
     const parsed = JSON.parse(savedUser);
     if (parsed.name) initialUserName = parsed.name;
     else if (parsed.email) initialUserName = parsed.email.split('@')[0];
     if (parsed.email) initialEmail = parsed.email;
     if (parsed.userId) initialUserId = parsed.userId;
-    if (parsed.role) initialRole = normalizeRole(parsed.role);
+    if (parsed.role) {
+      const normalized = normalizeRole(parsed.role);
+      initialRole = normalized === 'guest' ? 'user' : normalized;
+    }
     if (parsed.avatarUrl) initialAvatarUrl = parsed.avatarUrl;
   } catch (e) {}
 }
 
 export const useUserStore = create<UserState>((set) => ({
   userId: initialUserId,
-  userName: savedLogin ? initialUserName : '',
+  userName: savedLogin ? initialUserName : 'Khách vãng lai',
   email: initialEmail,
   avatarUrl: initialAvatarUrl,
   role: initialRole,
@@ -80,7 +99,18 @@ export const useUserStore = create<UserState>((set) => ({
   refreshToken: savedRefreshToken,
 
   setUserId: (userId) => set({ userId }),
-  setRole: (role) => set({ role }),
+  setRole: (role) => {
+    const isGuest = role === 'guest';
+    set((state) => ({
+      role,
+      isLoggedIn: !isGuest,
+      userName: isGuest
+        ? 'Khách vãng lai'
+        : state.userName === 'Khách vãng lai' || !state.userName
+        ? 'Khách hàng'
+        : state.userName,
+    }));
+  },
   setUserName: (userName) => {
     if (typeof window !== 'undefined') {
       try {
@@ -121,7 +151,7 @@ export const useUserStore = create<UserState>((set) => ({
                 ...parsed,
                 name: u.fullName || parsed.name,
                 avatarUrl: u.avatarUrl || null,
-                role: targetRole || parsed.role || 'customer',
+                role: targetRole || parsed.role || 'user',
               })
             );
           } catch {}
@@ -139,7 +169,10 @@ export const useUserStore = create<UserState>((set) => ({
 
   login: (userData) => {
     const displayName = userData.name || (userData.email ? userData.email.split('@')[0] : 'Khách hàng');
-    const targetRole = normalizeRole(userData.role);
+    let targetRole = normalizeRole(userData.role);
+    if (targetRole === 'guest') {
+      targetRole = 'user';
+    }
     const resolvedUserId = userData.userId || 'USR-001';
     const avatarUrl = userData.avatarUrl || null;
 
@@ -184,10 +217,10 @@ export const useUserStore = create<UserState>((set) => ({
     }
     set({
       userId: null,
-      userName: '',
+      userName: 'Khách vãng lai',
       email: null,
       avatarUrl: null,
-      role: 'customer',
+      role: 'guest',
       isLoggedIn: false,
       accessToken: null,
       refreshToken: null,

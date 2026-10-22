@@ -40,21 +40,21 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   onToggleCollapse,
   facilityInfo,
 }) => {
-  // Dữ liệu fallback chuẩn từ database nếu API đang tải
+  // Dữ liệu bãi xe từ API hoặc fallback theo mô hình 3D mặc định
   const lotName = facilityInfo?.name || 'Bãi xe Nguyễn Huệ';
   const lotAddress = facilityInfo?.address || '68A Đường Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh';
-  const totalCapacity = facilityInfo?.totalCapacity || 401;
-  const availableSlots = facilityInfo?.availableSlots ?? 86;
-  const occupiedSlots = facilityInfo?.occupiedSlots ?? 195;
-  const reservedSlots = facilityInfo?.reservedSlots ?? 99;
-  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 21;
-  const totalFloors = facilityInfo?.totalFloors || 4;
+  const totalCapacity = facilityInfo?.totalCapacity || 0;
+  const availableSlots = facilityInfo?.availableSlots ?? 0;
+  const occupiedSlots = facilityInfo?.occupiedSlots ?? 0;
+  const reservedSlots = facilityInfo?.reservedSlots ?? 0;
+  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 0;
+  const totalFloors = facilityInfo?.totalFloors || 0;
   const width = facilityInfo?.width || 86;
   const depth = facilityInfo?.depth || 42;
   const floorHeight = facilityInfo?.floorHeight || 3.8;
   const lotImage = facilityInfo?.imageUrl || '/parking_cctv.jpg';
-  const rating = facilityInfo?.rating ?? 4.9;
-  const reviewCount = facilityInfo?.reviewCount ?? 875;
+  const rating = facilityInfo?.rating ?? 5.0;
+  const reviewCount = facilityInfo?.reviewCount ?? 0;
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isCopiedShare, setIsCopiedShare] = useState(false);
@@ -62,18 +62,13 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 
   const floors: ParkingFloorSummaryDto[] = facilityInfo?.floors && facilityInfo.floors.length > 0
     ? facilityInfo.floors
-    : [
-      { floorNumber: 0, name: 'Tầng G (Tầng trệt)', totalSlots: 101, availableSlots: 23 },
-      { floorNumber: 1, name: 'Tầng 1 (Tầng F1)', totalSlots: 98, availableSlots: 22 },
-      { floorNumber: 2, name: 'Tầng 2 (Tầng F2)', totalSlots: 98, availableSlots: 22 },
-      { floorNumber: 3, name: 'Tầng 3 (Sân thượng)', totalSlots: 104, availableSlots: 19 },
-    ];
+    : [];
 
   // Tính tỷ lệ phần trăm các trạng thái
-  const availPercent = Math.round((availableSlots / totalCapacity) * 100);
-  const occPercent = Math.round((occupiedSlots / totalCapacity) * 100);
-  const resPercent = Math.round((reservedSlots / totalCapacity) * 100);
-  const maintPercent = Math.round((maintenanceSlots / totalCapacity) * 100);
+  const availPercent = totalCapacity > 0 ? Math.round((availableSlots / totalCapacity) * 100) : 0;
+  const occPercent = totalCapacity > 0 ? Math.round((occupiedSlots / totalCapacity) * 100) : 0;
+  const resPercent = totalCapacity > 0 ? Math.round((reservedSlots / totalCapacity) * 100) : 0;
+  const maintPercent = totalCapacity > 0 ? Math.round((maintenanceSlots / totalCapacity) * 100) : 0;
 
   return (
     <aside

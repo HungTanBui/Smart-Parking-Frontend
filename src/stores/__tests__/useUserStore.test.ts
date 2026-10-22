@@ -15,13 +15,17 @@ describe('useUserStore and role helpers', () => {
       expect(normalizeRole('ADMIN')).toBe('admin');
       expect(normalizeRole('Manager')).toBe('manager');
       expect(normalizeRole('staff')).toBe('staff');
-      expect(normalizeRole('unknown')).toBe('customer');
-      expect(normalizeRole(undefined)).toBe('customer');
+      expect(normalizeRole('user')).toBe('user');
+      expect(normalizeRole('guest')).toBe('guest');
+      expect(normalizeRole('customer')).toBe('guest');
+      expect(normalizeRole('unknown')).toBe('guest');
+      expect(normalizeRole(undefined)).toBe('guest');
     });
 
     it('ROLE_LABELS should map roles to Vietnamese titles', () => {
       // Arrange & Act & Assert
-      expect(ROLE_LABELS.customer).toBe('Khách hàng');
+      expect(ROLE_LABELS.guest).toBe('Khách vãng lai');
+      expect(ROLE_LABELS.user).toBe('Khách hàng');
       expect(ROLE_LABELS.manager).toBe('Quản lý');
       expect(ROLE_LABELS.staff).toBe('Nhân viên');
       expect(ROLE_LABELS.admin).toBe('Admin');

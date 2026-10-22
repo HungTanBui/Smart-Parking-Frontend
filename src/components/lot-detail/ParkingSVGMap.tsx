@@ -149,7 +149,12 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   onLeave,
 }) => {
   const currentStatus = liveData ? liveData.status : slot.status;
-  const isMaintenance = currentStatus === 'maintenance';
+  // Unavailable: Ẩn hoàn toàn khỏi sơ đồ bãi đỗ của khách hàng (chỉ hiển thị mờ trên sơ đồ admin)
+  if (currentStatus === 'unavailable' || String(currentStatus).toLowerCase() === 'unavailable') {
+    return null;
+  }
+
+  const isMaintenance = currentStatus === 'maintenance' || String(currentStatus).toLowerCase() === 'maintenance';
 
   let statusColor = 'var(--status-avail)';
   if (currentStatus === 'occupied') {
@@ -191,12 +196,14 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   return (
     <g
       id={slot.id}
-      className="cursor-pointer"
+      className={isMaintenance ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}
       transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
-      onMouseEnter={() => onHover(slot.id)}
-      onMouseLeave={() => onLeave(slot.id)}
+      onMouseEnter={() => !isMaintenance && onHover(slot.id)}
+      onMouseLeave={() => !isMaintenance && onLeave(slot.id)}
       onClick={(e) => {
         e.stopPropagation();
+        // Maintenance: Chặn người dùng sử dụng / chọn ô đỗ này
+        if (isMaintenance) return;
         onSelect(slot);
       }}
     >

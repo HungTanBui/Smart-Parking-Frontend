@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { userService, UserProfileData } from '../../../services/api/user.service';
-import { profileService, UserData } from '../../../services/profileService';
+import { profileService, UserData } from '../../../services/mock/profileService';
 import { useUserStore } from '@/stores/useUserStore';
 import { Eye, EyeOff } from 'lucide-react';
 
@@ -413,8 +413,8 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 <div className="flex items-center gap-2 mt-1">
                                     <button
                                         className={`px-3 py-1.5 rounded-xl border text-xs transition-colors ${hasActiveAvatar
-                                                ? 'bg-[var(--bg-surface-2)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border-[var(--border-main)] cursor-pointer'
-                                                : 'bg-[var(--bg-surface-2)]/40 text-[var(--text-dim)] border-[var(--border-main)]/40 cursor-not-allowed opacity-40'
+                                            ? 'bg-[var(--bg-surface-2)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border-[var(--border-main)] cursor-pointer'
+                                            : 'bg-[var(--bg-surface-2)]/40 text-[var(--text-dim)] border-[var(--border-main)]/40 cursor-not-allowed opacity-40'
                                             }`}
                                         onClick={handleRemoveAvatar}
                                         disabled={!hasActiveAvatar}
@@ -551,8 +551,8 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             )}
                             <button
                                 className={`px-5 py-2.5 rounded-xl text-sm font-bold shadow-xs transition-all flex items-center gap-2 ${unsavedCount === 0 || isSaving
-                                        ? 'bg-[var(--primary)]/50 text-[var(--on-primary)]/70 cursor-not-allowed opacity-60'
-                                        : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer'
+                                    ? 'bg-[var(--primary)]/50 text-[var(--on-primary)]/70 cursor-not-allowed opacity-60'
+                                    : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer'
                                     }`}
                                 disabled={isSaving || unsavedCount === 0}
                                 onClick={handleSave}

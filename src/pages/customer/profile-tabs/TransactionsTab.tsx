@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { profileService, UserData } from '../../../services/profileService';
+import { profileService, UserData } from '../../../services/mock/profileService';
 
 export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
   const [data, setData] = useState<UserData | null>(null);
@@ -46,7 +46,7 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
               </div>
               <div>
                 <span className="font-body-sm text-body-sm text-on-surface-variant">Tổng dư nợ chờ quyết toán:</span>
-                <div className="font-label-numeric text-[24px] text-error">{data.debtAmount.toLocaleString('vi-VN')} ₫</div>
+                <div className="font-label-numeric text-[24px] text-error">{(data.debtAmount || 0).toLocaleString('vi-VN')} ₫</div>
               </div>
             </div>
             <button className="px-space-lg py-2.5 rounded-lg bg-primary-container text-on-primary-container font-body-md text-body-md font-semibold hover:opacity-95 shadow-md" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">
@@ -55,10 +55,10 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
           </div>
           {/* Transaction Filter Tabs */}
           <div className="flex flex-wrap items-center gap-2">
-            <button className="px-4 py-1.5 rounded-full bg-primary/20 text-primary font-body-sm font-semibold" type="button">Tất cả (24)</button>
-            <button className="px-4 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-body-sm" type="button">Đã thanh toán (22)</button>
-            <button className="px-4 py-1.5 rounded-full bg-surface-container text-error hover:bg-surface-container-high font-body-sm" type="button">Công nợ (1)</button>
-            <button className="px-4 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-body-sm" type="button">Đã hoàn tiền (1)</button>
+            <button className="px-4 py-1.5 rounded-full bg-primary/20 text-primary font-body-sm font-semibold" type="button">Tất cả ({data.transactions?.length || 0})</button>
+            <button className="px-4 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-body-sm" type="button">Đã thanh toán ({data.transactions?.filter((t: any) => !t.isDebt).length || 0})</button>
+            <button className="px-4 py-1.5 rounded-full bg-surface-container text-error hover:bg-surface-container-high font-body-sm" type="button">Công nợ ({data.transactions?.filter((t: any) => t.isDebt).length || 0})</button>
+            <button className="px-4 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-body-sm" type="button">Đã hoàn tiền (0)</button>
           </div>
           {/* Transaction Table */}
           <div className="bg-surface-container rounded-xl shadow-md overflow-hidden">
@@ -75,63 +75,43 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-highest/40">
-                  <tr className="hover:bg-surface-container-high/40 transition-colors">
-                    <td className="p-space-md">
-                      <div className="font-semibold text-on-surface">{data.transactions[0].date}</div>
-                      <div className="font-label-code text-[11px] text-outline">{data.transactions[0].id}</div>
-                    </td>
-                    <td className="p-space-md text-on-surface">{data.transactions[0].location}</td>
-                    <td className="p-space-md font-label-code text-on-surface font-semibold">{data.transactions[0].plate}</td>
-                    <td className="p-space-md text-right font-label-numeric text-error font-bold">{data.debtAmount.toLocaleString('vi-VN')} ₫</td>
-                    <td className="p-space-md text-center">
-                      <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error font-label-badge text-[11px]">Chưa thanh toán</span>
-                    </td>
-                    <td className="p-space-md text-right">
-                      <button className="text-primary hover:underline font-medium" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">Xuất VAT</button>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-high/40 transition-colors">
-                    <td className="p-space-md">
-                      <div className="font-semibold text-on-surface">{data.transactions[1].date}</div>
-                      <div className="font-label-code text-[11px] text-outline">{data.transactions[1].id}</div>
-                    </td>
-                    <td className="p-space-md text-on-surface">{data.transactions[1].location}</td>
-                    <td className="p-space-md font-label-code text-on-surface font-semibold">{data.transactions[0].plate}</td>
-                    <td className="p-space-md text-right font-label-numeric text-on-surface font-bold">{data.transactions[1].amount.toLocaleString('vi-VN')} ₫</td>
-                    <td className="p-space-md text-center">
-                      <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary font-label-badge text-[11px]">Thành công</span>
-                    </td>
-                    <td className="p-space-md text-right">
-                      <span className="text-outline">Đã xuất VAT</span>
-                    </td>
-                  </tr>
+                  {(!data.transactions || data.transactions.length === 0) ? (
+                    <tr>
+                      <td colSpan={6} className="p-space-md text-center text-outline">
+                        Chưa có giao dịch nào.
+                      </td>
+                    </tr>
+                  ) : (
+                    data.transactions.map((tx: any) => (
+                      <tr key={tx.id} className="hover:bg-surface-container-high/40 transition-colors">
+                        <td className="p-space-md">
+                          <div className="font-semibold text-on-surface">{tx.date}</div>
+                          <div className="font-label-code text-[11px] text-outline">{tx.id}</div>
+                        </td>
+                        <td className="p-space-md text-on-surface">{tx.location}</td>
+                        <td className="p-space-md font-label-code text-on-surface font-semibold">{tx.plate}</td>
+                        <td className={`p-space-md text-right font-label-numeric font-bold ${tx.isDebt ? 'text-error' : 'text-on-surface'}`}>
+                          {(tx.amount || 0).toLocaleString('vi-VN')} ₫
+                        </td>
+                        <td className="p-space-md text-center">
+                          {tx.isDebt ? (
+                            <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error font-label-badge text-[11px]">{tx.status || 'Chưa thanh toán'}</span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary font-label-badge text-[11px]">{tx.status || 'Thành công'}</span>
+                          )}
+                        </td>
+                        <td className="p-space-md text-right">
+                          {tx.hasVat ? (
+                            <span className="text-outline">Đã xuất VAT</span>
+                          ) : (
+                            <button className="text-primary hover:underline font-medium" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">Xuất VAT</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
-            </div>
-            {/* VAT Form Accordion */}
-            <div className="hidden p-space-md bg-surface-container-low border-t border-surface-container-highest/60 flex flex-col gap-space-md" id="vat-modal">
-              <div className="flex items-center justify-between">
-                <span className="font-title-md text-title-md text-on-surface">Yêu cầu xuất hoá đơn đỏ điện tử (e-VAT)</span>
-                <span className="text-outline text-body-sm">Đơn hàng: #SPVN-994821</span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-space-md">
-                <div>
-                  <label className="block font-body-sm text-body-sm text-on-surface-variant mb-1">Mã số thuế doanh nghiệp *</label>
-                  <input className="w-full h-11 px-3 rounded-lg bg-surface-container text-on-surface text-body-md focus:outline-none focus:ring-1 focus:ring-primary" placeholder="0101234567" type="text" />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block font-body-sm text-body-sm text-on-surface-variant mb-1">Tên tổ chức / Doanh nghiệp *</label>
-                  <input className="w-full h-11 px-3 rounded-lg bg-surface-container text-on-surface text-body-md focus:outline-none focus:ring-1 focus:ring-primary" placeholder="CÔNG TY CỔ PHẦN CÔNG NGHỆ..." type="text" />
-                </div>
-                <div className="md:col-span-3">
-                  <label className="block font-body-sm text-body-sm text-on-surface-variant mb-1">Địa chỉ trụ sở chính đăng ký thuế *</label>
-                  <input className="w-full h-11 px-3 rounded-lg bg-surface-container text-on-surface text-body-md focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Số 1 Thái Hà, Phường Trung Liệt, Quận Đống Đa, Hà Nội" type="text" />
-                </div>
-              </div>
-              <div className="flex justify-end gap-space-sm">
-                <button className="px-space-md py-2 rounded-lg text-on-surface-variant hover:text-on-surface" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">Đóng</button>
-                <button className="px-space-md py-2 rounded-lg bg-primary-container text-on-primary-container font-semibold" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">Gửi yêu cầu phát hành</button>
-              </div>
             </div>
           </div>
         </>
