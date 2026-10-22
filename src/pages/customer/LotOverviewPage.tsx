@@ -10,6 +10,9 @@ import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 import NaviChatbot from '@/components/landing/NaviChatbot';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
+import { pickOptimalSpot } from '@/components/lot-detail/optimalSpot';
+// @ts-ignore
+import { generateBuildingSlots } from '@/three-engine/building/data/buildingConfig.js';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto } from '@/services/api/parking-spot.service';
 // @ts-ignore
@@ -181,17 +184,27 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
     }
   }, [currentFloor, setSearchParams, isOutdoor]);
 
-  const handleSelectOptimalSpot = () => {
-    handleFloorChange(1);
+  const handleSelectOptimalSpot = async () => {
+    if (isOutdoor) {
+      alert('Bãi này chưa hỗ trợ gợi ý chỗ tối ưu.');
+      return;
+    }
+    const best = pickOptimalSpot(generateBuildingSlots(), await ParkingSpotService.getSlots());
+    if (!best) {
+      alert('Hiện không còn chỗ trống phù hợp trong bãi.');
+      return;
+    }
+    const { slot, isNearElevator } = best;
+    handleFloorChange(slot.floorIndex);
     setSelectedSpot({
-      id: '1-K03',
-      floorName: 'Tầng F1',
-      zone: 'Khu K - Giữa phía Bắc (K)',
+      id: slot.id,
+      floorName: floorList.find((f) => f.index === slot.floorIndex)?.label ?? `Tầng ${slot.floorIndex}`,
+      zone: slot.rowName ?? '',
       pricePer90Min: '30.000 đ',
-      isNearElevator: true,
+      isNearElevator,
       status: 'available',
     });
-    bus.emit('slot:select-by-id', '1-K03');
+    bus.emit('slot:select-by-id', slot.id);
   };
 
   const handleBookSpot = (spotId: string) => {
