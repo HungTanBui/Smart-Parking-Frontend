@@ -36,6 +36,7 @@ import {
   DEFAULT_ADMIN_LOT as DEFAULT_EMPTY_LOT,
 } from '@/domain/entities';
 import Architectural2DMap from '@/components/admin/Architectural2DMap';
+import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 // @ts-ignore
 import { generateBuildingSlots } from '@/three-engine/building/data/buildingConfig.js';
 // @ts-ignore
@@ -1347,7 +1348,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
 
             {/* ARCHITECTURAL 2D / 3D DIGITAL TWIN CANVAS */}
             <div
-              className="flex-1 flex flex-col justify-center items-center py-2 select-none"
+              className="flex-1 w-full flex flex-col justify-center items-center py-2 select-none"
               onClick={() => {
                 if (canvasViewMode === '2d' && inspectorTab === 'single') {
                   if (hasUnsavedSingleChanges && persistedSpot) {
@@ -1361,9 +1362,9 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
             >
               <div
                 id="arch-map-wrapper"
-                className={`relative overflow-hidden w-full h-full min-h-[500px] rounded-2xl border flex flex-col justify-between p-3.5 shadow-sm cursor-default transition-colors ${canvasViewMode === '3d'
-                  ? 'bg-[#0f172a] border-slate-700 text-slate-100'
-                  : 'bg-white dark:bg-slate-900 border-[var(--border-main)] text-[var(--text-main)]'
+                className={`relative overflow-hidden w-full h-full min-h-[500px] rounded-2xl border flex flex-col justify-between shadow-sm cursor-default transition-colors ${canvasViewMode === '3d'
+                  ? 'bg-[#0f172a] border-slate-700 text-slate-100 p-0'
+                  : 'bg-white dark:bg-slate-900 border-[var(--border-main)] text-[var(--text-main)] p-3.5'
                   }`}
                 onClick={(e) => {
                   if (hasDraggedRef.current) return;
@@ -1379,7 +1380,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
               >
                 {/* Canvas Body: 3D Model WebGL Canvas or 2D Architectural SVG Map */}
                 {canvasViewMode === '3d' ? (
-                  <div className="flex-1 w-full h-full min-h-[460px] relative rounded-xl overflow-hidden bg-[#0f172a]">
+                  <div className="flex-1 w-full h-full min-h-[500px] relative rounded-2xl overflow-hidden bg-[#0f172a] flex flex-col">
                     <ParkingCanvas
                       lotId={isOutdoor ? 'lot-outdoor' : selectedLot.id}
                       isOutdoor={isOutdoor}
@@ -1387,7 +1388,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                       theme="dark"
                       ui="embedded"
                       isActive={true}
-                      className="w-full h-full"
+                      className="w-full h-full flex-1 min-h-[500px]"
                       onSlotSelect={(slot) => {
                         if (!slot) return;
                         const found = spots.find(
@@ -1399,6 +1400,32 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                         if (found) {
                           handleSpotClick(found);
                         }
+                      }}
+                    />
+                  </div>
+                ) : isOutdoor ? (
+                  <div className="flex-1 w-full h-full min-h-[460px] relative rounded-xl overflow-hidden bg-[var(--scene-bg)]">
+                    <OutdoorParkingSVGMap
+                      lotId={selectedLot.id}
+                      floorId={0}
+                      selectedSlotId={selectedSpotId}
+                      batchSelectedSpotIds={inspectorTab === 'batch' ? batchSelectedSpotIds : []}
+                      spots={spots}
+                      isEditable={true}
+                      className="w-full h-full"
+                      onSlotSelect={(spot) => {
+                        if (!spot) {
+                          setSelectedSpotId(null);
+                          return;
+                        }
+                        const found = spots.find(
+                          (s) =>
+                            s.id === spot.id ||
+                            s.code === spot.id ||
+                            s.code === spot.code ||
+                            (s.code && spot.id && s.code.endsWith(spot.id))
+                        );
+                        handleSpotClick(found || spot);
                       }}
                     />
                   </div>
@@ -1464,7 +1491,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                           handleSpotClick(spot);
                         }}
                         isEditable={true}
-                        isOutdoor={isOutdoor}
                       />
                     </div>
                   </div>

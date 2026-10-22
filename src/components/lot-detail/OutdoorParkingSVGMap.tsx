@@ -3,14 +3,19 @@ import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { generateOutdoorSlots, OUTDOOR_LOT_CONFIG } from '@/three-engine/outdoor/data/outdoorLotConfig.js';
 import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { LayoutGridSpot } from '@/domain/entities';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { getSlotVisuals } from '@/utils/slotVisuals';
 
 interface OutdoorParkingSVGMapProps {
-  lotId: string;
-  floorId: number | null;
+  lotId?: string;
+  floorId?: number | null;
   selectedSlotId?: string | null;
   onSlotSelect?: (slot: any) => void;
   className?: string;
+  spots?: LayoutGridSpot[];
+  batchSelectedSpotIds?: string[];
+  isEditable?: boolean;
 }
 
 type LiveSlot = { status: string; plate?: string | null };
@@ -264,7 +269,9 @@ OutdoorFloorStaticOverlay.displayName = 'OutdoorFloorStaticOverlay';
 interface OutdoorSlotItemProps {
   slot: any;
   liveData?: { status: string; plate?: string | null };
+  adminSpot?: LayoutGridSpot;
   isSelected: boolean;
+  isBatchSelected?: boolean;
   isHovered: boolean;
   onSelect: (slot: any) => void;
   onHover: (id: string) => void;
@@ -274,40 +281,38 @@ interface OutdoorSlotItemProps {
 const OutdoorSlotItem = React.memo<OutdoorSlotItemProps>(({
   slot,
   liveData,
+  adminSpot,
   isSelected,
+  isBatchSelected = false,
   isHovered,
   onSelect,
   onHover,
   onLeave,
 }) => {
-  const currentStatus = liveData ? liveData.status : slot.status;
-  const isMaintenance = currentStatus === 'maintenance';
   const isNorthRow = slot.zoneCode === 'L';
-
-  const statusColor = STATUS_COLOR_MAP[currentStatus] || STATUS_COLOR_MAP.available;
-  const fillColor = isMaintenance ? STATUS_COLOR_MAP.maintenance : statusColor;
-
-  let fillOpacity = isMaintenance ? 1.0 : 0.45;
-  if (!isMaintenance && isHovered) fillOpacity = 0.65;
-  if (!isMaintenance && isSelected) fillOpacity = 0.85;
-
-  let strokeColor = 'none';
-  let strokeWidth = 0;
-  if (isSelected) {
-    strokeColor = '#facc15';
-    strokeWidth = 0.35;
-  } else if (isHovered && !isMaintenance) {
-    strokeColor = 'rgba(255, 255, 255, 0.75)';
-    strokeWidth = 0.2;
-  }
-
-  // Tỷ lệ ô: Dãy Bắc L (rộng 2.35m x dài 4.75m), các Dãy ngang khác (rộng 4.75m x dài 2.35m)
   const width = isNorthRow ? 2.35 : 4.75;
   const height = isNorthRow ? 4.75 : 2.35;
   const x = slot.position.x;
   const y = slot.position.z;
 
-  const textColor = isMaintenance ? '#ffffff' : 'var(--text-main)';
+  const currentStatus = liveData ? liveData.status : slot.status;
+
+  const {
+    fillColor,
+    fillOpacity,
+    strokeColor,
+    strokeWidth,
+    strokeDasharray,
+    textColor,
+    filter,
+    isPending,
+  } = getSlotVisuals(adminSpot || slot, {
+    isSelected,
+    isHovered,
+    isBatchSelected,
+    isAdmin: Boolean(adminSpot),
+    liveData,
+  });
 
   return (
     <g
@@ -316,22 +321,23 @@ const OutdoorSlotItem = React.memo<OutdoorSlotItemProps>(({
       data-slot-id={slot.id}
       role="button"
       tabIndex={0}
-      aria-label={`${slot.id}, ${currentStatus}, ${slot.zoneName}`}
+      aria-label={`${slot.id}, ${adminSpot?.status || currentStatus}, ${slot.zoneName}`}
       className="cursor-pointer outline-none select-none"
+      filter={filter}
       onMouseEnter={() => onHover(slot.id)}
       onMouseLeave={() => onLeave(slot.id)}
       onClick={(e) => {
         e.stopPropagation();
-        onSelect(slot);
+        onSelect(adminSpot || slot);
       }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onSelect(slot);
+          onSelect(adminSpot || slot);
         }
       }}
     >
-      <title>{`${slot.id} · ${slot.zoneName} · ${currentStatus}${liveData?.plate ? ` · ${liveData.plate}` : ''}`}</title>
+      <title>{`${slot.id} · ${slot.zoneName} · ${adminSpot?.status || currentStatus}${adminSpot?.plateNumber ? ` · ${adminSpot.plateNumber}` : liveData?.plate ? ` · ${liveData.plate}` : ''}`}</title>
       <rect
         x={x - width / 2}
         y={y - height / 2}
@@ -342,7 +348,37 @@ const OutdoorSlotItem = React.memo<OutdoorSlotItemProps>(({
         fillOpacity={fillOpacity}
         stroke={strokeColor}
         strokeWidth={strokeWidth}
+        strokeDasharray={strokeDasharray}
       />
+
+      {/* Chỉ báo Khóa an toàn Safety Switch */}
+      {isPending && (
+        <g>
+          <circle
+            cx={x + width / 2 - 0.45}
+            cy={y - height / 2 + 0.45}
+            r="0.25"
+            fill="#f59e0b"
+            stroke="#ffffff"
+            strokeWidth="0.06"
+          />
+          <line
+            x1={x + width / 2 - 0.45}
+            y1={y - height / 2 + 0.35}
+            x2={x + width / 2 - 0.45}
+            y2={y - height / 2 + 0.46}
+            stroke="#ffffff"
+            strokeWidth="0.06"
+            strokeLinecap="round"
+          />
+          <circle
+            cx={x + width / 2 - 0.45}
+            cy={y - height / 2 + 0.54}
+            r="0.03"
+            fill="#ffffff"
+          />
+        </g>
+      )}
 
       {isNorthRow ? (
         /* Dãy Bắc Zone L: ô dựng đứng dọc nên nhãn hiển thị 2 dòng (chữ L ở trên, số ở dưới) */
@@ -388,6 +424,9 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   selectedSlotId,
   onSlotSelect,
   className = '',
+  spots,
+  batchSelectedSpotIds = [],
+  isEditable = false,
 }) => {
   const allSlots = useMemo(() => {
     const rawSlots = generateOutdoorSlots();
@@ -407,28 +446,19 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
       }
 
       // 2. Phân bố trục X (Ngang) cân đối tuyệt đối:
-      // - Cạnh phải của Zone K / EV (mép trong) nằm bằng đúng cạnh ngoài (mép trái) của Zone L (-41.475m) -> tâm x = -43.85m
-      // - Cạnh trái của Zone F / E (mép trong) nằm bằng đúng cạnh ngoài (mép phải) của Zone L (+41.475m) -> tâm x = +43.85m
-      // - Tất cả 5 làn xe / khoảng cách giữa các Zone (Aisle 1, 2, Boulevard, 4, 5) đều nhau tuyệt đối: 8.31m
       if (slot.zoneCode === 'L') {
-        // Zone L giữ nguyên tọa độ X từ generateOutdoorSlots() (từ -40.3 đến +40.3, mép ngoài ±41.475m)
+        // Zone L giữ nguyên tọa độ X từ generateOutdoorSlots()
       } else if (['K', 'EV'].includes(slot.zoneCode)) {
-        // Hàng viền Tây: tâm x = -43.85 (mép phải = -41.475m, khớp đúng mép ngoài bên trái của Zone L)
         x = -43.85;
       } else if (['F', 'E'].includes(slot.zoneCode)) {
-        // Hàng viền Đông: tâm x = 43.85 (mép trái = +41.475m, khớp đúng mép ngoài bên phải của Zone L)
         x = 43.85;
       } else if (['J', 'A'].includes(slot.zoneCode)) {
-        // Canopy J (Bắc) / Canopy A (Nam)
         x = slot.col <= 10 ? -30.79 : -25.19;
       } else if (['I', 'B'].includes(slot.zoneCode)) {
-        // Canopy I (Bắc) / Canopy B (Nam)
         x = slot.col <= 10 ? -12.13 : -6.53;
       } else if (['H', 'C'].includes(slot.zoneCode)) {
-        // Canopy H (Bắc) / Canopy C (Nam)
         x = slot.col <= 10 ? 6.53 : 12.13;
       } else if (['G', 'D'].includes(slot.zoneCode)) {
-        // Canopy G (Bắc) / Canopy D (Nam)
         x = slot.col <= 10 ? 25.19 : 30.79;
       }
 
@@ -446,20 +476,49 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   const [hoveredSlotId, setHoveredSlotId] = useState<string | null>(null);
   const activeSelectedId = selectedSlotId ?? null;
 
+  // Bảng tra cứu spot quản trị (Admin)
+  const adminSpotsMap = useMemo(() => {
+    if (!spots || spots.length === 0) return null;
+    const map = new Map<string, LayoutGridSpot>();
+    spots.forEach((s) => {
+      map.set(s.id, s);
+      if (s.code) {
+        map.set(s.code, s);
+        map.set(s.code.replace(/[^a-zA-Z0-9]/g, '').toUpperCase(), s);
+      }
+    });
+    return map;
+  }, [spots]);
+
   // Trạng thái Zoom & Pan tương tác người dùng
   const [zoomLevel, setZoomLevel] = useState<number>(1.0);
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Nạp dữ liệu slot ban đầu từ Parking API
+  // Tải cấu hình JSON nếu có sẵn
   useEffect(() => {
     let cancelled = false;
+    fetch('/layouts/lot_outdoor.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.slots) return;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Nạp dữ liệu slot ban đầu từ Parking API (chỉ khi không dùng spots từ Admin)
+  useEffect(() => {
+    if (spots && spots.length > 0) return;
+    let cancelled = false;
     ParkingSpotService.getSlots(null, lotId)
-      .then((slots) => {
-        if (cancelled || !slots?.length) return;
+      .then((slotsList) => {
+        if (cancelled || !slotsList?.length) return;
         const next: Record<string, LiveSlot> = {};
-        slots.forEach((slot) => {
+        slotsList.forEach((slot) => {
           next[slot.slotCode] = {
             status: STATUS_ENUM_TO_STRING[slot.status] || 'available',
             plate: slot.currentPlateNumber,
@@ -471,7 +530,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [lotId]);
+  }, [lotId, spots]);
 
   // Cập nhật trạng thái ô và biển số xe thời gian thực qua SignalR
   useEffect(() => {
@@ -490,8 +549,13 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   }, []);
 
   const handleSlotClick = useCallback((slot: any) => {
-    if (activeSelectedId === slot.id) {
+    const slotCode = slot.id || slot.code;
+    if (activeSelectedId === slotCode || (activeSelectedId && slot.code && activeSelectedId === slot.code)) {
       onSlotSelect?.(null);
+      return;
+    }
+    if (spots && spots.length > 0) {
+      onSlotSelect?.(slot);
       return;
     }
     const live = liveSlots[slot.id];
@@ -500,7 +564,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
       status: live?.status || slot.status,
       vehicle: live?.plate ? { ...(slot.vehicle || {}), plate: live.plate } : slot.vehicle,
     });
-  }, [activeSelectedId, liveSlots, onSlotSelect]);
+  }, [activeSelectedId, liveSlots, onSlotSelect, spots]);
 
   const handleClearSelection = useCallback(() => {
     onSlotSelect?.(null);
@@ -567,6 +631,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
 
   return (
     <div
+      id="arch-map-wrapper"
       className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[var(--scene-bg)] p-2 select-none ${className}`}
       onWheel={handleWheel}
       onMouseDown={handleMouseDown}
@@ -579,8 +644,8 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         <button
           type="button"
           onClick={handleZoomIn}
-          title="Phóng to bản đồ"
-          aria-label="Phóng to bản đồ"
+          title={isEditable ? 'Phóng to sơ đồ 2D' : 'Phóng to bản đồ'}
+          aria-label={isEditable ? 'Phóng to sơ đồ 2D' : 'Phóng to bản đồ'}
           className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] active:scale-95 transition-all cursor-pointer"
         >
           <ZoomIn size={16} />
@@ -588,8 +653,8 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         <button
           type="button"
           onClick={handleZoomOut}
-          title="Thu nhỏ bản đồ"
-          aria-label="Thu nhỏ bản đồ"
+          title={isEditable ? 'Thu nhỏ sơ đồ 2D' : 'Thu nhỏ bản đồ'}
+          aria-label={isEditable ? 'Thu nhỏ sơ đồ 2D' : 'Thu nhỏ bản đồ'}
           disabled={zoomLevel <= 1.0}
           className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer"
         >
@@ -605,7 +670,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         >
           <RotateCcw size={14} />
         </button>
-        <div className="text-[9px] font-bold text-center text-[var(--text-muted)] py-0.5">
+        <div className="text-[9px] font-bold text-center text-[var(--text-muted)] py-0.5 select-none">
           {Math.round(zoomLevel * 100)}%
         </div>
       </div>
@@ -626,6 +691,9 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
           aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"
         >
           <defs>
+            <filter id="select-glow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="0" stdDeviation="0.4" floodColor="#facc15" floodOpacity="0.8" />
+            </filter>
             <marker id="outdoor-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
               <path d="M 1 2 L 8 5 L 1 8 z" fill="var(--text-muted)" />
             </marker>
@@ -643,18 +711,31 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
           />
 
           {/* 2. Danh sách 232 ô đỗ xe tương tác cao (memoized 60 FPS) */}
-          {allSlots.map((slot: any) => (
-            <OutdoorSlotItem
-              key={slot.id}
-              slot={slot}
-              liveData={liveSlots[slot.id]}
-              isSelected={activeSelectedId === slot.id}
-              isHovered={hoveredSlotId === slot.id}
-              onSelect={handleSlotClick}
-              onHover={handleHover}
-              onLeave={handleLeave}
-            />
-          ))}
+          {allSlots.map((slot: any) => {
+            const normId = slot.id.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+            const adminSpot = adminSpotsMap?.get(slot.id) || adminSpotsMap?.get(normId) || undefined;
+            const isSelected = activeSelectedId === slot.id || (adminSpot ? activeSelectedId === adminSpot.id || activeSelectedId === adminSpot.code : false);
+            const isBatchSelected = Boolean(
+              batchSelectedSpotIds?.includes(slot.id) ||
+              batchSelectedSpotIds?.includes(normId) ||
+              (adminSpot && batchSelectedSpotIds?.includes(adminSpot.id))
+            );
+
+            return (
+              <OutdoorSlotItem
+                key={slot.id}
+                slot={slot}
+                liveData={liveSlots[slot.id]}
+                adminSpot={adminSpot}
+                isSelected={isSelected}
+                isBatchSelected={isBatchSelected}
+                isHovered={hoveredSlotId === slot.id}
+                onSelect={handleSlotClick}
+                onHover={handleHover}
+                onLeave={handleLeave}
+              />
+            );
+          })}
         </svg>
       </div>
     </div>

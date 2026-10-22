@@ -212,7 +212,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full min-h-[400px] overflow-hidden ${className}`}
+      className={`relative w-full h-full min-h-[400px] flex flex-col overflow-hidden ${className}`}
     >
       {/* High-tech Digital Twin Loading Overlay with smooth fadeout */}
       <div

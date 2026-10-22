@@ -7,6 +7,7 @@ import { bus } from '@/three-engine/building/core/EventBus.js';
 import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { buildGuideRoute, dist, type Pt } from './naviRoute';
+import { getSlotVisuals } from '@/utils/slotVisuals';
 
 const Navi = lazy(() => import('@/components/mascot/navi/Navi'));
 
@@ -152,21 +153,24 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   onHover,
   onLeave,
 }) => {
-  const currentStatus = liveData ? liveData.status : slot.status;
+  const {
+    fillColor,
+    fillOpacity,
+    strokeColor,
+    strokeWidth,
+    textColor,
+    filter,
+    isMaintenance,
+    isUnavailable,
+  } = getSlotVisuals(slot, {
+    isSelected,
+    isHovered,
+    liveData,
+  });
+
   // Unavailable: Ẩn hoàn toàn khỏi sơ đồ bãi đỗ của khách hàng (chỉ hiển thị mờ trên sơ đồ admin)
-  if (currentStatus === 'unavailable' || String(currentStatus).toLowerCase() === 'unavailable') {
+  if (isUnavailable) {
     return null;
-  }
-
-  const isMaintenance = currentStatus === 'maintenance' || String(currentStatus).toLowerCase() === 'maintenance';
-
-  let statusColor = 'var(--status-avail)';
-  if (currentStatus === 'occupied') {
-    statusColor = 'var(--status-occ)';
-  } else if (currentStatus === 'reserved') {
-    statusColor = 'var(--status-res)';
-  } else if (isMaintenance) {
-    statusColor = 'var(--status-maint)';
   }
 
   const w = (slot.width || 2.5) - 0.1;
@@ -178,30 +182,12 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   const label = `${slot.rowCode}${String(slot.col).padStart(2, '0')}`;
   const isVerticalSlot = Math.abs(Math.cos(slot.rotationY)) > 0.5;
 
-  const fillColor = isMaintenance ? 'var(--status-maint)' : statusColor;
-  let fillOpacity = isMaintenance ? 1.0 : 0.45;
-  if (!isMaintenance && isHovered) fillOpacity = 0.65;
-  if (!isMaintenance && isSelected) fillOpacity = 0.85;
-
-  // Các slot trong map 2D không cần viền ở trạng thái bình thường (bỏ viền)
-  let strokeColor = 'none';
-  let strokeWidth = 0;
-
-  if (isSelected) {
-    strokeColor = '#facc15';
-    strokeWidth = 0.35;
-  } else if (isHovered && !isMaintenance) {
-    strokeColor = 'rgba(255, 255, 255, 0.75)';
-    strokeWidth = 0.2;
-  }
-
-  const textColor = isMaintenance ? '#ffffff' : 'var(--text-main)';
-
   return (
     <g
       id={slot.id}
       className={isMaintenance ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}
       transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
+      filter={filter}
       onMouseEnter={() => !isMaintenance && onHover(slot.id)}
       onMouseLeave={() => !isMaintenance && onLeave(slot.id)}
       onClick={(e) => {
@@ -503,6 +489,9 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
         preserveAspectRatio="xMidYMid meet"
       >
         <defs>
+          <filter id="select-glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="0" stdDeviation="0.4" floodColor="#facc15" floodOpacity="0.8" />
+          </filter>
           <marker id="arrow-slim" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
             <path d="M 1 2 L 8 5 L 1 8 z" fill="var(--text-muted)" opacity="0.45" />
           </marker>
