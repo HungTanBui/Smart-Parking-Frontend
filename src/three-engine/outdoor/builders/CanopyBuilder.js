@@ -176,7 +176,7 @@ export class CanopyBuilder {
         // Base plinth
         const base = new THREE.Mesh(baseGeo, this.columnBaseMat);
         base.position.set(colX, 0.2, cz);
-        base.castShadow = true;
+        base.castShadow = false;
         group.add(base);
 
         // Steel column
@@ -192,7 +192,7 @@ export class CanopyBuilder {
         const armMidX = (colX + frontX) / 2;
         arm.position.set(armMidX, 3.8, cz);
         arm.rotation.z = isFacingEast ? -slopeAngle : slopeAngle;
-        arm.castShadow = true;
+        arm.castShadow = false;
         group.add(arm);
 
         // Diagonal brace strut from column to cantilever arm
@@ -208,7 +208,7 @@ export class CanopyBuilder {
       const spineGeo = new THREE.BoxGeometry(0.30, 0.30, length);
       const spine = new THREE.Mesh(spineGeo, this.steelFrameMat);
       spine.position.set(colX, ridgeY - 0.1, z);
-      spine.castShadow = true;
+      spine.castShadow = false;
       group.add(spine);
 
       // Single-pitch roof plane
@@ -222,7 +222,7 @@ export class CanopyBuilder {
       const gutterGeo = new THREE.BoxGeometry(0.20, 0.28, length + 0.1);
       const gutter = new THREE.Mesh(gutterGeo, this.fasciaTrimMat);
       gutter.position.set(frontX, eaveY, z);
-      gutter.castShadow = true;
+      gutter.castShadow = false;
       group.add(gutter);
 
       // Rear ridge cap
@@ -389,7 +389,7 @@ export class CanopyBuilder {
       // Concrete base plinth
       const base = new THREE.Mesh(baseGeo, this.columnBaseMat);
       base.position.set(c.x, 0.2, z);
-      base.castShadow = true;
+      base.castShadow = false;
       base.receiveShadow = true;
       group.add(base);
 
@@ -410,7 +410,7 @@ export class CanopyBuilder {
     const ridgeBeamGeo = new THREE.BoxGeometry(0.35, 0.35, lengthZ);
     const ridgeBeam = new THREE.Mesh(ridgeBeamGeo, this.steelFrameMat);
     ridgeBeam.position.set(c.x, ridgeY - 0.1, c.z);
-    ridgeBeam.castShadow = true;
+    ridgeBeam.castShadow = false;
     group.add(ridgeBeam);
 
     // 3. Gable Roof Wings (Pitched corrugated teal steel roofs)
@@ -433,7 +433,7 @@ export class CanopyBuilder {
     const capGeo = new THREE.BoxGeometry(0.6, 0.12, lengthZ + 0.1);
     const ridgeCap = new THREE.Mesh(capGeo, this.fasciaTrimMat);
     ridgeCap.position.set(c.x, ridgeY + 0.05, c.z);
-    ridgeCap.castShadow = true;
+    ridgeCap.castShadow = false;
     group.add(ridgeCap);
 
     // 5. White Fascia Gutters along Eaves (West & East edges)
@@ -441,12 +441,12 @@ export class CanopyBuilder {
 
     const westGutter = new THREE.Mesh(gutterGeo, this.fasciaTrimMat);
     westGutter.position.set(c.x - halfWidthX, eaveY, c.z);
-    westGutter.castShadow = true;
+    westGutter.castShadow = false;
     group.add(westGutter);
 
     const eastGutter = new THREE.Mesh(gutterGeo, this.fasciaTrimMat);
     eastGutter.position.set(c.x + halfWidthX, eaveY, c.z);
-    eastGutter.castShadow = true;
+    eastGutter.castShadow = false;
     group.add(eastGutter);
 
     // 6. Photovoltaic Solar Panel Arrays on each pitch
@@ -500,7 +500,7 @@ export class CanopyBuilder {
     const armW = new THREE.Mesh(armGeoW, this.steelFrameMat);
     armW.position.set(-halfW / 2, deltaY / 2, 0);
     armW.rotation.z = Math.atan2(deltaY, halfW);
-    armW.castShadow = true;
+    armW.castShadow = false;
     group.add(armW);
 
     // East cantilever arm
@@ -508,7 +508,7 @@ export class CanopyBuilder {
     const armE = new THREE.Mesh(armGeoE, this.steelFrameMat);
     armE.position.set(halfW / 2, deltaY / 2, 0);
     armE.rotation.z = -Math.atan2(deltaY, halfW);
-    armE.castShadow = true;
+    armE.castShadow = false;
     group.add(armE);
 
     return group;

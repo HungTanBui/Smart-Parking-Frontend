@@ -67,6 +67,28 @@ export class EVChargingStationBuilder {
       roughness: 0.8,
       metalness: 0.05
     });
+
+    // Shared geometries for 10 charger pedestals
+    this.pedBaseGeo = new THREE.BoxGeometry(0.42, 0.12, 0.36);
+    this.pedTowerGeo = new THREE.BoxGeometry(0.32, 1.55, 0.26);
+    this.pedBezelGeo = new THREE.BoxGeometry(0.33, 1.45, 0.04);
+    this.pedScreenGeo = new THREE.BoxGeometry(0.24, 0.32, 0.02);
+    this.pedCrownLedGeo = new THREE.BoxGeometry(0.30, 0.06, 0.08);
+    this.pedEdgeLedGeo = new THREE.BoxGeometry(0.025, 1.1, 0.025);
+    this.pedGunGeo = new THREE.BoxGeometry(0.08, 0.22, 0.12);
+
+    const cableCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.16, 1.05, 0.05),
+      new THREE.Vector3(0.28, 0.70, 0.08),
+      new THREE.Vector3(0.24, 0.25, 0.06),
+      new THREE.Vector3(0.18, 0.18, 0.12),
+      new THREE.Vector3(0.16, 0.85, 0.15)
+    ]);
+    this.pedCableGeo = new THREE.TubeGeometry(cableCurve, 10, 0.022, 6, false);
+
+    // Shared screen materials (charging vs available)
+    this.screenMatCharging = new THREE.MeshBasicMaterial({ map: this._createScreenTexture(true) });
+    this.screenMatAvailable = new THREE.MeshBasicMaterial({ map: this._createScreenTexture(false) });
   }
 
   /**
@@ -111,65 +133,49 @@ export class EVChargingStationBuilder {
     const group = new THREE.Group();
 
     // 1. Concrete mounting foundation base
-    const baseGeo = new THREE.BoxGeometry(0.42, 0.12, 0.36);
-    const base = new THREE.Mesh(baseGeo, this.baseMat);
+    const base = new THREE.Mesh(this.pedBaseGeo, this.baseMat);
     base.position.y = 0.06;
     base.receiveShadow = true;
     group.add(base);
 
     // 2. Main pedestal tower body (1.6m high)
     const towerH = 1.55;
-    const towerGeo = new THREE.BoxGeometry(0.32, towerH, 0.26);
-    const tower = new THREE.Mesh(towerGeo, this.bodyMat);
+    const tower = new THREE.Mesh(this.pedTowerGeo, this.bodyMat);
     tower.position.y = 0.12 + towerH / 2;
     tower.castShadow = true;
     group.add(tower);
 
     // Dark front bezel panel
-    const bezelGeo = new THREE.BoxGeometry(0.33, 1.45, 0.04);
-    const bezel = new THREE.Mesh(bezelGeo, this.accentMat);
+    const bezel = new THREE.Mesh(this.pedBezelGeo, this.accentMat);
     bezel.position.set(0, 0.12 + towerH / 2, 0.12);
     group.add(bezel);
 
     // 3. Digital LCD Screen display
-    const screenGeo = new THREE.BoxGeometry(0.24, 0.32, 0.02);
-    const screenTex = this._createScreenTexture(isCharging);
-    const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
-    const screen = new THREE.Mesh(screenGeo, screenMat);
+    const screenMat = isCharging ? this.screenMatCharging : this.screenMatAvailable;
+    const screen = new THREE.Mesh(this.pedScreenGeo, screenMat);
     screen.position.set(0, 1.25, 0.14);
     group.add(screen);
 
     // 4. Glowing status LED bar along the top crown
     const ledMat = isCharging ? this.cyanLedMat : this.greenLedMat;
-    const crownLedGeo = new THREE.BoxGeometry(0.30, 0.06, 0.08);
-    const crownLed = new THREE.Mesh(crownLedGeo, ledMat);
+    const crownLed = new THREE.Mesh(this.pedCrownLedGeo, ledMat);
     crownLed.position.set(0, 0.12 + towerH + 0.03, 0.06);
     group.add(crownLed);
 
     // Vertical edge light bars
-    const edgeLedGeo = new THREE.BoxGeometry(0.025, 1.1, 0.025);
     [-0.14, 0.14].forEach((xOffset) => {
-      const edgeLed = new THREE.Mesh(edgeLedGeo, ledMat);
+      const edgeLed = new THREE.Mesh(this.pedEdgeLedGeo, ledMat);
       edgeLed.position.set(xOffset, 0.95, 0.13);
       group.add(edgeLed);
     });
 
     // 5. Heavy charging cable draped in a natural curve
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.16, 1.05, 0.05),
-      new THREE.Vector3(0.28, 0.70, 0.08),
-      new THREE.Vector3(0.24, 0.25, 0.06),
-      new THREE.Vector3(0.18, 0.18, 0.12),
-      new THREE.Vector3(0.16, 0.85, 0.15)
-    ]);
-    const cableGeo = new THREE.TubeGeometry(curve, 16, 0.022, 8, false);
-    const cable = new THREE.Mesh(cableGeo, this.cableMat);
-    cable.castShadow = true;
+    const cable = new THREE.Mesh(this.pedCableGeo, this.cableMat);
+    cable.castShadow = false;
     group.add(cable);
 
     // 6. Charging gun nozzle docked in holster
-    const gunGeo = new THREE.BoxGeometry(0.08, 0.22, 0.12);
-    const gun = new THREE.Mesh(gunGeo, this.gunMat);
+    const gun = new THREE.Mesh(this.pedGunGeo, this.gunMat);
     gun.position.set(0.16, 0.95, 0.15);
     group.add(gun);
 

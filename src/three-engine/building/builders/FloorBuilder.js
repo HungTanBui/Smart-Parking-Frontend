@@ -329,26 +329,41 @@ export class FloorBuilder {
     const xList = [-30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0];
     const lightY = dimensions.floorHeight - dimensions.slabThickness - 0.03; // Sát mép dưới của trần tầng trên (y ≈ 3.42)
 
+    const positions = [];
     zRows.forEach((z) => {
       xList.forEach((x) => {
         // Tránh vị trí thang máy ở phía Bắc
         if (z < -8 && x >= -18.5 && x <= -11.5) return;
-
-        const fixture = new THREE.Group();
-        fixture.position.set(x, lightY, z);
-
-        const housing = new THREE.Mesh(housingGeo, housingMat);
-        housing.position.y = 0.02;
-        housing.castShadow = false;
-        fixture.add(housing);
-
-        const lens = new THREE.Mesh(lensGeo, lensMat);
-        lens.position.y = -0.002;
-        fixture.add(lens);
-
-        group.add(fixture);
+        positions.push(new THREE.Vector3(x, lightY, z));
       });
     });
+
+    if (positions.length > 0) {
+      const housingInstanced = new THREE.InstancedMesh(housingGeo, housingMat, positions.length);
+      housingInstanced.castShadow = false;
+      housingInstanced.receiveShadow = false;
+
+      const lensInstanced = new THREE.InstancedMesh(lensGeo, lensMat, positions.length);
+      lensInstanced.castShadow = false;
+      lensInstanced.receiveShadow = false;
+
+      const dummy = new THREE.Object3D();
+      positions.forEach((pos, i) => {
+        dummy.position.set(pos.x, pos.y + 0.02, pos.z);
+        dummy.updateMatrix();
+        housingInstanced.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(pos.x, pos.y - 0.002, pos.z);
+        dummy.updateMatrix();
+        lensInstanced.setMatrixAt(i, dummy.matrix);
+      });
+
+      housingInstanced.instanceMatrix.needsUpdate = true;
+      lensInstanced.instanceMatrix.needsUpdate = true;
+
+      group.add(housingInstanced);
+      group.add(lensInstanced);
+    }
 
     return group;
   }

@@ -234,6 +234,7 @@ export class SlotBuilder {
     group.name = 'pavement_aisle_markings';
 
     const lineMat = this.whiteOutlineMat;
+    const geometries = [];
 
     // 1. Dashed lines along the center median between the two rows of stalls (z = -0.15 and z = +0.15)
     const createDashedLine = (x1, x2, zPos) => {
@@ -246,9 +247,8 @@ export class SlotBuilder {
         const cx = x1 + (i + 0.5) * step;
         const dashGeo = new THREE.PlaneGeometry(segLen, 0.12);
         dashGeo.rotateX(-Math.PI / 2);
-        const dash = new THREE.Mesh(dashGeo, lineMat);
-        dash.position.set(cx, 0.06, zPos);
-        group.add(dash);
+        dashGeo.translate(cx, 0.06, zPos);
+        geometries.push(dashGeo);
       }
     };
 
@@ -257,19 +257,17 @@ export class SlotBuilder {
 
     // 2. High-Visibility Directional Pavement Arrows (Mũi tên chỉ hướng đi trên mặt sàn)
     const addStraightArrow = (x, z, rotY) => {
-      const mesh = new THREE.Mesh(this.straightArrowGeo, lineMat);
-      mesh.position.set(x, 0.06, z);
-      mesh.rotation.y = rotY;
-      mesh.receiveShadow = false;
-      group.add(mesh);
+      const g = this.straightArrowGeo.clone();
+      if (rotY !== 0) g.rotateY(rotY);
+      g.translate(x, 0.06, z);
+      geometries.push(g);
     };
 
     const addTurnArrow = (x, z, rotY) => {
-      const mesh = new THREE.Mesh(this.turnLeftArrowGeo, lineMat);
-      mesh.position.set(x, 0.06, z);
-      mesh.rotation.y = rotY;
-      mesh.receiveShadow = false;
-      group.add(mesh);
+      const g = this.turnLeftArrowGeo.clone();
+      if (rotY !== 0) g.rotateY(rotY);
+      g.translate(x, 0.06, z);
+      geometries.push(g);
     };
 
     // A. LÀN XE BẮC (North Aisle, z ≈ -10.3) — Hướng đi về phía Tây (Westbound ←)
@@ -300,6 +298,14 @@ export class SlotBuilder {
     addStraightArrow(31.5, 1.0, 0);
     // Góc Đông Bắc: Mũi tên rẽ trái (từ Bắc sang Tây ←)
     addTurnArrow(31.5, -10.0, 0);
+
+    if (geometries.length > 0) {
+      const mergedGeo = BufferGeometryUtils.mergeGeometries(geometries, false);
+      const mesh = new THREE.Mesh(mergedGeo, lineMat);
+      mesh.receiveShadow = false;
+      mesh.castShadow = false;
+      group.add(mesh);
+    }
 
     return group;
   }

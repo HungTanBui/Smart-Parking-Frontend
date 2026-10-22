@@ -3,10 +3,10 @@ node_modules/
 dist/
 dist-ssr/
 
-## Secrets
-.env
-.env.*
-!.env.example
+## Secrets (chỉ ignore file local cá nhân, giữ .env để Vite nhúng VITE_* lúc build)
+.env.local
+.env.*.local
+
 
 ## Git
 .git/

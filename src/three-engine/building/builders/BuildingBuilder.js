@@ -5,6 +5,7 @@ import { FloorBuilder } from './FloorBuilder.js';
 import { RampBuilder } from './RampBuilder.js';
 import { SlotBuilder } from './SlotBuilder.js';
 import { VehicleBuilder } from './VehicleBuilder.js';
+import { InstancedVehicleBuilder } from './InstancedVehicleBuilder.js';
 import { PropsBuilder } from './PropsBuilder.js';
 import { TollStationBuilder } from './TollStationBuilder.js';
 
@@ -22,6 +23,8 @@ export class BuildingBuilder {
     this.rampBuilder = new RampBuilder(this.materials);
     this.slotBuilder = new SlotBuilder(this.materials);
     this.vehicleBuilder = new VehicleBuilder();
+    this.vehicleInstancer = new InstancedVehicleBuilder(this.vehicleBuilder);
+    this.carSetBySlot = new Map();
     this.propsBuilder = new PropsBuilder(this.materials);
     this.tollStationBuilder = new TollStationBuilder(this.materials);
 
@@ -366,33 +369,14 @@ export class BuildingBuilder {
       this.slotPadMeshes.push(slotResults.padMesh);
       floorGroup.add(slotResults.group);
 
-      // Occupied vehicles (all uniform white cars, NO EV)
-      const floorVehicles = new THREE.Group();
-      floorVehicles.name = `vehicles_floor_${floorData.index}`;
-
-      floorSlots.forEach((slot) => {
-        if (slot.status === 'occupied' && slot.vehicle) {
-          const car = this.vehicleBuilder.createVehicle(slot.vehicle);
-          car.position.set(slot.position.x, 0.05, slot.position.z);
-          car.rotation.y = slot.rotationY;
-          floorVehicles.add(car);
-
-          // Wheel stop (chắn bánh) — small yellow rubber curb at rear of each occupied stall
-          const stopGeo = new THREE.BoxGeometry(1.6, 0.10, 0.20);
-          const stop = new THREE.Mesh(stopGeo, this.materials.wheelStop);
-          // Place ~1.8m behind car center in local stall coordinates, then rotate with slot
-          const stopOffset = new THREE.Vector3(0, 0.05, -1.8);
-          stopOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotationY);
-          stop.position.set(
-            slot.position.x + stopOffset.x,
-            0.05,
-            slot.position.z + stopOffset.z
-          );
-          stop.rotation.y = slot.rotationY;
-          stop.receiveShadow = true;
-          floorVehicles.add(stop);
-        }
+      // Occupied vehicles (all uniform white cars, NO EV) — vẽ dạng InstancedMesh để bật/tắt xe không bị giật.
+      // Mỗi ô giữ sẵn 1 xe (ẩn khi ô trống). Chặn bánh xe đã được vẽ riêng bởi SlotBuilder.
+      const cars = this.vehicleInstancer.build(floorSlots, {
+        name: `vehicles_floor_${floorData.index}`,
+        castShadow: false
       });
+      floorSlots.forEach((slot) => this.carSetBySlot.set(slot.id, cars));
+      const floorVehicles = cars.group;
       floorGroup.add(floorVehicles);
       this.floorVehicleGroups.push(floorVehicles);
 
@@ -420,6 +404,8 @@ export class BuildingBuilder {
       root,
       floorGroups: this.floorGroups,
       floorVehicleGroups: this.floorVehicleGroups,
+      // Cho xe vào / ra một ô: chỉ hiện / ẩn instance có sẵn của ô đó
+      setVehicleParked: (slotId, parked, vehicle) => this.carSetBySlot.get(slotId)?.setParked(slotId, parked, vehicle),
       slotPadMeshes: this.slotPadMeshes,
       slotBuilder: this.slotBuilder,
       updateElevator: this.elevatorUpdate,

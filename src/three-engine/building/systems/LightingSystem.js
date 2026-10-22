@@ -36,14 +36,16 @@ export class LightingSystem {
       this.envMap = pmremGenerator.fromScene(roomEnv, 0.04).texture;
       this.scene.environment = this.envMap;
       this.scene.environmentIntensity = 0.28;
+      roomEnv.dispose();
+      pmremGenerator.dispose();
     }
 
-    // 2. AmbientLight: Dịu nhẹ để giữ độ sâu tương phản dứt khoát cho bóng đổ
-    this.ambientLight = new THREE.AmbientLight(LIGHTS.ambientColor, LIGHTS.ambientIntensity);
+    // 2. AmbientLight: Dịu nhẹ cân bằng để giữ tương phản tốt cho bóng đổ kiến trúc
+    this.ambientLight = new THREE.AmbientLight(LIGHTS.ambientColor, 0.28);
     this.scene.add(this.ambientLight);
 
     // 3. HemisphereLight: Sky xanh mát + Ground be ấm hắt nhẹ vùng khuất
-    this.hemiLight = new THREE.HemisphereLight(LIGHTS.hemiSky, LIGHTS.hemiGround, LIGHTS.hemiIntensity);
+    this.hemiLight = new THREE.HemisphereLight(LIGHTS.hemiSky, LIGHTS.hemiGround, 0.45);
     this.hemiLight.position.set(0, 80, 0);
     this.scene.add(this.hemiLight);
 
@@ -89,35 +91,15 @@ export class LightingSystem {
     this.fillLight.castShadow = false;
     this.scene.add(this.fillLight);
 
-    // 6. PointLights bên trong các tầng đỗ xe (Tầng G, Tầng 1, Tầng 2)
+    // 6. Nhóm đèn nội thất (Dùng emissive từ dải đèn trần LED thay vì 18 PointLights tính toán per-pixel nặng)
     this.underfloorLights = new THREE.Group();
     this.underfloorLights.name = 'underfloor_interior_lights';
-
-    // y = 2.6 (Floor G), y = 6.4 (Floor 1), y = 10.2 (Floor 2)
-    const floorElevations = [2.6, 6.4, 10.2];
-    const xSpans = [-26, 0, 26];
-    const zSpans = [-8, 8];
-
-    floorElevations.forEach((y) => {
-      xSpans.forEach((x) => {
-        zSpans.forEach((z) => {
-          const pt = new THREE.PointLight(
-            LIGHTS.underfloorColor,
-            LIGHTS.underfloorIntensity,
-            LIGHTS.underfloorDistance,
-            2
-          );
-          pt.position.set(x, y, z);
-          pt.castShadow = false;
-          this.underfloorLights.add(pt);
-        });
-      });
-    });
     this.scene.add(this.underfloorLights);
 
-    // 7. Rooftop Night Floodlights Group
+    // 7. Rooftop Night Floodlights Group (Tắt visible vào ban ngày để Three.js không tốn shader overhead)
     this.nightLights = new THREE.Group();
     this.nightLights.name = 'rooftop_night_lights';
+    this.nightLights.visible = false;
     const lampPositions = [-30, -18, -6, 6, 18, 30];
     lampPositions.forEach((x) => {
       const pl = new THREE.PointLight(0xfff0d0, 0, 28, 2);
@@ -191,6 +173,7 @@ export class LightingSystem {
       });
 
       // 💡 ĐÈN CỘT SÂN THƯỢNG BẬT SÁNG:
+      this.nightLights.visible = true;
       this.nightLights.children.forEach((pl) => {
         pl.intensity = 32;
         pl.distance = 28;
@@ -202,25 +185,20 @@ export class LightingSystem {
         this.scene.environmentIntensity = 0.28;
       }
 
-      this.ambientLight.intensity = LIGHTS.ambientIntensity;
+      this.ambientLight.intensity = 0.28;
       this.ambientLight.color.setHex(LIGHTS.ambientColor);
 
       this.hemiLight.color.setHex(LIGHTS.hemiSky);
       this.hemiLight.groundColor.setHex(LIGHTS.hemiGround);
-      this.hemiLight.intensity = LIGHTS.hemiIntensity;
+      this.hemiLight.intensity = 0.45;
 
       this.dirLight.intensity = LIGHTS.dirIntensity;
       this.dirLight.color.setHex(LIGHTS.dirColor);
       if (this.rimLight) this.rimLight.intensity = 0.20;
       this.fillLight.intensity = LIGHTS.fillIntensity;
 
-      // Đèn nội thất dịu nhẹ ban ngày:
-      this.underfloorLights.children.forEach((pl) => {
-        pl.intensity = LIGHTS.underfloorIntensity;
-        pl.distance = LIGHTS.underfloorDistance;
-        pl.color.setHex(LIGHTS.underfloorColor);
-      });
-
+      // Tắt hoàn toàn group đèn đêm để Three.js không tính toán trong shader
+      this.nightLights.visible = false;
       this.nightLights.children.forEach((pl) => {
         pl.intensity = 0;
       });
@@ -236,6 +214,10 @@ export class LightingSystem {
     if (!this.isNight) {
       this.scene.background = this.studioBg;
     }
+  }
+
+  dispose() {
+    this.envMap?.dispose();
   }
 }
 

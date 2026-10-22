@@ -68,7 +68,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   }
 
   const buildingBuilder = new BuildingBuilder(activeBuildingConfig, slots);
-  const { root: buildingRoot, floorGroups, floorVehicleGroups, slotPadMeshes, slotBuilder, updateElevator, materials } = buildingBuilder.build();
+  const { root: buildingRoot, floorGroups, floorVehicleGroups, slotPadMeshes, slotBuilder, updateElevator, materials, setVehicleParked } = buildingBuilder.build();
   scene.add(buildingRoot);
 
   // Synchronize building lighting materials with lighting system
@@ -258,9 +258,14 @@ export function createBuildingViewer(appContainer, options = {}) {
   });
 
   /**
-   * Park Vehicle – create a 3D car mesh and position it in the slot
+   * Park Vehicle – show pre-allocated 3D car instance in the slot
    */
   listen('slot:park-vehicle', (slot) => {
+    if (setVehicleParked) {
+      setVehicleParked(slot.id, true, slot.vehicle);
+      return;
+    }
+
     if (vehicleMeshMap.has(slot.id)) {
       const old = vehicleMeshMap.get(slot.id);
       old.parent?.remove(old);
@@ -279,9 +284,14 @@ export function createBuildingViewer(appContainer, options = {}) {
   });
 
   /**
-   * Vacate Vehicle – remove the 3D car mesh from the scene
+   * Vacate Vehicle – hide 3D car instance in the slot
    */
   listen('slot:vacate-vehicle', (slot) => {
+    if (setVehicleParked) {
+      setVehicleParked(slot.id, false);
+      return;
+    }
+
     if (vehicleMeshMap.has(slot.id)) {
       const mesh = vehicleMeshMap.get(slot.id);
       mesh.parent?.remove(mesh);
@@ -347,8 +357,9 @@ export function createBuildingViewer(appContainer, options = {}) {
       hotspotModal?.destroy?.();
       hotspotSystem?.dispose?.();
 
-      // 3. Dispose raycasting & audio
+      // 3. Dispose raycasting & lighting & audio
       raycastSystem.dispose?.();
+      lightingSystem.dispose?.();
       audio.dispose?.();
 
       // 4. Dispose scene & WebGL renderer
