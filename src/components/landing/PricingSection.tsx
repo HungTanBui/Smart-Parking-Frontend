@@ -70,7 +70,7 @@ export const PricingSection: React.FC = () => {
     <section
       ref={containerRef}
       id="bang-gia"
-      className="py-20 sm:py-28 px-4 sm:px-6 bg-[#e8f7ee] text-[#0b3b2c] font-['Be_Vietnam_Pro',sans-serif]"
+      className="py-20 sm:py-28 px-4 sm:px-6 bg-[#e8f7ee] text-[#0b3b2c]"
     >
       <div className="max-w-[1040px] mx-auto">
         {/* Chỉ đưa chữ MINH BẠCH & CÔNG KHAI ra giữa như các phần trên */}

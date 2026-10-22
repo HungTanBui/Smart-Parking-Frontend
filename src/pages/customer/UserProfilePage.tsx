@@ -79,7 +79,7 @@ const UserProfilePage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
       <LotDetailHeader activeTab="profile" />
 
       <main className="flex-1 w-full bg-[var(--bg-page)]">

@@ -54,7 +54,7 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
       setModel(vehicle.model || '');
       setEngineType(vehicle.type || 'unspecify');
       setAutoPayment(vehicle.autoPayment ?? true);
-      
+
       const isBike = vehicle.vehicleType === 'Motorbike' || vehicle.vehicleType === 'motorcycle';
       setVehicleCategory(isBike ? 'Motorbike' : 'Car');
 
@@ -150,8 +150,8 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-6 flex flex-col gap-5 text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
-        
+      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-6 flex flex-col gap-5 text-[var(--text-main)]">
+
         {/* Header */}
         <div className="flex items-center justify-between pb-3.5 border-b border-[var(--border-main)]">
           <div className="flex items-center gap-2.5">
@@ -182,11 +182,11 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
                 {vehicle.brand} {vehicle.model}
               </span>
               <span className="text-[10px] text-[var(--text-muted)]">
-                Mã xe: <strong className="font-mono text-[var(--text-main)]">{vehicle.vehicleCode || `veh-${vehicle.id.slice(0, 8)}`}</strong>
+                Mã xe: <strong className="font-sans text-[var(--text-main)]">{vehicle.vehicleCode || `veh-${vehicle.id.slice(0, 8)}`}</strong>
               </span>
             </div>
           </div>
-          <span className="font-bold tracking-widest text-xs uppercase px-2.5 py-1 rounded bg-[var(--bg-surface-3)] text-[var(--primary)] border border-[var(--border-main)] font-mono">
+          <span className="font-bold tracking-widest text-xs uppercase px-2.5 py-1 rounded bg-[var(--bg-surface-3)] text-[var(--primary)] border border-[var(--border-main)] font-sans">
             {vehicle.licensePlate}
           </span>
         </div>
@@ -268,7 +268,7 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          
+
           {/* License Plate & Vehicle Category */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
             <div>
@@ -280,7 +280,7 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
                 value={plate}
                 onChange={(e) => setPlate(e.target.value)}
                 placeholder="VD: 51H-123.45 hoặc 12-A6 1123..."
-                className="w-full h-10 bg-[var(--bg-surface)] rounded-xl px-3.5 text-xs text-[var(--text-main)] font-mono font-bold uppercase border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none transition-all"
+                className="w-full h-10 bg-[var(--bg-surface)] rounded-xl px-3.5 text-xs text-[var(--text-main)] font-sans font-bold uppercase border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none transition-all"
                 required
               />
               <span className="text-[10px] text-[var(--text-muted)] mt-1 block">
@@ -296,11 +296,10 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setVehicleCategory('Car')}
-                  className={`rounded-xl border flex items-center justify-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
-                    vehicleCategory === 'Car'
+                  className={`rounded-xl border flex items-center justify-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${vehicleCategory === 'Car'
                       ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
                       : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
+                    }`}
                 >
                   <span className="material-symbols-outlined text-[16px]">directions_car</span>
                   <span>Ô tô</span>
@@ -309,11 +308,10 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setVehicleCategory('Motorbike')}
-                  className={`rounded-xl border flex items-center justify-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
-                    vehicleCategory === 'Motorbike'
+                  className={`rounded-xl border flex items-center justify-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${vehicleCategory === 'Motorbike'
                       ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
                       : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
+                    }`}
                 >
                   <span className="material-symbols-outlined text-[16px]">two_wheeler</span>
                   <span>Xe máy</span>
@@ -433,14 +431,12 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
             <button
               type="button"
               onClick={() => setAutoPayment(!autoPayment)}
-              className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer p-0.5 shrink-0 ${
-                autoPayment ? 'bg-[var(--primary)]' : 'bg-slate-700'
-              }`}
+              className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer p-0.5 shrink-0 ${autoPayment ? 'bg-[var(--primary)]' : 'bg-slate-700'
+                }`}
             >
               <div
-                className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                  autoPayment ? 'translate-x-5' : 'translate-x-0'
-                }`}
+                className={`w-5 h-5 rounded-full bg-white transition-transform ${autoPayment ? 'translate-x-5' : 'translate-x-0'
+                  }`}
               />
             </button>
           </div>

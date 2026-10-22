@@ -6,9 +6,13 @@ import VehiclesPage from './pages/customer/VehiclesPage';
 import LotOverviewPage from './pages/customer/LotOverviewPage';
 import MultiLotOverviewPage from './pages/admin/MultiLotOverviewPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
+import LotAdminDetailPage from './pages/admin/LotAdminDetailPage';
 import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
 import LoginPage from './pages/customer/LoginPage';
 import RegisterPage from './pages/customer/RegisterPage';
+import FindParkingPage from './pages/customer/FindParkingPage';
+import BookingPage from './pages/customer/BookingPage';
+import BookingHistoryPage from './pages/customer/BookingHistoryPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 import { useUserStore } from './stores/useUserStore';
@@ -36,7 +40,7 @@ function App() {
   return (
     <BrowserRouter>
       <Suspense fallback={
-        <div className="w-screen h-screen flex items-center justify-center bg-[#080d0c] text-slate-300 font-['Be_Vietnam_Pro',sans-serif]">
+        <div className="w-screen h-screen flex items-center justify-center bg-[#080d0c] text-slate-300">
           <div className="flex flex-col items-center gap-3">
             <div className="w-8 h-8 border-2 border-[#00E676] border-t-transparent rounded-full animate-spin" />
             <span className="text-sm">Đang tải SPACEIN...</span>
@@ -70,11 +74,19 @@ function App() {
 
           {/* Customer & Guest Routes (Phân quyền theo vai trò) */}
           <Route
+            path="/find"
+            element={
+              <ProtectedRoute>
+                <FindParkingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/lots"
             element={
-              <PublicOnlyRoute>
-                <Navigate to="/lots/lot-central" replace />
-              </PublicOnlyRoute>
+              <ProtectedRoute>
+                <Navigate to="/find" replace />
+              </ProtectedRoute>
             }
           />
           <Route
@@ -90,6 +102,22 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['admin', 'user', 'guest']}>
                 <Lot3DViewerPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/booking"
+            element={
+              <ProtectedRoute>
+                <BookingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/history"
+            element={
+              <ProtectedRoute>
+                <BookingHistoryPage />
               </ProtectedRoute>
             }
           />
@@ -125,6 +153,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['admin', 'manager']}>
                 <LotManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/lots/:lotId"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'manager']}>
+                <LotAdminDetailPage />
               </ProtectedRoute>
             }
           />

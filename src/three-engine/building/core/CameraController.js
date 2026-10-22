@@ -26,7 +26,7 @@ export class CameraController {
     this.controls.maxDistance = 240;
 
     // Default target
-    this.controls.target.set(0, 6, 0);
+    this.controls.target.set(0, 6.5, 0);
   }
 
   update() {

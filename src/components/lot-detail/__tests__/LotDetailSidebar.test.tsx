@@ -43,9 +43,18 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     );
 
     // Assert
-    expect(screen.getByText('Bãi xe Nguyễn Huệ')).toBeInTheDocument();
-    expect(screen.getByText(/68A Đường Nguyễn Huệ/)).toBeInTheDocument();
-    expect(screen.getByText('● Đang mở cửa')).toBeInTheDocument();
+    expect(screen.getByText('Bãi xe nhiều tầng A')).toBeInTheDocument();
+    expect(screen.getByText(/332 Tô Hiến Thành/)).toBeInTheDocument();
+    expect(screen.queryByText('Đang mở cửa')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Quay lại/i })).not.toBeInTheDocument();
+  });
+
+  it('calls onBack when clicking back button', () => {
+    const onBack = vi.fn();
+    render(<LotDetailSidebar activeTab="overview" onTabChange={vi.fn()} onBack={onBack} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Quay lại/i }));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it('renders provided facilityInfo data accurately', () => {
@@ -85,14 +94,16 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(onToggleCollapse).toHaveBeenCalledTimes(1);
   });
 
-  it('applies collapsed styling when isCollapsed is true', () => {
+  it('applies collapsed styling and shows expand button when isCollapsed is true', () => {
     // Arrange & Act
+    const onToggleCollapse = vi.fn();
     const { container } = render(
       <LotDetailSidebar
         facilityInfo={mockFacilityInfo}
         activeTab="overview"
         onTabChange={vi.fn()}
         isCollapsed={true}
+        onToggleCollapse={onToggleCollapse}
       />
     );
 
@@ -100,6 +111,12 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     const aside = container.querySelector('aside');
     expect(aside).toHaveClass('w-0');
     expect(aside).toHaveClass('opacity-0');
+
+    // Nút mở rộng cạnh bên vẫn hiển thị và click được khi thu vào
+    const expandBtn = screen.getByTitle('Mở rộng thông tin tòa nhà');
+    expect(expandBtn).toBeInTheDocument();
+    fireEvent.click(expandBtn);
+    expect(onToggleCollapse).toHaveBeenCalledTimes(1);
   });
 
   it('opens and closes the image lightbox modal', () => {
@@ -162,7 +179,7 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
 
     // Assert
     expect(openSpy).toHaveBeenCalledWith(
-      expect.stringContaining('google.com/maps/search'),
+      expect.stringContaining('google.com/maps/dir'),
       '_blank'
     );
   });

@@ -1,10 +1,14 @@
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import type { NaviState } from '@/components/mascot/navi/Navi';
 // @ts-ignore
 import { generateBuildingSlots, BUILDING_CONFIG } from '@/three-engine/building/data/buildingConfig.js';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { buildGuideRoute, dist, type Pt } from './naviRoute';
+
+const Navi = lazy(() => import('@/components/mascot/navi/Navi'));
 
 interface ParkingSVGMapProps {
   lotId: string;
@@ -245,6 +249,98 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
 
 ParkingSlotItem.displayName = 'ParkingSlotItem';
 
+const NaviGuide: React.FC<{ slot: any; floorIndex: number; pathRef: React.RefObject<SVGPathElement | null> }> = ({ slot, floorIndex, pathRef }) => {
+  const route = useMemo(() => buildGuideRoute(floorIndex, slot), [floorIndex, slot]);
+  const toD = (pts: Pt[]) => `M ${pts.map((p) => p.join(' ')).join(' L ')}`;
+  // The drawn line stops at the slot edge so it never covers the slot label
+  const [from, to] = route.slice(-2);
+  const k = Math.max(0, 1 - (slot.length || 5) / 2 / (dist(from, to) || 1));
+  const visible: Pt[] = [...route.slice(0, -1), [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k]];
+
+  return (
+    <g pointerEvents="none">
+      <path ref={pathRef} d={toD(route)} fill="none" stroke="none" />
+      <path d={toD(visible)} fill="none" stroke="#0284c7" strokeWidth="0.45" strokeDasharray="1.2 0.8" strokeLinecap="round" strokeLinejoin="round" opacity="0.85">
+        <animate attributeName="stroke-dashoffset" from="2" to="0" dur="0.6s" repeatCount="indefinite" />
+      </path>
+    </g>
+  );
+};
+
+const NAVI_SIZE = 72;
+const WALK_SPEED = 12;
+const FINGER_DX = NAVI_SIZE * 0.49;
+const FINGER_DY = NAVI_SIZE * 0.44;
+
+const NaviWalker: React.FC<{
+  routeKey: string;
+  svgRef: React.RefObject<SVGSVGElement | null>;
+  pathRef: React.RefObject<SVGPathElement | null>;
+}> = ({ routeKey, svgRef, pathRef }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [pose, setPose] = useState<{ state: NaviState; facing: 'left' | 'right' }>({ state: 'walk', facing: 'right' });
+
+  useEffect(() => {
+    const t0 = performance.now();
+    let lastX: number | null = null;
+    let facing: 'left' | 'right' = 'right';
+    let arrived = false;
+    let raf = 0;
+    let started = false;
+
+    const tick = () => {
+      if (!started) {
+        started = true;
+        setPose({ state: 'walk', facing });
+      }
+      const path = pathRef.current;
+      const svg = svgRef.current;
+      const box = boxRef.current;
+      const ctm = svg?.getScreenCTM();
+      if (path && box?.parentElement && ctm) {
+        const len = path.getTotalLength();
+        const along = Math.min(len, ((performance.now() - t0) / 1000) * WALK_SPEED);
+        const p = path.getPointAtLength(along);
+        const screen = new DOMPoint(p.x, p.y).matrixTransform(ctm);
+        const host = box.parentElement.getBoundingClientRect();
+        box.style.transform = `translate(${screen.x - host.left}px, ${screen.y - host.top}px) translate(-50%, -88%)`;
+        box.style.visibility = 'visible';
+
+        if (lastX !== null && Math.abs(p.x - lastX) > 0.01) {
+          const next = p.x < lastX ? 'left' : 'right';
+          if (next !== facing) {
+            facing = next;
+            setPose((s) => ({ ...s, facing }));
+          }
+        }
+        lastX = p.x;
+        if (!arrived && along >= len) {
+          arrived = true;
+          setPose({ state: 'point', facing: 'right' });
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [routeKey, svgRef, pathRef]);
+
+  return (
+    <div ref={boxRef} className="absolute left-0 top-0 z-10 pointer-events-none" style={{ visibility: 'hidden' }}>
+      <div
+        style={{
+          transform: pose.state === 'point' ? `translate(${-FINGER_DX}px, ${FINGER_DY}px)` : 'none',
+          transition: 'transform 0.4s ease-out',
+        }}
+      >
+        <Suspense fallback={<img src="/mascot/pbot_pointing.png" alt="" style={{ width: NAVI_SIZE * 0.8 }} />}>
+          <Navi state={pose.state} facing={pose.facing} size={NAVI_SIZE} fidget={false} />
+        </Suspense>
+      </div>
+    </div>
+  );
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. MAIN COMPONENT: PARKING SVG MAP
 // ─────────────────────────────────────────────────────────────────────────────
@@ -382,6 +478,12 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   const buildingWidth = BUILDING_CONFIG.dimensions.width;
   const buildingDepth = BUILDING_CONFIG.dimensions.depth;
 
+  const svgRef = useRef<SVGSVGElement>(null);
+  const guidePathRef = useRef<SVGPathElement>(null);
+  const guideTarget = floorSlots.find(
+    (s: any) => s.id === activeSelectedId && (liveSlotsMap[s.id]?.status ?? s.status) === 'available',
+  );
+
   return (
     <div
       className={`parking-svg-container relative w-full h-full flex items-center justify-center p-2 bg-[var(--scene-bg)] select-none overflow-hidden ${className}`}
@@ -394,6 +496,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
       }}
     >
       <svg
+        ref={svgRef}
         viewBox="-50 -28 100 58"
         xmlns="http://www.w3.org/2000/svg"
         className="w-full h-full max-h-[88vh]"
@@ -435,7 +538,11 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
             onLeave={handleLeave}
           />
         ))}
+
+        {guideTarget && <NaviGuide slot={guideTarget} floorIndex={activeFloorIndex} pathRef={guidePathRef} />}
       </svg>
+
+      {guideTarget && <NaviWalker routeKey={`${activeFloorIndex}:${guideTarget.id}`} svgRef={svgRef} pathRef={guidePathRef} />}
     </div>
   );
 };

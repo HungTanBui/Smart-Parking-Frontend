@@ -44,14 +44,13 @@ export class TollStationBuilder {
       metalness: 0.5
     });
 
-    this.glassMat = new THREE.MeshPhysicalMaterial({
+    this.glassMat = new THREE.MeshStandardMaterial({
       color: 0x93c5fd,
       transparent: true,
       opacity: 0.5,
       roughness: 0.1,
       metalness: 0.1,
-      transmission: 0.6,
-      ior: 1.5
+      depthWrite: false
     });
 
     this.steelMat = new THREE.MeshStandardMaterial({

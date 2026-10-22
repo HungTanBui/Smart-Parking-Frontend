@@ -42,12 +42,18 @@ describe('LotDetailHeader', () => {
     expect(screen.getByText('Trang chủ')).toBeInTheDocument();
     expect(screen.getByText('Tìm bãi')).toBeInTheDocument();
     expect(screen.getByText('Đặt chỗ')).toBeInTheDocument();
+    expect(screen.getByText('Lịch sử')).toBeInTheDocument();
     expect(screen.getByText('Xe')).toBeInTheDocument();
     expect(screen.getByText('Tôi')).toBeInTheDocument();
   });
 
   it('should navigate to corresponding routes on tab click', () => {
     // Arrange
+    useUserStore.getState().login({
+      name: 'Nguyen Van A',
+      email: 'vana@gmail.com',
+      role: 'user',
+    });
     const onTabChange = vi.fn();
     render(
       <MemoryRouter>
@@ -63,7 +69,17 @@ describe('LotDetailHeader', () => {
     // Act: Click "Tìm bãi"
     fireEvent.click(screen.getByText('Tìm bãi'));
     expect(onTabChange).toHaveBeenCalledWith('find');
-    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-central');
+    expect(mockNavigate).toHaveBeenCalledWith('/find');
+
+    // Act: Click "Đặt chỗ" -> form đặt chỗ
+    fireEvent.click(screen.getByText('Đặt chỗ'));
+    expect(onTabChange).toHaveBeenCalledWith('booking');
+    expect(mockNavigate).toHaveBeenCalledWith('/booking');
+
+    // Act: Click "Lịch sử"
+    fireEvent.click(screen.getByText('Lịch sử'));
+    expect(onTabChange).toHaveBeenCalledWith('history');
+    expect(mockNavigate).toHaveBeenCalledWith('/history');
 
     // Act: Click "Tôi"
     fireEvent.click(screen.getByText('Tôi'));

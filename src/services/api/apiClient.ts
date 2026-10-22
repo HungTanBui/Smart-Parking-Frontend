@@ -9,6 +9,7 @@ export interface ApiResponse<T = any> {
   message: string;
   data?: T;
   errors?: Record<string, string[]>;
+  errorCode?: string | null;
 }
 
 export class ApiError extends Error {

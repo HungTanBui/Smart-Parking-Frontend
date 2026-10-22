@@ -48,14 +48,13 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-6 flex flex-col gap-5 text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
-        
+      <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-6 flex flex-col gap-5 text-[var(--text-main)]">
+
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
           <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
-              isBlocked ? 'bg-red-500/15 text-red-500 border-red-500/30' : 'bg-red-500/10 text-red-400 border-red-500/20'
-            }`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${isBlocked ? 'bg-red-500/15 text-red-500 border-red-500/30' : 'bg-red-500/10 text-red-400 border-red-500/20'
+              }`}>
               <span className="material-symbols-outlined text-[24px]">
                 {isBlocked ? 'block' : 'delete_forever'}
               </span>
@@ -96,7 +95,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
                 <span className="material-symbols-outlined text-[18px]">warning</span>
                 <span>Hành động bị chặn theo điều khoản OR-USER-08</span>
               </div>
-              
+
               {isParked && (
                 <p className="leading-relaxed">
                   Phương tiện đang có phiên đỗ xe diễn ra tại <strong>{vehicle.activeParking?.lotName}</strong> (Vị trí ô <strong>{vehicle.activeParking?.slotCode}</strong>). Bạn bắt buộc phải thanh toán và cho xe rời bãi trước khi có thể gỡ xe khỏi tài khoản.
@@ -150,7 +149,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
             )}
 
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Bạn có chắc chắn muốn gỡ phương tiện <strong className="text-[var(--text-main)] font-mono">{vehicle.licensePlate}</strong> khỏi tài khoản cá nhân?
+              Bạn có chắc chắn muốn gỡ phương tiện <strong className="text-[var(--text-main)] font-sans">{vehicle.licensePlate}</strong> khỏi tài khoản cá nhân?
             </p>
             <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] text-[11px] text-[var(--text-muted)] border border-[var(--border-main)] flex items-start gap-2">
               <span className="material-symbols-outlined text-[16px] text-[var(--primary)] shrink-0 mt-0.5">info</span>

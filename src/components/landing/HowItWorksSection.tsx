@@ -90,7 +90,7 @@ export const HowItWorksSection: React.FC = () => {
     <section
       ref={containerRef}
       id="mo-phong-live"
-      className="py-24 px-4 sm:px-6 bg-[#f7fdf9] border-b border-[#d1fae5] font-['Be_Vietnam_Pro',sans-serif] overflow-hidden"
+      className="py-24 px-4 sm:px-6 bg-[#f7fdf9] border-b border-[#d1fae5] overflow-hidden"
     >
       <div className="max-w-[1140px] mx-auto">
 

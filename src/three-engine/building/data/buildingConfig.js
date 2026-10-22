@@ -89,8 +89,8 @@ export const BUILDING_CONFIG = {
     },
     {
       id: 4,
-      name: 'Sân Thượng (Rooftop)',
-      shortName: 'Sân Thượng',
+      name: 'Tầng Thượng (Rooftop)',
+      shortName: 'Tầng Thượng',
       subName: 'Rooftop Deck',
       description: 'Góc nhìn rộng từ trên cao bao quát toàn bộ mặt sàn tầng thượng, dải phân cách trung tâm với dàn đèn đường đôi uốn cong và các ô đỗ xe.',
       position: { x: 0.0, y: 13.5, z: 0.0 },
@@ -132,7 +132,7 @@ export const BUILDING_CONFIG = {
     { id: 'floor_0', index: 0, name: 'Floor G (Ground / Tầng Trệt)', shortName: 'G', elevation: 0, isRooftop: false, slotPrefix: 'G' },
     { id: 'floor_1', index: 1, name: 'Floor 1 (Level 1 / Tầng 1)', shortName: 'F1', elevation: 3.8, isRooftop: false, slotPrefix: '1' },
     { id: 'floor_2', index: 2, name: 'Floor 2 (Level 2 / Tầng 2)', shortName: 'F2', elevation: 7.6, isRooftop: false, slotPrefix: '2' },
-    { id: 'floor_3', index: 3, name: 'Floor 3 (Rooftop Deck / Sân Thượng)', shortName: 'Rooftop', elevation: 11.4, isRooftop: true, slotPrefix: '3' }
+    { id: 'floor_3', index: 3, name: 'Floor 3 (Rooftop Deck / Tầng Thượng)', shortName: 'Tầng thượng', elevation: 11.4, isRooftop: true, slotPrefix: '3' }
   ]
 };
 

@@ -70,7 +70,7 @@ export const FaqSection: React.FC = () => {
     <section
       ref={containerRef}
       id="hoi-dap"
-      className="py-24 px-4 sm:px-6 bg-[#f7fdf9] border-b border-[#d1fae5] font-['Be_Vietnam_Pro',sans-serif]"
+      className="py-24 px-4 sm:px-6 bg-[#f7fdf9] border-b border-[#d1fae5]"
     >
       <div className="max-w-[860px] mx-auto">
 

@@ -67,7 +67,7 @@ const savedUser = typeof window !== 'undefined' ? localStorage.getItem('spacein_
 const savedAccessToken = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
 const savedRefreshToken = typeof window !== 'undefined' ? localStorage.getItem('spacein_refresh_token') : null;
 
-let initialUserName = 'Khách vãng lai';
+let initialUserName = savedLogin ? 'Khách hàng' : '';
 let initialEmail: string | null = null;
 let initialUserId: string | null = savedLogin ? 'USR-001' : null;
 let initialRole: UserRole = savedLogin ? 'user' : 'guest';
@@ -90,7 +90,7 @@ if (savedUser && savedLogin) {
 
 export const useUserStore = create<UserState>((set) => ({
   userId: initialUserId,
-  userName: savedLogin ? initialUserName : 'Khách vãng lai',
+  userName: savedLogin ? initialUserName : '',
   email: initialEmail,
   avatarUrl: initialAvatarUrl,
   role: initialRole,
