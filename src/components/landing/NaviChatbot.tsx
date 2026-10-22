@@ -445,7 +445,7 @@ export const NaviChatbot: React.FC = () => {
   const handleClearHistory = () => {
     stopVoice();
     if (conversationId.current) {
-      assistantService.endConversation(conversationId.current).catch(() => {});
+      assistantService.endConversation(conversationId.current).catch(() => { });
       conversationId.current = undefined;
     }
     setMessages(INITIAL_MESSAGES);
@@ -639,10 +639,10 @@ export const NaviChatbot: React.FC = () => {
                       <div className={`max-w-[85%] space-y-1 ${isNavi ? 'text-left' : 'text-right'}`}>
                         <div
                           className={`inline-block text-left p-3.5 rounded-[16px] text-[13px] sm:text-sm leading-relaxed shadow-xs break-words ${isNavi
-                              ? msg.isError
-                                ? 'bg-red-50 text-red-700 border border-red-200 rounded-tl-sm'
-                                : 'bg-white text-[#0b3b2c] border border-[#d1fae5] rounded-tl-sm'
-                              : 'bg-gradient-to-r from-[#10b981] to-[#059669] text-white rounded-tr-sm font-medium whitespace-pre-line'
+                            ? msg.isError
+                              ? 'bg-red-50 text-red-700 border border-red-200 rounded-tl-sm'
+                              : 'bg-white text-[#0b3b2c] border border-[#d1fae5] rounded-tl-sm'
+                            : 'bg-gradient-to-r from-[#10b981] to-[#059669] text-white rounded-tr-sm font-medium whitespace-pre-line'
                             }`}
                         >
                           {isNavi ? <RichText text={msg.text} /> : msg.text}
@@ -828,8 +828,8 @@ export const NaviChatbot: React.FC = () => {
                   title={micLabel}
                   aria-label={micLabel}
                   className={`w-10 h-10 rounded-[12px] flex items-center justify-center transition-all cursor-pointer shrink-0 disabled:opacity-40 ${isListening
-                      ? 'bg-red-500 text-white animate-pulse'
-                      : 'bg-[#e8f7ee] text-[#059669] hover:bg-[#d1fae5] border border-[#c6f6d5]'
+                    ? 'bg-red-500 text-white animate-pulse'
+                    : 'bg-[#e8f7ee] text-[#059669] hover:bg-[#d1fae5] border border-[#c6f6d5]'
                     }`}
                 >
                   {isSpeaking ? <Square size={14} /> : <Mic size={16} />}
@@ -844,9 +844,7 @@ export const NaviChatbot: React.FC = () => {
                   <Send size={16} />
                 </button>
               </form>
-              <p className="hidden sm:block mt-1.5 text-[10px] text-gray-400 text-center">
-                Enter để gửi · Shift + Enter xuống dòng · Navi có thể nhầm, hãy kiểm tra lại thông tin quan trọng
-              </p>
+
             </div>
           </motion.div>
         )}

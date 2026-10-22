@@ -125,14 +125,14 @@ export class PropsBuilder {
       // Horizontal tread (perfectly flat)
       const tread = new THREE.Mesh(treadGeo, this.treadMat);
       tread.position.set(stepX, stepY - 0.022, z);
-      tread.castShadow = true;
+      tread.castShadow = false;
       tread.receiveShadow = true;
       flightGroup.add(tread);
 
       // Vertical support riser bracket under step
       const riser = new THREE.Mesh(riserGeo, this.steelMat);
       riser.position.set(stepX - (dx > 0 ? treadDepth * 0.45 : -treadDepth * 0.45), stepY - riserH / 2, z);
-      riser.castShadow = true;
+      riser.castShadow = false;
       flightGroup.add(riser);
     }
 
@@ -146,7 +146,7 @@ export class PropsBuilder {
     const topRail = new THREE.Mesh(topRailGeo, this.railingMat);
     topRail.position.set(midX, midY + railH, railZ);
     topRail.rotation.z = slope;
-    topRail.castShadow = true;
+    topRail.castShadow = false;
     flightGroup.add(topRail);
 
     // Mid Handrail
@@ -154,7 +154,7 @@ export class PropsBuilder {
     const midRail = new THREE.Mesh(midRailGeo, this.railingMat);
     midRail.position.set(midX, midY + midRailH, railZ);
     midRail.rotation.z = slope;
-    midRail.castShadow = true;
+    midRail.castShadow = false;
     flightGroup.add(midRail);
 
     // Vertical Baluster Posts standing upright
@@ -168,7 +168,7 @@ export class PropsBuilder {
 
       const post = new THREE.Mesh(postGeo, this.railingMat);
       post.position.set(px, py, railZ);
-      post.castShadow = true;
+      post.castShadow = false;
       flightGroup.add(post);
     }
 
@@ -698,11 +698,10 @@ export class PropsBuilder {
     }
 
     // Panoramic safety glass panes for the front
-    const glassMat = new THREE.MeshPhysicalMaterial({
+    const glassMat = new THREE.MeshStandardMaterial({
       color: 0x7dd3fc,
       metalness: 0.1,
       roughness: 0.08,
-      transmission: 0.72,
       transparent: true,
       opacity: 0.36,
       depthWrite: false
@@ -870,11 +869,10 @@ export class PropsBuilder {
 
     // Front Panoramic Glass (Facing outside North)
     const cFrontGlassGeo = new THREE.PlaneGeometry(cabinW - 0.18, cabinH - 0.45);
-    const cabinGlassMat = new THREE.MeshPhysicalMaterial({
+    const cabinGlassMat = new THREE.MeshStandardMaterial({
       color: 0x93c5fd,
       metalness: 0.1,
       roughness: 0.05,
-      transmission: 0.8,
       transparent: true,
       opacity: 0.42,
       depthWrite: false
@@ -952,11 +950,6 @@ export class PropsBuilder {
     const ceilingLight = new THREE.Mesh(ceilingLightGeo, ceilingLightMat);
     ceilingLight.position.y = cabinH - 0.225;
     cabinGroup.add(ceilingLight);
-
-    // Internal Warm Point Light illuminating the observation cabin
-    const cabinInteriorLight = new THREE.PointLight(0xfff7ed, 1.6, 7.0, 1.2);
-    cabinInteriorLight.position.set(0, cabinH - 0.5, 0);
-    cabinGroup.add(cabinInteriorLight);
 
     // Initial position: parked at Level 2 (y = 7.6)
     cabinGroup.position.set(0, 7.6, -0.15);
@@ -1524,14 +1517,14 @@ export class PropsBuilder {
       const topGeo = new THREE.BoxGeometry(len, plankH, plankThick);
       const top = new THREE.Mesh(topGeo, plankMat);
       top.position.set(mid, topY, z);
-      top.castShadow = true;
+      top.castShadow = false;
       top.receiveShadow = true;
       seg.add(top);
 
       // 2. Thanh nan ngang dẹt bản rộng phía dưới (Bottom wide plank)
       const bot = new THREE.Mesh(topGeo, plankMat);
       bot.position.set(mid, botY, z);
-      bot.castShadow = true;
+      bot.castShadow = false;
       bot.receiveShadow = true;
       seg.add(bot);
 
@@ -1550,7 +1543,7 @@ export class PropsBuilder {
         const px = x0 + (p / nPosts) * (x1 - x0);
         const post = new THREE.Mesh(postGeo, postMat);
         post.position.set(px, railH / 2, z);
-        post.castShadow = true;
+        post.castShadow = false;
         post.receiveShadow = true;
         seg.add(post);
       }
@@ -1568,14 +1561,14 @@ export class PropsBuilder {
       const topGeo = new THREE.BoxGeometry(plankThick, plankH, len);
       const top = new THREE.Mesh(topGeo, plankMat);
       top.position.set(x, topY, mid);
-      top.castShadow = true;
+      top.castShadow = false;
       top.receiveShadow = true;
       seg.add(top);
 
       // 2. Thanh nan ngang dẹt bản rộng phía dưới (Bottom wide plank)
       const bot = new THREE.Mesh(topGeo, plankMat);
       bot.position.set(x, botY, mid);
-      bot.castShadow = true;
+      bot.castShadow = false;
       bot.receiveShadow = true;
       seg.add(bot);
 
@@ -1594,7 +1587,7 @@ export class PropsBuilder {
         const pz = z0 + (p / nPosts) * (z1 - z0);
         const post = new THREE.Mesh(postGeo, postMat);
         post.position.set(x, railH / 2, pz);
-        post.castShadow = true;
+        post.castShadow = false;
         post.receiveShadow = true;
         seg.add(post);
       }

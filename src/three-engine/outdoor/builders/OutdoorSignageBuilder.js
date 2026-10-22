@@ -48,6 +48,14 @@ export class OutdoorSignageBuilder {
     this.texK = this._createLetterSignTexture('K');
     this.texL = this._createLetterSignTexture('L');
     this.wcArrowLeftTex = this._createWCDirectionalTexture('←');
+
+    // Shared geometries for all 26 sign posts
+    const poleH = 2.5;
+    this.signPoleGeo = new THREE.CylinderGeometry(0.045, 0.05, poleH, 12);
+    this.signCollarGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.08, 12);
+    const signW = 0.72, signH = 0.72, plateDepth = 0.10;
+    this.signPlateGeo = new THREE.BoxGeometry(signW, signH, plateDepth);
+    this.signFaceGeo = new THREE.PlaneGeometry(signW - 0.02, signH - 0.02);
   }
 
   /**
@@ -147,39 +155,33 @@ export class OutdoorSignageBuilder {
     const group = new THREE.Group();
 
     // 1. Cột thép mạ kẽm (chiều cao 2.5m)
-    const poleH = 2.5;
-    const poleGeo = new THREE.CylinderGeometry(0.045, 0.05, poleH, 16);
-    const pole = new THREE.Mesh(poleGeo, this.poleMat);
-    pole.position.y = poleH / 2;
+    const pole = new THREE.Mesh(this.signPoleGeo, this.poleMat);
+    pole.position.y = 2.5 / 2;
     pole.castShadow = true;
     group.add(pole);
 
     // Chân đế cột
-    const collarGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.08, 16);
-    const collar = new THREE.Mesh(collarGeo, this.poleMat);
+    const collar = new THREE.Mesh(this.signCollarGeo, this.poleMat);
     collar.position.y = 0.04;
     group.add(collar);
 
     // 2. Khung biển báo hộp vuông (2 MẶT CẢ BẮC LẪN NAM - CHỈ HIỂN THỊ CHỮ CÁI)
-    const signW = 0.72;
-    const signH = 0.72;
-    const plateDepth = 0.10; // Khung hộp 10cm bao bọc quanh cột thép
-    const plateGeo = new THREE.BoxGeometry(signW, signH, plateDepth);
-    const plate = new THREE.Mesh(plateGeo, this.plateMat);
+    const plateDepth = 0.10;
+    const plate = new THREE.Mesh(this.signPlateGeo, this.plateMat);
     plate.position.set(0, 2.05, 0);
-    plate.castShadow = true;
+    plate.castShadow = false;
     group.add(plate);
 
     if (tex) {
       const signMat = new THREE.MeshBasicMaterial({ map: tex });
 
       // Mặt phía Nam (+Z trong không gian chuẩn rotY = 0)
-      const southFace = new THREE.Mesh(new THREE.PlaneGeometry(signW - 0.02, signH - 0.02), signMat);
+      const southFace = new THREE.Mesh(this.signFaceGeo, signMat);
       southFace.position.set(0, 2.05, plateDepth / 2 + 0.003);
       group.add(southFace);
 
       // Mặt phía Bắc (-Z trong không gian chuẩn rotY = 0)
-      const northFace = new THREE.Mesh(new THREE.PlaneGeometry(signW - 0.02, signH - 0.02), signMat);
+      const northFace = new THREE.Mesh(this.signFaceGeo, signMat);
       northFace.rotation.y = Math.PI;
       northFace.position.set(0, 2.05, -plateDepth / 2 - 0.003);
       group.add(northFace);

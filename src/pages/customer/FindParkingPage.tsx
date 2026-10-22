@@ -85,7 +85,7 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     hasEV: false,
     isOpen: true,
     status: 'available',
-    tags: ['Tòa nhà 4 tầng', 'Có mái che', 'CCTV 24/7', 'Ramp tự động'],
+    tags: ['Bãi trong nhà', 'Có mái che'],
   },
   {
     id: 'lot-outdoor',
@@ -110,7 +110,7 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     hasEV: true,
     isOpen: true,
     status: 'available',
-    tags: ['Năng lượng mặt trời', 'Có sạc EV', 'Có mái che', 'Không gian mở'],
+    tags: ['Có sạc EV', 'Có mái che', 'Không gian mở'],
   },
 ];
 
@@ -122,12 +122,7 @@ const MAPLIBRE_LEAFLET_URL = 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.
 
 const GOONG_MAPTILES_KEY = import.meta.env.VITE_GOONG_MAPTILES_KEY || '';
 
-const createMapLayer = (L: any, currentTheme: string, currentMapType: 'vector' | 'satellite') => {
-  if (currentMapType === 'satellite') {
-    return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}', {
-      maxZoom: 19,
-    });
-  }
+const createMapLayer = (L: any, currentTheme: string) => {
 
   // Dùng Goong Map Vector Tiles nếu đã cấu hình key và có L.maplibreGL
   if (GOONG_MAPTILES_KEY && typeof L.maplibreGL === 'function') {
@@ -165,12 +160,29 @@ export default function FindParkingPage() {
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [sortBy, setSortBy] = useState<'distance' | 'available' | 'rating'>('distance');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [mapType, setMapType] = useState<'vector' | 'satellite'>('vector');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [isSidebarOpen] = useState(true);
-  const filterChipBase = 'px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)]';
-  const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]';
-  const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold';
+  const filterChipBase = 'px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)]';
+  const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]';
+  const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold shadow-2xs';
+
+  const toggleFilterTag = useCallback((tag: string) => {
+    setActiveFilter('all');
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  }, []);
+
+  const clearAllFilters = useCallback(() => {
+    setActiveFilter('all');
+    setSelectedTags([]);
+  }, []);
+
+  const activeFilterCount = useMemo(() => {
+    const set = new Set(selectedTags);
+    if (activeFilter !== 'all') set.add(activeFilter);
+    return set.size;
+  }, [selectedTags, activeFilter]);
 
   // Helper phân loại 2 trạng thái: Hết chỗ (Đỏ: full) và Còn chỗ (Xanh: available)
   const getLotAvailabilityStatus = useCallback((lot?: ParkingLotSummary | null): 'full' | 'available' => {
@@ -453,7 +465,7 @@ export default function FindParkingPage() {
       result = result.filter((lot) => {
         return selectedTags.every((st) => {
           if (st === 'available') return lot.availableSpots > 0;
-          if (st === 'indoor') return lot.isIndoor;
+          if (st === 'indoor' || st === 'Bãi trong nhà') return lot.isIndoor || lot.tags?.some((t) => t.toLowerCase() === 'bãi trong nhà');
           if (st === 'open_hours') return lot.isOpen;
           if (st === 'Có sạc EV') return lot.hasEV || lot.tags?.some((t) => t.toLowerCase().includes('sạc ev'));
           if (st === 'Có mái che') return lot.hasCanopy || lot.tags?.some((t) => t.toLowerCase().includes('mái che'));
@@ -636,7 +648,7 @@ export default function FindParkingPage() {
         });
         mapInstanceRef.current = map;
 
-        const baseLayer = createMapLayer(L, theme, mapType);
+        const baseLayer = createMapLayer(L, theme);
         baseLayer.addTo(map);
         tileLayerRef.current = baseLayer;
 
@@ -657,17 +669,17 @@ export default function FindParkingPage() {
     };
   }, []);
 
-  // Update Tile Layer when Theme or mapType toggles
+  // Update Tile Layer when Theme toggles
   useEffect(() => {
     if (!mapInstanceRef.current || !tileLayerRef.current) return;
     const L = (window as any).L;
     if (!L) return;
 
     mapInstanceRef.current.removeLayer(tileLayerRef.current);
-    const newLayer = createMapLayer(L, theme, mapType);
+    const newLayer = createMapLayer(L, theme);
     newLayer.addTo(mapInstanceRef.current);
     tileLayerRef.current = newLayer;
-  }, [theme, mapType]);
+  }, [theme]);
 
   // Update Markers when displayedLots or selectedLotId changes
   useEffect(() => {
@@ -706,8 +718,8 @@ export default function FindParkingPage() {
 
       const selectedRing = isSelected
         ? (isFull
-            ? '0 0 0 3px rgba(239, 68, 68, 0.45), 0 4px 12px rgba(239, 68, 68, 0.35)'
-            : '0 0 0 3px rgba(16, 185, 129, 0.45), 0 4px 12px rgba(0, 0, 0, 0.25)')
+          ? '0 0 0 3px rgba(239, 68, 68, 0.45), 0 4px 12px rgba(239, 68, 68, 0.35)'
+          : '0 0 0 3px rgba(16, 185, 129, 0.45), 0 4px 12px rgba(0, 0, 0, 0.25)')
         : '0 3px 8px rgba(0, 0, 0, 0.18)';
 
       const badgeHtml = `
@@ -825,7 +837,7 @@ export default function FindParkingPage() {
           <div className="w-full h-full absolute inset-0 z-0 flex flex-col items-center justify-center bg-[var(--bg-page)] text-[var(--text-muted)] pointer-events-none">
             <div className="flex items-center gap-3">
               <div className="size-5 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin" />
-              <span className="text-sm font-medium">Đang tải bản đồ vệ tinh thời gian thực...</span>
+              <span className="text-sm font-medium">Đang tải bản đồ thời gian thực...</span>
             </div>
           </div>
         )}
@@ -904,9 +916,10 @@ export default function FindParkingPage() {
           {/* PANEL 1: SEARCH & LOTS FLAT LIST */}
           <div className="w-[360px] sm:w-[380px] shrink-0 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl shadow-xl flex flex-col h-full pointer-events-auto overflow-hidden relative z-10">
             {/* Top Search & Filter Bar */}
-            <div className="p-3.5 border-b border-[var(--border-main)] bg-[var(--bg-surface)] flex flex-col gap-2.5 relative">
+            <div className="p-3.5 border-b border-[var(--border-main)] bg-[var(--bg-surface)] flex flex-col gap-2.5 relative z-30">
+              {/* Row 1: Search Input + Pinned Filter Popover Trigger */}
               <div className="flex items-center gap-2">
-                <div className="flex-1 relative flex items-center">
+                <div className="flex-1 relative flex items-center min-w-0">
                   <div className="absolute left-3 text-[var(--primary)] pointer-events-none flex items-center">
                     <MapPin className="size-4" />
                   </div>
@@ -922,25 +935,118 @@ export default function FindParkingPage() {
                   {searchQuery ? (
                     <button
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 text-slate-400 hover:text-slate-700 transition-colors p-0.5 cursor-pointer"
+                      className="absolute right-2.5 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors p-0.5 cursor-pointer"
                       aria-label="Xóa tìm kiếm"
                     >
                       <X className="size-3.5" />
                     </button>
                   ) : (
-                    <div className="absolute right-2.5 text-slate-400 pointer-events-none">
+                    <div className="absolute right-2.5 text-[var(--text-muted)] pointer-events-none">
                       <Search className="size-3.5" />
                     </div>
                   )}
                 </div>
 
+                {/* Nút "Bộ lọc" Popover cố định bên phải ô tìm kiếm (ngoài vùng overflow-x-auto để không bị cắt) */}
+                <div className="relative shrink-0" ref={filterDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
+                    className={`h-[38px] px-3 text-xs font-medium whitespace-nowrap transition-all border rounded-xl cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] ${activeFilterCount > 0 || isFilterDropdownOpen
+                      ? activeFilterChip
+                      : inactiveFilterChip
+                      }`}
+                    title="Các bộ lọc bổ sung"
+                  >
+                    <SlidersHorizontal className="size-3.5 shrink-0" />
+                    {activeFilterCount > 0 && (
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--on-primary)] text-[var(--primary)] leading-tight">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
 
+                  {/* Menu popover dropdown neo bên phải, hiển thị trọn vẹn trong Panel 1 */}
+                  {isFilterDropdownOpen && (
+                    <div className="absolute right-0 top-full mt-2 w-64 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl shadow-2xl z-50 p-3 text-xs text-[var(--text-main)]">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-main)]">
+                        <span className="text-xs font-bold text-[var(--text-main)]">
+                          Bộ lọc bổ sung
+                        </span>
+                        {activeFilterCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={clearAllFilters}
+                            className="text-[11px] text-[var(--primary)] hover:underline font-semibold cursor-pointer"
+                          >
+                            Xóa tất cả
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="space-y-1 max-h-64 overflow-y-auto pr-0.5">
+                        {[
+                          { tag: 'available', label: 'Còn chỗ trống' },
+                          { tag: 'open_hours', label: 'Đang mở cửa (24/7)' },
+                          { tag: 'Bãi trong nhà', label: 'Bãi trong nhà' },
+                          { tag: 'Có sạc EV', label: 'Có sạc EV' },
+                          { tag: 'Có mái che', label: 'Có mái che' },
+                          { tag: 'Không gian mở', label: 'Không gian mở' },
+                        ].map((item) => {
+                          const isChecked =
+                            selectedTags.includes(item.tag) ||
+                            (item.tag === 'available' && activeFilter === 'available') ||
+                            (item.tag === 'Bãi trong nhà' && (activeFilter === 'indoor' || selectedTags.includes('indoor'))) ||
+                            (item.tag === 'open_hours' && activeFilter === 'open') ||
+                            (item.tag === 'Có sạc EV' && activeFilter === 'ev');
+
+                          return (
+                            <label
+                              key={item.tag}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                toggleFilterTag(item.tag);
+                              }}
+                              className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between transition-colors cursor-pointer select-none ${isChecked
+                                ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
+                                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]'
+                                }`}
+                            >
+                              <span className="truncate">{item.label}</span>
+                              <div
+                                className={`size-4 rounded flex items-center justify-center border transition-all shrink-0 ${isChecked
+                                  ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                                  : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]'
+                                  }`}
+                              >
+                                {isChecked && <Check className="size-3 stroke-[3]" />}
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-2.5 mt-2 border-t border-[var(--border-main)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                        <span>
+                          Tìm thấy <strong className="text-[var(--text-main)]">{displayedLots.length}</strong> bãi xe
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIsFilterDropdownOpen(false)}
+                          className="px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] font-semibold hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
+                        >
+                          Xong
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Instant Search Autocomplete Dropdown */}
               {isSearchFocused && searchQuery.trim() && (
-                <div className="absolute top-[60px] left-3.5 right-3.5 z-50 bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto">
-                  <div className="px-3 py-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider bg-slate-50 border-b border-slate-100">
+                <div className="absolute top-[56px] left-3.5 right-3.5 z-50 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto">
+                  <div className="px-3 py-2 text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider bg-[var(--bg-surface-2)] border-b border-[var(--border-main)]">
                     Kết quả tìm kiếm ({searchResults.length})
                   </div>
                   {searchResults.length > 0 ? (
@@ -951,23 +1057,22 @@ export default function FindParkingPage() {
                           handleSelectLot(item, true);
                           setIsSearchFocused(false);
                         }}
-                        className="px-3 py-2.5 hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-3 border-b border-slate-100 last:border-none transition-colors"
+                        className="px-3 py-2.5 hover:bg-[var(--bg-surface-hover)] cursor-pointer flex items-center justify-between gap-3 border-b border-[var(--border-main)] last:border-none transition-colors"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="size-7 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center shrink-0 border border-emerald-100">
+                          <div className="size-7 bg-[var(--primary-soft)] text-[var(--primary)] rounded-lg flex items-center justify-center shrink-0 border border-[var(--border-accent)]">
                             <SquareParking className="size-4" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{item.name}</div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.address}</div>
+                            <div className="text-xs font-semibold text-[var(--text-main)] truncate">{item.name}</div>
+                            <div className="text-[11px] text-[var(--text-muted)] truncate">{item.address}</div>
                           </div>
                         </div>
                         <div
-                          className={`text-[11px] shrink-0 font-bold ${
-                            item.availableSpots === 0
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-emerald-600 dark:text-emerald-400'
-                          }`}
+                          className={`text-[11px] shrink-0 font-bold ${item.availableSpots === 0
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                            }`}
                         >
                           {item.availableSpots === 0
                             ? '0 chỗ trống'
@@ -976,57 +1081,30 @@ export default function FindParkingPage() {
                       </div>
                     ))
                   ) : (
-                    <div className="p-4 text-center text-xs text-slate-500">
+                    <div className="p-4 text-center text-xs text-[var(--text-muted)]">
                       Không tìm thấy bãi đỗ nào khớp với "{searchQuery}"
                     </div>
                   )}
                 </div>
               )}
 
-              {/* Quick Filter Chips & Dropdown Bộ lọc tích chọn (Checkbox) & Nút Dàn hàng / Thu gọn */}
-              <div className="relative">
+              {/* Row 2: Quick Filter Chips (Left) + Pinned Clear / Expand Controls (Right) */}
+              <div className="flex items-start gap-1.5">
                 <div
-                  className={`flex items-center gap-1.5 text-xs transition-all ${
-                    isFilterExpanded
-                      ? 'flex-wrap py-1'
-                      : 'overflow-x-auto pb-1.5 filter-chip-scrollbar'
-                  }`}
+                  className={`flex-1 min-w-0 flex items-center gap-1.5 text-xs transition-all ${isFilterExpanded
+                    ? 'flex-wrap py-0.5'
+                    : 'overflow-x-auto pb-1 filter-chip-scrollbar'
+                    }`}
                   style={{
                     scrollbarWidth: 'thin',
                   }}
                 >
-                  {/* Nút Dàn hàng / Thu gọn 1 hàng */}
+                  {/* Chip Tất cả (Đặt đầu tiên bên trái theo chuẩn UX) */}
                   <button
                     type="button"
-                    data-testid="btn-toggle-expand-filters"
-                    onClick={() => setIsFilterExpanded((prev) => !prev)}
-                    className={`px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors border rounded-lg cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] ${
-                      isFilterExpanded
-                        ? activeFilterChip
-                        : inactiveFilterChip
-                    }`}
-                    aria-label={isFilterExpanded ? 'Thu gọn bộ lọc' : 'Mở rộng bộ lọc'}
-                    title={isFilterExpanded ? 'Thu gọn bộ lọc về 1 hàng' : 'Mở bộ lọc ra nhiều hàng'}
-                  >
-                    <ChevronDown
-                      size={16}
-                      aria-hidden="true"
-                      className={`transition-transform ${isFilterExpanded ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-
-                  {/* Chip Tất cả */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveFilter('all');
-                      setSelectedTags([]);
-                    }}
-                    className={`${filterChipBase} ${
-                      activeFilter === 'all' && selectedTags.length === 0
-                        ? activeFilterChip
-                        : inactiveFilterChip
-                    }`}
+                    onClick={clearAllFilters}
+                    className={`${filterChipBase} ${activeFilterCount === 0 ? activeFilterChip : inactiveFilterChip
+                      }`}
                   >
                     Tất cả
                   </button>
@@ -1034,58 +1112,35 @@ export default function FindParkingPage() {
                   {/* Chip Còn chỗ */}
                   <button
                     type="button"
-                    onClick={() => {
-                      if (activeFilter === 'available') {
-                        setActiveFilter('all');
-                      } else {
-                        setActiveFilter('available');
-                      }
-                    }}
-                    className={`${filterChipBase} ${
-                      activeFilter === 'available'
-                        ? activeFilterChip
-                        : inactiveFilterChip
-                    }`}
+                    onClick={() => toggleFilterTag('available')}
+                    className={`${filterChipBase} ${selectedTags.includes('available') || activeFilter === 'available'
+                      ? activeFilterChip
+                      : inactiveFilterChip
+                      }`}
                   >
                     Còn chỗ
                   </button>
 
-                  {/* Chip Năng lượng mặt trời */}
+                  {/* Chip Bãi trong nhà */}
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedTags((prev) =>
-                        prev.includes('Năng lượng mặt trời')
-                          ? prev.filter((t) => t !== 'Năng lượng mặt trời')
-                          : [...prev, 'Năng lượng mặt trời']
-                      );
-                    }}
-                    className={`${filterChipBase} ${
-                      selectedTags.includes('Năng lượng mặt trời')
-                        ? activeFilterChip
-                        : inactiveFilterChip
-                    }`}
+                    onClick={() => toggleFilterTag('Bãi trong nhà')}
+                    className={`${filterChipBase} ${selectedTags.includes('Bãi trong nhà') || selectedTags.includes('indoor') || activeFilter === 'indoor'
+                      ? activeFilterChip
+                      : inactiveFilterChip
+                      }`}
                   >
-                    Năng lượng mặt trời
+                    Bãi trong nhà
                   </button>
 
                   {/* Chip Có sạc EV */}
                   <button
                     type="button"
-                    onClick={() => {
-                      if (activeFilter === 'ev' || selectedTags.includes('Có sạc EV')) {
-                        setActiveFilter('all');
-                        setSelectedTags((prev) => prev.filter((t) => t !== 'Có sạc EV'));
-                      } else {
-                        setActiveFilter('ev');
-                        setSelectedTags((prev) => [...prev, 'Có sạc EV']);
-                      }
-                    }}
-                    className={`${filterChipBase} ${
-                      activeFilter === 'ev' || selectedTags.includes('Có sạc EV')
-                        ? activeFilterChip
-                        : inactiveFilterChip
-                    }`}
+                    onClick={() => toggleFilterTag('Có sạc EV')}
+                    className={`${filterChipBase} ${selectedTags.includes('Có sạc EV') || activeFilter === 'ev'
+                      ? activeFilterChip
+                      : inactiveFilterChip
+                      }`}
                   >
                     Có sạc EV
                   </button>
@@ -1093,18 +1148,11 @@ export default function FindParkingPage() {
                   {/* Chip Có mái che */}
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedTags((prev) =>
-                        prev.includes('Có mái che')
-                          ? prev.filter((t) => t !== 'Có mái che')
-                          : [...prev, 'Có mái che']
-                      );
-                    }}
-                    className={`${filterChipBase} ${
-                      selectedTags.includes('Có mái che')
-                        ? activeFilterChip
-                        : inactiveFilterChip
-                    }`}
+                    onClick={() => toggleFilterTag('Có mái che')}
+                    className={`${filterChipBase} ${selectedTags.includes('Có mái che')
+                      ? activeFilterChip
+                      : inactiveFilterChip
+                      }`}
                   >
                     Có mái che
                   </button>
@@ -1112,199 +1160,105 @@ export default function FindParkingPage() {
                   {/* Chip Không gian mở */}
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedTags((prev) =>
-                        prev.includes('Không gian mở')
-                          ? prev.filter((t) => t !== 'Không gian mở')
-                          : [...prev, 'Không gian mở']
-                      );
-                    }}
-                    className={`${filterChipBase} ${
-                      selectedTags.includes('Không gian mở')
-                        ? activeFilterChip
-                        : inactiveFilterChip
-                    }`}
+                    onClick={() => toggleFilterTag('Không gian mở')}
+                    className={`${filterChipBase} ${selectedTags.includes('Không gian mở')
+                      ? activeFilterChip
+                      : inactiveFilterChip
+                      }`}
                   >
                     Không gian mở
                   </button>
+                </div>
 
-                  {/* Nút "Bộ lọc" Popover với Checkbox tích chọn */}
-                  <div className="relative shrink-0" ref={filterDropdownRef}>
+                {/* Cụm điều khiển cố định bên phải hàng chip: Xóa lọc + Mở rộng/Thu gọn dòng */}
+                <div className="flex items-center gap-1 shrink-0 pl-1 border-l border-[var(--border-main)]">
+                  {activeFilterCount > 0 && (
                     <button
                       type="button"
-                      onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
-                      className={`${filterChipBase} flex items-center gap-1.5 ${
-                        selectedTags.length > 0 || (activeFilter !== 'all' && activeFilter !== 'available')
-                          ? activeFilterChip
-                          : inactiveFilterChip
-                      }`}
-                      title="Các bộ lọc bổ sung"
-                    >
-                      <span>
-                        Bộ lọc{selectedTags.length > 0 && ` (${selectedTags.length})`}
-                      </span>
-                      {(selectedTags.length > 0 || (activeFilter !== 'all' && activeFilter !== 'available')) && (
-                        <span className="size-1.5 rounded-full bg-emerald-400 dark:bg-white" />
-                      )}
-                    </button>
-
-                    {/* Menu popover dropdown với Checkbox tích chọn đa dạng */}
-                    {isFilterDropdownOpen && (
-                      <div className="absolute left-0 mt-1.5 w-60 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl shadow-2xl z-50 p-2.5 text-xs text-[var(--text-main)]">
-                        <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[var(--border-main)]">
-                          <span className="text-[11px] font-bold text-[var(--text-main)]">
-                            Bộ lọc bổ sung
-                          </span>
-                          {(selectedTags.length > 0 || activeFilter !== 'all') && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedTags([]);
-                                setActiveFilter('all');
-                              }}
-                              className="text-[10px] text-[var(--primary)] hover:underline font-semibold cursor-pointer"
-                            >
-                              Xóa tất cả
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="space-y-1 max-h-64 overflow-y-auto pr-1">
-                          {[
-                            { tag: 'Năng lượng mặt trời', label: 'Năng lượng mặt trời' },
-                            { tag: 'Có sạc EV', label: 'Có sạc EV' },
-                            { tag: 'Không gian mở', label: 'Không gian mở' },
-                            { tag: 'Có mái che', label: 'Có mái che' },
-                            { tag: 'available', label: 'Còn chỗ trống' },
-                            { tag: 'indoor', label: 'Bãi trong nhà' },
-                            { tag: 'open_hours', label: 'Đang mở cửa (24/7)' },
-                          ].map((item) => {
-                            const isChecked =
-                              item.tag === 'available'
-                                ? activeFilter === 'available' || selectedTags.includes('available')
-                                : item.tag === 'indoor'
-                                  ? activeFilter === 'indoor' || selectedTags.includes('indoor')
-                                  : item.tag === 'open_hours'
-                                    ? activeFilter === 'open' || selectedTags.includes('open_hours')
-                                    : selectedTags.includes(item.tag) || (item.tag === 'Có sạc EV' && activeFilter === 'ev');
-
-                            return (
-                              <label
-                                key={item.tag}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  if (item.tag === 'available') {
-                                    setActiveFilter(activeFilter === 'available' ? 'all' : 'available');
-                                  } else if (item.tag === 'indoor') {
-                                    setActiveFilter(activeFilter === 'indoor' ? 'all' : 'indoor');
-                                  } else if (item.tag === 'open_hours') {
-                                    setActiveFilter(activeFilter === 'open' ? 'all' : 'open');
-                                  } else if (item.tag === 'Có sạc EV') {
-                                    if (activeFilter === 'ev' || selectedTags.includes('Có sạc EV')) {
-                                      setActiveFilter('all');
-                                      setSelectedTags((prev) => prev.filter((t) => t !== 'Có sạc EV'));
-                                    } else {
-                                      setActiveFilter('ev');
-                                      setSelectedTags((prev) => [...prev, 'Có sạc EV']);
-                                    }
-                                  } else {
-                                    setSelectedTags((prev) =>
-                                      prev.includes(item.tag)
-                                        ? prev.filter((t) => t !== item.tag)
-                                        : [...prev, item.tag]
-                                    );
-                                  }
-                                }}
-                                className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between transition-colors cursor-pointer select-none ${
-                                  isChecked
-                                    ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
-                                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)]'
-                                }`}
-                              >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span className="truncate">{item.label}</span>
-                                </div>
-                                <div
-                                  className={`size-4 rounded flex items-center justify-center border transition-all ${
-                                    isChecked
-                                      ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                                      : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]'
-                                  }`}
-                                >
-                                  {isChecked && <Check className="size-3 stroke-[3]" />}
-                                </div>
-                              </label>
-                            );
-                          })}
-                        </div>
-
-                        <div className="pt-2 mt-1.5 border-t border-[var(--border-main)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                          <span>{displayedLots.length} bãi xe khớp</span>
-                          <button
-                            type="button"
-                            onClick={() => setIsFilterDropdownOpen(false)}
-                            className="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--on-primary)] font-medium hover:bg-[var(--primary-hover)] cursor-pointer"
-                          >
-                            Xong
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Nút Xóa lọc nhanh khi có filter hoặc tag đang chọn */}
-                  {(activeFilter !== 'all' || selectedTags.length > 0) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveFilter('all');
-                        setSelectedTags([]);
-                      }}
-                      className="px-2 py-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1 shrink-0"
+                      onClick={clearAllFilters}
+                      className="px-2 py-1 text-[11px] font-medium text-[var(--status-occ)] hover:bg-[var(--bg-surface-hover)] rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1 shrink-0"
                       title="Xóa bộ lọc"
                     >
                       <X className="size-3" />
                       <span>Xóa lọc</span>
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    data-testid="btn-toggle-expand-filters"
+                    onClick={() => setIsFilterExpanded((prev) => !prev)}
+                    className={`p-1.5 text-xs font-medium transition-colors border rounded-lg cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] ${isFilterExpanded ? activeFilterChip : inactiveFilterChip
+                      }`}
+                    aria-label={isFilterExpanded ? 'Thu gọn bộ lọc' : 'Mở rộng bộ lọc'}
+                    title={isFilterExpanded ? 'Thu gọn bộ lọc về 1 hàng' : 'Mở bộ lọc ra nhiều hàng'}
+                  >
+                    <ChevronDown
+                      size={14}
+                      aria-hidden="true"
+                      className={`transition-transform duration-200 ${isFilterExpanded ? 'rotate-180' : ''}`}
+                    />
+                  </button>
                 </div>
               </div>
             </div>
 
-            {/* List Header with Sort & Ascending/Descending Toggle */}
-            <div className="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 text-xs bg-slate-50/70 dark:bg-slate-900/60">
-              <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+            {/* List Header with Sort Criteria (First) & Ascending/Descending Toggle (Second) */}
+            <div className="px-3.5 py-2.5 flex items-center justify-between border-b border-[var(--border-main)] text-xs bg-[var(--bg-surface-2)]/60">
+              <div className="flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
                 <span>Gần bạn</span>
-                <span className="text-slate-500 dark:text-slate-400 font-normal">{displayedLots.length} bãi xe</span>
+                <span className="text-[var(--text-muted)] font-normal">{displayedLots.length} bãi xe</span>
               </div>
-              <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <div className="flex items-center gap-1.5">
+                {/* Dropdown Tiêu chí sắp xếp (Đặt trước theo luồng đọc tự nhiên) */}
+                <div className="relative">
+                  <select
+                    id="sort-by-select"
+                    value={sortBy}
+                    onChange={(e) => {
+                      const nextSort = e.target.value as any;
+                      setSortBy(nextSort);
+                      if (nextSort === 'distance') setSortOrder('asc');
+                      else setSortOrder('desc');
+                    }}
+                    className="appearance-none bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--border-accent)] text-[var(--text-main)] font-semibold rounded-lg pl-2.5 pr-6 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--primary)] cursor-pointer text-[11px] transition-colors"
+                  >
+                    <option value="distance" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Khoảng cách</option>
+                    <option value="available" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Số chỗ trống</option>
+                    <option value="rating" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Đánh giá</option>
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-1.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
+                  />
+                </div>
+
                 {/* Nút bấm mũi tên đảo chiều sắp xếp: Ascending (Tăng dần) vs Descending (Giảm dần) */}
                 <button
                   type="button"
                   data-testid="btn-toggle-sort-order"
                   onClick={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
-                  title={`Thứ tự: ${
-                    sortBy === 'distance'
-                      ? sortOrder === 'asc'
-                        ? 'Gần nhất đến xa nhất (Click để đảo thành xa nhất trước)'
-                        : 'Xa nhất đến gần nhất (Click để đảo thành gần nhất trước)'
-                      : sortBy === 'available'
-                        ? sortOrder === 'desc'
-                          ? 'Nhiều chỗ đến ít chỗ (Click để đảo thành ít chỗ trước)'
-                          : 'Ít chỗ đến nhiều chỗ (Click để đảo thành nhiều chỗ trước)'
-                        : sortOrder === 'desc'
-                          ? 'Đánh giá cao đến thấp (Click để đảo thành thấp trước)'
-                          : 'Đánh giá thấp đến cao (Click để đảo thành cao trước)'
-                  }`}
+                  title={`Thứ tự: ${sortBy === 'distance'
+                    ? sortOrder === 'asc'
+                      ? 'Gần nhất đến xa nhất (Click để đảo thành xa nhất trước)'
+                      : 'Xa nhất đến gần nhất (Click để đảo thành gần nhất trước)'
+                    : sortBy === 'available'
+                      ? sortOrder === 'desc'
+                        ? 'Nhiều chỗ đến ít chỗ (Click để đảo thành ít chỗ trước)'
+                        : 'Ít chỗ đến nhiều chỗ (Click để đảo thành nhiều chỗ trước)'
+                      : sortOrder === 'desc'
+                        ? 'Đánh giá cao đến thấp (Click để đảo thành thấp trước)'
+                        : 'Đánh giá thấp đến cao (Click để đảo thành cao trước)'
+                    }`}
                   aria-label="Đảo chiều sắp xếp"
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shadow-2xs cursor-pointer select-none"
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--border-accent)] text-[var(--text-main)] transition-colors cursor-pointer select-none"
                 >
                   {sortOrder === 'asc' ? (
-                    <ArrowUp className="size-3.5 text-[var(--status-avail)] stroke-[2.5]" />
+                    <ArrowUp className="size-3.5 text-[var(--primary)] stroke-[2.5]" />
                   ) : (
-                    <ArrowDown className="size-3.5 text-[var(--status-avail)] stroke-[2.5]" />
+                    <ArrowDown className="size-3.5 text-[var(--primary)] stroke-[2.5]" />
                   )}
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="text-[11px] font-semibold text-[var(--text-main)]">
                     {sortBy === 'distance'
                       ? sortOrder === 'asc'
                         ? 'Gần → Xa'
@@ -1318,133 +1272,133 @@ export default function FindParkingPage() {
                           : 'Thấp → Cao'}
                   </span>
                 </button>
-
-                {/* Dropdown Tiêu chí sắp xếp */}
-                <div className="relative">
-                  <select
-                    id="sort-by-select"
-                    value={sortBy}
-                    onChange={(e) => {
-                      const nextSort = e.target.value as any;
-                      setSortBy(nextSort);
-                      if (nextSort === 'distance') setSortOrder('asc');
-                      else setSortOrder('desc');
-                    }}
-                    className="appearance-none bg-transparent border border-[var(--border-accent)] text-[var(--status-avail)] font-semibold rounded-lg pl-2 pr-7 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--status-avail)] cursor-pointer text-xs shadow-2xs"
-                  >
-                    <option value="distance" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Khoảng cách</option>
-                    <option value="available" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Số chỗ trống</option>
-                    <option value="rating" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Đánh giá</option>
-                  </select>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-[var(--status-avail)]"
-                  />
-                </div>
               </div>
             </div>
 
             {/* Flat Lots List: No individual cards, no rounded borders on items, separated by dividers */}
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-              {displayedLots.map((lot) => {
-                const isSelected = isDetailOpen && !isDetailExiting && lot.id === selectedLotId;
-                const availability = getLotAvailabilityStatus(lot);
-                const isFull = availability === 'full';
+            <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-main)] bg-[var(--bg-surface)]">
+              {displayedLots.length > 0 ? (
+                displayedLots.map((lot) => {
+                  const isSelected = isDetailOpen && !isDetailExiting && lot.id === selectedLotId;
+                  const availability = getLotAvailabilityStatus(lot);
+                  const isFull = availability === 'full';
 
-                return (
-                  <div
-                    key={lot.id}
-                    data-testid={`lot-card-${lot.id}`}
-                    onClick={() => handleSelectLot(lot, true)}
-                    onDoubleClick={() => handleDoubleClickLot(lot)}
-                    className={`group p-3 transition-colors cursor-pointer border-b border-slate-100 dark:border-slate-800 relative rounded-none ${
-                      isSelected
+                  return (
+                    <div
+                      key={lot.id}
+                      data-testid={`lot-card-${lot.id}`}
+                      onClick={() => handleSelectLot(lot, true)}
+                      onDoubleClick={() => handleDoubleClickLot(lot)}
+                      className={`group p-3 transition-colors cursor-pointer border-b border-[var(--border-main)] relative rounded-none ${isSelected
                         ? isFull
                           ? 'bg-rose-50/50 dark:bg-rose-950/20 border-l-4 border-l-rose-600'
                           : 'bg-emerald-50/40 dark:bg-emerald-950/20 border-l-4 border-l-emerald-600'
-                        : 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/80 border-l-4 border-l-transparent'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      {/* Thumbnail with slight rounding */}
-                      <div className="relative size-16 overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 rounded-lg">
-                        <img
-                          src={lot.thumbnail}
-                          alt={lot.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
-                          }}
-                        />
-                        <div className="absolute bottom-0 right-0 px-1 py-0.5 bg-black/75 text-[9px] font-semibold text-white rounded-tl flex items-center gap-0.5">
-                          <Star className="size-2 text-amber-400 fill-amber-400" />
-                          {lot.rating}
-                        </div>
-                      </div>
-
-                      {/* Content */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            {/* Chỉ để lại tên bãi xe, không thêm status Hết chỗ / Sắp hết bên cạnh */}
-                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
-                              {lot.name}
-                            </h3>
+                        : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)]/60 border-l-4 border-l-transparent'
+                        }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        {/* Thumbnail with slight rounding */}
+                        <div className="relative size-16 overflow-hidden bg-[var(--bg-surface-2)] shrink-0 border border-[var(--border-main)] rounded-lg">
+                          <img
+                            src={lot.thumbnail}
+                            alt={lot.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = 'none';
+                            }}
+                          />
+                          <div className="absolute bottom-0 right-0 px-1 py-0.5 bg-black/75 text-[9px] font-semibold text-white rounded-tl flex items-center gap-0.5">
+                            <Star className="size-2 text-amber-400 fill-amber-400" />
+                            {lot.rating}
                           </div>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
-                            {lot.distance}
-                          </span>
                         </div>
 
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                          {lot.address.split(',').slice(-2).join(', ').trim() || lot.address}
-                        </p>
-
-                        {/* Các tags đặc trưng bãi xe */}
-                        {lot.tags && lot.tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1.5">
-                            {lot.tags.map((tag) => (
-                              <span
-                                key={tag}
-                                className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 whitespace-nowrap"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-xs">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`size-2 rounded-full shrink-0 ${
-                                isFull
-                                  ? 'bg-rose-500'
-                                  : 'bg-emerald-500'
-                              }`}
-                            />
-                            <span
-                              className={`text-[11px] ${
-                                isFull
-                                  ? 'text-rose-600 dark:text-rose-400 font-bold'
-                                  : 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                              }`}
-                            >
-                              {isFull
-                                ? '0 chỗ trống'
-                                : `${lot.availableSpots} chỗ trống`}
+                        {/* Content */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {/* Chỉ để lại tên bãi xe, không thêm status Hết chỗ / Sắp hết bên cạnh */}
+                              <h3 className="text-sm font-semibold text-[var(--text-main)] truncate group-hover:text-[var(--primary)] transition-colors">
+                                {lot.name}
+                              </h3>
+                            </div>
+                            <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                              {lot.distance}
                             </span>
                           </div>
 
-                          <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                            {lot.priceDisplay}
-                          </span>
+                          <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 mt-0.5" title={lot.address}>
+                            {lot.address}
+                          </p>
+
+                          {/* Các tags đặc trưng bãi xe */}
+                          {lot.tags && lot.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {lot.tags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)] whitespace-nowrap"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-[var(--border-main)] text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`size-2 rounded-full shrink-0 ${isFull
+                                  ? 'bg-rose-500'
+                                  : 'bg-emerald-500'
+                                  }`}
+                              />
+                              <span
+                                className={`text-[11px] ${isFull
+                                  ? 'text-rose-600 dark:text-rose-400 font-bold'
+                                  : 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                  }`}
+                              >
+                                {isFull
+                                  ? '0 chỗ trống'
+                                  : `${lot.availableSpots} chỗ trống`}
+                              </span>
+                            </div>
+
+                            <span className="text-[11px] font-semibold text-[var(--text-main)]">
+                              {lot.priceDisplay}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
+                  );
+                })
+              ) : (
+                <div className="p-8 text-center flex flex-col items-center justify-center gap-2.5 text-[var(--text-muted)]">
+                  <div className="size-10 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)]">
+                    <SquareParking className="size-5" />
                   </div>
-                );
-              })}
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-[var(--text-main)]">
+                      Không tìm thấy bãi đỗ xe phù hợp
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Thử bỏ bớt tiêu chí lọc hoặc tìm kiếm với từ khóa khác.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearAllFilters();
+                      setSearchQuery('');
+                    }}
+                    className="mt-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
+                  >
+                    Đặt lại bộ lọc
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1652,11 +1606,10 @@ export default function FindParkingPage() {
                       <div className="py-3.5 flex items-start gap-3">
                         <Car
                           size={18}
-                          className={`shrink-0 mt-0.5 ${
-                            isLotFull(selectedLot)
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-[var(--primary)]'
-                          }`}
+                          className={`shrink-0 mt-0.5 ${isLotFull(selectedLot)
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-[var(--primary)]'
+                            }`}
                         />
                         <div className="flex-1 min-w-0 space-y-2">
                           <div className="flex items-center justify-between">
@@ -1683,11 +1636,10 @@ export default function FindParkingPage() {
                               )}
                             </div>
                             <span
-                              className={`text-xs font-bold ${
-                                isLotFull(selectedLot)
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : 'text-[var(--primary)]'
-                              }`}
+                              className={`text-xs font-bold ${isLotFull(selectedLot)
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-[var(--primary)]'
+                                }`}
                             >
                               {isLotFull(selectedLot)
                                 ? 'Hết chỗ'
@@ -1989,28 +1941,6 @@ export default function FindParkingPage() {
 
         {/* ── 4. MAP TOP-RIGHT FLOATING CONTROLS ───────────────────────────── */}
         <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2.5">
-          {/* Map Layer Switch (Vector vs Real Satellite) */}
-          <div className="p-1 bg-white border border-slate-200 rounded-xl shadow-lg flex items-center gap-1 text-xs ">
-            <button
-              onClick={() => setMapType('vector')}
-              className={`px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer ${mapType === 'vector'
-                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs font-semibold'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-            >
-              <span>Bản đồ</span>
-            </button>
-            <button
-              onClick={() => setMapType('satellite')}
-              className={`px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer ${mapType === 'satellite'
-                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs font-semibold'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-            >
-              <span>Vệ tinh</span>
-            </button>
-          </div>
-
           {/* Map Zoom & Recenter Dock */}
           <div className="flex flex-col bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100 overflow-hidden">
             <button

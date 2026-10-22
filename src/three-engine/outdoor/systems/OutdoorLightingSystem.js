@@ -39,6 +39,8 @@ export class OutdoorLightingSystem {
       this.envMap = pmremGenerator.fromScene(roomEnv, 0.04).texture;
       this.scene.environment = this.envMap;
       this.scene.environmentIntensity = 0.28;
+      roomEnv.dispose();
+      pmremGenerator.dispose();
     }
 
     // 2. AmbientLight: Dịu nhẹ để giữ độ sâu tương phản dứt khoát cho bóng đổ
@@ -127,7 +129,14 @@ export class OutdoorLightingSystem {
       if (this.canopyLedMat) {
         this.canopyLedMat.emissiveIntensity = 0.18;
       }
+      if (this.streetLightsGroup) {
+        this.streetLightsGroup.visible = false;
+      }
     }
+  }
+
+  dispose() {
+    this.envMap?.dispose();
   }
 }
 

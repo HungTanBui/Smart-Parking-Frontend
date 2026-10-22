@@ -62,6 +62,38 @@ export class LandscapeBuilder {
       roughness: 0.45,
       metalness: 0.65
     });
+
+    // Shared materials & geometries for street lamps
+    this.lampPoleMat = new THREE.MeshStandardMaterial({
+      color: COLORS.lampPost || 0xd4d8dd,
+      metalness: 0.85,
+      roughness: 0.22
+    });
+
+    this.lampEmitterMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff6e6,
+      emissiveIntensity: 0.2,
+      roughness: 0.05
+    });
+
+    this.lampBasePlateGeo = new THREE.CylinderGeometry(0.14, 0.16, 0.035, 12);
+    this.lampBaseCollarGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.12, 12);
+    this.lampJunctionGeo = new THREE.CylinderGeometry(0.052, 0.048, 0.10, 12);
+
+    const bodyW = 0.18, bodyH = 0.065, bodyL = 0.48;
+    this.lampBodyGeo = new THREE.BoxGeometry(bodyW, bodyH, bodyL);
+    this.lampTopDomeGeo = new THREE.CylinderGeometry(bodyW * 0.42, bodyW * 0.5, bodyL, 8);
+    this.lampTopDomeGeo.rotateX(Math.PI / 2);
+
+    this.lampNoseGeo = new THREE.SphereGeometry(bodyW / 2, 8, 8);
+    this.lampNoseGeo.scale(1, 0.6, 1.2);
+
+    this.lampCollarGeo = new THREE.CylinderGeometry(0.038, 0.046, 0.12, 8);
+    this.lampCollarGeo.rotateX(Math.PI / 2);
+
+    this.lampLensGeo = new THREE.PlaneGeometry(bodyW * 0.78, bodyL * 0.76);
+    this.lampLensGeo.rotateX(Math.PI / 2);
   }
 
   /**
@@ -239,50 +271,41 @@ export class LandscapeBuilder {
     const group = new THREE.Group();
     group.name = 'outdoor_dual_curved_lamp';
 
-    const poleMat = new THREE.MeshStandardMaterial({
-      color: COLORS.lampPost || 0xd4d8dd,
-      metalness: 0.85,
-      roughness: 0.22
-    });
-
-    const emitterMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xfff6e6,
-      emissiveIntensity: 0.2,
-      roughness: 0.05
-    });
+    const poleMat = this.lampPoleMat;
+    const emitterMat = this.lampEmitterMat;
 
     // 1. Base Plate & Collar
-    const basePlateGeo = new THREE.CylinderGeometry(0.14, 0.16, 0.035, 16);
-    const basePlate = new THREE.Mesh(basePlateGeo, poleMat);
+    const basePlate = new THREE.Mesh(this.lampBasePlateGeo, poleMat);
     basePlate.position.y = 0.018;
-    basePlate.castShadow = true;
+    basePlate.castShadow = false;
     basePlate.receiveShadow = true;
     group.add(basePlate);
 
-    const baseCollarGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.12, 16);
-    const baseCollar = new THREE.Mesh(baseCollarGeo, poleMat);
+    const baseCollar = new THREE.Mesh(this.lampBaseCollarGeo, poleMat);
     baseCollar.position.y = 0.07;
-    baseCollar.castShadow = true;
+    baseCollar.castShadow = false;
     group.add(baseCollar);
 
-    // 2. Tapered Mast
+    // 2. Tapered Mast (Only vertical mast casts shadow)
     const mastH = height - 1.1;
-    const poleGeo = new THREE.CylinderGeometry(0.048, 0.075, mastH, 16);
+    const poleGeo = new THREE.CylinderGeometry(0.048, 0.075, mastH, 12);
     const poleMesh = new THREE.Mesh(poleGeo, poleMat);
     poleMesh.position.y = mastH / 2 + 0.12;
     poleMesh.castShadow = true;
+    poleMesh.receiveShadow = true;
     group.add(poleMesh);
 
     // Junction
     const junctionY = mastH + 0.12;
-    const junctionGeo = new THREE.CylinderGeometry(0.052, 0.048, 0.10, 16);
-    const junction = new THREE.Mesh(junctionGeo, poleMat);
+    const junction = new THREE.Mesh(this.lampJunctionGeo, poleMat);
     junction.position.y = junctionY + 0.05;
-    junction.castShadow = true;
+    junction.castShadow = false;
     group.add(junction);
 
-    // 3. Twin Curved Arms
+    // 3. Twin Curved Arms (Optimized curve segments: 10 segments, 6 radial)
+    const bodyL = 0.48;
+    const bodyH = 0.065;
+
     [-1, 1].forEach((dir) => {
       const p0 = new THREE.Vector3(0, junctionY + 0.08, dir * 0.02);
       const p1 = new THREE.Vector3(0, junctionY + 0.38, dir * 0.16);
@@ -292,9 +315,9 @@ export class LandscapeBuilder {
       const p5 = new THREE.Vector3(0, junctionY + 0.95, dir * 1.55);
 
       const armCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3, p4, p5]);
-      const armGeo = new THREE.TubeGeometry(armCurve, 28, 0.028, 12, false);
+      const armGeo = new THREE.TubeGeometry(armCurve, 10, 0.028, 6, false);
       const armMesh = new THREE.Mesh(armGeo, poleMat);
-      armMesh.castShadow = true;
+      armMesh.castShadow = false;
       group.add(armMesh);
 
       // 4. Head
@@ -302,40 +325,26 @@ export class LandscapeBuilder {
       headGroup.position.set(0, junctionY + 0.94, dir * 1.58);
       headGroup.rotation.x = dir * 0.09;
 
-      const bodyW = 0.18;
-      const bodyH = 0.065;
-      const bodyL = 0.48;
-      const bodyGeo = new THREE.BoxGeometry(bodyW, bodyH, bodyL);
-      const bodyMesh = new THREE.Mesh(bodyGeo, poleMat);
+      const bodyMesh = new THREE.Mesh(this.lampBodyGeo, poleMat);
       bodyMesh.position.set(0, 0, dir * (bodyL / 2));
-      bodyMesh.castShadow = true;
+      bodyMesh.castShadow = false;
       headGroup.add(bodyMesh);
 
-      const topDomeGeo = new THREE.CylinderGeometry(bodyW * 0.42, bodyW * 0.5, bodyL, 12);
-      topDomeGeo.rotateX(Math.PI / 2);
-      const topDome = new THREE.Mesh(topDomeGeo, poleMat);
+      const topDome = new THREE.Mesh(this.lampTopDomeGeo, poleMat);
       topDome.position.set(0, bodyH * 0.4, dir * (bodyL / 2));
-      topDome.castShadow = true;
+      topDome.castShadow = false;
       headGroup.add(topDome);
 
-      const noseGeo = new THREE.SphereGeometry(bodyW / 2, 12, 12);
-      noseGeo.scale(1, 0.6, 1.2);
-      const nose = new THREE.Mesh(noseGeo, poleMat);
+      const nose = new THREE.Mesh(this.lampNoseGeo, poleMat);
       nose.position.set(0, 0, dir * (bodyL + 0.02));
-      nose.castShadow = true;
+      nose.castShadow = false;
       headGroup.add(nose);
 
-      const collarGeo = new THREE.CylinderGeometry(0.038, 0.046, 0.12, 12);
-      collarGeo.rotateX(Math.PI / 2);
-      const collar = new THREE.Mesh(collarGeo, poleMat);
+      const collar = new THREE.Mesh(this.lampCollarGeo, poleMat);
       collar.position.set(0, 0, -dir * 0.04);
       headGroup.add(collar);
 
-      const lensW = bodyW * 0.78;
-      const lensL = bodyL * 0.76;
-      const lensGeo = new THREE.PlaneGeometry(lensW, lensL);
-      lensGeo.rotateX(Math.PI / 2);
-      const lensMesh = new THREE.Mesh(lensGeo, emitterMat);
+      const lensMesh = new THREE.Mesh(this.lampLensGeo, emitterMat);
       lensMesh.position.set(0, -bodyH / 2 - 0.002, dir * (bodyL / 2));
       headGroup.add(lensMesh);
 

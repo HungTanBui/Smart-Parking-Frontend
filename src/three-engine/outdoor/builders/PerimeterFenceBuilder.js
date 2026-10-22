@@ -43,6 +43,12 @@ export class PerimeterFenceBuilder {
       side: THREE.DoubleSide,
       depthWrite: false
     });
+
+    const postW = 0.08;
+    const fenceHeight = 2.1;
+    this.postGeo = new THREE.BoxGeometry(postW, fenceHeight, postW);
+    this.capGeo = new THREE.ConeGeometry(postW * 0.75, 0.06, 4);
+    this.capGeo.rotateY(Math.PI / 4);
   }
 
   /**
@@ -108,23 +114,19 @@ export class PerimeterFenceBuilder {
     group.add(footing);
 
     // 2. Vertical Steel Posts along the segment
-    const postW = 0.08;
-    const postGeo = new THREE.BoxGeometry(postW, fenceHeight, postW);
-    const capGeo = new THREE.ConeGeometry(postW * 0.75, 0.06, 4);
-    capGeo.rotateY(Math.PI / 4);
-
     for (let i = 0; i < numPosts; i++) {
       const t = i / (numPosts - 1);
       const px = p1.x + dx * t;
       const pz = p1.z + dz * t;
 
-      const post = new THREE.Mesh(postGeo, this.postMat);
+      const post = new THREE.Mesh(this.postGeo, this.postMat);
       post.position.set(px, fenceHeight / 2 + footingH * 0.5, pz);
       post.castShadow = true;
       group.add(post);
 
-      const cap = new THREE.Mesh(capGeo, this.postMat);
+      const cap = new THREE.Mesh(this.capGeo, this.postMat);
       cap.position.set(px, fenceHeight + footingH * 0.5 + 0.03, pz);
+      cap.castShadow = false;
       group.add(cap);
     }
 
@@ -137,14 +139,14 @@ export class PerimeterFenceBuilder {
     const topRail = new THREE.Mesh(topRailGeo, this.postMat);
     topRail.position.set(midX, topRailY, midZ);
     topRail.rotation.y = angle;
-    topRail.castShadow = true;
+    topRail.castShadow = false;
     group.add(topRail);
 
     const botRailGeo = new THREE.BoxGeometry(railW, railW, length);
     const botRail = new THREE.Mesh(botRailGeo, this.postMat);
     botRail.position.set(midX, botRailY, midZ);
     botRail.rotation.y = angle;
-    botRail.castShadow = true;
+    botRail.castShadow = false;
     group.add(botRail);
 
     // 4. Welded Wire Mesh Infill Panels

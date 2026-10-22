@@ -85,7 +85,7 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       // 3. Generate slots & build lot
       slots = generateOutdoorSlots();
       const lotBuilder = new OutdoorLotBuilder(OUTDOOR_LOT_CONFIG, slots);
-      const { root: lotRoot, slotPadMeshes, slotBuilder, floorVehicleGroups, canopyLedMat, streetLightsGroup } = lotBuilder.build();
+      const { root: lotRoot, slotPadMeshes, slotBuilder, floorVehicleGroups, canopyLedMat, streetLightsGroup, setVehicleParked } = lotBuilder.build();
       scene.add(lotRoot);
 
       lightingSystem.registerMaterials({ canopyLedMat, streetLightsGroup });
@@ -138,8 +138,10 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
                     ? new Date(apiSlot.lastStatusChangedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
                     : '10:00',
                 };
+                setVehicleParked?.(slot.id, true, slot.vehicle);
               } else {
                 slot.vehicle = null;
+                setVehicleParked?.(slot.id, false);
               }
             }
           });
@@ -324,6 +326,11 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       });
 
       listen('slot:park-vehicle', (slot) => {
+        if (setVehicleParked) {
+          setVehicleParked(slot.id, true, slot.vehicle);
+          return;
+        }
+
         if (vehicleMeshMap.has(slot.id)) {
           const old = vehicleMeshMap.get(slot.id);
           old.parent?.remove(old);
@@ -338,6 +345,11 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       });
 
       listen('slot:vacate-vehicle', (slot) => {
+        if (setVehicleParked) {
+          setVehicleParked(slot.id, false);
+          return;
+        }
+
         if (vehicleMeshMap.has(slot.id)) {
           const mesh = vehicleMeshMap.get(slot.id);
           mesh.parent?.remove(mesh);
@@ -396,6 +408,7 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       autoTourSystem = null;
 
       raycastSystem?.dispose?.();
+      lightingSystem?.dispose?.();
 
       facility.sceneManager = null;
       facility.raycastSystem = null;
@@ -414,7 +427,7 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
     },
 
     getStats() {
-      const total = slots.length || 200;
+      const total = slots.length || 232;
       const available = slots.filter((s) => s.status === 'available').length || 68;
       const occupied = slots.filter((s) => s.status === 'occupied').length || 108;
       const reserved = slots.filter((s) => s.status === 'reserved').length || 24;
