@@ -123,7 +123,8 @@ export class RaycastSystem {
       const target = this.slots.find((s) => s.id === slotId);
       if (target) {
         this.setSelectedSlot(target);
-        bus.emit('camera:fly-to-slot', target);
+        // Picked outside the scene (Navi, a link): walk the camera there step by step instead of cutting to it
+        bus.emit('camera:tour-to-slot', target);
       }
     });
   }

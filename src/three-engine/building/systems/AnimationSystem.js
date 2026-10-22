@@ -30,6 +30,43 @@ export class AnimationSystem {
       pos: { x: 0, y: 58, z: 92 },
       target: { x: 0, y: 6.5, z: 0 }
     };
+
+    // Pending steps of tourToSlot(); the user taking the camera ends the tour
+    this._tour = null;
+    this._tourFloor = null;
+    controls.addEventListener?.('start', () => this.cancelTour());
+  }
+
+  // ─── Slot tour ─────────────────────────────────────────────────────────────
+
+  /**
+   * Shows a slot picked outside the scene (Navi, a shared link) step by step: the whole lot, then its floor, then the slot.
+   * A direct cut was too fast to follow (Khôi, 22/10). Seconds: ~1.1 move + hold, ~1.0 move + hold, then the 1.2 s slot fly.
+   */
+  tourToSlot(slot) {
+    if (!slot) return;
+    this.cancelTour();
+    if (this.activeIsolatedFloor === null && !this.isExploded) {
+      this._killAllTweens();
+      this._animateCamera(this.cameraDefault.pos, this.cameraDefault.target, 1.1);
+    } else {
+      this.resetIsolation();
+    }
+    this._tourFloor = slot.floorIndex ?? null;
+    this._tour = gsap.timeline({ onComplete: () => this.cancelTour() });
+    if (this._tourFloor !== null) this._tour.call(() => this.isolateFloor(this._tourFloor), null, 2.0);
+    this._tour.call(() => this.flyToSlot(slot), null, this._tourFloor !== null ? 3.8 : 2.0);
+  }
+
+  cancelTour() {
+    this._tour?.kill();
+    this._tour = null;
+    this._tourFloor = null;
+  }
+
+  /** The floor a running tour is heading to (the page asks for that same floor while the tour shows the whole lot) */
+  get tourFloor() {
+    return this._tour ? this._tourFloor : null;
   }
 
   // ─── Internal helpers ──────────────────────────────────────────────────────

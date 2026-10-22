@@ -234,19 +234,44 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
         animateCamera(cameraPos, target, 1.2);
       }
 
+      // A slot picked outside the scene (Navi, link): the whole lot first, then the slot (a direct cut was too fast to follow)
+      let tourStep = null;
+      const cancelTour = () => {
+        tourStep?.kill();
+        tourStep = null;
+      };
+      controls.addEventListener('start', cancelTour);
+      unsubs.push(() => {
+        cancelTour();
+        controls.removeEventListener('start', cancelTour);
+      });
+
       // 8. Event Bus Routing
       listen('camera:preset', (presetName) => {
+        cancelTour();
         const p = cameraPresets[presetName] || cameraPresets.overview;
         animateCamera(p.pos, p.target, 1.2);
       });
 
       listen('camera:fly-to-hotspot', (spot) => {
         if (!spot) return;
+        cancelTour();
         animateCamera(spot.cameraPos, spot.cameraTarget, 1.4);
       });
 
       listen('camera:fly-to-slot', (slot) => {
+        cancelTour();
         flyToSlot(slot);
+      });
+
+      listen('camera:tour-to-slot', (slot) => {
+        if (!slot) return;
+        cancelTour();
+        animateCamera(cameraPresets.overview.pos, cameraPresets.overview.target, 1.2);
+        tourStep = gsap.delayedCall(2.2, () => {
+          tourStep = null;
+          flyToSlot(slot);
+        });
       });
 
       listen('ui:toggle-night', (isNight) => {

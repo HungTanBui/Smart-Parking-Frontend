@@ -130,10 +130,14 @@ export function createBuildingViewer(appContainer, options = {}) {
   // ── Event Bus Routing ────────────────────────────────────────────────────
 
   listen('ui:isolate-floor', (floorIndex) => {
+    // The page syncs its floor to the slot's floor while the slot tour still shows the whole lot: the tour gets there
+    if (floorIndex !== null && floorIndex === animationSystem.tourFloor) return;
+    animationSystem.cancelTour();
     animationSystem.isolateFloor(floorIndex);
   });
 
   listen('ui:toggle-explode', (isExploded) => {
+    animationSystem.cancelTour();
     animationSystem.toggleExplode(isExploded);
   });
 
@@ -170,11 +174,18 @@ export function createBuildingViewer(appContainer, options = {}) {
   });
 
   listen('camera:preset', (presetName) => {
+    animationSystem.cancelTour();
     animationSystem.setCameraPreset(presetName);
   });
 
   listen('camera:fly-to-hotspot', (spot) => {
+    animationSystem.cancelTour();
     animationSystem.flyToHotspot(spot);
+  });
+
+  // A slot picked outside the scene (Navi, link): whole lot → floor → slot
+  listen('camera:tour-to-slot', (slot) => {
+    animationSystem.tourToSlot(slot);
   });
 
   // Auto Tour request routing
@@ -188,6 +199,7 @@ export function createBuildingViewer(appContainer, options = {}) {
    */
   listen('camera:fly-to-slot', (slot) => {
     if (!slot) return;
+    animationSystem.cancelTour();
     animationSystem.flyToSlot(slot);
   });
 
@@ -338,6 +350,7 @@ export function createBuildingViewer(appContainer, options = {}) {
     dispose() {
       // 1. Stop auto tour & timers
       autoTourSystem.dispose?.();
+      animationSystem.cancelTour();
 
       // 2. Dispose UI components
       hud?.destroy?.();
