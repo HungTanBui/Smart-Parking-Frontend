@@ -13,8 +13,9 @@ import {
   Maximize2,
   Minimize2,
   MapPin,
+  Box,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue } from 'framer-motion';
 import { ApiError } from '@/services/api/apiClient';
 import {
   assistantService,
@@ -67,6 +68,21 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 const MAX_INPUT_HEIGHT = 112;
+
+// Where the user dragged the launcher (offset from its bottom-right corner), kept across pages; per browser only
+const LAUNCHER_POSITION_KEY = 'navi_launcher_offset';
+
+const savedLauncherOffset = (): { x: number; y: number } => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAUNCHER_POSITION_KEY) ?? 'null');
+    // A smaller window than when it was saved could leave the launcher off screen: start from the corner then
+    if (typeof saved?.x === 'number' && typeof saved?.y === 'number'
+        && Math.abs(saved.x) < window.innerWidth - 80 && Math.abs(saved.y) < window.innerHeight - 80) return saved;
+  } catch {
+    // storage blocked or corrupt: the default corner is fine
+  }
+  return { x: 0, y: 0 };
+};
 
 const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -188,6 +204,24 @@ export const NaviChatbot: React.FC = () => {
   const stopListening = useRef<(() => void) | null>(null);
   const conversationId = useRef<string | undefined>(undefined);
   const location = useRef<Promise<GeoLocation | undefined> | undefined>(undefined);
+
+  // Draggable launcher: a drag must not count as a click that opens the chat
+  const dragArea = useRef<HTMLDivElement>(null);
+  const dragged = useRef(false);
+  const [launcherStart] = useState(savedLauncherOffset);
+  const launcherX = useMotionValue(launcherStart.x);
+  const launcherY = useMotionValue(launcherStart.y);
+  const openFromLauncher = () => {
+    if (dragged.current) return;
+    setIsOpen(true);
+  };
+  const saveLauncherOffset = () => {
+    try {
+      localStorage.setItem(LAUNCHER_POSITION_KEY, JSON.stringify({ x: launcherX.get(), y: launcherY.get() }));
+    } catch {
+      // not remembered across pages, still draggable
+    }
+  };
 
   // The listener below is registered once, so it reaches the latest handleSend through this ref
   const sendRef = useRef<(text: string) => void>(() => {});
@@ -417,20 +451,36 @@ export const NaviChatbot: React.FC = () => {
 
   return (
     <div>
-      {/* Floating Navi Avatar Trigger (Bottom-Right) */}
+      {/* Bounds of the draggable launcher: the whole viewport */}
+      <div ref={dragArea} className="fixed inset-0 pointer-events-none" aria-hidden="true" />
+
+      {/* Floating Navi Avatar Trigger (Bottom-Right), draggable anywhere on screen */}
       {!isOpen && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.8, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.3 }}
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-3"
+          drag
+          dragMomentum={false}
+          dragElastic={0}
+          dragConstraints={dragArea}
+          style={{ x: launcherX, y: launcherY, touchAction: 'none' }}
+          onPointerDown={() => {
+            dragged.current = false;
+          }}
+          onDragStart={() => {
+            dragged.current = true;
+          }}
+          onDragEnd={saveLauncherOffset}
+          title="Kéo để di chuyển Navi"
+          className="fixed bottom-6 right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing"
         >
           {/* Subtle invitation speech balloon */}
           <motion.div
             initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.5, duration: 0.4 }}
-            onClick={() => setIsOpen(true)}
+            onClick={openFromLauncher}
             className="hidden md:flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-[#c6f6d5] shadow-lg text-xs font-bold text-[#0b3b2c] cursor-pointer hover:border-[#10b981] transition-all"
           >
             <span className="w-2 h-2 rounded-full bg-[#10b981] animate-pulse" />
@@ -439,7 +489,7 @@ export const NaviChatbot: React.FC = () => {
 
           {/* Trigger Button with Navi Mascot Icon */}
           <button
-            onClick={() => setIsOpen(true)}
+            onClick={openFromLauncher}
             className="relative w-15 h-15 rounded-full bg-gradient-to-b from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] p-1.5 shadow-[0_8px_30px_rgba(16,185,129,0.35)] hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer group"
             title="Mở Trợ lý ảo Navi"
           >
@@ -582,22 +632,29 @@ export const NaviChatbot: React.FC = () => {
                               {msg.actions.map((a, i) => {
                                 const slot = slotOf(a);
                                 if (slot) {
-                                  const href = slotLink(slot);
+                                  if (!slotLink(slot)) return null;
                                   // On that lot's map page the slot is selected in place; elsewhere the link opens the page
-                                  return href ? (
-                                    <a
-                                      key={i}
-                                      href={href}
-                                      onClick={(e) => {
-                                        if (selectSlotOnPage(slot)) e.preventDefault();
-                                      }}
-                                      className="px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
-                                    >
-                                      <MapPin size={13} className="shrink-0" />
-                                      <span className="flex-1">{a.label}</span>
-                                      <ChevronRight size={14} />
-                                    </a>
-                                  ) : null;
+                                  return (
+                                    <div key={i} className="flex gap-1.5">
+                                      {(['2d', '3d'] as const).map((view) => {
+                                        const target = { ...slot, view };
+                                        return (
+                                          <a
+                                            key={view}
+                                            href={slotLink(target)!}
+                                            onClick={(e) => {
+                                              if (selectSlotOnPage(target)) e.preventDefault();
+                                            }}
+                                            className={`${view === '2d' ? 'flex-1' : ''} px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs`}
+                                          >
+                                            {view === '2d' ? <MapPin size={13} className="shrink-0" /> : <Box size={13} className="shrink-0" />}
+                                            <span className="flex-1">{view === '2d' ? a.label : 'Xem 3D'}</span>
+                                            <ChevronRight size={14} />
+                                          </a>
+                                        );
+                                      })}
+                                    </div>
+                                  );
                                 }
                                 return a.url ? (
                                   <a

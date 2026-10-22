@@ -58,7 +58,11 @@ vi.mock('@/services/realtime/signalr.service', () => ({
 }));
 
 vi.mock('@/three-engine/ParkingCanvas', () => ({
-  default: () => <div data-testid="mock-parking-canvas">Mock 3D Canvas</div>,
+  default: ({ focusSlot, floorId }: any) => (
+    <div data-testid="mock-parking-canvas" data-focus={focusSlot?.code ?? ''} data-floor={floorId ?? ''}>
+      Mock 3D Canvas
+    </div>
+  ),
 }));
 
 vi.mock('@/components/lot-detail/ParkingSVGMap', () => ({
@@ -150,9 +154,8 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       });
     });
 
-    it('selects the slot Navi picked for this lot: switches floor and tells the 3D view', () => {
+    it('selects the slot Navi picked for this lot: switches floor on the 2D map', () => {
       // Arrange
-      const emit = vi.spyOn(bus, 'emit');
       renderWithLotId('lot-central', '?view=2d');
 
       // Act
@@ -166,9 +169,39 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       const map = screen.getByTestId('mock-indoor-svg-map');
       expect(map).toHaveAttribute('data-selected', '2-E03');
       expect(map).toHaveAttribute('data-floor', '2');
-      expect(emit).toHaveBeenCalledWith('slot:select-by-id', '2-E03');
       expect(screen.getAllByText(/Khu E/).length).toBeGreaterThan(0);
+    });
+
+    it('"Xem 3D" switches to the 3D view, which flies to the slot on its floor', () => {
+      // Arrange
+      const emit = vi.spyOn(bus, 'emit');
+      renderWithLotId('lot-central', '?view=2d');
+
+      // Act
+      act(() => {
+        selectSlotOnPage({ lotCode: 'bai-xe-nguyen-hue', slotCode: 'G-D10', floorNumber: 0, view: '3d' });
+      });
+
+      // Assert
+      const canvas = screen.getByTestId('mock-parking-canvas');
+      expect(canvas).toHaveAttribute('data-focus', 'G-D10');
+      expect(canvas).toHaveAttribute('data-floor', '0');
+      expect(emit).toHaveBeenCalledWith('slot:clear-selection');   // the previous 2D selection
       emit.mockRestore();
+    });
+
+    it('switching to 3D by hand does not jump back to the slot Navi picked earlier', () => {
+      // Arrange
+      renderWithLotId('lot-central', '?view=2d');
+      act(() => {
+        selectSlotOnPage({ lotCode: 'bai-xe-nguyen-hue', slotCode: 'G-D10', floorNumber: 0 });
+      });
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: /^3D$/ }));
+
+      // Assert
+      expect(screen.getByTestId('mock-parking-canvas')).toHaveAttribute('data-focus', '');
     });
 
     it('leaves a slot of another lot alone', () => {

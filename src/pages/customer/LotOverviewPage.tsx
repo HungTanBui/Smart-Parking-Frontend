@@ -125,6 +125,8 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
 
   // Ô đỗ đang được chọn (mặc định null, hiển thị khi người dùng chạm vào slot)
   const [selectedSpot, setSelectedSpot] = useState<SpotInfo | null>(() => (linkedSlot ? spotFor(linkedSlot, linkedFloor) : null));
+  // The slot the 3D view selects and flies to once its scene is ready (a new object re-focuses the same slot)
+  const [focusSlot, setFocusSlot] = useState<{ code: string } | null>(() => (linkedSlot ? { code: linkedSlot } : null));
 
   const handleTabChange = (tab: 'overview' | 'pricing') => {
     setActiveTab(tab);
@@ -200,6 +202,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
       // Phương án 1: Từ 2D sang 3D thì reset lại góc nhìn toàn cảnh tòa nhà (Tất cả tầng)
       handleFloorChange(isOutdoor ? 0 : null);
       setSelectedSpot(null);
+      setFocusSlot(null);
       bus.emit('slot:clear-selection');
     } else if (mode === '2d' && currentFloor === null) {
       // Chuyển sang 2D: Mặc định chọn Tầng G nếu trước đó đang xem toàn cảnh 3D
@@ -208,14 +211,15 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   }, [currentFloor, setSearchParams, isOutdoor]);
 
   // A slot Navi picked in the chat: 2D switches floor and Navi walks there, 3D flies the camera to it
-  const selectSlot = (slotCode: string, floorNumber: number) => {
+  const selectSlot = (slotCode: string, floorNumber: number, view?: '2d' | '3d') => {
+    if (view && view !== viewMode) handleViewModeChange(view);
     handleFloorChange(floorNumber);
     setSelectedSpot(spotFor(slotCode, floorNumber));
-    bus.emit('slot:select-by-id', slotCode);
+    setFocusSlot({ code: slotCode });
   };
 
   // No dependency list: re-subscribing each render is cheap and always uses the current selectSlot
-  useEffect(() => listenForSlot(lotCode, (slot) => selectSlot(slot.slotCode, slot.floorNumber)));
+  useEffect(() => listenForSlot(lotCode, (slot) => selectSlot(slot.slotCode, slot.floorNumber, slot.view)));
 
   // "Chỗ tối ưu (AI)": Navi picks the slot from live Backend data and the user's vehicles, then answers in the chat
   const handleSelectOptimalSpot = () => {
@@ -293,6 +297,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
             {(viewMode === '3d' || viewMode === 'sky') && (
               <div className="w-full h-full">
                 <ParkingCanvas
+                  focusSlot={focusSlot}
                   lotId={lotId}
                   floorId={currentFloor}
                   theme={theme}

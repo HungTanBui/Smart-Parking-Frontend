@@ -52,6 +52,9 @@ describe('naviSlot – Navi chat ↔ lot map page', () => {
     expect(slotLink({ lotCode: 'lot-outdoor', slotCode: 'A02', floorNumber: 0 })).toBe(
       '/lots/lot-outdoor?view=2d&slot=A02&floor=0',
     );
+    expect(slotLink({ lotCode: 'lot-outdoor', slotCode: 'EV04', floorNumber: 0, view: '3d' })).toBe(
+      '/lots/lot-outdoor?view=3d&slot=EV04&floor=0',
+    );
     expect(slotLink({ lotCode: 'bai-xe-thao-dien', slotCode: 'G-A01', floorNumber: 0 })).toBeNull();
   });
 

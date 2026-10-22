@@ -12,6 +12,8 @@ export interface SlotRequest {
   lotCode: string;
   slotCode: string;
   floorNumber: number;
+  /** Switch the map to this view first; left out = keep the current view. */
+  view?: '2d' | '3d';
 }
 
 /** Backend lot code → route of the lot's map page. Lots without a map page are not listed. */
@@ -31,9 +33,9 @@ export const slotOf = (action: AssistantAction): SlotRequest | null =>
     : null;
 
 /** The lot's map page with the slot selected; null when the lot has no map page. */
-export const slotLink = ({ lotCode, slotCode, floorNumber }: SlotRequest): string | null => {
+export const slotLink = ({ lotCode, slotCode, floorNumber, view = '2d' }: SlotRequest): string | null => {
   const route = MAP_ROUTES[lotCode];
-  return route ? `/lots/${route}?view=2d&slot=${encodeURIComponent(slotCode)}&floor=${floorNumber}` : null;
+  return route ? `/lots/${route}?view=${view}&slot=${encodeURIComponent(slotCode)}&floor=${floorNumber}` : null;
 };
 
 /** Asks the open map page to select the slot; true when the page of that lot took it. */
