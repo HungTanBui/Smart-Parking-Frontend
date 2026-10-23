@@ -529,6 +529,125 @@ describe('FindParkingPage', () => {
     fireEvent.click(optAll);
     expect(screen.getByText('Gần bạn')).toBeInTheDocument();
   });
+
+  // ── US-3.2: Filter & Sort Tests ──────────────────────────────────────────
+
+  it('should filter lots by hourly price range (≤ 20k/h chip & dropdown)', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Initial: both lots are visible
+    expect(screen.getByTestId('lot-card-lot-central')).toBeInTheDocument();
+    expect(screen.getByTestId('lot-card-lot-outdoor')).toBeInTheDocument();
+
+    // Click quick chip "Giá ≤ 20k/h"
+    const priceChip = screen.getByTestId('filter-price-under20k');
+    expect(priceChip).toBeInTheDocument();
+    fireEvent.click(priceChip);
+
+    // Both lots have hourlyPrice <= 20000 (central: 20000, outdoor: 15000), so both still match
+    expect(screen.getByTestId('lot-card-lot-central')).toBeInTheDocument();
+    expect(screen.getByTestId('lot-card-lot-outdoor')).toBeInTheDocument();
+
+    // Open filter dropdown and select price range "≥ 40.000 đ/h"
+    const filterBtn = screen.getByTitle('Các bộ lọc bổ sung');
+    fireEvent.click(filterBtn);
+    const optAbove40k = screen.getByTestId('price-opt-above40k');
+    fireEvent.click(optAbove40k);
+
+    // Neither lot is >= 40000, so empty state is shown
+    expect(screen.queryByTestId('lot-card-lot-central')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('lot-card-lot-outdoor')).not.toBeInTheDocument();
+    expect(screen.getByText('Không tìm thấy bãi đỗ xe phù hợp')).toBeInTheDocument();
+
+    // Reset with "Tất cả giá"
+    const optAllPrice = screen.getByTestId('price-opt-all');
+    fireEvent.click(optAllPrice);
+    expect(screen.getByTestId('lot-card-lot-central')).toBeInTheDocument();
+    expect(screen.getByTestId('lot-card-lot-outdoor')).toBeInTheDocument();
+  });
+
+  it('should sort lots by hourly price ascending (cheap first) and descending (expensive first)', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    const sortSelect = screen.getByRole('combobox') as HTMLSelectElement;
+    expect(sortSelect).toBeInTheDocument();
+
+    // Select "price"
+    fireEvent.change(sortSelect, { target: { value: 'price' } });
+    expect(sortSelect.value).toBe('price');
+
+    // Default price order is asc ("Rẻ → Đắt"): lot-outdoor (15k) should appear before lot-central (20k)
+    expect(screen.getByText('Rẻ → Đắt')).toBeInTheDocument();
+    const cards = screen.getAllByTestId(/^lot-card-/);
+    expect(cards[0]).toHaveAttribute('data-testid', 'lot-card-lot-outdoor');
+    expect(cards[1]).toHaveAttribute('data-testid', 'lot-card-lot-central');
+
+    // Click sort toggle button to switch to desc ("Đắt → Rẻ"): lot-central (20k) should appear before lot-outdoor (15k)
+    const toggleBtn = screen.getByTestId('btn-toggle-sort-order');
+    fireEvent.click(toggleBtn);
+    expect(screen.getByText('Đắt → Rẻ')).toBeInTheDocument();
+
+    const descCards = screen.getAllByTestId(/^lot-card-/);
+    expect(descCards[0]).toHaveAttribute('data-testid', 'lot-card-lot-central');
+    expect(descCards[1]).toHaveAttribute('data-testid', 'lot-card-lot-outdoor');
+  });
+
+  it('should display EV badge on lot card with EV charging station', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // lot-outdoor has hasEV: true -> badge should exist
+    expect(screen.getByTestId('badge-ev-lot-outdoor')).toBeInTheDocument();
+
+    // lot-central has hasEV: false -> badge should not exist
+    expect(screen.queryByTestId('badge-ev-lot-central')).not.toBeInTheDocument();
+  });
+
+  it('should filter lots using dual-range slider (min & max handles)', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Open filter dropdown popover
+    const filterBtn = screen.getByTitle('Các bộ lọc bổ sung');
+    fireEvent.click(filterBtn);
+
+    const minSlider = screen.getByTestId('slider-price-min') as HTMLInputElement;
+    const maxSlider = screen.getByTestId('slider-price-max') as HTMLInputElement;
+    expect(minSlider).toBeInTheDocument();
+    expect(maxSlider).toBeInTheDocument();
+
+    // Set min price to 18.000: lot-outdoor (15k) is filtered out, lot-central (20k) remains
+    fireEvent.change(minSlider, { target: { value: '18000' } });
+    expect(screen.getByTestId('lot-card-lot-central')).toBeInTheDocument();
+    expect(screen.queryByTestId('lot-card-lot-outdoor')).not.toBeInTheDocument();
+
+    // Set min price to 0 and max price to 16.000: lot-central (20k) is filtered out, lot-outdoor (15k) remains
+    fireEvent.change(minSlider, { target: { value: '0' } });
+    fireEvent.change(maxSlider, { target: { value: '16000' } });
+    expect(screen.queryByTestId('lot-card-lot-central')).not.toBeInTheDocument();
+    expect(screen.getByTestId('lot-card-lot-outdoor')).toBeInTheDocument();
+
+    // Reset via "Đặt lại" button
+    const resetBtn = screen.getByText('Đặt lại');
+    fireEvent.click(resetBtn);
+    expect(screen.getByTestId('lot-card-lot-central')).toBeInTheDocument();
+    expect(screen.getByTestId('lot-card-lot-outdoor')).toBeInTheDocument();
+  });
 });
+
 
 
