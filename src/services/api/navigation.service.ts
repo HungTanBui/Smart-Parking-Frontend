@@ -35,16 +35,20 @@ const getParkingApiUrl = () =>
   import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
 
 /**
- * Tính khoảng cách đại vòng tròn (Haversine Formula) làm cơ chế dự phòng cục bộ
+ * Tính khoảng cách đại vòng tròn đường chim bay (Haversine Formula) giữa 2 toạ độ GPS
+ * @param originLat Vĩ độ điểm xuất phát
+ * @param originLng Kinh độ điểm xuất phát
+ * @param destLat Vĩ độ điểm đích
+ * @param destLng Kinh độ điểm đích
+ * @returns Khoảng cách theo mét (làm tròn nguyên)
  */
-export function calculateHaversineFallback(
+export function calculateHaversineDistance(
   originLat: number,
   originLng: number,
   destLat: number,
-  destLng: number,
-  speedKmh = 25
-): TravelEstimate {
-  const R = 6371000; // mét
+  destLng: number
+): number {
+  const R = 6371000; // mét (bán kính Trái Đất)
   const dLat = ((destLat - originLat) * Math.PI) / 180;
   const dLng = ((destLng - originLng) * Math.PI) / 180;
   const a =
@@ -54,14 +58,72 @@ export function calculateHaversineFallback(
       Math.sin(dLng / 2) *
       Math.sin(dLng / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const meters = Math.round(R * c);
+  return Math.round(R * c);
+}
+
+/**
+ * Định dạng khoảng cách mét sang chuỗi hiển thị thân thiện (m hoặc km)
+ */
+export function formatDistance(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.round(meters)} m`;
+  }
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+/**
+ * Kiểm tra xem toạ độ đích có nằm trong bán kính chỉ định (mét) so với toạ độ gốc không
+ */
+export function isWithinRadius(
+  originLat: number,
+  originLng: number,
+  destLat: number,
+  destLng: number,
+  radiusMeters: number
+): boolean {
+  return calculateHaversineDistance(originLat, originLng, destLat, destLng) <= radiusMeters;
+}
+
+/**
+ * Tìm và sắp xếp danh sách các bãi đỗ xe nằm trong bán kính Haversine chỉ định (ví dụ 5km, 10km)
+ */
+export function findNearbyLots<T extends { lat: number; lng: number }>(
+  origin: { lat: number; lng: number },
+  lots: T[],
+  radiusMeters: number
+): (T & { haversineDistanceMeters: number; haversineDistanceText: string; isWithinRadius: boolean })[] {
+  return lots
+    .map((lot) => {
+      const distanceMeters = calculateHaversineDistance(origin.lat, origin.lng, lot.lat, lot.lng);
+      return {
+        ...lot,
+        haversineDistanceMeters: distanceMeters,
+        haversineDistanceText: formatDistance(distanceMeters),
+        isWithinRadius: distanceMeters <= radiusMeters,
+      };
+    })
+    .filter((lot) => lot.isWithinRadius)
+    .sort((a, b) => a.haversineDistanceMeters - b.haversineDistanceMeters);
+}
+
+/**
+ * Tính khoảng cách đại vòng tròn (Haversine Formula) làm cơ chế dự phòng cục bộ
+ */
+export function calculateHaversineFallback(
+  originLat: number,
+  originLng: number,
+  destLat: number,
+  destLng: number,
+  speedKmh = 25
+): TravelEstimate {
+  const meters = calculateHaversineDistance(originLat, originLng, destLat, destLng);
 
   // Đường đô thị thường quanh co gấp ~1.3 lần đường chim bay
   const drivingMeters = Math.round(meters * 1.3);
   const seconds = Math.round((drivingMeters / 1000 / speedKmh) * 3600);
   const minutes = Math.max(1, Math.round(seconds / 60));
 
-  const distanceText = drivingMeters < 1000 ? `${drivingMeters} m` : `${(drivingMeters / 1000).toFixed(1)} km`;
+  const distanceText = formatDistance(drivingMeters);
   const durationText = `${minutes} phút`;
 
   return {
@@ -231,4 +293,24 @@ export class NavigationService {
     }
     return `https://www.google.com/maps/dir/?api=1&destination=${destParam}&travelmode=driving`;
   }
+
+  /**
+   * Tính khoảng cách Haversine đường chim bay giữa 2 toạ độ GPS (mét)
+   */
+  static calculateHaversineDistance = calculateHaversineDistance;
+
+  /**
+   * Định dạng khoảng cách mét sang chuỗi hiển thị thân thiện (m hoặc km)
+   */
+  static formatDistance = formatDistance;
+
+  /**
+   * Kiểm tra xem toạ độ đích có nằm trong bán kính chỉ định (mét) hay không
+   */
+  static isWithinRadius = isWithinRadius;
+
+  /**
+   * Tìm và sắp xếp danh sách các bãi đỗ xe nằm trong bán kính Haversine chỉ định
+   */
+  static findNearbyLots = findNearbyLots;
 }
