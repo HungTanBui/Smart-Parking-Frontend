@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { userService } from '@/services/api/user.service';
+import { configureAuth, type SessionEndReason } from '@/services/api/apiClient';
 
 export type UserRole = 'guest' | 'user' | 'manager' | 'staff' | 'admin' | 'customer';
 
@@ -227,3 +228,24 @@ export const useUserStore = create<UserState>((set) => ({
     });
   },
 }));
+
+/** apiClient refreshes an expired access token by itself; the store keeps the new pair and ends the session when it can't.
+ * Only called from requests, so always in the browser. */
+export const sessionHandlers = {
+  getRefreshToken: () => localStorage.getItem('spacein_refresh_token'),
+
+  onRefreshed: ({ accessToken, refreshToken }: { accessToken: string; refreshToken: string }) => {
+    localStorage.setItem('spacein_access_token', accessToken);
+    localStorage.setItem('spacein_refresh_token', refreshToken);
+    useUserStore.setState({ accessToken, refreshToken });
+  },
+
+  onSessionEnded: (reason: SessionEndReason) => {
+    // Several requests can fail together: log out and redirect once
+    if (!useUserStore.getState().isLoggedIn) return;
+    useUserStore.getState().logout();
+    window.location.assign(`/login?reason=${reason}`);
+  },
+};
+
+configureAuth(sessionHandlers);
