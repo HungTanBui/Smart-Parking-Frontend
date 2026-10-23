@@ -33,6 +33,22 @@ export interface GoogleLoginRequest {
   idToken: string;
 }
 
+/** Lần 1: code từ VNeID. Lần 2 (tài khoản mới, VNeID không có email): ticket + email người dùng nhập. */
+export interface VneidLoginRequest {
+  code?: string;
+  codeVerifier?: string;
+  redirectUri?: string;
+  nonce?: string;
+  ticket?: string;
+  email?: string;
+}
+
+export interface VneidLoginResponse {
+  requiresEmail: boolean;
+  ticket: string | null;
+  login: LoginResponse | null;
+}
+
 export interface UserInfo {
   userId: string;
   email: string;
@@ -82,6 +98,13 @@ export const authService = {
    */
   async googleLogin(data: GoogleLoginRequest): Promise<ApiResponse<LoginResponse>> {
     return apiClient.post<LoginResponse>('/auth/google', data);
+  },
+
+  /**
+   * Đăng nhập bằng VNeID: gửi code (PKCE) hoặc ticket + email, nhận JWT của hệ thống
+   */
+  async vneidLogin(data: VneidLoginRequest): Promise<ApiResponse<VneidLoginResponse>> {
+    return apiClient.post<VneidLoginResponse>('/auth/vneid', data);
   },
 
   /**
