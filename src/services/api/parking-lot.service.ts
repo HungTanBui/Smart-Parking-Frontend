@@ -127,16 +127,13 @@ export class ParkingLotService {
   }
 
   /**
-   * Cập nhật thông tin chi tiết bãi đỗ xe (Admin only, code là bất biến)
+   * Cập nhật thông tin chi tiết bãi đỗ xe (Admin only, code là bất biến).
+   * PUT là cập nhật toàn bộ: gửi đủ mọi trường, trường thiếu sẽ bị xóa / về mặc định.
+   * Lỗi được ném ra (ApiError: message tiếng Việt + errors theo trường) để form hiển thị.
    */
-  static async updateLot(lotId: string, data: UpdateParkingLotRequest | Partial<ParkingLot>): Promise<ParkingLot | null> {
-    try {
-      const res = await parkingApiClient.put<ParkingLot>(`/parking-lots/${lotId}`, data);
-      return res.data || null;
-    } catch (err) {
-      console.warn(`[ParkingLotService] updateLot(${lotId}) error:`, err);
-      return null;
-    }
+  static async updateLot(lotId: string, data: UpdateParkingLotRequest): Promise<ParkingLot | null> {
+    const res = await parkingApiClient.put<ParkingLot>(`/parking-lots/${lotId}`, data);
+    return res.data || null;
   }
 
   /**
@@ -433,16 +430,13 @@ export class ParkingLotService {
   }
 
   /**
-   * Tạo phiên bản bảng giá mới cho bãi xe (Admin only, append-only không ghi đè)
+   * Tạo phiên bản bảng giá mới cho bãi xe (Admin only, append-only không ghi đè).
+   * Backend yêu cầu gửi đủ mọi trường. Lỗi được ném ra (ApiError: message tiếng Việt + errors theo trường)
+   * để form hiển thị, không trả null như các hàm đọc.
    */
   static async updatePricing(lotId: string, data: UpdatePricingRequest): Promise<LotPricingPolicy | null> {
-    try {
-      const res = await parkingApiClient.put<LotPricingPolicy>(`/parking-lots/${lotId}/pricing`, data);
-      return res.data || null;
-    } catch (err) {
-      console.warn(`[ParkingLotService] updatePricing(${lotId}) error:`, err);
-      return null;
-    }
+    const res = await parkingApiClient.put<LotPricingPolicy>(`/parking-lots/${lotId}/pricing`, data);
+    return res.data || null;
   }
 
   // ==========================================
