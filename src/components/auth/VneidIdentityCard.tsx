@@ -1,0 +1,50 @@
+import React, { useState } from 'react';
+
+import { isVneidEnabled } from '@/services/auth/vneid';
+import { VneidSignInButton } from './VneidSignInButton';
+
+interface VneidIdentityCardProps {
+  verified: boolean;
+  justLinked?: boolean;
+}
+
+/** Thẻ "Định danh VNeID" trong Hồ sơ: huy hiệu đã định danh, hoặc nút liên kết VNeID. */
+export const VneidIdentityCard: React.FC<VneidIdentityCardProps> = ({ verified, justLinked = false }) => {
+  const [error, setError] = useState<string | null>(null);
+
+  if (!verified && !isVneidEnabled) return null;
+
+  return (
+    <div className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-col gap-3" id="section-security-vneid">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#d71920]/10 border border-[#d71920]/30 flex items-center justify-center text-[#d71920]">
+            <span className="material-symbols-outlined text-[22px]">verified_user</span>
+          </div>
+          <div>
+            <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">Định danh điện tử VNeID</h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              {verified
+                ? 'Tài khoản đã được xác thực danh tính qua VNeID.'
+                : 'Liên kết VNeID để xác thực danh tính và đăng nhập nhanh bằng VNeID.'}
+            </p>
+          </div>
+        </div>
+        {verified ? (
+          <span className="self-start sm:self-auto inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#d71920]/10 border border-[#d71920]/30 text-[#d71920] text-xs font-bold">
+            <span className="material-symbols-outlined text-[16px]">verified</span>
+            Đã định danh VNeID
+          </span>
+        ) : (
+          <div className="sm:w-56">
+            <VneidSignInButton purpose="link" label="Liên kết VNeID" onError={setError} />
+          </div>
+        )}
+      </div>
+      {justLinked && verified && <p className="text-xs text-[var(--primary)]" role="status">Đã liên kết VNeID với tài khoản.</p>}
+      {error && <p className="text-xs text-red-500" role="alert">{error}</p>}
+    </div>
+  );
+};
+
+export default VneidIdentityCard;

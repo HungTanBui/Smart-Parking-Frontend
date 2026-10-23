@@ -3,6 +3,8 @@ import { userService, UserProfileData } from '../../../services/api/user.service
 import { profileService, UserData } from '../../../services/mock/profileService';
 import { useUserStore } from '@/stores/useUserStore';
 import { Eye, EyeOff } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { VneidIdentityCard } from '@/components/auth/VneidIdentityCard';
 
 export interface PersonalInfoTabProps {
     isActive: boolean;
@@ -10,6 +12,7 @@ export interface PersonalInfoTabProps {
 }
 
 export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onProfileUpdated }) => {
+    const location = useLocation();
     const [profile, setProfile] = useState<UserProfileData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -755,6 +758,11 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             </div>
                         )}
                     </div>
+
+                    <VneidIdentityCard
+                        verified={!!profile?.isVneidVerified}
+                        justLinked={!!(location.state as { vneidLinked?: boolean } | null)?.vneidLinked}
+                    />
 
                     {/* CARD 3: Active Devices Management */}
                     <div className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-col gap-4" id="section-security-devices">

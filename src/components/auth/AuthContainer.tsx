@@ -22,6 +22,8 @@ import { useUserStore, normalizeRole } from '@/stores/useUserStore';
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { isGoogleAuthEnabled } from './googleAuthConfig';
+import { VneidSignInButton } from './VneidSignInButton';
+import { isVneidEnabled } from '@/services/auth/vneid';
 
 export type AuthView = 'signin' | 'signup' | 'forgot' | 'otp' | 'reset';
 
@@ -760,8 +762,8 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                   </button>
                 </form>
 
-                {/* Đăng nhập bằng Google (ẩn nếu chưa cấu hình VITE_GOOGLE_CLIENT_ID) */}
-                {isGoogleAuthEnabled && (
+                {/* Đăng nhập bằng Google / VNeID (mỗi nút ẩn nếu chưa cấu hình) */}
+                {(isGoogleAuthEnabled || isVneidEnabled) && (
                   <>
                     <div className="relative my-4">
                       <div className="absolute inset-0 flex items-center">
@@ -772,12 +774,15 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                       </div>
                     </div>
 
-                    <GoogleSignInButton
-                      text="signin_with"
-                      disabled={isLoading}
-                      onCredential={handleGoogleCredential}
-                      onError={handleGoogleError}
-                    />
+                    <div className="flex flex-col gap-2.5">
+                      <GoogleSignInButton
+                        text="signin_with"
+                        disabled={isLoading}
+                        onCredential={handleGoogleCredential}
+                        onError={handleGoogleError}
+                      />
+                      <VneidSignInButton label="Đăng nhập bằng VNeID" disabled={isLoading} onError={setErrorMessage} />
+                    </div>
                   </>
                 )}
 
@@ -1029,8 +1034,8 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                   </button>
                 </form>
 
-                {/* Đăng ký bằng Google (ẩn nếu chưa cấu hình VITE_GOOGLE_CLIENT_ID) */}
-                {isGoogleAuthEnabled && (
+                {/* Đăng ký bằng Google / VNeID (mỗi nút ẩn nếu chưa cấu hình) */}
+                {(isGoogleAuthEnabled || isVneidEnabled) && (
                   <>
                     <div className="relative my-4">
                       <div className="absolute inset-0 flex items-center">
@@ -1041,12 +1046,15 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                       </div>
                     </div>
 
-                    <GoogleSignInButton
-                      text="signup_with"
-                      disabled={isLoading}
-                      onCredential={handleGoogleCredential}
-                      onError={handleGoogleError}
-                    />
+                    <div className="flex flex-col gap-2.5">
+                      <GoogleSignInButton
+                        text="signup_with"
+                        disabled={isLoading}
+                        onCredential={handleGoogleCredential}
+                        onError={handleGoogleError}
+                      />
+                      <VneidSignInButton label="Đăng ký bằng VNeID" disabled={isLoading} onError={setErrorMessage} />
+                    </div>
                   </>
                 )}
 

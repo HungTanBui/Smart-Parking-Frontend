@@ -13,6 +13,7 @@ import RegisterPage from './pages/customer/RegisterPage';
 import FindParkingPage from './pages/customer/FindParkingPage';
 import BookingPage from './pages/customer/BookingPage';
 import BookingHistoryPage from './pages/customer/BookingHistoryPage';
+import VneidCallbackPage from './pages/customer/VneidCallbackPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 import { useUserStore } from './stores/useUserStore';
@@ -70,6 +71,8 @@ function App() {
             }
           />
           <Route path="/auth" element={<Navigate to="/login" replace />} />
+          {/* VNeID trả về đây cả khi đăng nhập lẫn khi liên kết từ Hồ sơ (đã đăng nhập) */}
+          <Route path="/auth/vneid/callback" element={<VneidCallbackPage />} />
           <Route path="/forgot-password" element={<LoginPage initialMode="forgot" />} />
 
           {/* Customer & Guest Routes (Phân quyền theo vai trò) */}
