@@ -472,6 +472,63 @@ describe('FindParkingPage', () => {
     fireEvent.click(locateBtn);
     expect(locateBtn).toBeInTheDocument();
   });
+
+  it('should filter parking lots within 5km and 10km Haversine radius when clicking radius chips', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Initial state: shows "Gần bạn"
+    expect(screen.getByText('Gần bạn')).toBeInTheDocument();
+
+    // Click quick chip "Bán kính 5 km"
+    const radius5kmChip = screen.getByTestId('filter-radius-5km');
+    expect(radius5kmChip).toBeInTheDocument();
+    fireEvent.click(radius5kmChip);
+
+    // Header updates to "Bán kính 5 km" and shows Haversine badge
+    expect(screen.getAllByText('Bán kính 5 km').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Haversine')).toBeInTheDocument();
+
+    // Click quick chip "Bán kính 10 km"
+    const radius10kmChip = screen.getByTestId('filter-radius-10km');
+    expect(radius10kmChip).toBeInTheDocument();
+    fireEvent.click(radius10kmChip);
+
+    // Header updates to "Bán kính 10 km"
+    expect(screen.getAllByText('Bán kính 10 km').length).toBeGreaterThanOrEqual(2);
+
+    // Click 10km chip again to toggle off
+    fireEvent.click(radius10kmChip);
+    expect(screen.getByText('Gần bạn')).toBeInTheDocument();
+  });
+
+  it('should support selecting Haversine radius options from filter dropdown', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Open filter dropdown
+    const filterBtn = screen.getByTitle('Các bộ lọc bổ sung');
+    fireEvent.click(filterBtn);
+
+    // Click option "≤ 5 km"
+    const opt5km = screen.getByTestId('radius-opt-5000');
+    expect(opt5km).toBeInTheDocument();
+    fireEvent.click(opt5km);
+
+    // Header updates to "Bán kính 5 km"
+    expect(screen.getAllByText('Bán kính 5 km').length).toBeGreaterThanOrEqual(1);
+
+    // Reset with "Tất cả" in the open dropdown
+    const optAll = screen.getByTestId('radius-opt-all');
+    fireEvent.click(optAll);
+    expect(screen.getByText('Gần bạn')).toBeInTheDocument();
+  });
 });
 
 
