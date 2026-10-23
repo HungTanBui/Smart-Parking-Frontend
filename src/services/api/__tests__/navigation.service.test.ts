@@ -70,6 +70,7 @@ describe('NavigationService', () => {
 
   describe('calculateEta', () => {
     it('should return estimate from Goong API if available', async () => {
+      vi.stubEnv('VITE_GOONG_API_KEY', 'test-goong-key');
       const mockGoongResponse = {
         rows: [
           {
@@ -99,6 +100,7 @@ describe('NavigationService', () => {
     });
 
     it('should fallback to backend API when Goong API fails', async () => {
+      vi.stubEnv('VITE_GOONG_API_KEY', 'test-goong-key');
       const mockBackendResponse = {
         success: true,
         data: {

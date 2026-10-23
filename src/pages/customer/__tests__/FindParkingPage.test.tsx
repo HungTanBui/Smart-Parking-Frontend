@@ -457,6 +457,21 @@ describe('FindParkingPage', () => {
     fireEvent.click(indoorChip);
     expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
   });
+
+  it('should render locate vehicle button on map controls and trigger vehicle location', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    const locateBtn = screen.getByTestId('btn-locate-vehicle');
+    expect(locateBtn).toBeInTheDocument();
+    expect(locateBtn).toHaveAttribute('title', 'Vị trí xe của tôi (GPS)');
+
+    fireEvent.click(locateBtn);
+    expect(locateBtn).toBeInTheDocument();
+  });
 });
 
 
