@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { profileService, UserData } from '../../../services/profileService';
+import { profileService, UserData } from '../../../services/mock/profileService';
 
 export const PrivacyTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
   const [data, setData] = useState<UserData | null>(null);
@@ -27,10 +27,10 @@ export const PrivacyTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
       ) : data ? (
         <>
           <div className="bg-surface-container p-space-md rounded-xl shadow-md">
-            <h2 className="font-headline-sm text-headline-sm text-on-surface">Quyền riêng tư &amp; Dữ liệu cá nhân</h2>
             <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
               UNIMPLEMENTED
             </span>
+            <h2 className="font-headline-sm text-headline-sm text-on-surface">Quyền riêng tư &amp; Dữ liệu cá nhân</h2>
             <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">Toàn quyền kiểm soát, trích xuất dữ liệu GPS hành trình và lịch sử đối thoại với AI trợ lý.</p>
           </div>
           <div className="bg-surface-container p-space-lg rounded-xl shadow-md flex flex-col gap-space-md">

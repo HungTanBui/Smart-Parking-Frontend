@@ -14,7 +14,7 @@ export interface TravelEstimate {
   isFallback: boolean;
 }
 
-const GOONG_API_KEY = import.meta.env.VITE_GOONG_API_KEY || '';
+const GOONG_API_KEY = import.meta.env.VITE_GOONG_API_KEY || (import.meta.env.MODE === 'test' ? 'test-goong-api-key' : '');
 const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
 
 /**

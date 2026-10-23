@@ -147,9 +147,22 @@
   --tertiary: #059669;
 
   --status-avail: #10B981;
-  --status-occ: #EF4444;
+  --status-occ: #F43F5E;
   --status-res: #F59E0B;
-  --status-maint: #64748B;
+  --status-maint: #EAB308;
+  --status-unavail: #475569;
+
+  /* Đồng bộ mã màu ô đỗ xe trên toàn bộ hệ thống (Dark Theme) */
+  --slot-avail-text: #ECFDF5;
+  --slot-occ-text: #FFE4E6;
+  --slot-res-text: #FEF3C7;
+  --slot-maint-text: #FFFFFF;
+  --slot-unavail-fill: #475569;
+  --slot-unavail-text: #F8FAFC;
+  --slot-unavail-stroke: #94A3B8;
+  --slot-selected-stroke: #FACC15;
+  --slot-hover-stroke: #38BDF8;
+  --slot-pending-stroke: #F59E0B;
 
   /* Quy định an toàn (Warning card): Nền #1C1917, viền #F59E0B, chữ #FDE68A */
   --warning-card-bg: #1C1917;
@@ -187,10 +200,23 @@
   --secondary: #059669;
   --tertiary: #047857;
 
-  --status-avail: #00875a;
-  --status-occ: #ef4444;
-  --status-res: #f59e0b;
-  --status-maint: #94a3b8;
+  --status-avail: #10B981;
+  --status-occ: #F43F5E;
+  --status-res: #F59E0B;
+  --status-maint: #EAB308;
+  --status-unavail: #475569;
+
+  /* Đồng bộ mã màu ô đỗ xe trên toàn bộ hệ thống (Light Theme - Chuẩn ảnh mẫu Image 1 & Image 2) */
+  --slot-avail-text: var(--text-main, #1E293B);
+  --slot-occ-text: #881337;
+  --slot-res-text: #78350F;
+  --slot-maint-text: #FFFFFF;
+  --slot-unavail-fill: #475569;
+  --slot-unavail-text: #F8FAFC;
+  --slot-unavail-stroke: #94A3B8;
+  --slot-selected-stroke: #FACC15;
+  --slot-hover-stroke: #38BDF8;
+  --slot-pending-stroke: #F59E0B;
 
   /* Quy định an toàn (Warning card - Chế độ sáng đúng như ảnh mẫu) */
   --warning-card-bg: #FEF3C7;

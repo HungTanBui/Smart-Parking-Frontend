@@ -19,6 +19,7 @@ interface ParkingCanvasProps {
   configUrl?: string;
   isActive?: boolean;
   onSlotSelect?: (slot: any) => void;
+  isOutdoor?: boolean;
   /** A slot to select and fly to once the scene is ready (Navi's suggestion); a new object re-focuses the same slot. */
   focusSlot?: { code: string } | null;
 }
@@ -34,6 +35,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   configUrl,
   isActive = true,
   onSlotSelect,
+  isOutdoor: isOutdoorProp,
   focusSlot,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -65,6 +67,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       let lotJsonConfig: any = null;
 
       const isOutdoor =
+        isOutdoorProp ||
         lotId === 'lot-outdoor' ||
         lotId === 'lot-b' ||
         lotId === 'parking-facility-outdoor-aerial-200' ||
@@ -77,7 +80,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           const viewer = createOutdoorFacility(containerRef.current, {
             theme,
             ui,
-            lotId,
+            lotId: lotId || 'lot-outdoor',
           });
           viewerRef.current = viewer;
         } catch (err) {
@@ -124,7 +127,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
                 slot.vehicle = {
                   type: 'sedan',
                   color: '#ffffff',
-                  plate: apiSlot.currentPlateNumber || '30A-999.99',
+                  plate: apiSlot.currentPlateNumber || '',
                   parkedAt: apiSlot.lastStatusChangedAt
                     ? new Date(apiSlot.lastStatusChangedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
                     : '10:00',
@@ -217,7 +220,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full min-h-[400px] overflow-hidden ${className}`}
+      className={`relative w-full h-full min-h-[400px] flex flex-col overflow-hidden ${className}`}
     >
       {/* High-tech Digital Twin Loading Overlay with smooth fadeout */}
       <div
