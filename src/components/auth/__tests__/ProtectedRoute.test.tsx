@@ -60,6 +60,32 @@ describe('ProtectedRoute and PublicOnlyRoute', () => {
       expect(screen.getByText('Secret Dashboard')).toBeInTheDocument();
     });
 
+    it('should allow unauthenticated guest to access routes when allowedRoles includes guest', () => {
+      // Arrange
+      useUserStore.setState({ isLoggedIn: false, role: 'guest' });
+
+      // Act
+      render(
+        <MemoryRouter initialEntries={['/public-lot']}>
+          <Routes>
+            <Route
+              path="/public-lot"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'user', 'guest']}>
+                  <div>Public Parking Lot Overview</div>
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/login" element={<div>Login Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      // Assert
+      expect(screen.getByText('Public Parking Lot Overview')).toBeInTheDocument();
+      expect(screen.queryByText('Login Page')).not.toBeInTheDocument();
+    });
+
     it('should redirect to default lot when role is not in allowedRoles', () => {
       // Arrange
       useUserStore.setState({ isLoggedIn: true, role: 'customer' });
@@ -160,6 +186,59 @@ describe('ProtectedRoute and PublicOnlyRoute', () => {
       // Assert
       expect(screen.getByText('Redirected Lot')).toBeInTheDocument();
       expect(screen.queryByText('Public Login Form')).not.toBeInTheDocument();
+    });
+
+    it('should redirect admin to /admin when admin is already logged in', () => {
+      // Arrange
+      useUserStore.setState({ isLoggedIn: true, role: 'admin' });
+
+      // Act
+      render(
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <div>Public Login Form</div>
+                </PublicOnlyRoute>
+              }
+            />
+            <Route path="/admin" element={<div>Admin Home Page</div>} />
+            <Route path="/lots/lot-central" element={<div>Redirected Lot</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      // Assert
+      expect(screen.getByText('Admin Home Page')).toBeInTheDocument();
+      expect(screen.queryByText('Redirected Lot')).not.toBeInTheDocument();
+    });
+
+    it('should ignore root "/" in location state and redirect admin to /admin', () => {
+      // Arrange
+      useUserStore.setState({ isLoggedIn: true, role: 'admin' });
+
+      // Act
+      render(
+        <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: { pathname: '/' } } }]}>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <div>Public Login Form</div>
+                </PublicOnlyRoute>
+              }
+            />
+            <Route path="/admin" element={<div>Admin Home Page</div>} />
+            <Route path="/" element={<div>Landing Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      // Assert
+      expect(screen.getByText('Admin Home Page')).toBeInTheDocument();
     });
   });
 });

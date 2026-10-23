@@ -1,26 +1,298 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ParkingLotService } from '../parking-lot.service';
+import { parkingApiClient } from '../apiClient';
 
 describe('ParkingLotService', () => {
-  it('getNearbyLots should return an empty array by default', async () => {
-    // Arrange
-    const params = { lat: 21.0285, lng: 105.8542, query: 'Landmark' };
-
-    // Act
-    const result = await ParkingLotService.getNearbyLots(params);
-
-    // Assert
-    expect(result).toEqual([]);
+  beforeEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it('getLotById should return null by default', async () => {
-    // Arrange
-    const lotId = 'lot-123';
+  describe('Parking Lots Endpoints', () => {
+    it('getParkingLots should query /parking-lots with parameters and return paginated data', async () => {
+      const mockResult = {
+        items: [
+          {
+            id: 'lot-1',
+            code: 'bai-xe-nguyen-hue',
+            name: 'Bãi xe Nguyễn Huệ',
+            address: '68A Nguyễn Huệ',
+            latitude: 10.774512,
+            longitude: 106.703418,
+            status: 'Open',
+            isActive: true,
+            is24Hours: true,
+            isCovered: true,
+            totalFloors: 4,
+            totalCapacity: 401,
+            width: 86,
+            depth: 42,
+            floorHeight: 3.8,
+          },
+        ],
+        page: 1,
+        pageSize: 20,
+        totalCount: 1,
+        totalPages: 1,
+      };
 
-    // Act
-    const result = await ParkingLotService.getLotById(lotId);
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
+        success: true,
+        message: 'Success',
+        data: mockResult,
+      });
 
-    // Assert
-    expect(result).toBeNull();
+      const res = await ParkingLotService.getParkingLots({
+        search: 'Nguyễn Huệ',
+        status: 'Open',
+        includeInactive: true,
+        page: 1,
+        pageSize: 20,
+      });
+
+      expect(getSpy).toHaveBeenCalledWith(
+        '/parking-lots?search=Nguy%E1%BB%85n+Hu%E1%BB%87&status=Open&includeInactive=true&page=1&pageSize=20'
+      );
+      expect(res.items.length).toBe(1);
+      expect(res.items[0].code).toBe('bai-xe-nguyen-hue');
+    });
+
+    it('getLotById should query /parking-lots/:id and return lot detail', async () => {
+      const mockLot = {
+        id: 'lot-1',
+        code: 'bai-xe-nguyen-hue',
+        name: 'Bãi xe Nguyễn Huệ',
+        address: '68A Nguyễn Huệ',
+        latitude: 10.774512,
+        longitude: 106.703418,
+        status: 'Open',
+        isActive: true,
+        is24Hours: true,
+        isCovered: true,
+        totalFloors: 4,
+        totalCapacity: 401,
+        width: 86,
+        depth: 42,
+        floorHeight: 3.8,
+      };
+
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
+        success: true,
+        message: 'Success',
+        data: mockLot,
+      });
+
+      const result = await ParkingLotService.getLotById('lot-1');
+      expect(result?.code).toBe('bai-xe-nguyen-hue');
+    });
+
+    it('createLot should call POST /parking-lots with payload', async () => {
+      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValue({
+        success: true,
+        message: 'Tạo bãi đỗ thành công.',
+        data: { id: 'new-lot-id', name: 'Bãi xe Lê Lợi' } as any,
+      });
+
+      const newLot = await ParkingLotService.createLot({
+        code: 'bai-xe-le-loi',
+        name: 'Bãi xe Lê Lợi',
+        address: '120 Lê Lợi',
+        latitude: 10.7721,
+        longitude: 106.6983,
+        is24Hours: true,
+        isCovered: true,
+      });
+
+      expect(postSpy).toHaveBeenCalledWith('/parking-lots', expect.objectContaining({ name: 'Bãi xe Lê Lợi' }));
+      expect(newLot?.id).toBe('new-lot-id');
+    });
+
+    it('updateLot should call PUT /parking-lots/:id', async () => {
+      const putSpy = vi.spyOn(parkingApiClient, 'put').mockResolvedValue({
+        success: true,
+        message: 'Cập nhật bãi đỗ thành công.',
+        data: { id: 'lot-1', name: 'Bãi xe Mới' } as any,
+      });
+
+      const res = await ParkingLotService.updateLot('lot-1', {
+        name: 'Bãi xe Mới',
+        address: '120 Lê Lợi',
+        latitude: 10.7721,
+        longitude: 106.6983,
+      });
+
+      expect(putSpy).toHaveBeenCalledWith('/parking-lots/lot-1', expect.objectContaining({ name: 'Bãi xe Mới' }));
+      expect(res?.name).toBe('Bãi xe Mới');
+    });
+
+    it('changeLotStatus should call PATCH /parking-lots/:id/status', async () => {
+      const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValue({
+        success: true,
+        message: 'Đổi trạng thái bãi đỗ thành công.',
+        data: { id: 'lot-1', status: 'Maintenance' } as any,
+      });
+
+      const res = await ParkingLotService.changeLotStatus('lot-1', 'Maintenance', 'Bảo trì PCCC');
+      expect(patchSpy).toHaveBeenCalledWith('/parking-lots/lot-1/status', {
+        status: 'Maintenance',
+        reason: 'Bảo trì PCCC',
+      });
+      expect(res?.status).toBe('Maintenance');
+    });
+
+    it('deactivateLot and activateLot should call POST deactivate/activate', async () => {
+      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValue({
+        success: true,
+        message: 'Success',
+        data: { id: 'lot-1', isActive: false } as any,
+      });
+
+      await ParkingLotService.deactivateLot('lot-1');
+      expect(postSpy).toHaveBeenCalledWith('/parking-lots/lot-1/deactivate');
+
+      await ParkingLotService.activateLot('lot-1');
+      expect(postSpy).toHaveBeenCalledWith('/parking-lots/lot-1/activate');
+    });
+  });
+
+  describe('Floors, Zones & Slots Endpoints', () => {
+    it('getFloors and createFloor should work as expected', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
+        success: true,
+        message: 'Success',
+        data: [{ id: 'f-1', floorNumber: 0, name: 'Tầng G', shortName: 'G', slotPrefix: 'G', elevation: 0, isRooftop: false }],
+      });
+
+      const floors = await ParkingLotService.getFloors('lot-1');
+      expect(floors.length).toBe(1);
+      expect(floors[0].slotPrefix).toBe('G');
+
+      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValue({
+        success: true,
+        message: 'Created',
+        data: { id: 'f-2', floorNumber: 1, name: 'Tầng 1' } as any,
+      });
+
+      const newFloor = await ParkingLotService.createFloor('lot-1', {
+        floorNumber: 1,
+        name: 'Tầng 1',
+        shortName: 'F1',
+        slotPrefix: '1',
+      });
+      expect(postSpy).toHaveBeenCalledWith('/parking-lots/lot-1/floors', expect.any(Object));
+      expect(newFloor?.id).toBe('f-2');
+    });
+
+    it('deleteFloor should call DELETE and return boolean', async () => {
+      const deleteSpy = vi.spyOn(parkingApiClient, 'delete').mockResolvedValue({
+        success: true,
+        message: 'Đã xóa tầng.',
+      });
+
+      const ok = await ParkingLotService.deleteFloor('lot-1', 'f-1');
+      expect(deleteSpy).toHaveBeenCalledWith('/parking-lots/lot-1/floors/f-1');
+      expect(ok).toBe(true);
+    });
+
+    it('bulkCreateSlots should call POST bulk slots endpoint', async () => {
+      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValue({
+        success: true,
+        message: 'Đã tạo 2 ô đỗ.',
+        data: {
+          slots: [
+            { id: 's-1', slotCode: 'G-A01', slotNumber: 1, status: 'Available', slotType: 'VIP' },
+            { id: 's-2', slotCode: 'G-A02', slotNumber: 2, status: 'Available', slotType: 'VIP' },
+          ],
+          totalCapacity: 2,
+        } as any,
+      });
+
+      const res = await ParkingLotService.bulkCreateSlots('lot-1', 'zone-1', {
+        count: 2,
+        startNumber: 1,
+        slotType: 'VIP',
+      });
+
+      expect(postSpy).toHaveBeenCalledWith('/parking-lots/lot-1/zones/zone-1/slots/bulk', {
+        count: 2,
+        startNumber: 1,
+        slotType: 'VIP',
+      });
+      expect(res?.slots.length).toBe(2);
+      expect(res?.totalCapacity).toBe(2);
+    });
+
+    it('updateSlot and deleteSlot should work as expected', async () => {
+      const putSpy = vi.spyOn(parkingApiClient, 'put').mockResolvedValue({
+        success: true,
+        message: 'Updated',
+        data: { id: 's-1', isNearElevator: true } as any,
+      });
+
+      const updated = await ParkingLotService.updateSlot('lot-1', 's-1', { isNearElevator: true });
+      expect(putSpy).toHaveBeenCalledWith('/parking-lots/lot-1/slots/s-1', { isNearElevator: true });
+      expect(updated?.isNearElevator).toBe(true);
+
+      const deleteSpy = vi.spyOn(parkingApiClient, 'delete').mockResolvedValue({ success: true, message: 'Deleted' });
+      const deleted = await ParkingLotService.deleteSlot('lot-1', 's-1');
+      expect(deleteSpy).toHaveBeenCalledWith('/parking-lots/lot-1/slots/s-1');
+      expect(deleted).toBe(true);
+    });
+  });
+
+  describe('Pricing Policy Endpoints', () => {
+    it('getCurrentPricing and updatePricing should query and append pricing policies', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
+        success: true,
+        message: 'Success',
+        data: {
+          id: 'p-1',
+          parkingLotId: 'lot-1',
+          version: 1,
+          effectiveFrom: '2026-10-19T08:00:00Z',
+          hourlyPrice: 10000,
+          firstBlockPrice: 30000,
+          overnightFee: 50000,
+        } as any,
+      });
+
+      const policy = await ParkingLotService.getCurrentPricing('lot-1');
+      expect(policy?.hourlyPrice).toBe(10000);
+
+      const putSpy = vi.spyOn(parkingApiClient, 'put').mockResolvedValue({
+        success: true,
+        message: 'Đã tạo phiên bản bảng giá mới.',
+        data: {
+          id: 'p-2',
+          parkingLotId: 'lot-1',
+          version: 2,
+          hourlyPrice: 12000,
+        } as any,
+      });
+
+      const updated = await ParkingLotService.updatePricing('lot-1', {
+        hourlyPrice: 12000,
+        firstBlockPrice: 35000,
+      });
+
+      expect(putSpy).toHaveBeenCalledWith('/parking-lots/lot-1/pricing', {
+        hourlyPrice: 12000,
+        firstBlockPrice: 35000,
+      });
+      expect(updated?.version).toBe(2);
+    });
+  });
+
+  describe('Fallback behavior when network is down', () => {
+    it('getNearbyLots should safely return empty array when backend throws', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockRejectedValue(new Error('Network error'));
+      const result = await ParkingLotService.getNearbyLots({ query: 'Landmark' });
+      expect(result).toEqual([]);
+    });
+
+    it('getLotById should safely return null when backend throws', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockRejectedValue(new Error('Network error'));
+      const result = await ParkingLotService.getLotById('unknown-id');
+      expect(result).toBeNull();
+    });
   });
 });

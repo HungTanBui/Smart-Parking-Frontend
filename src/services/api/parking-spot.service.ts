@@ -1,29 +1,43 @@
 export interface ParkingSlotApiDto {
   id: string;
   slotCode: string;
+  lotId?: string;
   floorId: string;
   zoneId: string;
   zoneCode: string;
   zoneName: string;
   slotNumber: number;
-  status: number; // 0: Available, 1: Reserved, 2: Occupied, 3: Maintenance
+  status: number; // 0: Available, 1: Reserved, 2: Occupied, 3: Maintenance, 4: Unavailable
   slotType: number;
   isNearElevator: boolean;
   positionX: number;
   positionY: number;
   positionZ: number;
   rotationY: number;
+  row?: number | null;
+  col?: number | null;
+  orientation?: string | null;
+  width?: number;
+  height?: number;
+  pendingStatus?: number | null;
+  pendingStatusReason?: string | null;
+  sensorId?: string | null;
+  cameraId?: string | null;
+  isVip?: boolean;
+  isHandicap?: boolean;
+  physicalRow?: string | null;
   currentPlateNumber?: string | null;
   reservedByUserId?: string | null;
   reservedUntil?: string | null;
   lastStatusChangedAt: string;
 }
 
-export const STATUS_ENUM_TO_STRING: Record<number, 'available' | 'reserved' | 'occupied' | 'maintenance'> = {
+export const STATUS_ENUM_TO_STRING: Record<number, 'available' | 'reserved' | 'occupied' | 'maintenance' | 'unavailable'> = {
   0: 'available',
   1: 'reserved',
   2: 'occupied',
   3: 'maintenance',
+  4: 'unavailable',
 };
 
 const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
@@ -95,12 +109,30 @@ export class ParkingSpotService {
     }
   }
 
-  static async updateSlotStatus(slotCode: string, status: number, plateNumber?: string) {
-    const url = `${PARKING_API_URL}/slots/${slotCode}/status`;
+  static async updateSlotStatus(
+    slotCode: string,
+    status: number,
+    plateNumber?: string,
+    options?: {
+      lotId?: string;
+      reservedByUserId?: string | null;
+      reservedUntil?: string | null;
+      reason?: string;
+    }
+  ) {
+    let url = `${PARKING_API_URL}/slots/${slotCode}/status`;
+    if (options?.lotId) {
+      url += `?lotId=${encodeURIComponent(options.lotId)}`;
+    }
+    const body: Record<string, any> = { status, plateNumber };
+    if (options?.reservedByUserId !== undefined) body.reservedByUserId = options.reservedByUserId;
+    if (options?.reservedUntil !== undefined) body.reservedUntil = options.reservedUntil;
+    if (options?.reason !== undefined) body.reason = options.reason;
+
     const res = await fetch(url, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, plateNumber }),
+      body: JSON.stringify(body),
     });
     return res.json();
   }

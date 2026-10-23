@@ -15,7 +15,22 @@ import BookingPage from './pages/customer/BookingPage';
 import BookingHistoryPage from './pages/customer/BookingHistoryPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
+import { useUserStore } from './stores/useUserStore';
+
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
+
+/**
+ * Route khởi động cho trang gốc (/):
+ * - Nếu là Admin / Manager đã đăng nhập: Chuyển hướng trực tiếp vào trang chủ quản trị (/admin - Tổng quan hệ thống).
+ * - Khách vãng lai hoặc khách hàng: Hiển thị LandingPage giới thiệu dịch vụ.
+ */
+const StartupRoute: React.FC = () => {
+  const { isLoggedIn, role } = useUserStore();
+  if (isLoggedIn && (role === 'admin' || role === 'manager')) {
+    return <Navigate to="/admin" replace />;
+  }
+  return <LandingPage />;
+};
 
 // Cấu hình Router:
 // - Bên ngoài (Public): LandingPage (/, /landing)
@@ -34,7 +49,7 @@ function App() {
       }>
         <Routes>
           {/* Public Landing Pages (Bên ngoài) */}
-          <Route path="/" element={<LandingPage />} />
+          <Route path="/" element={<StartupRoute />} />
           <Route path="/landing" element={<LandingPage />} />
 
           {/* Authentication Pages (Chỉ dành cho người chưa đăng nhập) */}
@@ -57,7 +72,7 @@ function App() {
           <Route path="/auth" element={<Navigate to="/login" replace />} />
           <Route path="/forgot-password" element={<LoginPage initialMode="forgot" />} />
 
-          {/* Protected Customer Routes (BẮT BUỘC ĐĂNG NHẬP MỚI VÀO ĐƯỢC) */}
+          {/* Customer & Guest Routes (Phân quyền theo vai trò) */}
           <Route
             path="/find"
             element={
@@ -77,7 +92,7 @@ function App() {
           <Route
             path="/lots/:lotId"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['admin', 'user', 'guest']}>
                 <LotOverviewPage />
               </ProtectedRoute>
             }
@@ -85,7 +100,7 @@ function App() {
           <Route
             path="/lots/:lotId/map"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['admin', 'user', 'guest']}>
                 <Lot3DViewerPage />
               </ProtectedRoute>
             }
@@ -109,7 +124,7 @@ function App() {
           <Route
             path="/profile"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['admin', 'manager', 'staff', 'user']}>
                 <UserProfilePage />
               </ProtectedRoute>
             }
@@ -117,7 +132,7 @@ function App() {
           <Route
             path="/vehicles"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['user', 'manager', 'staff']}>
                 <VehiclesPage />
               </ProtectedRoute>
             }

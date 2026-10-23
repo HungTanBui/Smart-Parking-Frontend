@@ -34,7 +34,6 @@ const getGoongApiKey = () =>
 const getParkingApiUrl = () =>
   import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
 
-
 /**
  * Tính khoảng cách đại vòng tròn (Haversine Formula) làm cơ chế dự phòng cục bộ
  */

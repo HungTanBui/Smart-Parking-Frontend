@@ -294,4 +294,27 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     // The selection state should reset without throwing
     expect(container).toBeInTheDocument();
   });
+
+  it('does not render unavailable slots on user lot map, and prohibits clicking maintenance slots', () => {
+    const onSlotSelect = vi.fn();
+    const { container } = render(
+      <ParkingSVGMap lotId="lot-central" floorId={0} onSlotSelect={onSlotSelect} />
+    );
+
+    // Emit unavailable status for G-N01
+    signalRCallback?.({
+      slotCode: 'G-N01',
+      status: 4, // Unavailable
+    });
+
+    // Verify unavailable slot is not rendered on users lot map
+    expect(container.querySelector('g[id="G-N01"]')).toBeNull();
+
+    // Verify maintenance slot G-W01 prohibits selection
+    const maintSlot = container.querySelector('g[id="G-W01"]');
+    if (maintSlot) {
+      fireEvent.click(maintSlot);
+      expect(onSlotSelect).not.toHaveBeenCalled();
+    }
+  });
 });

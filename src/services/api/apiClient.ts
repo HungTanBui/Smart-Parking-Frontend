@@ -1,5 +1,6 @@
 export const IDENTITY_API_URL = import.meta.env.VITE_IDENTITY_API_URL || 'http://localhost:5001/api';
 export const VEHICLE_API_URL = import.meta.env.VITE_VEHICLE_API_URL || 'http://localhost:5003/api';
+export const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
 
 const API_BASE_URL = IDENTITY_API_URL;
 
@@ -43,13 +44,19 @@ export async function request<T>(
   const targetBaseUrl = options.baseUrl || API_BASE_URL;
   let url = endpoint;
   if (!endpoint.startsWith('http')) {
-    const cleanEndpoint = endpoint.startsWith('/api/')
-      ? endpoint.slice(4)
-      : endpoint.startsWith('api/')
-      ? endpoint.slice(3)
-      : endpoint;
+    const baseClean = targetBaseUrl.replace(/\/+$/, '');
+    let cleanEndpoint = endpoint;
+    if (baseClean.endsWith('/api/v1')) {
+      if (cleanEndpoint.startsWith('/api/v1/')) cleanEndpoint = cleanEndpoint.slice(7);
+      else if (cleanEndpoint.startsWith('api/v1/')) cleanEndpoint = cleanEndpoint.slice(6);
+      else if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
+      else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
+    } else {
+      if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
+      else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
+    }
     const slashEndpoint = cleanEndpoint.startsWith('/') ? cleanEndpoint : `/${cleanEndpoint}`;
-    url = `${targetBaseUrl.replace(/\/+$/, '')}${slashEndpoint}`;
+    url = `${baseClean}${slashEndpoint}`;
   }
 
   try {
@@ -127,3 +134,4 @@ export function createApiClient(defaultBaseUrl: string) {
 
 export const apiClient = createApiClient(IDENTITY_API_URL);
 export const vehicleApiClient = createApiClient(VEHICLE_API_URL);
+export const parkingApiClient = createApiClient(PARKING_API_URL);

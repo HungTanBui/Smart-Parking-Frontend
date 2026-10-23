@@ -23,7 +23,14 @@ describe('LotDetailHeader', () => {
   });
 
   it('should render navigation tabs and brand link', () => {
-    // Arrange & Act
+    // Arrange: logged-in user can see all booking & vehicle tabs
+    useUserStore.getState().login({
+      name: 'Nguyen Van A',
+      email: 'vana@gmail.com',
+      role: 'user',
+    });
+
+    // Act
     render(
       <MemoryRouter>
         <LotDetailHeader activeTab="booking" />
@@ -42,6 +49,11 @@ describe('LotDetailHeader', () => {
 
   it('should navigate to corresponding routes on tab click', () => {
     // Arrange
+    useUserStore.getState().login({
+      name: 'Nguyen Van A',
+      email: 'vana@gmail.com',
+      role: 'user',
+    });
     const onTabChange = vi.fn();
     render(
       <MemoryRouter>

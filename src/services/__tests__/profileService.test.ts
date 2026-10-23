@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { profileService } from '../profileService';
+import { profileService } from '../mock/profileService';
 
 describe('profileService', () => {
   it('getSectionData should return mockUserData', async () => {

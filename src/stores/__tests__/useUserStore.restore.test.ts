@@ -51,7 +51,7 @@ describe('useUserStore – restoring the session on start-up (AAA Pattern)', () 
     const state = useUserStore.getState();
     expect(state.userName).toBe('hau');
     expect(state.userId).toBe('USR-001');
-    expect(state.role).toBe('customer');
+    expect(state.role).toBe('user');
     expect(state.avatarUrl).toBeNull();
   });
 
@@ -102,7 +102,7 @@ describe('useUserStore – edge cases of the actions (AAA Pattern)', () => {
     useUserStore.getState().login({});
 
     // Assert
-    expect(useUserStore.getState()).toMatchObject({ userName: 'Khách hàng', userId: 'USR-001', email: null, role: 'customer' });
+    expect(useUserStore.getState()).toMatchObject({ userName: 'Khách hàng', userId: 'USR-001', email: null, role: 'user' });
   });
 
   it('should still update the name when the saved user in localStorage is corrupted', async () => {
@@ -147,7 +147,7 @@ describe('useUserStore – edge cases of the actions (AAA Pattern)', () => {
     await useUserStore.getState().fetchProfile();
 
     // Assert
-    expect(JSON.parse(localStorage.getItem('spacein_user')!).role).toBe('customer');
+    expect(JSON.parse(localStorage.getItem('spacein_user')!).role).toBe('user');
   });
 
   it('should still update the state when the saved user is corrupted during a profile refresh', async () => {

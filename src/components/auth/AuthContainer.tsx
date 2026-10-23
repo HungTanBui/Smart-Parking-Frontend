@@ -18,7 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useUserStore } from '@/stores/useUserStore';
+import { useUserStore, normalizeRole } from '@/stores/useUserStore';
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { isGoogleAuthEnabled } from './googleAuthConfig';
@@ -254,12 +254,16 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
               refreshToken: loginRes.data.refreshToken,
             });
 
+            const loggedUserRole = loginRes.data.user.role;
+
             setTimeout(() => {
               setSuccessMessage(null);
               if (onSuccess) {
                 onSuccess({ email: emailToVerify, name: signUpName });
               } else {
-                navigate('/lots/lot-central');
+                const currentRole = normalizeRole(loggedUserRole);
+                const defaultTarget = currentRole === 'admin' || currentRole === 'manager' ? '/admin' : '/lots/lot-central';
+                navigate(defaultTarget);
               }
               if (onClose) onClose();
             }, 1000);
@@ -380,7 +384,9 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       if (onSuccess) {
         onSuccess({ email: data.user.email, name: data.user.fullName });
       } else {
-        navigate('/lots/lot-central');
+        const currentRole = normalizeRole(data.user.role);
+        const defaultTarget = currentRole === 'admin' || currentRole === 'manager' ? '/admin' : '/lots/lot-central';
+        navigate(defaultTarget);
       }
       if (onClose) onClose();
     }, 1000);
