@@ -20,6 +20,8 @@ interface ParkingCanvasProps {
   isActive?: boolean;
   onSlotSelect?: (slot: any) => void;
   isOutdoor?: boolean;
+  /** A slot to select and fly to once the scene is ready (Navi's suggestion); a new object re-focuses the same slot. */
+  focusSlot?: { code: string } | null;
 }
 
 const lotJsonConfigCache: Record<string, any> = {};
@@ -34,6 +36,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   isActive = true,
   onSlotSelect,
   isOutdoor: isOutdoorProp,
+  focusSlot,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
@@ -185,6 +188,11 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       viewerRef.current.setTheme(theme);
     }
   }, [theme]);
+
+  // After the floor isolation below has run for this render, so the camera ends on the slot
+  useEffect(() => {
+    if (focusSlot && !isLoading) bus.emit('slot:select-by-id', focusSlot.code);
+  }, [focusSlot, isLoading]);
 
   // Floor isolation synchronization
   useEffect(() => {

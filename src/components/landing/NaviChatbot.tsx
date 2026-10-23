@@ -12,8 +12,10 @@ import {
   RotateCcw,
   Maximize2,
   Minimize2,
+  MapPin,
+  Box,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useDragControls } from 'framer-motion';
 import { ApiError } from '@/services/api/apiClient';
 import {
   assistantService,
@@ -23,6 +25,13 @@ import {
   type PendingAction,
 } from '@/services/api/assistant.service';
 import { isSttSupported, listen, speak, stopSpeaking, unlockAudio } from '@/services/voice/naviVoice';
+import {
+  OPEN_NAVI_CHAT,
+  selectSlotOnPage,
+  slotLink,
+  slotOf,
+  type OpenNaviChatDetail,
+} from '@/components/lot-detail/naviSlot';
 
 // three.js is heavy: load it only when Navi has to show up
 const Navi = lazy(() => import('@/components/mascot/navi/Navi'));
@@ -46,19 +55,46 @@ const INITIAL_MESSAGES: Message[] = [
   {
     id: '1',
     sender: 'navi',
-    text: 'Xin chào! Mình là Navi 🤖 — Trợ lý thông minh của SPACEIN. Bạn cần mình hỗ trợ tìm bãi đỗ xe, kiểm tra giá hay giữ chỗ trước không?',
+    text: 'Xin chào! Mình là Navi 🤖 — Trợ lý thông minh của SPACEIN. Bạn cần mình tìm bãi đỗ gần bạn, so sánh giá hay chọn giúp chỗ đỗ tốt nhất không?',
     timestamp: 'Vừa xong',
   },
 ];
 
-const SUGGESTED_QUESTIONS = [
+// Every Navi feature (Khôi, 22/10); `pending` = the Backend API is not there yet, shown as "Đang cập nhật" and not sendable.
+// Drop `pending` when the API lands (HybridParkingBackendClient stops throwing BackendFeatureUnavailableException for it).
+// shortcut: lot names are typed in, the system has two lots; pick them from the lot API when lots are added often
+const SUGGESTED_QUESTIONS: { label: string; query: string; pending?: boolean }[] = [
   { label: '📍 Bãi gần tôi', query: 'Bãi nào gần đây còn chỗ trống?' },
-  { label: '💰 Biểu phí gửi xe', query: 'Biểu phí gửi xe tính thế nào?' },
-  { label: '⏱️ Giữ chỗ 15 phút', query: 'Quyền lợi giữ chỗ 15 phút hoạt động ra sao?' },
-  { label: '🚗 Xe của tôi ở đâu', query: 'Xe của tôi đang đỗ ở đâu?' },
+  { label: '✨ Chỗ đỗ tối ưu', query: 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe nhiều tầng A' },
+  { label: '💰 Bảng giá', query: 'Bảng giá Bãi xe ngoài trời B' },
+  { label: '⚖️ So sánh giá', query: 'So sánh giá gửi xe 2 tiếng ở các bãi' },
+  { label: '🧭 Đường đi', query: 'Đi tới Bãi xe nhiều tầng A mất bao lâu?' },
+  { label: '🏢 Tầng còn nhiều chỗ', query: 'Tầng nào ở Bãi xe nhiều tầng A còn nhiều chỗ nhất?' },
+  { label: '⚡ Ô sạc xe điện', query: 'Bãi xe ngoài trời B có trụ sạc xe điện không?' },
+  { label: '🚙 Xe của tôi', query: 'Tôi có những xe nào?' },
+  { label: '📅 Đặt chỗ trước', query: 'Đặt chỗ trước giúp mình', pending: true },
+  { label: '🗑️ Huỷ chỗ đã đặt', query: 'Huỷ chỗ mình đã đặt', pending: true },
+  { label: '🚗 Xe tôi đang đỗ ở đâu', query: 'Xe của tôi đang đỗ ở đâu?', pending: true },
+  { label: '🎫 Vé tháng & hoá đơn', query: 'Vé tháng của tôi còn hạn không?', pending: true },
+  { label: '⏱️ Giữ chỗ 15 phút', query: 'Quyền lợi giữ chỗ 15 phút hoạt động ra sao?', pending: true },
 ];
 
 const MAX_INPUT_HEIGHT = 112;
+
+// Where the user dragged the launcher (offset from its bottom-right corner), kept across pages; per browser only
+const LAUNCHER_POSITION_KEY = 'navi_launcher_offset';
+
+const savedLauncherOffset = (): { x: number; y: number } => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAUNCHER_POSITION_KEY) ?? 'null');
+    // A smaller window than when it was saved could leave the launcher off screen: start from the corner then
+    if (typeof saved?.x === 'number' && typeof saved?.y === 'number'
+        && Math.abs(saved.x) < window.innerWidth - 80 && Math.abs(saved.y) < window.innerHeight - 80) return saved;
+  } catch {
+    // storage blocked or corrupt: the default corner is fine
+  }
+  return { x: 0, y: 0 };
+};
 
 const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -181,11 +217,42 @@ export const NaviChatbot: React.FC = () => {
   const conversationId = useRef<string | undefined>(undefined);
   const location = useRef<Promise<GeoLocation | undefined> | undefined>(undefined);
 
+  // Draggable launcher: a drag must not count as a click that opens the chat
+  const dragArea = useRef<HTMLDivElement>(null);
+  const dragged = useRef(false);
+  // The open chat window moves by its header only, so text in the messages can still be selected
+  const chatDrag = useDragControls();
+  const startChatDrag = (e: React.PointerEvent) => {
+    // Full screen on phones: nothing to move. Header buttons keep their click.
+    if (window.matchMedia('(min-width: 640px)').matches && !(e.target as HTMLElement).closest('button')) chatDrag.start(e);
+  };
+  const [launcherStart] = useState(savedLauncherOffset);
+  const launcherX = useMotionValue(launcherStart.x);
+  const launcherY = useMotionValue(launcherStart.y);
+  const openFromLauncher = () => {
+    if (dragged.current) return;
+    setIsOpen(true);
+  };
+  const saveLauncherOffset = () => {
+    try {
+      localStorage.setItem(LAUNCHER_POSITION_KEY, JSON.stringify({ x: launcherX.get(), y: launcherY.get() }));
+    } catch {
+      // not remembered across pages, still draggable
+    }
+  };
+
+  // The listener below is registered once, so it reaches the latest handleSend through this ref
+  const sendRef = useRef<(text: string) => void>(() => {});
+
   useEffect(() => {
-    // Listen for custom event to open chatbot from anywhere
-    const handleOpenChat = () => setIsOpen(true);
-    window.addEventListener('open-navi-chat', handleOpenChat);
-    return () => window.removeEventListener('open-navi-chat', handleOpenChat);
+    // Listen for custom event to open chatbot from anywhere; a message in the event is sent as a question
+    const handleOpenChat = (e: Event) => {
+      setIsOpen(true);
+      const message = (e as CustomEvent<OpenNaviChatDetail | undefined>).detail?.message;
+      if (message) sendRef.current(message);
+    };
+    window.addEventListener(OPEN_NAVI_CHAT, handleOpenChat);
+    return () => window.removeEventListener(OPEN_NAVI_CHAT, handleOpenChat);
   }, []);
 
   // Follow new content only when the user is already at the bottom; never yank them away from older messages
@@ -262,7 +329,11 @@ export const NaviChatbot: React.FC = () => {
       if (res.data) {
         const data = res.data;
         conversationId.current = data.conversationId;
-        push(toNaviMessage(data));
+        // A degraded reply (model starting or down) can be asked again once the model is back
+        push({ ...toNaviMessage(data), retry: data.degraded ? options.retry : undefined });
+        // Navi picked a slot: the open map page of that lot selects it right away (2D: Navi walks there, 3D: the camera flies)
+        const slot = data.actions?.map(slotOf).find((s) => s !== null);
+        if (slot) selectSlotOnPage(slot);
         if (options.readAloud) {
           setIsSpeaking(true);
           speak(data.reply, data.speechId ? assistantService.speechUrl(data.speechId) : null).finally(() =>
@@ -301,6 +372,10 @@ export const NaviChatbot: React.FC = () => {
     if (inputRef.current) inputRef.current.style.height = '';
     sendQuery(query, channel);
   };
+
+  useEffect(() => {
+    sendRef.current = (text: string) => handleSend(text);
+  });
 
   const handleRetry = (messageId: string, retry: NonNullable<Message['retry']>) => {
     if (isThinking) return;
@@ -395,20 +470,36 @@ export const NaviChatbot: React.FC = () => {
 
   return (
     <div>
-      {/* Floating Navi Avatar Trigger (Bottom-Right) */}
+      {/* Bounds of the draggable launcher: the whole viewport */}
+      <div ref={dragArea} className="fixed inset-0 pointer-events-none" aria-hidden="true" />
+
+      {/* Floating Navi Avatar Trigger (Bottom-Right), draggable anywhere on screen */}
       {!isOpen && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.8, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.3 }}
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-3"
+          drag
+          dragMomentum={false}
+          dragElastic={0}
+          dragConstraints={dragArea}
+          style={{ x: launcherX, y: launcherY, touchAction: 'none' }}
+          onPointerDown={() => {
+            dragged.current = false;
+          }}
+          onDragStart={() => {
+            dragged.current = true;
+          }}
+          onDragEnd={saveLauncherOffset}
+          title="Kéo để di chuyển Navi"
+          className="fixed bottom-6 right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing"
         >
           {/* Subtle invitation speech balloon */}
           <motion.div
             initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.5, duration: 0.4 }}
-            onClick={() => setIsOpen(true)}
+            onClick={openFromLauncher}
             className="hidden md:flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-[#c6f6d5] shadow-lg text-xs font-bold text-[#0b3b2c] cursor-pointer hover:border-[#10b981] transition-all"
           >
             <span className="w-2 h-2 rounded-full bg-[#10b981] animate-pulse" />
@@ -417,14 +508,16 @@ export const NaviChatbot: React.FC = () => {
 
           {/* Trigger Button with Navi Mascot Icon */}
           <button
-            onClick={() => setIsOpen(true)}
+            onClick={openFromLauncher}
             className="relative w-15 h-15 rounded-full bg-gradient-to-b from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] p-1.5 shadow-[0_8px_30px_rgba(16,185,129,0.35)] hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer group"
             title="Mở Trợ lý ảo Navi"
           >
             <img
               src="/mascot/pbot_waving.png"
               alt="Navi Chatbot"
-              className="w-11 h-11 object-contain drop-shadow-md select-none group-hover:rotate-6 transition-transform"
+              // the browser's own image drag would swallow the launcher drag
+              draggable={false}
+              className="w-11 h-11 object-contain drop-shadow-md select-none pointer-events-none group-hover:rotate-6 transition-transform"
             />
             {/* Live Green Online Ping */}
             <span className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-300 border-2 border-white animate-pulse" />
@@ -440,6 +533,12 @@ export const NaviChatbot: React.FC = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: 25 }}
             transition={{ duration: 0.28, ease: 'easeOut' }}
+            drag
+            dragControls={chatDrag}
+            dragListener={false}
+            dragMomentum={false}
+            dragElastic={0}
+            dragConstraints={dragArea}
             // Lenis (smooth scroll on the landing page) swallows wheel events unless told to skip this subtree
             data-lenis-prevent
             role="dialog"
@@ -450,10 +549,14 @@ export const NaviChatbot: React.FC = () => {
               ${isExpanded ? 'sm:w-[min(720px,calc(100vw-3rem))] sm:h-[85vh]' : 'sm:w-[410px] sm:h-[620px]'}`}
           >
             {/* Header */}
-            <div className="bg-[#062319] p-4 sm:px-5 flex items-center justify-between text-white border-b border-emerald-500/30 shrink-0">
+            <div
+              onPointerDown={startChatDrag}
+              title="Kéo để di chuyển khung chat"
+              className="bg-[#062319] p-4 sm:px-5 flex items-center justify-between text-white border-b border-emerald-500/30 shrink-0 sm:cursor-grab sm:active:cursor-grabbing sm:touch-none sm:select-none"
+            >
               <div className="flex items-center gap-3">
                 <div className="relative w-10 h-10 rounded-full bg-emerald-950 border border-emerald-500/40 p-1 flex items-center justify-center">
-                  <img src="/mascot/pbot_waving.png" alt="Navi" className="w-8 h-8 object-contain" />
+                  <img src="/mascot/pbot_waving.png" alt="Navi" draggable={false} className="w-8 h-8 object-contain" />
                   <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#10b981] border border-[#062319]" />
                 </div>
                 <div>
@@ -544,11 +647,14 @@ export const NaviChatbot: React.FC = () => {
                         >
                           {isNavi ? <RichText text={msg.text} /> : msg.text}
 
-                          {msg.isError && msg.retry && (
+                          {(msg.isError || msg.degraded) && msg.retry && (
                             <button
                               onClick={() => handleRetry(msg.id, msg.retry!)}
                               disabled={isThinking}
-                              className="mt-2 px-3 py-1.5 rounded-[8px] bg-white border border-red-200 hover:bg-red-100 disabled:opacity-40 text-red-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                              className={`mt-2 px-3 py-1.5 rounded-[8px] bg-white border disabled:opacity-40 font-bold text-xs flex items-center gap-1.5 cursor-pointer ${msg.isError
+                                  ? 'border-red-200 hover:bg-red-100 text-red-700'
+                                  : 'border-[#c6f6d5] hover:bg-[#e8f7ee] text-[#059669]'
+                                }`}
                             >
                               <RotateCcw size={13} /> Thử lại
                             </button>
@@ -557,8 +663,34 @@ export const NaviChatbot: React.FC = () => {
                           {/* Server-built buttons (directions, support) – URLs come from the server, not the model */}
                           {msg.actions && msg.actions.length > 0 && (
                             <div className="pt-2.5 mt-2.5 border-t border-[#f0fbf5] flex flex-col gap-1.5">
-                              {msg.actions.map((a, i) =>
-                                a.url ? (
+                              {msg.actions.map((a, i) => {
+                                const slot = slotOf(a);
+                                if (slot) {
+                                  if (!slotLink(slot)) return null;
+                                  // On that lot's map page the slot is selected in place; elsewhere the link opens the page
+                                  return (
+                                    <div key={i} className="flex gap-1.5">
+                                      {(['2d', '3d'] as const).map((view) => {
+                                        const target = { ...slot, view };
+                                        return (
+                                          <a
+                                            key={view}
+                                            href={slotLink(target)!}
+                                            onClick={(e) => {
+                                              if (selectSlotOnPage(target)) e.preventDefault();
+                                            }}
+                                            className={`${view === '2d' ? 'flex-1' : ''} px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs`}
+                                          >
+                                            {view === '2d' ? <MapPin size={13} className="shrink-0" /> : <Box size={13} className="shrink-0" />}
+                                            <span className="flex-1">{view === '2d' ? a.label : 'Xem 3D'}</span>
+                                            <ChevronRight size={14} />
+                                          </a>
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                }
+                                return a.url ? (
                                   <a
                                     key={i}
                                     href={a.url}
@@ -580,8 +712,8 @@ export const NaviChatbot: React.FC = () => {
                                       {a.detail ? `: ${a.detail}` : ''}
                                     </span>
                                   </div>
-                                ),
-                              )}
+                                );
+                              })}
                             </div>
                           )}
 
@@ -638,19 +770,22 @@ export const NaviChatbot: React.FC = () => {
               </AnimatePresence>
             </div>
 
-            {/* Quick suggestions: wrap instead of a horizontal strip a mouse wheel can't scroll */}
+            {/* Quick suggestions: wrap instead of a horizontal strip a mouse wheel can't scroll; about 3 rows, the rest scrolls */}
             {!isThinking && (
-              <div className="px-3 pt-2 pb-1.5 bg-white border-t border-[#e8f7ee] flex flex-wrap gap-1.5 shrink-0">
+              <div className="px-3 pt-2 pb-1.5 bg-white border-t border-[#e8f7ee] flex flex-wrap gap-1.5 shrink-0 max-h-[88px] overflow-y-auto">
                 {SUGGESTED_QUESTIONS.map((item) => (
                   <button
                     key={item.query}
+                    disabled={item.pending}
+                    title={item.pending ? 'Tính năng đang được hoàn thiện' : item.query}
                     onClick={() => {
                       unlockAudio();
                       handleSend(item.query);
                     }}
-                    className="px-2.5 py-1 rounded-full bg-[#e8f7ee] hover:bg-[#10b981] text-[#0b3b2c] hover:text-white border border-[#c6f6d5] text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer"
+                    className="px-2.5 py-1 rounded-full bg-[#e8f7ee] enabled:hover:bg-[#10b981] text-[#0b3b2c] enabled:hover:text-white border border-[#c6f6d5] text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200 disabled:cursor-not-allowed"
                   >
                     {item.label}
+                    {item.pending && <span className="font-normal"> (Đang cập nhật)</span>}
                   </button>
                 ))}
               </div>
