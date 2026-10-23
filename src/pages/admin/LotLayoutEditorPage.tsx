@@ -73,12 +73,6 @@ const VEHICLE_TYPE_OPTIONS: VehicleTypeOption[] = [
     sublabel: 'Handicap',
     icon: '♿',
   },
-  {
-    value: 'motorbike',
-    label: 'Xe máy',
-    sublabel: 'Motorbike',
-    icon: '🛵',
-  },
 ];
 
 export interface LotLayoutEditorPageProps {
@@ -349,15 +343,12 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
             floors: [],
             vehicleBreakdown: {
               car: { total: 0, occupied: 0 },
-              motorbike: { total: 0, occupied: 0 },
               evCharging: { total: 0, occupied: 0 },
               handicap: { total: 0, occupied: 0 },
             },
             pricing: {
               hourlyCar: 0,
-              hourlyMotorbike: 0,
               overnightCar: 0,
-              overnightMotorbike: 0,
               peakMultiplier: 1.0,
               gracePeriodMinutes: 0,
             },
@@ -461,9 +452,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                 ? 'ev'
                 : rs?.slotType === 2 || slot.isHandicap
                   ? 'handicap'
-                  : rs?.slotType === 4 || rs?.slotType === 5
-                    ? 'motorbike'
-                    : 'car';
+                  : 'car';
 
             const statusStr: LayoutGridSpot['status'] =
               rs?.status === 2 || (!rs && slot.status === 'occupied')
@@ -564,9 +553,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                 ? 'ev'
                 : slot.slotType === 2
                   ? 'handicap'
-                  : slot.slotType === 4 || slot.slotType === 5
-                    ? 'motorbike'
-                    : 'car';
+                  : 'car';
             const statusStr: LayoutGridSpot['status'] =
               slot.status === 2
                 ? 'occupied'

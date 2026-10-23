@@ -14,11 +14,9 @@ export interface LotPricingPolicy {
   firstBlockMinutes: number; // Mặc định 90
   firstBlockPrice: number; // VNĐ, mặc định 30000
   hourlyPrice: number; // VNĐ/h (Ô tô), mặc định 10000
-  hourlyMotorbikePrice?: number; // VNĐ/h (Xe máy), mặc định 5000
   extendedBlockMinutes: number; // Mặc định 720 (12h)
   extendedBlockPrice: number; // VNĐ, mặc định 75000
   overnightFee: number; // VNĐ (Ô tô), mặc định 50000
-  overnightMotorbikeFee?: number; // VNĐ (Xe máy), mặc định 25000
   overnightStart: string; // 'HH:mm', mặc định '22:00'
   overnightEnd: string; // 'HH:mm', mặc định '06:00'
   monthlyFee: number; // VNĐ, mặc định 1600000
@@ -36,11 +34,9 @@ export interface UpdatePricingRequest {
   firstBlockMinutes?: number;
   firstBlockPrice?: number;
   hourlyPrice?: number;
-  hourlyMotorbikePrice?: number;
   extendedBlockMinutes?: number;
   extendedBlockPrice?: number;
   overnightFee?: number;
-  overnightMotorbikeFee?: number;
   overnightStart?: string;
   overnightEnd?: string;
   monthlyFee?: number;
