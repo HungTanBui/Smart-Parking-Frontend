@@ -30,15 +30,12 @@ export interface AdminParkingLot {
   }[];
   vehicleBreakdown: {
     car: { total: number; occupied: number };
-    motorbike: { total: number; occupied: number };
     evCharging: { total: number; occupied: number };
     handicap: { total: number; occupied: number };
   };
   pricing: {
     hourlyCar: number;
-    hourlyMotorbike: number;
     overnightCar: number;
-    overnightMotorbike: number;
     peakMultiplier: number;
     gracePeriodMinutes: number;
   };
@@ -57,7 +54,7 @@ export interface AdminLprLog {
   lotName: string;
   lane: string;
   direction: 'in' | 'out';
-  vehicleType: 'car' | 'motorbike' | 'ev';
+  vehicleType: 'car' | 'ev';
   lprConfidence: number;
   barrierStatus: 'auto_opened' | 'manual_override' | 'blocked';
   fee?: number;
@@ -94,15 +91,12 @@ export const DEFAULT_ADMIN_LOT: AdminParkingLot = {
   floors: [],
   vehicleBreakdown: {
     car: { total: 0, occupied: 0 },
-    motorbike: { total: 0, occupied: 0 },
     evCharging: { total: 0, occupied: 0 },
     handicap: { total: 0, occupied: 0 },
   },
   pricing: {
     hourlyCar: 0,
-    hourlyMotorbike: 0,
     overnightCar: 0,
-    overnightMotorbike: 0,
     peakMultiplier: 1.0,
     gracePeriodMinutes: 0,
   },
@@ -121,7 +115,7 @@ export interface LayoutGridSpot {
   code: string;
   row: number;
   col: number;
-  type: 'car' | 'motorbike' | 'ev' | 'handicap';
+  type: 'car' | 'ev' | 'handicap';
   status: 'available' | 'occupied' | 'reserved' | 'maintenance' | 'unavailable';
   lotState?: LotOperationalState;
   lotStatus?: LotOccupancyStatus;

@@ -264,7 +264,8 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.queryByText('Xuất JSON')).toBeNull();
       expect(screen.queryByText('Lưu Sơ Đồ')).toBeNull();
       expect(screen.queryByText('Xem 3D Twin')).toBeNull();
-      expect(screen.getByText(/Sửa Thông Tin & Bảng Giá/i)).toBeDefined();
+      expect(screen.getByTestId('lot-info-panel')).toBeDefined();
+      expect(screen.getByText('Bảng giá dịch vụ')).toBeDefined();
       expect(screen.queryByText('Chọn vị trí')).toBeNull();
       expect(screen.queryByText('Thêm ô')).toBeNull();
       expect(screen.queryByText('Đổi loại')).toBeNull();
@@ -296,7 +297,7 @@ describe('Admin Portal Pages & Components', () => {
       });
     });
 
-    it('provides 4-button layout for vehicle type and a 3-mode switch for operational status', async () => {
+    it('provides 3 vehicle type buttons (cars only, no motorbike) and a 3-mode switch for operational status', async () => {
       vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
 
@@ -309,7 +310,8 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.getByRole('button', { name: /Ô tô Tiêu chuẩn/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /Xe điện có trạm sạc/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /Người khuyết tật/i })).toBeDefined();
-      expect(screen.getByRole('button', { name: /Xe máy/i })).toBeDefined();
+      // The system supports cars only (OR-LOT-10)
+      expect(screen.queryByRole('button', { name: /Xe máy/i })).toBeNull();
 
       const evBtn = screen.getByRole('button', { name: /Xe điện có trạm sạc/i });
       fireEvent.click(evBtn);
@@ -339,16 +341,18 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.getByText(/hiển thị màu xám trên sơ đồ quản trị và ẩn hoàn toàn trên sơ đồ của khách hàng/i)).toBeDefined();
     });
 
-    it('integrates lot info and pricing configuration directly into price box and updates values', () => {
+    it('shows the lot info panel and the pricing panel of the selected lot', async () => {
+      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
+      const getLot = vi.spyOn(ParkingLotService, 'getLotById').mockResolvedValue(TEST_LOTS_RESPONSE.items[0] as any);
       renderWithRouter(<LotLayoutEditorPage />);
 
-      expect(screen.getByText(/Sửa Thông Tin & Bảng Giá/i)).toBeDefined();
-      expect(screen.getByText('1. Thông tin cơ sở bãi đỗ')).toBeDefined();
-      expect(screen.getByText('2. Cấu hình bảng giá dịch vụ')).toBeDefined();
-
-      const saveBtn = screen.getByRole('button', { name: /Lưu Bảng Giá/i });
-      fireEvent.click(saveBtn);
-      expect(screen.getByText(/Đã lưu thông tin cơ sở & bảng giá/i)).toBeDefined();
+      expect(await screen.findByTestId('lot-info-panel')).toBeDefined();
+      expect(screen.getByTestId('lot-pricing-panel')).toBeDefined();
+      // The old fake fields (district, motorbike price) are gone
+      expect(screen.queryByText(/Quận \/ Khu vực/)).toBeNull();
+      expect(screen.queryByText(/Giá xe máy/)).toBeNull();
+      await waitFor(() => expect(getLot).toHaveBeenCalledWith('lot-central'));
     });
 
     it('supports batch selection of slots and changing vehicle type and state in batch', async () => {

@@ -6,8 +6,8 @@ export type ParkingLotStatus = 'Open' | 'Closed' | 'Maintenance';
 // Tiện ích bãi xe (LotAmenities)
 export type LotAmenity = 'EvCharging' | 'AccessibleSlots' | 'Security24h' | 'Camera';
 
-// Loại phương tiện được hỗ trợ (SupportedVehicleTypes)
-export type SupportedVehicleType = 'Car' | 'Motorbike';
+// Loại phương tiện được hỗ trợ (SupportedVehicleTypes): hệ thống chỉ hỗ trợ ô tô (OR-LOT-10)
+export type SupportedVehicleType = 'Car';
 
 // Thống kê phân bổ ô đỗ trực thời gian thực (LotSlotCounts)
 export interface LotSlotCounts {

@@ -35,7 +35,6 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
   const [nickname, setNickname] = useState('');
   const [color, setColor] = useState('');
   const [vehicleType, setVehicleType] = useState<VehicleType>('unspecify');
-  const [vehicleCategory, setVehicleCategory] = useState<'Car' | 'Motorbike'>('Car');
   const [autoPayment, setAutoPayment] = useState<boolean>(true);
 
   // Certificate upload & OCR state
@@ -142,7 +141,8 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
     try {
       await onSubmit({
         licensePlate: formattedPlate,
-        vehicleType: vehicleCategory,
+        // Hệ thống chỉ hỗ trợ ô tô (OR-LOT-10): Vehicle API từ chối loại xe khác
+        vehicleType: 'Car',
         engineType: vehicleType,
         vehicleBrand: brand.trim(),
         vehicleModel: model.trim(),
@@ -159,7 +159,6 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
       setNickname('');
       setColor('');
       setVehicleType('unspecify');
-      setVehicleCategory('Car');
       setAutoPayment(true);
       setUploadedFile(null);
       setFilePreview(null);
@@ -314,40 +313,6 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
               setFormError(null);
             }}
           />
-
-          {/* 2.5 Vehicle Category Selector (Ô tô / Xe máy) */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-[var(--text-main)] flex items-center justify-between">
-              <span>Phân loại phương tiện</span>
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setVehicleCategory('Car')}
-                className={`py-2 px-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer ${
-                  vehicleCategory === 'Car'
-                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
-                    : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[18px]">directions_car</span>
-                <span>Ô tô (Car)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setVehicleCategory('Motorbike')}
-                className={`py-2 px-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer ${
-                  vehicleCategory === 'Motorbike'
-                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
-                    : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[18px]">two_wheeler</span>
-                <span>Xe máy / Mô tô (Motorbike)</span>
-              </button>
-            </div>
-          </div>
 
           {/* 3. Engine Type Selector (Optional, default unspecify, options: gas/oil, hybrid, ev, unspecify) */}
           <div>

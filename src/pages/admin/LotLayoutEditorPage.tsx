@@ -10,7 +10,6 @@ import {
   Eye,
   Info,
   Edit3,
-  DollarSign,
   Building2,
   X,
   ArrowLeft,
@@ -30,6 +29,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import LotInfoPanel from '@/components/admin/LotInfoPanel';
+import LotPricingPanel from '@/components/admin/LotPricingPanel';
 import {
   LayoutGridSpot,
   AdminParkingLot,
@@ -71,12 +72,6 @@ const VEHICLE_TYPE_OPTIONS: VehicleTypeOption[] = [
     label: 'Người khuyết tật',
     sublabel: 'Handicap',
     icon: '♿',
-  },
-  {
-    value: 'motorbike',
-    label: 'Xe máy',
-    sublabel: 'Motorbike',
-    icon: '🛵',
   },
 ];
 
@@ -122,19 +117,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
   const [spots, setSpots] = useState<LayoutGridSpot[]>([]);
   const [persistedSpots, setPersistedSpots] = useState<LayoutGridSpot[]>([]);
   const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
-
-  // Edit Lot Info & Pricing integrated state
-  const [editLotNotification, setEditLotNotification] = useState<string | null>(null);
-  const [editLotForm, setEditLotForm] = useState({
-    name: selectedLot.name,
-    code: selectedLot.code,
-    address: selectedLot.address,
-    district: selectedLot.district,
-    hourlyCar: selectedLot.pricing?.hourlyCar || 0,
-    overnightCar: selectedLot.pricing?.overnightCar || 0,
-    hourlyMotorbike: selectedLot.pricing?.hourlyMotorbike || 0,
-    peakMultiplier: selectedLot.pricing?.peakMultiplier || 1.0,
-  });
 
   // Inspector Mode: 'single' | 'batch'
   const [inspectorTab, setInspectorTab] = useState<'single' | 'batch'>('single');
@@ -361,15 +343,12 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
             floors: [],
             vehicleBreakdown: {
               car: { total: 0, occupied: 0 },
-              motorbike: { total: 0, occupied: 0 },
               evCharging: { total: 0, occupied: 0 },
               handicap: { total: 0, occupied: 0 },
             },
             pricing: {
               hourlyCar: 0,
-              hourlyMotorbike: 0,
               overnightCar: 0,
-              overnightMotorbike: 0,
               peakMultiplier: 1.0,
               gracePeriodMinutes: 0,
             },
@@ -392,22 +371,10 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     };
   }, []);
 
-  // 2. Tải thông tin giá & tầng thực tế khi selectedLot thay đổi
+  // 2. Tải tầng thực tế khi selectedLot thay đổi (bảng giá và thông tin bãi do LotPricingPanel / LotInfoPanel tự tải)
   useEffect(() => {
     let isMounted = true;
     if (!selectedLot?.id) return;
-
-    ParkingLotService.getCurrentPricing(selectedLot.id)
-      .then((pricing) => {
-        if (!isMounted || !pricing) return;
-        setEditLotForm((prev) => ({
-          ...prev,
-          hourlyCar: pricing.hourlyPrice,
-          overnightCar: pricing.overnightFee,
-          peakMultiplier: pricing.maxDynamicMultiplier,
-        }));
-      })
-      .catch(() => { });
 
     ParkingLotService.getFloors(selectedLot.id)
       .then((backendFloors) => {
@@ -436,20 +403,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
       isMounted = false;
     };
   }, [selectedLot?.id]);
-
-  // Sync editLotForm when selectedLot changes
-  useEffect(() => {
-    setEditLotForm({
-      name: selectedLot.name || '',
-      code: selectedLot.code || '',
-      address: selectedLot.address || '',
-      district: selectedLot.district || '',
-      hourlyCar: selectedLot.pricing?.hourlyCar || 0,
-      overnightCar: selectedLot.pricing?.overnightCar || 0,
-      hourlyMotorbike: selectedLot.pricing?.hourlyMotorbike || 0,
-      peakMultiplier: selectedLot.pricing?.peakMultiplier || 1.0,
-    });
-  }, [selectedLot]);
 
   // 3. Tải danh sách ô đỗ thực tế từ Backend API (Không dùng demo spots fallback)
   useEffect(() => {
@@ -499,9 +452,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                 ? 'ev'
                 : rs?.slotType === 2 || slot.isHandicap
                   ? 'handicap'
-                  : rs?.slotType === 4 || rs?.slotType === 5
-                    ? 'motorbike'
-                    : 'car';
+                  : 'car';
 
             const statusStr: LayoutGridSpot['status'] =
               rs?.status === 2 || (!rs && slot.status === 'occupied')
@@ -602,9 +553,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                 ? 'ev'
                 : slot.slotType === 2
                   ? 'handicap'
-                  : slot.slotType === 4 || slot.slotType === 5
-                    ? 'motorbike'
-                    : 'car';
+                  : 'car';
             const statusStr: LayoutGridSpot['status'] =
               slot.status === 2
                 ? 'occupied'
@@ -932,64 +881,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     }
   };
 
-
-  // Reset Lot Info & Pricing Form to current lot state
-  const handleResetEditLotForm = () => {
-    setEditLotForm({
-      name: selectedLot.name,
-      code: selectedLot.code,
-      address: selectedLot.address,
-      district: selectedLot.district,
-      hourlyCar: selectedLot.pricing.hourlyCar,
-      overnightCar: selectedLot.pricing.overnightCar,
-      hourlyMotorbike: selectedLot.pricing.hourlyMotorbike,
-      peakMultiplier: selectedLot.pricing.peakMultiplier,
-    });
-  };
-
-  // Handle Save Lot Info & Pricing directly from integrated Price Box
-  const handleSaveLotInfoAndPricing = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setLots((prev) =>
-      prev.map((l) =>
-        l.id === selectedLot.id
-          ? {
-            ...l,
-            name: editLotForm.name,
-            code: editLotForm.code,
-            address: editLotForm.address,
-            district: editLotForm.district,
-            pricing: {
-              ...l.pricing,
-              hourlyCar: Number(editLotForm.hourlyCar),
-              overnightCar: Number(editLotForm.overnightCar),
-              hourlyMotorbike: Number(editLotForm.hourlyMotorbike),
-              peakMultiplier: Number(editLotForm.peakMultiplier),
-            },
-            lastUpdated: 'Vừa xong',
-          }
-          : l
-      )
-    );
-    setEditLotNotification(`Đã lưu thông tin cơ sở & bảng giá cho "${editLotForm.name}"!`);
-    setTimeout(() => setEditLotNotification(null), 3500);
-
-    try {
-      await ParkingLotService.updateLot(selectedLot.id, {
-        name: editLotForm.name,
-        address: editLotForm.address,
-        latitude: selectedLot.lat,
-        longitude: selectedLot.lng,
-      });
-      await ParkingLotService.updatePricing(selectedLot.id, {
-        hourlyPrice: Number(editLotForm.hourlyCar),
-        overnightFee: Number(editLotForm.overnightCar),
-        maxDynamicMultiplier: Number(editLotForm.peakMultiplier),
-      });
-    } catch (err) {
-      console.warn('[LotLayoutEditorPage] Failed to sync update to backend:', err);
-    }
-  };
 
   // Update Selected Spot in Inspector
   const handleUpdateSelectedSpot = (updates: Partial<LayoutGridSpot>) => {
@@ -1498,198 +1389,44 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
               </div>
             </div>
 
-            {/* INTEGRATED PRICE & LOT INFO BOX (No popup modal) */}
-            <div className="mt-4 p-4 sm:p-5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/60 shadow-xs">
-              <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                UNIMPLEMENTED
-              </span>
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3.5 border-b border-[var(--border-main)]">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 font-bold border border-amber-500/20">
-                    <DollarSign size={18} />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-xs sm:text-sm text-[var(--text-main)] flex items-center gap-2">
-                      <span>Sửa Thông Tin &amp; Bảng Giá</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]">
-                        {selectedLot.code}
-                      </span>
-                    </h4>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Cập nhật trực tiếp thông tin nhận diện cơ sở và chính sách cước gửi xe.
-                    </p>
-                  </div>
-                </div>
+            {/* Thông tin bãi đỗ: đủ trường OR-LOT-01, PUT /api/v1/parking-lots/{id} (gửi đủ trường) */}
+            {selectedLot?.id && <LotInfoPanel
+              key={selectedLot.id}
+              lotId={selectedLot.id}
+              onSaved={(updated) => {
+                setLots((prev) =>
+                  prev.map((l) =>
+                    l.id === selectedLot.id
+                      ? { ...l, name: updated.name, address: updated.address, lastUpdated: 'Vừa xong' }
+                      : l
+                  )
+                );
+              }}
+            />}
 
-                <div className="flex items-center gap-2">
-                  {/* Inline notification near Save button */}
-                  {editLotNotification && (
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 animate-in fade-in duration-150">
-                      <CheckCircle2 size={14} className="shrink-0" />
-                      <span>{editLotNotification}</span>
-                    </span>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={handleResetEditLotForm}
-                    className="px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shadow-xs"
-                    title="Khôi phục thông tin ban đầu của bãi đỗ này"
-                  >
-                    Đặt lại
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSaveLotInfoAndPricing()}
-                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold shadow-xs hover:brightness-110 transition-all cursor-pointer"
-                  >
-                    <Save size={13} />
-                    <span>Lưu Bảng Giá &amp; Thông Tin</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Form Content: 2 Integrated Sections */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
-                {/* Section 1: Thông tin cơ sở bãi đỗ */}
-                <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] space-y-3">
-                  <div className="flex items-center gap-2 font-bold text-xs text-[var(--text-main)]">
-                    <Building2 size={14} className="text-[var(--primary)]" />
-                    <span>1. Thông tin cơ sở bãi đỗ</span>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                        Tên cơ sở bãi đỗ *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={editLotForm.name}
-                        onChange={(e) => setEditLotForm({ ...editLotForm, name: e.target.value })}
-                        className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] font-medium focus:outline-none focus:border-[var(--primary)]"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                          Mã bãi (Code) *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={editLotForm.code}
-                          onChange={(e) => setEditLotForm({ ...editLotForm, code: e.target.value.toUpperCase() })}
-                          className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] font-mono font-medium focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                          Quận / Khu vực *
-                        </label>
-                        <div className="relative">
-                          <select
-                            value={editLotForm.district}
-                            onChange={(e) => setEditLotForm({ ...editLotForm, district: e.target.value })}
-                            className="w-full appearance-none px-3 py-1.5 pr-7 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] font-medium focus:outline-none focus:border-[var(--primary)] cursor-pointer"
-                          >
-                            <option value="Quận 1">Quận 1</option>
-                            <option value="Bình Thạnh">Bình Thạnh</option>
-                            <option value="TP. Thủ Đức">TP. Thủ Đức</option>
-                            <option value="Quận 3">Quận 3</option>
-                            <option value="Quận 7">Quận 7</option>
-                          </select>
-                          <ChevronDown
-                            size={13}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-muted)]"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                        Địa chỉ chi tiết *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={editLotForm.address}
-                        onChange={(e) => setEditLotForm({ ...editLotForm, address: e.target.value })}
-                        className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] font-medium focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Section 2: Cấu hình bảng giá dịch vụ */}
-                <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] space-y-3">
-                  <div className="flex items-center gap-2 font-bold text-xs text-[var(--text-main)]">
-                    <DollarSign size={14} className="text-amber-500" />
-                    <span>2. Cấu hình bảng giá dịch vụ</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                        🚗 Giá ô tô / giờ (VNĐ)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={editLotForm.hourlyCar}
-                        onChange={(e) => setEditLotForm({ ...editLotForm, hourlyCar: Number(e.target.value) })}
-                        className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] font-bold font-mono focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                        🌙 Giá qua đêm (22h - 6h)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="5000"
-                        value={editLotForm.overnightCar}
-                        onChange={(e) => setEditLotForm({ ...editLotForm, overnightCar: Number(e.target.value) })}
-                        className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] font-bold font-mono focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                        🛵 Giá xe máy / giờ (VNĐ)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={editLotForm.hourlyMotorbike}
-                        onChange={(e) => setEditLotForm({ ...editLotForm, hourlyMotorbike: Number(e.target.value) })}
-                        className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] font-bold font-mono focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                        ⚡ Hệ số giờ cao điểm
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="3"
-                        step="0.1"
-                        value={editLotForm.peakMultiplier}
-                        onChange={(e) => setEditLotForm({ ...editLotForm, peakMultiplier: Number(e.target.value) })}
-                        className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-amber-600 dark:text-amber-400 font-bold font-mono focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Bảng giá dịch vụ: đủ trường SRS 3.5.1, phiên bản mới / hẹn giờ / lịch sử (API /pricing) */}
+            {selectedLot?.id && <LotPricingPanel
+              key={selectedLot.id}
+              lotId={selectedLot.id}
+              onPricingChanged={(created) => {
+                if (created.isScheduled) return;
+                setLots((prev) =>
+                  prev.map((l) =>
+                    l.id === selectedLot.id
+                      ? {
+                        ...l,
+                        pricing: {
+                          ...l.pricing,
+                          hourlyCar: created.hourlyPrice,
+                          overnightCar: created.overnightFee,
+                          peakMultiplier: created.maxDynamicMultiplier,
+                        },
+                      }
+                      : l
+                  )
+                );
+              }}
+            />}
           </div>
 
           {/* RIGHT INSPECTOR PANEL (3 cols) */}
