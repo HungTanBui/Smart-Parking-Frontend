@@ -55,6 +55,12 @@ export interface ParkingLot {
   updatedAt?: string | null;
   updatedBy?: string | null;
 
+  // US-3.2: Trường bổ sung cho Lọc & Sắp xếp
+  hourlyPrice?: number | null; // Giá theo giờ hiện hành (VND)
+  distanceMeters?: number | null; // Khoảng cách tới vị trí người dùng (mét)
+  distanceText?: string | null; // Chuỗi hiển thị khoảng cách thân thiện (VD: "450 m", "1.2 km")
+  hasEvCharging?: boolean; // Bãi có hỗ trợ trạm sạc xe điện EV hay không
+
   // Hỗ trợ tương thích ngược cho giao diện & dữ liệu nạp
   gps?: {
     latitude: number;
