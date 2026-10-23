@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   MapPin,
   Navigation,
+  Loader2,
+  AlertCircle,
   ChevronDown,
   ArrowDownUp,
   ArrowUp,
@@ -34,6 +36,7 @@ import { useThemeStore } from '@/stores/useThemeStore';
 import { ParkingSpotService, ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { NavigationService } from '@/services/api/navigation.service';
+import { useVehicleLocation } from '@/hooks/useVehicleLocation';
 
 export interface ParkingLotSummary {
   id: string;
@@ -211,9 +214,19 @@ export default function FindParkingPage() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersRef = useRef<Map<string, any>>(new Map());
+  const vehicleMarkerRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
   const [isMapReady, setIsMapReady] = useState(false);
 
+  // Hook quản lý định vị xe của người dùng
+  const {
+    location: vehicleLocation,
+    isLocating: isLocatingVehicle,
+    requestLocation: locateVehicle,
+    error: vehicleLocationError,
+  } = useVehicleLocation(true);
+
+  const [showLocationErrorToast, setShowLocationErrorToast] = useState(false);
   const [facilityInfoMap, setFacilityInfoMap] = useState<Record<string, ParkingFacilityInfoDto>>({});
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [etaMap, setEtaMap] = useState<Record<string, { distanceText: string; durationText: string; distanceMeters: number }>>({});
@@ -298,32 +311,38 @@ export default function FindParkingPage() {
     };
   }, []);
 
-  // Tự động tính khoảng cách và thời gian di chuyển thực tế (ETA) qua Goong Maps API
-  useEffect(() => {
-    NavigationService.getUserLocation().then((loc) => {
-      const origin = loc || { lat: 10.7760, lng: 106.7000 };
-      if (loc) setUserLocation(loc);
-
-      PARKING_LOTS.forEach((lot) => {
-        NavigationService.calculateEta(origin.lat, origin.lng, lot.lat, lot.lng)
-          .then((est) => {
-            if (est?.distanceText) {
-              setEtaMap((prev) => ({
-                ...prev,
-                [lot.id]: {
-                  distanceText: est.distanceText,
-                  durationText: est.durationText,
-                  distanceMeters: est.distanceMeters,
-                },
-              }));
-            }
-          })
-          .catch((err) => {
-            console.warn('[FindParkingPage] ETA calculation failed for lot:', lot.id, err);
-          });
-      });
+  // Tính khoảng cách và thời gian di chuyển thực tế (ETA) qua Goong Maps API
+  const calculateAllEtas = useCallback((origin: { lat: number; lng: number }) => {
+    PARKING_LOTS.forEach((lot) => {
+      NavigationService.calculateEta(origin.lat, origin.lng, lot.lat, lot.lng)
+        .then((est) => {
+          if (est?.distanceText) {
+            setEtaMap((prev) => ({
+              ...prev,
+              [lot.id]: {
+                distanceText: est.distanceText,
+                durationText: est.durationText,
+                distanceMeters: est.distanceMeters,
+              },
+            }));
+          }
+        })
+        .catch((err) => {
+          console.warn('[FindParkingPage] ETA calculation failed for lot:', lot.id, err);
+        });
     });
   }, []);
+
+  // Khi định vị xe có toạ độ mới -> cập nhật userLocation và tính lại ETA
+  useEffect(() => {
+    if (vehicleLocation) {
+      setUserLocation(vehicleLocation);
+      calculateAllEtas(vehicleLocation);
+    } else {
+      // Khởi tạo ETA với toạ độ trung tâm mặc định nếu chưa có vị trí GPS
+      calculateAllEtas({ lat: 10.7760, lng: 106.7000 });
+    }
+  }, [vehicleLocation, calculateAllEtas]);
 
   // Lắng nghe phím ESC để đóng Lightbox modal xem ảnh
   useEffect(() => {
@@ -662,6 +681,10 @@ export default function FindParkingPage() {
 
     return () => {
       isCancelled = true;
+      if (vehicleMarkerRef.current) {
+        vehicleMarkerRef.current.remove();
+        vehicleMarkerRef.current = null;
+      }
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -803,6 +826,136 @@ export default function FindParkingPage() {
     });
   }, [isMapReady, syncedLots, selectedLotId, isDetailOpen, isDetailExiting, handleSelectLot, handleDoubleClickLot]);
 
+  // Cập nhật marker vị trí xe / người dùng trên bản đồ Leaflet
+  useEffect(() => {
+    if (!mapInstanceRef.current || !isMapReady) return;
+    const L = (window as any).L;
+    if (!L) return;
+
+    if (!userLocation) {
+      if (vehicleMarkerRef.current) {
+        vehicleMarkerRef.current.remove();
+        vehicleMarkerRef.current = null;
+      }
+      return;
+    }
+
+    const vehicleHtml = `
+      <div class="custom-vehicle-marker" data-testid="vehicle-marker" style="
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translate(-50%, -50%);
+        cursor: pointer;
+      ">
+        <!-- Vòng radar quét nhấp nháy phát sáng -->
+        <div style="
+          position: absolute;
+          width: 52px;
+          height: 52px;
+          border-radius: 50%;
+          background: rgba(14, 165, 233, 0.22);
+          animation: vehicleRadarPulse 2s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+          pointer-events: none;
+        "></div>
+        <!-- Vòng hào quang xanh -->
+        <div style="
+          position: absolute;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          background: rgba(14, 165, 233, 0.38);
+          border: 1.5px solid rgba(255, 255, 255, 0.9);
+          box-shadow: 0 0 12px rgba(14, 165, 233, 0.65);
+        "></div>
+        <!-- Chấm xanh / Điểm tâm định vị xe -->
+        <div style="
+          position: relative;
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+          border: 3px solid #ffffff;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        ">
+          <div style="width: 5px; height: 5px; border-radius: 50%; background: #ffffff;"></div>
+        </div>
+        <!-- Tag nhãn vị trí xe -->
+        <div style="
+          position: absolute;
+          top: 24px;
+          background: rgba(15, 23, 42, 0.88);
+          backdrop-filter: blur(4px);
+          color: #ffffff;
+          padding: 2px 8px;
+          border-radius: 9999px;
+          font-size: 11px;
+          font-weight: 700;
+          white-space: nowrap;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+          pointer-events: none;
+        ">
+          Vị trí xe của bạn
+        </div>
+      </div>
+    `;
+
+    const vehicleIcon = L.divIcon({
+      className: 'leaflet-vehicle-marker',
+      html: vehicleHtml,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    });
+
+    if (vehicleMarkerRef.current) {
+      vehicleMarkerRef.current.setLatLng([userLocation.lat, userLocation.lng]);
+    } else {
+      const marker = L.marker([userLocation.lat, userLocation.lng], {
+        icon: vehicleIcon,
+        zIndexOffset: 1000,
+      }).addTo(mapInstanceRef.current);
+
+      marker.bindPopup(`
+        <div style="font-family: inherit; font-size: 13px; line-height: 1.5; padding: 4px;">
+          <strong style="color: #0284c7; display: flex; align-items: center; gap: 4px;">
+            <span>🚗</span> Vị trí xe của bạn
+          </strong>
+          <div style="color: #64748b; font-size: 12px; margin-top: 4px;">
+            Tọa độ GPS: ${userLocation.lat.toFixed(5)}, ${userLocation.lng.toFixed(5)}
+          </div>
+        </div>
+      `);
+
+      vehicleMarkerRef.current = marker;
+    }
+  }, [isMapReady, userLocation]);
+
+  // Bay tới vị trí xe của người dùng và cập nhật toạ độ GPS mới nhất
+  const handleLocateVehicle = async () => {
+    setShowLocationErrorToast(false);
+    let loc = vehicleLocation || userLocation;
+    if (!loc) {
+      loc = await locateVehicle({ enableHighAccuracy: true });
+    }
+
+    if (loc && mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([loc.lat, loc.lng], 16, {
+        animate: true,
+        duration: 1.2,
+      });
+      if (vehicleMarkerRef.current) {
+        vehicleMarkerRef.current.openPopup();
+      }
+    } else {
+      setShowLocationErrorToast(true);
+    }
+  };
+
   // Recenter map on user or selected lot
   const handleRecenter = () => {
     if (selectedLot) {
@@ -891,6 +1044,16 @@ export default function FindParkingPage() {
           }
           .animate-drawer-close-card {
             animation: drawerSlideIn 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+          }
+          @keyframes vehicleRadarPulse {
+            0% {
+              transform: scale(0.6);
+              opacity: 0.9;
+            }
+            100% {
+              transform: scale(2.2);
+              opacity: 0;
+            }
           }
           *,
           *::before,
@@ -1958,6 +2121,24 @@ export default function FindParkingPage() {
               <Minus className="size-4" />
             </button>
             <button
+              data-testid="btn-locate-vehicle"
+              onClick={handleLocateVehicle}
+              className={`p-2.5 hover:bg-slate-50 transition-colors cursor-pointer relative ${
+                isLocatingVehicle
+                  ? 'text-sky-500'
+                  : userLocation
+                  ? 'text-sky-600'
+                  : 'text-slate-500 hover:text-sky-600'
+              }`}
+              title="Vị trí xe của tôi (GPS)"
+            >
+              {isLocatingVehicle ? (
+                <Loader2 className="size-4 animate-spin text-sky-500" />
+              ) : (
+                <Navigation className="size-4" />
+              )}
+            </button>
+            <button
               onClick={handleRecenter}
               className="p-2.5 hover:bg-slate-50 text-emerald-600 transition-colors cursor-pointer"
               title="Vị trí trung tâm"
@@ -1965,6 +2146,24 @@ export default function FindParkingPage() {
               <Crosshair className="size-4" />
             </button>
           </div>
+
+          {/* Toast thông báo nếu gặp lỗi định vị GPS */}
+          {showLocationErrorToast && vehicleLocationError && (
+            <div
+              data-testid="location-error-toast"
+              className="bg-amber-500/95 backdrop-blur-md text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-lg flex items-center gap-2 max-w-xs animate-in fade-in slide-in-from-top-2 duration-200"
+            >
+              <AlertCircle size={14} className="shrink-0" />
+              <span className="flex-1">{vehicleLocationError}</span>
+              <button
+                onClick={() => setShowLocationErrorToast(false)}
+                className="hover:opacity-80 p-0.5 cursor-pointer"
+                title="Đóng thông báo"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Lightbox Modal xem ảnh bãi xe phóng to - Đặt ở root level để nhận trọn vẹn pointer events */}
