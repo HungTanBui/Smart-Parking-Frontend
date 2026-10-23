@@ -33,7 +33,10 @@ export interface GoogleLoginRequest {
   idToken: string;
 }
 
-/** Lần 1: code từ VNeID. Lần 2 (tài khoản mới, VNeID không có email): ticket + email người dùng nhập. */
+/**
+ * Lần 1: code từ VNeID. Tài khoản mới (VNeID không có email): ticket + email để nhận mã,
+ * rồi ticket + email + emailCode để xác minh và đăng nhập.
+ */
 export interface VneidLoginRequest {
   code?: string;
   codeVerifier?: string;
@@ -41,12 +44,14 @@ export interface VneidLoginRequest {
   nonce?: string;
   ticket?: string;
   email?: string;
+  emailCode?: string;
 }
 
 export interface VneidLoginResponse {
   requiresEmail: boolean;
   ticket: string | null;
   login: LoginResponse | null;
+  emailCodeSent?: boolean;
 }
 
 export interface UserInfo {
