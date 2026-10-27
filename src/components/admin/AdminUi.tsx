@@ -271,3 +271,4 @@ export const Pagination: React.FC<{ page: number; totalPages: number; totalCount
     </div>
   </div>
 );
+

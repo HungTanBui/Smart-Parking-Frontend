@@ -124,11 +124,12 @@ describe('Admin Portal Pages & Components', () => {
       useUserStore.getState().logout();
     });
 
-    it('shows only lot administration to an admin (no dashboard, no layout editor)', () => {
+    it('shows only lot administration, staff and users to an admin', () => {
       useUserStore.getState().login({ name: 'Admin', role: 'admin' });
       renderWithRouter(<AdminHeader activeTab="lots" />);
       expect(screen.getByText('ADMIN')).toBeDefined();
       expect(screen.getByRole('link', { name: /Quản lý bãi đỗ/ }).getAttribute('href')).toBe('/admin/lots');
+      expect(screen.getByRole('link', { name: /Nhân sự/ }).getAttribute('href')).toBe('/admin/staff');
       expect(screen.getByRole('link', { name: /Tài khoản/ }).getAttribute('href')).toBe('/admin/users');
       expect(screen.queryByText('Xem & Chỉnh sửa')).toBeNull();
       expect(screen.queryByText('Tổng quan')).toBeNull();

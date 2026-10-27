@@ -895,28 +895,65 @@ export default function FindParkingPage() {
             <span>${lot.name}</span>
           </div>
 
-          <!-- Mũi nhọn chỉ xuống point -->
+          <!-- Custom Pointer xanh lá cho bãi xe (hoặc đỏ nếu hết chỗ) -->
           <div style="
-            width: 0;
-            height: 0;
-            border-left: 6px solid transparent;
-            border-right: 6px solid transparent;
-            border-top: 7px solid ${arrowColor};
-            margin-top: -1px;
-            transition: all 0.2s ease;
-          "></div>
-
-          <!-- Point định vị của bãi xe tại tọa độ GPS -->
-          <div style="
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: ${pointColor};
-            border: 2px solid #ffffff;
+            position: relative;
+            width: 26px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             margin-top: 1px;
-            box-shadow: 0 0 4px rgba(0, 0, 0, 0.35);
-            transition: all 0.2s ease;
-          "></div>
+          ">
+            <svg width="26" height="36" viewBox="0 0 26 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="
+              filter: drop-shadow(0 3px 6px ${isFull ? 'rgba(225, 29, 72, 0.4)' : 'rgba(16, 185, 129, 0.4)'}) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.2));
+              transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            ">
+              <defs>
+                <linearGradient id="lotPointerGrad-${lot.id}" x1="2" y1="1" x2="24" y2="35" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="${isFull ? '#FF4D6D' : '#34D399'}"/>
+                  <stop offset="50%" stop-color="${isFull ? '#E11D48' : '#10B981'}"/>
+                  <stop offset="100%" stop-color="${isFull ? '#9F1239' : '#047857'}"/>
+                </linearGradient>
+                <linearGradient id="lotGlassGlow-${lot.id}" x1="13" y1="1" x2="13" y2="15" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.5"/>
+                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Thân Pointer giọt nước -->
+              <path d="M13 35C12.4 35 1.5 22.8 1.5 12.8C1.5 6.3 6.6 1 13 1C19.4 1 24.5 6.3 24.5 12.8C24.5 22.8 13.6 35 13 35Z"
+                    fill="url(#lotPointerGrad-${lot.id})"
+                    stroke="#FFFFFF"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"/>
+
+              <!-- Mảng bóng gương phản quang -->
+              <path d="M3.8 12.5C3.8 7.5 7.8 3.5 13 3.5C18.2 3.5 22.2 7.5 22.2 12.5C22.2 13.4 22 14.2 21.7 15C20.5 10 16.8 6.5 13 6.5C9.2 6.5 5.5 10 4.3 15C4 14.2 3.8 13.4 3.8 12.5Z"
+                    fill="url(#lotGlassGlow-${lot.id})"/>
+
+              <!-- Vòng đĩa trắng làm nổi bật tâm -->
+              <circle cx="13" cy="12.8" r="6.2" fill="#FFFFFF"/>
+
+              <!-- Lõi định vị xanh lá (hoặc đỏ nếu hết chỗ) -->
+              <circle cx="13" cy="12.8" r="3.8" fill="${isFull ? '#E11D48' : '#10B981'}"/>
+              <circle cx="13" cy="12.8" r="1.5" fill="#FFFFFF"/>
+            </svg>
+
+            <!-- Bóng tiếp xúc mặt đất dưới mũi nhọn -->
+            <div style="
+              position: absolute;
+              bottom: -2px;
+              left: 50%;
+              transform: translateX(-50%);
+              width: 10px;
+              height: 3px;
+              background: rgba(15, 23, 42, 0.32);
+              border-radius: 50%;
+              filter: blur(1px);
+              pointer-events: none;
+            "></div>
+          </div>
         </div>
       `;
 
@@ -957,96 +994,111 @@ export default function FindParkingPage() {
       return;
     }
 
+    const createPopupContent = (lat: number, lng: number) => `
+      <div style="
+        font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        color: #0f172a;
+        white-space: nowrap;
+        padding: 3px 6px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      ">
+        <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #e11d48;"></span>
+        <span style="color: #64748b; font-weight: 500;">Tọa độ:</span>
+        <span style="font-family: monospace; font-weight: 700; color: #0f172a;">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
+      </div>
+    `;
+
     const vehicleHtml = `
-      <div class="custom-vehicle-marker" data-testid="vehicle-marker" style="
+      <div class="custom-vehicle-pointer-wrap" data-testid="vehicle-marker" style="
         position: relative;
+        width: 26px;
+        height: 36px;
         display: flex;
         align-items: center;
         justify-content: center;
-        transform: translate(-50%, -50%);
         cursor: pointer;
+        user-select: none;
       ">
-        <!-- Vòng radar quét nhấp nháy phát sáng -->
+        <!-- Pointer gọn gàng: giọt nước hiện đại với viền trắng -->
+        <svg width="26" height="36" viewBox="0 0 26 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="
+          filter: drop-shadow(0 3px 6px rgba(225, 29, 72, 0.35)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.2));
+          transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        ">
+          <defs>
+            <linearGradient id="spaceinPointerGrad" x1="2" y1="1" x2="24" y2="35" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FF4D6D"/>
+              <stop offset="50%" stop-color="#E11D48"/>
+              <stop offset="100%" stop-color="#9F1239"/>
+            </linearGradient>
+            <linearGradient id="spaceinGlassGlow" x1="13" y1="1" x2="13" y2="15" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.5"/>
+              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Thân Pointer giọt nước -->
+          <path d="M13 35C12.4 35 1.5 22.8 1.5 12.8C1.5 6.3 6.6 1 13 1C19.4 1 24.5 6.3 24.5 12.8C24.5 22.8 13.6 35 13 35Z"
+                fill="url(#spaceinPointerGrad)"
+                stroke="#FFFFFF"
+                stroke-width="1.8"
+                stroke-linejoin="round"/>
+
+          <!-- Mảng bóng gương phản quang -->
+          <path d="M3.8 12.5C3.8 7.5 7.8 3.5 13 3.5C18.2 3.5 22.2 7.5 22.2 12.5C22.2 13.4 22 14.2 21.7 15C20.5 10 16.8 6.5 13 6.5C9.2 6.5 5.5 10 4.3 15C4 14.2 3.8 13.4 3.8 12.5Z"
+                fill="url(#spaceinGlassGlow)"/>
+
+          <!-- Vòng đĩa trắng làm nổi bật tâm -->
+          <circle cx="13" cy="12.8" r="6.2" fill="#FFFFFF"/>
+
+          <!-- Lõi định vị GPS đỏ hồng với tâm trắng -->
+          <circle cx="13" cy="12.8" r="3.8" fill="#E11D48"/>
+          <circle cx="13" cy="12.8" r="1.5" fill="#FFFFFF"/>
+        </svg>
+
+        <!-- Bóng tiếp xúc mặt đất dưới mũi nhọn -->
         <div style="
           position: absolute;
-          width: 52px;
-          height: 52px;
+          bottom: -2px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 10px;
+          height: 3px;
+          background: rgba(15, 23, 42, 0.32);
           border-radius: 50%;
-          background: rgba(14, 165, 233, 0.22);
-          animation: vehicleRadarPulse 2s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+          filter: blur(1px);
           pointer-events: none;
         "></div>
-        <!-- Vòng hào quang xanh -->
-        <div style="
-          position: absolute;
-          width: 28px;
-          height: 28px;
-          border-radius: 50%;
-          background: rgba(14, 165, 233, 0.38);
-          border: 1.5px solid rgba(255, 255, 255, 0.9);
-          box-shadow: 0 0 12px rgba(14, 165, 233, 0.65);
-        "></div>
-        <!-- Chấm xanh / Điểm tâm định vị xe -->
-        <div style="
-          position: relative;
-          width: 20px;
-          height: 20px;
-          border-radius: 50%;
-          background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-          border: 3px solid #ffffff;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        ">
-          <div style="width: 5px; height: 5px; border-radius: 50%; background: #ffffff;"></div>
-        </div>
-        <!-- Tag nhãn vị trí xe -->
-        <div style="
-          position: absolute;
-          top: 24px;
-          background: rgba(15, 23, 42, 0.88);
-          backdrop-filter: blur(4px);
-          color: #ffffff;
-          padding: 2px 8px;
-          border-radius: 9999px;
-          font-size: 11px;
-          font-weight: 700;
-          white-space: nowrap;
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-          pointer-events: none;
-        ">
-          Vị trí xe của bạn
-        </div>
       </div>
     `;
 
     const vehicleIcon = L.divIcon({
-      className: 'leaflet-vehicle-marker',
+      className: 'leaflet-vehicle-pointer',
       html: vehicleHtml,
-      iconSize: [0, 0],
-      iconAnchor: [0, 0],
+      iconSize: [26, 36],
+      iconAnchor: [13, 36],
+      popupAnchor: [0, -38],
     });
+
+    const popupHtml = createPopupContent(userLocation.lat, userLocation.lng);
 
     if (vehicleMarkerRef.current) {
       vehicleMarkerRef.current.setLatLng([userLocation.lat, userLocation.lng]);
+      vehicleMarkerRef.current.setIcon(vehicleIcon);
+      vehicleMarkerRef.current.setPopupContent(popupHtml);
     } else {
       const marker = L.marker([userLocation.lat, userLocation.lng], {
         icon: vehicleIcon,
         zIndexOffset: 1000,
       }).addTo(mapInstanceRef.current);
 
-      marker.bindPopup(`
-        <div style="font-family: inherit; font-size: 13px; line-height: 1.5; padding: 4px;">
-          <strong style="color: #0284c7; display: flex; align-items: center; gap: 4px;">
-            <span>🚗</span> Vị trí xe của bạn
-          </strong>
-          <div style="color: #64748b; font-size: 12px; margin-top: 4px;">
-            Tọa độ GPS: ${userLocation.lat.toFixed(5)}, ${userLocation.lng.toFixed(5)}
-          </div>
-        </div>
-      `);
+      marker.bindPopup(popupHtml, {
+        closeButton: true,
+        autoClose: true,
+      });
 
       vehicleMarkerRef.current = marker;
     }
@@ -1107,10 +1159,8 @@ export default function FindParkingPage() {
     }
 
     if (loc && mapInstanceRef.current) {
-      flyToCoordsWithOffset(loc.lat, loc.lng, 16);
-      if (vehicleMarkerRef.current) {
-        vehicleMarkerRef.current.openPopup();
-      }
+      flyToCoordsWithOffset(loc.lat, loc.lng, 17.5);
+      // Chỉ hiện thông tin tọa độ khi người dùng nhấn vào pointer
     } else {
       setShowLocationErrorToast(true);
     }
@@ -1123,7 +1173,7 @@ export default function FindParkingPage() {
     } else {
       const loc = vehicleLocation || userLocation;
       if (loc) {
-        flyToCoordsWithOffset(loc.lat, loc.lng, 16);
+        flyToCoordsWithOffset(loc.lat, loc.lng, 17.5);
       }
     }
   };
@@ -1884,6 +1934,7 @@ export default function FindParkingPage() {
                               {lot.tags.map((tag) => (
                                 <span
                                   key={tag}
+                                  data-testid={tag === 'Có sạc EV' ? `badge-ev-${lot.id}` : undefined}
                                   className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)] whitespace-nowrap"
                                 >
                                   {tag}
@@ -1910,21 +1961,10 @@ export default function FindParkingPage() {
                                   ? '0 chỗ trống'
                                   : `${lot.availableSpots} chỗ trống`}
                               </span>
-
-                              {lot.hasEV && (
-                                <span
-                                  data-testid={`badge-ev-${lot.id}`}
-                                  className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-0.5"
-                                  title="Bãi có trạm sạc xe điện EV"
-                                >
-                                  <Zap className="size-2.5 fill-current" />
-                                  <span>Sạc EV</span>
-                                </span>
-                              )}
                             </div>
 
                             <span className="text-[11px] font-semibold text-[var(--text-main)] shrink-0" data-testid={`lot-price-${lot.id}`}>
-                              {lot.hourlyPrice ? `${lot.hourlyPrice.toLocaleString('vi-VN')} đ/h` : lot.priceDisplay}
+                              {lot.priceDisplay}
                             </span>
                           </div>
                         </div>
@@ -2545,26 +2585,20 @@ export default function FindParkingPage() {
             <button
               data-testid="btn-locate-vehicle"
               onClick={handleLocateVehicle}
-              className={`p-2.5 hover:bg-slate-50 transition-colors cursor-pointer relative ${isLocatingVehicle
+              className={`p-2.5 hover:bg-slate-50 transition-colors cursor-pointer relative ${
+                isLocatingVehicle
                   ? 'text-sky-500'
                   : userLocation
                     ? 'text-sky-600'
-                    : 'text-slate-500 hover:text-sky-600'
-                }`}
-              title="Vị trí xe của tôi (GPS)"
+                    : 'text-slate-600 hover:text-sky-600'
+              }`}
+              title="Vị trí của tôi (GPS)"
             >
               {isLocatingVehicle ? (
                 <Loader2 className="size-4 animate-spin text-sky-500" />
               ) : (
-                <Navigation className="size-4" />
+                <Crosshair className="size-4" />
               )}
-            </button>
-            <button
-              onClick={handleRecenter}
-              className="p-2.5 hover:bg-slate-50 text-emerald-600 transition-colors cursor-pointer"
-              title="Vị trí trung tâm"
-            >
-              <Crosshair className="size-4" />
             </button>
           </div>
 

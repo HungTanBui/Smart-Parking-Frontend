@@ -18,7 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useUserStore, normalizeRole, homePathForRole } from '@/stores/useUserStore';
+import { useUserStore, normalizeRole, homePathForRole, getRoleHome } from '@/stores/useUserStore';
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { isGoogleAuthEnabled } from './googleAuthConfig';
@@ -261,9 +261,9 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
               if (onSuccess) {
                 onSuccess({ email: emailToVerify, name: signUpName });
               } else {
-                const currentRole = useUserStore.getState().role || normalizeRole(loggedUserRole);
+const currentRole = useUserStore.getState().role || normalizeRole(loggedUserRole);
                 const defaultTarget = homePathForRole(currentRole);
-                navigate(defaultTarget);
+                navigate(defaultTarget, { replace: true });
               }
               if (onClose) onClose();
             }, 1000);
@@ -373,7 +373,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       userId: data.user.userId || (data.user as { id?: string }).id,
       email: data.user.email,
       name: data.user.fullName,
-      role: data.user.role || (data.user as { roleName?: string }).roleName,
+role: data.user.role || (data.user as { roleName?: string }).roleName,
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
@@ -384,9 +384,9 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       if (onSuccess) {
         onSuccess({ email: data.user.email, name: data.user.fullName });
       } else {
-        const currentRole = useUserStore.getState().role || normalizeRole(data.user.role);
+const currentRole = useUserStore.getState().role || normalizeRole(data.user.role || (data.user as { roleName?: string }).roleName);
         const defaultTarget = homePathForRole(currentRole);
-        navigate(defaultTarget);
+        navigate(defaultTarget, { replace: true });
       }
       if (onClose) onClose();
     }, 1000);

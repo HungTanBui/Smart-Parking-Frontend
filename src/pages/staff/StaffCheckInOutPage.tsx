@@ -1,0 +1,787 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Toaster, toast } from 'sonner';
+import { LogIn, LogOut, ShieldAlert, ChevronDown } from 'lucide-react';
+import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import UploadZone, { UploadZoneHandle } from '@/components/checkin/UploadZone';
+import ImageResultPair from '@/components/checkin/ImageResultPair';
+import VehicleInfoForm from '@/components/checkin/VehicleInfoForm';
+import ActionBar from '@/components/checkin/ActionBar';
+import {
+  checkinService,
+  MOCK_SCENARIOS,
+  RecognitionResult,
+  RecognitionState,
+} from '@/services/api/checkin.service';
+import { useUserStore } from '@/stores/useUserStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { SignalRService, StaffAssignmentNotification } from '@/services/realtime/signalr.service';
+
+
+const EMPTY_RESULT: RecognitionResult = {
+  licensePlate: '',
+  entryLicensePlate: '',
+  confidence: 0,
+  fullImageUrl: '',
+  croppedPlateUrl: '',
+  entryFullImageUrl: '',
+  entryCroppedPlateUrl: '',
+  checkInDate: '',
+  checkInTime: '',
+  assignedSlot: '',
+  ticketType: 'Vãng lai',
+  checkOutDate: '',
+  checkOutTime: '',
+  totalDuration: '',
+  estimatedFee: 0,
+  status: 'processing',
+};
+
+async function urlToFile(url: string, fileName: string): Promise<File | null> {
+  if (!url) return null;
+  try {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    return new File([blob], fileName, { type: blob.type || 'image/jpeg' });
+  } catch {
+    return null;
+  }
+}
+
+export interface StaffCheckInOutPageProps {
+  initialCheckInState?: RecognitionState;
+  initialCheckInData?: RecognitionResult;
+  initialCheckOutState?: RecognitionState;
+  initialCheckOutData?: RecognitionResult;
+  initialActivePlates?: Set<string>;
+}
+
+export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
+  initialCheckInState = 'empty',
+  initialCheckInData = EMPTY_RESULT,
+  initialCheckOutState = 'empty',
+  initialCheckOutData = EMPTY_RESULT,
+  initialActivePlates = new Set(),
+}) => {
+  const uploadZoneInRef = useRef<UploadZoneHandle>(null);
+  const uploadZoneOutRef = useRef<UploadZoneHandle>(null);
+  const laneCheckInRef = useRef<HTMLElement>(null);
+  const laneCheckOutRef = useRef<HTMLElement>(null);
+
+  const { role, userId, assignedLots, fetchProfile, fetchAssignedLots } = useUserStore();
+  const { activeLotId, setActiveLot } = useParkingLotStore();
+
+  const isStaff = role === 'staff';
+  const effectiveLotId = (isStaff ? (activeLotId || assignedLots[0]?.id) : activeLotId) || undefined;
+  const isStaffWithoutLot = isStaff && (!assignedLots || assignedLots.length === 0);
+  const currentLot = assignedLots.find((l) => l.id === effectiveLotId) || assignedLots[0];
+
+  const [isLotMenuOpen, setIsLotMenuOpen] = useState(false);
+  const lotMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (lotMenuRef.current && !lotMenuRef.current.contains(e.target as Node)) {
+        setIsLotMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // State độc lập cho LÀN VÀO (Check-in) - Mặc định 'empty' chờ xe đến
+  const [checkInState, setCheckInState] = useState<RecognitionState>(initialCheckInState);
+  const [checkInData, setCheckInData] = useState<RecognitionResult>(initialCheckInData);
+  const [checkInFile, setCheckInFile] = useState<string | null>(null);
+  const [checkInRawFile, setCheckInRawFile] = useState<File | null>(null);
+  const [submittingIn, setSubmittingIn] = useState(false);
+
+  // State độc lập cho LÀN RA (Check-out) - Mặc định 'empty' chờ xe đến
+  const [checkOutState, setCheckOutState] = useState<RecognitionState>(initialCheckOutState);
+  const [checkOutData, setCheckOutData] = useState<RecognitionResult>(initialCheckOutData);
+  const [checkOutFile, setCheckOutFile] = useState<string | null>(null);
+  const [checkOutRawFile, setCheckOutRawFile] = useState<File | null>(null);
+  const [submittingOut, setSubmittingOut] = useState(false);
+  const lookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Danh sách các xe đang ở trong bãi (để tự động đổi trạng thái thành "Đã ở trong bãi")
+  const [activePlatesInLot, setActivePlatesInLot] = useState<Set<string>>(initialActivePlates);
+  const [checkInAlreadyInLot, setCheckInAlreadyInLot] = useState(false);
+
+  // Lưu lại phiên vừa check-in thành công trên trình duyệt để phòng trường hợp tra cứu nhanh
+  const lastConfirmedEntryRef = useRef<{
+    plate: string;
+    fullImageUrl: string;
+    croppedPlateUrl: string;
+  } | null>(null);
+
+  // Lắng nghe sự kiện điều chuyển nhân viên Real-time (SignalR Live Transfer)
+  useEffect(() => {
+    if (!userId) return;
+
+    SignalRService.joinStaffGroup(userId);
+
+    const unsub = SignalRService.onStaffAssignmentChanged((notification: StaffAssignmentNotification) => {
+      if (notification.staffUserId.toLowerCase() === userId.toLowerCase()) {
+        toast.info(`Điều chuyển phân công: Bạn vừa được chuyển sang bãi đỗ '${notification.lotName}'`, {
+          duration: 6000,
+        });
+
+        setActiveLot({
+          id: notification.parkingLotId,
+          name: notification.lotName,
+          code: notification.lotCode,
+        });
+
+        fetchProfile();
+        fetchAssignedLots();
+
+        setCheckInState('empty');
+        setCheckInFile(null);
+        setCheckInRawFile(null);
+        setCheckInData(EMPTY_RESULT);
+
+        setCheckOutState('empty');
+        setCheckOutFile(null);
+        setCheckOutRawFile(null);
+        setCheckOutData(EMPTY_RESULT);
+      }
+    });
+
+    return () => {
+      unsub();
+      SignalRService.leaveStaffGroup(userId);
+    };
+  }, [userId, setActiveLot, fetchProfile, fetchAssignedLots]);
+
+  // Reset dữ liệu 2 làn khi bãi trực thay đổi
+  const prevLotIdRef = useRef<string | undefined>(effectiveLotId);
+  useEffect(() => {
+    if (prevLotIdRef.current && prevLotIdRef.current !== effectiveLotId) {
+      setCheckInState('empty');
+      setCheckInFile(null);
+      setCheckInRawFile(null);
+      setCheckInData(EMPTY_RESULT);
+
+      setCheckOutState('empty');
+      setCheckOutFile(null);
+      setCheckOutRawFile(null);
+      setCheckOutData(EMPTY_RESULT);
+    }
+    prevLotIdRef.current = effectiveLotId;
+  }, [effectiveLotId]);
+
+  // Tự động kiểm tra xe vào xem đã tồn tại phiên đang đỗ trong bãi hay chưa
+  useEffect(() => {
+    const plate = checkInData.licensePlate?.trim();
+    if (!plate || checkInState === 'empty' || checkInState === 'processing') {
+      setCheckInAlreadyInLot(false);
+      return;
+    }
+
+    let isMounted = true;
+    const checkLot = async () => {
+      try {
+        const active = await checkinService.lookupActiveSessionByPlate(plate, effectiveLotId);
+        if (isMounted && active) {
+          setCheckInAlreadyInLot(true);
+          return;
+        }
+      } catch {
+        // ignore
+      }
+
+      if (isMounted) {
+        const inLocal =
+          lastConfirmedEntryRef.current?.plate.toUpperCase() ===
+          plate.toUpperCase() ||
+          activePlatesInLot.has(plate.toUpperCase());
+        setCheckInAlreadyInLot(inLocal);
+      }
+    };
+
+    const timer = setTimeout(checkLot, 200);
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [checkInData.licensePlate, checkInState, activePlatesInLot, effectiveLotId]);
+
+
+  // Upload ảnh Làn Vào -> [POST /api/v1/sessions/recognize]
+  const handleUploadCheckIn = async (file: File) => {
+    const localUrl = URL.createObjectURL(file);
+    setCheckInFile(file.name);
+    setCheckInRawFile(file);
+    setCheckInState('processing');
+    setCheckInData({
+      ...EMPTY_RESULT,
+      fullImageUrl: localUrl,
+      croppedPlateUrl: localUrl,
+    });
+
+    try {
+      const res = await checkinService.recognizeVehiclePlate(
+        file,
+        'checkin',
+        undefined,
+        undefined,
+        undefined,
+        effectiveLotId
+      );
+      setCheckInData({
+        ...res,
+        fullImageUrl: localUrl,
+        croppedPlateUrl: res.croppedPlateUrl || localUrl,
+      });
+
+      if (!res.licensePlate || res.confidence === 0) {
+        setCheckInState('error');
+        toast.warning(
+          res.errorMessage ||
+          'Chưa đọc rõ biển số tự động, vui lòng kiểm tra hoặc nhập biển số.'
+        );
+      } else if (res.confidence < 80) {
+        setCheckInState('low_confidence');
+        toast.warning(
+          res.errorMessage || 'Độ tin cậy thấp, vui lòng kiểm tra lại biển số.'
+        );
+      } else {
+        setCheckInState('success');
+        if (res.errorMessage) {
+          toast.warning(res.errorMessage);
+        } else {
+          toast.success(`Đã nhận diện xe vào: ${res.licensePlate}`);
+        }
+      }
+    } catch {
+      setCheckInState('error');
+      setCheckInData({
+        ...MOCK_SCENARIOS.error.checkin,
+        fullImageUrl: localUrl,
+        croppedPlateUrl: localUrl,
+      });
+      toast.error('Không nhận diện được biển số xe vào.');
+    }
+  };
+
+  // Xử lý lại ảnh Làn Vào hiện tại
+  const handleReprocessCheckIn = async () => {
+    if (checkInRawFile) {
+      await handleUploadCheckIn(checkInRawFile);
+      return;
+    }
+    const file = await urlToFile(
+      checkInData.fullImageUrl,
+      checkInFile || 'cam-vao.jpg'
+    );
+    if (file) {
+      await handleUploadCheckIn(file);
+    }
+  };
+
+  // Upload ảnh Làn Ra -> [POST /api/v1/sessions/recognize]
+  // Chỉ hiện ảnh ở phần xe vào nếu phiên xe vào thật sự có tồn tại trong hệ thống
+  const handleUploadCheckOut = async (file: File) => {
+    const localUrl = URL.createObjectURL(file);
+    setCheckOutFile(file.name);
+    setCheckOutRawFile(file);
+    setCheckOutState('processing');
+    setCheckOutData({
+      ...EMPTY_RESULT,
+      fullImageUrl: localUrl,
+      croppedPlateUrl: localUrl,
+      entryFullImageUrl: '',
+      entryCroppedPlateUrl: '',
+    });
+
+    try {
+      const savedEntry = lastConfirmedEntryRef.current;
+      const res = await checkinService.recognizeVehiclePlate(
+        file,
+        'checkout',
+        savedEntry?.plate,
+        savedEntry?.fullImageUrl,
+        savedEntry?.croppedPlateUrl,
+        effectiveLotId
+      );
+
+      setCheckOutData({
+        ...res,
+        fullImageUrl: localUrl,
+        croppedPlateUrl: res.croppedPlateUrl || localUrl,
+        // Chỉ giữ ảnh xe vào khi thật sự có dữ liệu trả về từ phiên đã lưu
+        entryFullImageUrl: res.entryFullImageUrl || '',
+        entryCroppedPlateUrl: res.entryCroppedPlateUrl || '',
+      });
+
+      if (!res.licensePlate || res.confidence === 0) {
+        setCheckOutState('error');
+        toast.warning(
+          res.errorMessage ||
+          'Chưa nhận diện được biển số xe ra, vui lòng nhập biển số để đối chiếu.'
+        );
+      } else if (!res.entryFullImageUrl) {
+        setCheckOutState('low_confidence');
+        toast.warning(
+          res.errorMessage ||
+          `Không tìm thấy dữ liệu xe vào trong bãi cho biển số ${res.licensePlate}.`
+        );
+      } else if (res.confidence < 80) {
+        setCheckOutState('low_confidence');
+        toast.warning(
+          res.errorMessage || 'Cần kiểm tra đối chiếu biển số xe ra.'
+        );
+      } else {
+        setCheckOutState('success');
+        toast.success(`Đã đối chiếu khớp biển số xe ra: ${res.licensePlate}`);
+      }
+    } catch {
+      setCheckOutState('error');
+      setCheckOutData({
+        ...MOCK_SCENARIOS.error.checkout,
+        fullImageUrl: localUrl,
+        croppedPlateUrl: localUrl,
+        entryFullImageUrl: '',
+        entryCroppedPlateUrl: '',
+      });
+      toast.error('Lỗi khi xử lý ảnh làn ra.');
+    }
+  };
+
+  // Xử lý lại ảnh Làn Ra hiện tại
+  const handleReprocessCheckOut = async () => {
+    if (checkOutRawFile) {
+      await handleUploadCheckOut(checkOutRawFile);
+      return;
+    }
+    const file = await urlToFile(
+      checkOutData.fullImageUrl,
+      checkOutFile || 'cam-ra.jpg'
+    );
+    if (file) {
+      await handleUploadCheckOut(file);
+    }
+  };
+
+  // Khi nhân viên sửa biển số ở Làn Ra -> tự động tra cứu xem xe đó có thật sự tồn tại trong bãi không
+  const handleCheckOutFormChange = (patch: Partial<RecognitionResult>) => {
+    setCheckOutData((prev) => {
+      const next = { ...prev, ...patch };
+      const lookupPlate =
+        patch.licensePlate !== undefined
+          ? patch.licensePlate
+          : patch.entryLicensePlate;
+
+      if (lookupPlate !== undefined) {
+        if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+        const trimmed = lookupPlate.trim();
+        if (trimmed.length >= 5) {
+          lookupTimerRef.current = setTimeout(async () => {
+            const found =
+              await checkinService.lookupActiveSessionByPlate(trimmed, effectiveLotId);
+            if (found) {
+              setCheckOutData((curr) => ({
+                ...curr,
+                sessionId: found.id,
+                entryLicensePlate: found.entryLicensePlate,
+                entryFullImageUrl: found.entryFullImageUrl || '',
+                entryCroppedPlateUrl: found.entryCroppedPlateUrl || '',
+                checkInDate: found.checkInDate,
+                checkInTime: found.checkInTime,
+                assignedSlot: found.assignedSlotCode,
+                totalDuration: found.totalDuration,
+                estimatedFee: found.totalFee,
+              }));
+            } else {
+              setCheckOutData((curr) => ({
+                ...curr,
+                sessionId: undefined,
+                entryFullImageUrl: '',
+                entryCroppedPlateUrl: '',
+                checkInDate: '--',
+                checkInTime: '--:--:--',
+                assignedSlot: '--',
+                totalDuration: '--',
+                estimatedFee: 0,
+              }));
+            }
+          }, 350);
+        } else {
+          next.sessionId = undefined;
+          next.entryFullImageUrl = '';
+          next.entryCroppedPlateUrl = '';
+        }
+      }
+      return next;
+    });
+  };
+
+  // Xác nhận Check-in -> [POST /api/v1/sessions/check-in] -> Thông báo Sonner & quay về trạng thái upload ảnh
+  const handleConfirmCheckIn = async () => {
+    if (!checkInData.licensePlate.trim()) return;
+    if (!checkInData.assignedSlot.trim()) {
+      toast.error('Vui lòng chọn hoặc nhập ô đỗ hợp lệ trước khi xác nhận.');
+      return;
+    }
+    setSubmittingIn(true);
+    const { fullName, userName } = useUserStore.getState();
+    const staffFullName = fullName || (userName && userName !== 'Khách hàng' && userName !== 'Khách vãng lai' ? userName : undefined);
+    try {
+      const res = await checkinService.confirmCheckIn({
+        licensePlate: checkInData.licensePlate.trim(),
+        checkInTime: `${checkInData.checkInDate} ${checkInData.checkInTime}`,
+        assignedSlot: checkInData.assignedSlot.trim(),
+        confidence: checkInData.confidence,
+        imageUrl: checkInData.fullImageUrl,
+        croppedPlateUrl: checkInData.croppedPlateUrl,
+        fullImageFile: checkInRawFile,
+        staffName: staffFullName,
+        lotId: effectiveLotId,
+      });
+      if (res.success) {
+        lastConfirmedEntryRef.current = {
+          plate:
+            res.session?.entryLicensePlate || checkInData.licensePlate.trim(),
+          fullImageUrl:
+            res.session?.entryFullImageUrl || checkInData.fullImageUrl,
+          croppedPlateUrl:
+            res.session?.entryCroppedPlateUrl || checkInData.croppedPlateUrl,
+        };
+        setActivePlatesInLot((prev) =>
+          new Set(prev).add(checkInData.licensePlate.trim().toUpperCase())
+        );
+        setCheckInAlreadyInLot(true);
+        toast.success(res.message);
+        // Quay trở lại trạng thái upload ảnh ban đầu
+        setCheckInState('empty');
+        setCheckInFile(null);
+        setCheckInRawFile(null);
+        setCheckInData(EMPTY_RESULT);
+      } else {
+        toast.error(res.message);
+      }
+    } finally {
+      setSubmittingIn(false);
+    }
+  };
+
+  // Xác nhận Check-out -> [POST /api/v1/sessions/check-out] -> Thông báo Sonner & quay về trạng thái upload ảnh
+  const handleConfirmCheckOut = async () => {
+    if (!checkOutData.licensePlate.trim()) return;
+    setSubmittingOut(true);
+    const { fullName, userName } = useUserStore.getState();
+    const staffFullName = fullName || (userName && userName !== 'Khách hàng' && userName !== 'Khách vãng lai' ? userName : undefined);
+    try {
+      const res = await checkinService.confirmCheckOut({
+        sessionId: checkOutData.sessionId,
+        entryLicensePlate:
+          checkOutData.entryLicensePlate.trim() ||
+          checkOutData.licensePlate.trim(),
+        exitLicensePlate: checkOutData.licensePlate.trim(),
+        checkInTime: `${checkOutData.checkInDate} ${checkOutData.checkInTime}`,
+        checkOutTime: `${checkOutData.checkOutDate} ${checkOutData.checkOutTime}`,
+        assignedSlot: checkOutData.assignedSlot.trim() || undefined,
+        totalFee: checkOutData.estimatedFee,
+        confidence: checkOutData.confidence,
+        imageUrl: checkOutData.fullImageUrl,
+        croppedPlateUrl: checkOutData.croppedPlateUrl,
+        fullImageFile: checkOutRawFile,
+        staffName: staffFullName,
+        lotId: effectiveLotId,
+      });
+      if (res.success) {
+        setActivePlatesInLot((prev) => {
+          const next = new Set(prev);
+          next.delete(checkOutData.licensePlate.trim().toUpperCase());
+          next.delete(checkOutData.entryLicensePlate.trim().toUpperCase());
+          return next;
+        });
+        toast.success(res.message);
+        // Quay trở lại trạng thái upload ảnh ban đầu
+        setCheckOutState('empty');
+        setCheckOutFile(null);
+        setCheckOutRawFile(null);
+        setCheckOutData(EMPTY_RESULT);
+      } else {
+        toast.error(res.message);
+      }
+    } finally {
+      setSubmittingOut(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen lg:h-screen w-full flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors overflow-y-auto lg:overflow-hidden">
+      <Toaster richColors position="top-right" closeButton />
+
+      {/* Giữ Header SPACEIN chung của hệ thống */}
+      <LotDetailHeader activeTab="home" />
+
+      <main className="flex-1 min-h-0 w-full px-2.5 sm:px-4 py-2 sm:py-2.5 flex flex-col gap-2 sm:gap-2.5">
+        {isStaffWithoutLot ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl m-2 sm:m-4 shadow-sm animate-in fade-in duration-200">
+            <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4 shadow-xs">
+              <ShieldAlert className="size-8" />
+            </div>
+            <h2 className="text-xl font-bold text-[var(--text-main)] mb-2">Chưa Được Phân Công Bãi Trực</h2>
+            <p className="text-sm text-[var(--text-muted)] max-w-md mb-6 leading-relaxed">
+              Tài khoản nhân viên của bạn hiện tại chưa được gán vào bất kỳ bãi đỗ xe nào trong hệ thống. Vui lòng liên hệ Quản trị viên (Admin) hoặc Trưởng ca để được phân công trước khi tiếp nhận và xử lý xe vào/ra.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Tên bãi xe hiển thị ở trên đầu tab Soát vé */}
+            {currentLot && (
+              <div className="flex items-center justify-between px-1 py-0.5 shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">Bãi trực:</span>
+                  <div className="flex items-center gap-2 px-3 py-1 rounded-xl border border-[var(--text-muted)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-main)]">
+                    <span className="text-xs sm:text-sm font-bold tracking-tight">{currentLot.name}</span>
+                  </div>
+                </div>
+
+                {assignedLots && assignedLots.length > 1 && (
+                  <div className="relative" ref={lotMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => setIsLotMenuOpen(!isLotMenuOpen)}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer"
+                      title="Chọn bãi xe trực ca"
+                    >
+                      <span>Đổi bãi trực</span>
+                      <ChevronDown size={13} className={`transition-transform ${isLotMenuOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {isLotMenuOpen && (
+                      <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1">
+                        <div className="px-2 py-1 text-[11px] font-semibold text-[var(--text-muted)] border-b border-[var(--border-main)] mb-1">
+                          Chọn bãi trực ca ({assignedLots.length})
+                        </div>
+                        {assignedLots.map((lot) => (
+                          <button
+                            key={lot.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveLot(lot);
+                              setIsLotMenuOpen(false);
+                            }}
+                            className={`w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${lot.id === effectiveLotId
+                              ? 'bg-[var(--primary)]/10 text-[var(--primary)] font-bold'
+                              : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                              }`}
+                          >
+                            <span className="truncate">{lot.name}</span>
+                            {lot.code && (
+                              <span className="text-[10px] opacity-70 font-mono ml-1">({lot.code})</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {/* Thanh chuyển nhanh giữa 2 làn trên thiết bị di động / máy tính bảng (< lg) */}
+            <div className="flex lg:hidden items-center justify-center gap-2 p-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-main)] shrink-0 shadow-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  laneCheckInRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                  })
+                }
+                className="flex-1 py-1.5 px-3 rounded-md bg-[var(--status-avail)]/10 hover:bg-[var(--status-avail)]/20 border border-[var(--status-avail)]/30 text-[var(--status-avail)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <LogIn className="size-3.5" />
+                <span>Làn Vào (Check-in)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  laneCheckOutRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                  })
+                }
+                className="flex-1 py-1.5 px-3 rounded-md bg-[var(--status-res)]/10 hover:bg-[var(--status-res)]/20 border border-[var(--status-res)]/30 text-[var(--status-res)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <LogOut className="size-3.5" />
+                <span>Làn Ra (Check-out)</span>
+              </button>
+            </div>
+
+            {/* FULL CHIỀU RỘNG & CHIỀU CAO: 2 CỘT CÂN BẰNG, NÚT XÁC NHẬN LUÔN CỐ ĐỊNH NGANG NHAU */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-3.5 flex-1 min-h-0 items-stretch">
+              {/* CỘT TRÁI: LÀN VÀO (CHECK-IN) */}
+              <section
+                ref={laneCheckInRef}
+                aria-label="Làn Vào Check-in"
+                className="h-full bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-md shadow-xs flex flex-col overflow-hidden min-h-0"
+              >
+                {/* Thanh tiêu đề LÀN VÀO tràn sát 2 bên và tràn bên trên */}
+                <div className="w-full py-1.5 px-3 bg-[var(--status-avail)] text-[var(--on-primary)] font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs shrink-0">
+                  <LogIn className="size-4" />
+                  <span>LÀN VÀO</span>
+                </div>
+
+                <div className="flex-1 min-h-0 p-2.5 sm:p-3.5 flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
+                  {/* Vùng ảnh cố định kích thước khung theo chiều cao màn hình */}
+                  <div className="w-full flex-1 min-h-[210px] sm:min-h-[250px] lg:min-h-0 overflow-hidden flex flex-col gap-1.5">
+                    <UploadZone
+                      ref={uploadZoneInRef}
+                      laneLabel="Ảnh Làn Vào"
+                      previewUrl={
+                        checkInState === 'empty' || !checkInData.fullImageUrl
+                          ? null
+                          : checkInData.fullImageUrl
+                      }
+                      fileName={checkInFile}
+                      isProcessing={checkInState === 'processing'}
+                      onFileSelect={handleUploadCheckIn}
+                      onReprocess={handleReprocessCheckIn}
+                      onClear={() => {
+                        setCheckInState('empty');
+                        setCheckInFile(null);
+                        setCheckInRawFile(null);
+                        setCheckInData(EMPTY_RESULT);
+                      }}
+                    />
+
+                    {checkInState !== 'empty' && Boolean(checkInData.fullImageUrl) && (
+                      <ImageResultPair
+                        mode="checkin"
+                        uiState={checkInState}
+                        fullImageUrl={checkInData.fullImageUrl}
+                        croppedPlateUrl={checkInData.croppedPlateUrl}
+                        confidence={checkInData.confidence}
+                      />
+                    )}
+                  </div>
+
+                  <VehicleInfoForm
+                    mode="checkin"
+                    uiState={checkInState}
+                    data={checkInData}
+                    onChange={(patch) =>
+                      setCheckInData((prev) => ({ ...prev, ...patch }))
+                    }
+                    fileName={checkInFile}
+                    onReprocess={handleReprocessCheckIn}
+                    onSelectNew={() => uploadZoneInRef.current?.triggerPicker()}
+                    onClear={() => {
+                      setCheckInState('empty');
+                      setCheckInFile(null);
+                      setCheckInRawFile(null);
+                      setCheckInData(EMPTY_RESULT);
+                    }}
+                    isAlreadyInLot={checkInAlreadyInLot}
+                  />
+
+                  <ActionBar
+                    mode="checkin"
+                    uiState={checkInState}
+                    canConfirm={Boolean(checkInData.licensePlate.trim()) && !checkInAlreadyInLot}
+                    isSubmitting={submittingIn}
+                    onConfirm={handleConfirmCheckIn}
+                    onCancel={() => {
+                      setCheckInState('empty');
+                      setCheckInFile(null);
+                      setCheckInRawFile(null);
+                      setCheckInData(EMPTY_RESULT);
+                    }}
+                  />
+                </div>
+              </section>
+
+              {/* CỘT PHẢI: LÀN RA (CHECK-OUT) */}
+              <section
+                ref={laneCheckOutRef}
+                aria-label="Làn Ra Check-out"
+                className="h-full bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-md shadow-xs flex flex-col overflow-hidden min-h-0"
+              >
+                {/* Thanh tiêu đề LÀN RA tràn sát 2 bên và tràn bên trên */}
+                <div className="w-full py-1.5 px-3 bg-[var(--status-res)] text-[var(--on-primary)] font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs shrink-0">
+                  <LogOut className="size-4" />
+                  <span>LÀN RA</span>
+                </div>
+
+                <div className="flex-1 min-h-0 p-2.5 sm:p-3.5 flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
+                  {/* Vùng ảnh cố định kích thước khung theo chiều cao màn hình */}
+                  <div className="w-full flex-1 min-h-[210px] sm:min-h-[250px] lg:min-h-0 overflow-hidden flex flex-col gap-1.5">
+                    <UploadZone
+                      ref={uploadZoneOutRef}
+                      laneLabel="Ảnh Làn Ra"
+                      previewUrl={
+                        checkOutState === 'empty' || !checkOutData.fullImageUrl
+                          ? null
+                          : checkOutData.fullImageUrl
+                      }
+                      fileName={checkOutFile}
+                      isProcessing={checkOutState === 'processing'}
+                      onFileSelect={handleUploadCheckOut}
+                      onReprocess={handleReprocessCheckOut}
+                      onClear={() => {
+                        setCheckOutState('empty');
+                        setCheckOutFile(null);
+                        setCheckOutRawFile(null);
+                        setCheckOutData(EMPTY_RESULT);
+                      }}
+                    />
+
+                    {checkOutState !== 'empty' &&
+                      (Boolean(checkOutData.fullImageUrl) ||
+                        Boolean(checkOutData.entryFullImageUrl) ||
+                        Boolean(checkOutData.croppedPlateUrl)) && (
+                        <ImageResultPair
+                          mode="checkout"
+                          uiState={checkOutState}
+                          fullImageUrl={checkOutData.fullImageUrl}
+                          croppedPlateUrl={checkOutData.croppedPlateUrl}
+                          entryFullImageUrl={checkOutData.entryFullImageUrl}
+                          entryCroppedPlateUrl={checkOutData.entryCroppedPlateUrl}
+                          confidence={checkOutData.confidence}
+                        />
+                      )}
+                  </div>
+
+                  <VehicleInfoForm
+                    mode="checkout"
+                    uiState={checkOutState}
+                    data={checkOutData}
+                    onChange={handleCheckOutFormChange}
+                    fileName={checkOutFile}
+                    onReprocess={handleReprocessCheckOut}
+                    onSelectNew={() => uploadZoneOutRef.current?.triggerPicker()}
+                    onClear={() => {
+                      setCheckOutState('empty');
+                      setCheckOutFile(null);
+                      setCheckOutRawFile(null);
+                      setCheckOutData(EMPTY_RESULT);
+                    }}
+                  />
+
+                  <ActionBar
+                    mode="checkout"
+                    uiState={checkOutState}
+                    canConfirm={Boolean(checkOutData.licensePlate.trim())}
+                    isSubmitting={submittingOut}
+                    onConfirm={handleConfirmCheckOut}
+                    onCancel={() => {
+                      setCheckOutState('empty');
+                      setCheckOutFile(null);
+                      setCheckOutRawFile(null);
+                      setCheckOutData(EMPTY_RESULT);
+                    }}
+                  />
+                </div>
+              </section>
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default StaffCheckInOutPage;

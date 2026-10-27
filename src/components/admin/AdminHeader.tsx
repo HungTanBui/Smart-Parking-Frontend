@@ -1,9 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  Building2,
-  Grid3X3,
   Sun,
   Moon,
   Bell,
@@ -11,21 +8,25 @@ import {
   LogOut,
   UserCheck,
   User,
+  Building2,
+  LayoutDashboard,
+  Grid3X3,
   Users,
   BadgeDollarSign,
 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
-type AdminTab = 'overview' | 'lots' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'profile';
+type AdminTab = 'overview' | 'lots' | 'staff' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'profile';
 
 interface AdminHeaderProps {
   activeTab?: AdminTab;
 }
 
-// Admin: quản lý bãi đỗ & quản lý tài khoản người dùng. Manager (chủ bãi): dashboard, bãi của mình, sơ đồ, bảng giá.
+// Admin: quản lý bãi đỗ, nhân sự & quản lý tài khoản người dùng. Manager (chủ bãi): dashboard, bãi của mình, sơ đồ, bảng giá.
 const ADMIN_NAV = [
   { id: 'lots' as const, label: 'Quản lý bãi đỗ', path: '/admin/lots', icon: Building2 },
+  { id: 'staff' as const, label: 'Nhân sự', path: '/admin/staff', icon: UserCheck },
   { id: 'users' as const, label: 'Tài khoản', path: '/admin/users', icon: Users },
 ];
 
@@ -69,13 +70,15 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
           ? 'layout-editor'
           : location.pathname.includes('/pricing')
             ? 'pricing'
-            : location.pathname.includes('/admin/users')
-              ? 'users'
-              : location.pathname.includes('/profile')
-                ? 'profile'
-                : location.pathname.includes('/lots')
-                  ? 'lots'
-                  : 'overview';
+            : location.pathname.includes('/admin/staff')
+              ? 'staff'
+              : location.pathname.includes('/admin/users')
+                ? 'users'
+                : location.pathname.includes('/profile')
+                  ? 'profile'
+                  : location.pathname.includes('/lots')
+                    ? 'lots'
+                    : 'overview';
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {

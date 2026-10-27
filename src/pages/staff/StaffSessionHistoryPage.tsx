@@ -1,0 +1,352 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Search,
+  RefreshCw,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Car,
+  Eye,
+} from 'lucide-react';
+import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import SessionDetailModal from '@/components/checkin/SessionDetailModal';
+import {
+  checkinService,
+  SessionHistoryItem,
+} from '@/services/api/checkin.service';
+import { useUserStore } from '@/stores/useUserStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
+
+type StatusFilter = 'All' | 'Active' | 'Completed';
+
+export const StaffSessionHistoryPage: React.FC = () => {
+  const { role, assignedLots } = useUserStore();
+  const { activeLotId } = useParkingLotStore();
+
+  const isStaff = role === 'staff';
+  const effectiveLotId = (isStaff ? (activeLotId || assignedLots[0]?.id) : activeLotId) || undefined;
+  const currentLot = assignedLots?.find((l) => l.id === effectiveLotId) || assignedLots?.[0];
+
+  const [items, setItems] = useState<SessionHistoryItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(15);
+  const [totalPages, setTotalPages] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [selectedSession, setSelectedSession] = useState<SessionHistoryItem | null>(null);
+
+  // Debounce search input (300ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1); // Reset to page 1 on new search
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  // Load history from Backend API
+  const loadHistory = async () => {
+    setIsLoading(true);
+    try {
+      const res = await checkinService.getSessionHistory({
+        search: debouncedSearch,
+        status: statusFilter,
+        lotId: effectiveLotId,
+        page,
+        pageSize,
+      });
+      setItems(res.items || []);
+      setTotalCount(res.totalCount || 0);
+      setTotalPages(res.totalPages || 1);
+    } catch {
+      setItems([]);
+      setTotalCount(0);
+      setTotalPages(1);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadHistory();
+  }, [debouncedSearch, statusFilter, page, effectiveLotId]);
+
+  return (
+    <div className="min-h-screen w-full flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
+      {/* Header SPACEIN chung của hệ thống với tab Lịch sử active */}
+      <LotDetailHeader activeTab="history" />
+
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+        {/* Thanh tiêu đề và công cụ lọc (Monochrome / Tối giản) */}
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text-main)]">
+              Lịch sử xe vào / ra
+            </h1>
+
+            {currentLot ? (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-[var(--text-muted)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-main)]">
+                <span>{currentLot.name}</span>
+              </div>
+            ) : isStaff && (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-amber-500">
+                <span>Chưa phân công bãi trực</span>
+              </div>
+            )}
+          </div>
+
+          {/* Bộ lọc trạng thái (All | Đang đỗ | Đã ra) */}
+          <div className="flex items-center gap-1 p-1 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface-2)] shrink-0 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('All');
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === 'All'
+                ? 'bg-[var(--primary)] text-[var(--bg-surface)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+            >
+              Tất cả
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('Active');
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === 'Active'
+                ? 'bg-[var(--primary)] text-[var(--bg-surface)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+            >
+              Đang đỗ
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('Completed');
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === 'Completed'
+                ? 'bg-[var(--primary)] text-[var(--bg-surface)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+            >
+              Đã ra bãi
+            </button>
+          </div>
+        </div>
+
+        {/* Thanh Search tìm kiếm biển số / mã phiên + nút làm mới */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)] pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm theo biển số vào, ra, ô đỗ hoặc mã phiên..."
+              className="w-full h-9.5 pl-9 pr-9 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs sm:text-sm font-medium text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text-main)] transition-colors"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                aria-label="Xóa tìm kiếm"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={loadHistory}
+            disabled={isLoading}
+            aria-label="Làm mới danh sách"
+            className="h-9.5 px-3 sm:px-4 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--border-main)]/20 text-xs sm:text-sm font-semibold text-[var(--text-main)] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Làm mới</span>
+          </button>
+        </div>
+
+        {/* Bảng danh sách tối giản (Monochrome Table) */}
+        <div className="w-full rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-semibold text-[11px] sm:text-xs uppercase tracking-wider select-none">
+                  <th className="py-2.5 px-3 sm:px-4">Biển số vào</th>
+                  <th className="py-2.5 px-3 sm:px-4">Biển số ra</th>
+                  <th className="py-2.5 px-3 sm:px-4">Ô đỗ</th>
+                  <th className="py-2.5 px-3 sm:px-4">Thời gian vào</th>
+                  <th className="py-2.5 px-3 sm:px-4">Thời gian ra</th>
+                  <th className="py-2.5 px-3 sm:px-4">Thời lượng</th>
+                  <th className="py-2.5 px-3 sm:px-4">Phí gửi</th>
+                  <th className="py-2.5 px-3 sm:px-4 text-center">Trạng thái</th>
+                  <th className="py-2.5 px-3 sm:px-4 text-right">Xem</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-main)]/60">
+                {isLoading && items.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
+                      <div className="inline-flex items-center gap-2">
+                        <RefreshCw className="size-4 animate-spin" />
+                        <span>Đang tải danh sách lịch sử...</span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : items.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
+                      <div className="flex flex-col items-center justify-center gap-1.5">
+                        <Car className="size-8 stroke-1 text-[var(--text-muted)]" />
+                        <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)]">
+                          Không tìm thấy phiên gửi xe nào
+                        </span>
+                        <span className="text-xs text-[var(--text-muted)]">
+                          {debouncedSearch
+                            ? `Không có kết quả khớp với "${debouncedSearch}".`
+                            : 'Chưa có dữ liệu phiên xe vào ra trong bãi.'}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  items.map((item) => {
+                    const isActive = item.status.toLowerCase() === 'active';
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => setSelectedSession(item)}
+                        className="hover:bg-[var(--border-main)]/20 transition-colors cursor-pointer group"
+                      >
+                        {/* Biển số vào */}
+                        <td className="py-2.5 px-3 sm:px-4 font-semibold text-[var(--text-main)] whitespace-nowrap">
+                          {item.entryLicensePlate}
+                        </td>
+
+                        {/* Biển số ra */}
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap font-medium text-[var(--text-main)]">
+                          {item.exitLicensePlate || (
+                            <span className="text-[var(--text-muted)]">--</span>
+                          )}
+                        </td>
+
+                        {/* Ô đỗ */}
+                        <td className="py-2.5 px-3 sm:px-4 font-medium text-[var(--text-main)] whitespace-nowrap">
+                          {item.slotCode}
+                        </td>
+
+                        {/* Thời gian vào */}
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap">
+                          <span className="font-medium text-[var(--text-main)]">
+                            {item.checkInTime}
+                          </span>
+                          <span className="text-[var(--text-muted)] ml-1 text-xs">
+                            {item.checkInDate}
+                          </span>
+                        </td>
+
+                        {/* Thời gian ra */}
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap">
+                          {item.checkOutTime && item.checkOutDate ? (
+                            <>
+                              <span className="font-medium text-[var(--text-main)]">
+                                {item.checkOutTime}
+                              </span>
+                              <span className="text-[var(--text-muted)] ml-1 text-xs">
+                                {item.checkOutDate}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[var(--text-muted)]">--</span>
+                          )}
+                        </td>
+
+                        {/* Thời lượng */}
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap font-medium text-[var(--text-main)]">
+                          {item.totalDuration || '--'}
+                        </td>
+
+                        {/* Phí gửi xe */}
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap font-semibold text-[var(--text-main)]">
+                          {item.totalFee > 0 ? `${item.totalFee.toLocaleString('vi-VN')} ₫` : '0 ₫'}
+                        </td>
+
+                        {/* Trạng thái */}
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap text-center">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border ${isActive
+                              ? 'border-[var(--text-main)] bg-[var(--text-main)] text-[var(--bg-surface)]'
+                              : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
+                              }`}
+                          >
+                            {isActive ? 'Đang đỗ' : 'Đã ra bãi'}
+                          </span>
+                        </td>
+
+                        {/* Xem chi tiết */}
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap text-right text-[var(--text-muted)] group-hover:text-[var(--text-main)]">
+                          <Eye className="size-4 inline-block" />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phân trang */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-muted)]">
+              <div>
+                Trang <span className="font-semibold text-[var(--text-main)]">{page}</span> /{' '}
+                <span>{totalPages}</span> ({totalCount} kết quả)
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={page <= 1 || isLoading}
+                  onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                  className="px-2.5 py-1 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--border-main)]/20 disabled:opacity-40 transition-colors cursor-pointer inline-flex items-center gap-1"
+                >
+                  <ChevronLeft className="size-3.5" />
+                  <span>Trước</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || isLoading}
+                  onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+                  className="px-2.5 py-1 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--border-main)]/20 disabled:opacity-40 transition-colors cursor-pointer inline-flex items-center gap-1"
+                >
+                  <span>Sau</span>
+                  <ChevronRight className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Modal Chi Tiết Phiên Gửi Xe */}
+      {selectedSession && (
+        <SessionDetailModal
+          session={selectedSession}
+          onClose={() => setSelectedSession(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default StaffSessionHistoryPage;

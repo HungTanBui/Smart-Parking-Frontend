@@ -133,7 +133,7 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
                 slot.vehicle = {
                   type: 'sedan',
                   color: '#ffffff',
-                  plate: apiSlot.currentPlateNumber || '30A-999.99',
+                  plate: apiSlot.currentPlateNumber || '',
                   parkedAt: apiSlot.lastStatusChangedAt
                     ? new Date(apiSlot.lastStatusChangedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
                     : '10:00',
@@ -160,7 +160,7 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
             slot.vehicle = {
               type: 'sedan',
               color: '#ffffff',
-              plate: updatedSlot.currentPlateNumber || '30A-999.99',
+              plate: updatedSlot.currentPlateNumber || '',
               parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
             };
           } else {

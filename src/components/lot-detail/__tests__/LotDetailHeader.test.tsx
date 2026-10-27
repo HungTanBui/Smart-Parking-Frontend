@@ -164,7 +164,7 @@ describe('LotDetailHeader', () => {
 
   it('should close user dropdown menu on clicking outside', () => {
     // Arrange
-    useUserStore.getState().login({ name: 'Tran B', role: 'staff' });
+    useUserStore.getState().login({ name: 'Tran B', role: 'user' });
     render(
       <MemoryRouter>
         <div data-testid="outside-area">Outside</div>

@@ -6,6 +6,7 @@ import {
   isUserRole,
   isGuestRole,
   homePathForRole,
+  getRoleHome,
   extractRoleFromJwt,
 } from '@/stores/useUserStore';
 
@@ -48,6 +49,10 @@ export const resolvePostLoginPath = (role: UserRole, fromPathname?: string | nul
   if (fromPathname.startsWith('/manager') && role !== 'manager') {
     return defaultTarget;
   }
+  if (role === 'staff') {
+    if (fromPathname.startsWith('/staff') || fromPathname === '/check-in-out') return fromPathname;
+    return defaultTarget;
+  }
   if (
     role === 'manager' &&
     !fromPathname.startsWith('/manager') &&
@@ -56,7 +61,25 @@ export const resolvePostLoginPath = (role: UserRole, fromPathname?: string | nul
   ) {
     return defaultTarget;
   }
-  if (role === 'admin' && (fromPathname === '/vehicles' || fromPathname === '/cars')) {
+  if (role === 'admin') {
+    if (
+      fromPathname.startsWith('/manager') ||
+      fromPathname.startsWith('/staff') ||
+      fromPathname === '/check-in-out' ||
+      fromPathname === '/vehicles' ||
+      fromPathname === '/cars'
+    ) {
+      return defaultTarget;
+    }
+    return fromPathname;
+  }
+  if (
+    role === 'user' &&
+    (fromPathname.startsWith('/admin') ||
+      fromPathname.startsWith('/manager') ||
+      fromPathname.startsWith('/staff') ||
+      fromPathname === '/check-in-out')
+  ) {
     return defaultTarget;
   }
   return fromPathname;
@@ -100,13 +123,15 @@ interface PublicOnlyRouteProps {
 /**
  * Route guard cho các trang đăng nhập/đăng ký:
  * Nếu đã đăng nhập rồi thì không cần vào lại form login, chuyển hướng thẳng vào bên trong.
- * Admin -> /admin, Manager -> /manager, User/Staff -> /lots/lot-central
+ * Admin -> /admin, Manager -> /manager, Staff -> /check-in-out, User -> /lots/lot-central
  */
 export const PublicOnlyRoute: React.FC<PublicOnlyRouteProps> = ({ children }) => {
   const { isLoggedIn, role, accessToken } = useUserStore();
   const location = useLocation();
 
-  if (isLoggedIn) {
+  const wasLoggedInOnMount = React.useRef(isLoggedIn);
+
+  if (wasLoggedInOnMount.current && isLoggedIn) {
     const effectiveRole: UserRole = extractRoleFromJwt(accessToken) ?? role;
     const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
     const target = resolvePostLoginPath(effectiveRole, from);
@@ -115,5 +140,3 @@ export const PublicOnlyRoute: React.FC<PublicOnlyRouteProps> = ({ children }) =>
 
   return <>{children}</>;
 };
-
-export default ProtectedRoute;

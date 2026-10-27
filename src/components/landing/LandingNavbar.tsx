@@ -31,7 +31,7 @@ export const LandingNavbar: React.FC = () => {
     >
       {/* Left: Brand Logo */}
       <div className="flex items-center pl-4 sm:pl-6 lg:pl-10 h-full">
-        <Link to={isLoggedIn && (role === 'admin' || role === 'manager') ? homePathForRole(role) : '/'} className="flex items-center gap-3 group shrink-0">
+        <Link to={isLoggedIn ? homePathForRole(role) : '/'} className="flex items-center gap-3 group shrink-0">
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"

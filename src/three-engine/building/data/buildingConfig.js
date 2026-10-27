@@ -262,39 +262,6 @@ export function generateBuildingSlots() {
   const slots = [];
   const floors = BUILDING_CONFIG.floors;
 
-  // Chỉ 1 kiểu xe sedan duy nhất đồng bộ toàn bộ bãi đỗ xe theo yêu cầu
-  const vehicleModels = ['sedan'];
-
-  // Bảng màu thực tế: ~75% trắng, đen, bạc, xám; 25% màu nhấn (đỏ đậm, xanh navy, nâu, rêu)
-  const carColors = [
-    // 75% Neutral
-    '#f8fafc', // Polar White
-    '#ffffff', // Pure White
-    '#f1f5f9', // Pearl White
-    '#0f172a', // Obsidian Black
-    '#1e293b', // Metallic Black
-    '#334155', // Charcoal Gray
-    '#475569', // Slate Gray
-    '#64748b', // Steel Gray
-    '#94a3b8', // Silver Metallic
-    '#cbd5e1', // Billet Silver
-    '#e2e8f0', // Glacier Silver
-    '#18181b', // Phantom Black
-    // 25% Accent
-    '#991b1b', // Deep Crimson Red
-    '#831843', // Dark Burgundy
-    '#1e3a8a', // Midnight Navy Blue
-    '#1d4ed8', // Royal Blue
-    '#78350f', // Bronze / Earth Brown
-    '#14532d', // Forest Emerald
-  ];
-
-  const plates = [
-    '29A-842.19', '51G-931.25', '30F-712.83', '43A-624.91', '14B-582.40',
-    '60C-319.45', '72A-443.12', '92B-891.07', '65A-332.90', '47E-124.68',
-    '50H-112.34', '30E-998.42', '43C-556.71', '15A-348.90', '61B-771.22'
-  ];
-
   let slotIndexGlobal = 1;
 
   // Helper: Generates 4 slot X coordinates for a bay centered at bayCenterX
@@ -451,26 +418,10 @@ export function generateBuildingSlots() {
       const zoneName = zoneInfo.name;
       const slotId = `${floor.slotPrefix}-${zoneCode}${String(def.colNum).padStart(2, '0')}`;
 
-      const hash = (floor.index * 179 + sIdx * 37 + def.colNum * 19) % 100;
-      let status = 'available';
-      let vehicle = null;
+      const status = 'available';
+      const vehicle = null;
       const isHandicap = (def.rowCode === 'W' && def.colNum <= 2);
       const isVIP = (def.rowCode === 'S' && def.colNum <= 2);
-
-      if (slotId === '1-J02') {
-        status = 'available';
-        vehicle = null;
-      } else if (hash < 55) {
-        status = 'occupied';
-        vehicle = {
-          type: vehicleModels[(hash + sIdx) % vehicleModels.length],
-          color: '#f5f5f5',
-          plate: plates[(hash + floor.index + sIdx) % plates.length],
-          parkedAt: `Today, ${String(7 + (hash % 11)).padStart(2, '0')}:${String((hash * 7) % 60).padStart(2, '0')}`
-        };
-      } else if (hash < 73) {
-        status = 'reserved';
-      }
 
       slots.push({
         id: slotId,
@@ -491,8 +442,8 @@ export function generateBuildingSlots() {
         isHandicap,
         isVIP,
         vehicle,
-        reservedBy: status === 'reserved' ? `User_ID#${8800 + hash}` : null,
-        reservedUntil: status === 'reserved' ? `18:${String((hash * 3) % 60).padStart(2, '0')}` : null,
+        reservedBy: null,
+        reservedUntil: null,
         hourlyRate: isVIP ? '$4.00/hr' : '$2.00/hr'
       });
     });

@@ -21,7 +21,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
     initialMode === 'forgot';
   const mode = isForgot ? 'forgot' : 'signin';
 
-  const homeTarget = isLoggedIn && (role === 'admin' || role === 'manager') ? homePathForRole(role) : '/';
+  const homeTarget = isLoggedIn ? homePathForRole(role) : '/';
 
   // Set by apiClient when it could not keep the session alive
   const sessionNotice =

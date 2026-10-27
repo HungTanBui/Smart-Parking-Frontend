@@ -8,6 +8,7 @@ import AdminLotsPage from './pages/admin/AdminLotsPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
 import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
 import ManagerPricingPage from './pages/manager/ManagerPricingPage';
+import StaffManagementPage from './pages/admin/StaffManagementPage';
 import LotAdminDetailPage from './pages/admin/LotAdminDetailPage';
 import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
 import UserManagementPage from './pages/admin/UserManagementPage';
@@ -16,15 +17,31 @@ import RegisterPage from './pages/customer/RegisterPage';
 import FindParkingPage from './pages/customer/FindParkingPage';
 import BookingPage from './pages/customer/BookingPage';
 import BookingHistoryPage from './pages/customer/BookingHistoryPage';
+import StaffCheckInOutPage from './pages/staff/StaffCheckInOutPage';
+import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useUserStore';
+import { Toaster } from 'sonner';
 
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
 
 /**
+ * Điều hướng trang Lịch sử:
+ * - Nếu là Staff: Hiển thị trang lịch sử xe vào ra (StaffSessionHistoryPage).
+ * - Nếu là Khách hàng / Admin: Hiển thị lịch sử đặt chỗ cá nhân (BookingHistoryPage).
+ */
+const HistoryRoute: React.FC = () => {
+  const { role } = useUserStore();
+  if (role === 'staff') {
+    return <StaffSessionHistoryPage />;
+  }
+  return <BookingHistoryPage />;
+};
+
+/**
  * Route khởi động cho trang gốc (/):
- * - Admin đã đăng nhập → /admin; Manager (chủ bãi) → /manager (dashboard).
+ * - Admin đã đăng nhập → /admin; Manager (chủ bãi) → /manager (dashboard); Staff → /check-in-out.
  * - Khách vãng lai hoặc khách hàng: Hiển thị LandingPage giới thiệu dịch vụ.
  */
 const StartupRoute: React.FC = () => {
@@ -32,6 +49,9 @@ const StartupRoute: React.FC = () => {
   const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? role) : 'guest';
   if (isLoggedIn && (effectiveRole === 'admin' || effectiveRole === 'manager')) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
+  }
+  if (isLoggedIn && effectiveRole === 'staff') {
+    return <Navigate to="/check-in-out" replace />;
   }
   return <LandingPage />;
 };
@@ -61,6 +81,25 @@ export const AppRoutes: React.FC = () => (
     />
     <Route path="/auth" element={<Navigate to="/login" replace />} />
     <Route path="/forgot-password" element={<LoginPage initialMode="forgot" />} />
+
+    {/* Trang dành cho Staff: Check-in / Check-out & Lịch sử */}
+    <Route
+      path="/check-in-out"
+      element={
+        <ProtectedRoute allowedRoles={['staff', 'manager', 'admin']}>
+          <StaffCheckInOutPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route path="/staff/check-in" element={<Navigate to="/check-in-out" replace />} />
+    <Route
+      path="/staff/history"
+      element={
+        <ProtectedRoute allowedRoles={['staff', 'manager', 'admin']}>
+          <StaffSessionHistoryPage />
+        </ProtectedRoute>
+      }
+    />
 
     {/* Customer & Guest Routes (Phân quyền theo vai trò) */}
     <Route
@@ -106,8 +145,8 @@ export const AppRoutes: React.FC = () => (
     <Route
       path="/history"
       element={
-        <ProtectedRoute allowedRoles={['admin', 'user']}>
-          <BookingHistoryPage />
+        <ProtectedRoute allowedRoles={['admin', 'user', 'staff', 'manager']}>
+          <HistoryRoute />
         </ProtectedRoute>
       }
     />
@@ -129,7 +168,7 @@ export const AppRoutes: React.FC = () => (
     />
     <Route path="/cars" element={<Navigate to="/vehicles" replace />} />
 
-    {/* Admin: tạo bãi, giao chủ bãi, ngừng / mở lại, quản lý tài khoản (chỉ dành riêng cho Admin) */}
+    {/* Admin: tạo bãi, giao chủ bãi, ngừng / mở lại, quản lý nhân sự, quản lý tài khoản (chỉ dành riêng cho Admin) */}
     <Route
       path="/admin"
       element={
@@ -143,6 +182,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['admin']}>
           <AdminLotsPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/admin/staff"
+      element={
+        <ProtectedRoute allowedRoles={['admin', 'manager']}>
+          <StaffManagementPage />
         </ProtectedRoute>
       }
     />
@@ -221,10 +268,12 @@ export const AppRoutes: React.FC = () => (
 // Cấu hình Router:
 // - Bên ngoài (Public): LandingPage (/, /landing)
 // - Xác thực (Auth): /login, /register, /forgot-password (chỉ khi chưa đăng nhập)
+// - Nhân viên (Staff): Truy cập trang Check-in / Check-out (/check-in-out)
 // - Bên trong (Protected): Bắt buộc phải đăng nhập mới truy cập được (/lots, /profile, /admin, /manager)
 function App() {
   return (
     <BrowserRouter>
+      <Toaster richColors position="top-right" closeButton />
       <Suspense fallback={
         <div className="w-screen h-screen flex items-center justify-center bg-[var(--bg-page)] text-[var(--text-muted)]">
           <div className="flex flex-col items-center gap-3">
