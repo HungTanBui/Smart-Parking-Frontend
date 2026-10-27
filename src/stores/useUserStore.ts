@@ -30,6 +30,14 @@ export const isUserRole = (role?: string | null): boolean => {
   return lower === 'user';
 };
 
+/** Trang chủ theo vai trò: Admin → /admin (quản lý user, bãi), Manager (chủ bãi) → /manager (dashboard), còn lại → trang khách. */
+export const homePathForRole = (role?: string | null): string => {
+  const lower = role?.toLowerCase();
+  if (lower === 'admin') return '/admin';
+  if (lower === 'manager') return '/manager';
+  return '/lots/lot-central';
+};
+
 export const isGuestRole = (role?: string | null): boolean => {
   if (!role) return true;
   const lower = role.toLowerCase();

@@ -23,7 +23,24 @@ export interface ChangePasswordRequest {
   newpassword?: string;
 }
 
+/** Tài khoản quản lý bãi (role Manager) — Admin chọn khi giao bãi. */
+export interface ManagerAccount {
+  userId: string;
+  email: string;
+  fullName: string;
+  phoneNumber?: string | null;
+  isActive: boolean;
+}
+
 export const userService = {
+  /**
+   * Admin: danh sách tài khoản Manager (GET /api/admin/users/managers)
+   */
+  async getManagers(): Promise<ManagerAccount[]> {
+    const res = await apiClient.get<ManagerAccount[]>('/admin/users/managers');
+    return res.data ?? [];
+  },
+
   /**
    * Lấy thông tin hồ sơ người dùng hiện tại
    */

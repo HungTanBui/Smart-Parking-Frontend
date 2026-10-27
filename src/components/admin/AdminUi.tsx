@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Moon, Sun, LogOut } from 'lucide-react';
-import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
+import { useUserStore, ROLE_LABELS, homePathForRole } from '@/stores/useUserStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import {
   LOT_STATUS_LABELS,
@@ -34,7 +34,7 @@ export const AdminLayout: React.FC<{ title: string; subtitle?: string; actions?:
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
       <header className="min-h-15 px-4 md:px-10 py-2 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-main)] bg-[var(--bg-surface)] sticky top-0 z-40">
         <div className="flex items-center gap-4 flex-wrap">
-          <Link to="/admin" className="flex items-center gap-2 font-extrabold tracking-wide">
+          <Link to={homePathForRole(role)} className="flex items-center gap-2 font-extrabold tracking-wide">
             <span className="material-symbols-outlined text-[var(--primary)]">local_parking</span>
             <span>SPACEIN</span>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)]">
@@ -42,8 +42,15 @@ export const AdminLayout: React.FC<{ title: string; subtitle?: string; actions?:
             </span>
           </Link>
           <nav className="flex items-center gap-1" aria-label="Điều hướng quản trị">
-            <NavLink to="/admin" end className={navClass}>Tổng quan</NavLink>
-            <NavLink to="/admin/lots" className={navClass}>Bãi đỗ</NavLink>
+            {role === 'manager' ? (
+              <>
+                <NavLink to="/manager" end className={navClass}>Tổng quan</NavLink>
+                <NavLink to="/manager/lots" className={navClass}>Bãi của tôi</NavLink>
+                <NavLink to="/manager/pricing" className={navClass}>Bảng giá</NavLink>
+              </>
+            ) : (
+              <NavLink to="/admin/lots" className={navClass}>Bãi đỗ</NavLink>
+            )}
           </nav>
         </div>
         <div className="flex items-center gap-2">

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import AuthContainer from '@/components/auth/AuthContainer';
-import { useUserStore } from '@/stores/useUserStore';
+import { useUserStore, homePathForRole } from '@/stores/useUserStore';
 
 interface LoginPageProps {
   initialMode?: 'signin' | 'forgot';
@@ -20,7 +20,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
     initialMode === 'forgot';
   const mode = isForgot ? 'forgot' : 'signin';
 
-  const homeTarget = isLoggedIn && (role === 'admin' || role === 'manager') ? '/admin' : '/';
+  const homeTarget = isLoggedIn && (role === 'admin' || role === 'manager') ? homePathForRole(role) : '/';
 
   // Set by apiClient when it could not keep the session alive
   const sessionNotice =
@@ -79,7 +79,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
           initialView={mode}
           onSuccess={() => {
             const currentRole = useUserStore.getState().role;
-            const defaultTarget = currentRole === 'admin' || currentRole === 'manager' ? '/admin' : '/lots/lot-central';
+            const defaultTarget = homePathForRole(currentRole);
             const from = (location.state as any)?.from?.pathname;
             const destination = (from && from !== '/' && from !== '/landing' && from !== '/login' && from !== '/register')
               ? from

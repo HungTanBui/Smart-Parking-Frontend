@@ -54,6 +54,7 @@ export interface ParkingLot {
   createdBy?: string | null;
   updatedAt?: string | null;
   updatedBy?: string | null;
+  managerId?: string | null; // Chủ bãi (Manager) — chỉ trả cho Admin và chính Manager đó
 
   // US-3.2: Trường bổ sung cho Lọc & Sắp xếp
   hourlyPrice?: number | null; // Giá theo giờ hiện hành (VND)

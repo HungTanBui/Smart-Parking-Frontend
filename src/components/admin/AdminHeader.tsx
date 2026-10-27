@@ -13,13 +13,26 @@ import {
   Radio,
   User,
   Sparkles,
+  BadgeDollarSign,
 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
-import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
+import { useUserStore, ROLE_LABELS, homePathForRole } from '@/stores/useUserStore';
+
+type AdminTab = 'overview' | 'lots' | 'layout-editor' | 'pricing' | 'design-import';
 
 interface AdminHeaderProps {
-  activeTab?: 'overview' | 'lots' | 'layout-editor' | 'design-import';
+  activeTab?: AdminTab;
 }
+
+// Admin: tạo bãi, giao chủ bãi (quản lý user do màn hình khác). Manager (chủ bãi): dashboard, bãi của mình, sơ đồ.
+const ADMIN_NAV = [{ id: 'lots' as const, label: 'Quản lý bãi đỗ', path: '/admin/lots', icon: Building2 }];
+
+const MANAGER_NAV = [
+  { id: 'overview' as const, label: 'Tổng quan', path: '/manager', icon: LayoutDashboard },
+  { id: 'lots' as const, label: 'Bãi của tôi', path: '/manager/lots', icon: Building2 },
+  { id: 'layout-editor' as const, label: 'Xem & Chỉnh sửa', path: '/manager/layout-editor', icon: Grid3X3 },
+  { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing', icon: BadgeDollarSign },
+];
 
 const getInitials = (name?: string): string => {
   if (!name || !name.trim()) return '';
@@ -42,10 +55,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
     propActiveTab === 'design-import'
       ? 'layout-editor'
       : propActiveTab ||
-      (location.pathname.includes('/admin/layout-editor') ||
-        location.pathname.includes('/admin/design-import')
+      (location.pathname.includes('/layout-editor') || location.pathname.includes('/design-import')
         ? 'layout-editor'
-        : location.pathname.includes('/admin/lots')
+        : location.pathname.includes('/pricing')
+          ? 'pricing'
+          : location.pathname.includes('/lots')
           ? 'lots'
           : 'overview');
 
@@ -59,32 +73,14 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const navItems = [
-    {
-      id: 'overview' as const,
-      label: 'Tổng quan hệ thống',
-      path: '/admin',
-      icon: LayoutDashboard,
-    },
-    {
-      id: 'lots' as const,
-      label: 'Quản lý bãi đỗ',
-      path: '/admin/lots',
-      icon: Building2,
-    },
-    {
-      id: 'layout-editor' as const,
-      label: 'Xem & Chỉnh sửa',
-      path: '/admin/layout-editor',
-      icon: Grid3X3,
-    },
-  ];
+  const isManager = role === 'manager';
+  const navItems: { id: AdminTab; label: string; path: string; icon: typeof Building2 }[] = isManager ? MANAGER_NAV : ADMIN_NAV;
 
   return (
     <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
       {/* 1. Left: Brand + Admin Console Badge */}
       <div className="flex items-center gap-3">
-        <Link to="/admin" className="flex items-center gap-2 group shrink-0">
+        <Link to={homePathForRole(role)} className="flex items-center gap-2 group shrink-0">
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"
@@ -92,7 +88,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
           />
           <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            ADMIN
+            {isManager ? 'CHỦ BÃI' : 'ADMIN'}
           </span>
         </Link>
       </div>
@@ -105,6 +101,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
           return (
             <Link
               key={item.id}
+              aria-label={item.label}
+              title={item.label}
               to={item.path}
               className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer ${isActive
                   ? 'text-[var(--text-main)] font-bold'
@@ -112,7 +110,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
                 }`}
             >
               <Icon size={15} className={isActive ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'} />
-              <span>{item.label}</span>
+              {/* Khổ hẹp chỉ hiện icon để menu không đè lên logo */}
+              <span className={navItems.length > 2 ? 'hidden md:inline' : ''}>{item.label}</span>
               {isActive && (
                 <span className="absolute -bottom-2 w-full h-[2px] bg-[var(--primary)] rounded-full" />
               )}
