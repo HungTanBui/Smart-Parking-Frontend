@@ -4,7 +4,7 @@ import { MailCheck, ShieldCheck } from 'lucide-react';
 
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { userService } from '@/services/api/user.service';
-import { readVneidCallback, type VneidPurpose } from '@/services/auth/vneid';
+import { readVneidCallback, VneidCallbackError, type VneidPurpose } from '@/services/auth/vneid';
 import { normalizeRole, useUserStore } from '@/stores/useUserStore';
 
 type Phase = 'working' | 'email' | 'code' | 'error';
@@ -14,6 +14,9 @@ const RESEND_SECONDS = 60;
 const CODE_LENGTH = 6;
 // Backend messages that mean the pending VNeID login is gone and must restart
 const RESTART_HINT = 'đăng nhập VNeID lại';
+// Warn this long before the pending sign-up expires so the user can extend it (WCAG 2.2.1)
+const EXPIRY_WARNING_SECONDS = 120;
+const TICKET_EXPIRED = 'Phiên đăng nhập VNeID đã hết hạn. Vui lòng đăng nhập VNeID lại.';
 
 /**
  * Trang VNeID trả về (/auth/vneid/callback): đổi code lấy phiên SPACEIN,
@@ -33,6 +36,8 @@ export const VneidCallbackPage: React.FC = () => {
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''));
   const [resendIn, setResendIn] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const digitRefs = useRef<(HTMLInputElement | null)[]>([]);
   // StrictMode runs effects twice; the code must only be exchanged once
   const started = useRef(false);
@@ -52,7 +57,13 @@ export const VneidCallbackPage: React.FC = () => {
 
   const fail = (message: string) => {
     setError(message);
+    setExpiresAt(null);
     setPhase('error');
+  };
+
+  const trackExpiry = (iso?: string | null) => {
+    const at = iso ? Date.parse(iso) : NaN;
+    if (!Number.isNaN(at)) setExpiresAt(at);
   };
 
   useEffect(() => {
@@ -81,11 +92,13 @@ export const VneidCallbackPage: React.FC = () => {
           finishLogin(res.data.login);
         } else if (res.data?.requiresEmail && res.data.ticket) {
           setTicket(res.data.ticket);
+          trackExpiry(res.data.ticketExpiresAt);
           setPhase('email');
         } else {
           throw new Error(res.message || 'Đăng nhập VNeID không thành công. Vui lòng thử lại.');
         }
       } catch (err: any) {
+        if (err instanceof VneidCallbackError) setPurpose(err.purpose);
         fail(err?.message || 'Đăng nhập VNeID không thành công. Vui lòng thử lại.');
       }
     };
@@ -98,6 +111,24 @@ export const VneidCallbackPage: React.FC = () => {
     const id = setTimeout(() => setResendIn((s) => s - 1), 1000);
     return () => clearTimeout(id);
   }, [resendIn]);
+
+  useEffect(() => {
+    if (expiresAt === null) {
+      setSecondsLeft(null);
+      return;
+    }
+    const tick = () => {
+      const left = Math.ceil((expiresAt - Date.now()) / 1000);
+      if (left <= 0) fail(TICKET_EXPIRED);
+      else setSecondsLeft(left);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expiresAt]);
+
+  const expiringSoon = secondsLeft !== null && secondsLeft <= EXPIRY_WARNING_SECONDS;
 
   const handleError = (err: any, fallback: string) => {
     const message: string = err?.message || fallback;
@@ -112,6 +143,7 @@ export const VneidCallbackPage: React.FC = () => {
     try {
       const res = await authService.vneidLogin({ ticket: ticket!, email: email.trim() });
       if (!res.data?.emailCodeSent) throw new Error(res.message);
+      trackExpiry(res.data.ticketExpiresAt);
       setDigits(Array(CODE_LENGTH).fill(''));
       setNotice(`Đã gửi mã xác minh tới ${email.trim()}.`);
       setResendIn(RESEND_SECONDS);
@@ -196,12 +228,27 @@ export const VneidCallbackPage: React.FC = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ban@gmail.com"
+              autoComplete="email"
               className={inputClass}
             />
             {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
+            {expiringSoon && (
+              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {/* The ticking countdown stays outside the alert so screen readers announce the warning once */}
+                <p role="alert">Phiên thiết lập sắp hết hạn. Gửi mã xác minh để gia hạn 15 phút.</p>
+                <p aria-hidden>Còn {secondsLeft} giây</p>
+              </div>
+            )}
             <button type="submit" disabled={isSubmitting || !email.trim()} className={primaryClass}>
               {isSubmitting ? 'Đang gửi mã...' : 'Gửi mã xác minh'}
             </button>
+            <p className="mt-4 text-center text-sm text-[#64748b]">
+              Đã có tài khoản SPACEIN?{' '}
+              <Link to="/login" replace className="font-semibold text-[#0f172a] underline">
+                Đăng nhập
+              </Link>{' '}
+              rồi liên kết VNeID ở trang Hồ sơ.
+            </p>
           </form>
         )}
 
@@ -230,6 +277,20 @@ export const VneidCallbackPage: React.FC = () => {
               ))}
             </div>
             {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
+            {expiringSoon && (
+              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                <p role="alert">Phiên thiết lập sắp hết hạn.</p>
+                <p aria-hidden>Còn {secondsLeft} giây</p>
+                <button
+                  type="button"
+                  onClick={() => void sendCode()}
+                  disabled={resendIn > 0 || isSubmitting}
+                  className="mt-1 font-semibold underline disabled:no-underline disabled:opacity-60"
+                >
+                  Gửi mã mới và gia hạn 15 phút
+                </button>
+              </div>
+            )}
             <button type="submit" disabled={isSubmitting || code.length !== CODE_LENGTH} className={primaryClass}>
               {isSubmitting ? 'Đang xác minh...' : 'Xác minh và đăng nhập'}
             </button>

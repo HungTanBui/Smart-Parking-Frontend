@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
   login: vi.fn(),
 }));
 
-vi.mock('@/services/auth/vneid', () => ({ readVneidCallback: mocks.readVneidCallback }));
+vi.mock('@/services/auth/vneid', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/auth/vneid')>()),
+  readVneidCallback: mocks.readVneidCallback,
+}));
 vi.mock('@/services/api/auth.service', () => ({ authService: { vneidLogin: mocks.vneidLogin } }));
 vi.mock('@/services/api/user.service', () => ({ userService: { linkVneid: mocks.linkVneid } }));
 vi.mock('@/stores/useUserStore', () => ({
@@ -19,6 +22,7 @@ vi.mock('@/stores/useUserStore', () => ({
 }));
 
 import { VneidCallbackPage } from '../VneidCallbackPage';
+import { VneidCallbackError } from '@/services/auth/vneid';
 
 const callback = { code: 'c', codeVerifier: 'v', nonce: 'n', redirectUri: 'http://localhost/auth/vneid/callback' };
 const session = (role = 'User') => ({
@@ -252,6 +256,79 @@ describe('VneidCallbackPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Không thể liên kết VNeID' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Quay lại Hồ sơ' })).toHaveAttribute('href', '/profile');
+  });
+
+  it('sends a cancelled link back to the profile, not the login page', async () => {
+    mocks.readVneidCallback.mockImplementation(() => {
+      throw new VneidCallbackError('Bạn đã huỷ đăng nhập VNeID.', 'link');
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Không thể liên kết VNeID' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quay lại Hồ sơ' })).toHaveAttribute('href', '/profile');
+  });
+
+  it('points existing users to linking from the profile', async () => {
+    mocks.readVneidCallback.mockReturnValue({ ...callback, purpose: 'login' });
+    mocks.vneidLogin.mockResolvedValueOnce(needsEmail);
+
+    renderPage();
+
+    await screen.findByRole('heading', { name: 'Thiết lập email' });
+    expect(screen.getByText(/liên kết VNeID ở trang Hồ sơ/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/login');
+  });
+
+  it('warns two minutes before the sign-up expires and lets the user extend it', async () => {
+    // Arrange
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const now = Date.now();
+    const expiresIn = (ms: number) => new Date(now + ms).toISOString();
+    mocks.readVneidCallback.mockReturnValue({ ...callback, purpose: 'login' });
+    mocks.vneidLogin
+      .mockResolvedValueOnce(needsEmail)
+      .mockResolvedValueOnce({ ...codeSent, data: { ...codeSent.data, ticketExpiresAt: expiresIn(200_000) } })
+      .mockResolvedValueOnce({ ...codeSent, data: { ...codeSent.data, ticketExpiresAt: expiresIn(30 * 60_000) } });
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'binh@gmail.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi mã xác minh' }));
+    await screen.findByRole('heading', { name: 'Xác minh email' });
+    expect(screen.queryByText(/sắp hết hạn/)).not.toBeInTheDocument();
+
+    // Act (one second at a time so the 60 s resend countdown also runs out)
+    for (let i = 0; i < 100; i++) {
+      await act(async () => {
+        vi.advanceTimersByTime(1_000);
+      });
+    }
+
+    // Assert
+    expect(screen.getByRole('alert')).toHaveTextContent('Phiên thiết lập sắp hết hạn.');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi mã mới và gia hạn 15 phút' }));
+    await waitFor(() => expect(screen.queryByText(/sắp hết hạn/)).not.toBeInTheDocument());
+    expect(mocks.vneidLogin).toHaveBeenLastCalledWith({ ticket: 't-1', email: 'binh@gmail.com' });
+  });
+
+  it('ends the sign-up when the ticket expires', async () => {
+    // Arrange
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.readVneidCallback.mockReturnValue({ ...callback, purpose: 'login' });
+    mocks.vneidLogin.mockResolvedValueOnce({
+      ...needsEmail,
+      data: { ...needsEmail.data, ticketExpiresAt: new Date(Date.now() + 60_000).toISOString() },
+    });
+    renderPage();
+    await screen.findByRole('heading', { name: 'Thiết lập email' });
+
+    // Act
+    await act(async () => {
+      vi.advanceTimersByTime(61_000);
+    });
+
+    // Assert
+    expect(screen.getByRole('heading', { name: 'Không thể đăng nhập bằng VNeID' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('đã hết hạn');
   });
 
   it('shows why the login failed, with a way back to the login page', async () => {
