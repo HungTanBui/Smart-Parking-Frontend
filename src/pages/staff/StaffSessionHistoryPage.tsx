@@ -84,7 +84,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text-main)]">
-              Lịch sử xe vào / ra
+              Lịch sử hoạt động bãi xe
             </h1>
 
             {currentLot ? (
@@ -120,7 +120,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
                 setPage(1);
               }}
               className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === 'Active'
-                ? 'bg-[var(--primary)] text-[var(--bg-surface)]'
+                ? 'bg-blue-600 text-white'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
             >
@@ -133,7 +133,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
                 setPage(1);
               }}
               className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === 'Completed'
-                ? 'bg-[var(--primary)] text-[var(--bg-surface)]'
+                ? 'bg-[var(--primary)] text-white'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
             >
@@ -285,9 +285,9 @@ export const StaffSessionHistoryPage: React.FC = () => {
                         {/* Trạng thái */}
                         <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap text-center">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border ${isActive
-                              ? 'border-[var(--text-main)] bg-[var(--text-main)] text-[var(--bg-surface)]'
-                              : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
+                            className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${isActive
+                              ? 'border-blue-600 bg-blue-600 text-white'
+                              : 'border-[var(--primary)] bg-[var(--primary)] text-white'
                               }`}
                           >
                             {isActive ? 'Đang đỗ' : 'Đã ra bãi'}

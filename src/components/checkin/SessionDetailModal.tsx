@@ -162,8 +162,12 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
       }}
     >
       <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xl overflow-hidden transition-all">
-        {/* Header Modal - Màu chủ đạo xanh lá, chữ trắng, không có mã phiên */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-[var(--border-main)] bg-[var(--primary)] text-white shrink-0">
+        {/* Header Modal - Màu xanh dương khi đang đỗ trong bãi, xanh lá khi đã ra bãi */}
+        <div
+          className={`flex items-center justify-between px-4 sm:px-6 py-3 border-b border-[var(--border-main)] ${
+            isActive ? 'bg-blue-600' : 'bg-[var(--primary)]'
+          } text-white shrink-0`}
+        >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <span
               className="text-sm sm:text-base font-semibold tracking-tight text-white truncate"
@@ -265,9 +269,6 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       <span className="text-xs font-semibold text-[var(--text-main)]">
                         Xe đang đỗ trong bãi
                       </span>
-                      <span className="text-[11px] text-[var(--text-muted)] max-w-xs">
-                        Chưa ghi nhận sự kiện xe ra tại cổng. Ảnh ra sẽ được lưu tự động khi nhân viên thực hiện Check-out.
-                      </span>
                     </div>
                   ) : (
                     /* Xe đã ra bãi */
@@ -341,7 +342,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   </span>
                   <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
                     <span className="font-semibold text-sm sm:text-base text-black tracking-wider">
-                      {data.exitLicensePlate || (isActive ? 'Chưa ra' : '--')}
+                      {isActive ? '--' : (data.exitLicensePlate || '--')}
                     </span>
                   </div>
                 </div>
@@ -382,7 +383,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                     Thời điểm xe ra
                   </span>
                   <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center justify-between gap-2">
-                    {data.exitTime && data.exitDate ? (
+                    {!isActive && data.exitTime && data.exitDate ? (
                       <>
                         <span className="font-semibold text-xs sm:text-sm text-black">
                           {data.exitTime}
@@ -393,7 +394,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       </>
                     ) : (
                       <span className="font-medium text-xs sm:text-sm text-slate-500">
-                        {isActive ? 'Chưa ra bãi' : '--'}
+                        --
                       </span>
                     )}
                   </div>
@@ -446,7 +447,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   </span>
                   <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
                     <span className="font-semibold text-sm sm:text-base text-black">
-                      {data.totalFeeVnd ? `${data.totalFeeVnd.toLocaleString('vi-VN')} ₫` : '0 ₫'}
+                      {isActive ? '--' : (data.totalFeeVnd ? `${data.totalFeeVnd.toLocaleString('vi-VN')} ₫` : '0 ₫')}
                     </span>
                   </div>
                 </div>
