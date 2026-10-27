@@ -268,15 +268,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 15:13"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -327,15 +322,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 16:37"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -386,15 +376,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 17:01"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -445,12 +430,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8855",
-      "reservedUntil": "18:45",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -472,15 +457,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 07:17"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -504,12 +484,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8867",
-      "reservedUntil": "18:21",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -531,15 +511,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 08:41"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -590,15 +565,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 09:05"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -649,15 +619,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 10:29"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -681,15 +646,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 10:21"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -713,12 +673,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8859",
-      "reservedUntil": "18:57",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -740,15 +700,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 11:45"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -772,12 +727,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8871",
-      "reservedUntil": "18:33",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -799,15 +754,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 12:09"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -858,15 +808,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 13:33"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -917,15 +862,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 14:57"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -949,12 +889,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": true,
       "vehicle": null,
-      "reservedBy": "User_ID#8870",
-      "reservedUntil": "18:30",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$4.00/hr"
     },
     {
@@ -976,15 +916,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": true,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 11:02"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$4.00/hr"
@@ -1035,15 +970,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 12:26"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1094,15 +1024,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 13:50"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1126,15 +1051,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 13:42"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1158,12 +1078,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8862",
-      "reservedUntil": "18:06",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -1185,15 +1105,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 14:06"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1244,15 +1159,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 15:30"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1303,15 +1213,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 16:54"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1362,15 +1267,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 17:18"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1394,15 +1294,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 17:10"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1426,12 +1321,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8866",
-      "reservedUntil": "18:18",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -1453,15 +1348,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 07:34"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1512,15 +1402,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 08:58"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1571,15 +1456,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 09:22"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1603,15 +1483,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 09:14"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1635,15 +1510,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": true,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 17:27"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1694,15 +1564,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 07:51"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1753,15 +1618,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 08:15"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1785,15 +1645,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 08:07"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1817,12 +1672,12 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8857",
-      "reservedUntil": "18:51",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -1844,15 +1699,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 09:31"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1876,15 +1726,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 13:59"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1935,15 +1780,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 14:23"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -1994,15 +1834,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 15:47"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2053,15 +1888,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 16:11"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2112,15 +1942,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 09:31"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2144,12 +1969,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8869",
-      "reservedUntil": "18:27",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -2171,15 +1996,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 13:42"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2203,12 +2023,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8862",
-      "reservedUntil": "18:06",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -2257,12 +2077,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8855",
-      "reservedUntil": "18:45",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -2311,15 +2131,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 11:36"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2370,15 +2185,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 15:47"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2429,15 +2239,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 08:58"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2461,12 +2266,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8871",
-      "reservedUntil": "18:33",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -2488,15 +2293,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 12:09"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2520,12 +2320,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8864",
-      "reservedUntil": "18:12",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -2547,15 +2347,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 16:20"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2579,12 +2374,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8857",
-      "reservedUntil": "18:51",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -2606,15 +2401,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 09:31"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2638,15 +2428,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 13:50"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2670,15 +2455,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 13:42"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2702,15 +2482,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 17:01"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2761,15 +2536,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 10:12"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2820,15 +2590,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 14:23"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2879,15 +2644,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 07:34"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2938,15 +2698,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 11:45"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -2970,12 +2725,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8871",
-      "reservedUntil": "18:33",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -2997,15 +2752,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 15:56"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3029,12 +2779,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8864",
-      "reservedUntil": "18:12",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -3056,15 +2806,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 08:07"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3088,12 +2833,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8857",
-      "reservedUntil": "18:51",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -3142,15 +2887,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 13:50"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3201,15 +2941,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 17:01"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3314,15 +3049,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 17:10"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3346,12 +3076,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8866",
-      "reservedUntil": "18:18",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -3373,15 +3103,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 07:34"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3432,15 +3157,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 08:58"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3491,15 +3211,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 09:22"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3523,15 +3238,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 09:14"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3555,12 +3265,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8858",
-      "reservedUntil": "18:54",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -3582,15 +3292,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 10:38"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3614,12 +3319,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8870",
-      "reservedUntil": "18:30",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -3641,15 +3346,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 11:02"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3700,15 +3400,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 12:26"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3759,15 +3454,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 13:50"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3791,15 +3481,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 13:42"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3823,12 +3508,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8862",
-      "reservedUntil": "18:06",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -3850,15 +3535,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 14:06"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -3909,15 +3589,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": true,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 08:24"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$4.00/hr"
@@ -3941,12 +3616,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": true,
       "vehicle": null,
-      "reservedBy": "User_ID#8868",
-      "reservedUntil": "18:24",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$4.00/hr"
     },
     {
@@ -3968,15 +3643,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 09:48"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4027,15 +3697,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 10:12"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4086,15 +3751,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 11:36"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4118,15 +3778,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 11:28"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4150,12 +3805,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8860",
-      "reservedUntil": "18:00",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -4177,15 +3832,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 12:52"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4209,12 +3859,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8872",
-      "reservedUntil": "18:36",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -4236,15 +3886,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 13:16"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4295,15 +3940,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 14:40"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4354,15 +3994,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 15:04"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4386,15 +4021,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 15:56"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4418,12 +4048,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8864",
-      "reservedUntil": "18:12",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -4445,15 +4075,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 16:20"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4504,15 +4129,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4563,15 +4183,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": true,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 11:02"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4622,15 +4237,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 12:26"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4681,15 +4291,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 13:50"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4713,15 +4318,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 13:42"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4745,12 +4345,12 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8862",
-      "reservedUntil": "18:06",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -4799,15 +4399,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 15:47"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4858,15 +4453,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 16:11"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4890,15 +4480,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 16:03"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4922,12 +4507,12 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8865",
-      "reservedUntil": "18:15",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -4949,15 +4534,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 17:27"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -4981,15 +4561,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 07:08"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5040,15 +4615,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 11:19"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5099,15 +4669,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 15:30"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5131,12 +4696,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8867",
-      "reservedUntil": "18:21",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -5158,15 +4723,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 08:41"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5190,12 +4750,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8860",
-      "reservedUntil": "18:00",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -5217,15 +4777,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 12:52"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5249,15 +4804,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 16:11"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5281,15 +4831,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 16:03"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5313,15 +4858,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 09:22"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5345,15 +4885,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 09:14"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5377,15 +4912,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 13:33"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5436,15 +4966,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5495,15 +5020,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 10:55"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5554,15 +5074,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 14:06"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5613,15 +5128,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 07:17"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5645,12 +5155,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8867",
-      "reservedUntil": "18:21",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -5672,15 +5182,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 11:28"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5704,12 +5209,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8860",
-      "reservedUntil": "18:00",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -5758,15 +5263,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 16:11"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5817,15 +5317,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 09:22"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5876,15 +5371,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 13:33"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5935,15 +5425,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -5967,12 +5452,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8869",
-      "reservedUntil": "18:27",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -5994,15 +5479,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 10:55"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6026,12 +5506,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8862",
-      "reservedUntil": "18:06",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -6053,15 +5533,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 14:06"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6085,12 +5560,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8855",
-      "reservedUntil": "18:45",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -6112,15 +5587,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 07:17"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6144,15 +5614,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 11:36"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6203,15 +5668,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 07:51"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6262,15 +5722,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 08:15"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6294,15 +5749,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 08:07"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6326,12 +5776,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8857",
-      "reservedUntil": "18:51",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -6353,15 +5803,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 09:31"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6385,12 +5830,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8869",
-      "reservedUntil": "18:27",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -6412,15 +5857,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 10:55"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6471,15 +5911,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 11:19"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6530,15 +5965,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 12:43"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6562,15 +5992,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 12:35"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6594,12 +6019,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8861",
-      "reservedUntil": "18:03",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -6621,15 +6046,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 13:59"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6680,15 +6100,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 14:23"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6739,15 +6154,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30F-712.83",
-        "parkedAt": "Today, 15:47"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6798,15 +6208,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 16:11"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6857,15 +6262,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": true,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 10:29"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$4.00/hr"
@@ -6889,15 +6289,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 10:21"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6921,12 +6316,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8859",
-      "reservedUntil": "18:57",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -6948,15 +6343,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 11:45"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -6980,12 +6370,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8871",
-      "reservedUntil": "18:33",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -7007,15 +6397,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 12:09"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7066,15 +6451,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 13:33"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7125,15 +6505,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 14:57"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7157,15 +6532,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 14:49"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7189,12 +6559,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8863",
-      "reservedUntil": "18:09",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -7216,15 +6586,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 15:13"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7275,15 +6640,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 16:37"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7334,15 +6694,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 17:01"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7393,12 +6748,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8855",
-      "reservedUntil": "18:45",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -7420,15 +6775,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 07:17"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7452,12 +6802,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8867",
-      "reservedUntil": "18:21",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -7479,15 +6829,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": true,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 12:35"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7511,12 +6856,12 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": true,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8861",
-      "reservedUntil": "18:03",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -7538,15 +6883,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "60C-319.45",
-        "parkedAt": "Today, 13:59"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7597,15 +6937,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 14:23"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7656,15 +6991,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 15:47"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7688,12 +7018,12 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8864",
-      "reservedUntil": "18:12",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -7715,15 +7045,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 16:20"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7774,15 +7099,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7833,15 +7153,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 07:08"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7865,15 +7180,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 07:00"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7897,15 +7207,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 08:41"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7929,12 +7234,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8860",
-      "reservedUntil": "18:00",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -7956,15 +7261,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 12:52"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -7988,15 +7288,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 16:11"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8020,15 +7315,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 16:03"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8052,15 +7342,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 09:22"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8084,15 +7369,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 09:14"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8116,15 +7396,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 13:33"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8175,15 +7450,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8234,15 +7504,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 10:55"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8293,15 +7558,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 14:06"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8352,15 +7612,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 07:17"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8384,12 +7639,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8867",
-      "reservedUntil": "18:21",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -8411,15 +7666,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 11:28"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8443,12 +7693,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8860",
-      "reservedUntil": "18:00",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -8497,15 +7747,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 16:11"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8556,15 +7801,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 09:22"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8615,15 +7855,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 13:33"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8674,15 +7909,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8706,12 +7936,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8869",
-      "reservedUntil": "18:27",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -8733,15 +7963,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 10:55"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8765,12 +7990,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8862",
-      "reservedUntil": "18:06",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -8792,15 +8017,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43A-624.91",
-        "parkedAt": "Today, 14:06"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8824,12 +8044,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8855",
-      "reservedUntil": "18:45",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -8851,15 +8071,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 07:17"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8883,15 +8098,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 11:36"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8915,15 +8125,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 11:28"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -8947,15 +8152,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 15:47"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9006,15 +8206,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 08:58"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9065,15 +8260,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 12:09"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9097,12 +8287,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8856",
-      "reservedUntil": "18:48",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -9124,15 +8314,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 08:24"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9156,12 +8341,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8868",
-      "reservedUntil": "18:24",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -9183,15 +8368,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 09:48"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9242,15 +8422,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 10:12"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9301,15 +8476,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 11:36"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9333,15 +8503,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "29A-842.19",
-        "parkedAt": "Today, 11:28"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9365,12 +8530,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8860",
-      "reservedUntil": "18:00",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -9392,15 +8557,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 12:52"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9424,12 +8584,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8872",
-      "reservedUntil": "18:36",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -9451,15 +8611,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 13:16"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9510,15 +8665,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 14:40"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9569,15 +8719,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 15:04"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9601,15 +8746,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 15:56"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9633,12 +8773,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8864",
-      "reservedUntil": "18:12",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -9660,15 +8800,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 16:20"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9719,15 +8854,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9778,15 +8908,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 07:08"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9810,15 +8935,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": true,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 07:08"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$4.00/hr"
@@ -9842,15 +8962,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": true,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "15A-348.90",
-        "parkedAt": "Today, 07:00"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$4.00/hr"
@@ -9874,12 +8989,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8856",
-      "reservedUntil": "18:48",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -9901,15 +9016,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 08:24"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -9933,12 +9043,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8868",
-      "reservedUntil": "18:24",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -9960,15 +9070,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 09:48"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10019,15 +9124,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 10:12"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10078,15 +9178,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 11:36"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10110,15 +9205,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 11:28"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10142,12 +9232,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8860",
-      "reservedUntil": "18:00",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -10169,15 +9259,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 12:52"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10201,12 +9286,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8872",
-      "reservedUntil": "18:36",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -10228,15 +9313,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 13:16"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10287,15 +9367,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 14:40"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10346,15 +9421,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 15:04"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10378,15 +9448,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 15:56"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10410,12 +9475,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8864",
-      "reservedUntil": "18:12",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -10437,15 +9502,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 16:20"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10496,15 +9556,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10528,15 +9583,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": true,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 17:44"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10587,15 +9637,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 07:08"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10619,15 +9664,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 07:00"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10651,12 +9691,12 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8856",
-      "reservedUntil": "18:48",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -10678,15 +9718,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "65A-332.90",
-        "parkedAt": "Today, 08:24"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10710,12 +9745,12 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8868",
-      "reservedUntil": "18:24",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -10737,15 +9772,10 @@
       "rotationY": 1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "92B-891.07",
-        "parkedAt": "Today, 09:48"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10769,15 +9799,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 13:16"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10828,15 +9853,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 14:40"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10887,15 +9907,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "50H-112.34",
-        "parkedAt": "Today, 15:04"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10919,15 +9934,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "43C-556.71",
-        "parkedAt": "Today, 15:56"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -10951,12 +9961,12 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8864",
-      "reservedUntil": "18:12",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -10978,15 +9988,10 @@
       "rotationY": -1.5707963267948966,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 16:20"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11010,15 +10015,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 09:48"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11042,12 +10042,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8861",
-      "reservedUntil": "18:03",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -11069,15 +10069,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 13:59"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11101,15 +10096,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 17:18"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11133,15 +10123,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 17:10"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11165,15 +10150,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 10:29"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11197,15 +10177,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 10:21"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11229,15 +10204,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 14:40"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11288,15 +10258,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 07:51"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11347,15 +10312,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 11:02"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11406,15 +10366,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 15:13"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11465,15 +10420,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 08:24"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11497,12 +10447,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8868",
-      "reservedUntil": "18:24",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -11524,15 +10474,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 12:35"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11556,12 +10501,12 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8861",
-      "reservedUntil": "18:03",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -11610,15 +10555,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 17:18"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11669,15 +10609,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 10:29"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11728,15 +10663,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 14:40"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11787,15 +10717,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 07:51"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11819,12 +10744,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8870",
-      "reservedUntil": "18:30",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -11846,15 +10771,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 11:02"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11878,12 +10798,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8863",
-      "reservedUntil": "18:09",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -11905,15 +10825,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "30E-998.42",
-        "parkedAt": "Today, 15:13"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11937,12 +10852,12 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "reserved",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
       "vehicle": null,
-      "reservedBy": "User_ID#8856",
-      "reservedUntil": "18:48",
+      "reservedBy": null,
+      "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
     },
     {
@@ -11964,15 +10879,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "72A-443.12",
-        "parkedAt": "Today, 08:24"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -11996,15 +10906,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 12:43"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -12028,15 +10933,10 @@
       "rotationY": 3.141592653589793,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "51G-931.25",
-        "parkedAt": "Today, 12:35"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -12060,15 +10960,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "47E-124.68",
-        "parkedAt": "Today, 16:54"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -12119,15 +11014,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "14B-582.40",
-        "parkedAt": "Today, 09:05"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"
@@ -12178,15 +11068,10 @@
       "rotationY": 0,
       "width": 2.5,
       "length": 5,
-      "status": "occupied",
+      "status": "available",
       "isHandicap": false,
       "isVIP": false,
-      "vehicle": {
-        "type": "sedan",
-        "color": "#f5f5f5",
-        "plate": "61B-771.22",
-        "parkedAt": "Today, 13:16"
-      },
+      "vehicle": null,
       "reservedBy": null,
       "reservedUntil": null,
       "hourlyRate": "$2.00/hr"

@@ -30,7 +30,6 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   isSidebarCollapsed: _isSidebarCollapsed = false,
   onToggleSidebar: _onToggleSidebar,
 }) => {
-  // Mặc định luôn KHÔNG hiển thị xe và dải màu trạng thái để tối ưu hiệu năng và giao diện sạch
   const [showVehicles, setShowVehicles] = useState(false);
   const [showStatusColors, setShowStatusColors] = useState(false);
   const [isExploded, setIsExploded] = useState(false);
@@ -131,9 +130,8 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
         >
           <ChevronRight
             size={16}
-            className={`transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-              isToolsExpanded ? 'rotate-180' : 'rotate-0'
-            }`}
+            className={`transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isToolsExpanded ? 'rotate-180' : 'rotate-0'
+              }`}
           />
         </button>
 

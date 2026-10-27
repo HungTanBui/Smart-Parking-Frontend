@@ -11,8 +11,10 @@ import {
   ChevronDown,
   Check,
   RefreshCw,
+  ArrowRightLeft,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import StaffTransferModal from '@/components/admin/StaffTransferModal';
 import { AdminParkingLot } from '@/domain/entities';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 
@@ -158,6 +160,7 @@ export const LotManagementPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'maintenance' | 'closed' | 'inactive'>('all');
   const [districtFilter, setDistrictFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
 
   const [statusFeedback, setStatusFeedback] = useState<{ lotId: string; message: string } | null>(null);
 
@@ -354,6 +357,15 @@ export const LotManagementPage: React.FC = () => {
               Cập nhật trạng thái vận hành trực tiếp, xem phân bổ sức chứa và chuyển tới trang Xem &amp; Chỉnh sửa sơ đồ.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsTransferModalOpen(true)}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs font-bold transition-all shadow-xs cursor-pointer self-start md:self-auto"
+            title="Điều chuyển và phân công nhân viên trực ca"
+          >
+            <ArrowRightLeft size={14} />
+            <span>Điều chuyển nhân sự</span>
+          </button>
         </div>
 
         {/* Search, Filter & View Controls */}
@@ -562,7 +574,7 @@ export const LotManagementPage: React.FC = () => {
                       </div>
                       <div className="p-2 rounded-xl bg-[var(--bg-surface-2)]">
                         <span className="text-[10px] text-[var(--text-muted)] block">Bảo trì</span>
-                        <strong className="text-amber-500 font-bold">{lot.maintenanceSlots} chỗ</strong>
+                        <strong className="text-slate-500 dark:text-slate-400 font-bold">{lot.maintenanceSlots} chỗ</strong>
                       </div>
                       <div className="p-2 rounded-xl bg-[var(--bg-surface-2)]">
                         <span className="text-[10px] text-[var(--text-muted)] block">Tạm khóa</span>
@@ -729,6 +741,12 @@ export const LotManagementPage: React.FC = () => {
           </div>
         )}
       </main>
+
+      <StaffTransferModal
+        isOpen={isTransferModalOpen}
+        onClose={() => setIsTransferModalOpen(false)}
+        lots={lots.map((l) => ({ id: l.id, name: l.name, code: l.code }))}
+      />
     </div>
   );
 };

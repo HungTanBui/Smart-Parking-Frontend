@@ -255,7 +255,7 @@ export function createBuildingViewer(appContainer, options = {}) {
       targetSlot.vehicle = {
         type: 'sedan',
         color: '#ffffff',
-        plate: slotDto.currentPlateNumber || '29A-' + Math.floor(10000 + Math.random() * 90000),
+        plate: slotDto.currentPlateNumber || '',
         parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
       };
       bus.emit('slot:park-vehicle', targetSlot);

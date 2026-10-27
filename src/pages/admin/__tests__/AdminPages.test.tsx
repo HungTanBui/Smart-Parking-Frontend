@@ -115,7 +115,7 @@ describe('Admin Portal Pages & Components', () => {
   describe('AdminHeader', () => {
     it('renders admin navigation tabs with unified layout editor', () => {
       renderWithRouter(<AdminHeader activeTab="overview" />);
-      expect(screen.getByText('ADMIN')).toBeDefined();
+      expect(screen.getByAltText('SPACEIN')).toBeDefined();
       expect(screen.getByText('Tổng quan hệ thống')).toBeDefined();
       expect(screen.getByText('Quản lý bãi đỗ')).toBeDefined();
       expect(screen.getByText('Xem & Chỉnh sửa')).toBeDefined();
@@ -124,6 +124,15 @@ describe('Admin Portal Pages & Components', () => {
     it('highlights "Xem & Chỉnh sửa" tab when layout editor is open', () => {
       renderWithRouter(<AdminHeader activeTab="layout-editor" />);
       expect(screen.getByText('Xem & Chỉnh sửa')).toBeDefined();
+    });
+
+    it('renders admin navigation links without icons in the nav bar', () => {
+      const { container } = renderWithRouter(<AdminHeader activeTab="overview" />);
+      const navLinks = container.querySelectorAll('nav a');
+      expect(navLinks.length).toBe(4);
+      navLinks.forEach((link) => {
+        expect(link.querySelector('svg')).toBeNull();
+      });
     });
   });
 

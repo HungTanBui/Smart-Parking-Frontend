@@ -89,7 +89,7 @@ const savedLauncherOffset = (): { x: number; y: number } => {
     const saved = JSON.parse(localStorage.getItem(LAUNCHER_POSITION_KEY) ?? 'null');
     // A smaller window than when it was saved could leave the launcher off screen: start from the corner then
     if (typeof saved?.x === 'number' && typeof saved?.y === 'number'
-        && Math.abs(saved.x) < window.innerWidth - 80 && Math.abs(saved.y) < window.innerHeight - 80) return saved;
+      && Math.abs(saved.x) < window.innerWidth - 80 && Math.abs(saved.y) < window.innerHeight - 80) return saved;
   } catch {
     // storage blocked or corrupt: the default corner is fine
   }
@@ -242,7 +242,7 @@ export const NaviChatbot: React.FC = () => {
   };
 
   // The listener below is registered once, so it reaches the latest handleSend through this ref
-  const sendRef = useRef<(text: string) => void>(() => {});
+  const sendRef = useRef<(text: string) => void>(() => { });
 
   useEffect(() => {
     // Listen for custom event to open chatbot from anywhere; a message in the event is sent as a question
@@ -494,17 +494,7 @@ export const NaviChatbot: React.FC = () => {
           title="Kéo để di chuyển Navi"
           className="fixed bottom-6 right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing"
         >
-          {/* Subtle invitation speech balloon */}
-          <motion.div
-            initial={{ opacity: 0, x: 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5, duration: 0.4 }}
-            onClick={openFromLauncher}
-            className="hidden md:flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-[#c6f6d5] shadow-lg text-xs font-bold text-[#0b3b2c] cursor-pointer hover:border-[#10b981] transition-all"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#10b981] animate-pulse" />
-            <span>Chat cùng Trợ lý Navi</span>
-          </motion.div>
+
 
           {/* Trigger Button with Navi Mascot Icon */}
           <button
@@ -652,8 +642,8 @@ export const NaviChatbot: React.FC = () => {
                               onClick={() => handleRetry(msg.id, msg.retry!)}
                               disabled={isThinking}
                               className={`mt-2 px-3 py-1.5 rounded-[8px] bg-white border disabled:opacity-40 font-bold text-xs flex items-center gap-1.5 cursor-pointer ${msg.isError
-                                  ? 'border-red-200 hover:bg-red-100 text-red-700'
-                                  : 'border-[#c6f6d5] hover:bg-[#e8f7ee] text-[#059669]'
+                                ? 'border-red-200 hover:bg-red-100 text-red-700'
+                                : 'border-[#c6f6d5] hover:bg-[#e8f7ee] text-[#059669]'
                                 }`}
                             >
                               <RotateCcw size={13} /> Thử lại

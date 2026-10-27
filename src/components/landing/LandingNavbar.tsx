@@ -31,7 +31,7 @@ export const LandingNavbar: React.FC = () => {
     >
       {/* Left: Brand Logo */}
       <div className="flex items-center pl-4 sm:pl-6 lg:pl-10 h-full">
-        <Link to={isLoggedIn && (role === 'admin' || role === 'manager') ? '/admin' : '/'} className="flex items-center gap-3 group shrink-0">
+        <Link to={isLoggedIn && (role === 'admin' || role === 'manager') ? '/admin' : isLoggedIn && role === 'staff' ? '/check-in-out' : '/'} className="flex items-center gap-3 group shrink-0">
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"
@@ -72,7 +72,7 @@ export const LandingNavbar: React.FC = () => {
       <div className="flex items-stretch h-full">
         {isLoggedIn ? (
           <button
-            onClick={() => navigate((role === 'admin' || role === 'manager') ? '/admin' : '/lots/lot-central')}
+            onClick={() => navigate((role === 'admin' || role === 'manager') ? '/admin' : role === 'staff' ? '/check-in-out' : '/lots/lot-central')}
             className="btn-landing-green-sweep-white self-stretch px-6 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none"
             style={{ border: 'none', height: 'calc(100%)', marginBottom: '-2px' }}
           >

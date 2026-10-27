@@ -1,0 +1,462 @@
+import React, { useEffect, useState } from 'react';
+import {
+  X,
+  Clock,
+  Car,
+  MapPin,
+  Calendar,
+  UserCheck,
+  Banknote,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  checkinService,
+  resolveSessionImageUrl,
+  SessionDetailData,
+  SessionHistoryItem,
+} from '@/services/api/checkin.service';
+import { useUserStore } from '@/stores/useUserStore';
+
+export interface SessionDetailModalProps {
+  session: SessionHistoryItem | null;
+  onClose: () => void;
+}
+
+export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
+  session,
+  onClose,
+}) => {
+  const { fullName, userName } = useUserStore();
+  const [detail, setDetail] = useState<SessionDetailData | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [entryFullError, setEntryFullError] = useState(false);
+  const [entryPlateError, setEntryPlateError] = useState(false);
+  const [exitFullError, setExitFullError] = useState(false);
+  const [exitPlateError, setExitPlateError] = useState(false);
+
+  useEffect(() => {
+    if (!session) {
+      setDetail(null);
+      return;
+    }
+
+    setEntryFullError(false);
+    setEntryPlateError(false);
+    setExitFullError(false);
+    setExitPlateError(false);
+
+    let isMounted = true;
+    setIsLoading(true);
+
+    checkinService
+      .getSessionDetail(session.id)
+      .then((data) => {
+        if (isMounted) {
+          if (data) {
+            setDetail(data);
+          } else {
+            // Fallback to basic session info from list
+            setDetail({
+              id: session.id,
+              sessionCode: session.sessionCode,
+              parkingLotId: '',
+              slotId: '',
+              slotCode: session.slotCode,
+              vehicleType: session.vehicleType,
+              status: session.status,
+              entryLicensePlate: session.entryLicensePlate,
+              entryConfidence: session.entryConfidence,
+              entryDate: session.checkInDate,
+              entryTime: session.checkInTime,
+              entryFullImageUrl: session.entryFullImageUrl,
+              entryCroppedPlateUrl: session.entryCroppedPlateUrl,
+              checkInStaffName: session.checkInStaffName,
+              exitLicensePlate: session.exitLicensePlate,
+              exitConfidence: session.exitConfidence,
+              exitDate: session.checkOutDate,
+              exitTime: session.checkOutTime,
+              exitFullImageUrl: session.exitFullImageUrl,
+              exitCroppedPlateUrl: session.exitCroppedPlateUrl,
+              checkOutStaffName: session.checkOutStaffName,
+              isPlateMatched: session.isPlateMatched,
+              totalDuration: session.totalDuration,
+              totalFeeVnd: session.totalFee,
+            });
+          }
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [session]);
+
+  // Handle ESC key press
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  if (!session) return null;
+
+  const data = detail || {
+    id: session.id,
+    sessionCode: session.sessionCode,
+    parkingLotId: '',
+    slotId: '',
+    slotCode: session.slotCode,
+    vehicleType: session.vehicleType,
+    status: session.status,
+    entryLicensePlate: session.entryLicensePlate,
+    entryConfidence: session.entryConfidence,
+    entryDate: session.checkInDate,
+    entryTime: session.checkInTime,
+    entryFullImageUrl: session.entryFullImageUrl,
+    entryCroppedPlateUrl: session.entryCroppedPlateUrl,
+    checkInStaffName: session.checkInStaffName,
+    exitLicensePlate: session.exitLicensePlate,
+    exitConfidence: session.exitConfidence,
+    exitDate: session.checkOutDate,
+    exitTime: session.checkOutTime,
+    exitFullImageUrl: session.exitFullImageUrl,
+    exitCroppedPlateUrl: session.exitCroppedPlateUrl,
+    checkOutStaffName: session.checkOutStaffName,
+    isPlateMatched: session.isPlateMatched,
+    totalDuration: session.totalDuration,
+    totalFeeVnd: session.totalFee,
+  };
+
+  const isActive = data.status.toLowerCase() === 'active';
+  const currentStaffFullName =
+    fullName ||
+    (userName && userName !== 'Khách hàng' && userName !== 'Khách vãng lai'
+      ? userName
+      : '');
+  const displayCheckInStaff =
+    data.checkInStaffName || currentStaffFullName || 'Nhân viên trực ca';
+  const displayCheckOutStaff = isActive
+    ? '--'
+    : data.checkOutStaffName || currentStaffFullName || 'Nhân viên trực ca';
+
+  const entryFullSrc = resolveSessionImageUrl(data.entryFullImageUrl);
+  const entryPlateSrc = resolveSessionImageUrl(data.entryCroppedPlateUrl);
+  const exitFullSrc = resolveSessionImageUrl(data.exitFullImageUrl);
+  const exitPlateSrc = resolveSessionImageUrl(data.exitCroppedPlateUrl);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-session-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs transition-opacity"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xl overflow-hidden transition-all">
+        {/* Header Modal - Màu chủ đạo xanh lá, chữ trắng, không có mã phiên */}
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-[var(--border-main)] bg-[var(--primary)] text-white shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <span
+              className="text-sm sm:text-base font-semibold tracking-tight text-white truncate"
+              id="modal-session-title"
+            >
+              {isActive ? 'Đang đỗ trong bãi' : 'Đã ra bãi'}
+            </span>
+            {isLoading && (
+              <RefreshCw className="size-3.5 animate-spin text-white/80" />
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng chi tiết phiên"
+            className="p-1.5 rounded-md hover:bg-white/20 text-white transition-colors cursor-pointer"
+          >
+            <X className="size-4 sm:size-5" />
+          </button>
+        </div>
+
+        {/* Nội dung Modal - Scroll được */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 flex flex-col gap-5">
+          {/* 1. KHUNG ĐỐI CHIẾU 4 ẢNH (2 CỘT CỐ ĐỊNH KÍCH THƯỚC, OBJECT-CONTAIN) */}
+          <div className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Hình ảnh đối chiếu AI
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+              {/* CỘT TRÁI: LÚC VÀO */}
+              <div className="flex flex-col gap-2 p-2.5 sm:p-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface-2)]">
+                <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-main)]/60">
+                  <span className="text-xs font-semibold text-[var(--text-main)]">
+                    Hình ảnh lúc vào
+                  </span>
+                  <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                    Độ tin cậy: {data.entryConfidence ? `${data.entryConfidence}%` : '--'}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-2 h-[260px] sm:h-[300px]">
+                  {/* Ảnh toàn xe vào (flex-[2]) */}
+                  <div className="relative flex-[2] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center">
+                    {entryFullSrc && !entryFullError ? (
+                      <img
+                        src={entryFullSrc}
+                        alt="Toàn xe lúc vào"
+                        onError={() => setEntryFullError(true)}
+                        className="absolute inset-0 w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1 text-[var(--text-muted)] text-xs text-center px-2">
+                        <Car className="size-6 stroke-1" />
+                        <span>Chưa có ảnh toàn xe vào</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Ảnh cắt biển số xe vào (flex-[1] - cao bằng 1/2) */}
+                  <div className="relative flex-[1] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center">
+                    {entryPlateSrc && !entryPlateError ? (
+                      <img
+                        src={entryPlateSrc}
+                        alt="Cắt biển số lúc vào"
+                        onError={() => setEntryPlateError(true)}
+                        className="absolute inset-0 w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="flex items-center gap-1 text-[var(--text-muted)] text-xs text-center px-2">
+                        <span>Biển số vào: {data.entryLicensePlate || '--'}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* CỘT PHẢI: LÚC RA */}
+              <div className="flex flex-col gap-2 p-2.5 sm:p-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface-2)]">
+                <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-main)]/60">
+                  <span className="text-xs font-semibold text-[var(--text-main)]">
+                    Hình ảnh lúc ra
+                  </span>
+                  <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {isActive
+                      ? 'Chưa check-out'
+                      : data.exitConfidence
+                        ? `Độ tin cậy: ${data.exitConfidence}%`
+                        : '--'}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-2 h-[260px] sm:h-[300px]">
+                  {isActive ? (
+                    /* Xe chưa ra bãi */
+                    <div className="w-full h-full border border-dashed border-[var(--border-main)] bg-[var(--bg-page)] flex flex-col items-center justify-center gap-2 p-4 text-center">
+                      <Clock className="size-8 text-[var(--text-muted)] stroke-1" />
+                      <span className="text-xs font-semibold text-[var(--text-main)]">
+                        Xe đang đỗ trong bãi
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)] max-w-xs">
+                        Chưa ghi nhận sự kiện xe ra tại cổng. Ảnh ra sẽ được lưu tự động khi nhân viên thực hiện Check-out.
+                      </span>
+                    </div>
+                  ) : (
+                    /* Xe đã ra bãi */
+                    <>
+                      {/* Ảnh toàn xe ra (flex-[2]) */}
+                      <div className="relative flex-[2] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center">
+                        {exitFullSrc && !exitFullError ? (
+                          <img
+                            src={exitFullSrc}
+                            alt="Toàn xe lúc ra"
+                            onError={() => setExitFullError(true)}
+                            className="absolute inset-0 w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center gap-1 text-[var(--text-muted)] text-xs text-center px-2">
+                            <Car className="size-6 stroke-1" />
+                            <span>Chưa có ảnh toàn xe ra</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Ảnh cắt biển số xe ra (flex-[1] - cao bằng 1/2) */}
+                      <div className="relative flex-[1] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center">
+                        {exitPlateSrc && !exitPlateError ? (
+                          <img
+                            src={exitPlateSrc}
+                            alt="Cắt biển số lúc ra"
+                            onError={() => setExitPlateError(true)}
+                            className="absolute inset-0 w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="flex items-center gap-1 text-[var(--text-muted)] text-xs text-center px-2">
+                            <span>Biển số ra: {data.exitLicensePlate || '--'}</span>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. BẢNG THÔNG TIN CHI TIẾT PHIÊN GỬI XE (TIÊU ĐỀ Ở NGOÀI, BÊN TRONG CHỈ CHỨA NỘI DUNG) */}
+          <div className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Thông số chi tiết phiên
+            </h3>
+
+            {/* Khung nền trắng với các ô viền đen chỉ chứa nội dung, tiêu đề đặt bên ngoài */}
+            <div className="p-3.5 sm:p-5 rounded-md border border-black bg-white text-slate-900 shadow-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+                {/* 1. Biển số xe vào */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Car className="size-3.5 text-black shrink-0" />
+                    Biển số xe vào
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
+                    <span className="font-semibold text-sm sm:text-base text-black tracking-wider">
+                      {data.entryLicensePlate || '--'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 2. Biển số xe ra */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Car className="size-3.5 text-black shrink-0" />
+                    Biển số xe ra
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
+                    <span className="font-semibold text-sm sm:text-base text-black tracking-wider">
+                      {data.exitLicensePlate || (isActive ? 'Chưa ra' : '--')}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 3. Vị trí ô đỗ */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <MapPin className="size-3.5 text-black shrink-0" />
+                    Vị trí ô đỗ
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
+                    <span className="font-semibold text-sm sm:text-base text-black">
+                      {data.slotCode || '--'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 4. Thời điểm xe vào */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Calendar className="size-3.5 text-black shrink-0" />
+                    Thời điểm xe vào
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center justify-between gap-2">
+                    <span className="font-semibold text-xs sm:text-sm text-black">
+                      {data.entryTime}
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-600">
+                      {data.entryDate}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 5. Thời điểm xe ra */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Calendar className="size-3.5 text-black shrink-0" />
+                    Thời điểm xe ra
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center justify-between gap-2">
+                    {data.exitTime && data.exitDate ? (
+                      <>
+                        <span className="font-semibold text-xs sm:text-sm text-black">
+                          {data.exitTime}
+                        </span>
+                        <span className="text-[11px] font-medium text-slate-600">
+                          {data.exitDate}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="font-medium text-xs sm:text-sm text-slate-500">
+                        {isActive ? 'Chưa ra bãi' : '--'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 6. Tổng thời gian đỗ */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Clock className="size-3.5 text-black shrink-0" />
+                    Tổng thời gian đỗ
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
+                    <span className="font-semibold text-xs sm:text-sm text-black">
+                      {data.totalDuration || '--'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 7. Nhân viên trực Làn Vào */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <UserCheck className="size-3.5 text-black shrink-0" />
+                    Nhân viên trực Làn Vào
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
+                    <span className="font-semibold text-xs sm:text-sm text-black truncate" title={displayCheckInStaff}>
+                      {displayCheckInStaff}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 8. Nhân viên trực Làn Ra */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <UserCheck className="size-3.5 text-black shrink-0" />
+                    Nhân viên trực Làn Ra
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
+                    <span className="font-semibold text-xs sm:text-sm text-black truncate" title={displayCheckOutStaff}>
+                      {displayCheckOutStaff}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 9. Tổng phí gửi xe */}
+                <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
+                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Banknote className="size-3.5 text-black shrink-0" />
+                    Tổng phí gửi xe
+                  </span>
+                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
+                    <span className="font-semibold text-sm sm:text-base text-black">
+                      {data.totalFeeVnd ? `${data.totalFeeVnd.toLocaleString('vi-VN')} ₫` : '0 ₫'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SessionDetailModal;

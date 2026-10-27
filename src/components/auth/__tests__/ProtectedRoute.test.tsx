@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { ProtectedRoute, PublicOnlyRoute } from '../ProtectedRoute';
 import { useUserStore } from '@/stores/useUserStore';
@@ -239,6 +239,78 @@ describe('ProtectedRoute and PublicOnlyRoute', () => {
 
       // Assert
       expect(screen.getByText('Admin Home Page')).toBeInTheDocument();
+    });
+
+    it('should redirect admin directly to /admin even if from is a staff route (/check-in-out)', () => {
+      // Arrange
+      useUserStore.setState({ isLoggedIn: true, role: 'admin' });
+
+      // Act
+      render(
+        <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: { pathname: '/check-in-out' } } }]}>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <div>Public Login Form</div>
+                </PublicOnlyRoute>
+              }
+            />
+            <Route path="/admin" element={<div>Admin Home Page</div>} />
+            <Route path="/check-in-out" element={<div>Staff Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      // Assert: Admin MUST NOT leak to staff route
+      expect(screen.getByText('Admin Home Page')).toBeInTheDocument();
+      expect(screen.queryByText('Staff Page')).not.toBeInTheDocument();
+    });
+
+    it('should not redirect immediately when user was unauthenticated on mount', () => {
+      // Arrange
+      useUserStore.setState({ isLoggedIn: false, role: 'guest' });
+
+      // Act
+      const { rerender } = render(
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <div>Public Login Form</div>
+                </PublicOnlyRoute>
+              }
+            />
+            <Route path="/admin" element={<div>Admin Home Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      // User submits form, store state changes during page life
+      act(() => {
+        useUserStore.setState({ isLoggedIn: true, role: 'admin' });
+      });
+      rerender(
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <div>Public Login Form</div>
+                </PublicOnlyRoute>
+              }
+            />
+            <Route path="/admin" element={<div>Admin Home Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      // Assert: The login form stays intact to let the form finish animation and handle transition
+      expect(screen.getByText('Public Login Form')).toBeInTheDocument();
     });
   });
 });

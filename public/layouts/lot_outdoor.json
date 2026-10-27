@@ -267,7 +267,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 1,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -290,7 +290,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 11,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -313,7 +313,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 2,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -336,7 +336,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 12,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -359,7 +359,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 3,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -382,7 +382,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 13,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -405,7 +405,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 4,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -428,7 +428,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 14,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -451,7 +451,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 5,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -474,7 +474,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 15,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -497,7 +497,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 6,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -520,7 +520,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 16,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -543,7 +543,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 7,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -566,7 +566,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 17,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -589,7 +589,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 8,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -612,7 +612,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 18,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -658,7 +658,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 19,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -704,7 +704,7 @@
       "zoneName": "Zone A (Mái Che Tây Nam Ngoài)",
       "col": 20,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -750,7 +750,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 11,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -796,7 +796,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 12,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -819,7 +819,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 3,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -842,7 +842,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 13,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -865,7 +865,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 4,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -888,7 +888,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 14,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -911,7 +911,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 5,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -934,7 +934,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 15,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -957,7 +957,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 6,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -980,7 +980,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 16,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -1003,7 +1003,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 7,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -1026,7 +1026,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 17,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -1049,7 +1049,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 8,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -1072,7 +1072,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 18,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -1095,7 +1095,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 9,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -1118,7 +1118,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 19,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -1141,7 +1141,7 @@
       "zoneName": "Zone B (Mái Che Tây Nam Trong)",
       "col": 10,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -1187,7 +1187,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 1,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -1210,7 +1210,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 11,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -1233,7 +1233,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 2,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -1256,7 +1256,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 12,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -1279,7 +1279,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 3,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -1302,7 +1302,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 13,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -1325,7 +1325,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 4,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -1348,7 +1348,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 14,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -1371,7 +1371,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 5,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -1394,7 +1394,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 15,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -1555,7 +1555,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 9,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -1601,7 +1601,7 @@
       "zoneName": "Zone C (Mái Che Đông Nam Trong)",
       "col": 10,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -1647,7 +1647,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 1,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -1670,7 +1670,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 11,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -1693,7 +1693,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 2,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -1739,7 +1739,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 3,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -1785,7 +1785,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 4,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -1831,7 +1831,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 5,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -1877,7 +1877,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 6,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -1923,7 +1923,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 7,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -1946,7 +1946,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 17,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -1969,7 +1969,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 8,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -1992,7 +1992,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 18,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2015,7 +2015,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 9,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2038,7 +2038,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 19,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2061,7 +2061,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 10,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2084,7 +2084,7 @@
       "zoneName": "Zone D (Mái Che Đông Nam Ngoài)",
       "col": 20,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2107,7 +2107,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 1,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2153,7 +2153,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 2,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2222,7 +2222,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 13,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2268,7 +2268,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 14,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2314,7 +2314,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 15,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2337,7 +2337,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 6,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2360,7 +2360,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 16,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2383,7 +2383,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 7,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2406,7 +2406,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 17,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2429,7 +2429,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 8,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2452,7 +2452,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 18,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2475,7 +2475,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 9,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2498,7 +2498,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 19,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2521,7 +2521,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 10,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 26,
         "y": 0.02,
@@ -2544,7 +2544,7 @@
       "zoneName": "Zone G (Mái Che Đông Bắc Ngoài)",
       "col": 20,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 31.6,
         "y": 0.02,
@@ -2567,7 +2567,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 1,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -2590,7 +2590,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 11,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -2613,7 +2613,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 2,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -2636,7 +2636,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 12,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -2659,7 +2659,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 3,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -2682,7 +2682,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 13,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -2705,7 +2705,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 4,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -2728,7 +2728,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 14,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -2751,7 +2751,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 5,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -2774,7 +2774,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 15,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -2797,7 +2797,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 6,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -2820,7 +2820,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 16,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -2843,7 +2843,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 7,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -2866,7 +2866,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 17,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -2889,7 +2889,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 8,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.8,
         "y": 0.02,
@@ -2912,7 +2912,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 18,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -2958,7 +2958,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 19,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -3004,7 +3004,7 @@
       "zoneName": "Zone H (Mái Che Đông Bắc Trong)",
       "col": 20,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 12.399999999999999,
         "y": 0.02,
@@ -3050,7 +3050,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 11,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3096,7 +3096,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 12,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3119,7 +3119,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 3,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -3142,7 +3142,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 13,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3165,7 +3165,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 4,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -3188,7 +3188,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 14,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3211,7 +3211,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 5,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -3234,7 +3234,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 15,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3257,7 +3257,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 6,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -3280,7 +3280,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 16,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3303,7 +3303,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 7,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -3326,7 +3326,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 17,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3349,7 +3349,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 8,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -3372,7 +3372,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 18,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3395,7 +3395,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 9,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -3418,7 +3418,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 19,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -6.8,
         "y": 0.02,
@@ -3441,7 +3441,7 @@
       "zoneName": "Zone I (Mái Che Tây Bắc Trong)",
       "col": 10,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -12.399999999999999,
         "y": 0.02,
@@ -3487,7 +3487,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 1,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -3510,7 +3510,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 11,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -3533,7 +3533,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 2,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -3556,7 +3556,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 12,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -3579,7 +3579,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 3,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -3602,7 +3602,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 13,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -3625,7 +3625,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 4,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -3648,7 +3648,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 14,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -3671,7 +3671,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 5,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -3694,7 +3694,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 15,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -26,
         "y": 0.02,
@@ -3855,7 +3855,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 9,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -3901,7 +3901,7 @@
       "zoneName": "Zone J (Mái Che Tây Bắc Ngoài)",
       "col": 10,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -31.6,
         "y": 0.02,
@@ -3947,7 +3947,7 @@
       "zoneName": "Zone K (Dãy Viền Tây Bắc)",
       "col": 1,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -3970,7 +3970,7 @@
       "zoneName": "Zone K (Dãy Viền Tây Bắc)",
       "col": 2,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -3993,7 +3993,7 @@
       "zoneName": "Zone K (Dãy Viền Tây Bắc)",
       "col": 3,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4016,7 +4016,7 @@
       "zoneName": "Zone K (Dãy Viền Tây Bắc)",
       "col": 4,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4062,7 +4062,7 @@
       "zoneName": "Zone K (Dãy Viền Tây Bắc)",
       "col": 6,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4085,7 +4085,7 @@
       "zoneName": "Zone K (Dãy Viền Tây Bắc)",
       "col": 7,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4108,7 +4108,7 @@
       "zoneName": "Zone K (Dãy Viền Tây Bắc)",
       "col": 8,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4154,7 +4154,7 @@
       "zoneName": "Zone K (Dãy Viền Tây Bắc)",
       "col": 10,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4177,7 +4177,7 @@
       "zoneName": "Khu Vực Xe Điện (EV Charging)",
       "col": 1,
       "isEV": true,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4200,7 +4200,7 @@
       "zoneName": "Khu Vực Xe Điện (EV Charging)",
       "col": 2,
       "isEV": true,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4223,7 +4223,7 @@
       "zoneName": "Khu Vực Xe Điện (EV Charging)",
       "col": 3,
       "isEV": true,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4246,7 +4246,7 @@
       "zoneName": "Khu Vực Xe Điện (EV Charging)",
       "col": 4,
       "isEV": true,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4269,7 +4269,7 @@
       "zoneName": "Khu Vực Xe Điện (EV Charging)",
       "col": 5,
       "isEV": true,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4292,7 +4292,7 @@
       "zoneName": "Khu Vực Xe Điện (EV Charging)",
       "col": 6,
       "isEV": true,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4315,7 +4315,7 @@
       "zoneName": "Khu Vực Xe Điện (EV Charging)",
       "col": 7,
       "isEV": true,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4384,7 +4384,7 @@
       "zoneName": "Khu Vực Xe Điện (EV Charging)",
       "col": 10,
       "isEV": true,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -44.5,
         "y": 0.02,
@@ -4407,7 +4407,7 @@
       "zoneName": "Zone F (Dãy Viền Đông Bắc)",
       "col": 1,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4453,7 +4453,7 @@
       "zoneName": "Zone F (Dãy Viền Đông Bắc)",
       "col": 3,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4476,7 +4476,7 @@
       "zoneName": "Zone F (Dãy Viền Đông Bắc)",
       "col": 4,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4499,7 +4499,7 @@
       "zoneName": "Zone F (Dãy Viền Đông Bắc)",
       "col": 5,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4568,7 +4568,7 @@
       "zoneName": "Zone F (Dãy Viền Đông Bắc)",
       "col": 8,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4591,7 +4591,7 @@
       "zoneName": "Zone F (Dãy Viền Đông Bắc)",
       "col": 9,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4614,7 +4614,7 @@
       "zoneName": "Zone F (Dãy Viền Đông Bắc)",
       "col": 10,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4637,7 +4637,7 @@
       "zoneName": "Zone E (Dãy Viền Đông Nam)",
       "col": 1,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4660,7 +4660,7 @@
       "zoneName": "Zone E (Dãy Viền Đông Nam)",
       "col": 2,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4683,7 +4683,7 @@
       "zoneName": "Zone E (Dãy Viền Đông Nam)",
       "col": 3,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4752,7 +4752,7 @@
       "zoneName": "Zone E (Dãy Viền Đông Nam)",
       "col": 6,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4775,7 +4775,7 @@
       "zoneName": "Zone E (Dãy Viền Đông Nam)",
       "col": 7,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4798,7 +4798,7 @@
       "zoneName": "Zone E (Dãy Viền Đông Nam)",
       "col": 8,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4821,7 +4821,7 @@
       "zoneName": "Zone E (Dãy Viền Đông Nam)",
       "col": 9,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4844,7 +4844,7 @@
       "zoneName": "Zone E (Dãy Viền Đông Nam)",
       "col": 10,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 44.5,
         "y": 0.02,
@@ -4867,7 +4867,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 1,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -40.300000000000004,
         "y": 0.02,
@@ -4890,7 +4890,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 2,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -37.7,
         "y": 0.02,
@@ -4913,7 +4913,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 3,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -35.1,
         "y": 0.02,
@@ -4936,7 +4936,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 4,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -32.5,
         "y": 0.02,
@@ -4982,7 +4982,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 6,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -27.300000000000004,
         "y": 0.02,
@@ -5005,7 +5005,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 7,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -24.700000000000003,
         "y": 0.02,
@@ -5028,7 +5028,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 8,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -22.100000000000005,
         "y": 0.02,
@@ -5051,7 +5051,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 9,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -19.500000000000004,
         "y": 0.02,
@@ -5097,7 +5097,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 11,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -14.300000000000004,
         "y": 0.02,
@@ -5120,7 +5120,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 12,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -11.700000000000003,
         "y": 0.02,
@@ -5143,7 +5143,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 13,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": -9.100000000000001,
         "y": 0.02,
@@ -5166,7 +5166,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 14,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -6.5,
         "y": 0.02,
@@ -5212,7 +5212,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 16,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": -1.3000000000000043,
         "y": 0.02,
@@ -5235,7 +5235,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 17,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 1.2999999999999972,
         "y": 0.02,
@@ -5258,7 +5258,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 18,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 3.8999999999999986,
         "y": 0.02,
@@ -5281,7 +5281,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 19,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 6.5,
         "y": 0.02,
@@ -5327,7 +5327,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 21,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 11.699999999999996,
         "y": 0.02,
@@ -5350,7 +5350,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 22,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 14.299999999999997,
         "y": 0.02,
@@ -5373,7 +5373,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 23,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 16.9,
         "y": 0.02,
@@ -5396,7 +5396,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 24,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 19.5,
         "y": 0.02,
@@ -5442,7 +5442,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 26,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 24.699999999999996,
         "y": 0.02,
@@ -5465,7 +5465,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 27,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 27.300000000000004,
         "y": 0.02,
@@ -5488,7 +5488,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 28,
       "isEV": false,
-      "status": "reserved",
+      "status": "available",
       "position3D": {
         "x": 29.9,
         "y": 0.02,
@@ -5511,7 +5511,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 29,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 32.49999999999999,
         "y": 0.02,
@@ -5557,7 +5557,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 31,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 37.699999999999996,
         "y": 0.02,
@@ -5580,7 +5580,7 @@
       "zoneName": "Zone L (Dãy Viền Bắc Trải Dài)",
       "col": 32,
       "isEV": false,
-      "status": "occupied",
+      "status": "available",
       "position3D": {
         "x": 40.300000000000004,
         "y": 0.02,

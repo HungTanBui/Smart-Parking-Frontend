@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck, Shield } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile';
 
@@ -24,19 +25,25 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
-  const { userName, role, avatarUrl, isLoggedIn, fetchProfile, logout } = useUserStore();
+  const { userName, role, avatarUrl, isLoggedIn, fetchProfile, fetchAssignedLots, logout, assignedLots } = useUserStore();
+  const { activeLotId, setActiveLot } = useParkingLotStore();
   const [activeTab, setActiveTab] = useState<HeaderTab>(
     propActiveTab || 'booking'
   );
   const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
+  const [isLotMenuOpen, setIsLotMenuOpen] = useState(false);
   const roleMenuRef = useRef<HTMLDivElement>(null);
+  const lotMenuRef = useRef<HTMLDivElement>(null);
 
   // Tự động đồng bộ hồ sơ và ảnh đại diện thật từ Backend khi Header xuất hiện
   useEffect(() => {
     if (isLoggedIn) {
       fetchProfile();
+      if (role === 'staff' || role === 'admin') {
+        fetchAssignedLots();
+      }
     }
-  }, [isLoggedIn, fetchProfile]);
+  }, [isLoggedIn, role, fetchProfile, fetchAssignedLots]);
 
   const currentTab = propActiveTab || activeTab;
 
@@ -44,14 +51,15 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   const isUser = role === 'user';
   const isUserOrAdmin = role === 'admin' || role === 'user';
   const isAdminOrManager = role === 'admin' || role === 'manager';
+  const isStaff = role === 'staff';
 
   const navItems = [
-    { id: 'home' as const, label: 'Trang chủ', visible: true },
+    { id: 'home' as const, label: isStaff ? 'Soát vé' : 'Trang chủ', visible: true },
     { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
     { id: 'booking' as const, label: 'Đặt chỗ', visible: isUserOrAdmin },
-    { id: 'history' as const, label: 'Lịch sử', visible: isUserOrAdmin },
+    { id: 'history' as const, label: 'Lịch sử', visible: isUserOrAdmin || isStaff },
     { id: 'vehicles' as const, label: 'Xe', visible: isUser },
-    { id: 'profile' as const, label: 'Tôi', visible: true },
+    { id: 'profile' as const, label: 'Tôi', visible: !isStaff },
   ].filter((item) => item.visible);
 
   const handleTabClick = (itemId: HeaderTab) => {
@@ -63,14 +71,14 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       if (isAdminOrManager) {
         navigate('/admin');
       } else {
-        navigate('/');
+        navigate(isStaff ? '/check-in-out' : '/');
       }
     } else if (itemId === 'find') {
       navigate('/find');
     } else if (itemId === 'booking') {
       navigate('/booking');
     } else if (itemId === 'history') {
-      navigate('/history');
+      navigate(isStaff ? '/staff/history' : '/history');
     } else if (itemId === 'vehicles') {
       navigate('/vehicles');
     } else if (itemId === 'profile') {
@@ -78,11 +86,14 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     }
   };
 
-  // Close role menu when clicking outside
+  // Close menus when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (roleMenuRef.current && !roleMenuRef.current.contains(e.target as Node)) {
         setIsRoleMenuOpen(false);
+      }
+      if (lotMenuRef.current && !lotMenuRef.current.contains(e.target as Node)) {
+        setIsLotMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -92,8 +103,8 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   return (
     <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0">
       {/* 1. Left: SPACEIN Brand */}
-      <div className="flex items-center">
-        <Link to={isAdminOrManager ? '/admin' : '/'} className="flex items-center group shrink-0">
+      <div className="flex items-center gap-3">
+        <Link to={isAdminOrManager ? '/admin' : isStaff ? '/check-in-out' : '/'} className="flex items-center group shrink-0">
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"
@@ -178,9 +189,8 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
             </div>
 
             {/* Avatar container */}
-            <div className={`w-8 h-8 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold shadow-xs shrink-0 overflow-hidden ${
-              isGuest ? 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]' : 'bg-[var(--primary)] text-[var(--on-primary)]'
-            }`}>
+            <div className={`w-8 h-8 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold shadow-xs shrink-0 overflow-hidden ${isGuest ? 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]' : 'bg-[var(--primary)] text-[var(--on-primary)]'
+              }`}>
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
@@ -201,9 +211,8 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
           {isRoleMenuOpen && (
             <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="px-3 py-2 border-b border-[var(--border-main)] mb-1 flex items-center gap-2.5">
-                <div className={`w-7 h-7 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ${
-                  isGuest ? 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]' : 'bg-[var(--primary)] text-[var(--on-primary)]'
-                }`}>
+                <div className={`w-7 h-7 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ${isGuest ? 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]' : 'bg-[var(--primary)] text-[var(--on-primary)]'
+                  }`}>
                   {avatarUrl ? (
                     <img src={avatarUrl} alt={userName} className="w-full h-full object-cover" />
                   ) : getInitials(userName) ? (
@@ -247,16 +256,18 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                 </>
               ) : (
                 <>
-                  <button
-                    onClick={() => {
-                      setIsRoleMenuOpen(false);
-                      navigate('/profile');
-                    }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
-                  >
-                    <UserCheck size={14} className="text-[var(--primary)]" />
-                    <span>Hồ sơ cá nhân</span>
-                  </button>
+                  {!isStaff && (
+                    <button
+                      onClick={() => {
+                        setIsRoleMenuOpen(false);
+                        navigate('/profile');
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                    >
+                      <UserCheck size={14} className="text-[var(--primary)]" />
+                      <span>Hồ sơ cá nhân</span>
+                    </button>
+                  )}
 
                   {isAdminOrManager && (
                     <button

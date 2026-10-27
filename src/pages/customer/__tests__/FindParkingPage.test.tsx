@@ -467,7 +467,7 @@ describe('FindParkingPage', () => {
 
     const locateBtn = screen.getByTestId('btn-locate-vehicle');
     expect(locateBtn).toBeInTheDocument();
-    expect(locateBtn).toHaveAttribute('title', 'Vị trí xe của tôi (GPS)');
+    expect(locateBtn).toHaveAttribute('title', 'Vị trí của tôi (GPS)');
 
     fireEvent.click(locateBtn);
     expect(locateBtn).toBeInTheDocument();
