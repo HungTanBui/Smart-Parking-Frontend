@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import {
   Building2,
   Search,
@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   MapPin,
   Layers,
-  Trash2,
   ChevronDown,
   Check,
   RefreshCw,
@@ -17,6 +16,7 @@ import AdminHeader from '@/components/admin/AdminHeader';
 import StaffTransferModal from '@/components/admin/StaffTransferModal';
 import { AdminParkingLot } from '@/domain/entities';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 // Component: Redesigned Status Dropdown (Mở cửa, Đóng cửa, Bảo trì)
 interface LotStatusDropdownProps {
@@ -155,6 +155,9 @@ const LotStatusDropdown: React.FC<LotStatusDropdownProps> = ({ status, onChange 
 };
 
 export const LotManagementPage: React.FC = () => {
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
   const [lots, setLots] = useState<AdminParkingLot[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'maintenance' | 'closed' | 'inactive'>('all');
@@ -174,7 +177,8 @@ export const LotManagementPage: React.FC = () => {
   // Tải danh sách bãi đỗ xe từ Backend API khi trang được tải
   useEffect(() => {
     let isMounted = true;
-    ParkingLotService.getParkingLots({ includeInactive: true })
+    if (isUnauthorizedLoggedIn) return;
+    ParkingLotService.getMyLots()
       .then(async (res) => {
         if (!isMounted) return;
         if (res.items && res.items.length > 0) {
@@ -292,6 +296,7 @@ export const LotManagementPage: React.FC = () => {
 
   // Handle Status Change (Mở cửa, Đóng cửa, Bảo trì)
   const handleToggleStatus = async (lotId: string, newStatus: 'active' | 'closed' | 'maintenance') => {
+    const previousStatus = lots.find((l) => l.id === lotId)?.status;
     setLots((prev) =>
       prev.map((l) =>
         l.id === lotId ? { ...l, status: newStatus, lastUpdated: 'Vừa xong' } : l
@@ -302,47 +307,17 @@ export const LotManagementPage: React.FC = () => {
       newStatus === 'active' ? 'Mở cửa' : newStatus === 'closed' ? 'Đóng cửa' : 'Bảo trì';
     showStatusFeedback(lotId, `Đã cập nhật trạng thái bãi đỗ thành "${statusText}".`);
 
-    try {
-      const backendStatus = newStatus === 'active' ? 'Open' : newStatus === 'closed' ? 'Closed' : 'Maintenance';
-      await ParkingLotService.changeLotStatus(lotId, backendStatus);
-    } catch (err) {
-      console.warn('[LotManagementPage] Không thể đồng bộ trạng thái lên Backend:', err);
-    }
-  };
-
-  // Handle Deactivate Lot
-  const handleDeleteLot = async (lotId: string) => {
-    const lotToDelete = lots.find((l) => l.id === lotId);
-    if (confirm(`Bạn có chắc chắn muốn ngưng vận hành bãi đỗ "${lotToDelete?.name || ''}"?`)) {
-      setLots((prev) =>
-        prev.map((l) => (l.id === lotId ? { ...l, status: 'inactive', lastUpdated: 'Vừa xong' } : l))
-      );
-
-      try {
-        await ParkingLotService.deactivateLot(lotId);
-      } catch (err) {
-        console.warn('[LotManagementPage] Không thể ngưng hoạt động trên Backend:', err);
-      }
-    }
-  };
-
-  // Handle Reactivate Lot
-  const handleReactivateLot = async (lotId: string) => {
-    const lotToReactivate = lots.find((l) => l.id === lotId);
-    setLots((prev) =>
-      prev.map((l) => (l.id === lotId ? { ...l, status: 'active', lastUpdated: 'Vừa xong' } : l))
-    );
-    showStatusFeedback(lotId, `Đã kích hoạt lại bãi đỗ "${lotToReactivate?.name || ''}".`);
-
-    try {
-      await ParkingLotService.activateLot(lotId);
-    } catch (err) {
-      console.warn('[LotManagementPage] Không thể kích hoạt lại trên Backend:', err);
+    const backendStatus = newStatus === 'active' ? 'Open' : newStatus === 'closed' ? 'Closed' : 'Maintenance';
+    const updated = await ParkingLotService.changeLotStatus(lotId, backendStatus);
+    if (!updated && previousStatus) {
+      setLots((prev) => prev.map((l) => (l.id === lotId ? { ...l, status: previousStatus } : l)));
+      showStatusFeedback(lotId, 'Không đổi được trạng thái. Vui lòng thử lại.');
     }
   };
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col transition-colors">
+      {isUnauthorizedLoggedIn && <Navigate to={homePathForRole(effectiveRole)} replace />}
       <AdminHeader activeTab="lots" />
 
       {/* Main Container */}
@@ -351,16 +326,16 @@ export const LotManagementPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border-main)]">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)]">
-              Quản Lý Cơ Sở Bãi Đỗ Xe
+              Bãi của tôi
             </h1>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Cập nhật trạng thái vận hành trực tiếp, xem phân bổ sức chứa và chuyển tới trang Xem &amp; Chỉnh sửa sơ đồ.
+              Đổi trạng thái Mở / Đóng / Bảo trì, xem sức chứa, sửa sơ đồ và bảng giá.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setIsTransferModalOpen(true)}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs font-bold transition-all shadow-xs cursor-pointer self-start md:self-auto"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-accent)] bg-[var(--primary-soft)] hover:bg-[var(--primary-hover-soft)] text-[var(--primary)] text-xs font-bold transition-all shadow-xs cursor-pointer self-start md:self-auto"
             title="Điều chuyển và phân công nhân viên trực ca"
           >
             <ArrowRightLeft size={14} />
@@ -454,7 +429,7 @@ export const LotManagementPage: React.FC = () => {
         {/* LOTS DISPLAY: GRID OR TABLE */}
         {filteredLots.length === 0 ? (
           <div className="p-10 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-center text-xs text-[var(--text-muted)]">
-            Chưa có cơ sở bãi đỗ xe nào.
+            Bạn chưa được giao bãi đỗ nào. Liên hệ Admin để được giao bãi.
           </div>
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-6">
@@ -492,15 +467,9 @@ export const LotManagementPage: React.FC = () => {
                         Ngưng hoạt động
                       </span>
                     </div>
-                    <div className="flex items-center justify-end pt-3 border-t border-[var(--border-main)]">
-                      <button
-                        onClick={() => handleReactivateLot(lot.id)}
-                        className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white hover:bg-emerald-600 flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
-                      >
-                        <RefreshCw size={13} />
-                        <span>Kích hoạt lại</span>
-                      </button>
-                    </div>
+                    <p className="pt-3 border-t border-[var(--border-main)] text-xs text-[var(--text-muted)]">
+                      Admin đã ngừng hoạt động bãi này. Liên hệ Admin để mở lại.
+                    </p>
                   </div>
                 );
               }
@@ -606,20 +575,13 @@ export const LotManagementPage: React.FC = () => {
                   {/* Actions Bar */}
                   <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-main)]">
                     <Link
-                      to={`/admin/layout-editor?lotId=${lot.id}`}
+                      to={`/manager/layout-editor?lotId=${lot.id}`}
                       className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--on-primary)] hover:brightness-110 flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
                       title="Chuyển đến trang xem và chỉnh sửa sơ đồ bãi đỗ"
                     >
                       <Grid3X3 size={14} />
                       <span>Xem &amp; Chỉnh sửa</span>
                     </Link>
-                    <button
-                      onClick={() => handleDeleteLot(lot.id)}
-                      className="p-2 rounded-xl border border-[var(--border-main)] hover:border-rose-500/40 text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                      title="Ngưng vận hành bãi đỗ"
-                    >
-                      <Trash2 size={15} />
-                    </button>
                   </div>
                 </div>
               );
@@ -706,29 +668,16 @@ export const LotManagementPage: React.FC = () => {
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           {lot.status === 'inactive' ? (
-                            <button
-                              onClick={() => handleReactivateLot(lot.id)}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-500 text-white font-bold hover:bg-emerald-600 text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-                            >
-                              <RefreshCw size={13} />
-                              <span>Kích hoạt lại</span>
-                            </button>
+                            <span className="text-xs text-[var(--text-muted)]">Ngừng hoạt động (liên hệ Admin)</span>
                           ) : (
                             <>
                               <Link
-                                to={`/admin/layout-editor?lotId=${lot.id}`}
+                                to={`/manager/layout-editor?lotId=${lot.id}`}
                                 className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-bold hover:brightness-110 text-xs inline-flex items-center gap-1.5 shadow-xs"
                               >
                                 <Grid3X3 size={13} />
                                 <span>Xem &amp; Chỉnh sửa</span>
                               </Link>
-                              <button
-                                onClick={() => handleDeleteLot(lot.id)}
-                                className="p-1.5 rounded-xl border border-[var(--border-main)] text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                                title="Ngưng vận hành bãi đỗ"
-                              >
-                                <Trash2 size={14} />
-                              </button>
                             </>
                           )}
                         </div>

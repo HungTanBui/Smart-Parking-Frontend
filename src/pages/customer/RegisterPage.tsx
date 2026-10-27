@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import AuthContainer from '@/components/auth/AuthContainer';
+import { useUserStore, homePathForRole } from '@/stores/useUserStore';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -45,7 +46,7 @@ export const RegisterPage: React.FC = () => {
         <AuthContainer
           initialView="signup"
           isModal={false}
-          onSuccess={() => navigate('/lots/lot-central', { replace: true })}
+          onSuccess={() => navigate(homePathForRole(useUserStore.getState().role), { replace: true })}
         />
       </main>
 

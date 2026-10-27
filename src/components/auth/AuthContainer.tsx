@@ -18,7 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useUserStore, normalizeRole, getRoleHome } from '@/stores/useUserStore';
+import { useUserStore, normalizeRole, homePathForRole, getRoleHome } from '@/stores/useUserStore';
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { isGoogleAuthEnabled } from './googleAuthConfig';
@@ -246,10 +246,10 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
 
           if (loginRes.data) {
             login({
-              userId: loginRes.data.user.userId,
+              userId: loginRes.data.user.userId || (loginRes.data.user as { id?: string }).id,
               email: loginRes.data.user.email,
               name: loginRes.data.user.fullName,
-              role: loginRes.data.user.role,
+              role: loginRes.data.user.role || (loginRes.data.user as { roleName?: string }).roleName,
               accessToken: loginRes.data.accessToken,
               refreshToken: loginRes.data.refreshToken,
             });
@@ -261,8 +261,8 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
               if (onSuccess) {
                 onSuccess({ email: emailToVerify, name: signUpName });
               } else {
-                const currentRole = normalizeRole(loggedUserRole);
-                const defaultTarget = getRoleHome(currentRole);
+const currentRole = useUserStore.getState().role || normalizeRole(loggedUserRole);
+                const defaultTarget = homePathForRole(currentRole);
                 navigate(defaultTarget, { replace: true });
               }
               if (onClose) onClose();
@@ -370,10 +370,10 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   // ── Lưu phiên đăng nhập và chuyển hướng (dùng chung cho mật khẩu và Google) ──
   const completeLogin = (data: LoginResponse, successText: string) => {
     login({
-      userId: data.user.userId,
+      userId: data.user.userId || (data.user as { id?: string }).id,
       email: data.user.email,
       name: data.user.fullName,
-      role: data.user.role || (data.user as any).roleName,
+role: data.user.role || (data.user as { roleName?: string }).roleName,
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
@@ -384,8 +384,8 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       if (onSuccess) {
         onSuccess({ email: data.user.email, name: data.user.fullName });
       } else {
-        const currentRole = normalizeRole(data.user.role || (data.user as any).roleName);
-        const defaultTarget = getRoleHome(currentRole);
+const currentRole = useUserStore.getState().role || normalizeRole(data.user.role || (data.user as { roleName?: string }).roleName);
+        const defaultTarget = homePathForRole(currentRole);
         navigate(defaultTarget, { replace: true });
       }
       if (onClose) onClose();

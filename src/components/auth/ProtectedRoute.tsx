@@ -1,6 +1,14 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useUserStore, UserRole, isUserRole, isGuestRole, getRoleHome } from '@/stores/useUserStore';
+import {
+  useUserStore,
+  UserRole,
+  isUserRole,
+  isGuestRole,
+  homePathForRole,
+  getRoleHome,
+  extractRoleFromJwt,
+} from '@/stores/useUserStore';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -17,17 +25,79 @@ export const isRoleAllowed = (currentRole: UserRole, allowedRoles?: UserRole[]):
   });
 };
 
+const IGNORED_POST_LOGIN_PATHS = new Set([
+  '/',
+  '/landing',
+  '/login',
+  '/register',
+  '/auth',
+  '/forgot-password',
+]);
+
+/**
+ * Xác định đường dẫn điều hướng sau khi đăng nhập thành công:
+ * không bao giờ cho phép Manager bị chuyển hướng vào /admin/* hoặc Admin bị chuyển hướng vào /manager/*.
+ */
+export const resolvePostLoginPath = (role: UserRole, fromPathname?: string | null): string => {
+  const defaultTarget = homePathForRole(role);
+  if (!fromPathname || IGNORED_POST_LOGIN_PATHS.has(fromPathname)) {
+    return defaultTarget;
+  }
+  if (fromPathname.startsWith('/admin') && role !== 'admin') {
+    return defaultTarget;
+  }
+  if (fromPathname.startsWith('/manager') && role !== 'manager') {
+    return defaultTarget;
+  }
+  if (role === 'staff') {
+    if (fromPathname.startsWith('/staff') || fromPathname === '/check-in-out') return fromPathname;
+    return defaultTarget;
+  }
+  if (
+    role === 'manager' &&
+    !fromPathname.startsWith('/manager') &&
+    fromPathname !== '/profile' &&
+    fromPathname !== '/vehicles'
+  ) {
+    return defaultTarget;
+  }
+  if (role === 'admin') {
+    if (
+      fromPathname.startsWith('/manager') ||
+      fromPathname.startsWith('/staff') ||
+      fromPathname === '/check-in-out' ||
+      fromPathname === '/vehicles' ||
+      fromPathname === '/cars'
+    ) {
+      return defaultTarget;
+    }
+    return fromPathname;
+  }
+  if (
+    role === 'user' &&
+    (fromPathname.startsWith('/admin') ||
+      fromPathname.startsWith('/manager') ||
+      fromPathname.startsWith('/staff') ||
+      fromPathname === '/check-in-out')
+  ) {
+    return defaultTarget;
+  }
+  return fromPathname;
+};
+
 /**
  * Route guard:
  * - Nếu route cho phép 'guest', khách vãng lai (chưa đăng nhập) được truy cập các tính năng cơ bản.
  * - Nếu route bắt buộc đăng nhập và người dùng chưa đăng nhập, tự động chuyển hướng về trang /login.
- * - Nếu người dùng đã đăng nhập nhưng không đủ quyền, điều hướng về trang chủ tương ứng của vai trò.
+ * - Nếu người dùng đã đăng nhập nhưng không đủ quyền (ưu tiên kiểm tra claim role từ JWT accessToken),
+ *   điều hướng về trang chủ tương ứng của vai trò.
  */
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
-  const { isLoggedIn, role } = useUserStore();
+  const { isLoggedIn, role, accessToken } = useUserStore();
   const location = useLocation();
 
-  const effectiveRole: UserRole = isLoggedIn ? role : 'guest';
+  const jwtRole = isLoggedIn ? extractRoleFromJwt(accessToken) : null;
+  const effectiveRole: UserRole = isLoggedIn ? (jwtRole ?? role) : 'guest';
   const allowsGuest = allowedRoles?.some((r) => isGuestRole(r)) ?? false;
 
   // Nếu route KHÔNG cho phép guest và người dùng chưa đăng nhập -> chuyển hướng về /login
@@ -40,8 +110,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     if (effectiveRole === 'guest') {
       return <Navigate to="/login" state={{ from: location }} replace />;
     }
-    const fallback = getRoleHome(effectiveRole);
-    return <Navigate to={fallback} replace />;
+    return <Navigate to={homePathForRole(effectiveRole)} replace />;
   }
 
   return <>{children}</>;
@@ -54,24 +123,20 @@ interface PublicOnlyRouteProps {
 /**
  * Route guard cho các trang đăng nhập/đăng ký:
  * Nếu đã đăng nhập rồi thì không cần vào lại form login, chuyển hướng thẳng vào bên trong.
- * Admin/Manager -> /admin, Staff -> /check-in-out, User -> /lots/lot-central
+ * Admin -> /admin, Manager -> /manager, Staff -> /check-in-out, User -> /lots/lot-central
  */
 export const PublicOnlyRoute: React.FC<PublicOnlyRouteProps> = ({ children }) => {
-  const { isLoggedIn, role } = useUserStore();
+  const { isLoggedIn, role, accessToken } = useUserStore();
   const location = useLocation();
 
-  // Kiểm tra xem người dùng đã đăng nhập trước khi vào trang này hay chưa.
-  // Nếu đã đăng nhập từ trước -> chuyển hướng ngay.
-  // Nếu chưa đăng nhập (đang thực hiện đăng nhập trong form) -> không cướp quyền điều hướng để tránh flash giao diện.
   const wasLoggedInOnMount = React.useRef(isLoggedIn);
 
   if (wasLoggedInOnMount.current && isLoggedIn) {
-    const from = (location.state as any)?.from?.pathname;
-    const target = getRoleHome(role, from);
+    const effectiveRole: UserRole = extractRoleFromJwt(accessToken) ?? role;
+    const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+    const target = resolvePostLoginPath(effectiveRole, from);
     return <Navigate to={target} replace />;
   }
 
   return <>{children}</>;
 };
-
-export default ProtectedRoute;

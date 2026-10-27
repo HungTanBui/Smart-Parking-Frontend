@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import AuthContainer, { AuthView } from '@/components/auth/AuthContainer';
+import { useUserStore, homePathForRole } from '@/stores/useUserStore';
 
 export const AuthPage: React.FC = () => {
   const location = useLocation();
@@ -54,7 +55,7 @@ export const AuthPage: React.FC = () => {
         <AuthContainer
           initialView={initialView}
           isModal={false}
-          onSuccess={() => navigate('/lots/lot-central')}
+          onSuccess={() => navigate(homePathForRole(useUserStore.getState().role), { replace: true })}
         />
       </main>
 

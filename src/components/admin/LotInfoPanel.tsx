@@ -5,7 +5,7 @@ import { ApiError } from '@/services/api/apiClient';
 import type { LotAmenity, ParkingLot, UpdateParkingLotRequest } from '@/domain/entities/parking-lot.entity';
 import { useUserStore } from '@/stores/useUserStore';
 
-// Thông tin bãi đỗ theo hợp đồng PUT /api/v1/parking-lots/{id} (OR-LOT-01). PUT là cập nhật toàn bộ:
+// Thông tin bãi đỗ theo hợp đồng PUT /api/v1/manager/parking-lots/{id} (OR-LOT-01). PUT là cập nhật toàn bộ:
 // luôn gửi đủ mọi trường, nếu không backend sẽ xóa các trường bị thiếu. Mã bãi không đổi được.
 
 const AMENITIES: { value: LotAmenity; label: string }[] = [
@@ -165,7 +165,8 @@ interface LotInfoPanelProps {
 }
 
 export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) => {
-  const isAdmin = useUserStore((s) => s.role) === 'admin';
+  // Chủ bãi (Manager) sửa thông tin bãi của mình; vai trò khác chỉ xem
+  const canEdit = useUserStore((s) => s.role) === 'manager';
   const [lot, setLot] = useState<ParkingLot | null | undefined>(undefined);
   const [form, setForm] = useState<LotForm | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -175,7 +176,7 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
 
   useEffect(() => {
     let alive = true;
-    ParkingLotService.getLotById(lotId).then((result) => {
+    (canEdit ? ParkingLotService.getManagedLot(lotId) : ParkingLotService.getLotById(lotId)).then((result) => {
       if (!alive) return;
       setLot(result);
       setForm(result ? toForm(result) : null);
@@ -183,7 +184,7 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
     return () => {
       alive = false;
     };
-  }, [lotId]);
+  }, [lotId, canEdit]);
 
   const set = <K extends keyof LotForm>(key: K, value: LotForm[K]) => setForm((f) => (f ? { ...f, [key]: value } : f));
 
@@ -202,7 +203,7 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form || !isAdmin) return;
+    if (!form || !canEdit) return;
     const { body, errors: clientErrors } = buildRequest(form);
     setErrors(clientErrors);
     setServerError(null);
@@ -230,7 +231,7 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
     }
   };
 
-  const disabled = !isAdmin || saving;
+  const disabled = !canEdit || saving;
   const errorClass = (key: string) => (errors[key] ? 'border-red-500' : 'border-[var(--border-main)]');
 
   return (
@@ -254,7 +255,7 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
                 )}
               </h4>
               <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                {isAdmin ? 'Lưu là cập nhật toàn bộ thông tin bãi. Mã bãi không đổi được.' : 'Chế độ xem: chỉ Admin được sửa thông tin bãi.'}
+                {canEdit ? 'Lưu là cập nhật toàn bộ thông tin bãi. Mã bãi không đổi được.' : 'Chế độ xem: chỉ chủ bãi được sửa thông tin bãi.'}
               </p>
             </div>
           </div>
@@ -265,7 +266,7 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
                 <span>{notice}</span>
               </span>
             )}
-            {isAdmin && form && (
+            {canEdit && form && (
               <>
                 <button
                   type="button"

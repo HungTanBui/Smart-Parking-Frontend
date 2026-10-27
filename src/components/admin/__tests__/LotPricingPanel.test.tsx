@@ -39,7 +39,7 @@ describe('LotPricingPanel', () => {
       policy({ id: 'p3', version: 3, isCurrent: false, isScheduled: true, effectiveFrom: '2099-01-02T01:00:00Z', hourlyPrice: 15000 }),
       policy(),
     ]);
-    loginAs('admin');
+    loginAs('manager');
   });
 
   it('shows the current tariff in VND / minutes and the version history', async () => {
@@ -123,13 +123,13 @@ describe('LotPricingPanel', () => {
     expect(screen.getByText('Giá quá lớn.')).toBeInTheDocument();
   });
 
-  it('manager only sees the current tariff', async () => {
-    loginAs('manager');
+  it('admin only sees the current tariff (only the lot owner changes prices)', async () => {
+    loginAs('admin');
     render(<LotPricingPanel lotId="L" />);
 
     expect(await screen.findByTestId('price-hourlyPrice')).toHaveTextContent('10.000 ₫');
     expect(screen.queryByRole('button', { name: /Đổi giá/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Chỉ Admin được đổi giá và xem lịch sử phiên bản.')).toBeInTheDocument();
+    expect(screen.getByText('Chỉ chủ bãi được đổi giá và xem lịch sử phiên bản.')).toBeInTheDocument();
     expect(ParkingLotService.getPricingHistory).not.toHaveBeenCalled();
   });
 });

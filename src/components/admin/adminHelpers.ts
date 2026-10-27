@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useUserStore } from '@/stores/useUserStore';
 import { ApiError } from '@/services/api/apiClient';
 
-/** Chỉ Admin được ghi (backend trả 403 với Manager); Manager chỉ xem. */
-export const useCanManageLots = (): boolean => useUserStore((s) => s.role === 'admin');
+/** Chỉ chủ bãi (Manager) được sửa bãi của mình; vai trò khác chỉ xem. */
+export const useCanManageLots = (): boolean => useUserStore((s) => s.role === 'manager');
 
 export interface ApiErrorInfo {
   message: string;

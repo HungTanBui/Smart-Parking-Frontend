@@ -2,7 +2,8 @@ import React from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import AuthContainer from '@/components/auth/AuthContainer';
-import { useUserStore, getRoleHome } from '@/stores/useUserStore';
+import { resolvePostLoginPath } from '@/components/auth/ProtectedRoute';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 interface LoginPageProps {
   initialMode?: 'signin' | 'forgot';
@@ -20,7 +21,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
     initialMode === 'forgot';
   const mode = isForgot ? 'forgot' : 'signin';
 
-  const homeTarget = isLoggedIn ? getRoleHome(role) : '/';
+  const homeTarget = isLoggedIn ? homePathForRole(role) : '/';
 
   // Set by apiClient when it could not keep the session alive
   const sessionNotice =
@@ -78,9 +79,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
           key={mode}
           initialView={mode}
           onSuccess={() => {
-            const currentRole = useUserStore.getState().role;
-            const from = (location.state as any)?.from?.pathname;
-            const destination = getRoleHome(currentRole, from);
+            const state = useUserStore.getState();
+            const currentRole = extractRoleFromJwt(state.accessToken) ?? state.role;
+            const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+            const destination = resolvePostLoginPath(currentRole, from);
             navigate(destination, { replace: true });
           }}
         />

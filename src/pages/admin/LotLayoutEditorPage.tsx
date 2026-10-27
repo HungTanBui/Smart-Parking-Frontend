@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, Navigate } from 'react-router-dom';
 import {
   Grid3X3,
   Save,
@@ -30,7 +30,6 @@ import {
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import LotInfoPanel from '@/components/admin/LotInfoPanel';
-import LotPricingPanel from '@/components/admin/LotPricingPanel';
 import {
   LayoutGridSpot,
   AdminParkingLot,
@@ -45,6 +44,7 @@ import { generateOutdoorSlots } from '@/three-engine/outdoor/data/outdoorLotConf
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 
 interface VehicleTypeOption {
@@ -80,6 +80,9 @@ export interface LotLayoutEditorPageProps {
 }
 
 export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
   const [searchParams, setSearchParams] = useSearchParams();
   const lotIdParam = searchParams.get('lotId');
 
@@ -300,7 +303,8 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
   // 1. Tải danh sách bãi đỗ xe thực tế từ Backend API (Không trộn mock data)
   useEffect(() => {
     let isMounted = true;
-    ParkingLotService.getParkingLots({ includeInactive: true })
+    if (isUnauthorizedLoggedIn) return;
+    ParkingLotService.getMyLots()
       .then((res) => {
         if (!isMounted || !res.items || res.items.length === 0) return;
         const backendLots: AdminParkingLot[] = res.items.map((item) => {
@@ -371,7 +375,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     };
   }, []);
 
-  // 2. Tải tầng thực tế khi selectedLot thay đổi (bảng giá và thông tin bãi do LotPricingPanel / LotInfoPanel tự tải)
+  // 2. Tải tầng thực tế khi selectedLot thay đổi (thông tin bãi do LotInfoPanel tự tải; bảng giá ở trang /manager/pricing)
   useEffect(() => {
     let isMounted = true;
     if (!selectedLot?.id) return;
@@ -1008,6 +1012,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col transition-colors">
+      {isUnauthorizedLoggedIn && <Navigate to={homePathForRole(effectiveRole)} replace />}
       <AdminHeader activeTab="layout-editor" />
 
       {/* Main Container */}
@@ -1017,12 +1022,12 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
           {/* Left: Back button & Facility Switcher */}
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
-              to="/admin/lots"
+              to="/manager/lots"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-2)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0 shadow-xs"
               title="Quay lại danh sách Quản lý bãi đỗ"
             >
               <ArrowLeft size={14} />
-              <span>Quản lý bãi đỗ</span>
+              <span>Bãi của tôi</span>
             </Link>
 
             <span className="text-[var(--border-main)] hidden sm:inline">•</span>
@@ -1389,7 +1394,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
               </div>
             </div>
 
-            {/* Thông tin bãi đỗ: đủ trường OR-LOT-01, PUT /api/v1/parking-lots/{id} (gửi đủ trường) */}
+            {/* Thông tin bãi đỗ: đủ trường OR-LOT-01, PUT /api/v1/manager/parking-lots/{id} (gửi đủ trường) */}
             {selectedLot?.id && <LotInfoPanel
               key={selectedLot.id}
               lotId={selectedLot.id}
@@ -1404,29 +1409,15 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
               }}
             />}
 
-            {/* Bảng giá dịch vụ: đủ trường SRS 3.5.1, phiên bản mới / hẹn giờ / lịch sử (API /pricing) */}
-            {selectedLot?.id && <LotPricingPanel
-              key={selectedLot.id}
-              lotId={selectedLot.id}
-              onPricingChanged={(created) => {
-                if (created.isScheduled) return;
-                setLots((prev) =>
-                  prev.map((l) =>
-                    l.id === selectedLot.id
-                      ? {
-                        ...l,
-                        pricing: {
-                          ...l.pricing,
-                          hourlyCar: created.hourlyPrice,
-                          overnightCar: created.overnightFee,
-                          peakMultiplier: created.maxDynamicMultiplier,
-                        },
-                      }
-                      : l
-                  )
-                );
-              }}
-            />}
+            {/* Bảng giá quản lý ở trang riêng /manager/pricing */}
+            {selectedLot?.id && (
+              <Link
+                to={`/manager/pricing?lotId=${selectedLot.id}`}
+                className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--primary)] self-start"
+              >
+                Bảng giá của bãi này →
+              </Link>
+            )}
           </div>
 
           {/* RIGHT INSPECTOR PANEL (3 cols) */}

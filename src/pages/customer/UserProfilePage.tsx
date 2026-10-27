@@ -8,7 +8,8 @@ import { profileService } from '../../services/mock/profileService';
 import { userService, UserProfileData } from '../../services/api/user.service';
 import { useNavigate } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
-import { useUserStore } from '@/stores/useUserStore';
+import AdminHeader from '@/components/admin/AdminHeader';
+import { useUserStore, extractRoleFromJwt, resolveAuthenticatedRole } from '@/stores/useUserStore';
 
 const getInitials = (name?: string): string => {
   if (!name || !name.trim()) return '--';
@@ -21,7 +22,8 @@ const UserProfilePage: React.FC = () => {
   const [userData, setUserData] = useState(() => profileService.getMockDataSync());
   const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
   const navigate = useNavigate();
-  const { role, logout } = useUserStore();
+  const { role: storeRole, accessToken, isLoggedIn, logout } = useUserStore();
+  const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
   const [activeSection, setActiveSection] = useState('personal-info');
 
   // Role permissions per user specification:
@@ -61,10 +63,14 @@ const UserProfilePage: React.FC = () => {
     userService.getProfile().then(res => {
       if (res.data) {
         setUserProfile(res.data);
+        const state = useUserStore.getState();
         if (res.data.fullName) {
-          useUserStore.getState().setUserName(res.data.fullName);
+          state.setUserName(res.data.fullName);
         }
-        useUserStore.getState().setAvatarUrl(res.data.avatarUrl || null);
+        state.setAvatarUrl(res.data.avatarUrl || null);
+        if (res.data.roleName) {
+          state.setRole(resolveAuthenticatedRole(res.data.roleName, state.accessToken));
+        }
       }
     }).catch(() => { });
 
@@ -80,7 +86,11 @@ const UserProfilePage: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
-      <LotDetailHeader activeTab="profile" />
+      {isAdmin || isManager ? (
+        <AdminHeader activeTab="profile" />
+      ) : (
+        <LotDetailHeader activeTab="profile" />
+      )}
 
       <main className="flex-1 w-full bg-[var(--bg-page)]">
         <div className="flex flex-col w-full">

@@ -1,4 +1,4 @@
-import type { LotPricing, ManagedParkingLot } from '@/domain/entities/parking-lot-management.entity';
+import type { ManagedParkingLot } from '@/domain/entities/parking-lot-management.entity';
 
 export const makeLot = (overrides: Partial<ManagedParkingLot> = {}): ManagedParkingLot => ({
   id: 'lot-seed',
@@ -28,30 +28,5 @@ export const makeLot = (overrides: Partial<ManagedParkingLot> = {}): ManagedPark
   createdBy: null,
   updatedAt: null,
   updatedBy: null,
-  ...overrides,
-});
-
-export const makePricing = (overrides: Partial<LotPricing> = {}): LotPricing => ({
-  id: 'p1',
-  parkingLotId: 'lot-seed',
-  version: 1,
-  effectiveFrom: '2026-10-19T08:44:13Z',
-  isCurrent: true,
-  isScheduled: false,
-  currency: 'VND',
-  graceMinutes: 15,
-  roundingMinutes: 15,
-  firstBlockMinutes: 90,
-  firstBlockPrice: 30000,
-  hourlyPrice: 10000,
-  extendedBlockMinutes: 720,
-  extendedBlockPrice: 75000,
-  overnightFee: 50000,
-  overnightStart: '22:00',
-  overnightEnd: '06:00',
-  monthlyFee: 1600000,
-  maxDynamicMultiplier: 1.5,
-  createdAt: '2026-10-19T08:44:13Z',
-  createdBy: null,
   ...overrides,
 });

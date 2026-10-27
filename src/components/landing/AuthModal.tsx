@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import AuthContainer, { AuthView } from '../auth/AuthContainer';
+import { useUserStore, homePathForRole } from '@/stores/useUserStore';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -55,7 +56,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             onClose={onClose}
             onSuccess={() => {
               onClose();
-              navigate('/lots/lot-central');
+              navigate(homePathForRole(useUserStore.getState().role));
             }}
           />
         </motion.div>

@@ -1,8 +1,5 @@
 import React from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Moon, Sun, LogOut } from 'lucide-react';
-import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
-import { useThemeStore } from '@/stores/useThemeStore';
+import AdminHeader from '@/components/admin/AdminHeader';
 import {
   LOT_STATUS_LABELS,
   LOT_STATUS_STYLES,
@@ -13,88 +10,27 @@ import {
 
 // ── Layout ──────────────────────────────────────────────────────────────
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  `px-3 py-1.5 rounded-xl text-sm font-semibold transition-colors ${
-    isActive
-      ? 'bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]'
-      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] border border-transparent'
-  }`;
-
 export const AdminLayout: React.FC<{ title: string; subtitle?: string; actions?: React.ReactNode; children: React.ReactNode }> = ({
   title,
   subtitle,
   actions,
   children,
-}) => {
-  const navigate = useNavigate();
-  const { userName, role, logout } = useUserStore();
-  const { theme, toggleTheme } = useThemeStore();
+}) => (
+  <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
+    <AdminHeader />
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
-      <header className="min-h-15 px-4 md:px-10 py-2 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-main)] bg-[var(--bg-surface)] sticky top-0 z-40">
-        <div className="flex items-center gap-4 flex-wrap">
-          <Link to="/admin" className="flex items-center gap-2 font-extrabold tracking-wide">
-            <span className="material-symbols-outlined text-[var(--primary)]">local_parking</span>
-            <span>SPACEIN</span>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)]">
-              Quản trị
-            </span>
-          </Link>
-          <nav className="flex items-center gap-1" aria-label="Điều hướng quản trị">
-            <NavLink to="/admin" end className={navClass}>Tổng quan</NavLink>
-            <NavLink to="/admin/lots" className={navClass}>Bãi đỗ</NavLink>
-            <NavLink to="/admin/staff" className={navClass}>Nhân sự</NavLink>
-          </nav>
+    <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold">{title}</h1>
+          {subtitle && <p className="text-sm text-[var(--text-muted)] mt-1">{subtitle}</p>}
         </div>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/lots/lot-central"
-            className="hidden sm:inline-flex px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]"
-          >
-            Về trang khách
-          </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]"
-            title="Đổi giao diện sáng/tối"
-            aria-label="Đổi giao diện sáng/tối"
-          >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-          <div className="text-right leading-tight">
-            <div className="text-sm font-semibold">{userName}</div>
-            <div className="text-[11px] text-[var(--text-muted)]">{ROLE_LABELS[role]}</div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              logout();
-              navigate('/login');
-            }}
-            className="p-2 rounded-xl text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10"
-            title="Đăng xuất"
-            aria-label="Đăng xuất"
-          >
-            <LogOut size={18} />
-          </button>
-        </div>
-      </header>
-
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold">{title}</h1>
-            {subtitle && <p className="text-sm text-[var(--text-muted)] mt-1">{subtitle}</p>}
-          </div>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-        </div>
-        {children}
-      </main>
-    </div>
-  );
-};
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {children}
+    </main>
+  </div>
+);
 
 // ── Thành phần nhỏ ──────────────────────────────────────────────────────
 
@@ -335,3 +271,4 @@ export const Pagination: React.FC<{ page: number; totalPages: number; totalCount
     </div>
   </div>
 );
+
