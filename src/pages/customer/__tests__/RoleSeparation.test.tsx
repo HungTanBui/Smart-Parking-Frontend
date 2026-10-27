@@ -101,6 +101,27 @@ describe('Role Separation for Page Functions', () => {
       expect(screen.queryByText(/Hệ thống & Hỗ trợ/i)).toBeNull();
       expect(screen.queryByText(/Công nợ quá hạn/i)).toBeNull();
     });
+
+    it('syncs admin header when admin visits user profile page', () => {
+      useUserStore.getState().login({
+        userId: 'A-01',
+        name: 'System Administrator',
+        role: 'admin',
+      });
+
+      renderWithRouter(<UserProfilePage />);
+
+      // Admin header elements should be rendered
+      expect(screen.getByText('ADMIN')).toBeDefined();
+      expect(screen.getByText('Tổng quan hệ thống')).toBeDefined();
+      expect(screen.getByText('Quản lý bãi đỗ')).toBeDefined();
+      expect(screen.getByText('Xem & Chỉnh sửa')).toBeDefined();
+
+      // Customer navigation tabs should not be rendered
+      expect(screen.queryByText('Trang chủ')).toBeNull();
+      expect(screen.queryByText('Tìm bãi')).toBeNull();
+      expect(screen.queryByText('Đặt chỗ')).toBeNull();
+    });
   });
 
   describe('LotDetailHeader Role Filtering', () => {

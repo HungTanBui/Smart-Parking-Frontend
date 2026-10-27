@@ -8,6 +8,7 @@ import MultiLotOverviewPage from './pages/admin/MultiLotOverviewPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
 import LotAdminDetailPage from './pages/admin/LotAdminDetailPage';
 import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
+import UserManagementPage from './pages/admin/UserManagementPage';
 import LoginPage from './pages/customer/LoginPage';
 import RegisterPage from './pages/customer/RegisterPage';
 import FindParkingPage from './pages/customer/FindParkingPage';
@@ -169,6 +170,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['admin', 'manager']}>
                 <LotLayoutEditorPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <UserManagementPage />
               </ProtectedRoute>
             }
           />

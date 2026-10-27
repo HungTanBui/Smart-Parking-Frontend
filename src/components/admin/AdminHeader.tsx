@@ -13,12 +13,13 @@ import {
   Radio,
   User,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
 
 interface AdminHeaderProps {
-  activeTab?: 'overview' | 'lots' | 'layout-editor' | 'design-import';
+  activeTab?: 'overview' | 'lots' | 'layout-editor' | 'design-import' | 'users' | 'profile';
 }
 
 const getInitials = (name?: string): string => {
@@ -41,13 +42,18 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
   const currentTab =
     propActiveTab === 'design-import'
       ? 'layout-editor'
-      : propActiveTab ||
-      (location.pathname.includes('/admin/layout-editor') ||
-        location.pathname.includes('/admin/design-import')
-        ? 'layout-editor'
-        : location.pathname.includes('/admin/lots')
-          ? 'lots'
-          : 'overview');
+      : propActiveTab !== undefined
+        ? propActiveTab
+        : (location.pathname.includes('/admin/layout-editor') ||
+          location.pathname.includes('/admin/design-import')
+          ? 'layout-editor'
+          : location.pathname.includes('/admin/lots')
+            ? 'lots'
+            : location.pathname.includes('/admin/users')
+              ? 'users'
+              : location.pathname.includes('/profile')
+                ? 'profile'
+                : 'overview');
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -65,20 +71,30 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
       label: 'Tổng quan hệ thống',
       path: '/admin',
       icon: LayoutDashboard,
+      visible: true,
     },
     {
       id: 'lots' as const,
       label: 'Quản lý bãi đỗ',
       path: '/admin/lots',
       icon: Building2,
+      visible: true,
     },
     {
       id: 'layout-editor' as const,
       label: 'Xem & Chỉnh sửa',
       path: '/admin/layout-editor',
       icon: Grid3X3,
+      visible: true,
     },
-  ];
+    {
+      id: 'users' as const,
+      label: 'Tài khoản',
+      path: '/admin/users',
+      icon: Users,
+      visible: role === 'admin',
+    },
+  ].filter((item) => item.visible);
 
   return (
     <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
@@ -203,12 +219,33 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
                 </div>
               </div>
 
+              {role === 'admin' && (
+                <button
+                  onClick={() => {
+                    setIsUserMenuOpen(false);
+                    navigate('/admin/users');
+                  }}
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold transition-colors cursor-pointer ${
+                    location.pathname === '/admin/users'
+                      ? 'bg-[var(--bg-surface-hover)] text-[var(--primary)] font-bold'
+                      : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                  }`}
+                >
+                  <Users size={14} className="text-[var(--primary)]" />
+                  <span>Quản lý người dùng</span>
+                </button>
+              )}
+
               <button
                 onClick={() => {
                   setIsUserMenuOpen(false);
                   navigate('/profile');
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold transition-colors cursor-pointer ${
+                  location.pathname === '/profile'
+                    ? 'bg-[var(--bg-surface-hover)] text-[var(--primary)] font-bold'
+                    : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                }`}
               >
                 <UserCheck size={14} className="text-[var(--primary)]" />
                 <span>Hồ sơ tài khoản</span>

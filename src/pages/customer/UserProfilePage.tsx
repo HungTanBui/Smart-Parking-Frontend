@@ -8,6 +8,7 @@ import { profileService } from '../../services/mock/profileService';
 import { userService, UserProfileData } from '../../services/api/user.service';
 import { useNavigate } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import AdminHeader from '@/components/admin/AdminHeader';
 import { useUserStore } from '@/stores/useUserStore';
 
 const getInitials = (name?: string): string => {
@@ -80,7 +81,11 @@ const UserProfilePage: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
-      <LotDetailHeader activeTab="profile" />
+      {isAdmin ? (
+        <AdminHeader activeTab="profile" />
+      ) : (
+        <LotDetailHeader activeTab="profile" />
+      )}
 
       <main className="flex-1 w-full bg-[var(--bg-page)]">
         <div className="flex flex-col w-full">

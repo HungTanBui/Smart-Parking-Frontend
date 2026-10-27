@@ -150,6 +150,7 @@ export const useUserStore = create<UserState>((set) => ({
               'spacein_user',
               JSON.stringify({
                 ...parsed,
+                email: u.email || parsed.email || null,
                 name: u.fullName || parsed.name,
                 avatarUrl: u.avatarUrl || null,
                 role: targetRole || parsed.role || 'user',
@@ -158,6 +159,7 @@ export const useUserStore = create<UserState>((set) => ({
           } catch {}
         }
         set((state) => ({
+          email: u.email || state.email,
           userName: u.fullName || state.userName,
           avatarUrl: u.avatarUrl || null,
           role: targetRole || state.role,
