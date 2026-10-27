@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore, lazy, Suspense } from 'react';
 import {
   X,
   Send,
@@ -198,8 +198,22 @@ const ThinkingStage: React.FC<{ onCancel: () => void }> = ({ onCancel }) => {
   );
 };
 
+// Below Tailwind's `sm` the chat covers the whole screen, so it behaves as a modal dialog there
+const PHONE_QUERY = '(max-width: 639px)';
+const subscribePhone = (onChange: () => void) => {
+  const mql = window.matchMedia(PHONE_QUERY);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+};
+const isPhoneWidth = () => window.matchMedia(PHONE_QUERY).matches;
+
+const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
 export const NaviChatbot: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const isPhone = useSyncExternalStore(subscribePhone, isPhoneWidth);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
@@ -274,6 +288,30 @@ export const NaviChatbot: React.FC = () => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen]);
+
+  // Closing unmounts the dialog: hand focus back to the launcher so keyboard users don't restart from the top of the page
+  useEffect(() => {
+    if (isOpen) wasOpen.current = true;
+    else if (wasOpen.current) launcherRef.current?.focus();
+  }, [isOpen]);
+
+  // Full-screen chat on phones: keep Tab inside it, the page behind is covered
+  const trapTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab' || !isPhone) return;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (el) => el.checkVisibility?.() ?? true,
+    );
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -498,6 +536,7 @@ export const NaviChatbot: React.FC = () => {
 
           {/* Trigger Button with Navi Mascot Icon */}
           <button
+            ref={launcherRef}
             onClick={openFromLauncher}
             className="relative w-15 h-15 rounded-full bg-gradient-to-b from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] p-1.5 shadow-[0_8px_30px_rgba(16,185,129,0.35)] hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer group"
             title="Mở Trợ lý ảo Navi"
@@ -533,6 +572,8 @@ export const NaviChatbot: React.FC = () => {
             data-lenis-prevent
             role="dialog"
             aria-label="Trợ lý ảo Navi"
+            aria-modal={isPhone || undefined}
+            onKeyDown={trapTab}
             className={`fixed z-50 bg-white flex flex-col overflow-hidden shadow-[0_20px_60px_rgba(6,35,25,0.22)]
               inset-0 h-[100dvh] w-full
               sm:inset-auto sm:bottom-6 sm:right-6 sm:rounded-[24px] sm:border sm:border-emerald-500/25 sm:max-h-[calc(100dvh-3rem)]
