@@ -93,6 +93,7 @@ interface UserState {
   setIsLoggedIn: (isLoggedIn: boolean) => void;
   setAssignedLots: (lots: AssignedLot[]) => void;
   fetchProfile: () => Promise<void>;
+  fetchAssignedLots: () => Promise<void>;
   login: (userData: {
     userId?: string;
     email?: string;
@@ -231,30 +232,33 @@ export const useUserStore = create<UserState>((set, get) => ({
           role: targetRole || state.role,
         }));
       }
-
-      // Tải danh sách bãi xe được phân công cho tài khoản
-      try {
-        const assignedRes = await staffAssignmentService.getMyAssignedLots();
-        if (assignedRes.data?.assignedLots) {
-          const mappedLots: AssignedLot[] = assignedRes.data.assignedLots.map((l) => ({
-            id: l.lotId,
-            name: l.lotName,
-            code: l.lotCode,
-            address: l.lotAddress,
-          }));
-          set({ assignedLots: mappedLots });
-
-          // Tự động gán activeLotId sang bãi được phân công đầu tiên nếu chưa gán hoặc bãi hiện tại không hợp lệ
-          const currentLotId = useParkingLotStore.getState().activeLotId;
-          if (mappedLots.length > 0 && (!currentLotId || !mappedLots.some((l) => l.id === currentLotId))) {
-            useParkingLotStore.getState().setActiveLot(mappedLots[0]);
-          }
-        }
-      } catch {
-        // Bỏ qua lỗi nếu dịch vụ phân công chưa kết nối
-      }
     } catch (e) {
       // Ignore background fetch error
+    }
+  },
+
+  fetchAssignedLots: async () => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
+    if (!token) return;
+    try {
+      const assignedRes = await staffAssignmentService.getMyAssignedLots();
+      if (assignedRes.data?.assignedLots) {
+        const mappedLots: AssignedLot[] = assignedRes.data.assignedLots.map((l) => ({
+          id: l.lotId,
+          name: l.lotName,
+          code: l.lotCode,
+          address: l.lotAddress,
+        }));
+        set({ assignedLots: mappedLots });
+
+        // Tự động gán activeLotId sang bãi được phân công đầu tiên nếu chưa gán hoặc bãi hiện tại không hợp lệ
+        const currentLotId = useParkingLotStore.getState().activeLotId;
+        if (mappedLots.length > 0 && (!currentLotId || !mappedLots.some((l) => l.id === currentLotId))) {
+          useParkingLotStore.getState().setActiveLot(mappedLots[0]);
+        }
+      }
+    } catch {
+      // Bỏ qua lỗi nếu dịch vụ phân công chưa kết nối
     }
   },
 
@@ -301,9 +305,6 @@ export const useUserStore = create<UserState>((set, get) => ({
       refreshToken: userData.refreshToken || null,
       assignedLots: [],
     });
-
-    // Tự động tải thông tin hồ sơ và bãi xe được phân công ngay sau khi đăng nhập
-    get().fetchProfile();
   },
 
   logout: () => {

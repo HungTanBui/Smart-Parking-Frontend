@@ -25,7 +25,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
-  const { userName, role, avatarUrl, isLoggedIn, fetchProfile, logout, assignedLots } = useUserStore();
+  const { userName, role, avatarUrl, isLoggedIn, fetchProfile, fetchAssignedLots, logout, assignedLots } = useUserStore();
   const { activeLotId, setActiveLot } = useParkingLotStore();
   const [activeTab, setActiveTab] = useState<HeaderTab>(
     propActiveTab || 'booking'
@@ -39,8 +39,11 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   useEffect(() => {
     if (isLoggedIn) {
       fetchProfile();
+      if (role === 'staff' || role === 'admin') {
+        fetchAssignedLots();
+      }
     }
-  }, [isLoggedIn, fetchProfile]);
+  }, [isLoggedIn, role, fetchProfile, fetchAssignedLots]);
 
   const currentTab = propActiveTab || activeTab;
 

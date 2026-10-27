@@ -67,7 +67,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const laneCheckInRef = useRef<HTMLElement>(null);
   const laneCheckOutRef = useRef<HTMLElement>(null);
 
-  const { role, userId, assignedLots, fetchProfile } = useUserStore();
+  const { role, userId, assignedLots, fetchProfile, fetchAssignedLots } = useUserStore();
   const { activeLotId, setActiveLot } = useParkingLotStore();
 
   const isStaff = role === 'staff';
@@ -133,6 +133,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         });
 
         fetchProfile();
+        fetchAssignedLots();
 
         setCheckInState('empty');
         setCheckInFile(null);
@@ -150,7 +151,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       unsub();
       SignalRService.leaveStaffGroup(userId);
     };
-  }, [userId, setActiveLot, fetchProfile]);
+  }, [userId, setActiveLot, fetchProfile, fetchAssignedLots]);
 
   // Reset dữ liệu 2 làn khi bãi trực thay đổi
   const prevLotIdRef = useRef<string | undefined>(effectiveLotId);

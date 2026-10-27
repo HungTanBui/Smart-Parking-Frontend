@@ -84,12 +84,16 @@ export const StaffSessionHistoryPage: React.FC = () => {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text-main)]">
-              Lịch sử hoạt động bãi xe
+              Lịch sử xe vào / ra
             </h1>
 
-            {currentLot && (
+            {currentLot ? (
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-[var(--text-muted)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-main)]">
                 <span>{currentLot.name}</span>
+              </div>
+            ) : isStaff && (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-amber-500">
+                <span>Chưa phân công bãi trực</span>
               </div>
             )}
           </div>
