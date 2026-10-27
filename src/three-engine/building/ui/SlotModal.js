@@ -319,7 +319,7 @@ export class SlotModal {
       this.currentSlot.vehicle = {
         type: 'sedan',
         color: '#ffffff',
-        plate: '29A-' + Math.floor(10000 + Math.random() * 90000),
+        plate: this.currentSlot.vehicle?.plate || '',
         parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
       };
       bus.emit('slot:park-vehicle', this.currentSlot);

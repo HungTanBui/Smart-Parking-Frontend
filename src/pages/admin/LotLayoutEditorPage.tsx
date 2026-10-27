@@ -1332,11 +1332,11 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                   Đang đỗ ({occupiedCount})
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded bg-amber-500/20 border border-amber-500" />
+                  <span className="w-2.5 h-2.5 rounded bg-slate-500/20 border border-slate-500" />
                   Bảo trì ({maintenanceCount})
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded bg-slate-500/20 border border-slate-500" />
+                  <span className="w-2.5 h-2.5 rounded bg-amber-500/20 border border-amber-500" />
                   Đặt trước ({reservedCount})
                 </span>
                 <span className="flex items-center gap-1 font-medium">
@@ -1999,11 +1999,11 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                       type="button"
                       onClick={() => setBatchLotState((prev) => (prev === 'maintenance' ? 'keep' : 'maintenance'))}
                       className={`py-2 px-1 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${batchLotState === 'maintenance'
-                        ? 'bg-[var(--bg-surface)] text-amber-600 dark:text-amber-400 shadow-sm border border-amber-500/30'
+                        ? 'bg-[var(--bg-surface)] text-slate-700 dark:text-slate-300 shadow-sm border border-slate-500/40'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
                         }`}
                     >
-                      <span className="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50 shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-slate-400 shadow-xs shadow-slate-400/50 shrink-0" />
                       <span className="truncate">Bảo trì</span>
                     </button>
 
@@ -2206,11 +2206,11 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                       type="button"
                       onClick={() => handleUpdateLotState('maintenance')}
                       className={`py-2 px-1 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${(selectedSpot.lotState || (selectedSpot.status === 'maintenance' ? 'maintenance' : selectedSpot.status === 'unavailable' ? 'unavailable' : 'available')) === 'maintenance' || selectedSpot.pendingState === 'maintenance'
-                        ? 'bg-[var(--bg-surface)] text-amber-600 dark:text-amber-400 shadow-sm border border-amber-500/30'
+                        ? 'bg-[var(--bg-surface)] text-slate-700 dark:text-slate-300 shadow-sm border border-slate-500/40'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
                         }`}
                     >
-                      <span className="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50 shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-slate-400 shadow-xs shadow-slate-400/50 shrink-0" />
                       <span className="truncate">
                         Bảo trì {selectedSpot.pendingState === 'maintenance' ? '⏳' : ''}
                       </span>

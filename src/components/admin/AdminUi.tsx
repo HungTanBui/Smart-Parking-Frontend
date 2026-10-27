@@ -44,6 +44,7 @@ export const AdminLayout: React.FC<{ title: string; subtitle?: string; actions?:
           <nav className="flex items-center gap-1" aria-label="Điều hướng quản trị">
             <NavLink to="/admin" end className={navClass}>Tổng quan</NavLink>
             <NavLink to="/admin/lots" className={navClass}>Bãi đỗ</NavLink>
+            <NavLink to="/admin/staff" className={navClass}>Nhân sự</NavLink>
           </nav>
         </div>
         <div className="flex items-center gap-2">

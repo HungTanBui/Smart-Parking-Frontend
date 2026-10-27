@@ -163,19 +163,6 @@ export function generateOutdoorSlots() {
   const slots = [];
   const floor = OUTDOOR_LOT_CONFIG.floors[0];
 
-  const vehicleModels = ['sedan', 'suv', 'hatchback', 'pickup'];
-
-  const carColors = [
-    // User requirement: "xe đều là màu trắng hết" (Pure & pearl automotive white)
-    '#ffffff', '#fafafa', '#f8fafc', '#f1f5f9', '#ffffff'
-  ];
-
-  const plates = [
-    '29A-842.19', '51G-931.25', '30F-712.83', '43A-624.91', '14B-582.40',
-    '60C-319.45', '72A-443.12', '92B-891.07', '65A-332.90', '47E-124.68',
-    '50H-112.34', '30E-998.42', '43C-556.71', '15A-348.90', '61B-771.22'
-  ];
-
   let slotIndexGlobal = 1;
   const slotW = OUTDOOR_LOT_CONFIG.dimensions.stallWidth; // 2.7m
 
@@ -192,21 +179,6 @@ export function generateOutdoorSlots() {
       // West Row of this canopy (car parked facing East into center spine)
       // X = c.x - 2.8m, rotY = -Math.PI / 2
       const slotWId = `${c.code}${String(colW).padStart(2, '0')}`;
-      const hashW = (slotIndexGlobal * 37 + i * 19 + 13) % 100;
-      let statusW = 'available';
-      let vehicleW = null;
-
-      if (hashW < 60) {
-        statusW = 'occupied';
-        vehicleW = {
-          type: vehicleModels[(hashW + i) % vehicleModels.length],
-          color: carColors[(hashW + slotIndexGlobal) % carColors.length],
-          plate: plates[(hashW + i) % plates.length],
-          parkedAt: `Today, ${String(7 + (hashW % 11)).padStart(2, '0')}:${String((hashW * 7) % 60).padStart(2, '0')}`
-        };
-      } else if (hashW < 78) {
-        statusW = 'reserved';
-      }
 
       slots.push({
         id: slotWId,
@@ -224,13 +196,13 @@ export function generateOutdoorSlots() {
         rotationY: -Math.PI / 2, // Head into canopy center spine
         width: 2.5,
         length: 5.0,
-        status: statusW,
+        status: 'available',
         isHandicap: false,
         isVIP: false,
         isEV: false, // User requirement: "chừ chỗ sạc điện thôi" (chỉ duy nhất khu sạc xe điện viền Tây là có EV)
-        vehicle: vehicleW,
-        reservedBy: statusW === 'reserved' ? `User_ID#${8100 + hashW}` : null,
-        reservedUntil: statusW === 'reserved' ? `18:${String((hashW * 3) % 60).padStart(2, '0')}` : null,
+        vehicle: null,
+        reservedBy: null,
+        reservedUntil: null,
         hourlyRate: '$2.00/hr'
       });
 
@@ -238,21 +210,6 @@ export function generateOutdoorSlots() {
       // X = c.x + 2.8m, rotY = Math.PI / 2
       const colE = i + 11;
       const slotEId = `${c.code}${String(colE).padStart(2, '0')}`;
-      const hashE = (slotIndexGlobal * 41 + i * 23 + 29) % 100;
-      let statusE = 'available';
-      let vehicleE = null;
-
-      if (hashE < 58) {
-        statusE = 'occupied';
-        vehicleE = {
-          type: vehicleModels[(hashE + i + 1) % vehicleModels.length],
-          color: carColors[(hashE + slotIndexGlobal + 2) % carColors.length],
-          plate: plates[(hashE + i + 5) % plates.length],
-          parkedAt: `Today, ${String(8 + (hashE % 10)).padStart(2, '0')}:${String((hashE * 5) % 60).padStart(2, '0')}`
-        };
-      } else if (hashE < 76) {
-        statusE = 'reserved';
-      }
 
       slots.push({
         id: slotEId,
@@ -270,13 +227,13 @@ export function generateOutdoorSlots() {
         rotationY: Math.PI / 2, // Head into canopy center spine
         width: 2.5,
         length: 5.0,
-        status: statusE,
+        status: 'available',
         isHandicap: false,
         isVIP: false,
         isEV: false,
-        vehicle: vehicleE,
-        reservedBy: statusE === 'reserved' ? `User_ID#${8300 + hashE}` : null,
-        reservedUntil: statusE === 'reserved' ? `17:${String((hashE * 4) % 60).padStart(2, '0')}` : null,
+        vehicle: null,
+        reservedBy: null,
+        reservedUntil: null,
         hourlyRate: '$2.00/hr'
       });
     }
@@ -299,17 +256,6 @@ export function generateOutdoorSlots() {
       const z = startZNorth + i * slotW;
       const col = i + 1;
       const sId = `${northZoneCode}${String(col).padStart(2, '0')}`;
-      const hash = (slotIndexGlobal * 47 + i * 31) % 100;
-      let status = hash < 55 ? 'occupied' : (hash < 72 ? 'reserved' : 'available');
-      let vehicle = null;
-      if (status === 'occupied') {
-        vehicle = {
-          type: vehicleModels[i % vehicleModels.length],
-          color: carColors[(hash + i) % carColors.length],
-          plate: plates[(hash + i) % plates.length],
-          parkedAt: `Today, 09:${String((i * 6) % 60).padStart(2, '0')}`
-        };
-      }
 
       slots.push({
         id: sId,
@@ -327,13 +273,13 @@ export function generateOutdoorSlots() {
         rotationY: rotY,
         width: 2.5,
         length: 5.0,
-        status,
+        status: 'available',
         isHandicap: isWest && col <= 2,
         isVIP: false,
         isEV: false,
-        vehicle,
-        reservedBy: status === 'reserved' ? `User_ID#${8500 + hash}` : null,
-        reservedUntil: status === 'reserved' ? '18:00' : null,
+        vehicle: null,
+        reservedBy: null,
+        reservedUntil: null,
         hourlyRate: '$1.50/hr'
       });
     }
@@ -346,17 +292,6 @@ export function generateOutdoorSlots() {
       const z = startZSouth + i * slotW;
       const col = i + 1;
       const sId = `${southZoneCode}${String(col).padStart(2, '0')}`;
-      const hash = (slotIndexGlobal * 53 + i * 37) % 100;
-      let status = hash < 62 ? 'occupied' : (hash < 80 ? 'reserved' : 'available');
-      let vehicle = null;
-      if (status === 'occupied') {
-        vehicle = {
-          type: vehicleModels[(i + 2) % vehicleModels.length],
-          color: carColors[(hash + i * 2) % carColors.length],
-          plate: plates[(hash + i + 2) % plates.length],
-          parkedAt: `Today, 08:${String((i * 5) % 60).padStart(2, '0')}`
-        };
-      }
 
       slots.push({
         id: sId,
@@ -374,13 +309,13 @@ export function generateOutdoorSlots() {
         rotationY: rotY,
         width: 2.5,
         length: 5.0,
-        status,
+        status: 'available',
         isHandicap: false,
         isVIP: !isWest && col <= 2,
         isEV: isWest, // Khu vực sạc xe điện viền Tây Nam
-        vehicle,
-        reservedBy: status === 'reserved' ? `User_ID#${8700 + hash}` : null,
-        reservedUntil: status === 'reserved' ? '19:30' : null,
+        vehicle: null,
+        reservedBy: null,
+        reservedUntil: null,
         hourlyRate: isWest ? '$3.00/hr (EV Fast)' : '$1.50/hr'
       });
     }
@@ -395,17 +330,6 @@ export function generateOutdoorSlots() {
     const x = startXNorth + i * northSlotW;
     const col = i + 1;
     const sId = `L${String(col).padStart(2, '0')}`;
-    const hash = (slotIndexGlobal * 43 + i * 17 + 7) % 100;
-    let status = hash < 60 ? 'occupied' : (hash < 78 ? 'reserved' : 'available');
-    let vehicle = null;
-    if (status === 'occupied') {
-      vehicle = {
-        type: vehicleModels[i % vehicleModels.length],
-        color: carColors[(hash + i) % carColors.length],
-        plate: plates[(hash + i * 2) % plates.length],
-        parkedAt: `Today, 08:${String((i * 4) % 60).padStart(2, '0')}`
-      };
-    }
 
     slots.push({
       id: sId,
@@ -423,13 +347,13 @@ export function generateOutdoorSlots() {
       rotationY: 0,
       width: 2.5,
       length: 5.0,
-      status,
+      status: 'available',
       isHandicap: col <= 2 || col >= numNorth - 1,
       isVIP: col >= 15 && col <= 18,
       isEV: false,
-      vehicle,
-      reservedBy: status === 'reserved' ? `User_ID#${8900 + hash}` : null,
-      reservedUntil: status === 'reserved' ? '18:30' : null,
+      vehicle: null,
+      reservedBy: null,
+      reservedUntil: null,
       hourlyRate: '$1.50/hr'
     });
   }

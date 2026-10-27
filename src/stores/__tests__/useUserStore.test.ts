@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useUserStore, normalizeRole, ROLE_LABELS } from '../useUserStore';
+import { useUserStore, normalizeRole, getRoleHome, ROLE_LABELS } from '../useUserStore';
 import { userService } from '@/services/api/user.service';
 
 describe('useUserStore and role helpers', () => {
@@ -29,6 +29,33 @@ describe('useUserStore and role helpers', () => {
       expect(ROLE_LABELS.manager).toBe('Quản lý');
       expect(ROLE_LABELS.staff).toBe('Nhân viên');
       expect(ROLE_LABELS.admin).toBe('Admin');
+    });
+
+    it('normalizeRole should trim and support administrator', () => {
+      expect(normalizeRole('  admin  ')).toBe('admin');
+      expect(normalizeRole('Administrator')).toBe('admin');
+      expect(normalizeRole('  Staff  ')).toBe('staff');
+    });
+
+    it('getRoleHome should strictly route each role to its isolated home', () => {
+      // Admin / Manager: always /admin unless already an admin subroute
+      expect(getRoleHome('admin')).toBe('/admin');
+      expect(getRoleHome('admin', '/check-in-out')).toBe('/admin');
+      expect(getRoleHome('admin', '/lots/lot-central')).toBe('/admin');
+      expect(getRoleHome('admin', '/admin/staff')).toBe('/admin/staff');
+      expect(getRoleHome('manager', '/staff/history')).toBe('/admin');
+
+      // Staff: always /check-in-out unless staff subroute
+      expect(getRoleHome('staff')).toBe('/check-in-out');
+      expect(getRoleHome('staff', '/admin')).toBe('/check-in-out');
+      expect(getRoleHome('staff', '/lots/lot-central')).toBe('/check-in-out');
+      expect(getRoleHome('staff', '/staff/history')).toBe('/staff/history');
+
+      // User / Customer / Guest: /lots/lot-central unless customer route
+      expect(getRoleHome('user')).toBe('/lots/lot-central');
+      expect(getRoleHome('user', '/admin')).toBe('/lots/lot-central');
+      expect(getRoleHome('user', '/check-in-out')).toBe('/lots/lot-central');
+      expect(getRoleHome('user', '/booking')).toBe('/booking');
     });
   });
 
@@ -72,6 +99,21 @@ describe('useUserStore and role helpers', () => {
       // Assert
       expect(useUserStore.getState().userName).toBe('testuser');
       expect(useUserStore.getState().userId).toBe('USR-001');
+    });
+
+    it('login should accept roleName as fallback when role is not provided', () => {
+      // Arrange
+      const loginPayload = {
+        userId: 'U-ADMIN',
+        email: 'admin@spacein.vn',
+        roleName: 'Admin',
+      } as any;
+
+      // Act
+      useUserStore.getState().login(loginPayload);
+
+      // Assert
+      expect(useUserStore.getState().role).toBe('admin');
     });
 
     it('logout should clear localStorage and reset state', () => {
@@ -218,5 +260,30 @@ describe('useUserStore and role helpers', () => {
       expect(localStorage.getItem('spacein_access_token')).toBeNull();
       expect(localStorage.getItem('spacein_refresh_token')).toBeNull();
     });
+
+    it('setAssignedLots should update assignedLots state', () => {
+      // Arrange & Act
+      useUserStore.getState().setAssignedLots([
+        { id: 'lot-1', name: 'Bãi xe A', code: 'LOT-A' },
+      ]);
+
+      // Assert
+      expect(useUserStore.getState().assignedLots.length).toBe(1);
+      expect(useUserStore.getState().assignedLots[0].name).toBe('Bãi xe A');
+    });
+
+    it('logout should clear assignedLots to empty array', () => {
+      // Arrange
+      useUserStore.getState().setAssignedLots([
+        { id: 'lot-1', name: 'Bãi xe A', code: 'LOT-A' },
+      ]);
+
+      // Act
+      useUserStore.getState().logout();
+
+      // Assert
+      expect(useUserStore.getState().assignedLots).toEqual([]);
+    });
   });
 });
+

@@ -7,10 +7,22 @@ const HUB_URL = import.meta.env.VITE_PARKING_HUB_URL || 'http://localhost:5002/h
 type SlotStatusListener = (slot: ParkingSlotApiDto) => void;
 type FloorCapacityListener = (floorId: string, availableCount: number, totalCount: number) => void;
 
+export interface StaffAssignmentNotification {
+  staffUserId: string;
+  parkingLotId: string;
+  lotName: string;
+  lotCode: string;
+  note?: string;
+  effectiveTime: string;
+}
+
+type StaffAssignmentListener = (notification: StaffAssignmentNotification) => void;
+
 export class SignalRService {
   private static connection: signalR.HubConnection | null = null;
   private static slotListeners = new Set<SlotStatusListener>();
   private static capacityListeners = new Set<FloorCapacityListener>();
+  private static staffListeners = new Set<StaffAssignmentListener>();
   private static isConnecting = false;
 
   /**
@@ -65,6 +77,17 @@ export class SignalRService {
           bus.emit('floor:capacity-updated', { floorId, availableCount, totalCount });
         });
 
+        // Lắng nghe sự kiện điều chuyển / phân công nhân viên (Live Transfer)
+        this.connection.on('StaffAssignmentChanged', (notification: StaffAssignmentNotification) => {
+          this.staffListeners.forEach((listener) => {
+            try {
+              listener(notification);
+            } catch (err) {
+              console.error('[SignalRService] Lỗi trong staff listener:', err);
+            }
+          });
+        });
+
         this.connection.onreconnected((connectionId) => {
           console.info('[SignalRService] Đã kết nối lại thành công, connectionId:', connectionId);
         });
@@ -114,6 +137,37 @@ export class SignalRService {
     };
   }
 
+  /**
+   * Đăng ký lắng nghe sự kiện điều chuyển / phân công nhân viên (StaffAssignmentChanged)
+   */
+  public static onStaffAssignmentChanged(listener: StaffAssignmentListener): () => void {
+    this.staffListeners.add(listener);
+    this.startConnection();
+    return () => {
+      this.staffListeners.delete(listener);
+    };
+  }
+
+  public static async joinStaffGroup(staffUserId: string) {
+    if (this.connection?.state === signalR.HubConnectionState.Connected) {
+      try {
+        await this.connection.invoke('JoinStaffGroup', staffUserId);
+      } catch (err) {
+        console.warn(`[SignalRService] Lỗi khi joinStaffGroup ${staffUserId}:`, err);
+      }
+    }
+  }
+
+  public static async leaveStaffGroup(staffUserId: string) {
+    if (this.connection?.state === signalR.HubConnectionState.Connected) {
+      try {
+        await this.connection.invoke('LeaveStaffGroup', staffUserId);
+      } catch (err) {
+        console.warn(`[SignalRService] Lỗi khi leaveStaffGroup ${staffUserId}:`, err);
+      }
+    }
+  }
+
   public static async joinLotGroup(lotId: string) {
     if (this.connection?.state === signalR.HubConnectionState.Connected) {
       try {
@@ -154,3 +208,4 @@ export class SignalRService {
     }
   }
 }
+

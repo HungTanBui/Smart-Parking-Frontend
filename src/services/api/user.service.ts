@@ -67,4 +67,34 @@ export const userService = {
       newpassword: newPassword,
     });
   },
+
+  /**
+   * Lấy danh sách nhân viên có vai trò Staff (Dành cho Admin/Manager)
+   */
+  async getStaffUsers(): Promise<ApiResponse<StaffUserItem[]>> {
+    return apiClient.get<StaffUserItem[]>('/user/staff');
+  },
+
+  /**
+   * Cập nhật thông tin nhân viên bởi Admin/Manager (Họ và tên, SĐT, Email, Mật khẩu)
+   */
+  async updateStaffUser(
+    userId: string,
+    data: { fullName?: string; phoneNumber?: string; email?: string; password?: string }
+  ): Promise<ApiResponse<any>> {
+    return apiClient.patch<any>(`/user/staff/${userId}`, data);
+  },
 };
+
+export interface StaffUserItem {
+  userId: string;
+  email: string;
+  fullName: string;
+  phoneNumber?: string;
+  avatarUrl?: string;
+  status: boolean;
+  roleName: string;
+  createdAt: string;
+  password?: string;
+}
+

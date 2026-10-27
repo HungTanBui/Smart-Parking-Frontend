@@ -149,14 +149,14 @@
   --status-avail: #10B981;
   --status-occ: #F43F5E;
   --status-res: #F59E0B;
-  --status-maint: #EAB308;
+  --status-maint: #94A3B8;
   --status-unavail: #475569;
 
   /* Đồng bộ mã màu ô đỗ xe trên toàn bộ hệ thống (Dark Theme) */
   --slot-avail-text: #ECFDF5;
   --slot-occ-text: #FFE4E6;
   --slot-res-text: #FEF3C7;
-  --slot-maint-text: #FFFFFF;
+  --slot-maint-text: #0F172A;
   --slot-unavail-fill: #475569;
   --slot-unavail-text: #F8FAFC;
   --slot-unavail-stroke: #94A3B8;
@@ -203,7 +203,7 @@
   --status-avail: #10B981;
   --status-occ: #F43F5E;
   --status-res: #F59E0B;
-  --status-maint: #EAB308;
+  --status-maint: #64748B;
   --status-unavail: #475569;
 
   /* Đồng bộ mã màu ô đỗ xe trên toàn bộ hệ thống (Light Theme - Chuẩn ảnh mẫu Image 1 & Image 2) */
