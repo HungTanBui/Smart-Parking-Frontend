@@ -52,6 +52,8 @@ export interface VneidLoginResponse {
   ticket: string | null;
   login: LoginResponse | null;
   emailCodeSent?: boolean;
+  /** ISO time the pending VNeID sign-up ends; each mailed code restarts it. */
+  ticketExpiresAt?: string | null;
 }
 
 export interface UserInfo {

@@ -36,6 +36,15 @@ const base64Url = (bytes: Uint8Array): string =>
 
 const randomToken = (): string => base64Url(crypto.getRandomValues(new Uint8Array(32)));
 
+export class VneidCallbackError extends Error {
+  readonly purpose: VneidPurpose;
+
+  constructor(message: string, purpose: VneidPurpose) {
+    super(message);
+    this.purpose = purpose;
+  }
+}
+
 export const vneidRedirectUri = (): string => `${window.location.origin}/auth/vneid/callback`;
 
 export async function pkceChallenge(verifier: string): Promise<string> {
@@ -81,14 +90,16 @@ export function readVneidCallback(search: string): VneidCallback {
   const raw = sessionStorage.getItem(STORAGE_KEY);
   sessionStorage.removeItem(STORAGE_KEY);
 
-  if (params.get('error')) throw new Error(VNEID_CANCELLED);
-
   let pending: PendingVneid | null = null;
   try {
     pending = raw ? (JSON.parse(raw) as PendingVneid) : null;
   } catch {
     pending = null;
   }
+  // Errors carry the purpose so a cancelled link sends the user back to the profile, not the login page
+  const purpose: VneidPurpose = pending?.purpose === 'link' ? 'link' : 'login';
+
+  if (params.get('error')) throw new VneidCallbackError(VNEID_CANCELLED, purpose);
 
   const code = params.get('code');
   if (
@@ -97,7 +108,7 @@ export function readVneidCallback(search: string): VneidCallback {
     params.get('state') !== pending.state ||
     Date.now() - pending.createdAt > MAX_AGE_MS
   ) {
-    throw new Error(VNEID_SESSION_INVALID);
+    throw new VneidCallbackError(VNEID_SESSION_INVALID, purpose);
   }
 
   return {

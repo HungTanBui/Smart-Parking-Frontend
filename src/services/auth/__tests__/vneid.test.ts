@@ -110,6 +110,21 @@ describe('vneid service', () => {
     expect(sessionStorage.getItem('spacein.vneid.pending')).toBeNull();
   });
 
+  it('readVneidCallback errors keep the purpose of the pending login', async () => {
+    const { buildVneidAuthorizeUrl, readVneidCallback, VneidCallbackError } = await loadModule();
+    await buildVneidAuthorizeUrl('link');
+
+    let caught: unknown;
+    try {
+      readVneidCallback('?error=access_denied&state=x');
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(VneidCallbackError);
+    expect((caught as InstanceType<typeof VneidCallbackError>).purpose).toBe('link');
+  });
+
   it.each([
     ['a wrong state', '?code=abc&state=forged', true, 0],
     ['no code', '?state=__STATE__', true, 0],
