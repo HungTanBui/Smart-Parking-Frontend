@@ -37,8 +37,11 @@ export const userService = {
    * Admin: danh sách tài khoản Manager (GET /api/admin/users/managers)
    */
   async getManagers(): Promise<ManagerAccount[]> {
-    const res = await apiClient.get<ManagerAccount[]>('/admin/users/managers');
-    return res.data ?? [];
+    const res = await apiClient.get<(ManagerAccount & { id?: string })[]>('/admin/users/managers');
+    return (res.data ?? []).map((item) => ({
+      ...item,
+      userId: item.userId || item.id || '',
+    }));
   },
 
   /**

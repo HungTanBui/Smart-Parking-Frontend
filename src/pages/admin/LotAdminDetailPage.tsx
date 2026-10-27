@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   LOT_STATUS_LABELS,
   type LotFormValues,
@@ -19,6 +19,7 @@ import LotFormModal from '@/components/admin/LotFormModal';
 import LotStatusModal from '@/components/admin/LotStatusModal';
 import LotInfoTab from '@/components/admin/LotInfoTab';
 import LotStructureTab from '@/components/admin/LotStructureTab';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 type TabId = 'info' | 'structure';
 
@@ -32,6 +33,10 @@ const fetchLot = (lotId: string) => parkingLotAdminService.getLot(lotId);
 // Chi tiết một bãi đỗ cho chủ bãi (Manager): 2 tab Thông tin | Tầng/Khu/Ô đỗ. Bảng giá ở trang riêng /manager/pricing.
 // Ngừng hoạt động / mở lại bãi là việc của Admin (trang /admin/lots).
 export const LotAdminDetailPage: React.FC = () => {
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
+
   const { lotId = '' } = useParams<{ lotId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
@@ -39,11 +44,20 @@ export const LotAdminDetailPage: React.FC = () => {
   const canManage = useCanManageLots();
 
   const [version, setVersion] = useState(0);
-  const lotQuery = useApiQuery([lotId], fetchLot, version, 'Không tải được thông tin bãi đỗ.');
+  const lotQuery = useApiQuery(
+    isUnauthorizedLoggedIn ? null : [lotId],
+    fetchLot,
+    version,
+    'Không tải được thông tin bãi đỗ.'
+  );
   const lot = lotQuery.data;
 
   const [dialog, setDialog] = useState<'edit' | 'status' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  if (isUnauthorizedLoggedIn) {
+    return <Navigate to={homePathForRole(effectiveRole)} replace />;
+  }
 
   const reload = () => setVersion((v) => v + 1);
   const done = (text: string) => {

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { Building2, CheckCircle2, Plus, Search, UserX, Users } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import {
@@ -19,6 +20,7 @@ import LotFormModal from '@/components/admin/LotFormModal';
 import type { LotFormValues, ManagedParkingLot } from '@/domain/entities/parking-lot-management.entity';
 import { parkingLotAdminService } from '@/services/api/parking-lot.service';
 import { userService } from '@/services/api/user.service';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 const PAGE_SIZE = 20;
 
@@ -40,13 +42,27 @@ const StatCard: React.FC<{ icon: React.ReactNode; label: string; value: number |
  * Sửa thông tin, tầng / ô, bảng giá, doanh thu là việc của chủ bãi (/manager).
  */
 export const AdminLotsPage: React.FC = () => {
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'admin';
+
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
 
-  const lotsQuery = useApiQuery([search, page], fetchLots, version, 'Không tải được danh sách bãi đỗ.');
-  const managersQuery = useApiQuery([], fetchManagers, 0, 'Không tải được danh sách chủ bãi.');
+  const lotsQuery = useApiQuery(
+    isUnauthorizedLoggedIn ? null : [search, page],
+    fetchLots,
+    version,
+    'Không tải được danh sách bãi đỗ.'
+  );
+  const managersQuery = useApiQuery(
+    isUnauthorizedLoggedIn ? null : [],
+    fetchManagers,
+    0,
+    'Không tải được danh sách chủ bãi.'
+  );
   const managers = useMemo(() => managersQuery.data ?? [], [managersQuery.data]);
   const managerNames = useMemo(() => new Map(managers.map((m) => [m.userId, m.fullName || m.email])), [managers]);
 
@@ -56,6 +72,10 @@ export const AdminLotsPage: React.FC = () => {
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  if (isUnauthorizedLoggedIn) {
+    return <Navigate to={homePathForRole(effectiveRole)} replace />;
+  }
 
   const lots = lotsQuery.data?.items ?? [];
   const reload = () => setVersion((v) => v + 1);

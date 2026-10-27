@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Navigate } from 'react-router-dom';
 import {
   Users,
   UserPlus,
@@ -35,7 +36,7 @@ import {
   DEFAULT_USER_PAGE_SIZE,
 } from '@/domain/entities/user-management.entity';
 import { UserManagementService } from '@/services/api/user-management.service';
-import { useUserStore } from '@/stores/useUserStore';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 const getInitials = (name?: string): string => {
   if (!name) return 'U';
@@ -80,7 +81,9 @@ const getRoleBadgeConfig = (role: ManagedUserRole) => {
 
 export const UserManagementPage: React.FC = () => {
   // Subscribe to user store so UI updates if profile loads asynchronously
-  useUserStore();
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'admin';
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [stats, setStats] = useState<UserManagementStats | null>(null);
@@ -156,8 +159,10 @@ export const UserManagementPage: React.FC = () => {
   }, [searchQuery, selectedRoleFilter, selectedStatusFilter, currentPage, pageSize]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (!isUnauthorizedLoggedIn) {
+      loadData();
+    }
+  }, [loadData, isUnauthorizedLoggedIn]);
 
   // Click outside listener for role dropdown
   useEffect(() => {
@@ -312,6 +317,10 @@ export const UserManagementPage: React.FC = () => {
 
   // Generate page numbers to display
   const pageNumbers = Array.from({ length: totalPages }, (_, idx) => idx + 1);
+
+  if (isUnauthorizedLoggedIn) {
+    return <Navigate to={homePathForRole(effectiveRole)} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col transition-colors">

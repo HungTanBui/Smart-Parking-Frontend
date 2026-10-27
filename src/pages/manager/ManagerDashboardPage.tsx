@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Download, RefreshCw } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Card, Notice, SecondaryButton, SelectInput, Spinner, TextInput } from '@/components/admin/AdminUi';
@@ -29,6 +29,7 @@ import {
 import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 import type { LotSlotCounts } from '@/domain/entities/parking-lot.entity';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 const fetchMyLots = () => ParkingLotService.getMyLots();
 const fetchDashboard = (lotId: string, from: string, to: string) => ParkingLotService.getDashboard(lotId, from, to);
@@ -202,8 +203,12 @@ const DashboardBody: React.FC<{ d: LotDashboard }> = ({ d }) => {
 
 /** Dashboard của chủ bãi (Manager): chọn bãi + khoảng ngày, thẻ số, biểu đồ, bảng theo tầng, xuất CSV. */
 export const ManagerDashboardPage: React.FC = () => {
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
+
   const [searchParams, setSearchParams] = useSearchParams();
-  const lotsQuery = useApiQuery([], fetchMyLots, 0, 'Không tải được danh sách bãi.');
+  const lotsQuery = useApiQuery(isUnauthorizedLoggedIn ? null : [], fetchMyLots, 0, 'Không tải được danh sách bãi.');
   const lots = useMemo(() => lotsQuery.data?.items ?? [], [lotsQuery.data]);
 
   const lotParam = searchParams.get('lotId');
@@ -213,7 +218,12 @@ export const ManagerDashboardPage: React.FC = () => {
   const [preset, setPreset] = useState<number | null>(7);
   const [version, setVersion] = useState(0);
 
-  const dashboardQuery = useApiQuery(lotId ? [lotId, range.from, range.to] : null, fetchDashboard, version, 'Không tải được số liệu dashboard.');
+  const dashboardQuery = useApiQuery(
+    !isUnauthorizedLoggedIn && lotId ? [lotId, range.from, range.to] : null,
+    fetchDashboard,
+    version,
+    'Không tải được số liệu dashboard.'
+  );
   const dashboard = dashboardQuery.data && dashboardQuery.data.lotId === lotId ? dashboardQuery.data : null;
 
   // Tự làm mới mỗi 60 giây để số chỗ đang đỗ luôn mới
@@ -221,6 +231,10 @@ export const ManagerDashboardPage: React.FC = () => {
     const timer = window.setInterval(() => setVersion((v) => v + 1), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  if (isUnauthorizedLoggedIn) {
+    return <Navigate to={homePathForRole(effectiveRole)} replace />;
+  }
 
   const choosePreset = (days: number) => {
     setPreset(days);

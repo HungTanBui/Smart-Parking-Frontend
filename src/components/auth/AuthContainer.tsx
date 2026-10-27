@@ -246,10 +246,10 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
 
           if (loginRes.data) {
             login({
-              userId: loginRes.data.user.userId,
+              userId: loginRes.data.user.userId || (loginRes.data.user as { id?: string }).id,
               email: loginRes.data.user.email,
               name: loginRes.data.user.fullName,
-              role: loginRes.data.user.role,
+              role: loginRes.data.user.role || (loginRes.data.user as { roleName?: string }).roleName,
               accessToken: loginRes.data.accessToken,
               refreshToken: loginRes.data.refreshToken,
             });
@@ -261,7 +261,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
               if (onSuccess) {
                 onSuccess({ email: emailToVerify, name: signUpName });
               } else {
-                const currentRole = normalizeRole(loggedUserRole);
+                const currentRole = useUserStore.getState().role || normalizeRole(loggedUserRole);
                 const defaultTarget = homePathForRole(currentRole);
                 navigate(defaultTarget);
               }
@@ -370,10 +370,10 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   // ── Lưu phiên đăng nhập và chuyển hướng (dùng chung cho mật khẩu và Google) ──
   const completeLogin = (data: LoginResponse, successText: string) => {
     login({
-      userId: data.user.userId,
+      userId: data.user.userId || (data.user as { id?: string }).id,
       email: data.user.email,
       name: data.user.fullName,
-      role: data.user.role,
+      role: data.user.role || (data.user as { roleName?: string }).roleName,
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
@@ -384,7 +384,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
       if (onSuccess) {
         onSuccess({ email: data.user.email, name: data.user.fullName });
       } else {
-        const currentRole = normalizeRole(data.user.role);
+        const currentRole = useUserStore.getState().role || normalizeRole(data.user.role);
         const defaultTarget = homePathForRole(currentRole);
         navigate(defaultTarget);
       }

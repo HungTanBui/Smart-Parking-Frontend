@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck, Shield } from 'lucide-react';
+import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck, Shield, Building2 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
-import { useUserStore, ROLE_LABELS } from '@/stores/useUserStore';
+import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile';
 
@@ -24,7 +24,8 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
-  const { userName, role, avatarUrl, isLoggedIn, fetchProfile, logout } = useUserStore();
+  const { userName, role: storeRole, accessToken, avatarUrl, isLoggedIn, fetchProfile, logout } = useUserStore();
+  const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : 'guest';
   const [activeTab, setActiveTab] = useState<HeaderTab>(
     propActiveTab || 'booking'
   );
@@ -42,8 +43,10 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 
   const isGuest = !isLoggedIn || role === 'guest';
   const isUser = role === 'user';
-  const isUserOrAdmin = role === 'admin' || role === 'user';
-  const isAdminOrManager = role === 'admin' || role === 'manager';
+  const isAdmin = role === 'admin';
+  const isManager = role === 'manager';
+  const isUserOrAdmin = isAdmin || isUser;
+  const isAdminOrManager = isAdmin || isManager;
 
   const navItems = [
     { id: 'home' as const, label: 'Trang chủ', visible: true },
@@ -61,7 +64,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     }
     if (itemId === 'home') {
       if (isAdminOrManager) {
-        navigate('/admin');
+        navigate(homePathForRole(role));
       } else {
         navigate('/');
       }
@@ -93,7 +96,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0">
       {/* 1. Left: SPACEIN Brand */}
       <div className="flex items-center">
-        <Link to={isAdminOrManager ? '/admin' : '/'} className="flex items-center group shrink-0">
+        <Link to={isAdminOrManager ? homePathForRole(role) : '/'} className="flex items-center group shrink-0">
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"
@@ -258,16 +261,29 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                     <span>Hồ sơ cá nhân</span>
                   </button>
 
-                  {isAdminOrManager && (
+                  {isAdmin && (
                     <button
                       onClick={() => {
                         setIsRoleMenuOpen(false);
                         navigate('/admin');
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)] transition-colors cursor-pointer"
                     >
-                      <Shield size={14} className="text-emerald-500" />
+                      <Shield size={14} className="text-[var(--primary)]" />
                       <span>Quản trị hệ thống (Admin)</span>
+                    </button>
+                  )}
+
+                  {isManager && (
+                    <button
+                      onClick={() => {
+                        setIsRoleMenuOpen(false);
+                        navigate('/manager');
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)] transition-colors cursor-pointer"
+                    >
+                      <Building2 size={14} className="text-[var(--primary)]" />
+                      <span>Quản lý bãi đỗ (Chủ bãi)</span>
                     </button>
                   )}
 
@@ -279,9 +295,9 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                       logout();
                       navigate('/login');
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--status-occ)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
                   >
-                    <LogOut size={14} className="text-red-400" />
+                    <LogOut size={14} className="text-[var(--status-occ)]" />
                     <span>Đăng xuất</span>
                   </button>
                 </>
@@ -295,4 +311,3 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 };
 
 export default LotDetailHeader;
-

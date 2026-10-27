@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import {
   Building2,
   Search,
@@ -13,6 +13,7 @@ import {
 import AdminHeader from '@/components/admin/AdminHeader';
 import { AdminParkingLot } from '@/domain/entities';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 // Component: Redesigned Status Dropdown (Mở cửa, Đóng cửa, Bảo trì)
 interface LotStatusDropdownProps {
@@ -151,6 +152,9 @@ const LotStatusDropdown: React.FC<LotStatusDropdownProps> = ({ status, onChange 
 };
 
 export const LotManagementPage: React.FC = () => {
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
   const [lots, setLots] = useState<AdminParkingLot[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'maintenance' | 'closed' | 'inactive'>('all');
@@ -169,6 +173,7 @@ export const LotManagementPage: React.FC = () => {
   // Tải danh sách bãi đỗ xe từ Backend API khi trang được tải
   useEffect(() => {
     let isMounted = true;
+    if (isUnauthorizedLoggedIn) return;
     ParkingLotService.getMyLots()
       .then(async (res) => {
         if (!isMounted) return;
@@ -308,6 +313,7 @@ export const LotManagementPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col transition-colors">
+      {isUnauthorizedLoggedIn && <Navigate to={homePathForRole(effectiveRole)} replace />}
       <AdminHeader activeTab="lots" />
 
       {/* Main Container */}

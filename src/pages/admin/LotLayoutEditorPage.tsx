@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, Navigate } from 'react-router-dom';
 import {
   Grid3X3,
   Save,
@@ -44,6 +44,7 @@ import { generateOutdoorSlots } from '@/three-engine/outdoor/data/outdoorLotConf
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 
 interface VehicleTypeOption {
@@ -79,6 +80,9 @@ export interface LotLayoutEditorPageProps {
 }
 
 export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
   const [searchParams, setSearchParams] = useSearchParams();
   const lotIdParam = searchParams.get('lotId');
 
@@ -299,6 +303,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
   // 1. Tải danh sách bãi đỗ xe thực tế từ Backend API (Không trộn mock data)
   useEffect(() => {
     let isMounted = true;
+    if (isUnauthorizedLoggedIn) return;
     ParkingLotService.getMyLots()
       .then((res) => {
         if (!isMounted || !res.items || res.items.length === 0) return;
@@ -1007,6 +1012,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col transition-colors">
+      {isUnauthorizedLoggedIn && <Navigate to={homePathForRole(effectiveRole)} replace />}
       <AdminHeader activeTab="layout-editor" />
 
       {/* Main Container */}

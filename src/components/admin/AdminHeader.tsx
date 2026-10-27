@@ -15,7 +15,7 @@ import {
   BadgeDollarSign,
 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
-import { useUserStore, ROLE_LABELS, homePathForRole } from '@/stores/useUserStore';
+import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 type AdminTab = 'overview' | 'lots' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'profile';
 
@@ -47,10 +47,17 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
   const navigate = useNavigate();
   const location = useLocation();
   const { theme, toggleTheme } = useThemeStore();
-  const { userName, role, avatarUrl, logout } = useUserStore();
+  const { userName, role: storeRole, accessToken, avatarUrl, isLoggedIn, fetchProfile, logout } = useUserStore();
+  const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      fetchProfile();
+    }
+  }, [isLoggedIn, fetchProfile]);
 
   // Automatically determine active tab if not explicitly given
   const currentTab =
@@ -80,14 +87,17 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const isAdmin = role === 'admin';
   const isManager = role === 'manager';
-  const navItems: { id: AdminTab; label: string; path: string; icon: typeof Building2 }[] = isManager
-    ? MANAGER_NAV
-    : ADMIN_NAV;
+  const navItems: { id: AdminTab; label: string; path: string; icon: typeof Building2 }[] = isAdmin
+    ? ADMIN_NAV
+    : isManager
+      ? MANAGER_NAV
+      : [];
 
   return (
     <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
-      {/* 1. Left: Brand + Admin Console Badge */}
+      {/* 1. Left: Brand + Role Console Badge */}
       <div className="flex items-center gap-3">
         <Link to={homePathForRole(role)} className="flex items-center gap-2 group shrink-0">
           <img
@@ -95,9 +105,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
             alt="SPACEIN"
             className="h-3.5 sm:h-4 w-auto object-contain transition-transform"
           />
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            {isManager ? 'CHỦ BÃI' : 'ADMIN'}
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse" />
+            {isManager ? 'CHỦ BÃI' : isAdmin ? 'ADMIN' : ROLE_LABELS[role]}
           </span>
         </Link>
       </div>
@@ -140,9 +150,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
           title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
         >
           {theme === 'dark' ? (
-            <Sun size={15} className="text-amber-400" />
+            <Sun size={15} className="text-[var(--status-res)]" />
           ) : (
-            <Moon size={15} className="text-emerald-700" />
+            <Moon size={15} className="text-[var(--primary)]" />
           )}
         </button>
 
@@ -164,10 +174,10 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
           >
             <div className="flex flex-col text-right leading-tight hidden sm:flex">
               <span className="text-xs md:text-sm font-bold text-[var(--text-main)]">
-                {userName || 'Quản trị viên'}
+                {userName || (isManager ? 'Chủ bãi đỗ' : 'Quản trị viên')}
               </span>
               <span className="text-[11px] text-[var(--text-muted)] font-normal flex items-center justify-end gap-1">
-                <span>{ROLE_LABELS[role] || 'Admin'}</span>
+                <span>{ROLE_LABELS[role] || 'Khách hàng'}</span>
                 <ChevronDown
                   size={11}
                   className={`text-[var(--text-muted)] transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`}
@@ -204,15 +214,15 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold text-[var(--text-main)] truncate">
-                    {userName || 'Quản trị viên'}
+                    {userName || (isManager ? 'Chủ bãi đỗ' : 'Quản trị viên')}
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    {ROLE_LABELS[role] || 'Admin'}
+                    {ROLE_LABELS[role] || 'Khách hàng'}
                   </div>
                 </div>
               </div>
 
-              {role === 'admin' && (
+              {isAdmin && (
                 <button
                   onClick={() => {
                     setIsUserMenuOpen(false);
@@ -252,9 +262,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
                   logout();
                   navigate('/login');
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--status-occ)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
               >
-                <LogOut size={14} className="text-red-400" />
+                <LogOut size={14} className="text-[var(--status-occ)]" />
                 <span>Đăng xuất</span>
               </button>
             </div>

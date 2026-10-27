@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import AdminHeader from '@/components/admin/AdminHeader';
 import AddVehicleModal from '@/components/vehicle/AddVehicleModal';
 import OwnershipConflictModal from '@/components/vehicle/OwnershipConflictModal';
 import DeleteVehicleModal from '@/components/vehicle/DeleteVehicleModal';
@@ -17,13 +18,14 @@ import {
   vehicleService,
   RegisterVehicleDto
 } from '@/services/api/vehicle.service';
-import { useUserStore } from '@/stores/useUserStore';
+import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import StaffVehicleLookupView from '@/components/vehicle/StaffVehicleLookupView';
 import ManagerVehicleApprovalView from '@/components/vehicle/ManagerVehicleApprovalView';
 
 export const VehiclesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { role } = useUserStore();
+  const { role: storeRole, accessToken, isLoggedIn } = useUserStore();
+  const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
 
   // Active view determination
   const isStaffView = role === 'staff';
@@ -331,7 +333,7 @@ export const VehiclesPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors selection:bg-[var(--primary)] selection:text-[var(--on-primary)]">
 
       {/* 1. Global Header Navigation */}
-      <LotDetailHeader activeTab="vehicles" />
+      {isManagerView ? <AdminHeader /> : <LotDetailHeader activeTab="vehicles" />}
 
       {/* Hidden file input for quick photo upload */}
       <input

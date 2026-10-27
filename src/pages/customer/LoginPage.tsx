@@ -2,7 +2,8 @@ import React from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import AuthContainer from '@/components/auth/AuthContainer';
-import { useUserStore, homePathForRole } from '@/stores/useUserStore';
+import { resolvePostLoginPath } from '@/components/auth/ProtectedRoute';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 interface LoginPageProps {
   initialMode?: 'signin' | 'forgot';
@@ -78,12 +79,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
           key={mode}
           initialView={mode}
           onSuccess={() => {
-            const currentRole = useUserStore.getState().role;
-            const defaultTarget = homePathForRole(currentRole);
-            const from = (location.state as any)?.from?.pathname;
-            const destination = (from && from !== '/' && from !== '/landing' && from !== '/login' && from !== '/register')
-              ? from
-              : defaultTarget;
+            const state = useUserStore.getState();
+            const currentRole = extractRoleFromJwt(state.accessToken) ?? state.role;
+            const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+            const destination = resolvePostLoginPath(currentRole, from);
             navigate(destination, { replace: true });
           }}
         />

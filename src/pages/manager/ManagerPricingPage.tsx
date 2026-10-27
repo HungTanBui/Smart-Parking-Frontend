@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Card, Notice, Spinner } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import LotPricingPanel from '@/components/admin/LotPricingPanel';
 import { formatVnd } from '@/components/manager/dashboardData';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 const fetchMyLots = () => ParkingLotService.getMyLots();
 
@@ -14,11 +15,19 @@ const fetchMyLots = () => ParkingLotService.getMyLots();
  * bên phải là giá đang áp dụng, đổi giá (phiên bản mới / hẹn giờ) và lịch sử phiên bản.
  */
 export const ManagerPricingPage: React.FC = () => {
+  const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
+  const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
+
   const [searchParams, setSearchParams] = useSearchParams();
   // Tăng version sau khi đổi giá để giá/giờ ở danh sách bên trái cập nhật theo
   const [version, setVersion] = useState(0);
-  const lotsQuery = useApiQuery([], fetchMyLots, version, 'Không tải được danh sách bãi.');
+  const lotsQuery = useApiQuery(isUnauthorizedLoggedIn ? null : [], fetchMyLots, version, 'Không tải được danh sách bãi.');
   const lots = useMemo(() => lotsQuery.data?.items ?? [], [lotsQuery.data]);
+
+  if (isUnauthorizedLoggedIn) {
+    return <Navigate to={homePathForRole(effectiveRole)} replace />;
+  }
 
   const lotParam = searchParams.get('lotId');
   const lotId = lots.some((l) => l.id === lotParam) ? lotParam : lots[0]?.id ?? null;
