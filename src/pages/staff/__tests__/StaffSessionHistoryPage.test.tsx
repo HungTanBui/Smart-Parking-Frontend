@@ -86,7 +86,7 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
   it('renders history page header, filter buttons, and search input', async () => {
     renderPage();
 
-    expect(screen.getByText('Lịch sử xe vào / ra')).toBeDefined();
+    expect(screen.getByText('Lịch sử hoạt động bãi xe')).toBeDefined();
     expect(screen.getByText('Tất cả')).toBeDefined();
     expect(screen.getByText('Đang đỗ')).toBeDefined();
     expect(screen.getByText('Đã ra bãi')).toBeDefined();
