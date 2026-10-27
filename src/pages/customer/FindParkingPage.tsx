@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   MapPin,
   Navigation,
+  Loader2,
+  AlertCircle,
   ChevronDown,
   ArrowDownUp,
   ArrowUp,
@@ -32,8 +34,10 @@ import {
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { ParkingSpotService, ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
+import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { NavigationService } from '@/services/api/navigation.service';
+import { useVehicleLocation } from '@/hooks/useVehicleLocation';
 
 export interface ParkingLotSummary {
   id: string;
@@ -44,6 +48,7 @@ export interface ParkingLotSummary {
   totalSpots: number;
   priceDisplay: string;
   unitPrice: string;
+  hourlyPrice?: number | null;
   capacityText: string;
   openingHours: string;
   address: string;
@@ -59,6 +64,8 @@ export interface ParkingLotSummary {
   isOpen: boolean;
   status: 'available' | 'occupied' | 'warning' | 'closed';
   tags: string[];
+  haversineMeters?: number;
+  haversineText?: string;
 }
 
 export const PARKING_LOTS: ParkingLotSummary[] = [
@@ -71,6 +78,7 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     totalSpots: 120,
     priceDisplay: '30.000 đ/90 phút',
     unitPrice: '30.000 đ',
+    hourlyPrice: 20000,
     capacityText: '120 ô',
     openingHours: '24/7',
     address: '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam',
@@ -96,6 +104,7 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     totalSpots: 200,
     priceDisplay: '25.000 đ/90 phút',
     unitPrice: '25.000 đ',
+    hourlyPrice: 15000,
     capacityText: '200 ô',
     openingHours: '24/7',
     address: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam',
@@ -143,6 +152,10 @@ const createMapLayer = (L: any, currentTheme: string) => {
   });
 };
 
+const PRICE_MIN = 0;
+const PRICE_MAX = 60000;
+const PRICE_STEP = 5000;
+
 export default function FindParkingPage() {
   const navigate = useNavigate();
   const theme = useThemeStore((state) => state.theme);
@@ -151,6 +164,33 @@ export default function FindParkingPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'available' | 'canopy' | 'ev' | 'indoor'>('all');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [minPrice, setMinPrice] = useState<number>(PRICE_MIN);
+  const [maxPrice, setMaxPrice] = useState<number>(PRICE_MAX);
+
+  const selectedPriceRange = useMemo<'all' | 'under20k' | '20k-40k' | 'above40k' | 'custom'>(() => {
+    if (minPrice === PRICE_MIN && maxPrice === PRICE_MAX) return 'all';
+    if (minPrice === PRICE_MIN && maxPrice === 20000) return 'under20k';
+    if (minPrice === 20000 && maxPrice === 40000) return '20k-40k';
+    if (minPrice === 40000 && maxPrice === PRICE_MAX) return 'above40k';
+    return 'custom';
+  }, [minPrice, maxPrice]);
+
+  const handleSetPresetPrice = useCallback((preset: 'all' | 'under20k' | '20k-40k' | 'above40k') => {
+    if (preset === 'all') {
+      setMinPrice(PRICE_MIN);
+      setMaxPrice(PRICE_MAX);
+    } else if (preset === 'under20k') {
+      setMinPrice(PRICE_MIN);
+      setMaxPrice(20000);
+    } else if (preset === '20k-40k') {
+      setMinPrice(20000);
+      setMaxPrice(40000);
+    } else if (preset === 'above40k') {
+      setMinPrice(40000);
+      setMaxPrice(PRICE_MAX);
+    }
+  }, []);
+
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
   const [selectedLotId, setSelectedLotId] = useState<string | null>('lot-central');
@@ -158,9 +198,10 @@ export default function FindParkingPage() {
   const [isDetailExiting, setIsDetailExiting] = useState(false);
   const exitTimeoutRef = useRef<any>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [sortBy, setSortBy] = useState<'distance' | 'available' | 'rating'>('distance');
+  const [sortBy, setSortBy] = useState<'distance' | 'price' | 'available' | 'rating'>('distance');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
+  const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
   const [isSidebarOpen] = useState(true);
   const filterChipBase = 'px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)]';
   const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]';
@@ -176,13 +217,18 @@ export default function FindParkingPage() {
   const clearAllFilters = useCallback(() => {
     setActiveFilter('all');
     setSelectedTags([]);
+    setSelectedRadius(null);
+    setMinPrice(PRICE_MIN);
+    setMaxPrice(PRICE_MAX);
   }, []);
 
   const activeFilterCount = useMemo(() => {
     const set = new Set(selectedTags);
     if (activeFilter !== 'all') set.add(activeFilter);
+    if (selectedRadius !== null) set.add(`radius-${selectedRadius}`);
+    if (minPrice > PRICE_MIN || maxPrice < PRICE_MAX) set.add(`price-${minPrice}-${maxPrice}`);
     return set.size;
-  }, [selectedTags, activeFilter]);
+  }, [selectedTags, activeFilter, selectedRadius, minPrice, maxPrice]);
 
   // Helper phân loại 2 trạng thái: Hết chỗ (Đỏ: full) và Còn chỗ (Xanh: available)
   const getLotAvailabilityStatus = useCallback((lot?: ParkingLotSummary | null): 'full' | 'available' => {
@@ -211,26 +257,50 @@ export default function FindParkingPage() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersRef = useRef<Map<string, any>>(new Map());
+  const vehicleMarkerRef = useRef<any>(null);
+  const radiusCircleRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
   const [isMapReady, setIsMapReady] = useState(false);
 
+  // Hook quản lý định vị xe của người dùng
+  const {
+    location: vehicleLocation,
+    isLocating: isLocatingVehicle,
+    requestLocation: locateVehicle,
+    error: vehicleLocationError,
+  } = useVehicleLocation(true);
+
+  const [showLocationErrorToast, setShowLocationErrorToast] = useState(false);
   const [facilityInfoMap, setFacilityInfoMap] = useState<Record<string, ParkingFacilityInfoDto>>({});
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [etaMap, setEtaMap] = useState<Record<string, { distanceText: string; durationText: string; distanceMeters: number }>>({});
 
   // Đồng bộ số chỗ trống và thông tin thực tế từ database cho từng bãi xe bên ngoài
   const syncedLots = useMemo(() => {
+    const origin = vehicleLocation || userLocation;
+
     return PARKING_LOTS.map((lot) => {
       const dbInfo = facilityInfoMap[lot.id];
       const eta = etaMap[lot.id];
-      const distance = eta?.distanceText || lot.distance;
-      const distanceMeters = eta?.distanceMeters || lot.distanceMeters;
+
+      // Tính khoảng cách Haversine đường chim bay thực tế
+      const haversineMeters = origin
+        ? NavigationService.calculateHaversineDistance(origin.lat, origin.lng, lot.lat, lot.lng)
+        : lot.distanceMeters;
+      const haversineText = origin
+        ? NavigationService.formatDistance(haversineMeters)
+        : lot.distance;
+
+      const distance = eta?.distanceText || haversineText;
+      const distanceMeters = eta?.distanceMeters || haversineMeters;
 
       if (!dbInfo) {
         return {
           ...lot,
           distance,
           distanceMeters,
+          haversineMeters,
+          haversineText,
         };
       }
 
@@ -243,6 +313,8 @@ export default function FindParkingPage() {
         address: dbInfo.address || lot.address,
         distance,
         distanceMeters,
+        haversineMeters,
+        haversineText,
         availableSpots: liveAvailable,
         totalSpots: liveTotal,
         capacityText: `${liveTotal} ô`,
@@ -251,7 +323,7 @@ export default function FindParkingPage() {
         status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied',
       };
     });
-  }, [facilityInfoMap, etaMap]);
+  }, [facilityInfoMap, etaMap, vehicleLocation, userLocation]);
 
   // Selected Lot object
   const selectedLot = useMemo(() => {
@@ -279,6 +351,25 @@ export default function FindParkingPage() {
           }
         });
       });
+
+      // Đồng bộ thêm giá theo giờ và tiện ích trạm sạc EV từ Backend API (US-3.2)
+      ParkingLotService.getParkingLots({ includeInactive: false })
+        .then((res) => {
+          if (res?.items && res.items.length > 0) {
+            res.items.forEach((item) => {
+              const match = PARKING_LOTS.find(
+                (l) => l.id === item.id || l.routeId === item.code || l.name === item.name
+              );
+              if (match) {
+                if (typeof item.hourlyPrice === 'number') match.hourlyPrice = item.hourlyPrice;
+                if (typeof item.hasEvCharging === 'boolean') match.hasEV = item.hasEvCharging;
+              }
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn('[FindParkingPage] fetchAllFacilities getParkingLots fallback:', err);
+        });
     };
 
     fetchAllFacilities();
@@ -298,32 +389,38 @@ export default function FindParkingPage() {
     };
   }, []);
 
-  // Tự động tính khoảng cách và thời gian di chuyển thực tế (ETA) qua Goong Maps API
-  useEffect(() => {
-    NavigationService.getUserLocation().then((loc) => {
-      const origin = loc || { lat: 10.7760, lng: 106.7000 };
-      if (loc) setUserLocation(loc);
-
-      PARKING_LOTS.forEach((lot) => {
-        NavigationService.calculateEta(origin.lat, origin.lng, lot.lat, lot.lng)
-          .then((est) => {
-            if (est?.distanceText) {
-              setEtaMap((prev) => ({
-                ...prev,
-                [lot.id]: {
-                  distanceText: est.distanceText,
-                  durationText: est.durationText,
-                  distanceMeters: est.distanceMeters,
-                },
-              }));
-            }
-          })
-          .catch((err) => {
-            console.warn('[FindParkingPage] ETA calculation failed for lot:', lot.id, err);
-          });
-      });
+  // Tính khoảng cách và thời gian di chuyển thực tế (ETA) qua Goong Maps API
+  const calculateAllEtas = useCallback((origin: { lat: number; lng: number }) => {
+    PARKING_LOTS.forEach((lot) => {
+      NavigationService.calculateEta(origin.lat, origin.lng, lot.lat, lot.lng)
+        .then((est) => {
+          if (est?.distanceText) {
+            setEtaMap((prev) => ({
+              ...prev,
+              [lot.id]: {
+                distanceText: est.distanceText,
+                durationText: est.durationText,
+                distanceMeters: est.distanceMeters,
+              },
+            }));
+          }
+        })
+        .catch((err) => {
+          console.warn('[FindParkingPage] ETA calculation failed for lot:', lot.id, err);
+        });
     });
   }, []);
+
+  // Khi định vị xe có toạ độ mới -> cập nhật userLocation và tính lại ETA
+  useEffect(() => {
+    if (vehicleLocation) {
+      setUserLocation(vehicleLocation);
+      calculateAllEtas(vehicleLocation);
+    } else {
+      // Khởi tạo ETA với toạ độ trung tâm mặc định nếu chưa có vị trí GPS
+      calculateAllEtas({ lat: 10.7760, lng: 106.7000 });
+    }
+  }, [vehicleLocation, calculateAllEtas]);
 
   // Lắng nghe phím ESC để đóng Lightbox modal xem ảnh
   useEffect(() => {
@@ -474,11 +571,33 @@ export default function FindParkingPage() {
       });
     }
 
+    // Filter by Haversine radius (e.g. 5km = 5000m, 10km = 10000m)
+    if (selectedRadius !== null && selectedRadius > 0) {
+      result = result.filter((lot) => {
+        const d = (lot as any).haversineMeters ?? lot.distanceMeters;
+        return d <= selectedRadius;
+      });
+    }
+
+    // Filter by Hourly Price (US-3.2: Dual-Range Slider)
+    if (minPrice > PRICE_MIN || maxPrice < PRICE_MAX) {
+      result = result.filter((lot) => {
+        const p = lot.hourlyPrice ?? 0;
+        return p >= minPrice && p <= maxPrice;
+      });
+    }
+
     // Sort with ascending and descending support
     result.sort((a, b) => {
       let diff = 0;
       if (sortBy === 'distance') {
         diff = a.distanceMeters - b.distanceMeters;
+        return sortOrder === 'asc' ? diff : -diff;
+      }
+      if (sortBy === 'price') {
+        const priceA = a.hourlyPrice ?? 0;
+        const priceB = b.hourlyPrice ?? 0;
+        diff = priceA - priceB;
         return sortOrder === 'asc' ? diff : -diff;
       }
       if (sortBy === 'available') {
@@ -495,7 +614,7 @@ export default function FindParkingPage() {
     });
 
     return result;
-  }, [syncedLots, searchQuery, activeFilter, selectedTags, sortBy, sortOrder]);
+  }, [syncedLots, searchQuery, activeFilter, selectedTags, selectedRadius, minPrice, maxPrice, sortBy, sortOrder]);
 
   // Handle Double-click on lot: Go straight to detailed 3D/2D visualizer
   const handleDoubleClickLot = useCallback(
@@ -517,29 +636,42 @@ export default function FindParkingPage() {
   }, []);
 
   // Dịch chuyển tâm bản đồ sang mảng bên phải để tránh bị modal thông tin bên trái che mất point
-  const flyToLotWithOffset = useCallback((lot: ParkingLotSummary, openDetail = true) => {
-    if (!mapInstanceRef.current || !lot.lat || !lot.lng) return;
-    const map = mapInstanceRef.current;
-    const targetZoom = 16;
-    const L = (window as any).L;
+  const flyToCoordsWithOffset = useCallback(
+    (lat: number, lng: number, zoom = 16, openDetail?: boolean) => {
+      if (!mapInstanceRef.current || !lat || !lng) return;
+      const map = mapInstanceRef.current;
+      const targetZoom = zoom;
+      const L = (window as any).L;
 
-    // Chiều rộng mảng panel bên trái trên desktop (Panel 1: ~380px + margin + Panel 2: ~420px ≈ 820px)
-    // Nếu màn hình desktop (>= 1024px), dịch tâm sang trái để point nằm chính giữa khoảng trống bên phải
-    let offsetX = 0;
-    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-      const leftPanelsWidth = openDetail ? 820 : 400;
-      offsetX = leftPanelsWidth / 2;
-    }
+      const hasDetail = openDetail !== undefined ? openDetail : (isDetailOpen && !isDetailExiting);
 
-    if (L && map.project && map.unproject) {
-      const targetPoint = map.project([lot.lat, lot.lng], targetZoom);
-      const offsetPoint = L.point(targetPoint.x - offsetX, targetPoint.y);
-      const targetLatLng = map.unproject(offsetPoint, targetZoom);
-      map.flyTo(targetLatLng, targetZoom, { duration: 1.2 });
-    } else {
-      map.flyTo([lot.lat, lot.lng], targetZoom, { duration: 1.2 });
-    }
-  }, []);
+      // Chiều rộng mảng panel bên trái trên desktop (Panel 1: ~380px + margin + Panel 2: ~420px ≈ 820px)
+      // Nếu màn hình desktop (>= 1024px), dịch tâm sang trái để point nằm chính giữa khoảng trống bên phải
+      let offsetX = 0;
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+        const leftPanelsWidth = hasDetail ? 820 : 400;
+        offsetX = leftPanelsWidth / 2;
+      }
+
+      if (L && map.project && map.unproject) {
+        const targetPoint = map.project([lat, lng], targetZoom);
+        const offsetPoint = L.point(targetPoint.x - offsetX, targetPoint.y);
+        const targetLatLng = map.unproject(offsetPoint, targetZoom);
+        map.flyTo(targetLatLng, targetZoom, { duration: 1.2 });
+      } else {
+        map.flyTo([lat, lng], targetZoom, { duration: 1.2 });
+      }
+    },
+    [isDetailOpen, isDetailExiting]
+  );
+
+  const flyToLotWithOffset = useCallback(
+    (lot: ParkingLotSummary, openDetail = true) => {
+      if (!lot.lat || !lot.lng) return;
+      flyToCoordsWithOffset(lot.lat, lot.lng, 16, openDetail);
+    },
+    [flyToCoordsWithOffset]
+  );
 
   // Handle Single-click on lot: Selects lot, flies map with offset, and opens adjacent Detail tab
   const handleSelectLot = useCallback((lot: ParkingLotSummary, openDetail = true) => {
@@ -662,6 +794,14 @@ export default function FindParkingPage() {
 
     return () => {
       isCancelled = true;
+      if (vehicleMarkerRef.current) {
+        vehicleMarkerRef.current.remove();
+        vehicleMarkerRef.current = null;
+      }
+      if (radiusCircleRef.current) {
+        radiusCircleRef.current.remove();
+        radiusCircleRef.current = null;
+      }
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -803,10 +943,188 @@ export default function FindParkingPage() {
     });
   }, [isMapReady, syncedLots, selectedLotId, isDetailOpen, isDetailExiting, handleSelectLot, handleDoubleClickLot]);
 
-  // Recenter map on user or selected lot
+  // Cập nhật marker vị trí xe / người dùng trên bản đồ Leaflet
+  useEffect(() => {
+    if (!mapInstanceRef.current || !isMapReady) return;
+    const L = (window as any).L;
+    if (!L) return;
+
+    if (!userLocation) {
+      if (vehicleMarkerRef.current) {
+        vehicleMarkerRef.current.remove();
+        vehicleMarkerRef.current = null;
+      }
+      return;
+    }
+
+    const vehicleHtml = `
+      <div class="custom-vehicle-marker" data-testid="vehicle-marker" style="
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translate(-50%, -50%);
+        cursor: pointer;
+      ">
+        <!-- Vòng radar quét nhấp nháy phát sáng -->
+        <div style="
+          position: absolute;
+          width: 52px;
+          height: 52px;
+          border-radius: 50%;
+          background: rgba(14, 165, 233, 0.22);
+          animation: vehicleRadarPulse 2s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+          pointer-events: none;
+        "></div>
+        <!-- Vòng hào quang xanh -->
+        <div style="
+          position: absolute;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          background: rgba(14, 165, 233, 0.38);
+          border: 1.5px solid rgba(255, 255, 255, 0.9);
+          box-shadow: 0 0 12px rgba(14, 165, 233, 0.65);
+        "></div>
+        <!-- Chấm xanh / Điểm tâm định vị xe -->
+        <div style="
+          position: relative;
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+          border: 3px solid #ffffff;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        ">
+          <div style="width: 5px; height: 5px; border-radius: 50%; background: #ffffff;"></div>
+        </div>
+        <!-- Tag nhãn vị trí xe -->
+        <div style="
+          position: absolute;
+          top: 24px;
+          background: rgba(15, 23, 42, 0.88);
+          backdrop-filter: blur(4px);
+          color: #ffffff;
+          padding: 2px 8px;
+          border-radius: 9999px;
+          font-size: 11px;
+          font-weight: 700;
+          white-space: nowrap;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+          pointer-events: none;
+        ">
+          Vị trí xe của bạn
+        </div>
+      </div>
+    `;
+
+    const vehicleIcon = L.divIcon({
+      className: 'leaflet-vehicle-marker',
+      html: vehicleHtml,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    });
+
+    if (vehicleMarkerRef.current) {
+      vehicleMarkerRef.current.setLatLng([userLocation.lat, userLocation.lng]);
+    } else {
+      const marker = L.marker([userLocation.lat, userLocation.lng], {
+        icon: vehicleIcon,
+        zIndexOffset: 1000,
+      }).addTo(mapInstanceRef.current);
+
+      marker.bindPopup(`
+        <div style="font-family: inherit; font-size: 13px; line-height: 1.5; padding: 4px;">
+          <strong style="color: #0284c7; display: flex; align-items: center; gap: 4px;">
+            <span>🚗</span> Vị trí xe của bạn
+          </strong>
+          <div style="color: #64748b; font-size: 12px; margin-top: 4px;">
+            Tọa độ GPS: ${userLocation.lat.toFixed(5)}, ${userLocation.lng.toFixed(5)}
+          </div>
+        </div>
+      `);
+
+      vehicleMarkerRef.current = marker;
+    }
+  }, [isMapReady, userLocation]);
+
+  // Hiển thị vòng tròn bán kính tìm kiếm (Haversine 5km/10km) quanh vị trí người dùng
+  useEffect(() => {
+    if (!isMapReady || !mapInstanceRef.current) return;
+    const L = (window as any).L;
+    if (!L) return;
+
+    const loc = vehicleLocation || userLocation;
+
+    if (selectedRadius && loc) {
+      const radiusKm = selectedRadius >= 1000 ? `${selectedRadius / 1000} km` : `${selectedRadius} m`;
+      const popupContent = `
+        <div style="font-family: inherit; font-size: 13px; line-height: 1.4; padding: 4px;">
+          <strong style="color: #0284c7; display: flex; align-items: center; gap: 4px;">
+            <span>🎯</span> Bán kính quét: ${radiusKm}
+          </strong>
+          <div style="color: #64748b; font-size: 11px; margin-top: 4px;">
+            Khoảng cách Haversine tính từ vị trí xe của bạn
+          </div>
+        </div>
+      `;
+
+      if (radiusCircleRef.current) {
+        radiusCircleRef.current.setLatLng([loc.lat, loc.lng]);
+        radiusCircleRef.current.setRadius(selectedRadius);
+        radiusCircleRef.current.setPopupContent(popupContent);
+      } else {
+        const circle = L.circle([loc.lat, loc.lng], {
+          radius: selectedRadius,
+          color: '#0284c7',
+          weight: 2,
+          dashArray: '6, 8',
+          fillColor: '#38bdf8',
+          fillOpacity: 0.08,
+        }).addTo(mapInstanceRef.current);
+
+        circle.bindPopup(popupContent);
+        radiusCircleRef.current = circle;
+      }
+    } else {
+      if (radiusCircleRef.current) {
+        radiusCircleRef.current.remove();
+        radiusCircleRef.current = null;
+      }
+    }
+  }, [isMapReady, userLocation, vehicleLocation, selectedRadius]);
+
+  // Bay tới vị trí xe của người dùng và cập nhật toạ độ GPS mới nhất (hiển thị chính giữa vùng bản đồ)
+  const handleLocateVehicle = async () => {
+    setShowLocationErrorToast(false);
+    let loc = vehicleLocation || userLocation;
+    if (!loc) {
+      loc = await locateVehicle({ enableHighAccuracy: true });
+    }
+
+    if (loc && mapInstanceRef.current) {
+      flyToCoordsWithOffset(loc.lat, loc.lng, 16);
+      if (vehicleMarkerRef.current) {
+        vehicleMarkerRef.current.openPopup();
+      }
+    } else {
+      setShowLocationErrorToast(true);
+    }
+  };
+
+  // Recenter map on user or selected lot (hiển thị chính giữa vùng bản đồ)
   const handleRecenter = () => {
     if (selectedLot) {
       flyToLotWithOffset(selectedLot, isDetailOpen && !isDetailExiting);
+    } else {
+      const loc = vehicleLocation || userLocation;
+      if (loc) {
+        flyToCoordsWithOffset(loc.lat, loc.lng, 16);
+      }
     }
   };
 
@@ -891,6 +1209,16 @@ export default function FindParkingPage() {
           }
           .animate-drawer-close-card {
             animation: drawerSlideIn 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+          }
+          @keyframes vehicleRadarPulse {
+            0% {
+              transform: scale(0.6);
+              opacity: 0.9;
+            }
+            100% {
+              transform: scale(2.2);
+              opacity: 0;
+            }
           }
           *,
           *::before,
@@ -1026,6 +1354,156 @@ export default function FindParkingPage() {
                         })}
                       </div>
 
+                      {/* Bán kính tìm kiếm (Haversine 5 - 10 km) */}
+                      <div className="pt-2.5 mt-2 border-t border-[var(--border-main)]">
+                        <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-2 flex items-center justify-between">
+                          <span className="flex items-center gap-1.5">
+                            <Crosshair className="size-3.5 text-[var(--primary)]" />
+                            <span>Bán kính tìm kiếm</span>
+                          </span>
+                          {selectedRadius && (
+                            <span className="text-[10px] text-[var(--primary)] font-semibold lowercase">
+                              {selectedRadius >= 1000 ? `≤ ${selectedRadius / 1000} km` : `≤ ${selectedRadius} m`}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[
+                            { label: 'Tất cả', value: null },
+                            { label: '≤ 5 km', value: 5000 },
+                            { label: '≤ 10 km', value: 10000 },
+                          ].map((r) => (
+                            <button
+                              key={r.label}
+                              type="button"
+                              data-testid={`radius-opt-${r.value ?? 'all'}`}
+                              onClick={() => setSelectedRadius(r.value)}
+                              className={`px-2 py-1.5 rounded-lg text-xs font-semibold border transition-all text-center cursor-pointer ${selectedRadius === r.value
+                                  ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-2xs'
+                                  : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]'
+                                }`}
+                            >
+                              {r.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Khoảng giá theo giờ (Dual-Range Slider - US-3.2) */}
+                      <div className="pt-2.5 mt-2 border-t border-[var(--border-main)]">
+                        <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1 flex items-center justify-between">
+                          <span className="flex items-center gap-1.5">
+                            <CreditCard className="size-3.5 text-[var(--primary)]" />
+                            <span>Khoảng giá theo giờ</span>
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-[var(--primary)] font-semibold lowercase">
+                              {minPrice === PRICE_MIN && maxPrice === PRICE_MAX
+                                ? 'Tất cả giá'
+                                : `${(minPrice / 1000)}k – ${(maxPrice / 1000)}k/h`}
+                            </span>
+                            {(minPrice > PRICE_MIN || maxPrice < PRICE_MAX) && (
+                              <button
+                                type="button"
+                                onClick={() => handleSetPresetPrice('all')}
+                                className="text-[10px] text-[var(--text-muted)] hover:text-rose-500 underline cursor-pointer"
+                              >
+                                Đặt lại
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Dual Range Slider Component */}
+                        <div className="px-1 py-2.5">
+                          <div className="relative w-full h-5 flex items-center select-none">
+                            {/* Inactive Background Track */}
+                            <div className="absolute w-full h-2 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)]" />
+
+                            {/* Active Highlighted Range Bar */}
+                            <div
+                              className="absolute h-2 rounded-full bg-[var(--primary)] pointer-events-none transition-all duration-75"
+                              style={{
+                                left: `${(minPrice / PRICE_MAX) * 100}%`,
+                                width: `${Math.max(0, ((maxPrice - minPrice) / PRICE_MAX) * 100)}%`,
+                              }}
+                            />
+
+                            {/* Slider 1: Min Handle */}
+                            <input
+                              type="range"
+                              aria-label="Giá theo giờ tối thiểu"
+                              data-testid="slider-price-min"
+                              min={PRICE_MIN}
+                              max={PRICE_MAX}
+                              step={PRICE_STEP}
+                              value={minPrice}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                setMinPrice(Math.min(val, maxPrice - PRICE_STEP));
+                              }}
+                              className="absolute w-full h-2 appearance-none bg-transparent pointer-events-none focus:outline-none z-20 cursor-pointer
+                                [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--primary)] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-webkit-slider-thumb]:hover:scale-110
+                                [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[var(--primary)] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
+                            />
+
+                            {/* Slider 2: Max Handle */}
+                            <input
+                              type="range"
+                              aria-label="Giá theo giờ tối đa"
+                              data-testid="slider-price-max"
+                              min={PRICE_MIN}
+                              max={PRICE_MAX}
+                              step={PRICE_STEP}
+                              value={maxPrice}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                setMaxPrice(Math.max(val, minPrice + PRICE_STEP));
+                              }}
+                              className="absolute w-full h-2 appearance-none bg-transparent pointer-events-none focus:outline-none z-20 cursor-pointer
+                                [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--primary)] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-webkit-slider-thumb]:hover:scale-110
+                                [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[var(--primary)] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
+                            />
+                          </div>
+
+                          {/* Value Display Labels */}
+                          <div className="flex items-center justify-between text-[11px] font-semibold mt-2 text-[var(--text-main)]">
+                            <div className="flex items-center gap-1 bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-2 py-0.5 rounded-md">
+                              <span className="text-[10px] text-[var(--text-muted)] font-normal">Từ:</span>
+                              <span>{minPrice.toLocaleString('vi-VN')} đ/h</span>
+                            </div>
+                            <span className="text-[var(--text-muted)] font-normal text-xs">—</span>
+                            <div className="flex items-center gap-1 bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-2 py-0.5 rounded-md">
+                              <span className="text-[10px] text-[var(--text-muted)] font-normal">Đến:</span>
+                              <span>{maxPrice >= PRICE_MAX ? `${maxPrice.toLocaleString('vi-VN')} đ/h+` : `${maxPrice.toLocaleString('vi-VN')} đ/h`}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Quick Preset Buttons */}
+                        <div className="grid grid-cols-4 gap-1 mt-1">
+                          {[
+                            { label: 'Tất cả', value: 'all' },
+                            { label: '≤ 20k', value: 'under20k' },
+                            { label: '20k–40k', value: '20k-40k' },
+                            { label: '≥ 40k', value: 'above40k' },
+                          ].map((pr) => (
+                            <button
+                              key={pr.value}
+                              type="button"
+                              data-testid={`price-opt-${pr.value}`}
+                              onClick={() => handleSetPresetPrice(pr.value as any)}
+                              className={`px-1.5 py-1 rounded text-[10px] font-semibold border transition-all text-center cursor-pointer ${selectedPriceRange === pr.value
+                                  ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-2xs'
+                                  : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]'
+                                }`}
+                            >
+                              {pr.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div className="pt-2.5 mt-2 border-t border-[var(--border-main)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                         <span>
                           Tìm thấy <strong className="text-[var(--text-main)]">{displayedLots.length}</strong> bãi xe
@@ -1107,6 +1585,61 @@ export default function FindParkingPage() {
                       }`}
                   >
                     Tất cả
+                  </button>
+
+                  {/* Chip Giá (US-3.2: Dual Range Slider) */}
+                  <button
+                    type="button"
+                    data-testid="filter-price-under20k"
+                    onClick={() => {
+                      if (minPrice === PRICE_MIN && maxPrice === 20000) {
+                        handleSetPresetPrice('all');
+                      } else {
+                        handleSetPresetPrice('under20k');
+                      }
+                    }}
+                    className={`${filterChipBase} flex items-center gap-1 ${selectedPriceRange !== 'all' ? activeFilterChip : inactiveFilterChip
+                      }`}
+                    title="Lọc các bãi xe theo khoảng giá giờ"
+                  >
+                    <CreditCard className="size-3" />
+                    <span>
+                      {selectedPriceRange === 'all'
+                        ? 'Giá ≤ 20k/h'
+                        : selectedPriceRange === 'under20k'
+                          ? 'Giá ≤ 20k/h'
+                          : selectedPriceRange === '20k-40k'
+                            ? 'Giá 20k–40k/h'
+                            : selectedPriceRange === 'above40k'
+                              ? 'Giá ≥ 40k/h'
+                              : `Giá: ${(minPrice / 1000)}k–${(maxPrice / 1000)}k/h`}
+                    </span>
+                  </button>
+
+                  {/* Chip Bán kính 5 km */}
+                  <button
+                    type="button"
+                    data-testid="filter-radius-5km"
+                    onClick={() => setSelectedRadius((prev) => (prev === 5000 ? null : 5000))}
+                    className={`${filterChipBase} flex items-center gap-1 ${selectedRadius === 5000 ? activeFilterChip : inactiveFilterChip
+                      }`}
+                    title="Tìm các bãi xe trong bán kính 5 km (Haversine)"
+                  >
+                    <Crosshair className="size-3" />
+                    <span>Bán kính 5 km</span>
+                  </button>
+
+                  {/* Chip Bán kính 10 km */}
+                  <button
+                    type="button"
+                    data-testid="filter-radius-10km"
+                    onClick={() => setSelectedRadius((prev) => (prev === 10000 ? null : 10000))}
+                    className={`${filterChipBase} flex items-center gap-1 ${selectedRadius === 10000 ? activeFilterChip : inactiveFilterChip
+                      }`}
+                    title="Tìm các bãi xe trong bán kính 10 km (Haversine)"
+                  >
+                    <Crosshair className="size-3" />
+                    <span>Bán kính 10 km</span>
                   </button>
 
                   {/* Chip Còn chỗ */}
@@ -1206,8 +1739,13 @@ export default function FindParkingPage() {
             {/* List Header with Sort Criteria (First) & Ascending/Descending Toggle (Second) */}
             <div className="px-3.5 py-2.5 flex items-center justify-between border-b border-[var(--border-main)] text-xs bg-[var(--bg-surface-2)]/60">
               <div className="flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
-                <span>Gần bạn</span>
+                <span>{selectedRadius ? `Bán kính ${selectedRadius / 1000} km` : 'Gần bạn'}</span>
                 <span className="text-[var(--text-muted)] font-normal">{displayedLots.length} bãi xe</span>
+                {selectedRadius && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
+                    Haversine
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
                 {/* Dropdown Tiêu chí sắp xếp (Đặt trước theo luồng đọc tự nhiên) */}
@@ -1218,12 +1756,13 @@ export default function FindParkingPage() {
                     onChange={(e) => {
                       const nextSort = e.target.value as any;
                       setSortBy(nextSort);
-                      if (nextSort === 'distance') setSortOrder('asc');
+                      if (nextSort === 'distance' || nextSort === 'price') setSortOrder('asc');
                       else setSortOrder('desc');
                     }}
                     className="appearance-none bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--border-accent)] text-[var(--text-main)] font-semibold rounded-lg pl-2.5 pr-6 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--primary)] cursor-pointer text-[11px] transition-colors"
                   >
                     <option value="distance" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Khoảng cách</option>
+                    <option value="price" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Giá theo giờ</option>
                     <option value="available" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Số chỗ trống</option>
                     <option value="rating" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Đánh giá</option>
                   </select>
@@ -1242,13 +1781,17 @@ export default function FindParkingPage() {
                     ? sortOrder === 'asc'
                       ? 'Gần nhất đến xa nhất (Click để đảo thành xa nhất trước)'
                       : 'Xa nhất đến gần nhất (Click để đảo thành gần nhất trước)'
-                    : sortBy === 'available'
-                      ? sortOrder === 'desc'
-                        ? 'Nhiều chỗ đến ít chỗ (Click để đảo thành ít chỗ trước)'
-                        : 'Ít chỗ đến nhiều chỗ (Click để đảo thành nhiều chỗ trước)'
-                      : sortOrder === 'desc'
-                        ? 'Đánh giá cao đến thấp (Click để đảo thành thấp trước)'
-                        : 'Đánh giá thấp đến cao (Click để đảo thành cao trước)'
+                    : sortBy === 'price'
+                      ? sortOrder === 'asc'
+                        ? 'Giá rẻ đến cao (Click để đảo thành giá cao trước)'
+                        : 'Giá cao đến rẻ (Click để đảo thành giá rẻ trước)'
+                      : sortBy === 'available'
+                        ? sortOrder === 'desc'
+                          ? 'Nhiều chỗ đến ít chỗ (Click để đảo thành ít chỗ trước)'
+                          : 'Ít chỗ đến nhiều chỗ (Click để đảo thành nhiều chỗ trước)'
+                        : sortOrder === 'desc'
+                          ? 'Đánh giá cao đến thấp (Click để đảo thành thấp trước)'
+                          : 'Đánh giá thấp đến cao (Click để đảo thành cao trước)'
                     }`}
                   aria-label="Đảo chiều sắp xếp"
                   className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--border-accent)] text-[var(--text-main)] transition-colors cursor-pointer select-none"
@@ -1263,13 +1806,17 @@ export default function FindParkingPage() {
                       ? sortOrder === 'asc'
                         ? 'Gần → Xa'
                         : 'Xa → Gần'
-                      : sortBy === 'available'
-                        ? sortOrder === 'desc'
-                          ? 'Nhiều → Ít'
-                          : 'Ít → Nhiều'
-                        : sortOrder === 'desc'
-                          ? 'Cao → Thấp'
-                          : 'Thấp → Cao'}
+                      : sortBy === 'price'
+                        ? sortOrder === 'asc'
+                          ? 'Rẻ → Đắt'
+                          : 'Đắt → Rẻ'
+                        : sortBy === 'available'
+                          ? sortOrder === 'desc'
+                            ? 'Nhiều → Ít'
+                            : 'Ít → Nhiều'
+                          : sortOrder === 'desc'
+                            ? 'Cao → Thấp'
+                            : 'Thấp → Cao'}
                   </span>
                 </button>
               </div>
@@ -1346,7 +1893,7 @@ export default function FindParkingPage() {
                           )}
 
                           <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-[var(--border-main)] text-xs">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <span
                                 className={`size-2 rounded-full shrink-0 ${isFull
                                   ? 'bg-rose-500'
@@ -1363,10 +1910,21 @@ export default function FindParkingPage() {
                                   ? '0 chỗ trống'
                                   : `${lot.availableSpots} chỗ trống`}
                               </span>
+
+                              {lot.hasEV && (
+                                <span
+                                  data-testid={`badge-ev-${lot.id}`}
+                                  className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-0.5"
+                                  title="Bãi có trạm sạc xe điện EV"
+                                >
+                                  <Zap className="size-2.5 fill-current" />
+                                  <span>Sạc EV</span>
+                                </span>
+                              )}
                             </div>
 
-                            <span className="text-[11px] font-semibold text-[var(--text-main)]">
-                              {lot.priceDisplay}
+                            <span className="text-[11px] font-semibold text-[var(--text-main)] shrink-0" data-testid={`lot-price-${lot.id}`}>
+                              {lot.hourlyPrice ? `${lot.hourlyPrice.toLocaleString('vi-VN')} đ/h` : lot.priceDisplay}
                             </span>
                           </div>
                         </div>
@@ -1376,27 +1934,54 @@ export default function FindParkingPage() {
                 })
               ) : (
                 <div className="p-8 text-center flex flex-col items-center justify-center gap-2.5 text-[var(--text-muted)]">
-                  <div className="size-10 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)]">
-                    <SquareParking className="size-5" />
+                  <div className="size-10 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--primary)]">
+                    <Crosshair className="size-5" />
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-[var(--text-main)]">
-                      Không tìm thấy bãi đỗ xe phù hợp
+                      {selectedRadius
+                        ? `Không có bãi xe trong bán kính ${selectedRadius / 1000} km`
+                        : 'Không tìm thấy bãi đỗ xe phù hợp'}
                     </p>
                     <p className="text-[11px] text-[var(--text-muted)]">
-                      Thử bỏ bớt tiêu chí lọc hoặc tìm kiếm với từ khóa khác.
+                      {selectedRadius
+                        ? selectedRadius < 10000
+                          ? 'Thử mở rộng bán kính lên 10 km hoặc chọn "Tất cả" để xem thêm bãi xe.'
+                          : 'Thử chọn "Tất cả" hoặc di chuyển bản đồ đến khu vực trung tâm.'
+                        : 'Thử bỏ bớt tiêu chí lọc hoặc tìm kiếm với từ khóa khác.'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearAllFilters();
-                      setSearchQuery('');
-                    }}
-                    className="mt-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
-                  >
-                    Đặt lại bộ lọc
-                  </button>
+                  {selectedRadius ? (
+                    <div className="flex items-center gap-2 mt-1">
+                      {selectedRadius < 10000 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRadius(10000)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
+                        >
+                          Mở rộng 10 km
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRadius(null)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                      >
+                        Bỏ lọc bán kính
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearAllFilters();
+                        setSearchQuery('');
+                      }}
+                      className="mt-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
+                    >
+                      Đặt lại bộ lọc
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1958,6 +2543,23 @@ export default function FindParkingPage() {
               <Minus className="size-4" />
             </button>
             <button
+              data-testid="btn-locate-vehicle"
+              onClick={handleLocateVehicle}
+              className={`p-2.5 hover:bg-slate-50 transition-colors cursor-pointer relative ${isLocatingVehicle
+                  ? 'text-sky-500'
+                  : userLocation
+                    ? 'text-sky-600'
+                    : 'text-slate-500 hover:text-sky-600'
+                }`}
+              title="Vị trí xe của tôi (GPS)"
+            >
+              {isLocatingVehicle ? (
+                <Loader2 className="size-4 animate-spin text-sky-500" />
+              ) : (
+                <Navigation className="size-4" />
+              )}
+            </button>
+            <button
               onClick={handleRecenter}
               className="p-2.5 hover:bg-slate-50 text-emerald-600 transition-colors cursor-pointer"
               title="Vị trí trung tâm"
@@ -1965,6 +2567,24 @@ export default function FindParkingPage() {
               <Crosshair className="size-4" />
             </button>
           </div>
+
+          {/* Toast thông báo nếu gặp lỗi định vị GPS */}
+          {showLocationErrorToast && vehicleLocationError && (
+            <div
+              data-testid="location-error-toast"
+              className="bg-amber-500/95 backdrop-blur-md text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-lg flex items-center gap-2 max-w-xs animate-in fade-in slide-in-from-top-2 duration-200"
+            >
+              <AlertCircle size={14} className="shrink-0" />
+              <span className="flex-1">{vehicleLocationError}</span>
+              <button
+                onClick={() => setShowLocationErrorToast(false)}
+                className="hover:opacity-80 p-0.5 cursor-pointer"
+                title="Đóng thông báo"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Lightbox Modal xem ảnh bãi xe phóng to - Đặt ở root level để nhận trọn vẹn pointer events */}

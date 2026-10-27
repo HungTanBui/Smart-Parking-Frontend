@@ -5,12 +5,18 @@ import './Navi.css';
 
 export type NaviState = 'idle' | 'wave' | 'talk' | 'think' | 'confused' | 'point' | 'happy' | 'walk' | 'dance';
 
+export type NaviFacing = 'left' | 'right' | 'front' | 'back';
+
+// Body turn while walking; the yaw easing below already takes the shortest way round
+const WALK_YAW: Record<NaviFacing, number> = { left: -Math.PI / 2, right: Math.PI / 2, front: 0, back: Math.PI };
+
 interface Props {
   state?: NaviState;
   size?: number;
   mouth?: number;
   gaze?: [number, number] | null;
-  facing?: 'left' | 'right';
+  /** front / back: walking towards / away from the viewer (a vertical stretch of the 2D map) */
+  facing?: NaviFacing;
   fidget?: boolean;
   className?: string;
 }
@@ -463,7 +469,7 @@ export default function Navi({
       }
 
       const walking = st === 'walk';
-      target.yaw += walking ? (fc === 'left' ? -PI / 2 : PI / 2) : fc === 'left' ? -0.35 : 0.22;
+      target.yaw += walking ? WALK_YAW[fc] : fc === 'left' ? -0.35 : 0.22;
       if (gz) { target.ex += gz[0] / 40; target.ey -= gz[1] / 60; }
       else if (!walking && st !== 'think' && st !== 'point') {
         target.ex += 0.14 * cursorX;

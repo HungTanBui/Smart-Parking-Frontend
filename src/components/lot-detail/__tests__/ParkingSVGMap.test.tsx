@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ParkingSVGMap } from '../ParkingSVGMap';
+import { ParkingSVGMap, walkFacing } from '../ParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 // @ts-ignore
@@ -316,5 +316,23 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
       fireEvent.click(maintSlot);
       expect(onSlotSelect).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('walkFacing (Navi heading on the 2D map)', () => {
+  it.each([
+    [0, -5, 'back'], // up the screen: Navi walks away, back to the viewer
+    [0, 5, 'front'], // down the screen: Navi faces the viewer
+    [-5, 0, 'left'],
+    [5, 0, 'right'],
+    [4, -1, 'right'], // mostly sideways
+    [1, -4, 'back'], // mostly upwards
+    [-1, 4, 'front'], // mostly downwards
+  ])('dx=%d dy=%d → %s', (dx, dy, expected) => {
+    expect(walkFacing(dx, dy)).toBe(expected);
+  });
+
+  it('keeps the current heading when Navi is not moving', () => {
+    expect(walkFacing(0, 0)).toBeNull();
   });
 });

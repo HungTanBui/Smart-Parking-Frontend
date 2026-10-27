@@ -14,8 +14,97 @@ export interface TravelEstimate {
   isFallback: boolean;
 }
 
-const GOONG_API_KEY = import.meta.env.VITE_GOONG_API_KEY || (import.meta.env.MODE === 'test' ? 'test-goong-api-key' : '');
-const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
+export interface UserCoordinates {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  heading?: number | null;
+  speed?: number | null;
+}
+
+export interface GeolocationOptions {
+  enableHighAccuracy?: boolean;
+  timeout?: number;
+  maximumAge?: number;
+}
+
+const getGoongApiKey = () =>
+  import.meta.env.VITE_GOONG_API_KEY ||
+  (import.meta.env.MODE === 'test' ? 'test-goong-api-key' : '');
+const getParkingApiUrl = () =>
+  import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
+
+/**
+ * Tính khoảng cách đại vòng tròn đường chim bay (Haversine Formula) giữa 2 toạ độ GPS
+ * @param originLat Vĩ độ điểm xuất phát
+ * @param originLng Kinh độ điểm xuất phát
+ * @param destLat Vĩ độ điểm đích
+ * @param destLng Kinh độ điểm đích
+ * @returns Khoảng cách theo mét (làm tròn nguyên)
+ */
+export function calculateHaversineDistance(
+  originLat: number,
+  originLng: number,
+  destLat: number,
+  destLng: number
+): number {
+  const R = 6371000; // mét (bán kính Trái Đất)
+  const dLat = ((destLat - originLat) * Math.PI) / 180;
+  const dLng = ((destLng - originLng) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((originLat * Math.PI) / 180) *
+      Math.cos((destLat * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c);
+}
+
+/**
+ * Định dạng khoảng cách mét sang chuỗi hiển thị thân thiện (m hoặc km)
+ */
+export function formatDistance(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.round(meters)} m`;
+  }
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+/**
+ * Kiểm tra xem toạ độ đích có nằm trong bán kính chỉ định (mét) so với toạ độ gốc không
+ */
+export function isWithinRadius(
+  originLat: number,
+  originLng: number,
+  destLat: number,
+  destLng: number,
+  radiusMeters: number
+): boolean {
+  return calculateHaversineDistance(originLat, originLng, destLat, destLng) <= radiusMeters;
+}
+
+/**
+ * Tìm và sắp xếp danh sách các bãi đỗ xe nằm trong bán kính Haversine chỉ định (ví dụ 5km, 10km)
+ */
+export function findNearbyLots<T extends { lat: number; lng: number }>(
+  origin: { lat: number; lng: number },
+  lots: T[],
+  radiusMeters: number
+): (T & { haversineDistanceMeters: number; haversineDistanceText: string; isWithinRadius: boolean })[] {
+  return lots
+    .map((lot) => {
+      const distanceMeters = calculateHaversineDistance(origin.lat, origin.lng, lot.lat, lot.lng);
+      return {
+        ...lot,
+        haversineDistanceMeters: distanceMeters,
+        haversineDistanceText: formatDistance(distanceMeters),
+        isWithinRadius: distanceMeters <= radiusMeters,
+      };
+    })
+    .filter((lot) => lot.isWithinRadius)
+    .sort((a, b) => a.haversineDistanceMeters - b.haversineDistanceMeters);
+}
 
 /**
  * Tính khoảng cách đại vòng tròn (Haversine Formula) làm cơ chế dự phòng cục bộ
@@ -27,24 +116,14 @@ export function calculateHaversineFallback(
   destLng: number,
   speedKmh = 25
 ): TravelEstimate {
-  const R = 6371000; // mét
-  const dLat = ((destLat - originLat) * Math.PI) / 180;
-  const dLng = ((destLng - originLng) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((originLat * Math.PI) / 180) *
-      Math.cos((destLat * Math.PI) / 180) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const meters = Math.round(R * c);
+  const meters = calculateHaversineDistance(originLat, originLng, destLat, destLng);
 
   // Đường đô thị thường quanh co gấp ~1.3 lần đường chim bay
   const drivingMeters = Math.round(meters * 1.3);
   const seconds = Math.round((drivingMeters / 1000 / speedKmh) * 3600);
   const minutes = Math.max(1, Math.round(seconds / 60));
 
-  const distanceText = drivingMeters < 1000 ? `${drivingMeters} m` : `${(drivingMeters / 1000).toFixed(1)} km`;
+  const distanceText = formatDistance(drivingMeters);
   const durationText = `${minutes} phút`;
 
   return {
@@ -70,12 +149,13 @@ export class NavigationService {
     mode: 'car' | 'bike' | 'taxi' | 'truck' | 'driving' = 'car'
   ): Promise<TravelEstimate> {
     const vehicle = mode === 'driving' ? 'car' : mode;
+    const goongApiKey = getGoongApiKey();
 
     // 1. Ưu tiên gọi trực tiếp Goong Distance Matrix nếu có API Key
-    if (GOONG_API_KEY) {
+    if (goongApiKey) {
       try {
         const url = `https://rsapi.goong.io/DistanceMatrix?origins=${originLat},${originLng}&destinations=${destLat},${destLng}&vehicle=${vehicle}&api_key=${encodeURIComponent(
-          GOONG_API_KEY
+          goongApiKey
         )}`;
         const res = await fetch(url);
         if (res.ok) {
@@ -100,7 +180,7 @@ export class NavigationService {
 
     // 2. Gọi qua backend API Gateway / Parking service: POST /api/v1/navigation/eta
     try {
-      const res = await fetch(`${PARKING_API_URL}/navigation/eta`, {
+      const res = await fetch(`${getParkingApiUrl()}/navigation/eta`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -136,9 +216,11 @@ export class NavigationService {
   }
 
   /**
-   * Lấy vị trí GPS hiện tại của người dùng qua trình duyệt
+   * Lấy vị trí GPS hiện tại của người dùng / xe qua trình duyệt
    */
-  static getUserLocation(): Promise<{ lat: number; lng: number } | null> {
+  static getUserLocation(
+    options: GeolocationOptions = { timeout: 10000, enableHighAccuracy: true, maximumAge: 30000 }
+  ): Promise<UserCoordinates | null> {
     if (typeof window === 'undefined' || !navigator.geolocation) {
       return Promise.resolve(null);
     }
@@ -146,17 +228,53 @@ export class NavigationService {
     return new Promise((resolve) => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          resolve({
+          const result: UserCoordinates = {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
-          });
+          };
+          if (pos.coords.accuracy !== undefined) result.accuracy = pos.coords.accuracy;
+          if (pos.coords.heading !== undefined) result.heading = pos.coords.heading;
+          if (pos.coords.speed !== undefined) result.speed = pos.coords.speed;
+          resolve(result);
         },
         () => {
           resolve(null);
         },
-        { timeout: 5000, enableHighAccuracy: true }
+        options
       );
     });
+  }
+
+  /**
+   * Lắng nghe cập nhật vị trí GPS thời gian thực (cho chế độ dẫn đường)
+   */
+  static watchUserLocation(
+    onLocation: (coords: UserCoordinates) => void,
+    onError?: (err: GeolocationPositionError) => void,
+    options: GeolocationOptions = { timeout: 15000, enableHighAccuracy: true, maximumAge: 5000 }
+  ): () => void {
+    if (typeof window === 'undefined' || !navigator.geolocation) {
+      return () => {};
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const result: UserCoordinates = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        if (pos.coords.accuracy !== undefined) result.accuracy = pos.coords.accuracy;
+        if (pos.coords.heading !== undefined) result.heading = pos.coords.heading;
+        if (pos.coords.speed !== undefined) result.speed = pos.coords.speed;
+        onLocation(result);
+      },
+      onError,
+      options
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
   }
 
   /**
@@ -175,4 +293,24 @@ export class NavigationService {
     }
     return `https://www.google.com/maps/dir/?api=1&destination=${destParam}&travelmode=driving`;
   }
+
+  /**
+   * Tính khoảng cách Haversine đường chim bay giữa 2 toạ độ GPS (mét)
+   */
+  static calculateHaversineDistance = calculateHaversineDistance;
+
+  /**
+   * Định dạng khoảng cách mét sang chuỗi hiển thị thân thiện (m hoặc km)
+   */
+  static formatDistance = formatDistance;
+
+  /**
+   * Kiểm tra xem toạ độ đích có nằm trong bán kính chỉ định (mét) hay không
+   */
+  static isWithinRadius = isWithinRadius;
+
+  /**
+   * Tìm và sắp xếp danh sách các bãi đỗ xe nằm trong bán kính Haversine chỉ định
+   */
+  static findNearbyLots = findNearbyLots;
 }

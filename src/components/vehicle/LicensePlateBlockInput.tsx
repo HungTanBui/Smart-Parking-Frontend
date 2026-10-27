@@ -300,7 +300,7 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
         ) : (
           <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
             <span className="material-symbols-outlined text-[13px] text-[var(--primary)]">info</span>
-            <span>Nhập tự do 3 khối ➔ Hệ thống tự ghép biển số hoàn chỉnh (Hỗ trợ ô tô &amp; xe máy)</span>
+            <span>Nhập tự do 3 khối ➔ Hệ thống tự ghép biển số hoàn chỉnh (biển số ô tô)</span>
           </p>
         )}
       </div>

@@ -29,7 +29,6 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
   onImageUpdated,
 }) => {
   const [plate, setPlate] = useState('');
-  const [vehicleCategory, setVehicleCategory] = useState<'Car' | 'Motorbike'>('Car');
   const [nickname, setNickname] = useState('');
   const [color, setColor] = useState('');
   const [brand, setBrand] = useState('');
@@ -54,9 +53,6 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
       setModel(vehicle.model || '');
       setEngineType(vehicle.type || 'unspecify');
       setAutoPayment(vehicle.autoPayment ?? true);
-
-      const isBike = vehicle.vehicleType === 'Motorbike' || vehicle.vehicleType === 'motorcycle';
-      setVehicleCategory(isBike ? 'Motorbike' : 'Car');
 
       setErrorMsg(null);
       setIsSubmitting(false);
@@ -138,7 +134,8 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
         vehicleBrand: brand.trim() || vehicle.brand,
         vehicleModel: model.trim() || vehicle.model,
         licensePlate: plate.trim() || vehicle.licensePlate,
-        vehicleType: vehicleCategory,
+        // Hệ thống chỉ hỗ trợ ô tô (OR-LOT-10)
+        vehicleType: 'Car',
       });
       onClose();
     } catch (err: any) {
@@ -269,8 +266,8 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
 
-          {/* License Plate & Vehicle Category */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
+          {/* License Plate */}
+          <div className="grid grid-cols-1 gap-3 p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
             <div>
               <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
                 Biển số đăng ký xe
@@ -279,44 +276,13 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
                 type="text"
                 value={plate}
                 onChange={(e) => setPlate(e.target.value)}
-                placeholder="VD: 51H-123.45 hoặc 12-A6 1123..."
+                placeholder="VD: 51H-123.45"
                 className="w-full h-10 bg-[var(--bg-surface)] rounded-xl px-3.5 text-xs text-[var(--text-main)] font-sans font-bold uppercase border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none transition-all"
                 required
               />
               <span className="text-[10px] text-[var(--text-muted)] mt-1 block">
-                Định dạng chuẩn ô tô hoặc xe máy
+                Biển số ô tô theo định dạng chuẩn
               </span>
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
-                Phân loại phương tiện
-              </label>
-              <div className="grid grid-cols-2 gap-1.5 h-10">
-                <button
-                  type="button"
-                  onClick={() => setVehicleCategory('Car')}
-                  className={`rounded-xl border flex items-center justify-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${vehicleCategory === 'Car'
-                      ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
-                      : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                    }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">directions_car</span>
-                  <span>Ô tô</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setVehicleCategory('Motorbike')}
-                  className={`rounded-xl border flex items-center justify-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${vehicleCategory === 'Motorbike'
-                      ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
-                      : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                    }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">two_wheeler</span>
-                  <span>Xe máy</span>
-                </button>
-              </div>
             </div>
           </div>
 

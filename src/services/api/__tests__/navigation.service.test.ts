@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   NavigationService,
   calculateHaversineFallback,
+  calculateHaversineDistance,
+  formatDistance,
+  isWithinRadius,
+  findNearbyLots,
 } from '../navigation.service';
 
 describe('NavigationService', () => {
@@ -70,6 +74,7 @@ describe('NavigationService', () => {
 
   describe('calculateEta', () => {
     it('should return estimate from Goong API if available', async () => {
+      vi.stubEnv('VITE_GOONG_API_KEY', 'test-goong-key');
       const mockGoongResponse = {
         rows: [
           {
@@ -99,6 +104,7 @@ describe('NavigationService', () => {
     });
 
     it('should fallback to backend API when Goong API fails', async () => {
+      vi.stubEnv('VITE_GOONG_API_KEY', 'test-goong-key');
       const mockBackendResponse = {
         success: true,
         data: {
@@ -167,6 +173,85 @@ describe('NavigationService', () => {
       const location = await NavigationService.getUserLocation();
 
       expect(location).toBeNull();
+    });
+  });
+
+  describe('calculateHaversineDistance', () => {
+    it('should accurately calculate straight-line distance between 2 coordinates in meters', () => {
+      // Tọa độ Bãi A (10.7730, 106.6628) và Bãi B (10.7853, 106.6676)
+      const distance = calculateHaversineDistance(10.773, 106.6628, 10.7853, 106.6676);
+      // Khoảng cách khoảng ~1.46 km (1400 - 1500m)
+      expect(distance).toBeGreaterThan(1400);
+      expect(distance).toBeLessThan(1550);
+    });
+
+    it('should return 0 when coordinates are identical', () => {
+      const distance = calculateHaversineDistance(10.773, 106.6628, 10.773, 106.6628);
+      expect(distance).toBe(0);
+    });
+  });
+
+  describe('formatDistance', () => {
+    it('should format distances under 1km in meters', () => {
+      expect(formatDistance(500)).toBe('500 m');
+      expect(formatDistance(999)).toBe('999 m');
+    });
+
+    it('should format distances >= 1km in kilometers with 1 decimal place', () => {
+      expect(formatDistance(1000)).toBe('1.0 km');
+      expect(formatDistance(5400)).toBe('5.4 km');
+      expect(formatDistance(10250)).toBe('10.3 km');
+    });
+  });
+
+  describe('isWithinRadius', () => {
+    const origin = { lat: 10.773, lng: 106.6628 }; // Bãi xe A Tô Hiến Thành
+
+    it('should correctly detect if point is within 5km radius (5000m)', () => {
+      // Điểm trong bán kính ~1.46km (Bãi B)
+      expect(isWithinRadius(origin.lat, origin.lng, 10.7853, 106.6676, 5000)).toBe(true);
+
+      // Điểm khoảng ~4.1km (Chợ Bến Thành: 10.7725, 106.6980)
+      expect(isWithinRadius(origin.lat, origin.lng, 10.7725, 106.698, 5000)).toBe(true);
+
+      // Điểm khoảng ~7.2km (Thảo Điền / Landmark: 10.7950, 106.7218)
+      expect(isWithinRadius(origin.lat, origin.lng, 10.795, 106.7218, 5000)).toBe(false);
+    });
+
+    it('should correctly detect if point is within 10km radius (10000m)', () => {
+      // Điểm ~7.2km nằm ngoài 5km nhưng nằm trong 10km
+      expect(isWithinRadius(origin.lat, origin.lng, 10.795, 106.7218, 10000)).toBe(true);
+
+      // Điểm khoảng ~16km (Khu Công nghệ cao TP Thủ Đức: 10.8550, 106.7950)
+      expect(isWithinRadius(origin.lat, origin.lng, 10.855, 106.795, 10000)).toBe(false);
+    });
+  });
+
+  describe('findNearbyLots', () => {
+    const userLocation = { lat: 10.773, lng: 106.6628 }; // Vị trí người dùng tại Q.10
+    const sampleLots = [
+      { id: 'lot-1', name: 'Bãi gần (~1.4km)', lat: 10.7853, lng: 106.6676 },
+      { id: 'lot-2', name: 'Bãi trung bình (~4.1km)', lat: 10.7725, lng: 106.698 },
+      { id: 'lot-3', name: 'Bãi xa 7km (~7.2km)', lat: 10.795, lng: 106.7218 },
+      { id: 'lot-4', name: 'Bãi ngoại ô 16km (~16km)', lat: 10.855, lng: 106.795 },
+    ];
+
+    it('should filter lots within 5km radius and sort by nearest first', () => {
+      const nearby5km = findNearbyLots(userLocation, sampleLots, 5000);
+
+      expect(nearby5km.length).toBe(2);
+      expect(nearby5km[0].id).toBe('lot-1');
+      expect(nearby5km[1].id).toBe('lot-2');
+      expect(nearby5km[0].haversineDistanceMeters).toBeLessThan(nearby5km[1].haversineDistanceMeters);
+      expect(nearby5km[0].haversineDistanceText).toContain('km');
+    });
+
+    it('should filter lots within 10km radius and include 7km lot while excluding 16km lot', () => {
+      const nearby10km = findNearbyLots(userLocation, sampleLots, 10000);
+
+      expect(nearby10km.length).toBe(3);
+      expect(nearby10km.map((l) => l.id)).toEqual(['lot-1', 'lot-2', 'lot-3']);
+      expect(nearby10km.some((l) => l.id === 'lot-4')).toBe(false);
     });
   });
 });

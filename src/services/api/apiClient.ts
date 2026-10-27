@@ -16,12 +16,15 @@ export interface ApiResponse<T = any> {
 export class ApiError extends Error {
   errors?: Record<string, string[]>;
   status?: number;
+  /** errorCode from the server body, e.g. SESSION_TERMINATED */
+  code?: string;
 
-  constructor(message: string, status?: number, errors?: Record<string, string[]>) {
+  constructor(message: string, status?: number, errors?: Record<string, string[]>, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
+    this.code = code;
   }
 }
 
@@ -29,11 +32,67 @@ export interface RequestOptions extends RequestInit {
   baseUrl?: string;
 }
 
+export type SessionEndReason = 'expired' | 'elsewhere';
+
+/** Registered by the user store: apiClient must not import it (store → user.service → apiClient would be a cycle). */
+export interface AuthHandlers {
+  getRefreshToken: () => string | null;
+  onRefreshed: (tokens: { accessToken: string; refreshToken: string }) => void;
+  onSessionEnded: (reason: SessionEndReason) => void;
+}
+
+let authHandlers: AuthHandlers | null = null;
+
+export function configureAuth(handlers: AuthHandlers | null) {
+  authHandlers = handlers;
+}
+
+const ACCESS_TOKEN_KEY = 'spacein_access_token';
+const SESSION_TERMINATED = 'SESSION_TERMINATED';
+
+const storedAccessToken = () => (typeof window !== 'undefined' ? localStorage.getItem(ACCESS_TOKEN_KEY) : null);
+
+// Every request that hits 401 at the same time waits for this one refresh: the refresh token is rotated,
+// so a second refresh call with the old one would be refused and log the user out.
+let refreshing: Promise<string | null> | null = null;
+
+function refreshAccessToken(): Promise<string | null> {
+  refreshing ??= (async () => {
+    const refreshToken = authHandlers?.getRefreshToken();
+    if (!refreshToken) return null;
+    try {
+      const response = await fetch(`${IDENTITY_API_URL.replace(/\/+$/, '')}/auth/refresh-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      const body = await response.json().catch(() => null);
+      const tokens = body?.data;
+      if (!response.ok || !tokens?.accessToken || !tokens?.refreshToken) return null;
+      authHandlers?.onRefreshed({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
+      return tokens.accessToken as string;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
 export async function request<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<ApiResponse<T>> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
+  return send<T>(endpoint, options, storedAccessToken(), false);
+}
+
+async function send<T>(
+  endpoint: string,
+  options: RequestOptions,
+  token: string | null,
+  isRetry: boolean
+): Promise<ApiResponse<T>> {
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
 
   const headers: Record<string, string> = {
@@ -68,6 +127,19 @@ export async function request<T>(
 
     const data = await response.json().catch(() => null);
 
+    // Signed-in request refused: refresh the token once and resend, or end the session with the reason
+    if (response.status === 401 && token && authHandlers && !isRetry && !url.includes('/auth/')) {
+      if (data?.errorCode === SESSION_TERMINATED) {
+        authHandlers.onSessionEnded('elsewhere');
+      } else {
+        // Another tab (or a request that finished first) may already hold a newer token: use it before refreshing
+        const latest = storedAccessToken();
+        const next = latest && latest !== token ? latest : await refreshAccessToken();
+        if (next) return send<T>(endpoint, options, next, true);
+        authHandlers.onSessionEnded('expired');
+      }
+    }
+
     if (!response.ok) {
       let errorMessage = data?.message || `Lỗi máy chủ (${response.status})`;
 
@@ -79,7 +151,7 @@ export async function request<T>(
         }
       }
 
-      throw new ApiError(errorMessage, response.status, data?.errors);
+      throw new ApiError(errorMessage, response.status, data?.errors, data?.errorCode ?? undefined);
     }
 
     return data as ApiResponse<T>;

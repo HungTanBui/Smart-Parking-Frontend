@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
-import type { NaviState } from '@/components/mascot/navi/Navi';
+import type { NaviFacing, NaviState } from '@/components/mascot/navi/Navi';
 // @ts-ignore
 import { generateBuildingSlots, BUILDING_CONFIG } from '@/three-engine/building/data/buildingConfig.js';
 // @ts-ignore
@@ -257,6 +257,15 @@ const NAVI_SIZE = 72;
 const WALK_SPEED = 12;
 const FINGER_DX = NAVI_SIZE * 0.49;
 const FINGER_DY = NAVI_SIZE * 0.44;
+// Heading is measured between points this far behind and ahead of Navi (SVG units), so a corner turns once, not back and forth
+const HEADING_SPAN = 1.2;
+
+/** Screen-space step → which way Navi faces: up the screen shows its back, down shows its face. null = standing still. */
+export const walkFacing = (dx: number, dy: number): NaviFacing | null => {
+  if (Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) return null;
+  if (Math.abs(dy) > Math.abs(dx)) return dy < 0 ? 'back' : 'front';
+  return dx < 0 ? 'left' : 'right';
+};
 
 const NaviWalker: React.FC<{
   routeKey: string;
@@ -264,12 +273,11 @@ const NaviWalker: React.FC<{
   pathRef: React.RefObject<SVGPathElement | null>;
 }> = ({ routeKey, svgRef, pathRef }) => {
   const boxRef = useRef<HTMLDivElement>(null);
-  const [pose, setPose] = useState<{ state: NaviState; facing: 'left' | 'right' }>({ state: 'walk', facing: 'right' });
+  const [pose, setPose] = useState<{ state: NaviState; facing: NaviFacing }>({ state: 'walk', facing: 'right' });
 
   useEffect(() => {
     const t0 = performance.now();
-    let lastX: number | null = null;
-    let facing: 'left' | 'right' = 'right';
+    let facing: NaviFacing = 'right';
     let arrived = false;
     let raf = 0;
     let started = false;
@@ -292,14 +300,17 @@ const NaviWalker: React.FC<{
         box.style.transform = `translate(${screen.x - host.left}px, ${screen.y - host.top}px) translate(-50%, -88%)`;
         box.style.visibility = 'visible';
 
-        if (lastX !== null && Math.abs(p.x - lastX) > 0.01) {
-          const next = p.x < lastX ? 'left' : 'right';
-          if (next !== facing) {
+        if (!arrived) {
+          const behind = path.getPointAtLength(Math.max(0, along - HEADING_SPAN));
+          const ahead = path.getPointAtLength(Math.min(len, along + HEADING_SPAN));
+          const from = new DOMPoint(behind.x, behind.y).matrixTransform(ctm);
+          const to = new DOMPoint(ahead.x, ahead.y).matrixTransform(ctm);
+          const next = walkFacing(to.x - from.x, to.y - from.y);
+          if (next && next !== facing) {
             facing = next;
             setPose((s) => ({ ...s, facing }));
           }
         }
-        lastX = p.x;
         if (!arrived && along >= len) {
           arrived = true;
           setPose({ state: 'point', facing: 'right' });

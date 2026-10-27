@@ -198,9 +198,7 @@ export const LotManagementPage: React.FC = () => {
               const unavailable = item.slots?.unavailable ?? 0;
 
               let hourlyCar = 10000;
-              let hourlyMotorbike = 5000;
               let overnightCar = 50000;
-              let overnightMotorbike = 25000;
               let peakMultiplier = 1.0;
               let gracePeriodMinutes = 15;
 
@@ -208,9 +206,7 @@ export const LotManagementPage: React.FC = () => {
                 const pricingData = await ParkingLotService.getCurrentPricing(item.id);
                 if (pricingData) {
                   hourlyCar = pricingData.hourlyPrice ?? 10000;
-                  hourlyMotorbike = pricingData.hourlyMotorbikePrice ?? 5000;
                   overnightCar = pricingData.overnightFee ?? 50000;
-                  overnightMotorbike = pricingData.overnightMotorbikeFee ?? 25000;
                   peakMultiplier = pricingData.maxDynamicMultiplier ?? 1.0;
                   gracePeriodMinutes = pricingData.graceMinutes ?? 15;
                 }
@@ -246,15 +242,12 @@ export const LotManagementPage: React.FC = () => {
                 floors: [],
                 vehicleBreakdown: {
                   car: { total, occupied },
-                  motorbike: { total: 0, occupied: 0 },
                   evCharging: { total: 0, occupied: 0 },
                   handicap: { total: 0, occupied: 0 },
                 },
                 pricing: {
                   hourlyCar,
-                  hourlyMotorbike,
                   overnightCar,
-                  overnightMotorbike,
                   peakMultiplier,
                   gracePeriodMinutes,
                 },

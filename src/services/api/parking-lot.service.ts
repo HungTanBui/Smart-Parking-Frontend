@@ -57,7 +57,7 @@ export class ParkingLotService {
   // ==========================================
 
   /**
-   * Lấy danh sách bãi đỗ xe có phân trang và bộ lọc
+   * Lấy danh sách bãi đỗ xe có phân trang và bộ lọc nâng cao (US-3.2)
    */
   static async getParkingLots(params?: {
     search?: string;
@@ -65,6 +65,15 @@ export class ParkingLotService {
     includeInactive?: boolean;
     page?: number;
     pageSize?: number;
+    userLat?: number;
+    userLng?: number;
+    radiusMeters?: number;
+    minPrice?: number;
+    maxPrice?: number;
+    hasAvailableSlots?: boolean;
+    hasEvCharging?: boolean;
+    sortBy?: 'distance' | 'price' | 'available' | 'name' | string;
+    sortOrder?: 'asc' | 'desc' | string;
   }): Promise<ParkingLotListResponse> {
     try {
       const queryParams = new URLSearchParams();
@@ -73,6 +82,17 @@ export class ParkingLotService {
       if (params?.includeInactive !== undefined) queryParams.set('includeInactive', String(params.includeInactive));
       if (params?.page) queryParams.set('page', String(params.page));
       if (params?.pageSize) queryParams.set('pageSize', String(params.pageSize));
+
+      // US-3.2 params
+      if (params?.userLat !== undefined) queryParams.set('userLat', String(params.userLat));
+      if (params?.userLng !== undefined) queryParams.set('userLng', String(params.userLng));
+      if (params?.radiusMeters !== undefined) queryParams.set('radiusMeters', String(params.radiusMeters));
+      if (params?.minPrice !== undefined) queryParams.set('minPrice', String(params.minPrice));
+      if (params?.maxPrice !== undefined) queryParams.set('maxPrice', String(params.maxPrice));
+      if (params?.hasAvailableSlots !== undefined) queryParams.set('hasAvailableSlots', String(params.hasAvailableSlots));
+      if (params?.hasEvCharging !== undefined) queryParams.set('hasEvCharging', String(params.hasEvCharging));
+      if (params?.sortBy) queryParams.set('sortBy', params.sortBy);
+      if (params?.sortOrder) queryParams.set('sortOrder', params.sortOrder);
 
       const queryStr = queryParams.toString();
       const endpoint = queryStr ? `/parking-lots?${queryStr}` : '/parking-lots';
@@ -127,16 +147,13 @@ export class ParkingLotService {
   }
 
   /**
-   * Cập nhật thông tin chi tiết bãi đỗ xe (Admin only, code là bất biến)
+   * Cập nhật thông tin chi tiết bãi đỗ xe (Admin only, code là bất biến).
+   * PUT là cập nhật toàn bộ: gửi đủ mọi trường, trường thiếu sẽ bị xóa / về mặc định.
+   * Lỗi được ném ra (ApiError: message tiếng Việt + errors theo trường) để form hiển thị.
    */
-  static async updateLot(lotId: string, data: UpdateParkingLotRequest | Partial<ParkingLot>): Promise<ParkingLot | null> {
-    try {
-      const res = await parkingApiClient.put<ParkingLot>(`/parking-lots/${lotId}`, data);
-      return res.data || null;
-    } catch (err) {
-      console.warn(`[ParkingLotService] updateLot(${lotId}) error:`, err);
-      return null;
-    }
+  static async updateLot(lotId: string, data: UpdateParkingLotRequest): Promise<ParkingLot | null> {
+    const res = await parkingApiClient.put<ParkingLot>(`/parking-lots/${lotId}`, data);
+    return res.data || null;
   }
 
   /**
@@ -433,16 +450,13 @@ export class ParkingLotService {
   }
 
   /**
-   * Tạo phiên bản bảng giá mới cho bãi xe (Admin only, append-only không ghi đè)
+   * Tạo phiên bản bảng giá mới cho bãi xe (Admin only, append-only không ghi đè).
+   * Backend yêu cầu gửi đủ mọi trường. Lỗi được ném ra (ApiError: message tiếng Việt + errors theo trường)
+   * để form hiển thị, không trả null như các hàm đọc.
    */
   static async updatePricing(lotId: string, data: UpdatePricingRequest): Promise<LotPricingPolicy | null> {
-    try {
-      const res = await parkingApiClient.put<LotPricingPolicy>(`/parking-lots/${lotId}/pricing`, data);
-      return res.data || null;
-    } catch (err) {
-      console.warn(`[ParkingLotService] updatePricing(${lotId}) error:`, err);
-      return null;
-    }
+    const res = await parkingApiClient.put<LotPricingPolicy>(`/parking-lots/${lotId}/pricing`, data);
+    return res.data || null;
   }
 
   // ==========================================

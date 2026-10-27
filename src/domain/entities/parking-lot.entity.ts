@@ -6,8 +6,8 @@ export type ParkingLotStatus = 'Open' | 'Closed' | 'Maintenance';
 // Tiện ích bãi xe (LotAmenities)
 export type LotAmenity = 'EvCharging' | 'AccessibleSlots' | 'Security24h' | 'Camera';
 
-// Loại phương tiện được hỗ trợ (SupportedVehicleTypes)
-export type SupportedVehicleType = 'Car' | 'Motorbike';
+// Loại phương tiện được hỗ trợ (SupportedVehicleTypes): hệ thống chỉ hỗ trợ ô tô (OR-LOT-10)
+export type SupportedVehicleType = 'Car';
 
 // Thống kê phân bổ ô đỗ trực thời gian thực (LotSlotCounts)
 export interface LotSlotCounts {
@@ -54,6 +54,12 @@ export interface ParkingLot {
   createdBy?: string | null;
   updatedAt?: string | null;
   updatedBy?: string | null;
+
+  // US-3.2: Trường bổ sung cho Lọc & Sắp xếp
+  hourlyPrice?: number | null; // Giá theo giờ hiện hành (VND)
+  distanceMeters?: number | null; // Khoảng cách tới vị trí người dùng (mét)
+  distanceText?: string | null; // Chuỗi hiển thị khoảng cách thân thiện (VD: "450 m", "1.2 km")
+  hasEvCharging?: boolean; // Bãi có hỗ trợ trạm sạc xe điện EV hay không
 
   // Hỗ trợ tương thích ngược cho giao diện & dữ liệu nạp
   gps?: {

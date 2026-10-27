@@ -22,6 +22,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
 
   const homeTarget = isLoggedIn ? getRoleHome(role) : '/';
 
+  // Set by apiClient when it could not keep the session alive
+  const sessionNotice =
+    searchParams.get('reason') === 'elsewhere'
+      ? 'Tài khoản của bạn vừa đăng nhập ở thiết bị khác nên phiên này đã kết thúc. Vui lòng đăng nhập lại.'
+      : searchParams.get('reason') === 'expired'
+        ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+        : null;
+
   return (
     <div
       className="min-h-screen bg-[#f7fdf9] flex flex-col justify-between relative overflow-hidden"
@@ -57,7 +65,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
       </header>
 
       {/* Main Login Form Stage */}
-      <main className="flex-1 flex items-center justify-center px-4 py-8 relative z-10">
+      <main className="flex-1 flex flex-col items-center justify-center gap-4 px-4 py-8 relative z-10">
+        {sessionNotice && (
+          <p
+            role="status"
+            className="w-full max-w-md rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 text-center"
+          >
+            {sessionNotice}
+          </p>
+        )}
         <AuthContainer
           key={mode}
           initialView={mode}
