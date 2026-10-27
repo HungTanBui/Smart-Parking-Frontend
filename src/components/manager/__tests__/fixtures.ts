@@ -1,0 +1,31 @@
+import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
+
+export const sampleDashboard = (): LotDashboard => ({
+  lotId: 'lot-1',
+  lotName: 'Bãi Đông Á, "Quận 1"',
+  lotStatus: 'Open',
+  fromDate: '2026-10-21',
+  toDate: '2026-10-27',
+  occupancy: { total: 10, available: 5, reserved: 1, occupied: 3, maintenance: 1, unavailable: 0, occupancyRate: 40 },
+  checkIns: 12,
+  checkOuts: 9,
+  peakHour: 8,
+  peakHourCheckIns: 4,
+  averageParkingMinutes: 95,
+  hourly: Array.from({ length: 24 }, (_, hour) => ({ hour, checkIns: hour === 8 ? 4 : 0, checkOuts: hour === 17 ? 3 : 0 })),
+  daily: [
+    { date: '2026-10-26', checkIns: 5, checkOuts: 4 },
+    { date: '2026-10-27', checkIns: 7, checkOuts: 5 },
+  ],
+  floors: [
+    { floorId: 'f1', floorNumber: 1, name: 'Tầng 1', status: 'Open', total: 6, available: 3, reserved: 1, occupied: 2, maintenance: 0, unavailable: 0, occupancyRate: 50 },
+    { floorId: 'f2', floorNumber: 2, name: 'Tầng 2', status: 'Maintenance', total: 4, available: 2, reserved: 0, occupied: 1, maintenance: 1, unavailable: 0, occupancyRate: 25 },
+  ],
+  slotTypes: [
+    { slotType: 'Standard', total: 8, inUse: 3 },
+    { slotType: 'EV', total: 2, inUse: 1 },
+  ],
+  pricing: { version: 2, firstBlockMinutes: 60, firstBlockPrice: 20000, hourlyPrice: 10000, overnightFee: 50000, monthlyFee: 1500000, maxDynamicMultiplier: 1.5 },
+  revenue: null,
+  revenueNote: 'Doanh thu và kênh thanh toán sẽ có khi module thanh toán hoàn thành.',
+});

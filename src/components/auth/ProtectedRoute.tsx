@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useUserStore, UserRole, isUserRole, isGuestRole } from '@/stores/useUserStore';
+import { useUserStore, UserRole, isUserRole, isGuestRole, homePathForRole } from '@/stores/useUserStore';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -40,8 +40,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     if (effectiveRole === 'guest') {
       return <Navigate to="/login" state={{ from: location }} replace />;
     }
-    const fallback = (effectiveRole === 'admin' || effectiveRole === 'manager') ? '/admin' : '/lots/lot-central';
-    return <Navigate to={fallback} replace />;
+    return <Navigate to={homePathForRole(effectiveRole)} replace />;
   }
 
   return <>{children}</>;
@@ -54,14 +53,14 @@ interface PublicOnlyRouteProps {
 /**
  * Route guard cho các trang đăng nhập/đăng ký:
  * Nếu đã đăng nhập rồi thì không cần vào lại form login, chuyển hướng thẳng vào bên trong.
- * Admin/Manager -> /admin, User/Staff -> /lots/lot-central
+ * Admin -> /admin, Manager -> /manager, User/Staff -> /lots/lot-central
  */
 export const PublicOnlyRoute: React.FC<PublicOnlyRouteProps> = ({ children }) => {
   const { isLoggedIn, role } = useUserStore();
   const location = useLocation();
 
   if (isLoggedIn) {
-    const defaultTarget = (role === 'admin' || role === 'manager') ? '/admin' : '/lots/lot-central';
+    const defaultTarget = homePathForRole(role);
     const from = (location.state as any)?.from?.pathname;
     const target = (from && from !== '/' && from !== '/landing' && from !== '/login' && from !== '/register') ? from : defaultTarget;
     return <Navigate to={target} replace />;

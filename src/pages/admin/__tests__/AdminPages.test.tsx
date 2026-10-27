@@ -3,11 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import AdminHeader from '@/components/admin/AdminHeader';
-import MultiLotOverviewPage from '@/pages/admin/MultiLotOverviewPage';
 import LotManagementPage from '@/pages/admin/LotManagementPage';
 import LotLayoutEditorPage from '@/pages/admin/LotLayoutEditorPage';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { useUserStore } from '@/stores/useUserStore';
 
 // Helper wrapper with router
 const renderWithRouter = (ui: React.ReactElement) => {
@@ -113,56 +113,33 @@ describe('Admin Portal Pages & Components', () => {
   });
 
   describe('AdminHeader', () => {
-    it('renders admin navigation tabs with unified layout editor', () => {
+    it('shows the lot owner menu (dashboard, my lots, layout editor) to a manager', () => {
+      useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
       renderWithRouter(<AdminHeader activeTab="overview" />);
+      expect(screen.getByText('CHỦ BÃI')).toBeDefined();
+      expect(screen.getByRole('link', { name: /Tổng quan/ }).getAttribute('href')).toBe('/manager');
+      expect(screen.getByRole('link', { name: /Bãi của tôi/ }).getAttribute('href')).toBe('/manager/lots');
+      expect(screen.getByRole('link', { name: /Xem & Chỉnh sửa/ }).getAttribute('href')).toBe('/manager/layout-editor');
+      expect(screen.getByRole('link', { name: /Bảng giá/ }).getAttribute('href')).toBe('/manager/pricing');
+      useUserStore.getState().logout();
+    });
+
+    it('shows only lot administration to an admin (no dashboard, no layout editor)', () => {
+      useUserStore.getState().login({ name: 'Admin', role: 'admin' });
+      renderWithRouter(<AdminHeader activeTab="lots" />);
       expect(screen.getByText('ADMIN')).toBeDefined();
-      expect(screen.getByText('Tổng quan hệ thống')).toBeDefined();
-      expect(screen.getByText('Quản lý bãi đỗ')).toBeDefined();
-      expect(screen.getByText('Xem & Chỉnh sửa')).toBeDefined();
-    });
-
-    it('highlights "Xem & Chỉnh sửa" tab when layout editor is open', () => {
-      renderWithRouter(<AdminHeader activeTab="layout-editor" />);
-      expect(screen.getByText('Xem & Chỉnh sửa')).toBeDefined();
-    });
-  });
-
-  describe('MultiLotOverviewPage', () => {
-    it('renders empty fallback state with zero KPIs when backend returns no lots', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue({
-        items: [],
-        page: 1,
-        pageSize: 20,
-        totalCount: 0,
-        totalPages: 0,
-      });
-
-      renderWithRouter(<MultiLotOverviewPage />);
-      expect(screen.getByText('Dashboard Tổng Quan Bãi Đỗ Xe')).toBeDefined();
-      expect(screen.getByText('Chưa có dữ liệu bãi đỗ xe nào.')).toBeDefined();
-      expect(screen.getByText('Chưa có dữ liệu biểu đồ tải trọng.')).toBeDefined();
-      expect(screen.getByText('Chưa có dữ liệu nhận diện biển số.')).toBeDefined();
-    });
-
-    it('renders KPI metrics and lot cards when backend returns lots', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
-
-      renderWithRouter(<MultiLotOverviewPage />);
-      expect(screen.getByText('Dashboard Tổng Quan Bãi Đỗ Xe')).toBeDefined();
-      expect(screen.getByText('Cơ sở bãi đỗ')).toBeDefined();
-      expect(screen.getByText('Tỷ lệ lấp đầy hiện tại')).toBeDefined();
-      expect(screen.getByText('Doanh thu hôm nay')).toBeDefined();
-
-      await waitFor(() => {
-        expect(screen.getAllByText('Lot Central - Vincom Center').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Bitexco Financial Tower').length).toBeGreaterThan(0);
-      });
+      expect(screen.getByRole('link', { name: /Quản lý bãi đỗ/ }).getAttribute('href')).toBe('/admin/lots');
+      expect(screen.getByRole('link', { name: /Tài khoản/ }).getAttribute('href')).toBe('/admin/users');
+      expect(screen.queryByText('Xem & Chỉnh sửa')).toBeNull();
+      expect(screen.queryByText('Tổng quan')).toBeNull();
+      expect(screen.queryByText('Bảng giá')).toBeNull();
+      useUserStore.getState().logout();
     });
   });
 
   describe('LotManagementPage', () => {
     it('renders empty state by default when backend returns no lots', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue({
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue({
         items: [],
         page: 1,
         pageSize: 20,
@@ -171,15 +148,15 @@ describe('Admin Portal Pages & Components', () => {
       });
 
       renderWithRouter(<LotManagementPage />);
-      expect(screen.getByText('Quản Lý Cơ Sở Bãi Đỗ Xe')).toBeDefined();
-      expect(screen.getByText('Chưa có cơ sở bãi đỗ xe nào.')).toBeDefined();
+      expect(screen.getByText('Bãi của tôi')).toBeDefined();
+      expect(await screen.findByText(/Bạn chưa được giao bãi đỗ nào/)).toBeDefined();
     });
 
     it('renders search bar and list of parking facilities without add lot button', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
 
       renderWithRouter(<LotManagementPage />);
-      expect(screen.getByText('Quản Lý Cơ Sở Bãi Đỗ Xe')).toBeDefined();
+      expect(screen.getByText('Bãi của tôi')).toBeDefined();
       expect(screen.queryByText('Thêm Bãi Đỗ Mới')).toBeNull();
       expect(screen.getByPlaceholderText(/Tìm theo tên bãi đỗ/i)).toBeDefined();
 
@@ -188,8 +165,8 @@ describe('Admin Portal Pages & Components', () => {
       });
     });
 
-    it('renders merged "Xem & Chỉnh sửa" button and delete button, while removing old pricing and edit buttons', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+    it('renders the "Xem & Chỉnh sửa" link to the manager layout editor, without pricing, edit or deactivate buttons', async () => {
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
 
       renderWithRouter(<LotManagementPage />);
       await waitFor(() => {
@@ -198,11 +175,14 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.queryByText('Bảng giá')).toBeNull();
       expect(screen.queryByText('Sửa')).toBeNull();
       expect(screen.queryByText('Thiết kế sơ đồ')).toBeNull();
+      // Ngừng hoạt động / mở lại là việc của Admin
+      expect(screen.queryByTitle(/Ngưng vận hành bãi đỗ/i)).toBeNull();
+      expect(screen.getAllByRole('link', { name: /Xem & Chỉnh sửa/ })[0].getAttribute('href')).toBe('/manager/layout-editor?lotId=lot-central');
     });
 
     it('allows changing status via redesigned dropdown with only open, close, and maintenance', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
-      vi.spyOn(ParkingLotService, 'changeLotStatus').mockResolvedValue(null);
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+      const changeStatus = vi.spyOn(ParkingLotService, 'changeLotStatus').mockResolvedValue({ id: 'lot-central' } as any);
 
       renderWithRouter(<LotManagementPage />);
       await waitFor(() => {
@@ -220,42 +200,40 @@ describe('Admin Portal Pages & Components', () => {
       const closeButtons = screen.getAllByRole('button', { name: /Đóng cửa/i });
       fireEvent.click(closeButtons[0]);
       expect(screen.getByText(/Đã cập nhật trạng thái bãi đỗ thành "Đóng cửa"/i)).toBeDefined();
+      await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('lot-central', 'Closed'));
     });
 
-    it('sets lot to deactivated state when delete is pressed, showing only name, address, deactivate status, and reactivate button', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
-      vi.spyOn(ParkingLotService, 'deactivateLot').mockResolvedValue(null);
-      vi.spyOn(ParkingLotService, 'activateLot').mockResolvedValue(null);
-      window.confirm = vi.fn().mockReturnValue(true);
+    it('rolls the status back and says so when the backend refuses the change', async () => {
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingLotService, 'changeLotStatus').mockResolvedValue(null);
 
       renderWithRouter(<LotManagementPage />);
-      await waitFor(() => {
-        expect(screen.getAllByTitle(/Ngưng vận hành bãi đỗ/i).length).toBeGreaterThan(0);
-      });
+      fireEvent.click((await screen.findAllByTitle(/Bấm để chuyển đổi trạng thái bãi đỗ/i))[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: /Đóng cửa/i })[0]);
 
-      expect(screen.queryByText(/Cập nhật:/i)).toBeNull();
+      expect(await screen.findByText('Không đổi được trạng thái. Vui lòng thử lại.')).toBeDefined();
+    });
 
-      const deleteButtons = screen.getAllByTitle(/Ngưng vận hành bãi đỗ/i);
-      fireEvent.click(deleteButtons[0]);
+    it('shows a lot deactivated by the admin as read-only, with no reactivate button', async () => {
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue({
+        ...TEST_LOTS_RESPONSE,
+        items: [{ ...TEST_LOTS_RESPONSE.items[0], isActive: false }],
+      } as any);
 
-      expect(screen.getAllByText('Ngưng hoạt động').length).toBeGreaterThan(1);
-      expect(screen.getByRole('button', { name: /Kích hoạt lại/i })).toBeDefined();
-
-      const reactivateBtn = screen.getByRole('button', { name: /Kích hoạt lại/i });
-      fireEvent.click(reactivateBtn);
-
-      expect(screen.getByText(/Đã kích hoạt lại bãi đỗ/i)).toBeDefined();
+      renderWithRouter(<LotManagementPage />);
+      expect(await screen.findByText(/Admin đã ngừng hoạt động bãi này/)).toBeDefined();
+      expect(screen.queryByRole('button', { name: /Kích hoạt lại/i })).toBeNull();
     });
   });
 
   describe('LotLayoutEditorPage (Edit Mode Only)', () => {
     it('renders view and modify studio with floor canvas and inspector, without lot creation or toolbar modes', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
 
       renderWithRouter(<LotLayoutEditorPage />);
       expect(screen.getByText(/Xem & Chỉnh Sửa Sơ Đồ Ô Đỗ/i)).toBeDefined();
-      expect(screen.getAllByText('Quản lý bãi đỗ').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Bãi của tôi').length).toBeGreaterThan(0);
 
       await waitFor(() => {
         expect(screen.getAllByText(/Lot Central - Vincom Center/i).length).toBeGreaterThan(0);
@@ -265,7 +243,8 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.queryByText('Lưu Sơ Đồ')).toBeNull();
       expect(screen.queryByText('Xem 3D Twin')).toBeNull();
       expect(screen.getByTestId('lot-info-panel')).toBeDefined();
-      expect(screen.getByText('Bảng giá dịch vụ')).toBeDefined();
+      // Bảng giá nay ở trang riêng /manager/pricing
+      expect(screen.queryByText('Bảng giá dịch vụ')).toBeNull();
       expect(screen.queryByText('Chọn vị trí')).toBeNull();
       expect(screen.queryByText('Thêm ô')).toBeNull();
       expect(screen.queryByText('Đổi loại')).toBeNull();
@@ -275,7 +254,7 @@ describe('Admin Portal Pages & Components', () => {
     });
 
     it('allows selecting a spot, does not display slot id, and unselects when clicking outside', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
 
       renderWithRouter(<LotLayoutEditorPage />);
@@ -298,7 +277,7 @@ describe('Admin Portal Pages & Components', () => {
     });
 
     it('provides 3 vehicle type buttons (cars only, no motorbike) and a 3-mode switch for operational status', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
 
       renderWithRouter(<LotLayoutEditorPage />);
@@ -341,14 +320,15 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.getByText(/hiển thị màu xám trên sơ đồ quản trị và ẩn hoàn toàn trên sơ đồ của khách hàng/i)).toBeDefined();
     });
 
-    it('shows the lot info panel and the pricing panel of the selected lot', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+    it('shows the lot info panel and only a link to the separate pricing page', async () => {
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
       const getLot = vi.spyOn(ParkingLotService, 'getLotById').mockResolvedValue(TEST_LOTS_RESPONSE.items[0] as any);
       renderWithRouter(<LotLayoutEditorPage />);
 
       expect(await screen.findByTestId('lot-info-panel')).toBeDefined();
-      expect(screen.getByTestId('lot-pricing-panel')).toBeDefined();
+      expect(screen.queryByTestId('lot-pricing-panel')).toBeNull();
+      expect(screen.getByRole('link', { name: /Bảng giá của bãi này/ }).getAttribute('href')).toBe('/manager/pricing?lotId=lot-central');
       // The old fake fields (district, motorbike price) are gone
       expect(screen.queryByText(/Quận \/ Khu vực/)).toBeNull();
       expect(screen.queryByText(/Giá xe máy/)).toBeNull();
@@ -356,7 +336,7 @@ describe('Admin Portal Pages & Components', () => {
     });
 
     it('supports batch selection of slots and changing vehicle type and state in batch', async () => {
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
 
       renderWithRouter(<LotLayoutEditorPage />);
@@ -422,7 +402,7 @@ describe('Admin Portal Pages & Components', () => {
         totalPages: 1,
       };
 
-      vi.spyOn(ParkingLotService, 'getParkingLots').mockResolvedValue(OUTDOOR_LOTS_RESPONSE as any);
+      vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(OUTDOOR_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue([]);
 
       renderWithRouter(<LotLayoutEditorPage />);

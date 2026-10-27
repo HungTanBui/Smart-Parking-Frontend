@@ -9,51 +9,45 @@ import { parkingLotAdminService } from '@/services/api/parking-lot.service';
 import {
   ActiveBadge,
   AdminLayout,
-  ConfirmDialog,
-  DangerButton,
   LotStatusBadge,
   Notice,
   SecondaryButton,
   Spinner,
 } from '@/components/admin/AdminUi';
-import { toApiErrorInfo, useApiQuery, useCanManageLots } from '@/components/admin/adminHelpers';
+import { useApiQuery, useCanManageLots } from '@/components/admin/adminHelpers';
 import LotFormModal from '@/components/admin/LotFormModal';
 import LotStatusModal from '@/components/admin/LotStatusModal';
 import LotInfoTab from '@/components/admin/LotInfoTab';
 import LotStructureTab from '@/components/admin/LotStructureTab';
-import LotPricingTab from '@/components/admin/LotPricingTab';
 
-type TabId = 'info' | 'structure' | 'pricing';
+type TabId = 'info' | 'structure';
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'info', label: 'Thông tin', icon: 'info' },
   { id: 'structure', label: 'Tầng / Khu / Ô đỗ', icon: 'grid_view' },
-  { id: 'pricing', label: 'Bảng giá', icon: 'payments' },
 ];
 
 const fetchLot = (lotId: string) => parkingLotAdminService.getLot(lotId);
 
-// Chi tiết một bãi đỗ cho Admin/Manager: 3 tab Thông tin | Tầng/Khu/Ô đỗ | Bảng giá
+// Chi tiết một bãi đỗ cho chủ bãi (Manager): 2 tab Thông tin | Tầng/Khu/Ô đỗ. Bảng giá ở trang riêng /manager/pricing.
+// Ngừng hoạt động / mở lại bãi là việc của Admin (trang /admin/lots).
 export const LotAdminDetailPage: React.FC = () => {
   const { lotId = '' } = useParams<{ lotId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab: TabId = tabParam === 'structure' || tabParam === 'pricing' ? tabParam : 'info';
+  const tab: TabId = tabParam === 'structure' ? tabParam : 'info';
   const canManage = useCanManageLots();
 
   const [version, setVersion] = useState(0);
   const lotQuery = useApiQuery([lotId], fetchLot, version, 'Không tải được thông tin bãi đỗ.');
   const lot = lotQuery.data;
 
-  const [dialog, setDialog] = useState<'edit' | 'status' | 'toggleActive' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'status' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const reload = () => setVersion((v) => v + 1);
   const done = (text: string) => {
     setDialog(null);
-    setConfirmError(null);
     setNotice(text);
     reload();
   };
@@ -68,27 +62,8 @@ export const LotAdminDetailPage: React.FC = () => {
     done(`Bãi chuyển sang ${LOT_STATUS_LABELS[updated.status]}.`);
   };
 
-  const handleToggleActive = async () => {
-    if (!lot) return;
-    setBusy(true);
-    setConfirmError(null);
-    try {
-      if (lot.isActive) {
-        await parkingLotAdminService.deactivateLot(lot.id);
-        done('Đã ngừng hoạt động bãi đỗ.');
-      } else {
-        await parkingLotAdminService.activateLot(lot.id);
-        done('Bãi đỗ đã hoạt động lại.');
-      }
-    } catch (error) {
-      setConfirmError(toApiErrorInfo(error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const backLink = (
-    <Link to="/admin/lots" className="text-sm text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-1 mb-3">
+    <Link to="/manager/lots" className="text-sm text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-1 mb-3">
       <span className="material-symbols-outlined text-[18px]">arrow_back</span>Danh sách bãi đỗ
     </Link>
   );
@@ -118,15 +93,6 @@ export const LotAdminDetailPage: React.FC = () => {
               <SecondaryButton onClick={() => setDialog('status')}>
                 <span className="material-symbols-outlined text-[18px]">sync_alt</span>Đổi trạng thái
               </SecondaryButton>
-              {lot.isActive ? (
-                <DangerButton onClick={() => setDialog('toggleActive')}>
-                  <span className="material-symbols-outlined text-[18px]">block</span>Ngừng hoạt động
-                </DangerButton>
-              ) : (
-                <SecondaryButton onClick={() => setDialog('toggleActive')}>
-                  <span className="material-symbols-outlined text-[18px]">restart_alt</span>Hoạt động lại
-                </SecondaryButton>
-              )}
             </>
           )}
         </>
@@ -156,29 +122,9 @@ export const LotAdminDetailPage: React.FC = () => {
 
       {tab === 'info' && <LotInfoTab lot={lot} />}
       {tab === 'structure' && <LotStructureTab lotId={lot.id} canManage={canManage} onChanged={reload} />}
-      {tab === 'pricing' && <LotPricingTab lotId={lot.id} canManage={canManage} />}
 
       {dialog === 'edit' && <LotFormModal lot={lot} onClose={() => setDialog(null)} onSubmit={handleEdit} />}
       {dialog === 'status' && <LotStatusModal lot={lot} onClose={() => setDialog(null)} onSubmit={handleStatus} />}
-      {dialog === 'toggleActive' && (
-        <ConfirmDialog
-          title={lot.isActive ? 'Ngừng hoạt động bãi đỗ' : 'Cho bãi hoạt động lại'}
-          message={
-            lot.isActive
-              ? 'Bãi sẽ bị ẩn khỏi danh sách của khách, dữ liệu và lịch sử được giữ nguyên.'
-              : 'Bãi sẽ hiện lại trong danh sách của khách.'
-          }
-          confirmLabel={lot.isActive ? 'Ngừng hoạt động' : 'Hoạt động lại'}
-          danger={lot.isActive}
-          busy={busy}
-          error={confirmError}
-          onConfirm={handleToggleActive}
-          onClose={() => {
-            setDialog(null);
-            setConfirmError(null);
-          }}
-        />
-      )}
     </AdminLayout>
   );
 };

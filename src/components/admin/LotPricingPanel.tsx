@@ -5,7 +5,7 @@ import { ApiError } from '@/services/api/apiClient';
 import type { LotPricingPolicy, UpdatePricingRequest } from '@/domain/entities/pricing-policy.entity';
 import { useUserStore } from '@/stores/useUserStore';
 
-// Bảng giá dịch vụ của một bãi (SRS 3.5.1), dùng API /api/v1/parking-lots/{id}/pricing:
+// Bảng giá dịch vụ của một bãi (SRS 3.5.1), dùng API /api/v1/manager/parking-lots/{id}/pricing (giá hiện hành đọc công khai):
 // mỗi lần đổi giá là một phiên bản mới (áp dụng ngay hoặc hẹn giờ), phiên bản cũ giữ trong lịch sử.
 
 type NumberField =
@@ -165,7 +165,7 @@ const buildRequest = (form: PricingForm): { body?: UpdatePricingRequest; errors:
 const loadPricing = async (lotId: string, withHistory: boolean): Promise<PricingData> => {
   const [current, history] = await Promise.all([
     ParkingLotService.getCurrentPricing(lotId),
-    // Lịch sử chỉ Admin xem được (Manager nhận 403)
+    // Lịch sử chỉ chủ bãi (Manager) xem được
     withHistory ? ParkingLotService.getPricingHistory(lotId) : Promise.resolve([]),
   ]);
   return { current, history };
@@ -190,7 +190,8 @@ interface LotPricingPanelProps {
 }
 
 export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPricingChanged }) => {
-  const isAdmin = useUserStore((s) => s.role) === 'admin';
+  // Chủ bãi (Manager) đổi giá và xem lịch sử; vai trò khác chỉ xem giá hiện hành
+  const canEdit = useUserStore((s) => s.role) === 'manager';
   const [data, setData] = useState<PricingData | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [form, setForm] = useState<PricingForm | null>(null);
@@ -201,13 +202,13 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
 
   useEffect(() => {
     let alive = true;
-    loadPricing(lotId, isAdmin).then((result) => {
+    loadPricing(lotId, canEdit).then((result) => {
       if (alive) setData(result);
     });
     return () => {
       alive = false;
     };
-  }, [lotId, isAdmin, reloadKey]);
+  }, [lotId, canEdit, reloadKey]);
 
   const current = data?.current ?? null;
 
@@ -291,7 +292,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               <span>{notice}</span>
             </span>
           )}
-          {isAdmin && current && !form && (
+          {canEdit && current && !form && (
             <button
               type="button"
               onClick={startEdit}
@@ -330,7 +331,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
           </div>
         </div>
       )}
-      {current && !isAdmin && <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">Chỉ Admin được đổi giá và xem lịch sử phiên bản.</p>}
+      {current && !canEdit && <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">Chỉ chủ bãi được đổi giá và xem lịch sử phiên bản.</p>}
 
       {/* Form đổi giá (ngay trên trang, không mở popup) */}
       {form && (
@@ -427,7 +428,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
       )}
 
       {/* Lịch sử phiên bản (Admin) */}
-      {isAdmin && data && data.history.length > 0 && (
+      {canEdit && data && data.history.length > 0 && (
         <div className="mt-4">
           <div className="flex items-center gap-2 font-bold text-[var(--text-main)] mb-2">
             <History size={14} className="text-[var(--primary)]" />

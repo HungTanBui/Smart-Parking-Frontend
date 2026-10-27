@@ -56,6 +56,27 @@ describe('ParkingLotService', () => {
       expect(res.items[0].code).toBe('bai-xe-nguyen-hue');
     });
 
+    it('getMyLots reads the lot owner list; getManagedLot the owner view of one lot', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue({ success: true, message: '', data: { items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 } });
+
+      await ParkingLotService.getMyLots();
+      expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots?pageSize=50');
+
+      await ParkingLotService.getManagedLot('lot-1');
+      expect(getSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1');
+    });
+
+    it('getDashboard sends the date range and throws backend errors', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({ success: true, message: '', data: { lotId: 'lot-1' } });
+
+      const d = await ParkingLotService.getDashboard('lot-1', '2026-10-01', '2026-10-07');
+      expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/dashboard?from=2026-10-01&to=2026-10-07');
+      expect(d?.lotId).toBe('lot-1');
+
+      getSpy.mockRejectedValueOnce(new Error('Khoảng thống kê tối đa 92 ngày.'));
+      await expect(ParkingLotService.getDashboard('lot-1', '2026-01-01', '2026-10-07')).rejects.toThrow('Khoảng thống kê tối đa 92 ngày.');
+    });
+
     it('getLotById should query /parking-lots/:id and return lot detail', async () => {
       const mockLot = {
         id: 'lot-1',
@@ -102,7 +123,7 @@ describe('ParkingLotService', () => {
         isCovered: true,
       });
 
-      expect(postSpy).toHaveBeenCalledWith('/parking-lots', expect.objectContaining({ name: 'Bãi xe Lê Lợi' }));
+      expect(postSpy).toHaveBeenCalledWith('/admin/parking-lots', expect.objectContaining({ name: 'Bãi xe Lê Lợi' }));
       expect(newLot?.id).toBe('new-lot-id');
     });
 
@@ -120,7 +141,7 @@ describe('ParkingLotService', () => {
         longitude: 106.6983,
       });
 
-      expect(putSpy).toHaveBeenCalledWith('/parking-lots/lot-1', expect.objectContaining({ name: 'Bãi xe Mới' }));
+      expect(putSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1', expect.objectContaining({ name: 'Bãi xe Mới' }));
       expect(res?.name).toBe('Bãi xe Mới');
     });
 
@@ -132,7 +153,7 @@ describe('ParkingLotService', () => {
       });
 
       const res = await ParkingLotService.changeLotStatus('lot-1', 'Maintenance', 'Bảo trì PCCC');
-      expect(patchSpy).toHaveBeenCalledWith('/parking-lots/lot-1/status', {
+      expect(patchSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/status', {
         status: 'Maintenance',
         reason: 'Bảo trì PCCC',
       });
@@ -147,10 +168,10 @@ describe('ParkingLotService', () => {
       });
 
       await ParkingLotService.deactivateLot('lot-1');
-      expect(postSpy).toHaveBeenCalledWith('/parking-lots/lot-1/deactivate');
+      expect(postSpy).toHaveBeenCalledWith('/admin/parking-lots/lot-1/deactivate');
 
       await ParkingLotService.activateLot('lot-1');
-      expect(postSpy).toHaveBeenCalledWith('/parking-lots/lot-1/activate');
+      expect(postSpy).toHaveBeenCalledWith('/admin/parking-lots/lot-1/activate');
     });
   });
 
@@ -178,7 +199,7 @@ describe('ParkingLotService', () => {
         shortName: 'F1',
         slotPrefix: '1',
       });
-      expect(postSpy).toHaveBeenCalledWith('/parking-lots/lot-1/floors', expect.any(Object));
+      expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/floors', expect.any(Object));
       expect(newFloor?.id).toBe('f-2');
     });
 
@@ -189,7 +210,7 @@ describe('ParkingLotService', () => {
       });
 
       const ok = await ParkingLotService.deleteFloor('lot-1', 'f-1');
-      expect(deleteSpy).toHaveBeenCalledWith('/parking-lots/lot-1/floors/f-1');
+      expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/floors/f-1');
       expect(ok).toBe(true);
     });
 
@@ -212,7 +233,7 @@ describe('ParkingLotService', () => {
         slotType: 'VIP',
       });
 
-      expect(postSpy).toHaveBeenCalledWith('/parking-lots/lot-1/zones/zone-1/slots/bulk', {
+      expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/zones/zone-1/slots/bulk', {
         count: 2,
         startNumber: 1,
         slotType: 'VIP',
@@ -229,12 +250,12 @@ describe('ParkingLotService', () => {
       });
 
       const updated = await ParkingLotService.updateSlot('lot-1', 's-1', { isNearElevator: true });
-      expect(putSpy).toHaveBeenCalledWith('/parking-lots/lot-1/slots/s-1', { isNearElevator: true });
+      expect(putSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/slots/s-1', { isNearElevator: true });
       expect(updated?.isNearElevator).toBe(true);
 
       const deleteSpy = vi.spyOn(parkingApiClient, 'delete').mockResolvedValue({ success: true, message: 'Deleted' });
       const deleted = await ParkingLotService.deleteSlot('lot-1', 's-1');
-      expect(deleteSpy).toHaveBeenCalledWith('/parking-lots/lot-1/slots/s-1');
+      expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/slots/s-1');
       expect(deleted).toBe(true);
     });
   });
@@ -274,7 +295,7 @@ describe('ParkingLotService', () => {
         firstBlockPrice: 35000,
       });
 
-      expect(putSpy).toHaveBeenCalledWith('/parking-lots/lot-1/pricing', {
+      expect(putSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/pricing', {
         hourlyPrice: 12000,
         firstBlockPrice: 35000,
       });

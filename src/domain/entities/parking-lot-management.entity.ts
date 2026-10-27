@@ -44,6 +44,8 @@ export interface ManagedParkingLot {
   createdBy: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
+  /** Chủ bãi (Manager). Chỉ trả cho Admin và chính chủ bãi. */
+  managerId?: string | null;
 }
 
 export interface PagedResult<T> {
@@ -152,47 +154,6 @@ export interface BulkSlotsResult {
 export interface SlotFormValues {
   slotType: SlotTypeName;
   isNearElevator: boolean;
-}
-
-export interface LotPricing {
-  id: string;
-  parkingLotId: string;
-  version: number;
-  effectiveFrom: string;
-  isCurrent: boolean;
-  isScheduled: boolean;
-  currency: string;
-  graceMinutes: number;
-  roundingMinutes: number;
-  firstBlockMinutes: number;
-  firstBlockPrice: number;
-  hourlyPrice: number;
-  extendedBlockMinutes: number;
-  extendedBlockPrice: number;
-  overnightFee: number;
-  overnightStart: string;
-  overnightEnd: string;
-  monthlyFee: number;
-  maxDynamicMultiplier: number;
-  createdAt: string;
-  createdBy: string | null;
-}
-
-/** Body PUT bảng giá: tạo phiên bản mới. effectiveFrom = ISO UTC, null = áp dụng ngay. */
-export interface PricingFormValues {
-  effectiveFrom: string | null;
-  graceMinutes: number | null;
-  roundingMinutes: number | null;
-  firstBlockMinutes: number | null;
-  firstBlockPrice: number | null;
-  hourlyPrice: number | null;
-  extendedBlockMinutes: number | null;
-  extendedBlockPrice: number | null;
-  overnightFee: number | null;
-  overnightStart: string;
-  overnightEnd: string;
-  monthlyFee: number | null;
-  maxDynamicMultiplier: number | null;
 }
 
 // ── Nhãn tiếng Việt ─────────────────────────────────────────────────────

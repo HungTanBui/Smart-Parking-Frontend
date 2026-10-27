@@ -26,6 +26,7 @@ import {
   LotPricingPolicy,
   UpdatePricingRequest,
 } from '@/domain/entities/pricing-policy.entity';
+import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 import type {
   BulkSlotsResult,
   BulkSlotsValues,
@@ -33,23 +34,43 @@ import type {
   LotFloor,
   LotFormValues,
   LotListQuery,
-  LotPricing,
   LotSlot,
   LotStatus,
   LotZone,
   ManagedParkingLot,
   PagedResult,
-  PricingFormValues,
   SlotFormValues,
   ZoneFormValues,
 } from '@/domain/entities/parking-lot-management.entity';
 
+/** Chủ bãi (Manager) quản lý bãi của mình: sửa thông tin, tầng/khu/ô, bảng giá, dashboard. */
+const MANAGER_LOTS = '/manager/parking-lots';
+/** Admin: tạo bãi, giao Manager, ngừng / mở lại. */
+const ADMIN_LOTS = '/admin/parking-lots';
+
+export interface ParkingLotListParams {
+  search?: string;
+  status?: ParkingLotStatus | string;
+  includeInactive?: boolean;
+  page?: number;
+  pageSize?: number;
+  userLat?: number;
+  userLng?: number;
+  radiusMeters?: number;
+  minPrice?: number;
+  maxPrice?: number;
+  hasAvailableSlots?: boolean;
+  hasEvCharging?: boolean;
+  sortBy?: 'distance' | 'price' | 'available' | 'name' | string;
+  sortOrder?: 'asc' | 'desc' | string;
+}
+
 /**
  * Service quản lý Bãi đỗ xe và Cấu trúc Bãi (ParkingLotService)
  * Tương ứng các Controllers trên Backend SmartParking.Parking.API:
- * - /api/v1/parking-lots (ParkingLotsController)
- * - /api/v1/parking-lots/{lotId}/... (ParkingStructureController)
- * - /api/v1/parking-lots/{lotId}/pricing (ParkingLotPricingController)
+ * - /api/v1/parking-lots/... : đọc công khai (danh sách, chi tiết, giá hiện hành)
+ * - /api/v1/manager/parking-lots/... : chủ bãi (Manager) quản lý bãi của mình
+ * - /api/v1/admin/parking-lots/... : Admin tạo bãi, giao Manager, ngừng / mở lại
  */
 export class ParkingLotService {
   // ==========================================
@@ -59,22 +80,16 @@ export class ParkingLotService {
   /**
    * Lấy danh sách bãi đỗ xe có phân trang và bộ lọc nâng cao (US-3.2)
    */
-  static async getParkingLots(params?: {
-    search?: string;
-    status?: ParkingLotStatus | string;
-    includeInactive?: boolean;
-    page?: number;
-    pageSize?: number;
-    userLat?: number;
-    userLng?: number;
-    radiusMeters?: number;
-    minPrice?: number;
-    maxPrice?: number;
-    hasAvailableSlots?: boolean;
-    hasEvCharging?: boolean;
-    sortBy?: 'distance' | 'price' | 'available' | 'name' | string;
-    sortOrder?: 'asc' | 'desc' | string;
-  }): Promise<ParkingLotListResponse> {
+  static async getParkingLots(params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
+    return this.fetchLotList('/parking-lots', params);
+  }
+
+  /** Bãi do tài khoản Manager đang đăng nhập quản lý (kể cả bãi đã bị Admin ngừng hoạt động). Backend cho tối đa 50 / trang. */
+  static async getMyLots(params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
+    return this.fetchLotList(MANAGER_LOTS, { pageSize: 50, ...params });
+  }
+
+  private static async fetchLotList(base: string, params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
     try {
       const queryParams = new URLSearchParams();
       if (params?.search) queryParams.set('search', params.search);
@@ -95,7 +110,7 @@ export class ParkingLotService {
       if (params?.sortOrder) queryParams.set('sortOrder', params.sortOrder);
 
       const queryStr = queryParams.toString();
-      const endpoint = queryStr ? `/parking-lots?${queryStr}` : '/parking-lots';
+      const endpoint = queryStr ? `${base}?${queryStr}` : base;
 
       const res = await parkingApiClient.get<ParkingLotListResponse | ParkingLotDto[]>(endpoint);
       
@@ -138,7 +153,7 @@ export class ParkingLotService {
    */
   static async createLot(data: CreateParkingLotRequest | Partial<ParkingLot>): Promise<ParkingLot | null> {
     try {
-      const res = await parkingApiClient.post<ParkingLot>('/parking-lots', data);
+      const res = await parkingApiClient.post<ParkingLot>(ADMIN_LOTS, data);
       return res.data || null;
     } catch (err) {
       console.warn('[ParkingLotService] createLot error:', err);
@@ -152,7 +167,7 @@ export class ParkingLotService {
    * Lỗi được ném ra (ApiError: message tiếng Việt + errors theo trường) để form hiển thị.
    */
   static async updateLot(lotId: string, data: UpdateParkingLotRequest): Promise<ParkingLot | null> {
-    const res = await parkingApiClient.put<ParkingLot>(`/parking-lots/${lotId}`, data);
+    const res = await parkingApiClient.put<ParkingLot>(`${MANAGER_LOTS}/${lotId}`, data);
     return res.data || null;
   }
 
@@ -166,7 +181,7 @@ export class ParkingLotService {
   ): Promise<ParkingLot | null> {
     try {
       const payload: ChangeParkingLotStatusRequest = { status, reason };
-      const res = await parkingApiClient.patch<ParkingLot>(`/parking-lots/${lotId}/status`, payload);
+      const res = await parkingApiClient.patch<ParkingLot>(`${MANAGER_LOTS}/${lotId}/status`, payload);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] changeLotStatus(${lotId}, ${status}) error:`, err);
@@ -179,7 +194,7 @@ export class ParkingLotService {
    */
   static async deactivateLot(lotId: string): Promise<ParkingLot | null> {
     try {
-      const res = await parkingApiClient.post<ParkingLot>(`/parking-lots/${lotId}/deactivate`);
+      const res = await parkingApiClient.post<ParkingLot>(`${ADMIN_LOTS}/${lotId}/deactivate`);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] deactivateLot(${lotId}) error:`, err);
@@ -192,12 +207,36 @@ export class ParkingLotService {
    */
   static async activateLot(lotId: string): Promise<ParkingLot | null> {
     try {
-      const res = await parkingApiClient.post<ParkingLot>(`/parking-lots/${lotId}/activate`);
+      const res = await parkingApiClient.post<ParkingLot>(`${ADMIN_LOTS}/${lotId}/activate`);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] activateLot(${lotId}) error:`, err);
       return null;
     }
+  }
+
+  /** Manager xem bãi của mình (kể cả khi bãi đã ngừng hoạt động). Bãi của người khác → null (backend trả 404). */
+  static async getManagedLot(lotId: string): Promise<ParkingLot | null> {
+    try {
+      const res = await parkingApiClient.get<ParkingLot>(`${MANAGER_LOTS}/${lotId}`);
+      return res.data || null;
+    } catch (err) {
+      console.warn(`[ParkingLotService] getManagedLot(${lotId}) error:`, err);
+      return null;
+    }
+  }
+
+  /**
+   * Số liệu dashboard của một bãi (Manager). from/to dạng 'yyyy-MM-dd' theo giờ VN; bỏ trống = 7 ngày gần nhất.
+   * Lỗi được ném ra (ApiError) để trang hiển thị.
+   */
+  static async getDashboard(lotId: string, from?: string, to?: string): Promise<LotDashboard | null> {
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const qs = params.toString();
+    const res = await parkingApiClient.get<LotDashboard>(`${MANAGER_LOTS}/${lotId}/dashboard${qs ? `?${qs}` : ''}`);
+    return res.data || null;
   }
 
   // ==========================================
@@ -209,7 +248,7 @@ export class ParkingLotService {
    */
   static async getFloors(lotId: string): Promise<ParkingFloor[]> {
     try {
-      const res = await parkingApiClient.get<ParkingFloor[]>(`/parking-lots/${lotId}/floors`);
+      const res = await parkingApiClient.get<ParkingFloor[]>(`${MANAGER_LOTS}/${lotId}/floors`);
       return res.data || [];
     } catch (err) {
       console.warn(`[ParkingLotService] getFloors(${lotId}) error:`, err);
@@ -222,7 +261,7 @@ export class ParkingLotService {
    */
   static async getFloorById(lotId: string, floorId: string): Promise<ParkingFloor | null> {
     try {
-      const res = await parkingApiClient.get<ParkingFloor>(`/parking-lots/${lotId}/floors/${floorId}`);
+      const res = await parkingApiClient.get<ParkingFloor>(`${MANAGER_LOTS}/${lotId}/floors/${floorId}`);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] getFloorById error:`, err);
@@ -235,7 +274,7 @@ export class ParkingLotService {
    */
   static async createFloor(lotId: string, data: CreateFloorRequest): Promise<ParkingFloor | null> {
     try {
-      const res = await parkingApiClient.post<ParkingFloor>(`/parking-lots/${lotId}/floors`, data);
+      const res = await parkingApiClient.post<ParkingFloor>(`${MANAGER_LOTS}/${lotId}/floors`, data);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] createFloor error:`, err);
@@ -248,7 +287,7 @@ export class ParkingLotService {
    */
   static async updateFloor(lotId: string, floorId: string, data: UpdateFloorRequest): Promise<ParkingFloor | null> {
     try {
-      const res = await parkingApiClient.put<ParkingFloor>(`/parking-lots/${lotId}/floors/${floorId}`, data);
+      const res = await parkingApiClient.put<ParkingFloor>(`${MANAGER_LOTS}/${lotId}/floors/${floorId}`, data);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] updateFloor error:`, err);
@@ -261,7 +300,7 @@ export class ParkingLotService {
    */
   static async deleteFloor(lotId: string, floorId: string): Promise<boolean> {
     try {
-      await parkingApiClient.delete(`/parking-lots/${lotId}/floors/${floorId}`);
+      await parkingApiClient.delete(`${MANAGER_LOTS}/${lotId}/floors/${floorId}`);
       return true;
     } catch (err) {
       console.warn(`[ParkingLotService] deleteFloor error:`, err);
@@ -278,7 +317,7 @@ export class ParkingLotService {
    */
   static async getZones(lotId: string, floorId: string): Promise<ParkingZone[]> {
     try {
-      const res = await parkingApiClient.get<ParkingZone[]>(`/parking-lots/${lotId}/floors/${floorId}/zones`);
+      const res = await parkingApiClient.get<ParkingZone[]>(`${MANAGER_LOTS}/${lotId}/floors/${floorId}/zones`);
       return res.data || [];
     } catch (err) {
       console.warn(`[ParkingLotService] getZones error:`, err);
@@ -291,7 +330,7 @@ export class ParkingLotService {
    */
   static async getZoneById(lotId: string, zoneId: string): Promise<ParkingZone | null> {
     try {
-      const res = await parkingApiClient.get<ParkingZone>(`/parking-lots/${lotId}/zones/${zoneId}`);
+      const res = await parkingApiClient.get<ParkingZone>(`${MANAGER_LOTS}/${lotId}/zones/${zoneId}`);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] getZoneById error:`, err);
@@ -304,7 +343,7 @@ export class ParkingLotService {
    */
   static async createZone(lotId: string, floorId: string, data: CreateZoneRequest): Promise<ParkingZone | null> {
     try {
-      const res = await parkingApiClient.post<ParkingZone>(`/parking-lots/${lotId}/floors/${floorId}/zones`, data);
+      const res = await parkingApiClient.post<ParkingZone>(`${MANAGER_LOTS}/${lotId}/floors/${floorId}/zones`, data);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] createZone error:`, err);
@@ -317,7 +356,7 @@ export class ParkingLotService {
    */
   static async updateZone(lotId: string, zoneId: string, data: UpdateZoneRequest): Promise<ParkingZone | null> {
     try {
-      const res = await parkingApiClient.put<ParkingZone>(`/parking-lots/${lotId}/zones/${zoneId}`, data);
+      const res = await parkingApiClient.put<ParkingZone>(`${MANAGER_LOTS}/${lotId}/zones/${zoneId}`, data);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] updateZone error:`, err);
@@ -330,7 +369,7 @@ export class ParkingLotService {
    */
   static async deleteZone(lotId: string, zoneId: string): Promise<boolean> {
     try {
-      await parkingApiClient.delete(`/parking-lots/${lotId}/zones/${zoneId}`);
+      await parkingApiClient.delete(`${MANAGER_LOTS}/${lotId}/zones/${zoneId}`);
       return true;
     } catch (err) {
       console.warn(`[ParkingLotService] deleteZone error:`, err);
@@ -347,7 +386,7 @@ export class ParkingLotService {
    */
   static async getSlotsByZone(lotId: string, zoneId: string): Promise<ManagedSlotDto[]> {
     try {
-      const res = await parkingApiClient.get<ManagedSlotDto[]>(`/parking-lots/${lotId}/zones/${zoneId}/slots`);
+      const res = await parkingApiClient.get<ManagedSlotDto[]>(`${MANAGER_LOTS}/${lotId}/zones/${zoneId}/slots`);
       return res.data || [];
     } catch (err) {
       console.warn(`[ParkingLotService] getSlotsByZone error:`, err);
@@ -360,7 +399,7 @@ export class ParkingLotService {
    */
   static async getSlotById(lotId: string, slotId: string): Promise<ManagedSlotDto | null> {
     try {
-      const res = await parkingApiClient.get<ManagedSlotDto>(`/parking-lots/${lotId}/slots/${slotId}`);
+      const res = await parkingApiClient.get<ManagedSlotDto>(`${MANAGER_LOTS}/${lotId}/slots/${slotId}`);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] getSlotById error:`, err);
@@ -379,7 +418,7 @@ export class ParkingLotService {
   ): Promise<BulkCreateSlotsResult | null> {
     try {
       const res = await parkingApiClient.post<BulkCreateSlotsResult>(
-        `/parking-lots/${lotId}/zones/${zoneId}/slots/bulk`,
+        `${MANAGER_LOTS}/${lotId}/zones/${zoneId}/slots/bulk`,
         data
       );
       return res.data || null;
@@ -398,7 +437,7 @@ export class ParkingLotService {
     data: UpdateSlotRequest
   ): Promise<ManagedSlotDto | null> {
     try {
-      const res = await parkingApiClient.put<ManagedSlotDto>(`/parking-lots/${lotId}/slots/${slotId}`, data);
+      const res = await parkingApiClient.put<ManagedSlotDto>(`${MANAGER_LOTS}/${lotId}/slots/${slotId}`, data);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] updateSlot error:`, err);
@@ -411,7 +450,7 @@ export class ParkingLotService {
    */
   static async deleteSlot(lotId: string, slotId: string): Promise<boolean> {
     try {
-      await parkingApiClient.delete(`/parking-lots/${lotId}/slots/${slotId}`);
+      await parkingApiClient.delete(`${MANAGER_LOTS}/${lotId}/slots/${slotId}`);
       return true;
     } catch (err) {
       console.warn(`[ParkingLotService] deleteSlot error:`, err);
@@ -441,7 +480,7 @@ export class ParkingLotService {
    */
   static async getPricingHistory(lotId: string): Promise<LotPricingPolicy[]> {
     try {
-      const res = await parkingApiClient.get<LotPricingPolicy[]>(`/parking-lots/${lotId}/pricing/history`);
+      const res = await parkingApiClient.get<LotPricingPolicy[]>(`${MANAGER_LOTS}/${lotId}/pricing/history`);
       return res.data || [];
     } catch (err) {
       console.warn(`[ParkingLotService] getPricingHistory(${lotId}) error:`, err);
@@ -455,7 +494,7 @@ export class ParkingLotService {
    * để form hiển thị, không trả null như các hàm đọc.
    */
   static async updatePricing(lotId: string, data: UpdatePricingRequest): Promise<LotPricingPolicy | null> {
-    const res = await parkingApiClient.put<LotPricingPolicy>(`/parking-lots/${lotId}/pricing`, data);
+    const res = await parkingApiClient.put<LotPricingPolicy>(`${MANAGER_LOTS}/${lotId}/pricing`, data);
     return res.data || null;
   }
 
@@ -489,7 +528,7 @@ export class ParkingLotService {
       `[ParkingLotService] saveLayout(${lotId}, ${floorId}) - [UNIMPLEMENTED]: Backend chưa hỗ trợ endpoint lưu toàn bộ tầng.`
     );
     try {
-      await parkingApiClient.post(`/parking-lots/${lotId}/floors/${floorId}/layout`, layoutData);
+      await parkingApiClient.post(`${MANAGER_LOTS}/${lotId}/floors/${floorId}/layout`, layoutData);
       return { success: true, isImplemented: true, message: 'Đã lưu sơ đồ thành công.' };
     } catch {
       return {
@@ -501,14 +540,14 @@ export class ParkingLotService {
   }
 }
 
-// ── Quản lý bãi đỗ (Admin / Manager) ────────────────────────────────────
+// ── Quản lý bãi đỗ (Manager quản lý bãi của mình; Admin tạo / ngừng / mở lại) ──
 // Gọi thẳng Parking service qua VITE_PARKING_API_URL (giống parking-spot.service), hợp đồng API:
 // PARKING_LOT_API_CONTRACT.md. Lỗi ném ApiError (message tiếng Việt + errors theo từng trường).
 
 const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
 const parkingApi = createApiClient(PARKING_API_URL);
 
-const LOTS = '/parking-lots';
+const LOTS = MANAGER_LOTS;
 const lotUrl = (lotId: string) => `${LOTS}/${encodeURIComponent(lotId)}`;
 
 const unwrap = <T>(response: { data?: T }): T => response.data as T;
@@ -550,7 +589,17 @@ export const buildLotListQuery = (query: LotListQuery = {}): string => {
 };
 
 export const parkingLotAdminService = {
-  // ── Bãi đỗ ──
+  // ── Admin: tất cả bãi (kể cả đã ngừng, có managerId), giao chủ bãi ──
+  async getAdminLots(query: LotListQuery = {}): Promise<PagedResult<ManagedParkingLot>> {
+    return unwrap(await parkingApi.get<PagedResult<ManagedParkingLot>>(`${ADMIN_LOTS}${buildLotListQuery(query)}`));
+  },
+
+  /** managerId = null → bỏ chủ bãi. */
+  async assignManager(lotId: string, managerId: string | null): Promise<ManagedParkingLot> {
+    return unwrap(await parkingApi.put<ManagedParkingLot>(`${ADMIN_LOTS}/${encodeURIComponent(lotId)}/manager`, { managerId }));
+  },
+
+  // ── Bãi đỗ (chủ bãi) ──
   async getLots(query: LotListQuery = {}): Promise<PagedResult<ManagedParkingLot>> {
     return unwrap(await parkingApi.get<PagedResult<ManagedParkingLot>>(`${LOTS}${buildLotListQuery(query)}`));
   },
@@ -560,7 +609,7 @@ export const parkingLotAdminService = {
   },
 
   async createLot(values: LotFormValues): Promise<ManagedParkingLot> {
-    return unwrap(await parkingApi.post<ManagedParkingLot>(LOTS, toLotRequestBody(values, true)));
+    return unwrap(await parkingApi.post<ManagedParkingLot>(ADMIN_LOTS, toLotRequestBody(values, true)));
   },
 
   async updateLot(lotId: string, values: LotFormValues): Promise<ManagedParkingLot> {
@@ -572,11 +621,11 @@ export const parkingLotAdminService = {
   },
 
   async deactivateLot(lotId: string): Promise<ManagedParkingLot> {
-    return unwrap(await parkingApi.post<ManagedParkingLot>(`${lotUrl(lotId)}/deactivate`));
+    return unwrap(await parkingApi.post<ManagedParkingLot>(`${ADMIN_LOTS}/${encodeURIComponent(lotId)}/deactivate`));
   },
 
   async activateLot(lotId: string): Promise<ManagedParkingLot> {
-    return unwrap(await parkingApi.post<ManagedParkingLot>(`${lotUrl(lotId)}/activate`));
+    return unwrap(await parkingApi.post<ManagedParkingLot>(`${ADMIN_LOTS}/${encodeURIComponent(lotId)}/activate`));
   },
 
   // ── Tầng ──
@@ -656,19 +705,6 @@ export const parkingLotAdminService = {
 
   async deleteSlot(lotId: string, slotId: string): Promise<void> {
     await parkingApi.delete(`${lotUrl(lotId)}/slots/${encodeURIComponent(slotId)}`);
-  },
-
-  // ── Bảng giá ──
-  async getPricing(lotId: string): Promise<LotPricing> {
-    return unwrap(await parkingApi.get<LotPricing>(`${lotUrl(lotId)}/pricing`));
-  },
-
-  async getPricingHistory(lotId: string): Promise<LotPricing[]> {
-    return unwrap(await parkingApi.get<LotPricing[]>(`${lotUrl(lotId)}/pricing/history`)) ?? [];
-  },
-
-  async updatePricing(lotId: string, values: PricingFormValues): Promise<LotPricing> {
-    return unwrap(await parkingApi.put<LotPricing>(`${lotUrl(lotId)}/pricing`, values));
   },
 };
 

@@ -38,8 +38,10 @@ const lot = (overrides: Partial<ParkingLot> = {}): ParkingLot => ({
 describe('LotInfoPanel', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // Chủ bãi đọc bãi qua API /manager (thấy cả bãi đã ngừng); vai trò khác đọc API công khai
+    vi.spyOn(ParkingLotService, 'getManagedLot').mockResolvedValue(lot());
     vi.spyOn(ParkingLotService, 'getLotById').mockResolvedValue(lot());
-    useUserStore.getState().login({ name: 'Admin', role: 'admin' });
+    useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
   });
 
   it('loads every field of the lot; the code is shown read-only', async () => {
@@ -136,12 +138,13 @@ describe('LotInfoPanel', () => {
     expect(await screen.findByText('Đã có bãi đỗ cùng tên tại địa chỉ này.')).toBeInTheDocument();
   });
 
-  it('manager sees the information read-only', async () => {
-    useUserStore.getState().login({ name: 'Manager', role: 'manager' });
+  it('admin sees the information read-only (only the lot owner edits)', async () => {
+    useUserStore.getState().login({ name: 'Admin', role: 'admin' });
     render(<LotInfoPanel lotId="L" />);
 
     expect(await screen.findByLabelText(/Tên bãi đỗ/)).toBeDisabled();
     expect(screen.queryByRole('button', { name: /Lưu thông tin/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Chế độ xem: chỉ Admin được sửa thông tin bãi.')).toBeInTheDocument();
+    expect(screen.getByText('Chế độ xem: chỉ chủ bãi được sửa thông tin bãi.')).toBeInTheDocument();
+    expect(ParkingLotService.getManagedLot).not.toHaveBeenCalled();
   });
 });

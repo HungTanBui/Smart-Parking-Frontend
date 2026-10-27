@@ -4,8 +4,10 @@ import LandingPage from './pages/customer/LandingPage';
 import UserProfilePage from './pages/customer/UserProfilePage';
 import VehiclesPage from './pages/customer/VehiclesPage';
 import LotOverviewPage from './pages/customer/LotOverviewPage';
-import MultiLotOverviewPage from './pages/admin/MultiLotOverviewPage';
+import AdminLotsPage from './pages/admin/AdminLotsPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
+import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
+import ManagerPricingPage from './pages/manager/ManagerPricingPage';
 import LotAdminDetailPage from './pages/admin/LotAdminDetailPage';
 import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
 import UserManagementPage from './pages/admin/UserManagementPage';
@@ -16,19 +18,19 @@ import BookingPage from './pages/customer/BookingPage';
 import BookingHistoryPage from './pages/customer/BookingHistoryPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
-import { useUserStore } from './stores/useUserStore';
+import { useUserStore, homePathForRole } from './stores/useUserStore';
 
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
 
 /**
  * Route khởi động cho trang gốc (/):
- * - Nếu là Admin / Manager đã đăng nhập: Chuyển hướng trực tiếp vào trang chủ quản trị (/admin - Tổng quan hệ thống).
+ * - Admin đã đăng nhập → /admin; Manager (chủ bãi) → /manager (dashboard).
  * - Khách vãng lai hoặc khách hàng: Hiển thị LandingPage giới thiệu dịch vụ.
  */
 const StartupRoute: React.FC = () => {
   const { isLoggedIn, role } = useUserStore();
   if (isLoggedIn && (role === 'admin' || role === 'manager')) {
-    return <Navigate to="/admin" replace />;
+    return <Navigate to={homePathForRole(role)} replace />;
   }
   return <LandingPage />;
 };
@@ -140,35 +142,61 @@ function App() {
           />
           <Route path="/cars" element={<Navigate to="/vehicles" replace />} />
 
-          {/* Protected Admin Routes (Bắt buộc đăng nhập & yêu cầu quyền quản trị) */}
+          {/* Admin: tạo bãi, giao chủ bãi, ngừng / mở lại (trang quản lý user do màn hình khác) */}
           <Route
             path="/admin"
             element={
-              <ProtectedRoute allowedRoles={['admin', 'manager']}>
-                <MultiLotOverviewPage />
+              <ProtectedRoute allowedRoles={['admin']}>
+                <Navigate to="/admin/lots" replace />
               </ProtectedRoute>
             }
           />
           <Route
             path="/admin/lots"
             element={
-              <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <ProtectedRoute allowedRoles={['admin']}>
+                <AdminLotsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Chủ bãi (Manager): dashboard, bãi của mình, sơ đồ / thông tin / bảng giá */}
+          <Route
+            path="/manager"
+            element={
+              <ProtectedRoute allowedRoles={['manager']}>
+                <ManagerDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/lots"
+            element={
+              <ProtectedRoute allowedRoles={['manager']}>
                 <LotManagementPage />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/admin/lots/:lotId"
+            path="/manager/lots/:lotId"
             element={
-              <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <ProtectedRoute allowedRoles={['manager']}>
                 <LotAdminDetailPage />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/admin/layout-editor"
+            path="/manager/pricing"
             element={
-              <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <ProtectedRoute allowedRoles={['manager']}>
+                <ManagerPricingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/layout-editor"
+            element={
+              <ProtectedRoute allowedRoles={['manager']}>
                 <LotLayoutEditorPage />
               </ProtectedRoute>
             }

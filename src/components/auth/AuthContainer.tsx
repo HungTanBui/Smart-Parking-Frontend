@@ -18,7 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useUserStore, normalizeRole } from '@/stores/useUserStore';
+import { useUserStore, normalizeRole, homePathForRole } from '@/stores/useUserStore';
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { isGoogleAuthEnabled } from './googleAuthConfig';
@@ -262,7 +262,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
                 onSuccess({ email: emailToVerify, name: signUpName });
               } else {
                 const currentRole = normalizeRole(loggedUserRole);
-                const defaultTarget = currentRole === 'admin' || currentRole === 'manager' ? '/admin' : '/lots/lot-central';
+                const defaultTarget = homePathForRole(currentRole);
                 navigate(defaultTarget);
               }
               if (onClose) onClose();
@@ -385,7 +385,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
         onSuccess({ email: data.user.email, name: data.user.fullName });
       } else {
         const currentRole = normalizeRole(data.user.role);
-        const defaultTarget = currentRole === 'admin' || currentRole === 'manager' ? '/admin' : '/lots/lot-central';
+        const defaultTarget = homePathForRole(currentRole);
         navigate(defaultTarget);
       }
       if (onClose) onClose();

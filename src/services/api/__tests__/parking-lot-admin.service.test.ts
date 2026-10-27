@@ -52,7 +52,7 @@ describe('parkingLotAdminService', () => {
     const result = await parkingLotAdminService.getLots({ search: 'da nang' });
 
     const call = lastCall(fetchMock);
-    expect(call.url).toBe(`${BASE}/parking-lots?search=da+nang&page=1&pageSize=20`);
+    expect(call.url).toBe(`${BASE}/manager/parking-lots?search=da+nang&page=1&pageSize=20`);
     expect(call.method).toBe('GET');
     expect(call.headers.Authorization).toBe('Bearer admin-token');
     expect(result.totalCount).toBe(0);
@@ -64,7 +64,7 @@ describe('parkingLotAdminService', () => {
     const lot = await parkingLotAdminService.createLot(formValues);
 
     const call = lastCall(fetchMock);
-    expect(call.url).toBe(`${BASE}/parking-lots`);
+    expect(call.url).toBe(`${BASE}/admin/parking-lots`);
     expect(call.method).toBe('POST');
     expect(call.body).toMatchObject({
       code: null,
@@ -83,61 +83,59 @@ describe('parkingLotAdminService', () => {
     await parkingLotAdminService.updateLot('lot-1', { ...formValues, code: 'khac', is24Hours: true });
 
     const call = lastCall(fetchMock);
-    expect(call.url).toBe(`${BASE}/parking-lots/lot-1`);
+    expect(call.url).toBe(`${BASE}/manager/parking-lots/lot-1`);
     expect(call.method).toBe('PUT');
     expect(call.body).not.toHaveProperty('code');
     expect(call.body.openTime).toBeNull();
     expect(toLotRequestBody(formValues, true)).toHaveProperty('code', null);
   });
 
-  it('status, deactivate and activate hit the right endpoints', async () => {
+  it('status goes to the lot owner API; deactivate and activate to the admin API', async () => {
     await parkingLotAdminService.changeStatus('lot-1', 'Maintenance', '  Sửa ống  ');
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/lot-1/status`, method: 'PATCH', body: { status: 'Maintenance', reason: 'Sửa ống' } });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/lot-1/status`, method: 'PATCH', body: { status: 'Maintenance', reason: 'Sửa ống' } });
 
     await parkingLotAdminService.deactivateLot('lot-1');
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/lot-1/deactivate`, method: 'POST' });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/admin/parking-lots/lot-1/deactivate`, method: 'POST' });
 
     await parkingLotAdminService.activateLot('lot-1');
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/lot-1/activate`, method: 'POST' });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/admin/parking-lots/lot-1/activate`, method: 'POST' });
+  });
+
+  it('admin lists every lot and assigns / removes the lot owner', async () => {
+    await parkingLotAdminService.getAdminLots({ search: 'q', page: 2 });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/admin/parking-lots?search=q&page=2&pageSize=20`, method: 'GET' });
+
+    await parkingLotAdminService.assignManager('lot-1', 'mgr-1');
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/admin/parking-lots/lot-1/manager`, method: 'PUT', body: { managerId: 'mgr-1' } });
+
+    await parkingLotAdminService.assignManager('lot-1', null);
+    expect(lastCall(fetchMock)).toMatchObject({ body: { managerId: null } });
   });
 
   it('floor / zone / slot endpoints follow the nested routes', async () => {
     await parkingLotAdminService.createFloor('L', { floorNumber: -1, name: ' Hầm 1 ', slotPrefix: 'b1', isRooftop: false });
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/floors`, method: 'POST', body: { floorNumber: -1, name: 'Hầm 1', slotPrefix: 'B1' } });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/floors`, method: 'POST', body: { floorNumber: -1, name: 'Hầm 1', slotPrefix: 'B1' } });
 
     await parkingLotAdminService.updateFloor('L', 'F', { floorNumber: 1, name: 'T1', slotPrefix: 'X', isRooftop: true });
     expect(lastCall(fetchMock).body).not.toHaveProperty('slotPrefix');
 
     await parkingLotAdminService.deleteFloor('L', 'F');
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/floors/F`, method: 'DELETE' });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/floors/F`, method: 'DELETE' });
 
     await parkingLotAdminService.createZone('L', 'F', { zoneCode: ' a ', zoneName: 'Khu A' });
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/floors/F/zones`, body: { zoneCode: 'A', zoneName: 'Khu A' } });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/floors/F/zones`, body: { zoneCode: 'A', zoneName: 'Khu A' } });
 
     await parkingLotAdminService.updateZone('L', 'Z', { zoneCode: 'B', zoneName: 'Khu', description: '' });
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/zones/Z`, method: 'PUT', body: { zoneName: 'Khu', description: null } });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/zones/Z`, method: 'PUT', body: { zoneName: 'Khu', description: null } });
 
     await parkingLotAdminService.bulkCreateSlots('L', 'Z', { count: 10, startNumber: null, slotType: 'EV' });
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/zones/Z/slots/bulk`, method: 'POST', body: { count: 10, startNumber: null, slotType: 'EV' } });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/zones/Z/slots/bulk`, method: 'POST', body: { count: 10, startNumber: null, slotType: 'EV' } });
 
     await parkingLotAdminService.updateSlot('L', 'S', { slotType: 'Handicap', isNearElevator: true });
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/slots/S`, method: 'PUT', body: { slotType: 'Handicap', isNearElevator: true } });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/slots/S`, method: 'PUT', body: { slotType: 'Handicap', isNearElevator: true } });
 
     await parkingLotAdminService.deleteSlot('L', 'S');
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/slots/S`, method: 'DELETE' });
-  });
-
-  it('pricing endpoints', async () => {
-    await parkingLotAdminService.getPricing('L');
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/pricing`, method: 'GET' });
-    await parkingLotAdminService.getPricingHistory('L');
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/pricing/history`, method: 'GET' });
-    await parkingLotAdminService.updatePricing('L', {
-      effectiveFrom: null, graceMinutes: 15, roundingMinutes: 15, firstBlockMinutes: 90, firstBlockPrice: 30000, hourlyPrice: 10000,
-      extendedBlockMinutes: 720, extendedBlockPrice: 75000, overnightFee: 50000, overnightStart: '22:00', overnightEnd: '06:00',
-      monthlyFee: 1600000, maxDynamicMultiplier: 1.5,
-    });
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/parking-lots/L/pricing`, method: 'PUT', body: { hourlyPrice: 10000, effectiveFrom: null } });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/slots/S`, method: 'DELETE' });
   });
 
   it('turns backend errors into ApiError with the Vietnamese message and field errors', async () => {
