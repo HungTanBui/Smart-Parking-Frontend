@@ -3,6 +3,9 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 
 const vneidMock = vi.hoisted(() => ({ enabled: true, startVneid: vi.fn() }));
+const toastMock = vi.hoisted(() => ({ success: vi.fn() }));
+
+vi.mock('sonner', () => ({ toast: toastMock }));
 
 vi.mock('@/services/auth/vneid', () => ({
   get isVneidEnabled() {
@@ -59,13 +62,19 @@ describe('VneidIdentityCard', () => {
   beforeEach(() => {
     vneidMock.enabled = true;
     vneidMock.startVneid.mockReset();
+    toastMock.success.mockReset();
   });
 
-  it('shows the verified badge and the linked notice', () => {
+  it('shows the verified badge and a success toast right after linking', () => {
     render(<VneidIdentityCard verified justLinked />);
     expect(screen.getByText('Đã định danh VNeID')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Đã liên kết VNeID');
+    expect(toastMock.success).toHaveBeenCalledWith('Đã liên kết VNeID với tài khoản.', { id: 'vneid-linked' });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shows no toast on a normal visit to a verified profile', () => {
+    render(<VneidIdentityCard verified />);
+    expect(toastMock.success).not.toHaveBeenCalled();
   });
 
   it('offers to link VNeID when not verified', async () => {

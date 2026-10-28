@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 import { isVneidEnabled } from '@/services/auth/vneid';
 import { VneidSignInButton } from './VneidSignInButton';
@@ -11,6 +12,11 @@ interface VneidIdentityCardProps {
 /** Thẻ "Định danh VNeID" trong Hồ sơ: huy hiệu đã định danh, hoặc nút liên kết VNeID. */
 export const VneidIdentityCard: React.FC<VneidIdentityCardProps> = ({ verified, justLinked = false }) => {
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Fixed id so StrictMode's double effect run shows one toast, not two.
+    if (justLinked && verified) toast.success('Đã liên kết VNeID với tài khoản.', { id: 'vneid-linked' });
+  }, [justLinked, verified]);
 
   if (!verified && !isVneidEnabled) return null;
 
@@ -41,7 +47,6 @@ export const VneidIdentityCard: React.FC<VneidIdentityCardProps> = ({ verified, 
           </div>
         )}
       </div>
-      {justLinked && verified && <p className="text-xs text-[var(--primary)]" role="status">Đã liên kết VNeID với tài khoản.</p>}
       {error && <p className="text-xs text-red-500" role="alert">{error}</p>}
     </div>
   );
