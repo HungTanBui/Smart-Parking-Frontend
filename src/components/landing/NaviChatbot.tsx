@@ -48,8 +48,23 @@ interface Message {
   degraded?: boolean;
   isError?: boolean;
   isNote?: boolean;
-  retry?: { query: string; channel: Channel };
+  retry?: { query: string; channel: Channel; noLocation?: boolean };
 }
+
+/** Result of a quiet question, shown next to the launcher while the chat stays closed. */
+interface Notice {
+  title: string;
+  detail?: string;
+  busy?: boolean;
+  /** Label of the button that opens the chat; defaults to "Xem lý do". */
+  action?: string;
+}
+
+/** First sentence of a reply without markdown, short enough for the notice bubble. */
+const firstSentence = (text: string) => {
+  const sentence = text.replace(/\*\*/g, '').split(/(?<=[.!?])\s|\n/)[0].trim();
+  return sentence.length > 120 ? `${sentence.slice(0, 117)}…` : sentence;
+};
 
 const INITIAL_MESSAGES: Message[] = [
   {
@@ -181,7 +196,8 @@ const ThinkingStage: React.FC<{ onCancel: () => void }> = ({ onCancel }) => {
         <Navi state="think" size={130} fidget={false} className="navi-pop" />
       </Suspense>
       <span className="text-xs font-semibold text-[#0b3b2c]">
-        Navi đang suy nghĩ… <span className="tabular-nums text-gray-400">{seconds}s</span>
+        {/* aria-hidden: screen readers would read the counter out every second */}
+        Navi đang suy nghĩ… <span className="tabular-nums text-gray-400" aria-hidden="true">{seconds}s</span>
       </span>
       {seconds >= 20 && (
         <span className="max-w-[260px] text-[11px] leading-snug text-gray-500">
@@ -209,8 +225,14 @@ const isPhoneWidth = () => window.matchMedia(PHONE_QUERY).matches;
 
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
-export const NaviChatbot: React.FC = () => {
+/** launcherLifted: the page has a bar at the bottom (lot map legend) that the launcher would cover. */
+export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLifted = false }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  // Always in the DOM: a live region mounted together with its text is often not read out
+  const [announcement, setAnnouncement] = useState('');
+  // ask() outlives the render it started in: the user may open the chat while a quiet question is running
+  const isOpenRef = useRef(false);
   const isPhone = useSyncExternalStore(subscribePhone, isPhoneWidth);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -243,9 +265,13 @@ export const NaviChatbot: React.FC = () => {
   const [launcherStart] = useState(savedLauncherOffset);
   const launcherX = useMotionValue(launcherStart.x);
   const launcherY = useMotionValue(launcherStart.y);
+  const openChat = () => {
+    setNotice(null);
+    setIsOpen(true);
+  };
   const openFromLauncher = () => {
     if (dragged.current) return;
-    setIsOpen(true);
+    openChat();
   };
   const saveLauncherOffset = () => {
     try {
@@ -256,14 +282,14 @@ export const NaviChatbot: React.FC = () => {
   };
 
   // The listener below is registered once, so it reaches the latest handleSend through this ref
-  const sendRef = useRef<(text: string) => void>(() => { });
+  const sendRef = useRef<(text: string, quiet?: boolean) => void>(() => { });
 
   useEffect(() => {
     // Listen for custom event to open chatbot from anywhere; a message in the event is sent as a question
     const handleOpenChat = (e: Event) => {
-      setIsOpen(true);
-      const message = (e as CustomEvent<OpenNaviChatDetail | undefined>).detail?.message;
-      if (message) sendRef.current(message);
+      const detail = (e as CustomEvent<OpenNaviChatDetail | undefined>).detail;
+      if (!detail?.quiet) openChat();
+      if (detail?.message) sendRef.current(detail.message, detail.quiet);
     };
     window.addEventListener(OPEN_NAVI_CHAT, handleOpenChat);
     return () => window.removeEventListener(OPEN_NAVI_CHAT, handleOpenChat);
@@ -291,6 +317,7 @@ export const NaviChatbot: React.FC = () => {
 
   // Closing unmounts the dialog: hand focus back to the launcher so keyboard users don't restart from the top of the page
   useEffect(() => {
+    isOpenRef.current = isOpen;
     if (isOpen) wasOpen.current = true;
     else if (wasOpen.current) launcherRef.current?.focus();
   }, [isOpen]);
@@ -357,7 +384,7 @@ export const NaviChatbot: React.FC = () => {
 
   const ask = async (
     call: (signal: AbortSignal) => Promise<{ data?: ChatReply }>,
-    options: { readAloud?: boolean; retry?: Message['retry'] } = {},
+    options: { readAloud?: boolean; retry?: Message['retry']; quiet?: boolean } = {},
   ) => {
     const controller = new AbortController();
     abortRef.current = controller;
@@ -372,6 +399,14 @@ export const NaviChatbot: React.FC = () => {
         // Navi picked a slot: the open map page of that lot selects it right away (2D: Navi walks there, 3D: the camera flies)
         const slot = data.actions?.map(slotOf).find((s) => s !== null);
         if (slot) selectSlotOnPage(slot);
+        // Chat opened meanwhile: the answer is already in front of the user, a notice would show up again after closing
+        if (options.quiet && !isOpenRef.current) {
+          const detail = firstSentence(data.reply);
+          setAnnouncement(slot ? `Navi chọn ô ${slot.slotCode}. ${detail}` : detail);
+          // A draft to confirm or a Retry button is only usable inside the chat; never act on the user's behalf
+          if (data.pendingActions?.length || data.degraded) openChat();
+          else setNotice(slot ? { title: `Navi chọn ô ${slot.slotCode}`, detail } : { title: detail });
+        }
         if (options.readAloud) {
           setIsSpeaking(true);
           speak(data.reply, data.speechId ? assistantService.speechUrl(data.speechId) : null).finally(() =>
@@ -380,45 +415,68 @@ export const NaviChatbot: React.FC = () => {
         }
       }
     } catch (err) {
-      push(
+      const failure: Message =
         controller.signal.aborted && !(err instanceof ApiError && err.status)
           ? { id: newId(), sender: 'navi', text: 'Đã huỷ câu hỏi.', timestamp: now(), isNote: true, retry: options.retry }
-          : { id: newId(), sender: 'navi', text: errorText(err), timestamp: now(), isError: true, retry: options.retry },
-      );
+          : { id: newId(), sender: 'navi', text: errorText(err), timestamp: now(), isError: true, retry: options.retry };
+      push(failure);
+      if (options.quiet && !isOpenRef.current) {
+        setAnnouncement(failure.text);
+        openChat();
+      }
     } finally {
       abortRef.current = null;
       setIsThinking(false);
+      // No answer and no error (empty response): don't leave "Navi đang chọn chỗ…" up for good
+      if (options.quiet) setNotice((n) => (n?.busy ? null : n));
     }
   };
 
-  const sendQuery = (query: string, channel: Channel) => {
+  const sendQuery = (query: string, channel: Channel, options: { quiet?: boolean; noLocation?: boolean } = {}) => {
+    if (options.quiet) {
+      setNotice({ title: 'Navi đang chọn chỗ…', busy: true });
+      setAnnouncement('Navi đang chọn chỗ…');
+    }
     // Spoken questions get spoken answers; the voice channel also makes the server keep replies short
     ask(
       async (signal) =>
-        assistantService.chat(query, conversationId.current, await getLocation(), channel, signal),
-      { readAloud: channel === 'voice', retry: { query, channel } },
+        assistantService.chat(
+          query,
+          conversationId.current,
+          options.noLocation ? undefined : await getLocation(),
+          channel,
+          signal,
+        ),
+      { readAloud: channel === 'voice', retry: { query, channel, noLocation: options.noLocation }, quiet: options.quiet },
     );
   };
 
-  const handleSend = (textToSend?: string, channel: Channel = 'text') => {
+  /** quiet: the question names the lot, so no GPS is asked for; with the chat closed the answer goes to the notice. */
+  const handleSend = (textToSend?: string, channel: Channel = 'text', quiet = false) => {
     const query = (textToSend || input).trim();
+    if (quiet && isThinking && !isOpen) {
+      // The button would otherwise do nothing visible while the previous question is still running
+      setNotice({ title: 'Navi đang trả lời câu hỏi trước', detail: 'Bạn mở chat để xem hoặc huỷ câu đó nhé.', action: 'Mở chat' });
+      setAnnouncement('Navi đang trả lời câu hỏi trước.');
+      return;
+    }
     if (!query || isThinking) return;
 
     stopSpeaking();
     push({ id: newId(), sender: 'user', text: query, timestamp: now() });
     setInput('');
     if (inputRef.current) inputRef.current.style.height = '';
-    sendQuery(query, channel);
+    sendQuery(query, channel, { quiet: quiet && !isOpen, noLocation: quiet });
   };
 
   useEffect(() => {
-    sendRef.current = (text: string) => handleSend(text);
+    sendRef.current = (text: string, quiet?: boolean) => handleSend(text, 'text', quiet);
   });
 
   const handleRetry = (messageId: string, retry: NonNullable<Message['retry']>) => {
     if (isThinking) return;
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
-    sendQuery(retry.query, retry.channel);
+    sendQuery(retry.query, retry.channel, { noLocation: retry.noLocation });
   };
 
   const handleMic = () => {
@@ -504,6 +562,9 @@ export const NaviChatbot: React.FC = () => {
         ? 'Navi đang trả lời…'
         : 'Hỗ trợ tìm bãi & giải đáp dịch vụ';
 
+  // The "still answering" notice carries its own action and is not an answer
+  const hasNewReply = !!notice && !notice.busy && !notice.action;
+
   const micLabel = isSpeaking ? 'Dừng đọc' : isListening ? 'Dừng nghe' : 'Hỏi bằng giọng nói';
 
   return (
@@ -530,9 +591,37 @@ export const NaviChatbot: React.FC = () => {
           }}
           onDragEnd={saveLauncherOffset}
           title="Kéo để di chuyển Navi"
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing"
+          className={`fixed ${launcherLifted ? 'bottom-24' : 'bottom-6'} right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing`}
         >
-
+          {notice && (
+            // Clicks inside the bubble must not start a launcher drag
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute bottom-full right-0 mb-3 w-72 rounded-2xl border border-[#c6f6d5] bg-white p-3 text-left shadow-xl cursor-default"
+            >
+              <p className="text-sm font-bold text-[#0b3b2c]">{notice.title}</p>
+              {notice.detail && <p className="mt-1 text-xs leading-snug text-gray-600">{notice.detail}</p>}
+              <div className="mt-2 flex items-center justify-between gap-2">
+                {notice.busy ? (
+                  <span />
+                ) : (
+                  <button
+                    onClick={openChat}
+                    className="px-3 py-1.5 rounded-lg bg-[#047857] hover:bg-[#065f46] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {notice.action ?? 'Xem lý do'}
+                  </button>
+                )}
+                <button
+                  onClick={() => setNotice(null)}
+                  aria-label="Đóng thông báo của Navi"
+                  className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Trigger Button with Navi Mascot Icon */}
           <button
@@ -540,19 +629,26 @@ export const NaviChatbot: React.FC = () => {
             onClick={openFromLauncher}
             className="relative w-15 h-15 rounded-full bg-gradient-to-b from-[#10b981] to-[#059669] hover:from-[#059669] hover:to-[#047857] p-1.5 shadow-[0_8px_30px_rgba(16,185,129,0.35)] hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer group"
             title="Mở Trợ lý ảo Navi"
+            aria-label={hasNewReply ? 'Mở trợ lý Navi, có trả lời mới' : 'Mở trợ lý Navi'}
           >
             <img
               src="/mascot/pbot_waving.png"
-              alt="Navi Chatbot"
+              alt=""
               // the browser's own image drag would swallow the launcher drag
               draggable={false}
               className="w-11 h-11 object-contain drop-shadow-md select-none pointer-events-none group-hover:rotate-6 transition-transform"
             />
-            {/* Live Green Online Ping */}
-            <span className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-300 border-2 border-white animate-pulse" />
+            {/* Only when an answer is waiting: a dot that always pulses reads as a notification that never clears */}
+            {hasNewReply && (
+              <span className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-300 border-2 border-white animate-pulse" />
+            )}
           </button>
         </motion.div>
       )}
+
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
 
       {/* Interactive Chat Window Modal */}
       <AnimatePresence>
