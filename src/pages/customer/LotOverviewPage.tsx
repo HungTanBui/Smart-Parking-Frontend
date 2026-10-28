@@ -541,6 +541,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                     floorId={currentFloor}
                     selectedSlotId={selectedSpot?.id}
                     className="w-full h-full"
+                    isStaff={isStaff}
                     onSlotSelect={(slot) => {
                       if (!slot) {
                         setSelectedSpot(null);
