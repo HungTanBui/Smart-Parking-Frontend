@@ -129,10 +129,10 @@ export const BUILDING_CONFIG = {
     }
   ],
   floors: [
-    { id: 'floor_0', index: 0, name: 'Floor G (Ground / Tầng Trệt)', shortName: 'G', elevation: 0, isRooftop: false, slotPrefix: 'G' },
-    { id: 'floor_1', index: 1, name: 'Floor 1 (Level 1 / Tầng 1)', shortName: 'F1', elevation: 3.8, isRooftop: false, slotPrefix: '1' },
-    { id: 'floor_2', index: 2, name: 'Floor 2 (Level 2 / Tầng 2)', shortName: 'F2', elevation: 7.6, isRooftop: false, slotPrefix: '2' },
-    { id: 'floor_3', index: 3, name: 'Floor 3 (Rooftop Deck / Tầng Thượng)', shortName: 'Tầng thượng', elevation: 11.4, isRooftop: true, slotPrefix: '3' }
+    { id: 'floor_0', index: 0, name: 'Tầng G', shortName: 'G', elevation: 0, isRooftop: false, slotPrefix: '' },
+    { id: 'floor_1', index: 1, name: 'Tầng 1', shortName: '1', elevation: 3.8, isRooftop: false, slotPrefix: '' },
+    { id: 'floor_2', index: 2, name: 'Tầng 2', shortName: '2', elevation: 7.6, isRooftop: false, slotPrefix: '' },
+    { id: 'floor_3', index: 3, name: 'Tầng 3', shortName: '3', elevation: 11.4, isRooftop: true, slotPrefix: '' }
   ]
 };
 
@@ -225,36 +225,36 @@ function isInForbiddenZone(x, z, floorIndex = 0) {
 // ── Bảng ánh xạ 24 Zone liên tục từ A đến X theo tầng và vị trí hình học (khớp chuẩn 100% với Database) ──
 export const FLOOR_ZONE_MAP = {
   0: {
-    S: { code: 'A', name: 'Khu A', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng G' },
-    W: { code: 'B', name: 'Khu B', desc: 'Dãy tường bên trái tầng G' },
-    E: { code: 'C', name: 'Khu C', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng G' },
-    N: { code: 'D', name: 'Khu D', desc: 'Dãy tường phía sau gần thang máy tầng G' },
-    CA: { code: 'E', name: 'Khu E', desc: 'Cụm đôi trung tâm hướng Bắc tầng G' },
-    CB: { code: 'F', name: 'Khu F', desc: 'Cụm đôi trung tâm hướng Nam tầng G' }
+    S: { code: 'A', name: 'zone A', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng G' },
+    W: { code: 'B', name: 'zone B', desc: 'Dãy tường bên trái tầng G' },
+    E: { code: 'C', name: 'zone C', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng G' },
+    N: { code: 'D', name: 'zone D', desc: 'Dãy tường phía sau gần thang máy tầng G' },
+    CA: { code: 'E', name: 'zone E', desc: 'Cụm đôi trung tâm hướng Bắc tầng G' },
+    CB: { code: 'F', name: 'zone F', desc: 'Cụm đôi trung tâm hướng Nam tầng G' }
   },
   1: {
-    S: { code: 'G', name: 'Khu G', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng 1' },
-    W: { code: 'H', name: 'Khu H', desc: 'Dãy tường bên trái tầng 1' },
-    E: { code: 'I', name: 'Khu I', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng 1' },
-    N: { code: 'J', name: 'Khu J', desc: 'Dãy tường phía sau gần thang máy tầng 1' },
-    CA: { code: 'K', name: 'Khu K', desc: 'Cụm đôi trung tâm hướng Bắc tầng 1' },
-    CB: { code: 'L', name: 'Khu L', desc: 'Cụm đôi trung tâm hướng Nam tầng 1' }
+    S: { code: 'G', name: 'zone G', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng 1' },
+    W: { code: 'H', name: 'zone H', desc: 'Dãy tường bên trái tầng 1' },
+    E: { code: 'I', name: 'zone I', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng 1' },
+    N: { code: 'J', name: 'zone J', desc: 'Dãy tường phía sau gần thang máy tầng 1' },
+    CA: { code: 'K', name: 'zone K', desc: 'Cụm đôi trung tâm hướng Bắc tầng 1' },
+    CB: { code: 'L', name: 'zone L', desc: 'Cụm đôi trung tâm hướng Nam tầng 1' }
   },
   2: {
-    S: { code: 'M', name: 'Khu M', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng 2' },
-    W: { code: 'N', name: 'Khu N', desc: 'Dãy tường bên trái tầng 2' },
-    E: { code: 'O', name: 'Khu O', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng 2' },
-    N: { code: 'P', name: 'Khu P', desc: 'Dãy tường phía sau gần thang máy tầng 2' },
-    CA: { code: 'Q', name: 'Khu Q', desc: 'Cụm đôi trung tâm hướng Bắc tầng 2' },
-    CB: { code: 'R', name: 'Khu R', desc: 'Cụm đôi trung tâm hướng Nam tầng 2' }
+    S: { code: 'M', name: 'zone M', desc: 'Dãy tường phía Nam dọc theo ram dốc tầng 2' },
+    W: { code: 'N', name: 'zone N', desc: 'Dãy tường bên trái tầng 2' },
+    E: { code: 'O', name: 'zone O', desc: 'Dãy tường bên phải gần thang thoát hiểm tầng 2' },
+    N: { code: 'P', name: 'zone P', desc: 'Dãy tường phía sau gần thang máy tầng 2' },
+    CA: { code: 'Q', name: 'zone Q', desc: 'Cụm đôi trung tâm hướng Bắc tầng 2' },
+    CB: { code: 'R', name: 'zone R', desc: 'Cụm đôi trung tâm hướng Nam tầng 2' }
   },
   3: {
-    S: { code: 'S', name: 'Khu S', desc: 'Dãy tường phía Nam ngoài trời tầng mái' },
-    W: { code: 'T', name: 'Khu T', desc: 'Dãy phía Tây ngoài trời tầng mái' },
-    E: { code: 'U', name: 'Khu U', desc: 'Dãy phía Đông ngoài trời tầng mái' },
-    N: { code: 'V', name: 'Khu V', desc: 'Dãy phía Bắc ngoài trời tầng mái' },
-    CA: { code: 'W', name: 'Khu W', desc: 'Cụm đôi trung tâm hướng Bắc tầng mái' },
-    CB: { code: 'X', name: 'Khu X', desc: 'Cụm đôi trung tâm hướng Nam tầng mái' }
+    S: { code: 'S', name: 'zone S', desc: 'Dãy tường phía Nam ngoài trời tầng mái' },
+    W: { code: 'T', name: 'zone T', desc: 'Dãy phía Tây ngoài trời tầng mái' },
+    E: { code: 'U', name: 'zone U', desc: 'Dãy phía Đông ngoài trời tầng mái' },
+    N: { code: 'V', name: 'zone V', desc: 'Dãy phía Bắc ngoài trời tầng mái' },
+    CA: { code: 'W', name: 'zone W', desc: 'Cụm đôi trung tâm hướng Bắc tầng mái' },
+    CB: { code: 'X', name: 'zone X', desc: 'Cụm đôi trung tâm hướng Nam tầng mái' }
   }
 };
 
@@ -416,7 +416,7 @@ export function generateBuildingSlots() {
       const zoneInfo = FLOOR_ZONE_MAP[floor.index]?.[def.rowCode] || { code: def.rowCode, name: def.rowName };
       const zoneCode = zoneInfo.code;
       const zoneName = zoneInfo.name;
-      const slotId = `${floor.slotPrefix}-${zoneCode}${String(def.colNum).padStart(2, '0')}`;
+      const slotId = `${zoneCode}${String(def.colNum).padStart(2, '0')}`;
 
       const status = 'available';
       const vehicle = null;

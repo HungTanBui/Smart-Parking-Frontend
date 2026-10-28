@@ -164,7 +164,7 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
                 >
                   <button type="button" className="flex-1 text-left cursor-pointer" onClick={() => setSelectedZoneId(z.id)}>
                     <div className="font-semibold text-sm">
-                      <span className="font-mono mr-1.5">{z.zoneCode}</span>
+                      <span className="font-bold mr-1.5">{z.zoneCode}</span>
                       {z.zoneName}
                     </div>
                     <div className="text-xs text-[var(--text-muted)]">{z.slotCount} ô{z.description ? ` · ${z.description}` : ''}</div>
@@ -211,7 +211,7 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
                 style={{ borderLeft: `4px solid ${SLOT_STATUS_COLORS[s.status]}` }}
                 title={`${s.slotCode} – ${SLOT_STATUS_LABELS[s.status]} – ${SLOT_TYPE_LABELS[s.slotType]}`}
               >
-                <span className="font-mono text-xs font-bold">{s.slotCode}</span>
+                <span className="text-xs font-bold">{s.slotCode}</span>
                 <span className="text-[11px] text-[var(--text-muted)]">{SLOT_STATUS_LABELS[s.status]}</span>
                 <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
                   {SLOT_TYPE_LABELS[s.slotType]}

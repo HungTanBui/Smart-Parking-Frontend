@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { NavigationService } from '@/services/api/navigation.service';
+import { useUserStore } from '@/stores/useUserStore';
 
 interface LotDetailSidebarProps {
   selectedSpotId?: string;
@@ -32,6 +33,7 @@ interface LotDetailSidebarProps {
   onToggleCollapse?: () => void;
   facilityInfo?: ParkingFacilityInfoDto | null;
   onBack?: () => void;
+  isStaff?: boolean;
 }
 
 export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
@@ -43,7 +45,10 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   onToggleCollapse,
   facilityInfo,
   onBack,
+  isStaff = false,
 }) => {
+  const userRole = useUserStore((s) => s.role);
+  const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   // Dữ liệu fallback chuẩn từ database nếu API đang tải
   const lotName = facilityInfo?.name || 'Bãi xe nhiều tầng A';
   const lotAddress = facilityInfo?.address || (lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor') ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam' : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
@@ -90,7 +95,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
             <h2 className="text-2xl font-semibold text-[var(--text-main)] tracking-tight truncate min-w-0">
               {lotName}
             </h2>
-            {onBack && (
+            {!isEffectiveStaff && onBack && (
               <button
                 onClick={onBack}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer"
@@ -128,41 +133,44 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
             </div>
           </div>
 
-          {/* Dòng đánh giá */}
-          <div className="flex items-center justify-between text-xs pb-1">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-[var(--text-main)] text-xs leading-none">
-                {rating.toFixed(1)}
-              </span>
+          {/* Dòng đánh giá - Ẩn đối với tài khoản nhân viên (Staff) */}
+          {!isEffectiveStaff && (
+            <div className="flex items-center justify-between text-xs pb-1">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-[var(--text-main)] text-xs leading-none">
+                  {rating.toFixed(1)}
+                </span>
 
-              {/* Dải 5 ngôi sao (Tối đa 5 sao) */}
-              <div className="flex items-center gap-0.5" title={`${rating}/5.0 sao`}>
-                {[1, 2, 3, 4, 5].map((starIndex) => {
-                  const isFull = starIndex <= Math.floor(rating);
-                  const isHalf = !isFull && starIndex <= Math.ceil(rating);
-                  return (
-                    <Star
-                      key={starIndex}
-                      size={13}
-                      className={
-                        isFull
-                          ? 'fill-[var(--status-res)] text-[var(--status-res)]'
-                          : isHalf
-                            ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
-                            : 'text-[var(--text-dim)]/30'
-                      }
-                    />
-                  );
-                })}
+                {/* Dải 5 ngôi sao (Tối đa 5 sao) */}
+                <div className="flex items-center gap-0.5" title={`${rating}/5.0 sao`}>
+                  {[1, 2, 3, 4, 5].map((starIndex) => {
+                    const isFull = starIndex <= Math.floor(rating);
+                    const isHalf = !isFull && starIndex <= Math.ceil(rating);
+                    return (
+                      <Star
+                        key={starIndex}
+                        size={13}
+                        className={
+                          isFull
+                            ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                            : isHalf
+                              ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                              : 'text-[var(--text-dim)]/30'
+                        }
+                      />
+                    );
+                  })}
+                </div>
+
+                <span className="text-[var(--text-muted)] font-medium">
+                  ({reviewCount.toLocaleString('vi-VN')} đánh giá)
+                </span>
               </div>
-
-              <span className="text-[var(--text-muted)] font-medium">
-                ({reviewCount.toLocaleString('vi-VN')} đánh giá)
-              </span>
             </div>
-          </div>
+          )}
 
-          {/* Dải nút hành động tròn kiểu Google Maps */}
+          {/* Dải nút hành động tròn kiểu Google Maps - Ẩn đối với tài khoản nhân viên (Staff) */}
+          {!isEffectiveStaff && (
           <div className="flex items-center justify-around pt-3 pb-1 border-t border-[var(--border-main)] text-center">
             <button
               onClick={() => {
@@ -225,6 +233,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
               </span>
             </a>
           </div>
+        )}
         </div>
 
         {/* Tab switcher gạch chân phẳng kiểu Google Maps */}
@@ -530,7 +539,8 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
         )}
       </div>
 
-      {/* Sticky Bottom Booking Section */}
+      {/* Sticky Bottom Booking Section - Ẩn đối với tài khoản nhân viên (Staff) */}
+      {!isStaff && (
       <div className="p-4 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] space-y-3 shrink-0">
         <div className="flex items-center justify-between text-xs">
           <div>
@@ -555,6 +565,8 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           Tiếp tục đặt chỗ này
         </button>
       </div>
+
+      )}
 
       {/* Lightbox Modal xem ảnh bãi xe phóng to */}
       {isImageModalOpen && (

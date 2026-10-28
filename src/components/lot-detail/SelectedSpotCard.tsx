@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Check } from 'lucide-react';
+import { formatZoneLocation } from './MapLegend';
 
 export interface SpotInfo {
   id: string;
@@ -74,7 +75,7 @@ export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
 
       {/* Subtitle */}
       <div className="text-xs text-[var(--text-muted)] mb-3">
-        {spot.floorName || 'Tầng F1'} • {spot.zone || 'Khu A'} • {spot.distanceToLift || 'Cách thang máy 12m'}
+        {formatZoneLocation(spot.floorName, spot.zone)} • {spot.distanceToLift || 'Cách thang máy 12m'}
       </div>
 
       {/* Price box */}

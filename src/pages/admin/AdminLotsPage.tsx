@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Building2, CheckCircle2, Plus, Search, UserX, Users } from 'lucide-react';
+import { Building2, CheckCircle2, Plus, Search, UserX, Users, PowerOff, RotateCcw, MapPin, AlertTriangle } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import {
   ActiveBadge,
@@ -136,7 +136,6 @@ export const AdminLotsPage: React.FC = () => {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold">Quản lý bãi đỗ</h1>
-            <p className="text-sm text-[var(--text-muted)] mt-1">Tạo bãi, giao chủ bãi, ngừng / mở lại.</p>
           </div>
           <PrimaryButton onClick={() => setCreating(true)}>
             <Plus size={16} />
@@ -168,7 +167,7 @@ export const AdminLotsPage: React.FC = () => {
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <TextInput
                 aria-label="Tìm bãi"
-                placeholder="Tìm theo tên, mã, địa chỉ"
+                placeholder="Tìm theo tên, địa chỉ..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="pl-9"
@@ -199,9 +198,9 @@ export const AdminLotsPage: React.FC = () => {
                     return (
                       <tr key={lot.id} className={`border-b border-[var(--border-main)] last:border-0 ${lot.isActive ? '' : 'opacity-70'}`}>
                         <td className="py-3 px-4">
-                          <div className="font-semibold">{lot.name}</div>
-                          <div className="text-xs text-[var(--text-muted)]">
-                            <span className="font-mono">{lot.code}</span> · {lot.address}
+                          <div className="font-semibold text-sm text-[var(--text-main)]">{lot.name}</div>
+                          <div className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1">
+                            {lot.address || '—'}
                           </div>
                         </td>
                         <td className="py-3 px-4">
@@ -210,7 +209,7 @@ export const AdminLotsPage: React.FC = () => {
                             {!lot.isActive && <ActiveBadge isActive={false} />}
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-right font-mono">{lot.slots?.total ?? 0}</td>
+                        <td className="py-3 px-4 text-right font-medium">{lot.slots?.total ?? 0}</td>
                         <td className="py-3 px-4">
                           <SelectInput
                             aria-label={`Chủ bãi của ${lot.name}`}
@@ -228,14 +227,22 @@ export const AdminLotsPage: React.FC = () => {
                           </SelectInput>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <SecondaryButton
+                          <button
+                            type="button"
                             onClick={() => {
                               setConfirmError(null);
                               setToggling(lot);
                             }}
+                            title={lot.isActive ? 'Ngừng hoạt động' : 'Kích hoạt lại'}
+                            aria-label={lot.isActive ? 'Ngừng hoạt động' : 'Kích hoạt lại'}
+                            className={`p-2 rounded-xl border transition-all cursor-pointer inline-flex items-center justify-center ${
+                              lot.isActive
+                                ? 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400'
+                                : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:brightness-110'
+                            }`}
                           >
-                            {lot.isActive ? 'Ngừng hoạt động' : 'Mở lại'}
-                          </SecondaryButton>
+                            {lot.isActive ? <PowerOff size={16} /> : <RotateCcw size={16} />}
+                          </button>
                         </td>
                       </tr>
                     );
@@ -254,13 +261,56 @@ export const AdminLotsPage: React.FC = () => {
       {creating && <LotFormModal lot={null} onClose={() => setCreating(false)} onSubmit={handleCreate} />}
       {toggling && (
         <ConfirmDialog
-          title={toggling.isActive ? 'Ngừng hoạt động bãi đỗ' : 'Cho bãi hoạt động lại'}
+          title={toggling.isActive ? 'Ngừng hoạt động bãi đỗ' : 'Kích hoạt lại bãi đỗ'}
           message={
-            toggling.isActive
-              ? `"${toggling.name}" sẽ ẩn khỏi danh sách của khách. Dữ liệu và lịch sử được giữ nguyên.`
-              : `"${toggling.name}" sẽ hiện lại trong danh sách của khách.`
+            <div className="flex flex-col gap-3">
+              {/* Thẻ thông tin bãi đỗ xe */}
+              <div className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-page)] flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-[var(--text-main)] truncate">{toggling.name}</span>
+                  <span
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                      toggling.isActive
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                        : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                    }`}
+                  >
+                    {toggling.isActive ? 'Đang mở cửa' : 'Đã tạm dừng'}
+                  </span>
+                </div>
+                {toggling.address && (
+                  <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 line-clamp-1">
+                    <MapPin size={13} className="shrink-0 text-[var(--text-muted)]" />
+                    <span className="truncate">{toggling.address}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Thông báo chi tiết ngữ cảnh */}
+              {toggling.isActive ? (
+                <div className="p-3 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex flex-col gap-1.5">
+                  <div className="font-bold flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                    <AlertTriangle size={14} className="shrink-0" />
+                    <span>Lưu ý khi tạm ngừng hoạt động:</span>
+                  </div>
+                  <p className="text-[var(--text-muted)] leading-relaxed">
+                    Bãi xe sẽ bị <strong>ẩn khỏi ứng dụng tìm kiếm</strong> của khách hàng và các làn kiểm soát vé tạm ngừng tiếp nhận lượt mới. Toàn bộ thiết lập sơ đồ ô đỗ, giá vé và lịch sử xe vào/ra vẫn được bảo toàn nguyên vẹn.
+                  </p>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs flex flex-col gap-1.5">
+                  <div className="font-bold flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>Xác nhận mở lại:</span>
+                  </div>
+                  <p className="text-[var(--text-muted)] leading-relaxed">
+                    Bãi xe sẽ <strong>hiển thị công khai trở lại</strong> trên ứng dụng của khách hàng và hệ thống các làn check-in/out sẵn sàng phục vụ.
+                  </p>
+                </div>
+              )}
+            </div>
           }
-          confirmLabel={toggling.isActive ? 'Ngừng hoạt động' : 'Mở lại'}
+          confirmLabel={toggling.isActive ? 'Ngừng hoạt động' : 'Kích hoạt lại'}
           danger={toggling.isActive}
           busy={busy}
           error={confirmError}

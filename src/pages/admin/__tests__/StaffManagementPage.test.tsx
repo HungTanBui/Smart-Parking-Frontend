@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import StaffManagementPage from '../StaffManagementPage';
 import { userService, StaffUserItem } from '@/services/api/user.service';
@@ -101,7 +101,7 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
       totalPages: 1,
     } as any);
 
-    vi.spyOn(SignalRService, 'onStaffAssignmentChanged').mockReturnValue(() => {});
+    vi.spyOn(SignalRService, 'onStaffAssignmentChanged').mockReturnValue(() => { });
   });
 
   const renderPage = () =>
@@ -120,14 +120,15 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     expect(screen.getByText('Tổng số nhân sự')).toBeDefined();
     expect(screen.getByText('Đang làm việc tại bãi')).toBeDefined();
 
-    await screen.findByText('Nguyễn Văn An');
+    await screen.findAllByText('Nguyễn Văn An');
 
     // Table headers
     expect(screen.getByText('Thay đổi gần nhất')).toBeDefined();
 
     // Staff names in table
-    expect(screen.getByText('Nguyễn Văn An')).toBeDefined();
-    expect(screen.getByText('Trần Thị Bình')).toBeDefined();
+    const staffTable = screen.getByTestId('staff-table');
+    expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+    expect(within(staffTable).getByText('Trần Thị Bình')).toBeDefined();
 
     // Assigned lot for staff 1 (present in both table row and filter option)
     expect(screen.getAllByText('Bãi xe Trung tâm').length).toBeGreaterThan(0);
@@ -144,16 +145,18 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('Nguyễn Văn An')).toBeDefined();
-      expect(screen.getByText('Trần Thị Bình')).toBeDefined();
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+      expect(within(staffTable).getByText('Trần Thị Bình')).toBeDefined();
     });
 
     const searchInput = screen.getByPlaceholderText(/Tìm theo họ tên nhân viên/i);
     fireEvent.change(searchInput, { target: { value: 'Bình' } });
 
     await waitFor(() => {
-      expect(screen.queryByText('Nguyễn Văn An')).toBeNull();
-      expect(screen.getByText('Trần Thị Bình')).toBeDefined();
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).queryByText('Nguyễn Văn An')).toBeNull();
+      expect(within(staffTable).getByText('Trần Thị Bình')).toBeDefined();
     });
   });
 
@@ -161,9 +164,9 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Tất cả bãi xe' })).toBeDefined();
-      expect(screen.getByRole('option', { name: 'Bãi xe Trung tâm' })).toBeDefined();
-      expect(screen.getByRole('option', { name: 'Bãi xe Ngoài trời B' })).toBeDefined();
+      expect(screen.getAllByRole('option', { name: 'Tất cả bãi xe' }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('option', { name: 'Bãi xe Trung tâm' }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('option', { name: 'Bãi xe Ngoài trời B' }).length).toBeGreaterThan(0);
       expect(screen.getByRole('option', { name: 'Chưa phân bãi' })).toBeDefined();
 
       // Ensure no count suffixes like (2), (1 NV), or (0) exist in options
@@ -196,7 +199,8 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('Nguyễn Văn An')).toBeDefined();
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
     });
 
     // Staff 1 is assigned to 'Bãi xe Trung tâm', click edit button
@@ -247,5 +251,55 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     await waitFor(() => {
       expect(toastSpy).toHaveBeenCalledWith('Đã cập nhật thông tin nhân sự!');
     });
+  });
+
+  it('opens create staff modal when clicking "Thêm nhân viên" button', async () => {
+    render(
+      <BrowserRouter>
+        <StaffManagementPage />
+      </BrowserRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Quản lý Nhân sự')).toBeDefined();
+    });
+
+    const addBtn = screen.getByRole('button', { name: /Thêm nhân viên/i });
+    expect(addBtn).toBeDefined();
+
+    fireEvent.click(addBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('Thêm nhân viên mới')).toBeDefined();
+      expect(screen.getByPlaceholderText('nhanvien@spacein.vn')).toBeDefined();
+    });
+  });
+
+  it('renders staff assignment history section without lot-code, status, or assigned-by columns', async () => {
+    renderPage();
+
+    // Verify section title and table
+    await waitFor(() => {
+      expect(screen.getByText('Lịch sử phân bãi trực')).toBeDefined();
+    });
+
+    const historyTable = screen.getByTestId('history-table');
+    expect(historyTable).toBeDefined();
+
+    // Verify headers do NOT have 'Trạng thái' or 'Người chỉ định'
+    expect(within(historyTable).queryByText('Trạng thái')).toBeNull();
+    expect(within(historyTable).queryByText('Người chỉ định')).toBeNull();
+
+    // Verify assignment history row content (no lot-code LOT-01, no status badge)
+    expect(within(historyTable).getByText('Nguyễn Văn An')).toBeDefined();
+    expect(within(historyTable).getByText('staff1@gmail.com')).toBeDefined();
+    expect(within(historyTable).getByText('Bãi xe Trung tâm')).toBeDefined();
+    expect(within(historyTable).queryByText('LOT-01')).toBeNull();
+    expect(within(historyTable).queryByText('Đang trực')).toBeNull();
+    expect(within(historyTable).getByText('Ca sáng chốt vào')).toBeDefined();
+
+    // Verify history filter input
+    const historySearch = screen.getByPlaceholderText(/Tìm theo nhân viên, bãi xe, ghi chú.../i);
+    expect(historySearch).toBeDefined();
   });
 });

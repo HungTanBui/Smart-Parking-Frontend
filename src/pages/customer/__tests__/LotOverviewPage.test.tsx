@@ -113,9 +113,9 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
 
     // Floor list must contain multi-floor structure
     expect(screen.getByText('Tầng G')).toBeInTheDocument();
-    expect(screen.getByText('Tầng F1')).toBeInTheDocument();
-    expect(screen.getByText('Tầng F2')).toBeInTheDocument();
-    expect(screen.getByText('Tầng thượng')).toBeInTheDocument();
+    expect(screen.getByText('Tầng 1')).toBeInTheDocument();
+    expect(screen.getByText('Tầng 2')).toBeInTheDocument();
+    expect(screen.getByText('Tầng 3')).toBeInTheDocument();
   });
 
   it('renders 3D ParkingCanvas when mode is set to 3D for outdoor lot', () => {
@@ -167,9 +167,9 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       // Assert
       expect(taken).toBe(true);
       const map = screen.getByTestId('mock-indoor-svg-map');
-      expect(map).toHaveAttribute('data-selected', '2-E03');
+      expect(map).toHaveAttribute('data-selected', 'E03');
       expect(map).toHaveAttribute('data-floor', '2');
-      expect(screen.getAllByText(/Khu E/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/zone E/i).length).toBeGreaterThan(0);
     });
 
     it('"Xem 3D" switches to the 3D view, which flies to the slot on its floor', () => {
@@ -222,7 +222,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
 
       // Assert
       const map = screen.getByTestId('mock-indoor-svg-map');
-      expect(map).toHaveAttribute('data-selected', '1-A01');
+      expect(map).toHaveAttribute('data-selected', 'A01');
       expect(map).toHaveAttribute('data-floor', '1');
     });
 

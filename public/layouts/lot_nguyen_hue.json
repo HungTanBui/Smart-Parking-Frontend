@@ -214,47 +214,47 @@
     {
       "id": "floor_0",
       "index": 0,
-      "name": "Floor G (Ground / Tầng Trệt)",
+      "name": "Tầng G",
       "shortName": "G",
       "elevation": 0,
       "isRooftop": false,
-      "slotPrefix": "G"
+      "slotPrefix": ""
     },
     {
       "id": "floor_1",
       "index": 1,
-      "name": "Floor 1 (Level 1 / Tầng 1)",
-      "shortName": "F1",
+      "name": "Tầng 1",
+      "shortName": "1",
       "elevation": 3.8,
       "isRooftop": false,
-      "slotPrefix": "1"
+      "slotPrefix": ""
     },
     {
       "id": "floor_2",
       "index": 2,
-      "name": "Floor 2 (Level 2 / Tầng 2)",
-      "shortName": "F2",
+      "name": "Tầng 2",
+      "shortName": "2",
       "elevation": 7.6,
       "isRooftop": false,
-      "slotPrefix": "2"
+      "slotPrefix": ""
     },
     {
       "id": "floor_3",
       "index": 3,
-      "name": "Floor 3 (Rooftop Deck / Sân Thượng)",
-      "shortName": "Rooftop",
+      "name": "Tầng 3",
+      "shortName": "3",
       "elevation": 11.4,
       "isRooftop": true,
-      "slotPrefix": "3"
+      "slotPrefix": ""
     }
   ],
   "slots": [
     {
-      "id": "G-D01",
+      "id": "D01",
       "index": 1,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -277,11 +277,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D02",
+      "id": "D02",
       "index": 2,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -304,11 +304,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D03",
+      "id": "D03",
       "index": 3,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -331,11 +331,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D04",
+      "id": "D04",
       "index": 4,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -358,11 +358,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D05",
+      "id": "D05",
       "index": 5,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -385,11 +385,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D06",
+      "id": "D06",
       "index": 6,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -412,11 +412,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D07",
+      "id": "D07",
       "index": 7,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -439,11 +439,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D08",
+      "id": "D08",
       "index": 8,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -466,11 +466,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D09",
+      "id": "D09",
       "index": 9,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -493,11 +493,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D10",
+      "id": "D10",
       "index": 10,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -520,11 +520,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D11",
+      "id": "D11",
       "index": 11,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -547,11 +547,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D12",
+      "id": "D12",
       "index": 12,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -574,11 +574,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D13",
+      "id": "D13",
       "index": 13,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -601,11 +601,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D14",
+      "id": "D14",
       "index": 14,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -628,11 +628,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D15",
+      "id": "D15",
       "index": 15,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -655,11 +655,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D16",
+      "id": "D16",
       "index": 16,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -682,11 +682,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D17",
+      "id": "D17",
       "index": 17,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -709,11 +709,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D18",
+      "id": "D18",
       "index": 18,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -736,11 +736,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D19",
+      "id": "D19",
       "index": 19,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -763,11 +763,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D20",
+      "id": "D20",
       "index": 20,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -790,11 +790,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D21",
+      "id": "D21",
       "index": 21,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -817,11 +817,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D22",
+      "id": "D22",
       "index": 22,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -844,11 +844,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-D23",
+      "id": "D23",
       "index": 23,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "D",
       "physicalRow": "N",
       "rowName": "Khu D - Dãy tường Bắc",
@@ -871,11 +871,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A01",
+      "id": "A01",
       "index": 24,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -898,11 +898,11 @@
       "hourlyRate": "$4.00/hr"
     },
     {
-      "id": "G-A02",
+      "id": "A02",
       "index": 25,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -925,11 +925,11 @@
       "hourlyRate": "$4.00/hr"
     },
     {
-      "id": "G-A03",
+      "id": "A03",
       "index": 26,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -952,11 +952,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A04",
+      "id": "A04",
       "index": 27,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -979,11 +979,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A05",
+      "id": "A05",
       "index": 28,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1006,11 +1006,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A06",
+      "id": "A06",
       "index": 29,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1033,11 +1033,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A07",
+      "id": "A07",
       "index": 30,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1060,11 +1060,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A08",
+      "id": "A08",
       "index": 31,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1087,11 +1087,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A09",
+      "id": "A09",
       "index": 32,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1114,11 +1114,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A10",
+      "id": "A10",
       "index": 33,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1141,11 +1141,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A11",
+      "id": "A11",
       "index": 34,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1168,11 +1168,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A12",
+      "id": "A12",
       "index": 35,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1195,11 +1195,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A13",
+      "id": "A13",
       "index": 36,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1222,11 +1222,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A14",
+      "id": "A14",
       "index": 37,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1249,11 +1249,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A15",
+      "id": "A15",
       "index": 38,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1276,11 +1276,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A16",
+      "id": "A16",
       "index": 39,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1303,11 +1303,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A17",
+      "id": "A17",
       "index": 40,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1330,11 +1330,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A18",
+      "id": "A18",
       "index": 41,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1357,11 +1357,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A19",
+      "id": "A19",
       "index": 42,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1384,11 +1384,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A20",
+      "id": "A20",
       "index": 43,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1411,11 +1411,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A21",
+      "id": "A21",
       "index": 44,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1438,11 +1438,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A22",
+      "id": "A22",
       "index": 45,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1465,11 +1465,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-A23",
+      "id": "A23",
       "index": 46,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "A",
       "physicalRow": "S",
       "rowName": "Khu A - Hàng cạnh Ramp",
@@ -1492,11 +1492,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-B01",
+      "id": "B01",
       "index": 47,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "B",
       "physicalRow": "W",
       "rowName": "Khu B - Dãy tường Tây",
@@ -1519,11 +1519,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-B02",
+      "id": "B02",
       "index": 48,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "B",
       "physicalRow": "W",
       "rowName": "Khu B - Dãy tường Tây",
@@ -1546,11 +1546,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-B03",
+      "id": "B03",
       "index": 49,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "B",
       "physicalRow": "W",
       "rowName": "Khu B - Dãy tường Tây",
@@ -1573,11 +1573,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-B04",
+      "id": "B04",
       "index": 50,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "B",
       "physicalRow": "W",
       "rowName": "Khu B - Dãy tường Tây",
@@ -1600,11 +1600,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-B05",
+      "id": "B05",
       "index": 51,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "B",
       "physicalRow": "W",
       "rowName": "Khu B - Dãy tường Tây",
@@ -1627,11 +1627,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-B06",
+      "id": "B06",
       "index": 52,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "B",
       "physicalRow": "W",
       "rowName": "Khu B - Dãy tường Tây",
@@ -1654,11 +1654,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-B07",
+      "id": "B07",
       "index": 53,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "B",
       "physicalRow": "W",
       "rowName": "Khu B - Dãy tường Tây",
@@ -1681,11 +1681,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-B08",
+      "id": "B08",
       "index": 54,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "B",
       "physicalRow": "W",
       "rowName": "Khu B - Dãy tường Tây",
@@ -1708,11 +1708,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-C01",
+      "id": "C01",
       "index": 55,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "C",
       "physicalRow": "E",
       "rowName": "Khu C - Dãy tường Đông",
@@ -1735,11 +1735,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-C02",
+      "id": "C02",
       "index": 56,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "C",
       "physicalRow": "E",
       "rowName": "Khu C - Dãy tường Đông",
@@ -1762,11 +1762,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-C03",
+      "id": "C03",
       "index": 57,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "C",
       "physicalRow": "E",
       "rowName": "Khu C - Dãy tường Đông",
@@ -1789,11 +1789,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-C04",
+      "id": "C04",
       "index": 58,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "C",
       "physicalRow": "E",
       "rowName": "Khu C - Dãy tường Đông",
@@ -1816,11 +1816,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-C05",
+      "id": "C05",
       "index": 59,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "C",
       "physicalRow": "E",
       "rowName": "Khu C - Dãy tường Đông",
@@ -1843,11 +1843,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-C06",
+      "id": "C06",
       "index": 60,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "C",
       "physicalRow": "E",
       "rowName": "Khu C - Dãy tường Đông",
@@ -1870,11 +1870,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-C07",
+      "id": "C07",
       "index": 61,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "C",
       "physicalRow": "E",
       "rowName": "Khu C - Dãy tường Đông",
@@ -1897,11 +1897,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E01",
+      "id": "E01",
       "index": 62,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -1924,11 +1924,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F01",
+      "id": "F01",
       "index": 63,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -1951,11 +1951,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E02",
+      "id": "E02",
       "index": 64,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -1978,11 +1978,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F02",
+      "id": "F02",
       "index": 65,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2005,11 +2005,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E03",
+      "id": "E03",
       "index": 66,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2032,11 +2032,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F03",
+      "id": "F03",
       "index": 67,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2059,11 +2059,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E04",
+      "id": "E04",
       "index": 68,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2086,11 +2086,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F04",
+      "id": "F04",
       "index": 69,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2113,11 +2113,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E05",
+      "id": "E05",
       "index": 70,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2140,11 +2140,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F05",
+      "id": "F05",
       "index": 71,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2167,11 +2167,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E06",
+      "id": "E06",
       "index": 72,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2194,11 +2194,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F06",
+      "id": "F06",
       "index": 73,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2221,11 +2221,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E07",
+      "id": "E07",
       "index": 74,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2248,11 +2248,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F07",
+      "id": "F07",
       "index": 75,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2275,11 +2275,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E08",
+      "id": "E08",
       "index": 76,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2302,11 +2302,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F08",
+      "id": "F08",
       "index": 77,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2329,11 +2329,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E09",
+      "id": "E09",
       "index": 78,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2356,11 +2356,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F09",
+      "id": "F09",
       "index": 79,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2383,11 +2383,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E10",
+      "id": "E10",
       "index": 80,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2410,11 +2410,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F10",
+      "id": "F10",
       "index": 81,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2437,11 +2437,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E11",
+      "id": "E11",
       "index": 82,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2464,11 +2464,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F11",
+      "id": "F11",
       "index": 83,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2491,11 +2491,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E12",
+      "id": "E12",
       "index": 84,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2518,11 +2518,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F12",
+      "id": "F12",
       "index": 85,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2545,11 +2545,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E13",
+      "id": "E13",
       "index": 86,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2572,11 +2572,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F13",
+      "id": "F13",
       "index": 87,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2599,11 +2599,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E14",
+      "id": "E14",
       "index": 88,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2626,11 +2626,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F14",
+      "id": "F14",
       "index": 89,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2653,11 +2653,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E15",
+      "id": "E15",
       "index": 90,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2680,11 +2680,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F15",
+      "id": "F15",
       "index": 91,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2707,11 +2707,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E16",
+      "id": "E16",
       "index": 92,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2734,11 +2734,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F16",
+      "id": "F16",
       "index": 93,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2761,11 +2761,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E17",
+      "id": "E17",
       "index": 94,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2788,11 +2788,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F17",
+      "id": "F17",
       "index": 95,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2815,11 +2815,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E18",
+      "id": "E18",
       "index": 96,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2842,11 +2842,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F18",
+      "id": "F18",
       "index": 97,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2869,11 +2869,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E19",
+      "id": "E19",
       "index": 98,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2896,11 +2896,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F19",
+      "id": "F19",
       "index": 99,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2923,11 +2923,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-E20",
+      "id": "E20",
       "index": 100,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "E",
       "physicalRow": "CA",
       "rowName": "Khu E - Giữa phía Bắc",
@@ -2950,11 +2950,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "G-F20",
+      "id": "F20",
       "index": 101,
       "floorId": "floor_0",
       "floorIndex": 0,
-      "floorName": "Floor G (Ground / Tầng Trệt)",
+      "floorName": "Tầng G",
       "rowCode": "F",
       "physicalRow": "CB",
       "rowName": "Khu F - Giữa phía Nam",
@@ -2977,11 +2977,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J01",
+      "id": "J01",
       "index": 102,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3004,11 +3004,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J02",
+      "id": "J02",
       "index": 103,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3031,11 +3031,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J03",
+      "id": "J03",
       "index": 104,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3058,11 +3058,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J04",
+      "id": "J04",
       "index": 105,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3085,11 +3085,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J05",
+      "id": "J05",
       "index": 106,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3112,11 +3112,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J06",
+      "id": "J06",
       "index": 107,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3139,11 +3139,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J07",
+      "id": "J07",
       "index": 108,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3166,11 +3166,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J08",
+      "id": "J08",
       "index": 109,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3193,11 +3193,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J09",
+      "id": "J09",
       "index": 110,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3220,11 +3220,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J10",
+      "id": "J10",
       "index": 111,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3247,11 +3247,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J11",
+      "id": "J11",
       "index": 112,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3274,11 +3274,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J12",
+      "id": "J12",
       "index": 113,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3301,11 +3301,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J13",
+      "id": "J13",
       "index": 114,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3328,11 +3328,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J14",
+      "id": "J14",
       "index": 115,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3355,11 +3355,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J15",
+      "id": "J15",
       "index": 116,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3382,11 +3382,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J16",
+      "id": "J16",
       "index": 117,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3409,11 +3409,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J17",
+      "id": "J17",
       "index": 118,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3436,11 +3436,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J18",
+      "id": "J18",
       "index": 119,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3463,11 +3463,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J19",
+      "id": "J19",
       "index": 120,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3490,11 +3490,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J20",
+      "id": "J20",
       "index": 121,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3517,11 +3517,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J21",
+      "id": "J21",
       "index": 122,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3544,11 +3544,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-J22",
+      "id": "J22",
       "index": 123,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "J",
       "physicalRow": "N",
       "rowName": "Khu J - Dãy tường Bắc",
@@ -3571,11 +3571,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G01",
+      "id": "G01",
       "index": 124,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3598,11 +3598,11 @@
       "hourlyRate": "$4.00/hr"
     },
     {
-      "id": "1-G02",
+      "id": "G02",
       "index": 125,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3625,11 +3625,11 @@
       "hourlyRate": "$4.00/hr"
     },
     {
-      "id": "1-G03",
+      "id": "G03",
       "index": 126,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3652,11 +3652,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G04",
+      "id": "G04",
       "index": 127,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3679,11 +3679,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G05",
+      "id": "G05",
       "index": 128,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3706,11 +3706,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G06",
+      "id": "G06",
       "index": 129,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3733,11 +3733,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G07",
+      "id": "G07",
       "index": 130,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3760,11 +3760,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G08",
+      "id": "G08",
       "index": 131,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3787,11 +3787,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G09",
+      "id": "G09",
       "index": 132,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3814,11 +3814,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G10",
+      "id": "G10",
       "index": 133,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3841,11 +3841,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G11",
+      "id": "G11",
       "index": 134,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3868,11 +3868,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G12",
+      "id": "G12",
       "index": 135,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3895,11 +3895,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G13",
+      "id": "G13",
       "index": 136,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3922,11 +3922,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G14",
+      "id": "G14",
       "index": 137,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3949,11 +3949,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G15",
+      "id": "G15",
       "index": 138,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -3976,11 +3976,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G16",
+      "id": "G16",
       "index": 139,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -4003,11 +4003,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G17",
+      "id": "G17",
       "index": 140,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -4030,11 +4030,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G18",
+      "id": "G18",
       "index": 141,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -4057,11 +4057,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G19",
+      "id": "G19",
       "index": 142,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -4084,11 +4084,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G20",
+      "id": "G20",
       "index": 143,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -4111,11 +4111,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G21",
+      "id": "G21",
       "index": 144,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -4138,11 +4138,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-G22",
+      "id": "G22",
       "index": 145,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "G",
       "physicalRow": "S",
       "rowName": "Khu G - Hàng cạnh Ramp",
@@ -4165,11 +4165,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-H01",
+      "id": "H01",
       "index": 146,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "H",
       "physicalRow": "W",
       "rowName": "Khu H - Dãy tường Tây",
@@ -4192,11 +4192,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-H02",
+      "id": "H02",
       "index": 147,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "H",
       "physicalRow": "W",
       "rowName": "Khu H - Dãy tường Tây",
@@ -4219,11 +4219,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-H03",
+      "id": "H03",
       "index": 148,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "H",
       "physicalRow": "W",
       "rowName": "Khu H - Dãy tường Tây",
@@ -4246,11 +4246,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-H04",
+      "id": "H04",
       "index": 149,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "H",
       "physicalRow": "W",
       "rowName": "Khu H - Dãy tường Tây",
@@ -4273,11 +4273,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-H05",
+      "id": "H05",
       "index": 150,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "H",
       "physicalRow": "W",
       "rowName": "Khu H - Dãy tường Tây",
@@ -4300,11 +4300,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-H06",
+      "id": "H06",
       "index": 151,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "H",
       "physicalRow": "W",
       "rowName": "Khu H - Dãy tường Tây",
@@ -4327,11 +4327,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-H07",
+      "id": "H07",
       "index": 152,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "H",
       "physicalRow": "W",
       "rowName": "Khu H - Dãy tường Tây",
@@ -4354,11 +4354,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-I01",
+      "id": "I01",
       "index": 153,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "I",
       "physicalRow": "E",
       "rowName": "Khu I - Dãy tường Đông",
@@ -4381,11 +4381,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-I02",
+      "id": "I02",
       "index": 154,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "I",
       "physicalRow": "E",
       "rowName": "Khu I - Dãy tường Đông",
@@ -4408,11 +4408,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-I03",
+      "id": "I03",
       "index": 155,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "I",
       "physicalRow": "E",
       "rowName": "Khu I - Dãy tường Đông",
@@ -4435,11 +4435,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-I04",
+      "id": "I04",
       "index": 156,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "I",
       "physicalRow": "E",
       "rowName": "Khu I - Dãy tường Đông",
@@ -4462,11 +4462,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-I05",
+      "id": "I05",
       "index": 157,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "I",
       "physicalRow": "E",
       "rowName": "Khu I - Dãy tường Đông",
@@ -4489,11 +4489,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-I06",
+      "id": "I06",
       "index": 158,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "I",
       "physicalRow": "E",
       "rowName": "Khu I - Dãy tường Đông",
@@ -4516,11 +4516,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-I07",
+      "id": "I07",
       "index": 159,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "I",
       "physicalRow": "E",
       "rowName": "Khu I - Dãy tường Đông",
@@ -4543,11 +4543,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K01",
+      "id": "K01",
       "index": 160,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -4570,11 +4570,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L01",
+      "id": "L01",
       "index": 161,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -4597,11 +4597,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K02",
+      "id": "K02",
       "index": 162,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -4624,11 +4624,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L02",
+      "id": "L02",
       "index": 163,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -4651,11 +4651,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K03",
+      "id": "K03",
       "index": 164,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -4678,11 +4678,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L03",
+      "id": "L03",
       "index": 165,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -4705,11 +4705,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K04",
+      "id": "K04",
       "index": 166,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -4732,11 +4732,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L04",
+      "id": "L04",
       "index": 167,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -4759,11 +4759,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K05",
+      "id": "K05",
       "index": 168,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -4786,11 +4786,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L05",
+      "id": "L05",
       "index": 169,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -4813,11 +4813,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K06",
+      "id": "K06",
       "index": 170,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -4840,11 +4840,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L06",
+      "id": "L06",
       "index": 171,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -4867,11 +4867,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K07",
+      "id": "K07",
       "index": 172,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -4894,11 +4894,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L07",
+      "id": "L07",
       "index": 173,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -4921,11 +4921,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K08",
+      "id": "K08",
       "index": 174,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -4948,11 +4948,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L08",
+      "id": "L08",
       "index": 175,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -4975,11 +4975,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K09",
+      "id": "K09",
       "index": 176,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5002,11 +5002,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L09",
+      "id": "L09",
       "index": 177,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5029,11 +5029,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K10",
+      "id": "K10",
       "index": 178,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5056,11 +5056,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L10",
+      "id": "L10",
       "index": 179,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5083,11 +5083,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K11",
+      "id": "K11",
       "index": 180,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5110,11 +5110,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L11",
+      "id": "L11",
       "index": 181,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5137,11 +5137,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K12",
+      "id": "K12",
       "index": 182,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5164,11 +5164,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L12",
+      "id": "L12",
       "index": 183,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5191,11 +5191,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K13",
+      "id": "K13",
       "index": 184,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5218,11 +5218,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L13",
+      "id": "L13",
       "index": 185,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5245,11 +5245,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K14",
+      "id": "K14",
       "index": 186,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5272,11 +5272,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L14",
+      "id": "L14",
       "index": 187,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5299,11 +5299,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K15",
+      "id": "K15",
       "index": 188,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5326,11 +5326,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L15",
+      "id": "L15",
       "index": 189,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5353,11 +5353,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K16",
+      "id": "K16",
       "index": 190,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5380,11 +5380,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L16",
+      "id": "L16",
       "index": 191,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5407,11 +5407,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K17",
+      "id": "K17",
       "index": 192,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5434,11 +5434,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L17",
+      "id": "L17",
       "index": 193,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5461,11 +5461,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K18",
+      "id": "K18",
       "index": 194,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5488,11 +5488,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L18",
+      "id": "L18",
       "index": 195,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5515,11 +5515,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K19",
+      "id": "K19",
       "index": 196,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5542,11 +5542,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L19",
+      "id": "L19",
       "index": 197,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5569,11 +5569,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-K20",
+      "id": "K20",
       "index": 198,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "K",
       "physicalRow": "CA",
       "rowName": "Khu K - Giữa phía Bắc",
@@ -5596,11 +5596,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "1-L20",
+      "id": "L20",
       "index": 199,
       "floorId": "floor_1",
       "floorIndex": 1,
-      "floorName": "Floor 1 (Level 1 / Tầng 1)",
+      "floorName": "Tầng 1",
       "rowCode": "L",
       "physicalRow": "CB",
       "rowName": "Khu L - Giữa phía Nam",
@@ -5623,11 +5623,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P01",
+      "id": "P01",
       "index": 200,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5650,11 +5650,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P02",
+      "id": "P02",
       "index": 201,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5677,11 +5677,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P03",
+      "id": "P03",
       "index": 202,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5704,11 +5704,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P04",
+      "id": "P04",
       "index": 203,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5731,11 +5731,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P05",
+      "id": "P05",
       "index": 204,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5758,11 +5758,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P06",
+      "id": "P06",
       "index": 205,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5785,11 +5785,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P07",
+      "id": "P07",
       "index": 206,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5812,11 +5812,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P08",
+      "id": "P08",
       "index": 207,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5839,11 +5839,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P09",
+      "id": "P09",
       "index": 208,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5866,11 +5866,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P10",
+      "id": "P10",
       "index": 209,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5893,11 +5893,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P11",
+      "id": "P11",
       "index": 210,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5920,11 +5920,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P12",
+      "id": "P12",
       "index": 211,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5947,11 +5947,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P13",
+      "id": "P13",
       "index": 212,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -5974,11 +5974,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P14",
+      "id": "P14",
       "index": 213,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6001,11 +6001,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P15",
+      "id": "P15",
       "index": 214,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6028,11 +6028,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P16",
+      "id": "P16",
       "index": 215,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6055,11 +6055,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P17",
+      "id": "P17",
       "index": 216,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6082,11 +6082,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P18",
+      "id": "P18",
       "index": 217,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6109,11 +6109,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P19",
+      "id": "P19",
       "index": 218,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6136,11 +6136,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P20",
+      "id": "P20",
       "index": 219,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6163,11 +6163,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P21",
+      "id": "P21",
       "index": 220,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6190,11 +6190,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-P22",
+      "id": "P22",
       "index": 221,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "P",
       "physicalRow": "N",
       "rowName": "Khu P - Dãy tường Bắc",
@@ -6217,11 +6217,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M01",
+      "id": "M01",
       "index": 222,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6244,11 +6244,11 @@
       "hourlyRate": "$4.00/hr"
     },
     {
-      "id": "2-M02",
+      "id": "M02",
       "index": 223,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6271,11 +6271,11 @@
       "hourlyRate": "$4.00/hr"
     },
     {
-      "id": "2-M03",
+      "id": "M03",
       "index": 224,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6298,11 +6298,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M04",
+      "id": "M04",
       "index": 225,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6325,11 +6325,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M05",
+      "id": "M05",
       "index": 226,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6352,11 +6352,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M06",
+      "id": "M06",
       "index": 227,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6379,11 +6379,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M07",
+      "id": "M07",
       "index": 228,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6406,11 +6406,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M08",
+      "id": "M08",
       "index": 229,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6433,11 +6433,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M09",
+      "id": "M09",
       "index": 230,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6460,11 +6460,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M10",
+      "id": "M10",
       "index": 231,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6487,11 +6487,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M11",
+      "id": "M11",
       "index": 232,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6514,11 +6514,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M12",
+      "id": "M12",
       "index": 233,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6541,11 +6541,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M13",
+      "id": "M13",
       "index": 234,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6568,11 +6568,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M14",
+      "id": "M14",
       "index": 235,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6595,11 +6595,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M15",
+      "id": "M15",
       "index": 236,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6622,11 +6622,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M16",
+      "id": "M16",
       "index": 237,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6649,11 +6649,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M17",
+      "id": "M17",
       "index": 238,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6676,11 +6676,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M18",
+      "id": "M18",
       "index": 239,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6703,11 +6703,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M19",
+      "id": "M19",
       "index": 240,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6730,11 +6730,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M20",
+      "id": "M20",
       "index": 241,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6757,11 +6757,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M21",
+      "id": "M21",
       "index": 242,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6784,11 +6784,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-M22",
+      "id": "M22",
       "index": 243,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "M",
       "physicalRow": "S",
       "rowName": "Khu M - Hàng cạnh Ramp",
@@ -6811,11 +6811,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-N01",
+      "id": "N01",
       "index": 244,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "N",
       "physicalRow": "W",
       "rowName": "Khu N - Dãy tường Tây",
@@ -6838,11 +6838,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-N02",
+      "id": "N02",
       "index": 245,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "N",
       "physicalRow": "W",
       "rowName": "Khu N - Dãy tường Tây",
@@ -6865,11 +6865,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-N03",
+      "id": "N03",
       "index": 246,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "N",
       "physicalRow": "W",
       "rowName": "Khu N - Dãy tường Tây",
@@ -6892,11 +6892,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-N04",
+      "id": "N04",
       "index": 247,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "N",
       "physicalRow": "W",
       "rowName": "Khu N - Dãy tường Tây",
@@ -6919,11 +6919,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-N05",
+      "id": "N05",
       "index": 248,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "N",
       "physicalRow": "W",
       "rowName": "Khu N - Dãy tường Tây",
@@ -6946,11 +6946,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-N06",
+      "id": "N06",
       "index": 249,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "N",
       "physicalRow": "W",
       "rowName": "Khu N - Dãy tường Tây",
@@ -6973,11 +6973,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-N07",
+      "id": "N07",
       "index": 250,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "N",
       "physicalRow": "W",
       "rowName": "Khu N - Dãy tường Tây",
@@ -7000,11 +7000,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-O01",
+      "id": "O01",
       "index": 251,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "O",
       "physicalRow": "E",
       "rowName": "Khu O - Dãy tường Đông",
@@ -7027,11 +7027,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-O02",
+      "id": "O02",
       "index": 252,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "O",
       "physicalRow": "E",
       "rowName": "Khu O - Dãy tường Đông",
@@ -7054,11 +7054,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-O03",
+      "id": "O03",
       "index": 253,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "O",
       "physicalRow": "E",
       "rowName": "Khu O - Dãy tường Đông",
@@ -7081,11 +7081,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-O04",
+      "id": "O04",
       "index": 254,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "O",
       "physicalRow": "E",
       "rowName": "Khu O - Dãy tường Đông",
@@ -7108,11 +7108,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-O05",
+      "id": "O05",
       "index": 255,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "O",
       "physicalRow": "E",
       "rowName": "Khu O - Dãy tường Đông",
@@ -7135,11 +7135,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-O06",
+      "id": "O06",
       "index": 256,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "O",
       "physicalRow": "E",
       "rowName": "Khu O - Dãy tường Đông",
@@ -7162,11 +7162,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-O07",
+      "id": "O07",
       "index": 257,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "O",
       "physicalRow": "E",
       "rowName": "Khu O - Dãy tường Đông",
@@ -7189,11 +7189,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q01",
+      "id": "Q01",
       "index": 258,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7216,11 +7216,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R01",
+      "id": "R01",
       "index": 259,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7243,11 +7243,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q02",
+      "id": "Q02",
       "index": 260,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7270,11 +7270,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R02",
+      "id": "R02",
       "index": 261,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7297,11 +7297,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q03",
+      "id": "Q03",
       "index": 262,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7324,11 +7324,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R03",
+      "id": "R03",
       "index": 263,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7351,11 +7351,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q04",
+      "id": "Q04",
       "index": 264,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7378,11 +7378,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R04",
+      "id": "R04",
       "index": 265,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7405,11 +7405,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q05",
+      "id": "Q05",
       "index": 266,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7432,11 +7432,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R05",
+      "id": "R05",
       "index": 267,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7459,11 +7459,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q06",
+      "id": "Q06",
       "index": 268,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7486,11 +7486,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R06",
+      "id": "R06",
       "index": 269,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7513,11 +7513,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q07",
+      "id": "Q07",
       "index": 270,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7540,11 +7540,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R07",
+      "id": "R07",
       "index": 271,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7567,11 +7567,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q08",
+      "id": "Q08",
       "index": 272,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7594,11 +7594,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R08",
+      "id": "R08",
       "index": 273,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7621,11 +7621,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q09",
+      "id": "Q09",
       "index": 274,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7648,11 +7648,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R09",
+      "id": "R09",
       "index": 275,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7675,11 +7675,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q10",
+      "id": "Q10",
       "index": 276,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7702,11 +7702,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R10",
+      "id": "R10",
       "index": 277,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7729,11 +7729,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q11",
+      "id": "Q11",
       "index": 278,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7756,11 +7756,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R11",
+      "id": "R11",
       "index": 279,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7783,11 +7783,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q12",
+      "id": "Q12",
       "index": 280,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7810,11 +7810,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R12",
+      "id": "R12",
       "index": 281,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7837,11 +7837,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q13",
+      "id": "Q13",
       "index": 282,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7864,11 +7864,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R13",
+      "id": "R13",
       "index": 283,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7891,11 +7891,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q14",
+      "id": "Q14",
       "index": 284,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7918,11 +7918,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R14",
+      "id": "R14",
       "index": 285,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7945,11 +7945,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q15",
+      "id": "Q15",
       "index": 286,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -7972,11 +7972,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R15",
+      "id": "R15",
       "index": 287,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -7999,11 +7999,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q16",
+      "id": "Q16",
       "index": 288,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -8026,11 +8026,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R16",
+      "id": "R16",
       "index": 289,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -8053,11 +8053,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q17",
+      "id": "Q17",
       "index": 290,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -8080,11 +8080,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R17",
+      "id": "R17",
       "index": 291,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -8107,11 +8107,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q18",
+      "id": "Q18",
       "index": 292,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -8134,11 +8134,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R18",
+      "id": "R18",
       "index": 293,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -8161,11 +8161,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q19",
+      "id": "Q19",
       "index": 294,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -8188,11 +8188,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R19",
+      "id": "R19",
       "index": 295,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -8215,11 +8215,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-Q20",
+      "id": "Q20",
       "index": 296,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "Q",
       "physicalRow": "CA",
       "rowName": "Khu Q - Giữa phía Bắc",
@@ -8242,11 +8242,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "2-R20",
+      "id": "R20",
       "index": 297,
       "floorId": "floor_2",
       "floorIndex": 2,
-      "floorName": "Floor 2 (Level 2 / Tầng 2)",
+      "floorName": "Tầng 2",
       "rowCode": "R",
       "physicalRow": "CB",
       "rowName": "Khu R - Giữa phía Nam",
@@ -8269,11 +8269,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V01",
+      "id": "V01",
       "index": 298,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8296,11 +8296,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V02",
+      "id": "V02",
       "index": 299,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8323,11 +8323,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V03",
+      "id": "V03",
       "index": 300,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8350,11 +8350,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V04",
+      "id": "V04",
       "index": 301,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8377,11 +8377,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V05",
+      "id": "V05",
       "index": 302,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8404,11 +8404,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V06",
+      "id": "V06",
       "index": 303,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8431,11 +8431,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V07",
+      "id": "V07",
       "index": 304,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8458,11 +8458,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V08",
+      "id": "V08",
       "index": 305,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8485,11 +8485,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V09",
+      "id": "V09",
       "index": 306,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8512,11 +8512,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V10",
+      "id": "V10",
       "index": 307,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8539,11 +8539,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V11",
+      "id": "V11",
       "index": 308,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8566,11 +8566,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V12",
+      "id": "V12",
       "index": 309,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8593,11 +8593,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V13",
+      "id": "V13",
       "index": 310,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8620,11 +8620,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V14",
+      "id": "V14",
       "index": 311,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8647,11 +8647,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V15",
+      "id": "V15",
       "index": 312,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8674,11 +8674,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V16",
+      "id": "V16",
       "index": 313,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8701,11 +8701,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V17",
+      "id": "V17",
       "index": 314,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8728,11 +8728,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V18",
+      "id": "V18",
       "index": 315,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8755,11 +8755,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V19",
+      "id": "V19",
       "index": 316,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8782,11 +8782,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V20",
+      "id": "V20",
       "index": 317,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8809,11 +8809,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V21",
+      "id": "V21",
       "index": 318,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8836,11 +8836,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V22",
+      "id": "V22",
       "index": 319,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8863,11 +8863,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V23",
+      "id": "V23",
       "index": 320,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8890,11 +8890,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-V24",
+      "id": "V24",
       "index": 321,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "V",
       "physicalRow": "N",
       "rowName": "Khu V - Dãy tường Bắc",
@@ -8917,11 +8917,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S01",
+      "id": "S01",
       "index": 322,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -8944,11 +8944,11 @@
       "hourlyRate": "$4.00/hr"
     },
     {
-      "id": "3-S02",
+      "id": "S02",
       "index": 323,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -8971,11 +8971,11 @@
       "hourlyRate": "$4.00/hr"
     },
     {
-      "id": "3-S03",
+      "id": "S03",
       "index": 324,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -8998,11 +8998,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S04",
+      "id": "S04",
       "index": 325,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9025,11 +9025,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S05",
+      "id": "S05",
       "index": 326,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9052,11 +9052,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S06",
+      "id": "S06",
       "index": 327,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9079,11 +9079,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S07",
+      "id": "S07",
       "index": 328,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9106,11 +9106,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S08",
+      "id": "S08",
       "index": 329,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9133,11 +9133,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S09",
+      "id": "S09",
       "index": 330,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9160,11 +9160,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S10",
+      "id": "S10",
       "index": 331,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9187,11 +9187,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S11",
+      "id": "S11",
       "index": 332,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9214,11 +9214,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S12",
+      "id": "S12",
       "index": 333,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9241,11 +9241,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S13",
+      "id": "S13",
       "index": 334,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9268,11 +9268,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S14",
+      "id": "S14",
       "index": 335,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9295,11 +9295,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S15",
+      "id": "S15",
       "index": 336,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9322,11 +9322,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S16",
+      "id": "S16",
       "index": 337,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9349,11 +9349,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S17",
+      "id": "S17",
       "index": 338,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9376,11 +9376,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S18",
+      "id": "S18",
       "index": 339,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9403,11 +9403,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S19",
+      "id": "S19",
       "index": 340,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9430,11 +9430,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S20",
+      "id": "S20",
       "index": 341,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9457,11 +9457,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S21",
+      "id": "S21",
       "index": 342,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9484,11 +9484,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S22",
+      "id": "S22",
       "index": 343,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9511,11 +9511,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S23",
+      "id": "S23",
       "index": 344,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9538,11 +9538,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-S24",
+      "id": "S24",
       "index": 345,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "S",
       "physicalRow": "S",
       "rowName": "Khu S - Hàng cạnh Ramp",
@@ -9565,11 +9565,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-T01",
+      "id": "T01",
       "index": 346,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "T",
       "physicalRow": "W",
       "rowName": "Khu T - Dãy tường Tây",
@@ -9592,11 +9592,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-T02",
+      "id": "T02",
       "index": 347,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "T",
       "physicalRow": "W",
       "rowName": "Khu T - Dãy tường Tây",
@@ -9619,11 +9619,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-T03",
+      "id": "T03",
       "index": 348,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "T",
       "physicalRow": "W",
       "rowName": "Khu T - Dãy tường Tây",
@@ -9646,11 +9646,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-T04",
+      "id": "T04",
       "index": 349,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "T",
       "physicalRow": "W",
       "rowName": "Khu T - Dãy tường Tây",
@@ -9673,11 +9673,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-T05",
+      "id": "T05",
       "index": 350,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "T",
       "physicalRow": "W",
       "rowName": "Khu T - Dãy tường Tây",
@@ -9700,11 +9700,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-T06",
+      "id": "T06",
       "index": 351,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "T",
       "physicalRow": "W",
       "rowName": "Khu T - Dãy tường Tây",
@@ -9727,11 +9727,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-T07",
+      "id": "T07",
       "index": 352,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "T",
       "physicalRow": "W",
       "rowName": "Khu T - Dãy tường Tây",
@@ -9754,11 +9754,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-T08",
+      "id": "T08",
       "index": 353,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "T",
       "physicalRow": "W",
       "rowName": "Khu T - Dãy tường Tây",
@@ -9781,11 +9781,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-U01",
+      "id": "U01",
       "index": 354,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "U",
       "physicalRow": "E",
       "rowName": "Khu U - Dãy tường Đông",
@@ -9808,11 +9808,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-U02",
+      "id": "U02",
       "index": 355,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "U",
       "physicalRow": "E",
       "rowName": "Khu U - Dãy tường Đông",
@@ -9835,11 +9835,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-U03",
+      "id": "U03",
       "index": 356,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "U",
       "physicalRow": "E",
       "rowName": "Khu U - Dãy tường Đông",
@@ -9862,11 +9862,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-U04",
+      "id": "U04",
       "index": 357,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "U",
       "physicalRow": "E",
       "rowName": "Khu U - Dãy tường Đông",
@@ -9889,11 +9889,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-U05",
+      "id": "U05",
       "index": 358,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "U",
       "physicalRow": "E",
       "rowName": "Khu U - Dãy tường Đông",
@@ -9916,11 +9916,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-U06",
+      "id": "U06",
       "index": 359,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "U",
       "physicalRow": "E",
       "rowName": "Khu U - Dãy tường Đông",
@@ -9943,11 +9943,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-U07",
+      "id": "U07",
       "index": 360,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "U",
       "physicalRow": "E",
       "rowName": "Khu U - Dãy tường Đông",
@@ -9970,11 +9970,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-U08",
+      "id": "U08",
       "index": 361,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "U",
       "physicalRow": "E",
       "rowName": "Khu U - Dãy tường Đông",
@@ -9997,11 +9997,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W01",
+      "id": "W01",
       "index": 362,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10024,11 +10024,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X01",
+      "id": "X01",
       "index": 363,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10051,11 +10051,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W02",
+      "id": "W02",
       "index": 364,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10078,11 +10078,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X02",
+      "id": "X02",
       "index": 365,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10105,11 +10105,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W03",
+      "id": "W03",
       "index": 366,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10132,11 +10132,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X03",
+      "id": "X03",
       "index": 367,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10159,11 +10159,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W04",
+      "id": "W04",
       "index": 368,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10186,11 +10186,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X04",
+      "id": "X04",
       "index": 369,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10213,11 +10213,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W05",
+      "id": "W05",
       "index": 370,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10240,11 +10240,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X05",
+      "id": "X05",
       "index": 371,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10267,11 +10267,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W06",
+      "id": "W06",
       "index": 372,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10294,11 +10294,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X06",
+      "id": "X06",
       "index": 373,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10321,11 +10321,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W07",
+      "id": "W07",
       "index": 374,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10348,11 +10348,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X07",
+      "id": "X07",
       "index": 375,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10375,11 +10375,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W08",
+      "id": "W08",
       "index": 376,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10402,11 +10402,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X08",
+      "id": "X08",
       "index": 377,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10429,11 +10429,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W09",
+      "id": "W09",
       "index": 378,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10456,11 +10456,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X09",
+      "id": "X09",
       "index": 379,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10483,11 +10483,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W10",
+      "id": "W10",
       "index": 380,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10510,11 +10510,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X10",
+      "id": "X10",
       "index": 381,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10537,11 +10537,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W11",
+      "id": "W11",
       "index": 382,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10564,11 +10564,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X11",
+      "id": "X11",
       "index": 383,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10591,11 +10591,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W12",
+      "id": "W12",
       "index": 384,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10618,11 +10618,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X12",
+      "id": "X12",
       "index": 385,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10645,11 +10645,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W13",
+      "id": "W13",
       "index": 386,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10672,11 +10672,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X13",
+      "id": "X13",
       "index": 387,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10699,11 +10699,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W14",
+      "id": "W14",
       "index": 388,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10726,11 +10726,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X14",
+      "id": "X14",
       "index": 389,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10753,11 +10753,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W15",
+      "id": "W15",
       "index": 390,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10780,11 +10780,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X15",
+      "id": "X15",
       "index": 391,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10807,11 +10807,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W16",
+      "id": "W16",
       "index": 392,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10834,11 +10834,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X16",
+      "id": "X16",
       "index": 393,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10861,11 +10861,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W17",
+      "id": "W17",
       "index": 394,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10888,11 +10888,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X17",
+      "id": "X17",
       "index": 395,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10915,11 +10915,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W18",
+      "id": "W18",
       "index": 396,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10942,11 +10942,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X18",
+      "id": "X18",
       "index": 397,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -10969,11 +10969,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W19",
+      "id": "W19",
       "index": 398,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -10996,11 +10996,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X19",
+      "id": "X19",
       "index": 399,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",
@@ -11023,11 +11023,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-W20",
+      "id": "W20",
       "index": 400,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "W",
       "physicalRow": "CA",
       "rowName": "Khu W - Giữa phía Bắc",
@@ -11050,11 +11050,11 @@
       "hourlyRate": "$2.00/hr"
     },
     {
-      "id": "3-X20",
+      "id": "X20",
       "index": 401,
       "floorId": "floor_3",
       "floorIndex": 3,
-      "floorName": "Floor 3 (Rooftop Deck / Sân Thượng)",
+      "floorName": "Tầng 3",
       "rowCode": "X",
       "physicalRow": "CB",
       "rowName": "Khu X - Giữa phía Nam",

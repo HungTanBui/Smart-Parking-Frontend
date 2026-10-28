@@ -50,7 +50,7 @@ describe('MapToolbar', () => {
     // Arrange
     const onViewModeChange = vi.fn();
     const busEmitSpy = vi.spyOn(bus, 'emit');
-    render(<MapToolbar viewMode="2d" onViewModeChange={onViewModeChange} />);
+    render(<MapToolbar viewMode="3d" onViewModeChange={onViewModeChange} />);
 
     // Act: Start tour
     const tourBtn = screen.getByLabelText('Auto Play');
@@ -103,18 +103,18 @@ describe('MapToolbar', () => {
     const busEmitSpy = vi.spyOn(bus, 'emit');
     render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
 
-    // Act: Click toggle vehicles
+    // Act: Click toggle vehicles (default in 3D is true -> turns to false)
     const vehicleBtn = screen.getByLabelText('Bật tắt hiển thị xe 3D');
     fireEvent.click(vehicleBtn);
 
     // Assert
-    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-vehicles', true);
+    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-vehicles', false);
 
-    // Act: Click again to turn off
+    // Act: Click again to turn back on
     fireEvent.click(vehicleBtn);
 
     // Assert
-    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-vehicles', false);
+    expect(busEmitSpy).toHaveBeenCalledWith('ui:toggle-vehicles', true);
   });
 
   it('should toggle status colors and emit ui:toggle-status-colors', () => {
@@ -147,7 +147,7 @@ describe('MapToolbar', () => {
     // Arrange
     const onViewModeChange = vi.fn();
     const busEmitSpy = vi.spyOn(bus, 'emit');
-    render(<MapToolbar viewMode="2d" onViewModeChange={onViewModeChange} />);
+    render(<MapToolbar viewMode="3d" onViewModeChange={onViewModeChange} />);
 
     // Act: Click overview reset button
     const overviewBtn = screen.getByLabelText('Đặt lại toàn cảnh góc nhìn');
@@ -171,6 +171,22 @@ describe('MapToolbar', () => {
     expect(onSelectOptimalSpot).toHaveBeenCalledTimes(1);
   });
 
+  it('should not render AI optimal spot button when isStaff is true', () => {
+    // Arrange
+    const onSelectOptimalSpot = vi.fn();
+    render(
+      <MapToolbar
+        viewMode="3d"
+        onViewModeChange={vi.fn()}
+        onSelectOptimalSpot={onSelectOptimalSpot}
+        isStaff={true}
+      />
+    );
+
+    // Assert
+    expect(screen.queryByRole('button', { name: /Chỗ tối ưu \(AI\)/i })).not.toBeInTheDocument();
+  });
+
   it('should expand and collapse toolbar on chevron button click', () => {
     // Arrange
     render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
@@ -181,5 +197,22 @@ describe('MapToolbar', () => {
 
     // Assert
     expect(screen.getByTitle('Mở rộng danh sách công cụ')).toBeInTheDocument();
+  });
+  it('should hide 3D tools when in 2D view mode and display them in 3D view mode', () => {
+    // Arrange 2D
+    const { rerender } = render(<MapToolbar viewMode="2d" onViewModeChange={vi.fn()} />);
+
+    // Assert tools are hidden in 2D
+    expect(screen.queryByLabelText('Auto Play')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Nhìn từ trên trời xuống')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Bật tắt hiển thị xe 3D')).not.toBeInTheDocument();
+
+    // Rerender in 3D
+    rerender(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
+
+    // Assert tools appear in 3D
+    expect(screen.getByLabelText('Auto Play')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nhìn từ trên trời xuống')).toBeInTheDocument();
+    expect(screen.getByLabelText('Bật tắt hiển thị xe 3D')).toBeInTheDocument();
   });
 });

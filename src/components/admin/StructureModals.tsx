@@ -217,7 +217,7 @@ export const BulkSlotsModal: React.FC<{
           </SelectInput>
         </Field>
         <p className="col-span-2 text-xs text-[var(--text-muted)]">
-          Mã ô tự sinh theo dạng <span className="font-mono">{'{tiền tố tầng}-{mã khu}{số}'}</span>, ví dụ <span className="font-mono">{example}</span>.
+          Mã ô tự sinh theo dạng <span className="font-semibold">{'{tiền tố tầng}-{mã khu}{số}'}</span>, ví dụ <span className="font-semibold">{example}</span>.
           Ô mới ở trạng thái Còn trống; vị trí 3D sẽ đặt ở công cụ thiết kế sơ đồ.
         </p>
       </form>

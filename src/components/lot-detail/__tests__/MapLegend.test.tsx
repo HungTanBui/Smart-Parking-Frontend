@@ -39,7 +39,7 @@ describe('MapLegend', () => {
 
     // Assert
     expect(screen.getByText('A-205')).toBeInTheDocument();
-    expect(screen.getByText(/\(Tầng 1 • Khu VIP\)/)).toBeInTheDocument();
+    expect(screen.getByText(/\(Tầng 1 - Zone VIP\)/)).toBeInTheDocument();
 
     // Act: Click Confirm
     const confirmBtn = screen.getByRole('button', { name: /Xác nhận đặt/i });
@@ -98,5 +98,70 @@ describe('MapLegend', () => {
     expect(screen.getByText('C-99')).toBeInTheDocument();
     expect(screen.getByText(/\(Tầng Hầm\)/)).toBeInTheDocument();
     expect(screen.getAllByText('Đã đặt trước').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('should hide confirm button and show occupied plate with detail button for staff', () => {
+    // Arrange
+    const occupiedSpot: SpotInfo = {
+      id: 'A01',
+      floorName: 'Ngoài trời',
+      zone: 'Ngoài trời - Zone A',
+      status: 'occupied',
+    };
+    const onOpenSessionDetail = vi.fn();
+
+    // Act
+    render(
+      <MapLegend
+        selectedSpot={occupiedSpot}
+        isStaff={true}
+        occupiedPlate="27F-222.27"
+        onOpenSessionDetail={onOpenSessionDetail}
+      />
+    );
+
+    // Assert: Xác nhận đặt button is hidden for staff
+    expect(screen.queryByRole('button', { name: /Xác nhận đặt/i })).not.toBeInTheDocument();
+
+    // Assert: Zone is formatted cleanly as (ngoài trời - zone A)
+    expect(screen.getByText('(Ngoài trời - Zone A)')).toBeInTheDocument();
+
+    // Assert: Plate number is displayed for staff
+    expect(screen.getByText('27F-222.27')).toBeInTheDocument();
+
+    // Assert: Chi tiết button is rendered and clickable
+    const detailBtn = screen.getByRole('button', { name: /Chi tiết/i });
+    expect(detailBtn).toBeInTheDocument();
+    fireEvent.click(detailBtn);
+    expect(onOpenSessionDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it('should NOT show license plate or detail button for regular user when spot is occupied', () => {
+    // Arrange
+    const occupiedSpot: SpotInfo = {
+      id: 'A01',
+      floorName: 'Tầng 1',
+      zone: 'Khu G',
+      status: 'occupied',
+      vehicle: { plate: '27F-222.27' },
+    };
+
+    // Act: Regular user view (isStaff = false)
+    render(
+      <MapLegend
+        selectedSpot={occupiedSpot}
+        isStaff={false}
+        occupiedPlate="27F-222.27"
+      />
+    );
+
+    // Assert: License plate and Chi tiết button must NOT be present
+    expect(screen.queryByText('27F-222.27')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Biển số:/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chi tiết/i })).not.toBeInTheDocument();
+
+    // Assert: Shows occupied badge and disabled confirm button
+    expect(screen.getByText(/Đang có xe đỗ/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xác nhận đặt/i })).toBeDisabled();
   });
 });

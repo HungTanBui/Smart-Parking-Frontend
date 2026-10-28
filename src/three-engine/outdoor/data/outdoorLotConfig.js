@@ -33,16 +33,16 @@ export const OUTDOOR_LOT_CONFIG = {
   // Dãy Bắc: G, H, I, J (xếp theo chiều từ Đông sang Tây)
   canopies: [
     // South Block (Z = 22.5) - Gần cổng vào: Zone A, Zone B, Zone C, Zone D
-    { id: 'C5', code: 'A', name: 'Zone A (Mái Che Tây Nam Ngoài)', x: -28.8, z: 22.5, slotsCount: 20 },
-    { id: 'C6', code: 'B', name: 'Zone B (Mái Che Tây Nam Trong)', x: -9.6,  z: 22.5, slotsCount: 20 },
-    { id: 'C7', code: 'C', name: 'Zone C (Mái Che Đông Nam Trong)', x: 9.6,   z: 22.5, slotsCount: 20 },
-    { id: 'C8', code: 'D', name: 'Zone D (Mái Che Đông Nam Ngoài)', x: 28.8,  z: 22.5, slotsCount: 20 },
+    { id: 'C5', code: 'A', name: 'Ngoài trời - Zone A', x: -28.8, z: 22.5, slotsCount: 20 },
+    { id: 'C6', code: 'B', name: 'Ngoài trời - Zone B', x: -9.6,  z: 22.5, slotsCount: 20 },
+    { id: 'C7', code: 'C', name: 'Ngoài trời - Zone C', x: 9.6,   z: 22.5, slotsCount: 20 },
+    { id: 'C8', code: 'D', name: 'Ngoài trời - Zone D', x: 28.8,  z: 22.5, slotsCount: 20 },
 
     // North Block (Z = -22.5) - Phía trong: Zone G, Zone H, Zone I, Zone J (xếp từ Đông sang Tây)
-    { id: 'C4', code: 'G', name: 'Zone G (Mái Che Đông Bắc Ngoài)', x: 28.8,  z: -22.5, slotsCount: 20 },
-    { id: 'C3', code: 'H', name: 'Zone H (Mái Che Đông Bắc Trong)', x: 9.6,   z: -22.5, slotsCount: 20 },
-    { id: 'C2', code: 'I', name: 'Zone I (Mái Che Tây Bắc Trong)', x: -9.6,  z: -22.5, slotsCount: 20 },
-    { id: 'C1', code: 'J', name: 'Zone J (Mái Che Tây Bắc Ngoài)', x: -28.8, z: -22.5, slotsCount: 20 },
+    { id: 'C4', code: 'G', name: 'Ngoài trời - Zone G', x: 28.8,  z: -22.5, slotsCount: 20 },
+    { id: 'C3', code: 'H', name: 'Ngoài trời - Zone H', x: 9.6,   z: -22.5, slotsCount: 20 },
+    { id: 'C2', code: 'I', name: 'Ngoài trời - Zone I', x: -9.6,  z: -22.5, slotsCount: 20 },
+    { id: 'C1', code: 'J', name: 'Ngoài trời - Zone J', x: -28.8, z: -22.5, slotsCount: 20 },
   ],
 
   // Uncovered Perimeter Bays
@@ -56,9 +56,9 @@ export const OUTDOOR_LOT_CONFIG = {
       x: -44.5,
       slotsCount: 20,
       northZoneCode: 'K',
-      northZoneName: 'Zone K (Dãy Viền Tây Bắc)',
+      northZoneName: 'Ngoài trời - Zone K',
       southZoneCode: 'EV',
-      southZoneName: 'Khu Vực Xe Điện (EV Charging)'
+      southZoneName: 'Ngoài trời - Zone EV'
     },
     {
       id: 'EDGE_E',
@@ -67,16 +67,16 @@ export const OUTDOOR_LOT_CONFIG = {
       x: 44.5,
       slotsCount: 20,
       northZoneCode: 'F',
-      northZoneName: 'Zone F (Dãy Viền Đông Bắc)',
+      northZoneName: 'Ngoài trời - Zone F',
       southZoneCode: 'E',
-      southZoneName: 'Zone E (Dãy Viền Đông Nam)'
+      southZoneName: 'Ngoài trời - Zone E'
     }
   ],
 
   northRow: {
     id: 'EDGE_N',
     code: 'L',
-    name: 'Zone L (Dãy Viền Bắc Trải Dài)',
+    name: 'Ngoài trời - Zone L',
     z: -48.4,
     slotsCount: 32
   },
@@ -302,7 +302,7 @@ export function generateOutdoorSlots() {
         zoneCode: southZoneCode,
         zoneName: southZoneName,
         rowCode: 'S',
-        rowName: isWest ? 'Khu Vực Xe Điện (EV Charging)' : southZoneName,
+        rowName: isWest ? 'Ngoài trời - Zone EV' : southZoneName,
         col,
         position: { x: row.x, y: 0.02, z },
         worldY: 0.02,
@@ -338,9 +338,9 @@ export function generateOutdoorSlots() {
       floorIndex: 0,
       floorName: floor.name,
       zoneCode: 'L',
-      zoneName: 'Zone L (Dãy Viền Bắc Trải Dài)',
+      zoneName: 'Ngoài trời - Zone L',
       rowCode: 'N',
-      rowName: 'Zone L - Dãy Bắc',
+      rowName: 'Ngoài trời - Zone L',
       col,
       position: { x, y: 0.02, z: -48.4 },
       worldY: 0.02,

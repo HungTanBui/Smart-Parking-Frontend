@@ -24,8 +24,8 @@ export interface RecognitionResult {
   checkInTime: string;
   assignedSlot: string;
   ticketType?: 'Vãng lai' | 'Đặt trước' | 'Vé tháng' | string;
-  checkOutDate: string;
-  checkOutTime: string;
+  checkOutDate?: string;
+  checkOutTime?: string;
   totalDuration: string;
   estimatedFee: number;
   status: VerificationStatus;
@@ -63,6 +63,7 @@ export interface CheckOutRequestPayload {
 
 export interface ParkingSessionSummary {
   id: string;
+  sessionCode?: string;
   entryLicensePlate: string;
   exitLicensePlate?: string;
   assignedSlotCode: string;
@@ -396,6 +397,48 @@ export const checkinService = {
   /**
    * Gọi API xác nhận xe vào [POST /api/v1/sessions/check-in]
    */
+  /**
+   * Tra cứu phiên gửi xe đang hoạt động theo mã ô đỗ [GET /api/v1/sessions/active-lookup?slotCode=...]
+   */
+  async lookupActiveSessionBySlot(
+    slotCode: string,
+    lotId?: string
+  ): Promise<ParkingSessionSummary | null> {
+    if (!slotCode.trim()) return null;
+    try {
+      const q = new URLSearchParams();
+      q.append('slotCode', slotCode.trim());
+      if (lotId) q.append('lotId', lotId);
+      const response = await sessionApiClient.get<any>(
+        `/api/v1/sessions/active-lookup?${q.toString()}`
+      );
+      if (response.success && response.data) {
+        const s = response.data;
+        return {
+          id: s.id,
+          sessionCode: s.sessionCode,
+          entryLicensePlate: s.entryLicensePlate,
+          exitLicensePlate: s.exitLicensePlate,
+          assignedSlotCode: s.slotCode || slotCode,
+          entryConfidence: s.entryConfidence,
+          exitConfidence: s.exitConfidence,
+          entryFullImageUrl: resolveSessionImageUrl(s.entryFullImageUrl),
+          entryCroppedPlateUrl: resolveSessionImageUrl(s.entryCroppedPlateUrl),
+          checkInDate: s.entryDate,
+          checkInTime: s.entryTime,
+          checkOutDate: s.exitDate,
+          checkOutTime: s.exitTime,
+          totalDuration: s.totalDuration,
+          totalFee: s.totalFeeVnd ?? s.totalFee ?? 0,
+          status: s.status,
+        };
+      }
+    } catch {
+      // Không tìm thấy phiên đang hoạt động tại ô này
+    }
+    return null;
+  },
+
   async confirmCheckIn(
     payload: CheckInRequestPayload
   ): Promise<{

@@ -7,9 +7,14 @@ import {
   UserCheck,
   X,
   Pencil,
+  UserPlus,
+  History,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import StaffTransferModal from '@/components/admin/StaffTransferModal';
+import CreateStaffModal from '@/components/admin/CreateStaffModal';
 import { userService, StaffUserItem } from '@/services/api/user.service';
 import {
   staffAssignmentService,
@@ -21,7 +26,7 @@ import { SignalRService } from '@/services/realtime/signalr.service';
 /**
  * Helper to format ISO date string to Vietnamese dd/MM/yyyy HH:mm
  */
-const formatAssignmentDate = (dateString?: string): string | null => {
+const formatAssignmentDate = (dateString?: string | null): string | null => {
   if (!dateString) return null;
   const d = new Date(dateString);
   if (isNaN(d.getTime())) return null;
@@ -38,23 +43,32 @@ export const StaffManagementPage: React.FC = () => {
   const [staffUsers, setStaffUsers] = useState<StaffUserItem[]>([]);
   const [assignments, setAssignments] = useState<StaffAssignmentItem[]>([]);
   const [lots, setLots] = useState<Array<{ id: string; name: string; code?: string }>>([]);
+  const [historyAssignments, setHistoryAssignments] = useState<StaffAssignmentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Search & Filter
+  // Search & Filter (Active Staff)
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLotFilter, setSelectedLotFilter] = useState<string>('all');
 
+  // Search, Filter & Pagination (History)
+  const [historySearchTerm, setHistorySearchTerm] = useState('');
+  const [historyLotFilter, setHistoryLotFilter] = useState<string>('all');
+  const [historyPage, setHistoryPage] = useState(1);
+  const HISTORY_PAGE_SIZE = 10;
+
   // Modal state
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [isCreateStaffModalOpen, setIsCreateStaffModalOpen] = useState(false);
   const [selectedStaffForModal, setSelectedStaffForModal] = useState<string | undefined>(undefined);
 
   // Load all staff, active assignments, and parking lots
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [staffRes, assignRes, lotsRes] = await Promise.allSettled([
+      const [staffRes, assignRes, historyRes, lotsRes] = await Promise.allSettled([
         userService.getStaffUsers(),
         staffAssignmentService.getAssignments({ activeOnly: true }),
+        staffAssignmentService.getAssignments({ activeOnly: false }),
         ParkingLotService.getParkingLots(),
       ]);
 
@@ -68,6 +82,12 @@ export const StaffManagementPage: React.FC = () => {
         setAssignments(assignRes.value.data);
       } else {
         setAssignments([]);
+      }
+
+      if (historyRes.status === 'fulfilled' && historyRes.value.data) {
+        setHistoryAssignments(historyRes.value.data);
+      } else {
+        setHistoryAssignments([]);
       }
 
       if (lotsRes.status === 'fulfilled' && lotsRes.value) {
@@ -102,6 +122,49 @@ export const StaffManagementPage: React.FC = () => {
     });
     return map;
   }, [assignments]);
+
+  // Lookup map: staffUserId -> StaffUserItem
+  const staffMap = useMemo(() => {
+    const map = new Map<string, StaffUserItem>();
+    staffUsers.forEach((u) => {
+      map.set(u.userId.toLowerCase(), u);
+    });
+    return map;
+  }, [staffUsers]);
+
+  // Filtered assignment history
+  const filteredHistory = useMemo(() => {
+    return historyAssignments.filter((item) => {
+      // Filter lot
+      if (historyLotFilter !== 'all' && item.parkingLotId !== historyLotFilter) {
+        return false;
+      }
+
+      // Filter search term (staff name, staff email, lot name, note)
+      if (historySearchTerm.trim()) {
+        const term = historySearchTerm.toLowerCase();
+        const staff = staffMap.get(item.staffUserId.toLowerCase());
+        const matchName = staff?.fullName.toLowerCase().includes(term);
+        const matchEmail = staff?.email.toLowerCase().includes(term);
+        const matchLot = (item.lotName || '').toLowerCase().includes(term);
+        const matchNote = (item.note || '').toLowerCase().includes(term);
+        return matchName || matchEmail || matchLot || matchNote;
+      }
+
+      return true;
+    });
+  }, [historyAssignments, historyLotFilter, historySearchTerm, staffMap]);
+
+  // Reset history pagination when filter changes
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [historySearchTerm, historyLotFilter]);
+
+  const totalHistoryPages = Math.ceil(filteredHistory.length / HISTORY_PAGE_SIZE) || 1;
+  const paginatedHistory = useMemo(() => {
+    const start = (historyPage - 1) * HISTORY_PAGE_SIZE;
+    return filteredHistory.slice(start, start + HISTORY_PAGE_SIZE);
+  }, [filteredHistory, historyPage]);
 
 
   // Statistics
@@ -154,21 +217,26 @@ export const StaffManagementPage: React.FC = () => {
 
       {/* 2. Main Content */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
-        {/* Title Bar (Gọn gàng, không nút thừa) */}
-        <div>
+        {/* Title Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center">
-              <Users size={20} />
-            </div>
+
             <div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)]">
                 Quản lý Nhân sự
               </h1>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                Danh sách nhân viên vận hành và phân công trực bãi đỗ xe thời gian thực.
-              </p>
+
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsCreateStaffModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] hover:brightness-110 font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer self-start sm:self-auto"
+          >
+            <UserPlus size={16} />
+            <span>Thêm nhân viên</span>
+          </button>
         </div>
 
         {/* 3. Dải Thống kê 3 chỉ số (Compact Summary Strip) */}
@@ -279,7 +347,7 @@ export const StaffManagementPage: React.FC = () => {
             <span className="text-xs">Vui lòng thay đổi từ khóa tìm kiếm hoặc bộ lọc bãi xe.</span>
           </div>
         ) : (
-          <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
+          <div data-testid="staff-table" className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
@@ -378,6 +446,210 @@ export const StaffManagementPage: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* 6. Lịch sử phân bãi trực (Staff Assignment History) */}
+        <section className="flex flex-col gap-4 pt-4 mt-2 border-t border-[var(--border-main)]" aria-labelledby="assignment-history-title">
+          {/* Header & Subtitle */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+
+              <div>
+                <h2 id="assignment-history-title" className="text-base sm:text-lg font-bold tracking-tight text-[var(--text-main)]">
+                  Lịch sử phân bãi trực
+                </h2>
+
+              </div>
+            </div>
+
+            <div className="text-xs text-[var(--text-muted)] font-medium">
+              Tổng số lượt phân công:{' '}
+              <span className="font-bold text-[var(--text-main)]">{filteredHistory.length}</span>
+            </div>
+          </div>
+
+          {/* Thanh lọc cho Lịch sử */}
+          <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)] pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Tìm theo nhân viên, bãi xe, ghi chú..."
+                value={historySearchTerm}
+                onChange={(e) => setHistorySearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] transition-all font-medium"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Filter by Lot */}
+              <select
+                value={historyLotFilter}
+                onChange={(e) => setHistoryLotFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] font-medium cursor-pointer"
+              >
+                <option value="all">Tất cả bãi xe</option>
+                {lots.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+
+              {/* Clear filter button */}
+              {(historySearchTerm || historyLotFilter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistorySearchTerm('');
+                    setHistoryLotFilter('all');
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl text-xs text-[var(--primary)] hover:bg-[var(--primary-soft)] font-semibold transition-colors cursor-pointer flex items-center gap-1"
+                  title="Xóa bộ lọc lịch sử"
+                >
+                  <X size={13} />
+                  <span>Xóa lọc</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Bảng Lịch sử */}
+          {isLoading ? (
+            <div className="p-12 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center justify-center gap-3">
+              <RefreshCw size={20} className="animate-spin text-[var(--primary)]" />
+              <span className="text-xs text-[var(--text-muted)]">Đang tải lịch sử phân bãi...</span>
+            </div>
+          ) : paginatedHistory.length === 0 ? (
+            <div className="p-12 rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center justify-center gap-2 text-[var(--text-muted)]">
+              <History size={28} className="opacity-40" />
+              <span className="text-sm font-semibold">Không có bản ghi lịch sử phân bãi nào</span>
+              <span className="text-xs">
+                {historySearchTerm || historyLotFilter !== 'all'
+                  ? 'Thử thay đổi điều kiện tìm kiếm hoặc bộ lọc.'
+                  : 'Lịch sử chỉ định nhân viên vào bãi trực sẽ hiển thị tại đây.'}
+              </span>
+            </div>
+          ) : (
+            <div data-testid="history-table" className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
+                      <th className="py-3 px-5">Nhân viên</th>
+                      <th className="py-3 px-5">Bãi đỗ xe</th>
+                      <th className="py-3 px-5">Bắt đầu trực</th>
+                      <th className="py-3 px-5">Kết thúc trực</th>
+                      <th className="py-3 px-5">Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-main)]">
+                    {paginatedHistory.map((item) => {
+                      const staff = staffMap.get(item.staffUserId.toLowerCase());
+                      const assignedByStaff = item.assignedBy ? staffMap.get(item.assignedBy.toLowerCase()) : null;
+                      const fromDate = formatAssignmentDate(item.assignedFrom);
+                      const toDate = formatAssignmentDate(item.assignedTo);
+
+                      return (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-[var(--bg-surface-hover)] transition-colors"
+                        >
+                          {/* 1. Nhân viên */}
+                          <td className="py-3.5 px-5">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-[var(--border-main)]">
+                                {staff?.avatarUrl ? (
+                                  <img
+                                    src={staff.avatarUrl}
+                                    alt={staff.fullName}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  (staff?.fullName || 'NV').slice(0, 2).toUpperCase()
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-xs text-[var(--text-main)] truncate">
+                                  {staff?.fullName || item.staffUserId.slice(0, 8)}
+                                </div>
+                                <div className="text-[11px] text-[var(--text-muted)] truncate">
+                                  {staff?.email || '--'}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* 2. Bãi đỗ xe (không hiển thị lot-code) */}
+                          <td className="py-3.5 px-5">
+                            <span className="font-medium text-xs text-[var(--text-main)]">
+                              {item.lotName || 'Bãi đỗ xe'}
+                            </span>
+                          </td>
+
+                          {/* 3. Bắt đầu trực */}
+                          <td className="py-3.5 px-5">
+                            <span className="font-medium text-xs text-[var(--text-main)]">
+                              {fromDate || '--'}
+                            </span>
+                          </td>
+
+                          {/* 4. Kết thúc trực */}
+                          <td className="py-3.5 px-5">
+                            {item.isActive ? (
+                              <span className="inline-flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                Hiện tại
+                              </span>
+                            ) : (
+                              <span className="text-xs text-[var(--text-muted)] font-medium">
+                                {toDate || '--'}
+                              </span>
+                            )}
+                          </td>
+
+                          {/* 5. Ghi chú */}
+                          <td className="py-3.5 px-5 max-w-[200px]">
+                            <span className="text-xs text-[var(--text-muted)] truncate block" title={item.note || ''}>
+                              {item.note || '--'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Phân trang lịch sử */}
+              {totalHistoryPages > 1 && (
+                <div className="flex items-center justify-between px-5 py-3 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-muted)]">
+                  <span>
+                    Hiển thị trang {historyPage} / {totalHistoryPages} ({filteredHistory.length} kết quả)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={historyPage <= 1}
+                      onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                      className="p-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                      title="Trang trước"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={historyPage >= totalHistoryPages}
+                      onClick={() => setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))}
+                      className="p-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                      title="Trang sau"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       </main>
 
       {/* 6. Staff Transfer / Assignment Modal */}
@@ -391,6 +663,14 @@ export const StaffManagementPage: React.FC = () => {
         initialStaffUserId={selectedStaffForModal}
         staffList={staffUsers}
         assignments={assignments}
+        onSuccess={loadData}
+      />
+
+      {/* 7. Create Staff Modal */}
+      <CreateStaffModal
+        isOpen={isCreateStaffModalOpen}
+        onClose={() => setIsCreateStaffModalOpen(false)}
+        lots={lots}
         onSuccess={loadData}
       />
     </div>

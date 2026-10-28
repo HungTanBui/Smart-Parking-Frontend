@@ -570,9 +570,6 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                               }`}
                           >
                             <span className="truncate">{lot.name}</span>
-                            {lot.code && (
-                              <span className="text-[10px] opacity-70 font-mono ml-1">({lot.code})</span>
-                            )}
                           </button>
                         ))}
                       </div>

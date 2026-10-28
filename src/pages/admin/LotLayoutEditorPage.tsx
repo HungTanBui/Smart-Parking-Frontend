@@ -1050,7 +1050,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                   className={`text-[var(--text-muted)] transition-transform duration-200 shrink-0 ${isLotDropdownOpen ? 'rotate-180 text-[var(--primary)]' : ''
                     }`}
                 />
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)] shrink-0">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)] shrink-0">
                   {selectedLot.totalCapacity || totalSpots} Ô
                 </span>
               </button>
@@ -1103,7 +1103,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <span
-                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md border ${isSelected
+                              className={`text-[10px] px-1.5 py-0.5 rounded-md border ${isSelected
                                 ? 'bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/30 font-bold'
                                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]'
                                 }`}
@@ -1457,7 +1457,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                 <Layers size={14} />
                 <span className="truncate">Chỉnh sửa nhiều ô</span>
                 {batchSelectedSpotIds.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[var(--primary)] text-[var(--on-primary)] font-mono">
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[var(--primary)] text-[var(--on-primary)] ">
                     {batchSelectedSpotIds.length}
                   </span>
                 )}
@@ -1491,7 +1491,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                       Tìm theo mã ô hoặc Chọn tất cả
                     </label>
                     {normalizedSearchQuery && (
-                      <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                      <span className="text-[10px] text-[var(--text-muted)] ">
                         {matchedSpots.length} ô phù hợp
                       </span>
                     )}
@@ -1547,7 +1547,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                                       : [...prev, spot.id]
                                   );
                                 }}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-mono font-bold border transition-all cursor-pointer ${isSelected
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold border transition-all cursor-pointer ${isSelected
                                   ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 shadow-xs ring-1 ring-emerald-500/20'
                                   : 'bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] border-[var(--border-main)]'
                                   }`}
@@ -1612,7 +1612,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                         return (
                           <span
                             key={id}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] text-[var(--text-main)] font-mono text-[11px] font-bold border border-[var(--border-main)] shadow-2xs"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] text-[var(--text-main)] text-[11px] font-bold border border-[var(--border-main)] shadow-2xs"
                           >
                             <span>{spot?.code || id}</span>
                             <button
@@ -1644,7 +1644,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                         Giữ nguyên loại xe ban đầu
                       </button>
                     ) : (
-                      <span className="text-[10px] text-[var(--text-muted)] italic font-mono">
+                      <span className="text-[10px] text-[var(--text-muted)] italic ">
                         (Giữ nguyên loại xe)
                       </span>
                     )}
@@ -1705,7 +1705,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                         Giữ nguyên trạng thái
                       </button>
                     ) : (
-                      <span className="text-[10px] text-[var(--text-muted)] italic font-mono">
+                      <span className="text-[10px] text-[var(--text-muted)] italic ">
                         (Giữ nguyên trạng thái)
                       </span>
                     )}
@@ -1837,7 +1837,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                       type="text"
                       value={selectedSpot.code}
                       onChange={(e) => handleUpdateSelectedSpot({ code: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] font-mono font-bold focus:outline-none"
+                      className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] font-bold focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1848,7 +1848,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                       type="text"
                       value={selectedSpot.zoneCode || 'A'}
                       onChange={(e) => handleUpdateSelectedSpot({ zoneCode: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] font-mono font-bold focus:outline-none"
+                      className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] font-bold focus:outline-none"
                     />
                   </div>
                 </div>
@@ -2038,7 +2038,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                       placeholder="51K-889.23"
                       value={selectedSpot.plateNumber || ''}
                       onChange={(e) => handleUpdateSelectedSpot({ plateNumber: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] font-mono font-bold focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] font-bold focus:outline-none"
                     />
                   </div>
                 )}
@@ -2051,13 +2051,13 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                   </div>
                   <div>
                     <span className="text-[10px] text-[var(--text-muted)] block">Mã cảm biến siêu âm</span>
-                    <span className="font-mono text-xs text-[var(--text-main)]">
+                    <span className="text-xs text-[var(--text-main)]">
                       {selectedSpot.sensorId || `SNS-${selectedSpot.code}`}
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-[var(--text-muted)] block">Camera AI giám sát</span>
-                    <span className="font-mono text-xs text-emerald-500">
+                    <span className="text-xs text-emerald-500">
                       CAM-{activeFloor.name.includes('G') ? 'G' : 'F1'}-LPR (Phân khu {selectedSpot.zoneCode || 'A'})
                     </span>
                   </div>

@@ -167,23 +167,69 @@ export const ConfirmDialog: React.FC<{
   onConfirm: () => void;
   onClose: () => void;
 }> = ({ title, message, confirmLabel, danger, busy, error, onConfirm, onClose }) => (
-  <Modal
-    title={title}
-    onClose={onClose}
-    footer={
-      <>
-        <SecondaryButton onClick={onClose} disabled={busy}>Hủy</SecondaryButton>
+  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200" role="presentation">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl text-[var(--text-main)] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200 font-['Be_Vietnam_Pro',sans-serif]"
+    >
+      {/* Header với icon badge trực quan */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-main)]">
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              danger
+                ? 'bg-rose-500/10 text-rose-500 dark:bg-rose-500/20 dark:text-rose-400'
+                : 'bg-[var(--primary-soft)] text-[var(--primary)]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[20px]">
+              {danger ? 'warning' : 'check_circle'}
+            </span>
+          </div>
+          <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)] leading-snug">{title}</h3>
+        </div>
+        <IconButton icon="close" label="Đóng" onClick={onClose} disabled={busy} />
+      </div>
+
+      {/* Nội dung thông báo */}
+      <div className="px-6 py-5 flex flex-col gap-3">
+        {error && <Notice type="error" text={error} />}
+        <div className="text-xs sm:text-sm text-[var(--text-main)] leading-relaxed">{message}</div>
+      </div>
+
+      {/* Footer các nút hành động */}
+      <div className="px-6 py-3.5 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 flex items-center justify-end gap-2.5">
+        <SecondaryButton onClick={onClose} disabled={busy}>
+          Hủy
+        </SecondaryButton>
         {danger ? (
-          <DangerButton onClick={onConfirm} disabled={busy}>{busy ? 'Đang xử lý...' : confirmLabel}</DangerButton>
+          <DangerButton onClick={onConfirm} disabled={busy}>
+            {busy ? (
+              <>
+                <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                <span>Đang xử lý...</span>
+              </>
+            ) : (
+              confirmLabel
+            )}
+          </DangerButton>
         ) : (
-          <PrimaryButton onClick={onConfirm} disabled={busy}>{busy ? 'Đang xử lý...' : confirmLabel}</PrimaryButton>
+          <PrimaryButton onClick={onConfirm} disabled={busy}>
+            {busy ? (
+              <>
+                <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                <span>Đang xử lý...</span>
+              </>
+            ) : (
+              confirmLabel
+            )}
+          </PrimaryButton>
         )}
-      </>
-    }
-  >
-    {error && <Notice type="error" text={error} />}
-    <div className="text-sm text-[var(--text-main)] leading-relaxed">{message}</div>
-  </Modal>
+      </div>
+    </div>
+  </div>
 );
 
 // index.css forces a dark green text color (!important) on every input for the light cards of the

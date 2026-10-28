@@ -247,7 +247,7 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
                 Thông tin bãi đỗ
                 {lot && (
                   <span
-                    className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]"
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]"
                     title="Mã bãi không đổi được sau khi tạo"
                   >
                     {lot.code}
@@ -309,16 +309,16 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
               <textarea id="lot-description" rows={2} value={form.description} disabled={disabled} onChange={(e) => set('description', e.target.value)} className={`${inputClass} ${errorClass('description')}`} />
             </Field>
             <Field id="lot-latitude" label="Vĩ độ (latitude)" required error={errors.latitude}>
-              <input id="lot-latitude" inputMode="decimal" value={form.latitude} disabled={disabled} onChange={(e) => set('latitude', e.target.value)} className={`${inputClass} font-mono ${errorClass('latitude')}`} />
+              <input id="lot-latitude" inputMode="decimal" value={form.latitude} disabled={disabled} onChange={(e) => set('latitude', e.target.value)} className={`${inputClass} ${errorClass('latitude')}`} />
             </Field>
             <Field id="lot-longitude" label="Kinh độ (longitude)" required error={errors.longitude}>
-              <input id="lot-longitude" inputMode="decimal" value={form.longitude} disabled={disabled} onChange={(e) => set('longitude', e.target.value)} className={`${inputClass} font-mono ${errorClass('longitude')}`} />
+              <input id="lot-longitude" inputMode="decimal" value={form.longitude} disabled={disabled} onChange={(e) => set('longitude', e.target.value)} className={`${inputClass} ${errorClass('longitude')}`} />
             </Field>
             <Field id="lot-entrance-lat" label="Vĩ độ cổng vào" error={errors.entranceLatitude} hint="Tùy chọn, dùng để dẫn đường.">
-              <input id="lot-entrance-lat" inputMode="decimal" value={form.entranceLatitude} disabled={disabled} onChange={(e) => set('entranceLatitude', e.target.value)} className={`${inputClass} font-mono ${errorClass('entranceLatitude')}`} />
+              <input id="lot-entrance-lat" inputMode="decimal" value={form.entranceLatitude} disabled={disabled} onChange={(e) => set('entranceLatitude', e.target.value)} className={`${inputClass} ${errorClass('entranceLatitude')}`} />
             </Field>
             <Field id="lot-entrance-lng" label="Kinh độ cổng vào" error={errors.entranceLongitude}>
-              <input id="lot-entrance-lng" inputMode="decimal" value={form.entranceLongitude} disabled={disabled} onChange={(e) => set('entranceLongitude', e.target.value)} className={`${inputClass} font-mono ${errorClass('entranceLongitude')}`} />
+              <input id="lot-entrance-lng" inputMode="decimal" value={form.entranceLongitude} disabled={disabled} onChange={(e) => set('entranceLongitude', e.target.value)} className={`${inputClass} ${errorClass('entranceLongitude')}`} />
             </Field>
 
             <div className="md:col-span-2 flex flex-wrap items-end gap-3">
@@ -329,10 +329,10 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
               {!form.is24Hours && (
                 <>
                   <Field id="lot-open" label="Giờ mở cửa (giờ VN)" required error={errors.openTime}>
-                    <input id="lot-open" placeholder="06:00" value={form.openTime} disabled={disabled} onChange={(e) => set('openTime', e.target.value)} className={`${inputClass} font-mono w-28 ${errorClass('openTime')}`} />
+                    <input id="lot-open" placeholder="06:00" value={form.openTime} disabled={disabled} onChange={(e) => set('openTime', e.target.value)} className={`${inputClass} w-28 ${errorClass('openTime')}`} />
                   </Field>
                   <Field id="lot-close" label="Giờ đóng cửa (giờ VN)" required error={errors.closeTime}>
-                    <input id="lot-close" placeholder="22:00" value={form.closeTime} disabled={disabled} onChange={(e) => set('closeTime', e.target.value)} className={`${inputClass} font-mono w-28 ${errorClass('closeTime')}`} />
+                    <input id="lot-close" placeholder="22:00" value={form.closeTime} disabled={disabled} onChange={(e) => set('closeTime', e.target.value)} className={`${inputClass} w-28 ${errorClass('closeTime')}`} />
                   </Field>
                 </>
               )}
@@ -342,10 +342,10 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
               <input id="lot-phone" inputMode="tel" value={form.contactPhone} disabled={disabled} onChange={(e) => set('contactPhone', e.target.value)} className={`${inputClass} ${errorClass('contactPhone')}`} />
             </Field>
             <Field id="lot-height" label="Giới hạn chiều cao (m)" error={errors.heightLimitMeters} hint="Tùy chọn, 1,5 – 5,0 m.">
-              <input id="lot-height" inputMode="decimal" value={form.heightLimitMeters} disabled={disabled} onChange={(e) => set('heightLimitMeters', e.target.value)} className={`${inputClass} font-mono ${errorClass('heightLimitMeters')}`} />
+              <input id="lot-height" inputMode="decimal" value={form.heightLimitMeters} disabled={disabled} onChange={(e) => set('heightLimitMeters', e.target.value)} className={`${inputClass} ${errorClass('heightLimitMeters')}`} />
             </Field>
             <Field id="lot-radius" label="Bán kính tìm kiếm (m)" error={errors.searchRadiusMeters} hint="100 – 10.000 m, mặc định 1.000.">
-              <input id="lot-radius" inputMode="numeric" value={form.searchRadiusMeters} disabled={disabled} onChange={(e) => set('searchRadiusMeters', e.target.value)} className={`${inputClass} font-mono ${errorClass('searchRadiusMeters')}`} />
+              <input id="lot-radius" inputMode="numeric" value={form.searchRadiusMeters} disabled={disabled} onChange={(e) => set('searchRadiusMeters', e.target.value)} className={`${inputClass} ${errorClass('searchRadiusMeters')}`} />
             </Field>
 
             <div className="md:col-span-2">

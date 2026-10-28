@@ -183,4 +183,18 @@ describe('LotDetailHeader', () => {
     // Assert
     expect(screen.queryByText('Hồ sơ cá nhân')).not.toBeInTheDocument();
   });
+
+  it('should render the smooth animated sliding green indicator', () => {
+    // Arrange & Act
+    render(
+      <MemoryRouter>
+        <LotDetailHeader activeTab="home" />
+      </MemoryRouter>
+    );
+
+    // Assert: The indicator is rendered with data-testid="header-tab-indicator"
+    const indicator = screen.getByTestId('header-tab-indicator');
+    expect(indicator).toBeInTheDocument();
+    expect(indicator).toHaveClass('bg-[var(--primary)]');
+  });
 });
