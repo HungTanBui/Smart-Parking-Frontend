@@ -1,15 +1,16 @@
-import React, { useMemo, useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
-import type { NaviFacing, NaviState } from '@/components/mascot/navi/Navi';
+import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 // @ts-ignore
 import { generateBuildingSlots, BUILDING_CONFIG } from '@/three-engine/building/data/buildingConfig.js';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
-import { buildGuideRoute, dist, type Pt } from './naviRoute';
+import { buildGuideRoute } from './naviRoute';
+import { NaviGuide, NaviWalker } from './NaviWalker';
 import { getSlotVisuals } from '@/utils/slotVisuals';
 
-const Navi = lazy(() => import('@/components/mascot/navi/Navi'));
+// Kept here so existing imports of the lot A map keep working
+export { walkFacing } from './naviRoute';
 
 interface ParkingSVGMapProps {
   lotId: string;
@@ -235,109 +236,6 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
 
 ParkingSlotItem.displayName = 'ParkingSlotItem';
 
-const NaviGuide: React.FC<{ slot: any; floorIndex: number; pathRef: React.RefObject<SVGPathElement | null> }> = ({ slot, floorIndex, pathRef }) => {
-  const route = useMemo(() => buildGuideRoute(floorIndex, slot), [floorIndex, slot]);
-  const toD = (pts: Pt[]) => `M ${pts.map((p) => p.join(' ')).join(' L ')}`;
-  // The drawn line stops at the slot edge so it never covers the slot label
-  const [from, to] = route.slice(-2);
-  const k = Math.max(0, 1 - (slot.length || 5) / 2 / (dist(from, to) || 1));
-  const visible: Pt[] = [...route.slice(0, -1), [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k]];
-
-  return (
-    <g pointerEvents="none">
-      <path ref={pathRef} d={toD(route)} fill="none" stroke="none" />
-      <path d={toD(visible)} fill="none" stroke="#0284c7" strokeWidth="0.45" strokeDasharray="1.2 0.8" strokeLinecap="round" strokeLinejoin="round" opacity="0.85">
-        <animate attributeName="stroke-dashoffset" from="2" to="0" dur="0.6s" repeatCount="indefinite" />
-      </path>
-    </g>
-  );
-};
-
-const NAVI_SIZE = 72;
-const WALK_SPEED = 12;
-const FINGER_DX = NAVI_SIZE * 0.49;
-const FINGER_DY = NAVI_SIZE * 0.44;
-// Heading is measured between points this far behind and ahead of Navi (SVG units), so a corner turns once, not back and forth
-const HEADING_SPAN = 1.2;
-
-/** Screen-space step → which way Navi faces: up the screen shows its back, down shows its face. null = standing still. */
-export const walkFacing = (dx: number, dy: number): NaviFacing | null => {
-  if (Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) return null;
-  if (Math.abs(dy) > Math.abs(dx)) return dy < 0 ? 'back' : 'front';
-  return dx < 0 ? 'left' : 'right';
-};
-
-const NaviWalker: React.FC<{
-  routeKey: string;
-  svgRef: React.RefObject<SVGSVGElement | null>;
-  pathRef: React.RefObject<SVGPathElement | null>;
-}> = ({ routeKey, svgRef, pathRef }) => {
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [pose, setPose] = useState<{ state: NaviState; facing: NaviFacing }>({ state: 'walk', facing: 'right' });
-
-  useEffect(() => {
-    const t0 = performance.now();
-    let facing: NaviFacing = 'right';
-    let arrived = false;
-    let raf = 0;
-    let started = false;
-
-    const tick = () => {
-      if (!started) {
-        started = true;
-        setPose({ state: 'walk', facing });
-      }
-      const path = pathRef.current;
-      const svg = svgRef.current;
-      const box = boxRef.current;
-      const ctm = svg?.getScreenCTM();
-      if (path && box?.parentElement && ctm) {
-        const len = path.getTotalLength();
-        const along = Math.min(len, ((performance.now() - t0) / 1000) * WALK_SPEED);
-        const p = path.getPointAtLength(along);
-        const screen = new DOMPoint(p.x, p.y).matrixTransform(ctm);
-        const host = box.parentElement.getBoundingClientRect();
-        box.style.transform = `translate(${screen.x - host.left}px, ${screen.y - host.top}px) translate(-50%, -88%)`;
-        box.style.visibility = 'visible';
-
-        if (!arrived) {
-          const behind = path.getPointAtLength(Math.max(0, along - HEADING_SPAN));
-          const ahead = path.getPointAtLength(Math.min(len, along + HEADING_SPAN));
-          const from = new DOMPoint(behind.x, behind.y).matrixTransform(ctm);
-          const to = new DOMPoint(ahead.x, ahead.y).matrixTransform(ctm);
-          const next = walkFacing(to.x - from.x, to.y - from.y);
-          if (next && next !== facing) {
-            facing = next;
-            setPose((s) => ({ ...s, facing }));
-          }
-        }
-        if (!arrived && along >= len) {
-          arrived = true;
-          setPose({ state: 'point', facing: 'right' });
-        }
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [routeKey, svgRef, pathRef]);
-
-  return (
-    <div ref={boxRef} className="absolute left-0 top-0 z-10 pointer-events-none" style={{ visibility: 'hidden' }}>
-      <div
-        style={{
-          transform: pose.state === 'point' ? `translate(${-FINGER_DX}px, ${FINGER_DY}px)` : 'none',
-          transition: 'transform 0.4s ease-out',
-        }}
-      >
-        <Suspense fallback={<img src="/mascot/pbot_pointing.png" alt="" style={{ width: NAVI_SIZE * 0.8 }} />}>
-          <Navi state={pose.state} facing={pose.facing} size={NAVI_SIZE} fidget={false} />
-        </Suspense>
-      </div>
-    </div>
-  );
-};
-
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. MAIN COMPONENT: PARKING SVG MAP
 // ─────────────────────────────────────────────────────────────────────────────
@@ -539,7 +437,9 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
           />
         ))}
 
-        {guideTarget && <NaviGuide slot={guideTarget} floorIndex={activeFloorIndex} pathRef={guidePathRef} />}
+        {guideTarget && (
+          <NaviGuide route={buildGuideRoute(activeFloorIndex, guideTarget)} slotLength={guideTarget.length} pathRef={guidePathRef} />
+        )}
       </svg>
 
       {guideTarget && <NaviWalker routeKey={`${activeFloorIndex}:${guideTarget.id}`} svgRef={svgRef} pathRef={guidePathRef} />}

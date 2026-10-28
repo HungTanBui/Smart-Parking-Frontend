@@ -1,0 +1,261 @@
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NaviChatbot } from '../NaviChatbot';
+import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
+import { assistantService, type ChatReply } from '@/services/api/assistant.service';
+
+vi.mock('@/services/api/assistant.service', () => ({
+  assistantService: { chat: vi.fn(), resolveAction: vi.fn(), endConversation: vi.fn() },
+}));
+vi.mock('@/services/voice/naviVoice', () => ({
+  isSttSupported: () => false,
+  listen: vi.fn(),
+  speak: vi.fn(),
+  stopSpeaking: vi.fn(),
+  unlockAudio: vi.fn(),
+}));
+vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
+
+// JSDOM has no layout: the chat scrolls to its last message on open
+Element.prototype.scrollIntoView = vi.fn();
+
+const setPhoneWidth = (isPhone: boolean) => {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: isPhone && query.includes('max-width'),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+};
+
+const openChat = () => {
+  fireEvent.click(screen.getByTitle('Mở Trợ lý ảo Navi'));
+  return screen.getByRole('dialog', { name: 'Trợ lý ảo Navi' });
+};
+
+describe('NaviChatbot focus handling', () => {
+  it.each([
+    ['Escape key', () => fireEvent.keyDown(window, { key: 'Escape' })],
+    ['close button', () => fireEvent.click(screen.getByRole('button', { name: 'Đóng chat' }))],
+  ])('returns focus to the launcher after closing with the %s', async (_, close) => {
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    close();
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTitle('Mở Trợ lý ảo Navi')));
+  });
+
+  it('is a non-modal floating window on wide screens', () => {
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+
+    expect(openChat()).not.toHaveAttribute('aria-modal');
+  });
+
+  it('is modal on phones and keeps Tab inside the chat', () => {
+    setPhoneWidth(true);
+    render(<NaviChatbot />);
+    const dialog = openChat();
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea:not([disabled])'));
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+});
+
+describe('NaviChatbot quiet slot suggestion', () => {
+  const QUESTION = 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe ngoài trời B';
+  const chat = vi.mocked(assistantService.chat);
+  const getCurrentPosition = vi.fn();
+  const reply = (extra: Partial<ChatReply> = {}) => ({
+    success: true,
+    message: 'Success',
+    data: {
+      conversationId: 'c1',
+      reply: 'Mình chọn ô **A01** ở Khu A vì gần lối vào nhất. Ô này còn trống.',
+      isAiGenerated: false,
+      degraded: false,
+      actions: [{ type: 'select_slot', label: 'Xem ô A01', lotCode: 'lot-outdoor', slotCode: 'A01', floorNumber: 0 }],
+      ...extra,
+    },
+  });
+
+  beforeEach(() => {
+    setPhoneWidth(false);
+    chat.mockReset();
+    // Permission denied: a normal question then goes without GPS right away
+    getCurrentPosition.mockReset().mockImplementation((_ok: unknown, fail: () => void) => fail());
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+  });
+
+  it('keeps the chat closed, skips GPS, selects the slot and shows the result next to the launcher', async () => {
+    // Arrange
+    chat.mockResolvedValue(reply());
+    const onSlot = vi.fn();
+    const stop = listenForSlot('lot-outdoor', onSlot);
+    render(<NaviChatbot />);
+
+    // Act
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent('Navi đang chọn chỗ…');
+    expect(await screen.findByText('Navi chọn ô A01')).toBeInTheDocument();
+    expect(screen.getByText('Mình chọn ô A01 ở Khu A vì gần lối vào nhất.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(chat).toHaveBeenCalledWith(QUESTION, undefined, undefined, 'text', expect.anything());
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(onSlot).toHaveBeenCalledWith({ lotCode: 'lot-outdoor', slotCode: 'A01', floorNumber: 0 });
+    expect(screen.getByRole('button', { name: 'Mở trợ lý Navi, có trả lời mới' })).toBeInTheDocument();
+    stop();
+  });
+
+  it('opens the chat with the whole answer from "Xem lý do"', async () => {
+    // Arrange
+    chat.mockResolvedValue(reply());
+    render(<NaviChatbot />);
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem lý do' }));
+
+    // Assert
+    expect(screen.getByRole('dialog', { name: 'Trợ lý ảo Navi' })).toBeInTheDocument();
+    expect(screen.getByText('Ô này còn trống.', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText('Navi chọn ô A01')).not.toBeInTheDocument();
+  });
+
+  it('shows the answer itself when Navi found no slot', async () => {
+    // Arrange
+    chat.mockResolvedValue(reply({ reply: 'Bãi xe ngoài trời B hiện đã hết chỗ trống.', actions: [] }));
+    render(<NaviChatbot />);
+
+    // Act
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Assert
+    expect(await screen.findByText('Bãi xe ngoài trời B hiện đã hết chỗ trống.', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Bãi xe ngoài trời B hiện đã hết chỗ trống.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('dismisses the result bubble', async () => {
+    // Arrange
+    chat.mockResolvedValue(reply());
+    render(<NaviChatbot />);
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Đóng thông báo của Navi' }));
+
+    // Assert
+    expect(screen.queryByText('Navi chọn ô A01')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mở trợ lý Navi' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['needs a confirmation', () => chat.mockResolvedValue(reply({ pendingActions: [{ id: 'p1', type: 'book', summary: 'Giữ ô A01', expiresAt: '' }] }))],
+    ['is a fallback answer', () => chat.mockResolvedValue(reply({ degraded: true }))],
+    ['fails', () => chat.mockRejectedValue(new Error('network'))],
+  ])('opens the chat when the answer %s', async (_, arrange) => {
+    // Arrange
+    arrange();
+    render(<NaviChatbot />);
+
+    // Act
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Assert
+    expect(await screen.findByRole('dialog', { name: 'Trợ lý ảo Navi' })).toBeInTheDocument();
+  });
+
+  it('retrying a quiet question still sends no location', async () => {
+    // Arrange
+    chat.mockResolvedValueOnce(reply({ degraded: true })).mockResolvedValueOnce(reply());
+    render(<NaviChatbot />);
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: /Thử lại/ }));
+
+    // Assert
+    await waitFor(() => expect(chat).toHaveBeenCalledTimes(2));
+    expect(chat.mock.calls[1][2]).toBeUndefined();
+  });
+
+  it('still opens the chat for a normal question', async () => {
+    // Arrange
+    chat.mockResolvedValue(reply());
+    render(<NaviChatbot />);
+
+    // Act
+    act(() => askNavi(QUESTION));
+
+    // Assert
+    expect(screen.getByRole('dialog', { name: 'Trợ lý ảo Navi' })).toBeInTheDocument();
+    await waitFor(() => expect(chat).toHaveBeenCalled());
+    expect(screen.queryByText('Navi chọn ô A01')).not.toBeInTheDocument();
+  });
+
+  it('shows no stale notice after closing a chat the user opened while Navi was answering', async () => {
+    // Arrange
+    let answer!: (r: ReturnType<typeof reply>) => void;
+    chat.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<NaviChatbot />);
+    act(() => askNavi(QUESTION, { quiet: true }));
+    fireEvent.click(screen.getByTitle('Mở Trợ lý ảo Navi'));
+
+    // Act
+    await act(async () => answer(reply()));
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng chat' }));
+
+    // Assert
+    expect(screen.queryByText('Navi chọn ô A01')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mở trợ lý Navi' })).toBeInTheDocument();
+  });
+
+  it('clears the waiting notice when the answer is empty', async () => {
+    // Arrange
+    chat.mockResolvedValue({ success: false, message: '' } as never);
+    render(<NaviChatbot />);
+
+    // Act
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Assert
+    await waitFor(() => expect(screen.queryByText('Navi đang chọn chỗ…', { selector: 'p' })).not.toBeInTheDocument());
+  });
+
+  it('says Navi is busy when the button is pressed during another answer', async () => {
+    // Arrange
+    chat.mockReturnValue(new Promise(() => { }));
+    render(<NaviChatbot />);
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Act
+    act(() => askNavi(QUESTION, { quiet: true }));
+
+    // Assert
+    expect(screen.getByText('Navi đang trả lời câu hỏi trước')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mở trợ lý Navi' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mở chat' }));
+    expect(screen.getByRole('dialog', { name: 'Trợ lý ảo Navi' })).toBeInTheDocument();
+    expect(chat).toHaveBeenCalledTimes(1);
+  });
+
+  it('lifts the launcher above the lot page bottom bar', () => {
+    render(<NaviChatbot launcherLifted />);
+
+    expect(screen.getByTitle('Kéo để di chuyển Navi')).toHaveClass('bottom-24');
+  });
+});

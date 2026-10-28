@@ -137,7 +137,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
   });
 
   describe('"Chỗ tối ưu (AI)" – Navi picks the slot', () => {
-    it('asks Navi in the chat for the best slot of this lot', async () => {
+    it('asks Navi quietly for the best slot of this lot, so the chat does not cover the map', async () => {
       // Arrange
       const onOpen = vi.fn();
       window.addEventListener(OPEN_NAVI_CHAT, onOpen);
@@ -151,6 +151,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       // Assert
       expect((onOpen.mock.calls[0][0] as CustomEvent).detail).toEqual({
         message: 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe nhiều tầng A',
+        quiet: true,
       });
     });
 
