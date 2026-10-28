@@ -364,9 +364,10 @@ export const LotManagementPage: React.FC = () => {
             {/* Status Filter */}
             <div className="relative">
               <select
+                aria-label="Lọc theo trạng thái bãi đỗ"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="appearance-none pl-3 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] focus:outline-none cursor-pointer transition-colors shadow-xs"
+                className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] outline-none cursor-pointer transition-all shadow-2xs"
               >
                 <option value="all">Tất cả trạng thái</option>
                 <option value="active">Mở cửa (Hoạt động)</option>
@@ -383,9 +384,10 @@ export const LotManagementPage: React.FC = () => {
             {/* District Filter */}
             <div className="relative">
               <select
+                aria-label="Lọc theo quận"
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] focus:outline-none cursor-pointer transition-colors shadow-xs"
+                className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] outline-none cursor-pointer transition-all shadow-2xs"
               >
                 <option value="all">Tất cả quận</option>
                 <option value="Quận 1">Quận 1</option>
