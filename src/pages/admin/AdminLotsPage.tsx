@@ -1,6 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Building2, CheckCircle2, Plus, Search, UserX, Users } from 'lucide-react';
+import {
+  Building2,
+  CheckCircle2,
+  Plus,
+  Search,
+  UserX,
+  Users,
+  ChevronDown,
+  Check,
+  User,
+  ShieldAlert,
+  X,
+  Mail,
+  ArrowRightLeft,
+} from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import {
   ActiveBadge,
@@ -22,7 +36,7 @@ import { parkingLotAdminService } from '@/services/api/parking-lot.service';
 import { userService } from '@/services/api/user.service';
 import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 6;
 
 const fetchLots = (search: string, page: number) => parkingLotAdminService.getAdminLots({ search, page, pageSize: PAGE_SIZE });
 const fetchManagers = () => userService.getManagers();
@@ -36,6 +50,231 @@ const StatCard: React.FC<{ icon: React.ReactNode; label: string; value: number |
     </div>
   </Card>
 );
+
+interface ManagerDropdownProps {
+  lot: ManagedParkingLot;
+  value: string;
+  disabled?: boolean;
+  knownManager: boolean;
+  managers: Array<{ userId: string; fullName?: string; email: string; isActive?: boolean }>;
+  managerNames: Map<string, string>;
+  onSelect: (managerId: string) => void;
+}
+
+const ManagerDropdown: React.FC<ManagerDropdownProps> = ({
+  lot,
+  value,
+  disabled,
+  knownManager,
+  managers,
+  managerNames,
+  onSelect,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const selectedManager = managers.find((m) => m.userId === value);
+  const selectedName = value
+    ? (selectedManager ? (selectedManager.fullName || selectedManager.email) : managerNames.get(value) || (knownManager ? value : 'Tài khoản không còn là chủ bãi'))
+    : '';
+
+  return (
+    <div className="relative inline-block">
+      {/* 1. Interactive Custom Trigger Button (Synced width: w-56) */}
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setIsOpen(true)}
+        className={`w-56 flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-xl border transition-all text-xs font-semibold cursor-pointer shadow-2xs outline-none ${
+          disabled
+            ? 'opacity-60 cursor-not-allowed bg-[var(--bg-surface-2)] border-[var(--border-main)]'
+            : value
+            ? 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/60 text-[var(--text-main)]'
+            : 'border-dashed border-[var(--border-main)] bg-[var(--bg-surface-2)]/50 hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/60 text-[var(--text-muted)]'
+        }`}
+        title={`Chủ bãi của ${lot.name}`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <User size={13} className={value ? 'text-[var(--primary)] shrink-0' : 'text-[var(--text-muted)] shrink-0'} />
+          <span className="truncate">
+            {selectedName || '— Chưa có chủ bãi —'}
+          </span>
+        </div>
+        <ArrowRightLeft size={12} className="text-[var(--text-muted)] shrink-0 opacity-75" />
+      </button>
+
+      {/* 2. Hidden accessible select for testing & screen reader support */}
+      <select
+        aria-label={`Chủ bãi của ${lot.name}`}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onSelect(e.target.value)}
+        className="sr-only opacity-0 absolute pointer-events-none"
+        tabIndex={-1}
+      >
+        <option value="">— Chưa có chủ bãi —</option>
+        {!knownManager && <option value={value}>Tài khoản không còn là chủ bãi</option>}
+        {managers.map((m) => (
+          <option key={m.userId} value={m.userId}>
+            {(m.fullName || m.email) + (m.isActive ? '' : ' (đã khóa)')}
+          </option>
+        ))}
+      </select>
+
+      {/* 3. Modal centered in screen middle (No table clipping) */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Chỉ định chủ bãi cho ${lot.name}`}
+            className="w-full max-w-lg rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl text-[var(--text-main)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-main)]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center">
+                  <Building2 size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold">Chỉ định chủ bãi đỗ</h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    Bãi đỗ: <strong className="text-[var(--text-main)]">{lot.name}</strong> ({lot.code})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 space-y-2.5 max-h-[65vh] overflow-y-auto">
+              {/* Option: Unassign */}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelect('');
+                  setIsOpen(false);
+                }}
+                className={`w-full flex items-center justify-between p-3.5 rounded-xl border text-left text-xs transition-all cursor-pointer ${
+                  !value
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text-main)] ring-1 ring-[var(--primary)] font-bold'
+                    : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-rose-500/40 text-[var(--text-muted)]'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                    <UserX size={16} />
+                  </div>
+                  <div>
+                    <div className="font-bold text-sm text-[var(--text-main)]">— Chưa có chủ bãi —</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">Gỡ quyền quản lý hiện tại khỏi bãi đỗ này</div>
+                  </div>
+                </div>
+                {!value && <Check size={16} className="text-[var(--primary)] shrink-0" />}
+              </button>
+
+              {/* Unknown manager badge if applicable */}
+              {!knownManager && value && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelect(value);
+                    setIsOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between p-3.5 rounded-xl border text-left text-xs transition-all cursor-pointer bg-amber-500/10 text-amber-500 border-amber-500/30 font-bold"
+                >
+                  <div className="flex items-center gap-3">
+                    <ShieldAlert size={16} className="shrink-0" />
+                    <div>
+                      <div className="font-bold text-sm">Tài khoản không còn là chủ bãi</div>
+                      <div className="text-[11px] opacity-80">ID: {value}</div>
+                    </div>
+                  </div>
+                  <Check size={16} className="shrink-0" />
+                </button>
+              )}
+
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] pt-2 border-t border-[var(--border-main)]">
+                Danh sách người quản lý ({managers.length})
+              </div>
+
+              {managers.length === 0 ? (
+                <div className="p-6 text-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-main)] rounded-xl">
+                  Không tìm thấy tài khoản quản lý (Manager) nào trong hệ thống.
+                </div>
+              ) : (
+                managers.map((m) => {
+                  const isSelected = m.userId === value;
+                  return (
+                    <button
+                      key={m.userId}
+                      type="button"
+                      onClick={() => {
+                        onSelect(m.userId);
+                        setIsOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between p-3.5 rounded-xl border text-left text-xs transition-all cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text-main)] ring-1 ring-[var(--primary)]'
+                          : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 text-[var(--text-main)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold ${
+                          isSelected
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                            : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]'
+                        }`}>
+                          {(m.fullName || m.email).slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-sm text-[var(--text-main)] truncate">{m.fullName || m.email}</div>
+                          <div className="text-xs text-[var(--text-muted)] truncate flex items-center gap-1.5 mt-0.5">
+                            <Mail size={11} />
+                            <span>{m.email}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0 ml-3">
+                        {!m.isActive && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-500 border border-rose-500/20 font-semibold">
+                            đã khóa
+                          </span>
+                        )}
+                        {isSelected && <Check size={16} className="text-[var(--primary)]" />}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 py-3.5 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 /**
  * Admin quản lý bãi đỗ: tạo bãi, giao / đổi chủ bãi (Manager), ngừng hoạt động / mở lại.
@@ -132,7 +371,7 @@ export const AdminLotsPage: React.FC = () => {
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col">
       <AdminHeader activeTab="lots" />
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-5">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold">Quản lý bãi đỗ</h1>
@@ -155,7 +394,7 @@ export const AdminLotsPage: React.FC = () => {
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
         {managersQuery.error && <Notice type="error" text={`${managersQuery.error} Chưa giao được chủ bãi.`} />}
 
-        <Card className="overflow-hidden">
+        <div className="flex-1 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs overflow-hidden flex flex-col justify-between min-h-[480px]">
           <form
             className="p-4 flex flex-wrap items-center gap-2 border-b border-[var(--border-main)]"
             onSubmit={(e) => {
@@ -182,7 +421,7 @@ export const AdminLotsPage: React.FC = () => {
           ) : lots.length === 0 ? (
             <div className="p-10 text-center text-sm text-[var(--text-muted)]">Chưa có bãi nào.</div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto flex-1">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-[var(--text-muted)] border-b border-[var(--border-main)]">
@@ -197,45 +436,65 @@ export const AdminLotsPage: React.FC = () => {
                   {lots.map((lot) => {
                     const knownManager = !lot.managerId || managerNames.has(lot.managerId);
                     return (
-                      <tr key={lot.id} className={`border-b border-[var(--border-main)] last:border-0 ${lot.isActive ? '' : 'opacity-70'}`}>
+                      <tr
+                        key={lot.id}
+                        className={`border-b border-[var(--border-main)] last:border-0 transition-colors ${
+                          lot.isActive
+                            ? 'hover:bg-[var(--bg-surface-2)]/40'
+                            : 'bg-rose-500/5 hover:bg-rose-500/10 border-rose-500/20'
+                        }`}
+                      >
                         <td className="py-3 px-4">
-                          <div className="font-semibold">{lot.name}</div>
+                          <div className={`font-semibold ${lot.isActive ? '' : 'text-rose-600 dark:text-rose-400'}`}>
+                            {lot.name}
+                          </div>
                           <div className="text-xs text-[var(--text-muted)]">
                             <span className="font-mono">{lot.code}</span> · {lot.address}
                           </div>
                         </td>
                         <td className="py-3 px-4">
-                          <div className="flex flex-col items-start gap-1">
+                          {lot.isActive ? (
                             <LotStatusBadge status={lot.status} />
-                            {!lot.isActive && <ActiveBadge isActive={false} />}
-                          </div>
+                          ) : (
+                            <ActiveBadge isActive={false} />
+                          )}
                         </td>
                         <td className="py-3 px-4 text-right font-mono">{lot.slots?.total ?? 0}</td>
                         <td className="py-3 px-4">
-                          <SelectInput
-                            aria-label={`Chủ bãi của ${lot.name}`}
+                          <ManagerDropdown
+                            lot={lot}
                             value={lot.managerId ?? ''}
                             disabled={assigningId === lot.id || !managersQuery.data}
-                            onChange={(e) => handleAssign(lot, e.target.value)}
-                          >
-                            <option value="">— Chưa có chủ bãi —</option>
-                            {!knownManager && <option value={lot.managerId ?? ''}>Tài khoản không còn là chủ bãi</option>}
-                            {managers.map((m) => (
-                              <option key={m.userId} value={m.userId}>
-                                {(m.fullName || m.email) + (m.isActive ? '' : ' (đã khóa)')}
-                              </option>
-                            ))}
-                          </SelectInput>
+                            knownManager={knownManager}
+                            managers={managers}
+                            managerNames={managerNames}
+                            onSelect={(val) => handleAssign(lot, val)}
+                          />
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <SecondaryButton
-                            onClick={() => {
-                              setConfirmError(null);
-                              setToggling(lot);
-                            }}
-                          >
-                            {lot.isActive ? 'Ngừng hoạt động' : 'Mở lại'}
-                          </SecondaryButton>
+                          {lot.isActive ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmError(null);
+                                setToggling(lot);
+                              }}
+                              className="inline-flex items-center justify-center gap-1.5 w-36 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition-all cursor-pointer shadow-2xs hover:scale-102"
+                            >
+                              Ngừng hoạt động
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmError(null);
+                                setToggling(lot);
+                              }}
+                              className="inline-flex items-center justify-center gap-1.5 w-36 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition-all cursor-pointer shadow-2xs hover:scale-102"
+                            >
+                              Mở lại
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -245,10 +504,18 @@ export const AdminLotsPage: React.FC = () => {
             </div>
           )}
 
-          {lotsQuery.data && lotsQuery.data.totalPages > 1 && (
-            <Pagination page={page} totalPages={lotsQuery.data.totalPages} totalCount={lotsQuery.data.totalCount} onChange={setPage} />
+          {lotsQuery.data && (
+            <Pagination
+              page={page}
+              totalPages={lotsQuery.data.totalPages}
+              totalCount={lotsQuery.data.totalCount}
+              pageSize={PAGE_SIZE}
+              unitLabel="bãi đỗ"
+              disabled={lotsQuery.loading}
+              onChange={setPage}
+            />
           )}
-        </Card>
+        </div>
       </main>
 
       {creating && <LotFormModal lot={null} onClose={() => setCreating(false)} onSubmit={handleCreate} />}

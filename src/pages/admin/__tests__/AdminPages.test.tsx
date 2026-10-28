@@ -113,7 +113,7 @@ describe('Admin Portal Pages & Components', () => {
   });
 
   describe('AdminHeader', () => {
-    it('shows the lot owner menu (dashboard, my lots, layout editor) to a manager', () => {
+    it('shows the lot owner menu (dashboard, my lots, layout editor, profile) to a manager', () => {
       useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
       renderWithRouter(<AdminHeader activeTab="overview" />);
       expect(screen.getByText('CHỦ BÃI')).toBeDefined();
@@ -121,16 +121,18 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.getByRole('link', { name: /Bãi của tôi/ }).getAttribute('href')).toBe('/manager/lots');
       expect(screen.getByRole('link', { name: /Xem & Chỉnh sửa/ }).getAttribute('href')).toBe('/manager/layout-editor');
       expect(screen.getByRole('link', { name: /Bảng giá/ }).getAttribute('href')).toBe('/manager/pricing');
+      expect(screen.getByRole('link', { name: /Hồ sơ của tôi/ }).getAttribute('href')).toBe('/profile');
       useUserStore.getState().logout();
     });
 
-    it('shows only lot administration, staff and users to an admin', () => {
+    it('shows only lot administration, staff, users and profile to an admin', () => {
       useUserStore.getState().login({ name: 'Admin', role: 'admin' });
       renderWithRouter(<AdminHeader activeTab="lots" />);
       expect(screen.getByText('ADMIN')).toBeDefined();
       expect(screen.getByRole('link', { name: /Quản lý bãi đỗ/ }).getAttribute('href')).toBe('/admin/lots');
       expect(screen.getByRole('link', { name: /Nhân sự/ }).getAttribute('href')).toBe('/admin/staff');
       expect(screen.getByRole('link', { name: /Tài khoản/ }).getAttribute('href')).toBe('/admin/users');
+      expect(screen.getByRole('link', { name: /Hồ sơ của tôi/ }).getAttribute('href')).toBe('/profile');
       expect(screen.queryByText('Xem & Chỉnh sửa')).toBeNull();
       expect(screen.queryByText('Tổng quan')).toBeNull();
       expect(screen.queryByText('Bảng giá')).toBeNull();

@@ -135,9 +135,10 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     // Unassigned badge for staff 2
     expect(screen.getAllByText('Chưa phân bãi').length).toBeGreaterThan(0);
 
-    // Actions buttons: Nút Chỉnh sửa cho cả nhân viên đã phân bãi và chưa phân bãi
-    expect(screen.getAllByRole('button', { name: /Chỉnh sửa/i }).length).toBe(2);
-    expect(screen.queryByRole('button', { name: /^Phân bãi$/i })).toBeNull();
+    // Actions buttons: Phân bãi (xanh lá) cho chưa phân bãi, Hủy phân bãi (đỏ) cho đã phân bãi
+    expect(screen.getByRole('button', { name: /^Hủy phân bãi$/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Phân bãi$/i })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Chỉnh sửa/i })).toBeNull();
   });
 
   it('filters staff list when typing in search input', async () => {
@@ -173,16 +174,16 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     });
   });
 
-  it('opens transfer modal with pre-selected staff member when clicking action button', async () => {
+  it('opens transfer modal with pre-selected staff member when clicking assign button on unassigned staff', async () => {
     renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Trần Thị Bình')).toBeDefined();
     });
 
-    // Staff 2 is unassigned, click "Chỉnh sửa"
-    const editButtons = screen.getAllByRole('button', { name: /Chỉnh sửa/i });
-    fireEvent.click(editButtons[1]);
+    // Staff 2 is unassigned, click green "Phân bãi" button
+    const assignBtn = screen.getByRole('button', { name: /^Phân bãi$/i });
+    fireEvent.click(assignBtn);
 
     await waitFor(() => {
       // Modal should be open with title "Hồ sơ nhân sự"
@@ -192,60 +193,64 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     });
   });
 
-  it('defaults to current lot when opening modal for an assigned staff member', async () => {
+  it('renders unassign button for assigned staff and opens modal when clicking assigned lot name', async () => {
     renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Nguyễn Văn An')).toBeDefined();
     });
 
-    // Staff 1 is assigned to 'Bãi xe Trung tâm', click edit button
-    const transferBtn = screen.getAllByRole('button', { name: /Chỉnh sửa/i })[0];
-    fireEvent.click(transferBtn);
+    // Staff 1 is assigned -> has red "Hủy phân bãi" button
+    expect(screen.getByRole('button', { name: /Hủy phân bãi/i })).toBeDefined();
+
+    // Clicking on assigned lot name opens the modal
+    const lotLink = screen.getByRole('button', { name: /Bãi xe Trung tâm/i });
+    fireEvent.click(lotLink);
 
     await waitFor(() => {
       expect(screen.getByText('Hồ sơ nhân sự')).toBeDefined();
       expect(screen.getByText(/Bãi hiện tại: Bãi xe Trung tâm/i)).toBeDefined();
-      expect(screen.getByText(/Thời gian làm việc/i)).toBeDefined();
 
-      // Save button is disabled because default selected lot is the current lot and profile is untouched
+      // Verify staff profile input form is removed (only lot info is kept)
+      expect(screen.queryByDisplayValue('Nguyễn Văn An')).toBeNull();
+      expect(screen.queryByDisplayValue('staff1@gmail.com')).toBeNull();
+      expect(screen.queryByDisplayValue('Staff@123456')).toBeNull();
+
+      // Save button is disabled because default selected lot is current lot
       const saveBtn = screen.getByRole('button', { name: /^Lưu$/i });
       expect((saveBtn as HTMLButtonElement).disabled).toBe(true);
 
-      // Verify editable text boxes for staff profile
-      const nameInput = screen.getByDisplayValue('Nguyễn Văn An') as HTMLInputElement;
-      expect(nameInput.readOnly).toBe(false);
-      expect(nameInput.disabled).toBe(false);
-
-      const emailInput = screen.getByDisplayValue('staff1@gmail.com') as HTMLInputElement;
-      expect(emailInput.readOnly).toBe(false);
-      expect(emailInput.disabled).toBe(false);
-
-      // Verify password input is displayed and editable
-      const passwordInput = screen.getByDisplayValue('Staff@123456') as HTMLInputElement;
-      expect(passwordInput.readOnly).toBe(false);
-      expect(passwordInput.disabled).toBe(false);
-
-      // Verify work duration and creation date are displayed as clean text without input background
-      expect(screen.getByTitle('Thời gian làm việc')).toBeDefined();
-      expect(screen.getByText(/Ngày tạo:/i)).toBeDefined();
-
-      // Modifying staff name enables the save button
-      fireEvent.change(nameInput, { target: { value: 'Nguyễn Văn An (Trưởng ca)' } });
+      // Selecting a different lot enables the save button
+      const outdoorLotCard = screen.getByText('Bãi xe Ngoài trời B', { selector: 'span' });
+      fireEvent.click(outdoorLotCard);
       expect((saveBtn as HTMLButtonElement).disabled).toBe(false);
     });
 
-    // Submitting the form calls toast.success with 'Đã cập nhật thông tin nhân sự!'
+    // Submitting the form calls toast.success
     const toastSpy = vi.spyOn(toast, 'success');
-    vi.spyOn(userService, 'updateStaffUser').mockResolvedValueOnce({
+    vi.spyOn(staffAssignmentService, 'transferStaff').mockResolvedValueOnce({
       success: true,
-      message: 'Cập nhật thành công',
+      message: 'Điều chuyển thành công',
     } as any);
 
     const saveBtn = screen.getByRole('button', { name: /^Lưu$/i });
     fireEvent.click(saveBtn);
     await waitFor(() => {
-      expect(toastSpy).toHaveBeenCalledWith('Đã cập nhật thông tin nhân sự!');
+      expect(toastSpy).toHaveBeenCalledWith('Đã điều chuyển nhân viên sang bãi mới!');
     });
+  });
+
+  it('renders pagination footer with 6 items per page and page navigation controls', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('Nguyễn Văn An')).toBeDefined();
+    });
+
+    // Check pagination footer
+    expect(screen.getByText(/Hiển thị/i)).toBeDefined();
+    expect(screen.getByText(/trên tổng số/i)).toBeDefined();
+    expect(screen.getByText(/6 nhân sự \/ trang/i)).toBeDefined();
+    expect(screen.getByRole('navigation', { name: /Phân trang nhân sự/i })).toBeDefined();
   });
 });
