@@ -324,7 +324,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   // "Chỗ tối ưu (AI)": Navi picks the slot from live Backend data and the user's vehicles, then answers in the chat
   const handleSelectOptimalSpot = () => {
-    askNavi(`Gợi ý chỗ đỗ tối ưu cho mình ở ${facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A')}`);
+    askNavi(`Gợi ý chỗ đỗ tối ưu cho mình ở ${facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A')}`, {
+      quiet: true,
+    });
   };
 
   const handleBookSpot = (spotId: string) => {
@@ -611,7 +613,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         />
       )}
 
-      {!isStaff && <NaviChatbot />}
+      {!isStaff && <NaviChatbot launcherLifted />}
     </div>
   );
 };

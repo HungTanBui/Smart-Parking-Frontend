@@ -24,6 +24,7 @@ const ADMIN_NAV = [
   { id: 'lots' as const, label: 'Quản lý bãi đỗ', path: '/admin/lots' },
   { id: 'staff' as const, label: 'Nhân sự', path: '/admin/staff' },
   { id: 'users' as const, label: 'Tài khoản', path: '/admin/users' },
+  { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
 ];
 
 const MANAGER_NAV = [
@@ -31,6 +32,7 @@ const MANAGER_NAV = [
   { id: 'lots' as const, label: 'Bãi của tôi', path: '/manager/lots' },
   { id: 'layout-editor' as const, label: 'Xem & Chỉnh sửa', path: '/manager/layout-editor' },
   { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing' },
+  { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
 ];
 
 const getInitials = (name?: string): string => {

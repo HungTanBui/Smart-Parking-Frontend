@@ -11,9 +11,15 @@ import {
   History,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  UserX,
+  ArrowRightLeft,
+  Building2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import AdminHeader from '@/components/admin/AdminHeader';
-import StaffTransferModal from '@/components/admin/StaffTransferModal';
+import { Pagination } from '@/components/admin/AdminUi';
+import StaffTransferModal, { StaffTransferModalLotItem } from '@/components/admin/StaffTransferModal';
 import CreateStaffModal from '@/components/admin/CreateStaffModal';
 import { userService, StaffUserItem } from '@/services/api/user.service';
 import {
@@ -42,13 +48,22 @@ const formatAssignmentDate = (dateString?: string | null): string | null => {
 export const StaffManagementPage: React.FC = () => {
   const [staffUsers, setStaffUsers] = useState<StaffUserItem[]>([]);
   const [assignments, setAssignments] = useState<StaffAssignmentItem[]>([]);
-  const [lots, setLots] = useState<Array<{ id: string; name: string; code?: string }>>([]);
+  const [lots, setLots] = useState<StaffTransferModalLotItem[]>([]);
   const [historyAssignments, setHistoryAssignments] = useState<StaffAssignmentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Search & Filter (Active Staff)
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLotFilter, setSelectedLotFilter] = useState<string>('all');
+
+  // Pagination (6 staff members per page)
+  const PAGE_SIZE = 6;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Reset to first page when filtering or searching
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedLotFilter]);
 
   // Search, Filter & Pagination (History)
   const [historySearchTerm, setHistorySearchTerm] = useState('');
@@ -92,7 +107,16 @@ export const StaffManagementPage: React.FC = () => {
 
       if (lotsRes.status === 'fulfilled' && lotsRes.value) {
         const lotItems = lotsRes.value.items || [];
-        setLots(lotItems.map((l) => ({ id: l.id, name: l.name, code: l.code })));
+        setLots(
+          lotItems.map((l) => ({
+            id: l.id,
+            name: l.name,
+            code: l.code,
+            address: l.address,
+            totalCapacity: l.slots?.total ?? l.totalCapacity,
+            status: l.status,
+          }))
+        );
       } else {
         setLots([]);
       }
@@ -202,10 +226,36 @@ export const StaffManagementPage: React.FC = () => {
     });
   }, [staffUsers, assignmentMap, selectedLotFilter, searchTerm]);
 
+  // Client-side pagination calculations
+  const totalStaffCount = filteredStaff.length;
+  const totalPages = Math.max(1, Math.ceil(totalStaffCount / PAGE_SIZE));
+  const pagedStaff = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredStaff.slice(start, start + PAGE_SIZE);
+  }, [filteredStaff, currentPage]);
+
   // Open modal with preselected staff
   const handleOpenAssignModal = (staffUserId: string) => {
     setSelectedStaffForModal(staffUserId);
     setIsTransferModalOpen(true);
+  };
+
+  // Revoke/unassign staff member from parking lot
+  const handleUnassignStaff = async (assignment: StaffAssignmentItem, staffName: string) => {
+    if (!window.confirm(`Bạn có chắc chắn muốn hủy phân bãi nhân viên "${staffName}" khỏi "${assignment.lotName}"?`)) {
+      return;
+    }
+    try {
+      const res = await staffAssignmentService.revokeAssignment(assignment.id, 'Hủy phân bãi');
+      if (res.success) {
+        toast.success(`Đã hủy phân bãi cho nhân viên ${staffName}!`);
+        loadData();
+      } else {
+        toast.error(res.message || 'Không thể hủy phân bãi.');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Có lỗi xảy ra khi hủy phân bãi.');
+    }
   };
 
   const isFiltering = searchTerm.trim().length > 0 || selectedLotFilter !== 'all';
@@ -216,7 +266,7 @@ export const StaffManagementPage: React.FC = () => {
       <AdminHeader activeTab="staff" />
 
       {/* 2. Main Content */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
         {/* Title Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
@@ -302,19 +352,26 @@ export const StaffManagementPage: React.FC = () => {
 
           <div className="flex items-center gap-2.5">
             {/* Filter by Lot Dropdown */}
-            <select
-              value={selectedLotFilter}
-              onChange={(e) => setSelectedLotFilter(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] font-medium cursor-pointer"
-            >
-              <option value="all">Tất cả bãi xe</option>
-              {lots.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-              <option value="unassigned">Chưa phân bãi</option>
-            </select>
+            <div className="relative inline-block">
+              <select
+                aria-label="Lọc theo bãi xe"
+                value={selectedLotFilter}
+                onChange={(e) => setSelectedLotFilter(e.target.value)}
+                className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] shadow-2xs transition-all cursor-pointer outline-none"
+              >
+                <option value="all">Tất cả bãi xe</option>
+                {lots.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+                <option value="unassigned">Chưa phân bãi</option>
+              </select>
+              <ChevronDown
+                size={14}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-muted)]"
+              />
+            </div>
 
             {/* Clear filter button */}
             {isFiltering && (
@@ -335,23 +392,23 @@ export const StaffManagementPage: React.FC = () => {
         </div>
 
         {/* 5. Bảng Danh sách Nhân viên (Data Table) */}
-        {isLoading ? (
-          <div className="p-16 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center justify-center gap-3">
-            <RefreshCw size={24} className="animate-spin text-[var(--primary)]" />
-            <span className="text-xs text-[var(--text-muted)]">Đang tải danh sách nhân sự...</span>
-          </div>
-        ) : filteredStaff.length === 0 ? (
-          <div className="p-16 rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center justify-center gap-2 text-[var(--text-muted)]">
-            <Users size={32} className="opacity-40" />
-            <span className="text-sm font-semibold">Không tìm thấy nhân viên nào phù hợp.</span>
-            <span className="text-xs">Vui lòng thay đổi từ khóa tìm kiếm hoặc bộ lọc bãi xe.</span>
-          </div>
-        ) : (
-          <div data-testid="staff-table" className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
+        <div data-testid="staff-table" className="flex-1 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs overflow-hidden flex flex-col justify-between min-h-[480px]">
+          {isLoading ? (
+            <div className="p-16 text-center flex-1 flex flex-col items-center justify-center gap-3">
+              <RefreshCw size={24} className="animate-spin text-[var(--primary)]" />
+              <span className="text-xs text-[var(--text-muted)]">Đang tải danh sách nhân sự...</span>
+            </div>
+          ) : filteredStaff.length === 0 ? (
+            <div className="p-16 text-center flex-1 flex flex-col items-center justify-center gap-2 text-[var(--text-muted)]">
+              <Users size={32} className="opacity-40" />
+              <span className="text-sm font-semibold">Không tìm thấy nhân viên nào phù hợp.</span>
+              <span className="text-xs">Vui lòng thay đổi từ khóa tìm kiếm hoặc bộ lọc bãi xe.</span>
+            </div>
+          ) : (
+            <div className="overflow-x-auto flex-1">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
+                  <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 text-[var(--text-muted)] font-bold uppercase tracking-wider text-[11px]">
                     <th className="py-3.5 px-5">Nhân viên</th>
                     <th className="py-3.5 px-5">Số điện thoại</th>
                     <th className="py-3.5 px-5">Bãi làm việc</th>
@@ -360,7 +417,7 @@ export const StaffManagementPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-main)]">
-                  {filteredStaff.map((staff) => {
+                  {pagedStaff.map((staff) => {
                     const assignment = assignmentMap.get(staff.userId.toLowerCase());
                     const isAssigned = !!assignment;
                     const formattedDate = formatAssignmentDate(assignment?.assignedFrom);
@@ -402,14 +459,23 @@ export const StaffManagementPage: React.FC = () => {
                           </span>
                         </td>
 
-                        {/* 3. Bãi làm việc: Chữ bình thường, không hiện lot-id */}
+                        {/* 3. Bãi làm việc: Hiển thị dạng nút bấm chuyển bãi rõ ràng (Synced width: w-52) */}
                         <td className="py-4 px-5">
                           {isAssigned ? (
-                            <span className="font-medium text-xs text-[var(--text-main)]">
-                              {assignment.lotName || 'Bãi đỗ xe'}
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAssignModal(staff.userId)}
+                              className="inline-flex items-center justify-between w-52 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/60 text-xs font-semibold text-[var(--text-main)] transition-all cursor-pointer shadow-2xs hover:scale-102 group"
+                              title="Bấm để chuyển đổi bãi làm việc"
+                            >
+                              <div className="flex items-center gap-2 truncate">
+                                <Building2 size={13} className="text-[var(--primary)] shrink-0" />
+                                <span className="truncate">{assignment.lotName || 'Bãi đỗ xe'}</span>
+                              </div>
+                              <ArrowRightLeft size={12} className="text-[var(--text-muted)] group-hover:text-[var(--primary)] transition-colors shrink-0" />
+                            </button>
                           ) : (
-                            <span className="text-xs text-[var(--text-muted)]">
+                            <span className="inline-flex items-center justify-center w-52 px-3 py-1.5 rounded-xl text-xs text-[var(--text-muted)] bg-[var(--bg-surface-2)]/40 border border-dashed border-[var(--border-main)]">
                               Chưa phân bãi
                             </span>
                           )}
@@ -426,8 +492,8 @@ export const StaffManagementPage: React.FC = () => {
                           )}
                         </td>
 
-                        {/* 5. Thao tác: Nút Chỉnh sửa (admin vào phân bãi hoặc cập nhật thông tin) */}
-                        <td className="py-4 px-5 text-right">
+                        {/* 5. Thao tác: Phân bãi (xanh lá) nếu chưa phân, Hủy phân bãi (đỏ) nếu đã phân (Synced width: w-32) */}
+                        <td className="py-4 px-5 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => handleOpenAssignModal(staff.userId)}
@@ -444,8 +510,20 @@ export const StaffManagementPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
-          </div>
-        )}
+          )}
+
+          {/* Table Pagination Footer */}
+          {!isLoading && filteredStaff.length > 0 && (
+            <Pagination
+              page={currentPage}
+              totalPages={totalPages}
+              totalCount={totalStaffCount}
+              pageSize={PAGE_SIZE}
+              unitLabel="nhân sự"
+              onChange={setCurrentPage}
+            />
+          )}
+        </div>
 
         {/* 6. Lịch sử phân bãi trực (Staff Assignment History) */}
         <section className="flex flex-col gap-4 pt-4 mt-2 border-t border-[var(--border-main)]" aria-labelledby="assignment-history-title">

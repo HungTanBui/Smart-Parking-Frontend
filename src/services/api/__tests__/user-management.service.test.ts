@@ -10,7 +10,7 @@ describe('UserManagementService', () => {
     localStorage.clear();
   });
 
-  it('calls GET /admin/users with default page=1 and pageSize=7', async () => {
+  it('calls GET /admin/users with default page=1 and pageSize=6', async () => {
     const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
       success: true,
       message: 'OK',
@@ -25,8 +25,8 @@ describe('UserManagementService', () => {
 
     const result = await UserManagementService.getUsers();
 
-    expect(getSpy).toHaveBeenCalledWith('/admin/users?page=1&pageSize=7&role=all&status=all');
-    expect(result.pageSize).toBe(7);
+    expect(getSpy).toHaveBeenCalledWith(`/admin/users?page=1&pageSize=${DEFAULT_USER_PAGE_SIZE}&role=all&status=all`);
+    expect(result.pageSize).toBe(DEFAULT_USER_PAGE_SIZE);
     expect(result.items).toEqual([]);
   });
 

@@ -7,6 +7,14 @@ export interface UserProfileData {
   roleName: string | "";
   avatarUrl: string | "";
   passwordLastChanged?: string | "";
+  isVneidVerified?: boolean;
+}
+
+export interface LinkVneidRequest {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+  nonce: string;
 }
 
 export interface UpdateProfileRequest {
@@ -71,6 +79,13 @@ export const userService = {
     }
 
     return apiClient.patch<UserProfileData>('/user/profile', formData);
+  },
+
+  /**
+   * Liên kết VNeID với tài khoản đang đăng nhập (code từ trang callback VNeID)
+   */
+  async linkVneid(data: LinkVneidRequest): Promise<ApiResponse<void>> {
+    return apiClient.post<void>('/user/profile/vneid', data);
   },
 
   /**

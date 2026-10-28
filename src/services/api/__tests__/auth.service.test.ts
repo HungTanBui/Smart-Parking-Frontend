@@ -106,6 +106,20 @@ describe('authService', () => {
     expect(result.data?.user.email).toBe('g@gmail.com');
   });
 
+  it('vneidLogin should post the PKCE code exchange to /auth/vneid', async () => {
+    // Arrange
+    const payload = { code: 'c', codeVerifier: 'v', redirectUri: 'http://localhost/auth/vneid/callback', nonce: 'n' };
+    const mockResponse = { success: true, message: 'OK', data: { requiresEmail: true, ticket: 't-1', login: null } };
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue(mockResponse as any);
+
+    // Act
+    const result = await authService.vneidLogin(payload);
+
+    // Assert
+    expect(postSpy).toHaveBeenCalledWith('/auth/vneid', payload);
+    expect(result.data?.ticket).toBe('t-1');
+  });
+
   it('forgotPassword should post to /auth/forgot-password', async () => {
     // Arrange
     const payload = { email: 'reset@example.com' };

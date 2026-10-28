@@ -30,6 +30,22 @@ describe('naviSlot – Navi chat ↔ lot map page', () => {
     });
   });
 
+  it('askNavi can ask quietly, without opening the chat', () => {
+    // Arrange
+    const onOpen = vi.fn();
+    window.addEventListener(OPEN_NAVI_CHAT, onOpen);
+    cleanups.push(() => window.removeEventListener(OPEN_NAVI_CHAT, onOpen));
+
+    // Act
+    askNavi('Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe ngoài trời B', { quiet: true });
+
+    // Assert
+    expect((onOpen.mock.calls[0][0] as CustomEvent).detail).toEqual({
+      message: 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe ngoài trời B',
+      quiet: true,
+    });
+  });
+
   it('slotOf reads only complete select_slot actions', () => {
     // Act + Assert
     expect(

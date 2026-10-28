@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import OutdoorParkingSVGMap from '../OutdoorParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
@@ -17,6 +17,8 @@ vi.mock('@/services/api/parking-spot.service', () => ({
     3: 'maintenance',
   },
 }));
+
+vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
 
 vi.mock('@/services/realtime/signalr.service', () => ({
   SignalRService: {
@@ -205,5 +207,49 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(zoomOutBtn).toBeDisabled();
     expect(resetBtn).toBeDisabled();
+  });
+
+  describe('Navi walks to the selected free slot (like the lot A map)', () => {
+    // The dashed guide line Navi follows
+    const guideLine = (container: HTMLElement) => container.querySelector('path[stroke="#0284c7"]');
+
+    const proto = SVGElement.prototype as any;
+    const savedCtm = proto.getScreenCTM;
+    beforeEach(() => {
+      // jsdom has no SVG screen geometry: Navi simply stays hidden instead of throwing in its animation frame
+      proto.getScreenCTM = () => null;
+    });
+    afterEach(() => {
+      proto.getScreenCTM = savedCtm;
+    });
+
+    it('draws the route from the entry gate to a free selected slot', async () => {
+      // Act
+      const { container } = render(<OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} selectedSlotId="A01" />);
+
+      // Assert
+      await waitFor(() => expect(guideLine(container)).toBeInTheDocument());
+      expect(guideLine(container)?.getAttribute('d')).toMatch(/^M -6\.5 31 L -37\.32 31 L -37\.32 /);
+    });
+
+    it('does not guide to a slot that is taken', async () => {
+      // Arrange
+      (ParkingSpotService.getSlots as any).mockResolvedValue([{ slotCode: 'A01', status: 1, currentPlateNumber: '51A-123.45' }]);
+
+      // Act
+      const { container } = render(<OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} selectedSlotId="A01" />);
+
+      // Assert
+      await waitFor(() => expect(ParkingSpotService.getSlots).toHaveBeenCalled());
+      await waitFor(() => expect(guideLine(container)).not.toBeInTheDocument());
+    });
+
+    it('stays out of the admin layout editor', () => {
+      // Act
+      const { container } = render(<OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} selectedSlotId="A01" isEditable />);
+
+      // Assert
+      expect(guideLine(container)).not.toBeInTheDocument();
+    });
   });
 });

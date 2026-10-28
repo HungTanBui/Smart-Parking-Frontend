@@ -14,10 +14,19 @@ import {
 } from '@/services/api/staff-assignment.service';
 import { userService, StaffUserItem } from '@/services/api/user.service';
 
+export interface StaffTransferModalLotItem {
+  id: string;
+  name: string;
+  code?: string;
+  address?: string;
+  totalCapacity?: number;
+  status?: string;
+}
+
 export interface StaffTransferModalProps {
   isOpen: boolean;
   onClose: () => void;
-  lots: Array<{ id: string; name: string; code?: string }>;
+  lots: StaffTransferModalLotItem[];
   initialStaffUserId?: string;
   onSuccess?: () => void;
   staffList?: StaffUserItem[];

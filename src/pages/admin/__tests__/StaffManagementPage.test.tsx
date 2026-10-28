@@ -302,4 +302,19 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     const historySearch = screen.getByPlaceholderText(/Tìm theo nhân viên, bãi xe, ghi chú.../i);
     expect(historySearch).toBeDefined();
   });
+
+  it('renders pagination footer with 6 items per page and page navigation controls', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+    });
+
+    // Check pagination footer
+    expect(screen.getByText(/Hiển thị/i)).toBeDefined();
+    expect(screen.getByText(/trên tổng số/i)).toBeDefined();
+    expect(screen.getByText(/6 nhân sự \/ trang/i)).toBeDefined();
+    expect(screen.getByRole('navigation', { name: /Phân trang nhân sự/i })).toBeDefined();
+  });
 });
