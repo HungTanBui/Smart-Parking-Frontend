@@ -14,8 +14,13 @@ import {
   X,
   Mail,
   ArrowRightLeft,
+  PowerOff,
+  RotateCcw,
+  MapPin,
+  AlertTriangle,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import {
   ActiveBadge,
   Card,
@@ -310,7 +315,7 @@ export const AdminLotsPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [assigningId, setAssigningId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  
 
   if (isUnauthorizedLoggedIn) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
@@ -322,22 +327,24 @@ export const AdminLotsPage: React.FC = () => {
   const handleCreate = async (values: LotFormValues) => {
     const created = await parkingLotAdminService.createLot(values);
     setCreating(false);
-    setNotice({ type: 'success', text: `Đã tạo bãi "${created.name}". Chọn chủ bãi ở cột "Chủ bãi".` });
+    toast.success(`Đã tạo bãi "${created.name}". Chọn chủ bãi ở cột "Chủ bãi".`);
+    
     reload();
   };
 
   const handleAssign = async (lot: ManagedParkingLot, managerId: string) => {
     setAssigningId(lot.id);
-    setNotice(null);
+    
     try {
       await parkingLotAdminService.assignManager(lot.id, managerId || null);
-      setNotice({
-        type: 'success',
-        text: managerId ? `Đã giao "${lot.name}" cho ${managerNames.get(managerId) ?? 'chủ bãi'}.` : `Đã bỏ chủ bãi của "${lot.name}".`,
-      });
+      const msg = managerId ? `Đã giao "${lot.name}" cho ${managerNames.get(managerId) ?? 'chủ bãi'}.` : `Đã bỏ chủ bãi của "${lot.name}".`;
+      
+      toast.success(msg);
       reload();
     } catch (error) {
-      setNotice({ type: 'error', text: toApiErrorInfo(error, 'Không giao được bãi. Vui lòng thử lại.').message });
+      const errMsg = toApiErrorInfo(error, 'Không giao được bãi. Vui lòng thử lại.').message;
+      toast.error(errMsg);
+      
     } finally {
       setAssigningId(null);
     }
@@ -350,15 +357,19 @@ export const AdminLotsPage: React.FC = () => {
     try {
       if (toggling.isActive) {
         await parkingLotAdminService.deactivateLot(toggling.id);
-        setNotice({ type: 'success', text: `Đã ngừng hoạt động "${toggling.name}".` });
+        toast.success(`Đã ngừng hoạt động "${toggling.name}".`);
+        
       } else {
         await parkingLotAdminService.activateLot(toggling.id);
-        setNotice({ type: 'success', text: `"${toggling.name}" đã hoạt động lại.` });
+        toast.success(`"${toggling.name}" đã hoạt động lại.`);
+        
       }
       setToggling(null);
       reload();
     } catch (error) {
-      setConfirmError(toApiErrorInfo(error).message);
+      const errText = toApiErrorInfo(error).message;
+      toast.error(errText);
+      setConfirmError(errText);
     } finally {
       setBusy(false);
     }
@@ -375,7 +386,6 @@ export const AdminLotsPage: React.FC = () => {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold">Quản lý bãi đỗ</h1>
-            <p className="text-sm text-[var(--text-muted)] mt-1">Tạo bãi, giao chủ bãi, ngừng / mở lại.</p>
           </div>
           <PrimaryButton onClick={() => setCreating(true)}>
             <Plus size={16} />
@@ -390,7 +400,6 @@ export const AdminLotsPage: React.FC = () => {
           <StatCard icon={<Users size={20} />} label="Chủ bãi" value={managersQuery.data ? managers.length : '–'} />
         </div>
 
-        {notice && <Notice type={notice.type} text={notice.text} onClose={() => setNotice(null)} />}
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
         {managersQuery.error && <Notice type="error" text={`${managersQuery.error} Chưa giao được chủ bãi.`} />}
 
@@ -407,7 +416,7 @@ export const AdminLotsPage: React.FC = () => {
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <TextInput
                 aria-label="Tìm bãi"
-                placeholder="Tìm theo tên, mã, địa chỉ"
+                placeholder="Tìm theo tên, địa chỉ..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="pl-9"
@@ -445,11 +454,11 @@ export const AdminLotsPage: React.FC = () => {
                         }`}
                       >
                         <td className="py-3 px-4">
-                          <div className={`font-semibold ${lot.isActive ? '' : 'text-rose-600 dark:text-rose-400'}`}>
+                          <div className={`font-semibold text-sm ${lot.isActive ? 'text-[var(--text-main)]' : 'text-rose-600 dark:text-rose-400'}`}>
                             {lot.name}
                           </div>
-                          <div className="text-xs text-[var(--text-muted)]">
-                            <span className="font-mono">{lot.code}</span> · {lot.address}
+                          <div className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1">
+                            {lot.address || '—'}
                           </div>
                         </td>
                         <td className="py-3 px-4">
@@ -459,7 +468,7 @@ export const AdminLotsPage: React.FC = () => {
                             <ActiveBadge isActive={false} />
                           )}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono">{lot.slots?.total ?? 0}</td>
+                        <td className="py-3 px-4 text-right font-medium">{lot.slots?.total ?? 0}</td>
                         <td className="py-3 px-4">
                           <ManagerDropdown
                             lot={lot}
@@ -472,29 +481,22 @@ export const AdminLotsPage: React.FC = () => {
                           />
                         </td>
                         <td className="py-3 px-4 text-right">
-                          {lot.isActive ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setConfirmError(null);
-                                setToggling(lot);
-                              }}
-                              className="inline-flex items-center justify-center gap-1.5 w-36 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition-all cursor-pointer shadow-2xs hover:scale-102"
-                            >
-                              Ngừng hoạt động
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setConfirmError(null);
-                                setToggling(lot);
-                              }}
-                              className="inline-flex items-center justify-center gap-1.5 w-36 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition-all cursor-pointer shadow-2xs hover:scale-102"
-                            >
-                              Mở lại
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmError(null);
+                              setToggling(lot);
+                            }}
+                            title={lot.isActive ? 'Ngừng hoạt động' : 'Mở lại'}
+                            aria-label={lot.isActive ? 'Ngừng hoạt động' : 'Mở lại'}
+                            className={`p-2 rounded-xl border transition-all cursor-pointer inline-flex items-center justify-center ${
+                              lot.isActive
+                                ? 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400'
+                                : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:brightness-110'
+                            }`}
+                          >
+                            {lot.isActive ? <PowerOff size={16} /> : <RotateCcw size={16} />}
+                          </button>
                         </td>
                       </tr>
                     );
@@ -521,13 +523,56 @@ export const AdminLotsPage: React.FC = () => {
       {creating && <LotFormModal lot={null} onClose={() => setCreating(false)} onSubmit={handleCreate} />}
       {toggling && (
         <ConfirmDialog
-          title={toggling.isActive ? 'Ngừng hoạt động bãi đỗ' : 'Cho bãi hoạt động lại'}
+          title={toggling.isActive ? 'Ngừng hoạt động bãi đỗ' : 'Kích hoạt lại bãi đỗ'}
           message={
-            toggling.isActive
-              ? `"${toggling.name}" sẽ ẩn khỏi danh sách của khách. Dữ liệu và lịch sử được giữ nguyên.`
-              : `"${toggling.name}" sẽ hiện lại trong danh sách của khách.`
+            <div className="flex flex-col gap-3">
+              {/* Thẻ thông tin bãi đỗ xe */}
+              <div className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-page)] flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-[var(--text-main)] truncate">{toggling.name}</span>
+                  <span
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                      toggling.isActive
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                        : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                    }`}
+                  >
+                    {toggling.isActive ? 'Đang mở cửa' : 'Đã tạm dừng'}
+                  </span>
+                </div>
+                {toggling.address && (
+                  <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 line-clamp-1">
+                    <MapPin size={13} className="shrink-0 text-[var(--text-muted)]" />
+                    <span className="truncate">{toggling.address}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Thông báo chi tiết ngữ cảnh */}
+              {toggling.isActive ? (
+                <div className="p-3 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex flex-col gap-1.5">
+                  <div className="font-bold flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                    <AlertTriangle size={14} className="shrink-0" />
+                    <span>Lưu ý khi tạm ngừng hoạt động:</span>
+                  </div>
+                  <p className="text-[var(--text-muted)] leading-relaxed">
+                    Bãi xe sẽ bị <strong>ẩn khỏi ứng dụng tìm kiếm</strong> của khách hàng và các làn kiểm soát vé tạm ngừng tiếp nhận lượt mới. Toàn bộ thiết lập sơ đồ ô đỗ, giá vé và lịch sử xe vào/ra vẫn được bảo toàn nguyên vẹn.
+                  </p>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs flex flex-col gap-1.5">
+                  <div className="font-bold flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>Xác nhận mở lại:</span>
+                  </div>
+                  <p className="text-[var(--text-muted)] leading-relaxed">
+                    Bãi xe sẽ <strong>hiển thị công khai trở lại</strong> trên ứng dụng của khách hàng và hệ thống các làn check-in/out sẵn sàng phục vụ.
+                  </p>
+                </div>
+              )}
+            </div>
           }
-          confirmLabel={toggling.isActive ? 'Ngừng hoạt động' : 'Mở lại'}
+          confirmLabel={toggling.isActive ? 'Ngừng hoạt động' : 'Kích hoạt lại'}
           danger={toggling.isActive}
           busy={busy}
           error={confirmError}

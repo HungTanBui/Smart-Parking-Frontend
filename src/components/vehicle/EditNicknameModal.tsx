@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { toast } from 'sonner';
 import { Vehicle, VehicleType, getVehicleTypeLabel, ENGINE_TYPE_OPTIONS } from '@/domain/entities/vehicle.entity';
 import { vehicleService } from '@/services/api/vehicle.service';
 

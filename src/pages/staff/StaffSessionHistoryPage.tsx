@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Search,
   RefreshCw,
@@ -7,6 +7,8 @@ import {
   ChevronRight,
   Car,
   Eye,
+  ShieldAlert,
+  ChevronDown,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
@@ -26,6 +28,20 @@ export const StaffSessionHistoryPage: React.FC = () => {
   const isStaff = role === 'staff';
   const effectiveLotId = (isStaff ? (activeLotId || assignedLots[0]?.id) : activeLotId) || undefined;
   const currentLot = assignedLots?.find((l) => l.id === effectiveLotId) || assignedLots?.[0];
+  const isStaffWithoutLot = isStaff && (!assignedLots || assignedLots.length === 0 || !effectiveLotId);
+  const [isLotMenuOpen, setIsLotMenuOpen] = useState(false);
+  const lotMenuRef = useRef<HTMLDivElement>(null);
+  const { setActiveLot } = useParkingLotStore();
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (lotMenuRef.current && !lotMenuRef.current.contains(e.target as Node)) {
+        setIsLotMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const [items, setItems] = useState<SessionHistoryItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -49,6 +65,12 @@ export const StaffSessionHistoryPage: React.FC = () => {
 
   // Load history from Backend API
   const loadHistory = async () => {
+    if (isStaffWithoutLot) {
+      setItems([]);
+      setTotalCount(0);
+      setTotalPages(1);
+      return;
+    }
     setIsLoading(true);
     try {
       const res = await checkinService.getSessionHistory({
@@ -80,6 +102,18 @@ export const StaffSessionHistoryPage: React.FC = () => {
       <LotDetailHeader activeTab="history" />
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+        {isStaffWithoutLot ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-8 sm:p-12 text-center bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl my-6 shadow-sm animate-in fade-in duration-200">
+            <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4 shadow-xs">
+              <ShieldAlert className="size-8" />
+            </div>
+            <h2 className="text-xl font-bold text-[var(--text-main)] mb-2">Chưa Được Phân Công Bãi Trực</h2>
+            <p className="text-sm text-[var(--text-muted)] max-w-md mb-6 leading-relaxed">
+              Tài khoản nhân viên của bạn hiện tại chưa được gán vào bất kỳ bãi đỗ xe nào trong hệ thống. Vui lòng liên hệ Quản trị viên (Admin) hoặc Trưởng ca để được phân công trước khi xem lịch sử hoạt động xe vào/ra.
+            </p>
+          </div>
+        ) : (
+          <>
         {/* Thanh tiêu đề và công cụ lọc (Monochrome / Tối giản) */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -336,6 +370,8 @@ export const StaffSessionHistoryPage: React.FC = () => {
             </div>
           )}
         </div>
+          </>
+        )}
       </main>
 
       {/* Modal Chi Tiết Phiên Gửi Xe */}

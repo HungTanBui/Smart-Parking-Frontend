@@ -1,11 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck, Shield, Building2 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
-export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile';
+export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map';
 
 export interface LotDetailHeaderProps {
   activeTab?: HeaderTab;
@@ -18,6 +18,9 @@ const getInitials = (name?: string): string => {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
+
+// Cache the last tab indicator rect to enable seamless transition animation across route navigations
+let lastLotDetailTabRect: { left: number; width: number } | null = null;
 
 export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   activeTab: propActiveTab,
@@ -53,21 +56,86 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   const isUserOrAdmin = isAdmin || isUser;
   const isAdminOrManager = isAdmin || isManager;
 
-  const navItems = [
-    { id: 'home' as const, label: isStaff ? 'Soát vé' : 'Trang chủ', visible: true },
-    { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
-    { id: 'booking' as const, label: 'Đặt chỗ', visible: isUserOrAdmin },
-    { id: 'history' as const, label: 'Lịch sử', visible: isUserOrAdmin || isStaff },
-    { id: 'vehicles' as const, label: 'Xe', visible: isUser },
-    { id: 'profile' as const, label: 'Tôi', visible: !isStaff },
-  ].filter((item) => item.visible);
+  const navItems = isStaff
+    ? [
+        { id: 'home' as const, label: 'Soát vé', visible: true },
+        { id: 'history' as const, label: 'Lịch sử', visible: true },
+        { id: 'map' as const, label: 'Sơ đồ bãi', visible: true },
+      ]
+    : [
+        { id: 'home' as const, label: 'Trang chủ', visible: true },
+        { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
+        { id: 'booking' as const, label: 'Đặt chỗ', visible: isUserOrAdmin },
+        { id: 'history' as const, label: 'Lịch sử', visible: isUserOrAdmin },
+        { id: 'vehicles' as const, label: 'Xe', visible: isUser },
+        { id: 'profile' as const, label: 'Tôi', visible: true },
+      ].filter((item) => item.visible);
+
+  const navRef = useRef<HTMLElement>(null);
+  const [indicatorStyle, setIndicatorStyle] = useState<{
+    left: number;
+    width: number;
+    opacity: number;
+  }>(() => {
+    if (lastLotDetailTabRect) {
+      return {
+        left: lastLotDetailTabRect.left,
+        width: lastLotDetailTabRect.width,
+        opacity: 1,
+      };
+    }
+    return { left: 0, width: 0, opacity: 0 };
+  });
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => {
+    const updateIndicator = () => {
+      if (!navRef.current) return;
+      const activeEl = navRef.current.querySelector<HTMLElement>('[data-active="true"]');
+      if (activeEl) {
+        const nextRect = {
+          left: activeEl.offsetLeft,
+          width: activeEl.offsetWidth,
+        };
+        lastLotDetailTabRect = nextRect;
+        setIndicatorStyle((prev) => {
+          if (
+            prev.left === nextRect.left &&
+            prev.width === nextRect.width &&
+            prev.opacity === 1
+          ) {
+            return prev;
+          }
+          return { ...nextRect, opacity: 1 };
+        });
+      } else {
+        setIndicatorStyle((prev) => (prev.opacity === 0 ? prev : { ...prev, opacity: 0 }));
+      }
+    };
+
+    updateIndicator();
+    const timer = requestAnimationFrame(() => {
+      setHasMounted(true);
+    });
+
+    window.addEventListener('resize', updateIndicator);
+    return () => {
+      cancelAnimationFrame(timer);
+      window.removeEventListener('resize', updateIndicator);
+    };
+  }, [currentTab, navItems.length]);
+
+
+
 
   const handleTabClick = (itemId: HeaderTab) => {
     setActiveTab(itemId);
     if (onTabChange) {
       onTabChange(itemId);
     }
-    if (itemId === 'home') {
+    if (itemId === 'map') {
+      navigate('/staff/map');
+    } else if (itemId === 'home') {
       if (isAdminOrManager) {
         navigate(homePathForRole(role));
       } else {
@@ -110,13 +178,15 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         </Link>
       </div>
 
-      {/* 2. Center: Navigation Tabs (Trang chủ, Tìm bãi, Đặt chỗ, Lịch sử, Xe, Tôi) */}
-      <nav className="flex items-center gap-5 sm:gap-7 md:gap-9">
+      {/* 2. Center: Navigation Tabs with Smooth Animated Sliding Indicator */}
+      <nav ref={navRef} className="relative flex items-center gap-5 sm:gap-7 md:gap-9">
         {navItems.map((item) => {
           const isActive = currentTab === item.id;
           return (
             <button
               key={item.id}
+              data-tab-id={item.id}
+              data-active={isActive ? 'true' : undefined}
               onClick={() => handleTabClick(item.id)}
               className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex flex-col items-center cursor-pointer ${isActive
                 ? 'text-[var(--text-main)] font-bold'
@@ -124,12 +194,23 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                 }`}
             >
               <span>{item.label}</span>
-              {isActive && (
-                <span className="absolute -bottom-2 w-full h-[2px] bg-[var(--primary)] rounded-full" />
-              )}
             </button>
           );
         })}
+
+        {/* Thanh màu xanh có animation chuyển đổi mượt mà giữa các tab */}
+        <span
+          data-testid="header-tab-indicator"
+          className="absolute -bottom-2 h-[2.5px] bg-[var(--primary)] rounded-full pointer-events-none"
+          style={{
+            transform: `translateX(${indicatorStyle.left}px)`,
+            width: `${indicatorStyle.width}px`,
+            opacity: indicatorStyle.opacity,
+            transition: hasMounted
+              ? 'transform 300ms cubic-bezier(0.4, 0, 0.2, 1), width 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease'
+              : 'opacity 150ms ease',
+          }}
+        />
       </nav>
 
       {/* 3. Right: Bell Notification, Profile & Theme Toggle */}

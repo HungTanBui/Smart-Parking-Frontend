@@ -102,13 +102,13 @@ describe('ProtectedRoute and PublicOnlyRoute', () => {
                 </ProtectedRoute>
               }
             />
-            <Route path="/lots/lot-central" element={<div>Central Lot View</div>} />
+            <Route path="/find" element={<div>Find Parking View</div>} />
           </Routes>
         </MemoryRouter>
       );
 
       // Assert
-      expect(screen.getByText('Central Lot View')).toBeInTheDocument();
+      expect(screen.getByText('Find Parking View')).toBeInTheDocument();
       expect(screen.queryByText('Admin Management')).not.toBeInTheDocument();
     });
 
@@ -178,7 +178,7 @@ describe('ProtectedRoute and PublicOnlyRoute', () => {
                 </PublicOnlyRoute>
               }
             />
-            <Route path="/lots/lot-central" element={<div>Redirected Lot</div>} />
+            <Route path="/find" element={<div>Redirected Lot</div>} />
           </Routes>
         </MemoryRouter>
       );
@@ -205,7 +205,7 @@ describe('ProtectedRoute and PublicOnlyRoute', () => {
               }
             />
             <Route path="/admin" element={<div>Admin Home Page</div>} />
-            <Route path="/lots/lot-central" element={<div>Redirected Lot</div>} />
+            <Route path="/find" element={<div>Redirected Lot</div>} />
           </Routes>
         </MemoryRouter>
       );

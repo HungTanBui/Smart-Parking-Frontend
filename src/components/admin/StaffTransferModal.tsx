@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  CheckCircle2,
   RefreshCw,
-  Building2,
+  Clock,
   User,
-  UserX,
-  MapPin,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -76,20 +75,43 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
   const [selectedStaffUserId, setSelectedStaffUserId] = useState(initialStaffUserId || '');
   const [targetLotId, setTargetLotId] = useState('');
 
+  // Editable personnel fields
+  const [editFullName, setEditFullName] = useState('');
+  const [editPhoneNumber, setEditPhoneNumber] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPassword, setEditPassword] = useState('Staff@123456');
+  const [showPassword, setShowPassword] = useState(false);
+
   const loadData = async () => {
     setIsLoading(true);
     try {
       const [assignRes, staffRes] = await Promise.allSettled([
         staffAssignmentService.getAssignments({ activeOnly: true }),
-        userService.getStaffUsers(),
+        userService.getStaffUsers({ pageSize: 500 }),
       ]);
 
-      if (assignRes.status === 'fulfilled' && assignRes.value.data) {
-        setAssignments(assignRes.value.data);
+      if (assignRes.status === 'fulfilled' && assignRes.value) {
+        const rawAssign = assignRes.value.data;
+        const assignList = Array.isArray(rawAssign)
+          ? rawAssign
+          : Array.isArray((rawAssign as any)?.items)
+          ? (rawAssign as any).items
+          : Array.isArray(assignRes.value)
+          ? (assignRes.value as any)
+          : [];
+        setAssignments(assignList);
       }
 
-      if (staffRes.status === 'fulfilled' && staffRes.value.data) {
-        setStaffUsers(staffRes.value.data);
+      if (staffRes.status === 'fulfilled' && staffRes.value) {
+        const rawStaff = staffRes.value.data;
+        const staffListItems = Array.isArray(rawStaff)
+          ? rawStaff
+          : Array.isArray((rawStaff as any)?.items)
+          ? (rawStaff as any).items
+          : Array.isArray(staffRes.value)
+          ? (staffRes.value as any)
+          : [];
+        setStaffUsers(staffListItems);
       }
     } finally {
       setIsLoading(false);
@@ -105,47 +127,61 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
     }
   }, [isOpen, initialStaffUserId, staffList, assignmentsProp]);
 
-  const activeStaffList = staffList && staffList.length > 0 ? staffList : staffUsers;
-  const activeAssignments =
+  const rawStaffList = staffList && staffList.length > 0 ? staffList : staffUsers;
+  const activeStaffList = Array.isArray(rawStaffList) ? rawStaffList : [];
+  const rawAssignments =
     assignmentsProp && assignmentsProp.length > 0 ? assignmentsProp : assignments;
+  const activeAssignments = Array.isArray(rawAssignments) ? rawAssignments : [];
 
   const effectiveStaffUserId = initialStaffUserId || selectedStaffUserId || '';
 
   const currentAssignmentMap = new Map<string, StaffAssignmentItem>();
   activeAssignments.forEach((a) => {
-    if (a && a.staffUserId) {
-      currentAssignmentMap.set(String(a.staffUserId).toLowerCase(), a);
-    }
+    currentAssignmentMap.set(a.staffUserId.toLowerCase(), a);
   });
 
   const selectedStaffObj = activeStaffList.find(
-    (s) => s && s.userId && String(s.userId).toLowerCase() === String(effectiveStaffUserId).toLowerCase()
+    (s) => s.userId.toLowerCase() === effectiveStaffUserId.toLowerCase()
   );
-  const selectedStaffCurrentAssignment = effectiveStaffUserId
-    ? currentAssignmentMap.get(String(effectiveStaffUserId).toLowerCase())
-    : undefined;
+  const selectedStaffCurrentAssignment = currentAssignmentMap.get(
+    effectiveStaffUserId.toLowerCase()
+  );
 
-  const currentLotId = selectedStaffCurrentAssignment?.parkingLotId;
+  const currentLotId = selectedStaffCurrentAssignment?.parkingLotId || '';
+
+  // Initialize editable inputs when staff is selected or modal opens
+  useEffect(() => {
+    if (isOpen && selectedStaffObj) {
+      setEditFullName(selectedStaffObj.fullName || '');
+      setEditPhoneNumber(selectedStaffObj.phoneNumber || '');
+      setEditEmail(selectedStaffObj.email || '');
+      setEditPassword(selectedStaffObj.password || 'Staff@123456');
+      setShowPassword(false);
+    }
+  }, [isOpen, selectedStaffObj]);
 
   // Initialize target lot when modal opens or current lot changes
   useEffect(() => {
-    if (isOpen && lots.length > 0) {
-      if (currentLotId) {
-        setTargetLotId(currentLotId);
-      } else {
-        setTargetLotId(lots[0].id);
-      }
+    if (isOpen) {
+      setTargetLotId(currentLotId);
     }
-  }, [isOpen, lots, currentLotId]);
+  }, [isOpen, currentLotId]);
 
   if (!isOpen) return null;
 
-  // Detect changes in parking lot assignment
-  const isLotChanged = Boolean(
-    targetLotId && targetLotId !== selectedStaffCurrentAssignment?.parkingLotId
+  // Detect changes in profile
+  const isProfileChanged = Boolean(
+    selectedStaffObj &&
+    (editFullName.trim() !== (selectedStaffObj.fullName || '').trim() ||
+      editPhoneNumber.trim() !== (selectedStaffObj.phoneNumber || '').trim() ||
+      editEmail.trim() !== (selectedStaffObj.email || '').trim() ||
+      (editPassword && editPassword !== (selectedStaffObj.password || 'Staff@123456')))
   );
 
-  const canSave = !isSubmitting && Boolean(effectiveStaffUserId) && isLotChanged;
+  // Detect changes in parking lot assignment
+  const isLotChanged = targetLotId !== currentLotId;
+
+  const canSave = !isSubmitting && effectiveStaffUserId && (isProfileChanged || isLotChanged);
 
   const handleSubmitTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,46 +190,86 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
       return;
     }
 
-    if (!targetLotId) {
-      toast.error('Vui lòng chọn bãi làm việc cho nhân viên.');
+    if (!canSave) {
       return;
     }
 
-    if (!canSave) {
-      toast.info('Nhân viên đã được phân công tại bãi này.');
-      onClose();
+    if (isProfileChanged && !editFullName.trim()) {
+      toast.error('Họ và tên nhân viên không được để trống.');
+      return;
+    }
+
+    if (isProfileChanged && !editEmail.trim()) {
+      toast.error('Email nhân viên không được để trống.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      if (selectedStaffCurrentAssignment) {
-        const transferRes = await staffAssignmentService.transferStaff({
-          staffUserId: effectiveStaffUserId.trim(),
-          targetLotId,
-        });
+      let profileUpdated = false;
 
-        if (transferRes.success) {
-          toast.success('Đã điều chuyển nhân viên sang bãi mới!');
-          onSuccess?.();
-          onClose();
-        } else {
-          toast.error(transferRes.message || 'Không thể điều chuyển nhân viên.');
-        }
-      } else {
-        const assignRes = await staffAssignmentService.assignStaff({
-          staffUserId: effectiveStaffUserId.trim(),
-          parkingLotId: targetLotId,
-        });
-
-        if (assignRes.success) {
-          toast.success('Đã phân công bãi làm việc cho nhân viên!');
-          onSuccess?.();
-          onClose();
-        } else {
-          toast.error(assignRes.message || 'Không thể phân công bãi.');
+      // 1. Cập nhật hồ sơ nhân viên nếu có thay đổi
+      if (isProfileChanged) {
+        try {
+          const profileRes = await userService.updateStaffUser(effectiveStaffUserId.trim(), {
+            fullName: editFullName.trim(),
+            phoneNumber: editPhoneNumber.trim() || undefined,
+            email: editEmail.trim(),
+            password: editPassword.trim() || undefined,
+          });
+          if (profileRes.success !== false) {
+            profileUpdated = true;
+          }
+        } catch (err: any) {
+          toast.error(err?.message || 'Có lỗi xảy ra khi cập nhật thông tin nhân viên.');
+          if (!isLotChanged) {
+            setIsSubmitting(false);
+            return;
+          }
         }
       }
+
+      // 2. Điều chuyển bãi hoặc gỡ bãi nếu có thay đổi
+      if (isLotChanged) {
+        if (!targetLotId) {
+          if (selectedStaffCurrentAssignment) {
+            const revokeRes = await staffAssignmentService.revokeAssignment(
+              selectedStaffCurrentAssignment.id,
+              'Gỡ khỏi bãi khi chỉnh sửa hồ sơ'
+            );
+            if (!revokeRes.success && !profileUpdated) {
+              toast.error(revokeRes.message || 'Không thể gỡ bãi đỗ xe.');
+              setIsSubmitting(false);
+              return;
+            }
+          }
+        } else if (selectedStaffCurrentAssignment) {
+          const transferRes = await staffAssignmentService.transferStaff({
+            staffUserId: effectiveStaffUserId.trim(),
+            targetLotId,
+          });
+          if (!transferRes.success && !profileUpdated) {
+            toast.error(transferRes.message || 'Không thể điều chuyển nhân viên.');
+            setIsSubmitting(false);
+            return;
+          }
+        } else {
+          const assignRes = await staffAssignmentService.assignStaff({
+            staffUserId: effectiveStaffUserId.trim(),
+            parkingLotId: targetLotId,
+            note: 'Chỉ định bãi trực',
+          });
+          if (!assignRes.success && !profileUpdated) {
+            toast.error(assignRes.message || 'Không thể chỉ định bãi trực.');
+            setIsSubmitting(false);
+            return;
+          }
+        }
+      }
+
+      toast.success('Đã cập nhật thông tin nhân sự!');
+      onSuccess?.();
+      onClose();
     } catch (err: any) {
       toast.error(err?.message || 'Có lỗi xảy ra khi lưu dữ liệu.');
     } finally {
@@ -210,7 +286,7 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
         'Gỡ khỏi bãi hiện tại'
       );
       if (res.success) {
-        toast.success('Đã hủy phân bãi cho nhân viên!');
+        toast.success('Đã cập nhật thông tin nhân sự!');
         onSuccess?.();
         onClose();
       } else {
@@ -225,149 +301,184 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 font-['Be_Vietnam_Pro',sans-serif]">
-      <div className="w-full max-w-xl max-h-[90vh] rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-main)] shadow-2xl overflow-hidden flex flex-col">
-        {/* 1. Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-main)] bg-[var(--bg-surface-2)]">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
-              <Building2 size={18} />
+      <div className="w-full max-w-lg rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-main)] shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+        {/* 1. Modal Header: Thiết kế đồng bộ hoàn hảo với modal Thêm nhân viên */}
+        <div className="px-6 py-4 border-b border-[var(--border-main)] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+              <User size={18} />
             </div>
-            <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
+            <div>
+              <h3 className="font-bold text-sm sm:text-base text-[var(--text-main)]">
                 Hồ sơ nhân sự
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                {selectedStaffObj ? (
-                  <>
-                    Chỉ định bãi làm việc cho: <strong className="text-[var(--text-main)]">{selectedStaffObj.fullName}</strong> ({selectedStaffObj.email})
-                  </>
-                ) : (
-                  'Chỉ định bãi làm việc trực tiếp cho nhân viên vận hành'
-                )}
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Thông tin tài khoản nhân viên vận hành và phân công bãi trực
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer shrink-0 ml-3"
+            disabled={isSubmitting}
+            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
             title="Đóng"
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* 2. Modal Body: Only Lot Assignment Information */}
-        <form onSubmit={handleSubmitTransfer} className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
-          <div className="flex items-center justify-between pb-2 border-b border-[var(--border-main)]">
+        {/* 2. Modal Body: Bố cục form gọn gàng chuẩn form Thêm nhân viên + Chỉ định bãi & Thời gian */}
+        <form onSubmit={handleSubmitTransfer} className="p-6 flex flex-col gap-4 text-xs sm:text-sm">
+          {!initialStaffUserId && activeStaffList.length > 0 && (
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Chỉ định bãi làm việc
-              </h3>
-              <div className="text-xs text-[var(--text-muted)] mt-0.5">
-                {selectedStaffCurrentAssignment ? (
-                  <span>{`Bãi hiện tại: ${selectedStaffCurrentAssignment.lotName}`}</span>
-                ) : (
-                  <span className="text-amber-500 font-medium">Bãi hiện tại: Chưa phân bãi</span>
-                )}
-              </div>
-            </div>
-            {selectedStaffCurrentAssignment && (
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Đang trực
-              </span>
-            )}
-          </div>
-
-          {/* Lot Radio Cards List */}
-          {lots.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-main)] rounded-2xl">
-              Không tìm thấy dữ liệu bãi xe trong hệ thống.
-            </div>
-          ) : (
-            <div className="max-h-[50vh] overflow-y-auto space-y-2.5 pr-1">
-              {lots.map((lot) => {
-                const isSelected = targetLotId === lot.id;
-                const isCurrent = lot.id === selectedStaffCurrentAssignment?.parkingLotId;
-
-                return (
-                  <div
-                    key={lot.id}
-                    onClick={() => setTargetLotId(lot.id)}
-                    className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                      isSelected
-                        ? 'border-[var(--primary)] bg-[var(--primary-soft)] shadow-xs'
-                        : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                            : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]'
-                        }`}
-                      >
-                        <Building2 size={18} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-xs sm:text-sm text-[var(--text-main)] truncate">
-                            {lot.name}
-                          </span>
-                          {isCurrent && (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
-                              Đang trực
-                            </span>
-                          )}
-                          {lot.status && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                              {lot.status === 'Open' || lot.status === 'active' ? 'Hoạt động' : lot.status}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-3 mt-1 text-[11px] text-[var(--text-muted)] flex-wrap">
-                          {lot.address && (
-                            <div className="flex items-center gap-1 min-w-0 max-w-[280px] sm:max-w-[360px]">
-                              <MapPin size={11} className="shrink-0 text-[var(--text-muted)]" />
-                              <span className="truncate">{lot.address}</span>
-                            </div>
-                          )}
-                          {typeof lot.totalCapacity === 'number' && lot.totalCapacity > 0 && (
-                            <div className="flex items-center gap-1 shrink-0 font-['JetBrains_Mono',monospace] text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-main)]">
-                              <span>{lot.totalCapacity} chỗ</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="shrink-0 flex items-center justify-center pl-2">
-                      {isSelected ? (
-                        <CheckCircle2 size={19} className="text-[var(--primary)]" />
-                      ) : (
-                        <span className="w-4 h-4 rounded-full border border-[var(--border-main)]" />
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                Chọn nhân viên <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={effectiveStaffUserId}
+                onChange={(e) => setSelectedStaffUserId(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] focus:outline-hidden focus:border-[var(--primary)] font-medium cursor-pointer"
+                required
+              >
+                <option value="">-- Chọn nhân viên Staff --</option>
+                {activeStaffList.map((s) => (
+                  <option key={s.userId} value={s.userId}>
+                    {s.fullName} ({s.email})
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 
-          {/* 3. Modal Footer */}
-          <div className="flex items-center justify-between pt-4 border-t border-[var(--border-main)] mt-auto">
+          {/* 1. Họ và tên */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+              Họ và tên <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={editFullName}
+              onChange={(e) => setEditFullName(e.target.value)}
+              placeholder="Ví dụ: Nguyễn Văn A"
+              className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all font-medium"
+              required
+            />
+          </div>
+
+          {/* 2. Email đăng nhập */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+              Email đăng nhập <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="email"
+              value={editEmail}
+              onChange={(e) => setEditEmail(e.target.value)}
+              placeholder="nhanvien@spacein.vn"
+              className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all font-medium"
+              required
+            />
+          </div>
+
+          {/* 3. Số điện thoại & Mật khẩu khởi tạo */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                Số điện thoại
+              </label>
+              <input
+                type="tel"
+                value={editPhoneNumber}
+                onChange={(e) => setEditPhoneNumber(e.target.value)}
+                placeholder="0912 345 678"
+                className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all font-medium"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                Mật khẩu khởi tạo <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                  placeholder="Tối thiểu 6 ký tự"
+                  className="w-full pl-3.5 pr-10 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all font-medium"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                  title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Chỉ định bãi làm việc (Select Dropdown) */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-[var(--text-main)]">
+                Chỉ định bãi trực
+              </label>
+              <span className="text-[11px] text-[var(--text-muted)]">
+                {selectedStaffCurrentAssignment
+                  ? `Bãi hiện tại: ${selectedStaffCurrentAssignment.lotName}`
+                  : 'Bãi hiện tại: Chưa phân bãi'}
+              </span>
+            </div>
+            <select
+              value={targetLotId}
+              onChange={(e) => setTargetLotId(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] focus:outline-hidden focus:border-[var(--primary)] font-medium cursor-pointer"
+            >
+              <option value="">Chưa phân bãi (chờ chỉ định sau)</option>
+              {lots.map((lot) => (
+                <option key={lot.id} value={lot.id}>
+                  {lot.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 5. Quãng thời gian kể từ khi tạo tài khoản */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+              Thời gian làm việc
+            </label>
+            <div className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock size={15} className="text-[var(--text-muted)] shrink-0" />
+                <span className="text-[11px] text-[var(--text-muted)] font-medium">Thời gian kể từ khi tạo:</span>
+                <span className="font-bold text-[var(--text-main)]" title="Thời gian làm việc">
+                  {formatWorkDuration(selectedStaffObj?.createdAt)}
+                </span>
+              </div>
+              {selectedStaffObj?.createdAt && (
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  Ngày tạo: <span className="font-semibold text-[var(--text-main)]">{formatDateOnly(selectedStaffObj.createdAt)}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 3. Modal Footer: Nút Hủy và Nút Lưu đồng bộ CreateStaffModal */}
+          <div className="mt-2 pt-4 border-t border-[var(--border-main)] flex items-center justify-between">
             <div>
               {selectedStaffCurrentAssignment && (
                 <button
                   type="button"
                   onClick={handleRevokeCurrent}
                   disabled={isSubmitting}
-                  className="px-3.5 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5"
+                  className="text-xs font-semibold text-rose-500 hover:text-rose-600 hover:underline cursor-pointer disabled:opacity-50 transition-colors"
                 >
-                  <UserX size={14} />
-                  <span>Gỡ khỏi bãi hiện tại</span>
+                  Gỡ khỏi bãi hiện tại
                 </button>
               )}
             </div>
@@ -377,14 +488,14 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-4 py-2 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
               >
                 Hủy
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting || !canSave}
-                className="px-5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                disabled={!canSave || isSubmitting}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] hover:brightness-110 font-bold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <>

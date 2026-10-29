@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
   LOT_STATUS_LABELS,
   type LotFormValues,
@@ -53,7 +54,7 @@ export const LotAdminDetailPage: React.FC = () => {
   const lot = lotQuery.data;
 
   const [dialog, setDialog] = useState<'edit' | 'status' | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  
 
   if (isUnauthorizedLoggedIn) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
@@ -62,7 +63,8 @@ export const LotAdminDetailPage: React.FC = () => {
   const reload = () => setVersion((v) => v + 1);
   const done = (text: string) => {
     setDialog(null);
-    setNotice(text);
+    
+    toast.success(text);
     reload();
   };
 
@@ -94,7 +96,7 @@ export const LotAdminDetailPage: React.FC = () => {
   return (
     <AdminLayout
       title={lot.name}
-      subtitle={`${lot.code} · ${lot.address}`}
+      subtitle={lot.address || '—'}
       actions={
         <>
           <LotStatusBadge status={lot.status} />
@@ -113,7 +115,6 @@ export const LotAdminDetailPage: React.FC = () => {
       }
     >
       {backLink}
-      {notice && <Notice type="success" text={notice} onClose={() => setNotice(null)} />}
       {lotQuery.error && <Notice type="error" text={lotQuery.error} />}
 
       <div role="tablist" aria-label="Thông tin bãi đỗ" className="flex flex-wrap gap-1 mb-4 p-1 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] w-fit">

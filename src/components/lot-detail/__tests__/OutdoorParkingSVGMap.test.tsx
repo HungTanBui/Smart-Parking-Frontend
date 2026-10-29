@@ -251,5 +251,13 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
       // Assert
       expect(guideLine(container)).not.toBeInTheDocument();
     });
+
+    it('stays hidden for staff members', () => {
+      // Act
+      const { container } = render(<OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} selectedSlotId="A01" isStaff />);
+
+      // Assert
+      expect(guideLine(container)).not.toBeInTheDocument();
+    });
   });
 });

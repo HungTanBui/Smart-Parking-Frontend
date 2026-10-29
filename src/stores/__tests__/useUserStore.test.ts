@@ -51,10 +51,10 @@ describe('useUserStore and role helpers', () => {
       expect(getRoleHome('staff', '/lots/lot-central')).toBe('/check-in-out');
       expect(getRoleHome('staff', '/staff/history')).toBe('/staff/history');
 
-      // User / Customer / Guest: /lots/lot-central unless customer route
-      expect(getRoleHome('user')).toBe('/lots/lot-central');
-      expect(getRoleHome('user', '/admin')).toBe('/lots/lot-central');
-      expect(getRoleHome('user', '/check-in-out')).toBe('/lots/lot-central');
+      // User / Customer / Guest: /find unless customer route
+      expect(getRoleHome('user')).toBe('/find');
+      expect(getRoleHome('user', '/admin')).toBe('/find');
+      expect(getRoleHome('user', '/check-in-out')).toBe('/find');
       expect(getRoleHome('user', '/booking')).toBe('/booking');
     });
   });

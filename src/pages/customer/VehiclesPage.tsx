@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
@@ -48,15 +49,20 @@ export const VehiclesPage: React.FC = () => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  
 
   // Hidden quick file upload ref
   const quickFileInputRef = useRef<HTMLInputElement>(null);
 
   // Show auto-dismiss toast
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 4000);
+  const showToast = (msg: string, type?: 'success' | 'error' | 'info') => {
+    if (type === 'error' || /lỗi|thất bại|không thể|vượt quá|phải/i.test(msg)) {
+      toast.error(msg);
+    } else if (type === 'info') {
+      toast.info(msg);
+    } else {
+      toast.success(msg);
+    }
   };
 
   // Fetch vehicles via GET /api/vehicles
@@ -142,7 +148,7 @@ export const VehiclesPage: React.FC = () => {
 
     const check = vehicleService.canDeleteVehicle(target);
     if (!check.canDelete) {
-      alert(check.reason);
+      toast.error(check.reason);
       throw new Error(check.reason);
     }
 
@@ -430,7 +436,7 @@ export const VehiclesPage: React.FC = () => {
                     <button
                       onClick={() => {
                         if (personalVehicles.length >= 10) {
-                          alert('Tài khoản đã đạt mức tối đa 10/10 xe (Theo quy định BR-VEH-01).');
+                          toast.error('Tài khoản đã đạt mức tối đa 10/10 xe (Theo quy định BR-VEH-01).');
                           return;
                         }
                         setIsAddModalOpen(true);
@@ -1053,7 +1059,7 @@ export const VehiclesPage: React.FC = () => {
 
                             {item.hasVatInvoice && (
                               <button
-                                onClick={() => alert(`Đang mở hóa đơn điện tử VAT cho giao dịch ${item.id}`)}
+                                onClick={() => toast.info(`Đang mở hóa đơn điện tử VAT cho giao dịch ${item.id}`)}
                                 className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-3)] transition-colors cursor-pointer"
                                 title="Xem hóa đơn VAT"
                               >
@@ -1093,14 +1099,6 @@ export const VehiclesPage: React.FC = () => {
         </>
       )}
       </main>
-
-      {/* Floating Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-accent)] shadow-2xl text-xs font-bold text-[var(--text-main)] flex items-center gap-2 animate-in slide-in-from-bottom-4">
-          <span className="material-symbols-outlined text-[var(--primary)] text-[18px]">check_circle</span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
 
       {/* MODALS */}
       <AddVehicleModal

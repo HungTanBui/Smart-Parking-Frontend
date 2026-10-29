@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { profileService, UserData } from '../../../services/mock/profileService';
 
 export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
@@ -34,7 +35,7 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
               </span>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">Lịch sử thanh toán trạm đỗ, đối soát công nợ tự động và xuất hóa đơn điện tử.</p>
             </div>
-            <button className="px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-body-sm text-body-sm flex items-center gap-1" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">
+            <button className="px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-body-sm text-body-sm flex items-center gap-1" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
               <span className="material-symbols-outlined text-[18px]">download</span> Xuất Excel
             </button>
           </div>
@@ -49,7 +50,7 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                 <div className="font-label-numeric text-[24px] text-error">{(data.debtAmount || 0).toLocaleString('vi-VN')} ₫</div>
               </div>
             </div>
-            <button className="px-space-lg py-2.5 rounded-lg bg-primary-container text-on-primary-container font-body-md text-body-md font-semibold hover:opacity-95 shadow-md" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">
+            <button className="px-space-lg py-2.5 rounded-lg bg-primary-container text-on-primary-container font-body-md text-body-md font-semibold hover:opacity-95 shadow-md" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
               Tất toán ngay qua VietQR
             </button>
           </div>
@@ -104,7 +105,7 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                           {tx.hasVat ? (
                             <span className="text-outline">Đã xuất VAT</span>
                           ) : (
-                            <button className="text-primary hover:underline font-medium" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">Xuất VAT</button>
+                            <button className="text-primary hover:underline font-medium" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">Xuất VAT</button>
                           )}
                         </td>
                       </tr>

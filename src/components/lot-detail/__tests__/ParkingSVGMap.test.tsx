@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ParkingSVGMap, walkFacing } from '../ParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { useUserStore } from '@/stores/useUserStore';
 import { SignalRService } from '@/services/realtime/signalr.service';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
@@ -205,8 +206,8 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     beforeEach(() => {
       // Real ground-floor slot codes so the API status reaches the map
       (ParkingSpotService.getSlots as any).mockResolvedValue([
-        { slotCode: 'G-D02', status: 0, currentPlateNumber: null },
-        { slotCode: 'G-D01', status: 2, currentPlateNumber: '51F-888.88' },
+        { slotCode: 'D02', status: 0, currentPlateNumber: null },
+        { slotCode: 'D01', status: 2, currentPlateNumber: '51F-888.88' },
       ]);
 
       // jsdom has no SVG geometry: give the route a 1-unit length that walks to the left
@@ -234,16 +235,16 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
 
     const renderAndLoad = async () => {
       const view = render(<ParkingSVGMap lotId="lot-central" floorId={0} />);
-      // Wait until the API statuses are applied (G-D01 shows as occupied)
+      // Wait until the API statuses are applied (D01 shows as occupied)
       await waitFor(() =>
-        expect(view.container.querySelector('g[id="G-D01"] rect')?.getAttribute('fill')).toBe('var(--status-occ)'));
+        expect(view.container.querySelector('g[id="D01"] rect')?.getAttribute('fill')).toBe('var(--status-occ)'));
       return view;
     };
 
     it('should draw a route and show Navi when a free slot is selected', async () => {
       // Arrange
       const { container } = await renderAndLoad();
-      const freeSlot = container.querySelector('g[id="G-D02"]') as Element;
+      const freeSlot = container.querySelector('g[id="D02"]') as Element;
 
       // Act
       fireEvent.click(freeSlot);
@@ -253,10 +254,44 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
       expect(container.querySelector('.pointer-events-none.z-10')).toBeInTheDocument();
     });
 
+    it('should not show Navi mascot or guide route when isStaff is true', async () => {
+      // Arrange
+      const view = render(<ParkingSVGMap lotId="lot-central" floorId={0} isStaff={true} />);
+      await waitFor(() =>
+        expect(view.container.querySelector('g[id="D01"] rect')?.getAttribute('fill')).toBe('var(--status-occ)'));
+      const freeSlot = view.container.querySelector('g[id="D02"]') as Element;
+
+      // Act: Click a free slot as staff
+      fireEvent.click(freeSlot);
+
+      // Assert: Neither guide route nor Navi walker should be rendered for staff
+      expect(view.container.querySelector(ROUTE_STROKE)).not.toBeInTheDocument();
+      expect(view.container.querySelector('.pointer-events-none.z-10')).not.toBeInTheDocument();
+    });
+
+    it('should not show Navi mascot or guide route when role is staff in user store even without isStaff prop', async () => {
+      // Arrange
+      useUserStore.setState({ role: 'staff' });
+      const view = render(<ParkingSVGMap lotId="lot-central" floorId={0} />);
+      await waitFor(() =>
+        expect(view.container.querySelector('g[id="D01"] rect')?.getAttribute('fill')).toBe('var(--status-occ)'));
+      const freeSlot = view.container.querySelector('g[id="D02"]') as Element;
+
+      // Act
+      fireEvent.click(freeSlot);
+
+      // Assert
+      expect(view.container.querySelector(ROUTE_STROKE)).not.toBeInTheDocument();
+      expect(view.container.querySelector('.pointer-events-none.z-10')).not.toBeInTheDocument();
+
+      // Cleanup
+      useUserStore.setState({ role: 'user' });
+    });
+
     it('should not guide to a slot that is occupied', async () => {
       // Arrange
       const { container } = await renderAndLoad();
-      const occupiedSlot = container.querySelector('g[id="G-D01"]') as Element;
+      const occupiedSlot = container.querySelector('g[id="D01"]') as Element;
 
       // Act
       fireEvent.click(occupiedSlot);
@@ -269,7 +304,7 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     it('should walk Navi along the route and switch to pointing at the end', async () => {
       // Arrange
       const { container } = await renderAndLoad();
-      const freeSlot = container.querySelector('g[id="G-D02"]') as Element;
+      const freeSlot = container.querySelector('g[id="D02"]') as Element;
 
       // Act
       fireEvent.click(freeSlot);
@@ -316,6 +351,40 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
       fireEvent.click(maintSlot);
       expect(onSlotSelect).not.toHaveBeenCalled();
     }
+  });
+
+  it('renders zoom in, zoom out, and reset control buttons and handles zoom interaction', () => {
+    // Arrange & Act
+    render(<ParkingSVGMap lotId="lot-central" floorId={0} />);
+
+    // Assert: Buttons exist
+    const zoomInBtn = screen.getByTitle('Phóng to bản đồ');
+    const zoomOutBtn = screen.getByTitle('Thu nhỏ bản đồ');
+    const resetBtn = screen.getByTitle('Khôi phục góc nhìn chuẩn');
+
+    expect(zoomInBtn).toBeInTheDocument();
+    expect(zoomOutBtn).toBeInTheDocument();
+    expect(resetBtn).toBeInTheDocument();
+
+    // Zoom out and reset should be disabled initially (100% zoom)
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+
+    // Act: Click Zoom In
+    fireEvent.click(zoomInBtn);
+
+    // Assert: Zoom level increases to 125% and buttons become enabled
+    expect(screen.getByText('125%')).toBeInTheDocument();
+    expect(zoomOutBtn).not.toBeDisabled();
+    expect(resetBtn).not.toBeDisabled();
+
+    // Act: Click Reset
+    fireEvent.click(resetBtn);
+
+    // Assert: Returns to 100%
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(zoomOutBtn).toBeDisabled();
   });
 });
 

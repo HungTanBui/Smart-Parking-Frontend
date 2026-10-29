@@ -8,6 +8,7 @@ import {
   UserCheck,
   Banknote,
   RefreshCw,
+  ZoomIn,
 } from 'lucide-react';
 import {
   checkinService,
@@ -33,6 +34,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   const [entryPlateError, setEntryPlateError] = useState(false);
   const [exitFullError, setExitFullError] = useState(false);
   const [exitPlateError, setExitPlateError] = useState(false);
+  const [zoomImage, setZoomImage] = useState<{ src: string; title: string } | null>(null);
 
   useEffect(() => {
     if (!session) {
@@ -212,14 +214,30 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 <div className="flex flex-col gap-2 h-[260px] sm:h-[300px]">
                   {/* Ảnh toàn xe vào (flex-[2]) */}
-                  <div className="relative flex-[2] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center">
+                  <div
+                    className={`relative flex-[2] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center ${
+                      entryFullSrc && !entryFullError ? 'cursor-zoom-in group/img' : ''
+                    }`}
+                    onClick={() => {
+                      if (entryFullSrc && !entryFullError) {
+                        setZoomImage({ src: entryFullSrc, title: 'Ảnh toàn xe lúc vào' });
+                      }
+                    }}
+                  >
                     {entryFullSrc && !entryFullError ? (
-                      <img
-                        src={entryFullSrc}
-                        alt="Toàn xe lúc vào"
-                        onError={() => setEntryFullError(true)}
-                        className="absolute inset-0 w-full h-full object-contain"
-                      />
+                      <>
+                        <img
+                          src={entryFullSrc}
+                          alt="Toàn xe lúc vào"
+                          onError={() => setEntryFullError(true)}
+                          className="absolute inset-0 w-full h-full object-contain group-hover/img:scale-105 transition-transform duration-200"
+                        />
+                        <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/25 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all pointer-events-none">
+                          <span className="px-2.5 py-1 rounded-full bg-black/70 text-white text-[11px] font-semibold flex items-center gap-1 shadow-md">
+                            <ZoomIn size={12} /> Phóng to
+                          </span>
+                        </div>
+                      </>
                     ) : (
                       <div className="flex flex-col items-center gap-1 text-[var(--text-muted)] text-xs text-center px-2">
                         <Car className="size-6 stroke-1" />
@@ -229,14 +247,30 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   </div>
 
                   {/* Ảnh cắt biển số xe vào (flex-[1] - cao bằng 1/2) */}
-                  <div className="relative flex-[1] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center">
+                  <div
+                    className={`relative flex-[1] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center ${
+                      entryPlateSrc && !entryPlateError ? 'cursor-zoom-in group/img' : ''
+                    }`}
+                    onClick={() => {
+                      if (entryPlateSrc && !entryPlateError) {
+                        setZoomImage({ src: entryPlateSrc, title: `Ảnh biển số lúc vào (${data.entryLicensePlate || ''})` });
+                      }
+                    }}
+                  >
                     {entryPlateSrc && !entryPlateError ? (
-                      <img
-                        src={entryPlateSrc}
-                        alt="Cắt biển số lúc vào"
-                        onError={() => setEntryPlateError(true)}
-                        className="absolute inset-0 w-full h-full object-contain"
-                      />
+                      <>
+                        <img
+                          src={entryPlateSrc}
+                          alt="Cắt biển số lúc vào"
+                          onError={() => setEntryPlateError(true)}
+                          className="absolute inset-0 w-full h-full object-contain group-hover/img:scale-105 transition-transform duration-200"
+                        />
+                        <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/25 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all pointer-events-none">
+                          <span className="px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-semibold flex items-center gap-1 shadow-md">
+                            <ZoomIn size={11} /> Phóng to
+                          </span>
+                        </div>
+                      </>
                     ) : (
                       <div className="flex items-center gap-1 text-[var(--text-muted)] text-xs text-center px-2">
                         <span>Biển số vào: {data.entryLicensePlate || '--'}</span>
@@ -274,14 +308,30 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                     /* Xe đã ra bãi */
                     <>
                       {/* Ảnh toàn xe ra (flex-[2]) */}
-                      <div className="relative flex-[2] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center">
+                      <div
+                        className={`relative flex-[2] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center ${
+                          exitFullSrc && !exitFullError ? 'cursor-zoom-in group/img' : ''
+                        }`}
+                        onClick={() => {
+                          if (exitFullSrc && !exitFullError) {
+                            setZoomImage({ src: exitFullSrc, title: 'Ảnh toàn xe lúc ra' });
+                          }
+                        }}
+                      >
                         {exitFullSrc && !exitFullError ? (
-                          <img
-                            src={exitFullSrc}
-                            alt="Toàn xe lúc ra"
-                            onError={() => setExitFullError(true)}
-                            className="absolute inset-0 w-full h-full object-contain"
-                          />
+                          <>
+                            <img
+                              src={exitFullSrc}
+                              alt="Toàn xe lúc ra"
+                              onError={() => setExitFullError(true)}
+                              className="absolute inset-0 w-full h-full object-contain group-hover/img:scale-105 transition-transform duration-200"
+                            />
+                            <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/25 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all pointer-events-none">
+                              <span className="px-2.5 py-1 rounded-full bg-black/70 text-white text-[11px] font-semibold flex items-center gap-1 shadow-md">
+                                <ZoomIn size={12} /> Phóng to
+                              </span>
+                            </div>
+                          </>
                         ) : (
                           <div className="flex flex-col items-center gap-1 text-[var(--text-muted)] text-xs text-center px-2">
                             <Car className="size-6 stroke-1" />
@@ -291,14 +341,30 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       </div>
 
                       {/* Ảnh cắt biển số xe ra (flex-[1] - cao bằng 1/2) */}
-                      <div className="relative flex-[1] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center">
+                      <div
+                        className={`relative flex-[1] w-full min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] rounded-none overflow-hidden flex items-center justify-center ${
+                          exitPlateSrc && !exitPlateError ? 'cursor-zoom-in group/img' : ''
+                        }`}
+                        onClick={() => {
+                          if (exitPlateSrc && !exitPlateError) {
+                            setZoomImage({ src: exitPlateSrc, title: `Ảnh biển số lúc ra (${data.exitLicensePlate || ''})` });
+                          }
+                        }}
+                      >
                         {exitPlateSrc && !exitPlateError ? (
-                          <img
-                            src={exitPlateSrc}
-                            alt="Cắt biển số lúc ra"
-                            onError={() => setExitPlateError(true)}
-                            className="absolute inset-0 w-full h-full object-contain"
-                          />
+                          <>
+                            <img
+                              src={exitPlateSrc}
+                              alt="Cắt biển số lúc ra"
+                              onError={() => setExitPlateError(true)}
+                              className="absolute inset-0 w-full h-full object-contain group-hover/img:scale-105 transition-transform duration-200"
+                            />
+                            <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/25 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all pointer-events-none">
+                              <span className="px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-semibold flex items-center gap-1 shadow-md">
+                                <ZoomIn size={11} /> Phóng to
+                              </span>
+                            </div>
+                          </>
                         ) : (
                           <div className="flex items-center gap-1 text-[var(--text-muted)] text-xs text-center px-2">
                             <span>Biển số ra: {data.exitLicensePlate || '--'}</span>
@@ -456,6 +522,42 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Modal phóng to ảnh (Lightbox Zoom) */}
+      {zoomImage && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
+          onClick={() => setZoomImage(null)}
+        >
+          <div
+            className="relative max-w-4xl max-h-[92vh] w-full bg-[var(--bg-surface)] rounded-2xl overflow-hidden border border-[var(--border-main)] shadow-2xl p-3 sm:p-4 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-main)] shrink-0">
+              <span className="text-sm sm:text-base font-bold text-[var(--text-main)] flex items-center gap-2">
+                <ZoomIn size={16} className="text-[var(--primary)]" />
+                {zoomImage.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoomImage(null)}
+                className="p-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] border border-[var(--border-main)] transition-colors cursor-pointer"
+                title="Đóng xem ảnh"
+                aria-label="Đóng phóng to ảnh"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 flex items-center justify-center bg-black/10 rounded-xl p-2 overflow-hidden">
+              <img
+                src={zoomImage.src}
+                alt={zoomImage.title}
+                className="max-w-full max-h-[78vh] object-contain rounded-lg shadow-sm"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
