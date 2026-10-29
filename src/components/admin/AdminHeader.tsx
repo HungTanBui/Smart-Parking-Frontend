@@ -33,6 +33,7 @@ const ADMIN_NAV = [
 const MANAGER_NAV = [
   { id: 'overview' as const, label: 'Tổng quan', path: '/manager', icon: LayoutDashboard },
   { id: 'lots' as const, label: 'Bãi của tôi', path: '/manager/lots', icon: Building2 },
+  { id: 'staff' as const, label: 'Nhân viên', path: '/manager/staff', icon: UserCheck },
   { id: 'layout-editor' as const, label: 'Xem & Chỉnh sửa', path: '/manager/layout-editor', icon: Grid3X3 },
   { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing', icon: BadgeDollarSign },
 ];
@@ -70,7 +71,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
           ? 'layout-editor'
           : location.pathname.includes('/pricing')
             ? 'pricing'
-            : location.pathname.includes('/admin/staff')
+            : location.pathname.includes('/admin/staff') || location.pathname.includes('/manager/staff')
               ? 'staff'
               : location.pathname.includes('/admin/users')
                 ? 'users'
@@ -100,8 +101,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
   return (
     <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
-      {/* 1. Left: Brand + Role Console Badge */}
-      <div className="flex items-center gap-3">
+      {/* 1. Left: Brand + Role Console Badge (shrink-0: the icon-only menu must not slide over the logo on phones) */}
+      <div className="flex items-center gap-3 shrink-0">
         <Link to={homePathForRole(role)} className="flex items-center gap-2 group shrink-0">
           <img
             src="/landing/spacein-logo.png"
@@ -116,7 +117,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
       </div>
 
       {/* 2. Center: Navigation Tabs (Synced underline style with customer pages) */}
-      <nav className="flex items-center gap-5 sm:gap-7 md:gap-9">
+      <nav className="flex items-center gap-3 sm:gap-7 md:gap-9">
         {navItems.map((item) => {
           const isActive = currentTab === item.id;
           const Icon = item.icon;
