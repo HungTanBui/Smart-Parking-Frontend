@@ -113,7 +113,7 @@ export const resolveAuthenticatedRole = (
  * - admin: /admin
  * - manager: /manager
  * - staff: /check-in-out
- * - user / customer / guest: /lots/lot-central
+ * - user / customer / guest: /find
  */
 export const getRoleHome = (role: UserRole, from?: string | null): string => {
   if (role === 'admin' || role === 'manager') {
@@ -126,6 +126,7 @@ export const getRoleHome = (role: UserRole, from?: string | null): string => {
     from &&
     !from.startsWith('/admin') &&
     !from.startsWith('/staff') &&
+    !from.startsWith('/lots') &&
     from !== '/check-in-out' &&
     from !== '/' &&
     from !== '/landing' &&
@@ -135,7 +136,7 @@ export const getRoleHome = (role: UserRole, from?: string | null): string => {
   ) {
     return from;
   }
-  return '/lots/lot-central';
+  return '/find';
 };
 
 export const isUserRole = (role?: string | null): boolean => {
@@ -144,13 +145,13 @@ export const isUserRole = (role?: string | null): boolean => {
   return lower === 'user';
 };
 
-/** Trang chủ theo vai trò: Admin → /admin, Manager (chủ bãi) → /manager (dashboard), Staff → /check-in-out, còn lại → trang khách. */
+/** Trang chủ theo vai trò: Admin → /admin, Manager (chủ bãi) → /manager (dashboard), Staff → /check-in-out, còn lại → trang tìm bãi (/find). */
 export const homePathForRole = (role?: string | null): string => {
   const lower = role?.toLowerCase();
   if (lower === 'admin') return '/admin';
   if (lower === 'manager') return '/manager';
   if (lower === 'staff') return '/check-in-out';
-  return '/lots/lot-central';
+  return '/find';
 };
 
 export const isGuestRole = (role?: string | null): boolean => {

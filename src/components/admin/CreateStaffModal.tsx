@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, UserPlus, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { UserManagementService } from '@/services/api/user-management.service';
 import { staffAssignmentService } from '@/services/api/staff-assignment.service';
 
@@ -90,6 +91,7 @@ export const CreateStaffModal: React.FC<CreateStaffModalProps> = ({
       onSuccess();
       onClose();
     } catch (err: any) {
+      toast.error(err.message || 'Không thể tạo tài khoản nhân viên.');
       setErrorMessage(err.message || 'Không thể tạo tài khoản nhân viên.');
     } finally {
       setIsSubmitting(false);

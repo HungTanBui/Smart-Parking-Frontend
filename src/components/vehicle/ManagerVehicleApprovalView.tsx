@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { CheckCircle2, FileText, ShieldCheck, Eye, Clock } from 'lucide-react';
 import { PendingVehicleApproval } from '@/domain/entities';
 
 export const ManagerVehicleApprovalView: React.FC = () => {
   const [approvals, setApprovals] = useState<PendingVehicleApproval[]>([]);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+  const showToast = (msg: string) => { toast.success(msg); };
 
   const handleApprove = (item: PendingVehicleApproval) => {
     setApprovals((prev) =>
@@ -51,14 +49,7 @@ export const ManagerVehicleApprovalView: React.FC = () => {
         </span>
       </div>
 
-      {/* Toast Alert */}
-      {toastMessage && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-150">
-          <CheckCircle2 size={16} />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
+      
       {/* Approvals Table */}
       <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
         <div className="p-4 border-b border-[var(--border-main)] flex items-center justify-between">
@@ -129,7 +120,7 @@ export const ManagerVehicleApprovalView: React.FC = () => {
                       {item.status === 'pending' ? (
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => alert(`Xem ảnh cà-vẹt xe ${item.licensePlate}`)}
+                            onClick={() => toast.info(`Xem ảnh cà-vẹt xe ${item.licensePlate}`)}
                             className="p-1.5 rounded-lg border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
                             title="Xem ảnh cà-vẹt"
                           >

@@ -18,6 +18,7 @@ import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto } from '@/services/api/parking-spot.service';
 import { checkinService, ParkingSessionSummary, SessionHistoryItem } from '@/services/api/checkin.service';
+import { toast } from 'sonner';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 
@@ -331,12 +332,18 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   const handleBookSpot = (spotId: string) => {
     if (!isLoggedIn || role === 'guest') {
-      if (window.confirm('Tính năng đặt chỗ trước yêu cầu đăng nhập tài khoản. Bạn có muốn đăng nhập ngay?')) {
-        navigate('/login', { state: { from: location } });
-      }
+      toast('Tính năng đặt chỗ trước yêu cầu đăng nhập tài khoản.', {
+        action: {
+          label: 'Đăng nhập',
+          onClick: () => navigate('/login', { state: { from: location } }),
+        },
+      });
       return;
     }
-    alert(`Xác nhận giữ chỗ thành công cho ô: ${spotId}\nMã đặt chỗ: PK-${Math.floor(100000 + Math.random() * 900000)}`);
+    const bookingCode = Math.floor(100000 + Math.random() * 900000);
+    toast.success(`Xác nhận giữ chỗ thành công cho ô: ${spotId}`, {
+      description: `Mã đặt chỗ: PK-${bookingCode}`,
+    });
   };
 
   const handleTabChange = (tab: 'overview' | 'pricing') => {

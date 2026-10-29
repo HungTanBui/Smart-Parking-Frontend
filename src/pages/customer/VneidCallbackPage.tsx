@@ -52,7 +52,8 @@ export const VneidCallbackPage: React.FC = () => {
       refreshToken: data.refreshToken,
     });
     const role = normalizeRole(data.user.role);
-    navigate(role === 'admin' || role === 'manager' ? '/admin' : '/lots/lot-central', { replace: true });
+    const target = role === 'admin' || role === 'manager' ? '/admin' : role === 'staff' ? '/check-in-out' : '/find';
+    navigate(target, { replace: true });
   };
 
   const fail = (message: string) => {

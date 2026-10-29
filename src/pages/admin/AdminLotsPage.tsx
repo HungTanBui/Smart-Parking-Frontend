@@ -20,6 +20,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import {
   ActiveBadge,
   Card,
@@ -314,7 +315,7 @@ export const AdminLotsPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [assigningId, setAssigningId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  
 
   if (isUnauthorizedLoggedIn) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
@@ -326,22 +327,24 @@ export const AdminLotsPage: React.FC = () => {
   const handleCreate = async (values: LotFormValues) => {
     const created = await parkingLotAdminService.createLot(values);
     setCreating(false);
-    setNotice({ type: 'success', text: `Đã tạo bãi "${created.name}". Chọn chủ bãi ở cột "Chủ bãi".` });
+    toast.success(`Đã tạo bãi "${created.name}". Chọn chủ bãi ở cột "Chủ bãi".`);
+    
     reload();
   };
 
   const handleAssign = async (lot: ManagedParkingLot, managerId: string) => {
     setAssigningId(lot.id);
-    setNotice(null);
+    
     try {
       await parkingLotAdminService.assignManager(lot.id, managerId || null);
-      setNotice({
-        type: 'success',
-        text: managerId ? `Đã giao "${lot.name}" cho ${managerNames.get(managerId) ?? 'chủ bãi'}.` : `Đã bỏ chủ bãi của "${lot.name}".`,
-      });
+      const msg = managerId ? `Đã giao "${lot.name}" cho ${managerNames.get(managerId) ?? 'chủ bãi'}.` : `Đã bỏ chủ bãi của "${lot.name}".`;
+      
+      toast.success(msg);
       reload();
     } catch (error) {
-      setNotice({ type: 'error', text: toApiErrorInfo(error, 'Không giao được bãi. Vui lòng thử lại.').message });
+      const errMsg = toApiErrorInfo(error, 'Không giao được bãi. Vui lòng thử lại.').message;
+      toast.error(errMsg);
+      
     } finally {
       setAssigningId(null);
     }
@@ -354,15 +357,19 @@ export const AdminLotsPage: React.FC = () => {
     try {
       if (toggling.isActive) {
         await parkingLotAdminService.deactivateLot(toggling.id);
-        setNotice({ type: 'success', text: `Đã ngừng hoạt động "${toggling.name}".` });
+        toast.success(`Đã ngừng hoạt động "${toggling.name}".`);
+        
       } else {
         await parkingLotAdminService.activateLot(toggling.id);
-        setNotice({ type: 'success', text: `"${toggling.name}" đã hoạt động lại.` });
+        toast.success(`"${toggling.name}" đã hoạt động lại.`);
+        
       }
       setToggling(null);
       reload();
     } catch (error) {
-      setConfirmError(toApiErrorInfo(error).message);
+      const errText = toApiErrorInfo(error).message;
+      toast.error(errText);
+      setConfirmError(errText);
     } finally {
       setBusy(false);
     }
@@ -393,7 +400,6 @@ export const AdminLotsPage: React.FC = () => {
           <StatCard icon={<Users size={20} />} label="Chủ bãi" value={managersQuery.data ? managers.length : '–'} />
         </div>
 
-        {notice && <Notice type={notice.type} text={notice.text} onClose={() => setNotice(null)} />}
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
         {managersQuery.error && <Notice type="error" text={`${managersQuery.error} Chưa giao được chủ bãi.`} />}
 

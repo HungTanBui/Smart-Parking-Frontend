@@ -13,6 +13,7 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import StaffTransferModal from '@/components/admin/StaffTransferModal';
 import { AdminParkingLot } from '@/domain/entities';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -165,13 +166,14 @@ export const LotManagementPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
 
-  const [statusFeedback, setStatusFeedback] = useState<{ lotId: string; message: string } | null>(null);
+  
 
-  const showStatusFeedback = (lotId: string, msg: string) => {
-    setStatusFeedback({ lotId, message: msg });
-    setTimeout(() => {
-      setStatusFeedback((curr) => (curr?.lotId === lotId ? null : curr));
-    }, 3500);
+  const showStatusFeedback = (_lotId: string, msg: string) => {
+    if (msg.includes('Không đổi được') || msg.toLowerCase().includes('lỗi')) {
+      toast.error(msg);
+    } else {
+      toast.success(msg);
+    }
   };
 
   // Tải danh sách bãi đỗ xe từ Backend API khi trang được tải
@@ -503,13 +505,7 @@ export const LotManagementPage: React.FC = () => {
                         status={lot.status}
                         onChange={(newStatus) => handleToggleStatus(lot.id, newStatus)}
                       />
-                      {statusFeedback && statusFeedback.lotId === lot.id && (
-                        <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in duration-200">
-                          <CheckCircle2 size={11} />
-                          <span>{statusFeedback.message}</span>
-                        </span>
-                      )}
-                    </div>
+                      </div>
                   </div>
 
                   {/* Capacity Bar & Numbers */}
@@ -652,13 +648,7 @@ export const LotManagementPage: React.FC = () => {
                               onChange={(newStatus) => handleToggleStatus(lot.id, newStatus)}
                             />
                           )}
-                          {statusFeedback && statusFeedback.lotId === lot.id && (
-                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in duration-200">
-                              <CheckCircle2 size={11} />
-                              <span>{statusFeedback.message}</span>
-                            </span>
-                          )}
-                        </div>
+                          </div>
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-2">

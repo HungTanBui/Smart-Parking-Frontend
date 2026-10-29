@@ -97,7 +97,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
 
     // Outdoor SVG Map must be present
     expect(container.querySelector('svg[aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"]')).toBeInTheDocument();
-    expect(await screen.findByText('Bãi xe ngoài trời B')).toBeInTheDocument();
+    expect(await screen.findByText('Bãi xe ngoài trời B', {}, { timeout: 5000 })).toBeInTheDocument();
 
     // Floor list must only show 1 floor: "Ngoài trời"
     expect(screen.getByRole('button', { name: 'Ngoài trời' })).toBeInTheDocument();

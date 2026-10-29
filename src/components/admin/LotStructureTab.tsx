@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import {
   SLOT_STATUS_COLORS,
   SLOT_STATUS_LABELS,
@@ -45,7 +46,7 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
   const [dialog, setDialog] = useState<Dialog>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  
 
   const floors = useApiQuery([lotId], fetchFloors, reloadCount, 'Không tải được danh sách tầng.');
 
@@ -69,7 +70,7 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
 
   const done = (text: string) => {
     closeDialog();
-    setNotice({ type: 'success', text });
+    toast.success(text);
     setReloadCount((c) => c + 1);
     onChanged();
   };
@@ -93,7 +94,6 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
 
   return (
     <div className="flex flex-col gap-4">
-      {notice && <Notice type={notice.type} text={notice.text} onClose={() => setNotice(null)} />}
       {floors.error && <Notice type="error" text={floors.error} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

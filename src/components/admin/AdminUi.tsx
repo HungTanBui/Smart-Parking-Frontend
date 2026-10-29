@@ -369,9 +369,6 @@ export const Pagination: React.FC<{
           </strong>{' '}
           {unitLabel}
         </span>
-        <span className="px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] text-[10px] font-['JetBrains_Mono',monospace] text-[var(--text-muted)]">
-          {pageSize} {unitLabel} / trang
-        </span>
       </div>
 
       <div className="flex items-center gap-1.5" role="navigation" aria-label={`Phân trang ${unitLabel}`}>

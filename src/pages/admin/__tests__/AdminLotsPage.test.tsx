@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Toaster } from 'sonner';
 import { MemoryRouter } from 'react-router-dom';
 import AdminLotsPage from '../AdminLotsPage';
 import { parkingLotAdminService } from '@/services/api/parking-lot.service';
@@ -35,6 +36,7 @@ const MANAGERS = [
 const renderPage = () =>
   render(
     <MemoryRouter>
+      <Toaster />
       <AdminLotsPage />
     </MemoryRouter>
   );
@@ -117,7 +119,6 @@ describe('AdminLotsPage', () => {
 
     expect(await screen.findByText('Bãi A')).toBeInTheDocument();
     expect(screen.getByText(/Hiển thị/i)).toBeInTheDocument();
-    expect(screen.getByText(/6 bãi đỗ \/ trang/i)).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: /Phân trang bãi đỗ/i })).toBeInTheDocument();
   });
 });

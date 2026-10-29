@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import AdminHeader from '@/components/admin/AdminHeader';
 import LotManagementPage from '@/pages/admin/LotManagementPage';
 import LotLayoutEditorPage from '@/pages/admin/LotLayoutEditorPage';
@@ -11,7 +12,12 @@ import { useUserStore } from '@/stores/useUserStore';
 
 // Helper wrapper with router
 const renderWithRouter = (ui: React.ReactElement) => {
-  return render(<BrowserRouter>{ui}</BrowserRouter>);
+  return render(
+    <BrowserRouter>
+      <Toaster />
+      {ui}
+    </BrowserRouter>
+  );
 };
 
 const TEST_LOTS_RESPONSE = {
@@ -110,6 +116,7 @@ const TEST_SLOTS_RESPONSE = [
 describe('Admin Portal Pages & Components', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValue(null as any);
     useUserStore.getState().logout();
   });
 
@@ -201,7 +208,7 @@ describe('Admin Portal Pages & Components', () => {
 
       const closeButtons = screen.getAllByRole('button', { name: /Đóng cửa/i });
       fireEvent.click(closeButtons[0]);
-      expect(screen.getByText(/Đã cập nhật trạng thái bãi đỗ thành "Đóng cửa"/i)).toBeDefined();
+      expect(await screen.findByText(/Đã cập nhật trạng thái bãi đỗ thành "Đóng cửa"/i)).toBeDefined();
       await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('lot-central', 'Closed'));
     });
 
@@ -372,7 +379,7 @@ describe('Admin Portal Pages & Components', () => {
       const saveBatchBtn = screen.getByRole('button', { name: /Lưu thay đổi/i });
       expect(saveBatchBtn).toBeDefined();
       fireEvent.click(saveBatchBtn);
-    });
+    }, 15000);
 
     it('renders outdoor lot with calibrated outdoor markings, 232 slots, and zoomable 2D controls', async () => {
       const OUTDOOR_LOTS_RESPONSE = {

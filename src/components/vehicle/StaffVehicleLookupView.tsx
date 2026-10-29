@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Search, Car, AlertTriangle, CheckCircle2, ShieldAlert, Radio } from 'lucide-react';
 import { StaffLotVehicle } from '@/domain/entities';
 
@@ -6,12 +7,9 @@ export const StaffVehicleLookupView: React.FC = () => {
   const [vehicles] = useState<StaffLotVehicle[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLot, setSelectedLot] = useState('all');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+  const showToast = (msg: string) => { toast.success(msg); };
 
   const filteredVehicles = vehicles.filter((v) => {
     const matchPlate = v.licensePlate.toLowerCase().includes(searchQuery.toLowerCase());
@@ -26,6 +24,7 @@ export const StaffVehicleLookupView: React.FC = () => {
   };
 
   const handleReportOverstay = (vehicle: StaffLotVehicle) => {
+    toast.warning(`Đã lập biên bản xe đỗ quá hạn đối với biển số ${vehicle.licensePlate}.`);
     showToast(`Đã lập biên bản xe đỗ quá hạn đối với biển số ${vehicle.licensePlate}.`);
   };
 
@@ -51,14 +50,7 @@ export const StaffVehicleLookupView: React.FC = () => {
         </span>
       </div>
 
-      {/* Toast Alert */}
-      {toastMessage && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-150">
-          <CheckCircle2 size={16} />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
+      
       {/* Search & Filter Bar */}
       <div className="p-4 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <div className="relative flex-1 w-full">

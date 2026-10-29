@@ -29,6 +29,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import LotInfoPanel from '@/components/admin/LotInfoPanel';
 import {
   LayoutGridSpot,
@@ -131,14 +132,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
   const [batchVehicleType, setBatchVehicleType] = useState<LayoutGridSpot['type'] | 'keep'>('keep');
   const [batchLotState, setBatchLotState] = useState<'available' | 'maintenance' | 'unavailable' | 'keep'>('keep');
 
-  // Inline notifications near save buttons (shown ONLY when saving completes)
-  const [singleSaveSuccessNotification, setSingleSaveSuccessNotification] = useState<string | null>(null);
-  const [batchSaveSuccessNotification, setBatchSaveSuccessNotification] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setSingleSaveSuccessNotification(msg);
-    setTimeout(() => setSingleSaveSuccessNotification(null), 3200);
-  };
+  const showToast = (msg: string) => { toast.success(msg); };
 
   // 2D Canvas Zoom & Pan interaction state
   const [zoomLevel, setZoomLevel] = useState<number>(1.0);
@@ -857,13 +851,14 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     setBatchLotState('keep');
 
     if (safetySwitchTriggeredCount > 0) {
-      setBatchSaveSuccessNotification(
+      toast.success(
         `Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí (🛡️ ${safetySwitchTriggeredCount} vị trí kích hoạt Khóa an toàn)!`
       );
     } else {
-      setBatchSaveSuccessNotification(`Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí thành công!`);
+      toast.success(`Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí thành công!`);
+        
     }
-    setTimeout(() => setBatchSaveSuccessNotification(null), 3500);
+    
 
     try {
       if (selectedLot?.id) {
@@ -951,8 +946,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     setPersistedSpots((prev) =>
       prev.map((s) => (s.id === selectedSpot.id ? { ...selectedSpot } : s))
     );
-    setSingleSaveSuccessNotification(`Đã lưu cập nhật cho ô ${selectedSpot.code} thành công!`);
-    setTimeout(() => setSingleSaveSuccessNotification(null), 3500);
+    toast.success(`Đã lưu cập nhật cho ô ${selectedSpot.code} thành công!`);
     try {
       if (selectedSpot.id && selectedLot?.id && activeFloor?.id) {
         await ParkingLotService.updateSlot(selectedLot.id, selectedSpot.id, {
@@ -1770,12 +1764,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                   )}
 
                   {/* 2. Save Success Notification (Shows ONLY when saving completes) */}
-                  {!hasUnsavedBatchChanges && batchSaveSuccessNotification && (
-                    <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center justify-center gap-1.5 animate-in fade-in duration-200">
-                      <CheckCircle2 size={14} className="shrink-0" />
-                      <span>{batchSaveSuccessNotification}</span>
-                    </div>
-                  )}
+                  
 
                   <button
                     type="button"
@@ -2084,12 +2073,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                   )}
 
                   {/* 2. Save Success Notification (Shows ONLY when saving completes) */}
-                  {!hasUnsavedSingleChanges && singleSaveSuccessNotification && (
-                    <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center justify-center gap-1.5 animate-in fade-in duration-200">
-                      <CheckCircle2 size={14} className="shrink-0" />
-                      <span>{singleSaveSuccessNotification}</span>
-                    </div>
-                  )}
+                  
 
                   <button
                     onClick={handleSaveSpotChanges}

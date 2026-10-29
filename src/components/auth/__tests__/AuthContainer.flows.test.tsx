@@ -180,7 +180,7 @@ describe('AuthContainer – remaining flows (AAA Pattern)', () => {
       expect(useUserStore.getState().isLoggedIn).toBe(true);
     });
 
-    it('should open the lot page after activation when there is no onSuccess', async () => {
+    it('should open find parking page after activation when there is no onSuccess', async () => {
       // Arrange
       await goToEmailOtp();
       (authService.verifyEmail as any).mockResolvedValueOnce({});
@@ -190,7 +190,7 @@ describe('AuthContainer – remaining flows (AAA Pattern)', () => {
       typeOtp('123456');
 
       // Assert
-      await waitFor(() => expect(path()).toBe('/lots/lot-central'), { timeout: 3000 });
+      await waitFor(() => expect(path()).toBe('/find'), { timeout: 3000 });
     });
 
     it.each([
@@ -338,7 +338,7 @@ describe('AuthContainer – remaining flows (AAA Pattern)', () => {
       signIn();
 
       // Assert
-      await waitFor(() => expect(path()).toBe('/lots/lot-central'), { timeout: 3000 });
+      await waitFor(() => expect(path()).toBe('/find'), { timeout: 3000 });
       expect(onClose).toHaveBeenCalledOnce();
     });
 

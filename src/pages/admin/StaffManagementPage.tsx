@@ -9,12 +9,8 @@ import {
   Pencil,
   UserPlus,
   History,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   UserX,
-  ArrowRightLeft,
-  Building2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminHeader from '@/components/admin/AdminHeader';
@@ -68,8 +64,9 @@ export const StaffManagementPage: React.FC = () => {
   // Search, Filter & Pagination (History)
   const [historySearchTerm, setHistorySearchTerm] = useState('');
   const [historyLotFilter, setHistoryLotFilter] = useState<string>('all');
+  const [historySortOrder, setHistorySortOrder] = useState<'latest' | 'earliest'>('latest');
   const [historyPage, setHistoryPage] = useState(1);
-  const HISTORY_PAGE_SIZE = 10;
+  const HISTORY_PAGE_SIZE = 6;
 
   // Modal state
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
@@ -158,7 +155,7 @@ export const StaffManagementPage: React.FC = () => {
 
   // Filtered assignment history
   const filteredHistory = useMemo(() => {
-    return historyAssignments.filter((item) => {
+    const list = historyAssignments.filter((item) => {
       // Filter lot
       if (historyLotFilter !== 'all' && item.parkingLotId !== historyLotFilter) {
         return false;
@@ -177,12 +174,20 @@ export const StaffManagementPage: React.FC = () => {
 
       return true;
     });
-  }, [historyAssignments, historyLotFilter, historySearchTerm, staffMap]);
+
+    list.sort((a, b) => {
+      const timeA = a.assignedFrom ? new Date(a.assignedFrom).getTime() : 0;
+      const timeB = b.assignedFrom ? new Date(b.assignedFrom).getTime() : 0;
+      return historySortOrder === 'earliest' ? timeA - timeB : timeB - timeA;
+    });
+
+    return list;
+  }, [historyAssignments, historyLotFilter, historySearchTerm, historySortOrder, staffMap]);
 
   // Reset history pagination when filter changes
   useEffect(() => {
     setHistoryPage(1);
-  }, [historySearchTerm, historyLotFilter]);
+  }, [historySearchTerm, historyLotFilter, historySortOrder]);
 
   const totalHistoryPages = Math.ceil(filteredHistory.length / HISTORY_PAGE_SIZE) || 1;
   const paginatedHistory = useMemo(() => {
@@ -459,23 +464,14 @@ export const StaffManagementPage: React.FC = () => {
                           </span>
                         </td>
 
-                        {/* 3. Bãi làm việc: Hiển thị dạng nút bấm chuyển bãi rõ ràng (Synced width: w-52) */}
+                        {/* 3. Bãi làm việc: Chỉ hiển thị chữ tên bãi hoặc Chưa phân bãi */}
                         <td className="py-4 px-5">
                           {isAssigned ? (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenAssignModal(staff.userId)}
-                              className="inline-flex items-center justify-between w-52 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/60 text-xs font-semibold text-[var(--text-main)] transition-all cursor-pointer shadow-2xs hover:scale-102 group"
-                              title="Bấm để chuyển đổi bãi làm việc"
-                            >
-                              <div className="flex items-center gap-2 truncate">
-                                <Building2 size={13} className="text-[var(--primary)] shrink-0" />
-                                <span className="truncate">{assignment.lotName || 'Bãi đỗ xe'}</span>
-                              </div>
-                              <ArrowRightLeft size={12} className="text-[var(--text-muted)] group-hover:text-[var(--primary)] transition-colors shrink-0" />
-                            </button>
+                            <span className="font-medium text-xs text-[var(--text-main)]">
+                              {assignment.lotName || 'Bãi đỗ xe'}
+                            </span>
                           ) : (
-                            <span className="inline-flex items-center justify-center w-52 px-3 py-1.5 rounded-xl text-xs text-[var(--text-muted)] bg-[var(--bg-surface-2)]/40 border border-dashed border-[var(--border-main)]">
+                            <span className="text-xs text-[var(--text-muted)]">
                               Chưa phân bãi
                             </span>
                           )}
@@ -561,6 +557,7 @@ export const StaffManagementPage: React.FC = () => {
             <div className="flex items-center gap-2 flex-wrap">
               {/* Filter by Lot */}
               <select
+                aria-label="Lọc theo bãi xe"
                 value={historyLotFilter}
                 onChange={(e) => setHistoryLotFilter(e.target.value)}
                 className="px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] font-medium cursor-pointer"
@@ -573,13 +570,25 @@ export const StaffManagementPage: React.FC = () => {
                 ))}
               </select>
 
+              {/* Sort by Date: Trễ nhất / Sớm nhất */}
+              <select
+                aria-label="Sắp xếp thời gian phân bãi"
+                value={historySortOrder}
+                onChange={(e) => setHistorySortOrder(e.target.value as 'latest' | 'earliest')}
+                className="px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] font-medium cursor-pointer"
+              >
+                <option value="latest">Trễ nhất</option>
+                <option value="earliest">Sớm nhất</option>
+              </select>
+
               {/* Clear filter button */}
-              {(historySearchTerm || historyLotFilter !== 'all') && (
+              {(historySearchTerm || historyLotFilter !== 'all' || historySortOrder !== 'latest') && (
                 <button
                   type="button"
                   onClick={() => {
                     setHistorySearchTerm('');
                     setHistoryLotFilter('all');
+                    setHistorySortOrder('latest');
                   }}
                   className="px-2.5 py-1.5 rounded-xl text-xs text-[var(--primary)] hover:bg-[var(--primary-soft)] font-semibold transition-colors cursor-pointer flex items-center gap-1"
                   title="Xóa bộ lọc lịch sử"
@@ -602,7 +611,7 @@ export const StaffManagementPage: React.FC = () => {
               <History size={28} className="opacity-40" />
               <span className="text-sm font-semibold">Không có bản ghi lịch sử phân bãi nào</span>
               <span className="text-xs">
-                {historySearchTerm || historyLotFilter !== 'all'
+                {historySearchTerm || historyLotFilter !== 'all' || historySortOrder !== 'latest'
                   ? 'Thử thay đổi điều kiện tìm kiếm hoặc bộ lọc.'
                   : 'Lịch sử chỉ định nhân viên vào bãi trực sẽ hiển thị tại đây.'}
               </span>
@@ -698,33 +707,14 @@ export const StaffManagementPage: React.FC = () => {
               </div>
 
               {/* Phân trang lịch sử */}
-              {totalHistoryPages > 1 && (
-                <div className="flex items-center justify-between px-5 py-3 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-muted)]">
-                  <span>
-                    Hiển thị trang {historyPage} / {totalHistoryPages} ({filteredHistory.length} kết quả)
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={historyPage <= 1}
-                      onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
-                      className="p-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
-                      title="Trang trước"
-                    >
-                      <ChevronLeft size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={historyPage >= totalHistoryPages}
-                      onClick={() => setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))}
-                      className="p-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
-                      title="Trang sau"
-                    >
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              )}
+              <Pagination
+                page={historyPage}
+                totalPages={totalHistoryPages}
+                totalCount={filteredHistory.length}
+                pageSize={HISTORY_PAGE_SIZE}
+                unitLabel="lượt phân bãi"
+                onChange={setHistoryPage}
+              />
             </div>
           )}
         </section>

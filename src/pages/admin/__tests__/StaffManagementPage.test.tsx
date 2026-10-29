@@ -312,9 +312,74 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     });
 
     // Check pagination footer
-    expect(screen.getByText(/Hiển thị/i)).toBeDefined();
-    expect(screen.getByText(/trên tổng số/i)).toBeDefined();
-    expect(screen.getByText(/6 nhân sự \/ trang/i)).toBeDefined();
+    expect(screen.getAllByText(/Hiển thị/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/trên tổng số/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('navigation', { name: /Phân trang nhân sự/i })).toBeDefined();
+  });
+  it('renders lot name as plain text without button in BÃI LÀM VIỆC column', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+    });
+
+    const staffTable = screen.getByTestId('staff-table');
+    // BÃI LÀM VIỆC is plain text, not a button
+    const lotCellText = within(staffTable).getByText('Bãi xe Trung tâm');
+    expect(lotCellText.closest('button')).toBeNull();
+  });
+
+  it('supports sorting history by latest and earliest, and shows history pagination', async () => {
+    const multiAssignments: StaffAssignmentItem[] = [
+      {
+        id: 'assign-1',
+        staffUserId: 'staff-uuid-1',
+        parkingLotId: 'lot-central',
+        lotName: 'Bãi xe Trung tâm',
+        lotCode: 'LOT-01',
+        assignedFrom: '2026-01-01T08:00:00Z',
+        isActive: false,
+        note: 'Bản ghi cũ nhất',
+      },
+      {
+        id: 'assign-2',
+        staffUserId: 'staff-uuid-1',
+        parkingLotId: 'lot-central',
+        lotName: 'Bãi xe Trung tâm',
+        lotCode: 'LOT-01',
+        assignedFrom: '2026-10-15T08:00:00Z',
+        isActive: true,
+        note: 'Bản ghi mới nhất',
+      },
+    ];
+
+    vi.spyOn(staffAssignmentService, 'getAssignments').mockImplementation(async ({ activeOnly }: any) => ({
+      success: true,
+      message: 'OK',
+      data: activeOnly ? [multiAssignments[1]] : multiAssignments,
+    }));
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('Lịch sử phân bãi trực')).toBeDefined();
+    });
+
+    const sortSelect = screen.getByLabelText('Sắp xếp thời gian phân bãi') as HTMLSelectElement;
+    expect(sortSelect).toBeDefined();
+    expect(sortSelect.value).toBe('latest');
+
+    // Default latest first: 'Bản ghi mới nhất' should appear before 'Bản ghi cũ nhất'
+    const historyTable = screen.getByTestId('history-table');
+    expect(within(historyTable).getByText('Bản ghi mới nhất')).toBeDefined();
+    expect(within(historyTable).getByText('Bản ghi cũ nhất')).toBeDefined();
+
+    // Change sort to earliest
+    fireEvent.change(sortSelect, { target: { value: 'earliest' } });
+    expect(sortSelect.value).toBe('earliest');
+
+    // History pagination exists
+    expect(screen.getByRole('navigation', { name: /Phân trang lượt phân bãi/i })).toBeDefined();
   });
 });

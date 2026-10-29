@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { profileService, UserData } from '../../../services/mock/profileService';
 
 export const PrivacyTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
@@ -40,7 +41,7 @@ export const PrivacyTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
                 <span className="font-body-md text-body-md font-semibold text-on-surface">Xoá toàn bộ lịch sử trò chuyện AI Chatbot</span>
                 <p className="font-body-sm text-body-sm text-on-surface-variant">Dữ liệu hỏi đường, gợi ý ô đỗ gần nhất và hội thoại CSKH tự động.</p>
               </div>
-              <button className="px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-error-container/20 text-error text-body-sm font-semibold transition-colors" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">
+              <button className="px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-error-container/20 text-error text-body-sm font-semibold transition-colors" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
                 Xóa ngay
               </button>
             </div>

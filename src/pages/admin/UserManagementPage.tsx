@@ -28,6 +28,7 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import {
   ManagedUser,
   ManagedUserRole,
@@ -99,7 +100,7 @@ export const UserManagementPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState<number>(1);
   const pageSize = DEFAULT_USER_PAGE_SIZE;
 
-  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedUserForDetail, setSelectedUserForDetail] = useState<ManagedUser | null>(null);
   const [selectedUserForRoleModal, setSelectedUserForRoleModal] = useState<ManagedUser | null>(null);
@@ -118,10 +119,13 @@ export const UserManagementPage: React.FC = () => {
   });
 
   const showToast = (text: string, type: 'success' | 'error' | 'info' = 'success') => {
-    setToastMessage({ text, type });
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
+    if (type === 'error') {
+      toast.error(text);
+    } else if (type === 'info') {
+      toast.info(text);
+    } else {
+      toast.success(text);
+    }
   };
 
   const isCurrentUser = useCallback((user: ManagedUser): boolean => {
@@ -330,31 +334,6 @@ export const UserManagementPage: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
-        {/* Toast Alert */}
-        {toastMessage && (
-          <div
-            className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl border shadow-lg flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200 ${toastMessage.type === 'error'
-              ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
-              : toastMessage.type === 'info'
-                ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
-                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
-              }`}
-          >
-            {toastMessage.type === 'error' ? (
-              <AlertCircle size={18} />
-            ) : (
-              <CheckCircle2 size={18} />
-            )}
-            <span className="text-sm font-semibold">{toastMessage.text}</span>
-            <button
-              onClick={() => setToastMessage(null)}
-              className="ml-2 hover:opacity-75 transition-opacity"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-
         {/* Top Control Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border-main)]">
           <div>
@@ -792,9 +771,6 @@ export const UserManagementPage: React.FC = () => {
                   {totalCount}
                 </strong>{' '}
                 tài khoản
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] text-[10px] font-medium text-[var(--text-muted)]">
-                {pageSize} tài khoản / trang
               </span>
             </div>
 

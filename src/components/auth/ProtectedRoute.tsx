@@ -78,6 +78,7 @@ export const resolvePostLoginPath = (role: UserRole, fromPathname?: string | nul
     (fromPathname.startsWith('/admin') ||
       fromPathname.startsWith('/manager') ||
       fromPathname.startsWith('/staff') ||
+      fromPathname.startsWith('/lots') ||
       fromPathname === '/check-in-out')
   ) {
     return defaultTarget;
@@ -123,7 +124,7 @@ interface PublicOnlyRouteProps {
 /**
  * Route guard cho các trang đăng nhập/đăng ký:
  * Nếu đã đăng nhập rồi thì không cần vào lại form login, chuyển hướng thẳng vào bên trong.
- * Admin -> /admin, Manager -> /manager, Staff -> /check-in-out, User -> /lots/lot-central
+ * Admin -> /admin, Manager -> /manager, Staff -> /check-in-out, User -> /find
  */
 export const PublicOnlyRoute: React.FC<PublicOnlyRouteProps> = ({ children }) => {
   const { isLoggedIn, role, accessToken } = useUserStore();
