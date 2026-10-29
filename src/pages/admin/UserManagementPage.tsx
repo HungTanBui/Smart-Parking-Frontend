@@ -25,8 +25,10 @@ import {
   Lock,
   Trash2,
   User as UserIcon,
+  ArrowRightLeft,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import {
   ManagedUser,
   ManagedUserRole,
@@ -98,9 +100,10 @@ export const UserManagementPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState<number>(1);
   const pageSize = DEFAULT_USER_PAGE_SIZE;
 
-  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedUserForDetail, setSelectedUserForDetail] = useState<ManagedUser | null>(null);
+  const [selectedUserForRoleModal, setSelectedUserForRoleModal] = useState<ManagedUser | null>(null);
   const [activeDropdownUserId, setActiveDropdownUserId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -116,10 +119,13 @@ export const UserManagementPage: React.FC = () => {
   });
 
   const showToast = (text: string, type: 'success' | 'error' | 'info' = 'success') => {
-    setToastMessage({ text, type });
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
+    if (type === 'error') {
+      toast.error(text);
+    } else if (type === 'info') {
+      toast.info(text);
+    } else {
+      toast.success(text);
+    }
   };
 
   const isCurrentUser = useCallback((user: ManagedUser): boolean => {
@@ -328,32 +334,6 @@ export const UserManagementPage: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
-        {/* Toast Alert */}
-        {toastMessage && (
-          <div
-            className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl border shadow-lg flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200 ${
-              toastMessage.type === 'error'
-                ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
-                : toastMessage.type === 'info'
-                ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
-                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
-            }`}
-          >
-            {toastMessage.type === 'error' ? (
-              <AlertCircle size={18} />
-            ) : (
-              <CheckCircle2 size={18} />
-            )}
-            <span className="text-sm font-semibold">{toastMessage.text}</span>
-            <button
-              onClick={() => setToastMessage(null)}
-              className="ml-2 hover:opacity-75 transition-opacity"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-
         {/* Top Control Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border-main)]">
           <div>
@@ -361,14 +341,9 @@ export const UserManagementPage: React.FC = () => {
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)]">
                 Quản lý Người dùng & Phân quyền
               </h1>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500">
-                <ShieldCheck size={12} />
-                Root Admin
-              </span>
+
             </div>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Tra cứu thông tin, phân quyền vai trò (Admin, Manager, Staff, User), kích hoạt/khóa tài khoản và tạo tài khoản mới.
-            </p>
+
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -536,7 +511,7 @@ export const UserManagementPage: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Tìm theo tên, email, số điện thoại, ID..."
+              placeholder="Tìm theo tên, email hoặc số điện thoại..."
               className="w-full pl-10 pr-4 py-2 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all"
             />
             {searchQuery && (
@@ -555,72 +530,74 @@ export const UserManagementPage: React.FC = () => {
             <div className="flex items-center gap-1 p-1 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs">
               <button
                 onClick={() => handleRoleFilterChange('all')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'all'
-                    ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'all'
+                  ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Tất cả vai trò
               </button>
               <button
                 onClick={() => handleRoleFilterChange('admin')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'admin'
-                    ? 'bg-[var(--bg-surface)] text-emerald-500 shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'admin'
+                  ? 'bg-[var(--bg-surface)] text-emerald-500 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Admin
               </button>
               <button
                 onClick={() => handleRoleFilterChange('manager')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'manager'
-                    ? 'bg-[var(--bg-surface)] text-blue-400 shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'manager'
+                  ? 'bg-[var(--bg-surface)] text-blue-400 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Quản lý
               </button>
               <button
                 onClick={() => handleRoleFilterChange('staff')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'staff'
-                    ? 'bg-[var(--bg-surface)] text-amber-400 shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'staff'
+                  ? 'bg-[var(--bg-surface)] text-amber-400 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Nhân viên
               </button>
               <button
                 onClick={() => handleRoleFilterChange('user')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'user'
-                    ? 'bg-[var(--bg-surface)] text-slate-300 shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'user'
+                  ? 'bg-[var(--bg-surface)] text-slate-300 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Khách hàng
               </button>
             </div>
 
             {/* Status Filter */}
-            <select
-              value={selectedStatusFilter}
-              onChange={(e) => handleStatusFilterChange(e.target.value as any)}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-page)] text-xs font-semibold text-[var(--text-main)] focus:outline-hidden focus:border-[var(--primary)] cursor-pointer"
-            >
-              <option value="all">Trạng thái: Tất cả</option>
-              <option value="active">Chỉ tài khoản Hoạt động</option>
-              <option value="inactive">Chỉ tài khoản Vô hiệu hóa</option>
-            </select>
+            <div className="relative inline-block">
+              <select
+                aria-label="Lọc theo trạng thái tài khoản"
+                value={selectedStatusFilter}
+                onChange={(e) => handleStatusFilterChange(e.target.value as any)}
+                className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] shadow-2xs transition-all cursor-pointer outline-none"
+              >
+                <option value="all">Tất cả</option>
+                <option value="active">Hoạt động</option>
+                <option value="inactive">Vô hiệu hóa</option>
+              </select>
+              <ChevronDown
+                size={14}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-muted)]"
+              />
+            </div>
           </div>
         </div>
 
-        {/* 3. Paginated User Table (7 users per page) */}
-        <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+        {/* 3. Paginated User Table (6 users per page) */}
+        <div className="flex-1 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs overflow-hidden flex flex-col justify-between min-h-[480px]">
+          <div className="overflow-x-auto flex-1">
             <table className="w-full text-left text-xs sm:text-sm border-collapse">
               <thead>
                 <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 text-[var(--text-muted)] text-[11px] uppercase tracking-wider">
@@ -661,9 +638,8 @@ export const UserManagementPage: React.FC = () => {
                     return (
                       <tr
                         key={user.id}
-                        className={`hover:bg-[var(--bg-surface-hover)]/50 transition-colors ${
-                          !user.isActive ? 'opacity-70 bg-rose-500/5' : ''
-                        }`}
+                        className={`hover:bg-[var(--bg-surface-hover)]/50 transition-colors ${!user.isActive ? 'opacity-70 bg-rose-500/5' : ''
+                          }`}
                       >
                         {/* 1. Account details */}
                         <td className="py-3.5 px-4">
@@ -686,76 +662,31 @@ export const UserManagementPage: React.FC = () => {
                                 <Mail size={11} />
                                 {user.email}
                               </span>
-                              <span className="text-[10px] text-[var(--text-dim)] font-['JetBrains_Mono',monospace]">
-                                ID: {user.id}
-                              </span>
                             </div>
                           </div>
                         </td>
 
                         {/* 2. Phone */}
                         <td className="py-3.5 px-4 hidden md:table-cell">
-                          <span className="text-xs text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                          <span className="text-xs text-[var(--text-main)] font-medium">
                             {user.phoneNumber || '—'}
                           </span>
                         </td>
 
-                        {/* 3. Interactive Role Selector Dropdown */}
+                        {/* 3. Interactive Role Selector (Synced width: w-40, opens modal in screen middle) */}
                         <td className="py-3.5 px-4">
-                          <div className="relative role-dropdown-container inline-block">
-                            <button
-                              onClick={() =>
-                                setActiveDropdownUserId(isDropdownOpen ? null : user.id)
-                              }
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition-all cursor-pointer ${roleCfg.pill} hover:scale-105`}
-                              title="Bấm để thay đổi vai trò tài khoản"
-                            >
-                              <span className={`w-1.5 h-1.5 rounded-full ${roleCfg.dot}`} />
-                              <span>{roleCfg.title}</span>
-                              <ChevronDown size={12} className="opacity-75" />
-                            </button>
-
-                            {/* Dropdown Menu */}
-                            {isDropdownOpen && (
-                              <div className="absolute left-0 mt-1 w-56 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xl z-30 p-1.5 animate-in fade-in zoom-in-95 duration-100">
-                                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-main)] mb-1">
-                                  Chọn vai trò mới
-                                </div>
-                                {MANAGED_ROLES.map((r) => {
-                                  const isCurrent = user.role === r.value;
-                                  const isDisabledForSelf = isSelf && r.value !== 'admin';
-                                  return (
-                                    <button
-                                      key={r.value}
-                                      disabled={isDisabledForSelf}
-                                      onClick={() => handleRoleChange(user, r.value)}
-                                      className={`w-full flex items-start gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors ${
-                                        isCurrent
-                                          ? 'bg-[var(--bg-surface-hover)] text-[var(--primary)] font-bold cursor-pointer'
-                                          : isDisabledForSelf
-                                          ? 'opacity-40 cursor-not-allowed text-[var(--text-muted)]'
-                                          : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] cursor-pointer'
-                                      }`}
-                                    >
-                                      <div className="mt-0.5">
-                                        {isCurrent ? (
-                                          <Check size={14} className="text-[var(--primary)]" />
-                                        ) : (
-                                          <div className="w-3.5 h-3.5 rounded-full border border-[var(--border-main)]" />
-                                        )}
-                                      </div>
-                                      <div className="flex-1">
-                                        <div className="font-semibold">{r.label}</div>
-                                        <p className="text-[10px] text-[var(--text-muted)] line-clamp-1">
-                                          {r.description}
-                                        </p>
-                                      </div>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedUserForRoleModal(user)}
+                            className={`inline-flex items-center justify-between w-40 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer shadow-2xs ${roleCfg.pill} hover:scale-102`}
+                            title="Bấm để thay đổi vai trò tài khoản"
+                          >
+                            <div className="flex items-center gap-1.5 truncate">
+                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${roleCfg.dot}`} />
+                              <span className="truncate">{roleCfg.title}</span>
+                            </div>
+                            <ArrowRightLeft size={11} className="shrink-0 opacity-75 ml-1" />
+                          </button>
                         </td>
 
                         {/* 4. Active / Inactive Status Switch */}
@@ -766,29 +697,26 @@ export const UserManagementPage: React.FC = () => {
                               onClick={() => handleToggleStatus(user)}
                               disabled={isSelf}
                               aria-disabled={isSelf}
-                              className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                                user.isActive
-                                  ? 'bg-emerald-500 shadow-xs shadow-emerald-500/30'
-                                  : 'bg-slate-600'
-                              } ${isSelf ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                              className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${user.isActive
+                                ? 'bg-emerald-500 shadow-xs shadow-emerald-500/30'
+                                : 'bg-slate-600'
+                                } ${isSelf ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                               title={
                                 isSelf
                                   ? 'Không thể vô hiệu hóa tài khoản của chính bạn'
                                   : user.isActive
-                                  ? 'Bấm để vô hiệu hóa tài khoản'
-                                  : 'Bấm để kích hoạt tài khoản'
+                                    ? 'Bấm để vô hiệu hóa tài khoản'
+                                    : 'Bấm để kích hoạt tài khoản'
                               }
                             >
                               <span
-                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                                  user.isActive ? 'translate-x-4' : 'translate-x-0'
-                                }`}
+                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${user.isActive ? 'translate-x-4' : 'translate-x-0'
+                                  }`}
                               />
                             </button>
                             <span
-                              className={`text-xs font-semibold flex items-center gap-1 ${
-                                user.isActive ? 'text-emerald-500' : 'text-rose-500'
-                              }`}
+                              className={`text-xs font-semibold flex items-center gap-1 ${user.isActive ? 'text-emerald-500' : 'text-rose-500'
+                                }`}
                             >
                               {user.isActive ? 'Hoạt động' : 'Vô hiệu'}
                               {isSelf && (
@@ -805,7 +733,7 @@ export const UserManagementPage: React.FC = () => {
 
                         {/* 5. Created Date */}
                         <td className="py-3.5 px-4 hidden lg:table-cell text-xs text-[var(--text-muted)]">
-                          <div className="flex items-center gap-1 font-['JetBrains_Mono',monospace]">
+                          <div className="flex items-center gap-1 font-medium">
                             <Calendar size={12} className="opacity-70" />
                             <span>{new Date(user.createdAt).toLocaleDateString('vi-VN')}</span>
                           </div>
@@ -835,17 +763,14 @@ export const UserManagementPage: React.FC = () => {
             <div className="flex items-center gap-2 flex-wrap">
               <span>
                 Hiển thị{' '}
-                <strong className="text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                <strong className="text-[var(--text-main)] font-semibold">
                   {startItemIndex}–{endItemIndex}
                 </strong>{' '}
                 trên tổng số{' '}
-                <strong className="text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                <strong className="text-[var(--text-main)] font-semibold">
                   {totalCount}
                 </strong>{' '}
                 tài khoản
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] text-[10px] font-['JetBrains_Mono',monospace] text-[var(--text-muted)]">
-                {pageSize} tài khoản / trang
               </span>
             </div>
 
@@ -886,11 +811,10 @@ export const UserManagementPage: React.FC = () => {
                       onClick={() => setCurrentPage(pageNum)}
                       disabled={loading}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold font-['JetBrains_Mono',monospace] transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs shadow-emerald-500/20'
-                          : 'border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                      }`}
+                      className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${isActive
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs shadow-emerald-500/20'
+                        : 'border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                        }`}
                     >
                       {pageNum}
                     </button>
@@ -994,7 +918,7 @@ export const UserManagementPage: React.FC = () => {
                     value={formData.phoneNumber}
                     onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
                     placeholder="Nhập số điện thoại"
-                    className="w-full px-3.5 py-2 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] font-['JetBrains_Mono',monospace]"
+                    className="w-full px-3.5 py-2 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] font-medium"
                   />
                 </div>
               </div>
@@ -1025,17 +949,15 @@ export const UserManagementPage: React.FC = () => {
                       <div
                         key={r.value}
                         onClick={() => setFormData({ ...formData, role: r.value })}
-                        className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all flex flex-col justify-between ${
-                          isSelected
-                            ? 'border-[var(--primary)] bg-emerald-500/10 shadow-xs'
-                            : 'border-[var(--border-main)] bg-[var(--bg-page)] hover:bg-[var(--bg-surface-hover)]'
-                        }`}
+                        className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all flex flex-col justify-between ${isSelected
+                          ? 'border-[var(--primary)] bg-emerald-500/10 shadow-xs'
+                          : 'border-[var(--border-main)] bg-[var(--bg-page)] hover:bg-[var(--bg-surface-hover)]'
+                          }`}
                       >
                         <div className="flex items-center justify-between">
                           <span
-                            className={`text-xs font-bold ${
-                              isSelected ? 'text-[var(--primary)]' : 'text-[var(--text-main)]'
-                            }`}
+                            className={`text-xs font-bold ${isSelected ? 'text-[var(--primary)]' : 'text-[var(--text-main)]'
+                              }`}
                           >
                             {r.label.split('(')[0].trim()}
                           </span>
@@ -1063,14 +985,12 @@ export const UserManagementPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, isActive: !formData.isActive })}
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                    formData.isActive ? 'bg-emerald-500' : 'bg-slate-600'
-                  }`}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${formData.isActive ? 'bg-emerald-500' : 'bg-slate-600'
+                    }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
-                      formData.isActive ? 'translate-x-4' : 'translate-x-0'
-                    }`}
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${formData.isActive ? 'translate-x-4' : 'translate-x-0'
+                      }`}
                   />
                 </button>
               </div>
@@ -1136,9 +1056,6 @@ export const UserManagementPage: React.FC = () => {
                   <span className="text-xs text-[var(--text-muted)]">
                     {selectedUserForDetail.email}
                   </span>
-                  <span className="text-[11px] font-['JetBrains_Mono',monospace] text-[var(--text-dim)] mt-0.5">
-                    ID: {selectedUserForDetail.id}
-                  </span>
                 </div>
               </div>
 
@@ -1150,14 +1067,12 @@ export const UserManagementPage: React.FC = () => {
                   </span>
                   <div className="mt-1">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                        getRoleBadgeConfig(selectedUserForDetail.role).pill
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${getRoleBadgeConfig(selectedUserForDetail.role).pill
+                        }`}
                     >
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          getRoleBadgeConfig(selectedUserForDetail.role).dot
-                        }`}
+                        className={`w-1.5 h-1.5 rounded-full ${getRoleBadgeConfig(selectedUserForDetail.role).dot
+                          }`}
                       />
                       <span>{getRoleBadgeConfig(selectedUserForDetail.role).title}</span>
                     </span>
@@ -1170,9 +1085,8 @@ export const UserManagementPage: React.FC = () => {
                   </span>
                   <div className="mt-1 flex items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 text-xs font-bold ${
-                        selectedUserForDetail.isActive ? 'text-emerald-500' : 'text-rose-500'
-                      }`}
+                      className={`inline-flex items-center gap-1 text-xs font-bold ${selectedUserForDetail.isActive ? 'text-emerald-500' : 'text-rose-500'
+                        }`}
                     >
                       {selectedUserForDetail.isActive ? (
                         <CheckCircle2 size={13} />
@@ -1191,7 +1105,7 @@ export const UserManagementPage: React.FC = () => {
                   <span className="text-[var(--text-muted)] flex items-center gap-1.5">
                     <Phone size={13} /> Điện thoại
                   </span>
-                  <span className="font-semibold text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                  <span className="font-semibold text-[var(--text-main)]">
                     {selectedUserForDetail.phoneNumber || 'Chưa cập nhật'}
                   </span>
                 </div>
@@ -1200,7 +1114,7 @@ export const UserManagementPage: React.FC = () => {
                   <span className="text-[var(--text-muted)] flex items-center gap-1.5">
                     <Calendar size={13} /> Ngày tạo tài khoản
                   </span>
-                  <span className="font-semibold text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                  <span className="font-semibold text-[var(--text-main)]">
                     {new Date(selectedUserForDetail.createdAt).toLocaleString('vi-VN')}
                   </span>
                 </div>
@@ -1222,11 +1136,10 @@ export const UserManagementPage: React.FC = () => {
                   <>
                     <button
                       onClick={() => handleToggleStatus(selectedUserForDetail)}
-                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                        selectedUserForDetail.isActive
-                          ? 'border-amber-500/30 text-amber-500 hover:bg-amber-500/10'
-                          : 'border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10'
-                      }`}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${selectedUserForDetail.isActive
+                        ? 'border-amber-500/30 text-amber-500 hover:bg-amber-500/10'
+                        : 'border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10'
+                        }`}
                     >
                       {selectedUserForDetail.isActive ? (
                         <>
@@ -1261,6 +1174,115 @@ export const UserManagementPage: React.FC = () => {
                   Đóng
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: Change User Role Modal (Centered in screen middle) */}
+      {selectedUserForRoleModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Phân quyền vai trò người dùng"
+            className="w-full max-w-lg rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl text-[var(--text-main)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-main)]">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+                  <ShieldCheck size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[var(--text-main)]">
+                    Phân quyền vai trò tài khoản
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate max-w-[320px]">
+                    {selectedUserForRoleModal.fullName} ({selectedUserForRoleModal.email})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedUserForRoleModal(null)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-3 max-h-[70vh] overflow-y-auto">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                Chọn vai trò mới cho tài khoản
+              </div>
+
+              {MANAGED_ROLES.map((r) => {
+                const isCurrent = selectedUserForRoleModal.role === r.value;
+                const isSelf = isCurrentUser(selectedUserForRoleModal);
+                const isDisabledForSelf = isSelf && r.value !== 'admin';
+                const rConfig = getRoleBadgeConfig(r.value);
+
+                return (
+                  <button
+                    key={r.value}
+                    disabled={isDisabledForSelf}
+                    onClick={() => {
+                      handleRoleChange(selectedUserForRoleModal, r.value);
+                      setSelectedUserForRoleModal(null);
+                    }}
+                    className={`w-full flex items-start gap-3.5 p-3.5 rounded-xl border text-left text-xs transition-all ${
+                      isCurrent
+                        ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text-main)] ring-1 ring-[var(--primary)] font-medium'
+                        : isDisabledForSelf
+                        ? 'opacity-40 cursor-not-allowed border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
+                        : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 text-[var(--text-main)] cursor-pointer'
+                    }`}
+                  >
+                    <div className="mt-0.5 shrink-0">
+                      {isCurrent ? (
+                        <div className="w-4 h-4 rounded-full bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center">
+                          <Check size={12} />
+                        </div>
+                      ) : (
+                        <div className="w-4 h-4 rounded-full border-2 border-[var(--border-main)]" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-[var(--text-main)]">{r.label}</span>
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${rConfig.pill}`}>
+                          {rConfig.title}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
+                        {r.description}
+                      </p>
+                      {isDisabledForSelf && (
+                        <span className="text-[10px] text-amber-500 font-medium block mt-1">
+                          Không thể tự hạ vai trò Admin của tài khoản đang đăng nhập
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedUserForRoleModal(null)}
+                className="px-4 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer"
+              >
+                Đóng
+              </button>
             </div>
           </div>
         </div>

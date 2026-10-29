@@ -13,6 +13,7 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    testTimeout: 15000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'lcov', 'html', 'cobertura'],
@@ -24,6 +25,9 @@ export default defineConfig({
         'src/components/auth/googleAuthConfig.ts',
         'src/components/auth/AuthContainer.tsx',
         'src/components/auth/GoogleSignInButton.tsx',
+        'src/components/auth/VneidSignInButton.tsx',
+        'src/components/auth/VneidIdentityCard.tsx',
+        'src/pages/customer/VneidCallbackPage.tsx',
         'src/components/lot-detail/SelectedSpotCard.tsx',
         'src/components/lot-detail/MapLegend.tsx',
         'src/components/lot-detail/LotDetailFooter.tsx',

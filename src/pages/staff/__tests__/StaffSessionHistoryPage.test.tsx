@@ -144,9 +144,10 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
 
     renderPage();
 
-    expect(screen.getByText('Chưa phân công bãi trực')).toBeDefined();
-    expect(checkinService.getSessionHistory).toHaveBeenCalledWith(
-      expect.objectContaining({ lotId: undefined })
-    );
+    expect(screen.getByText('Chưa Được Phân Công Bãi Trực')).toBeDefined();
+    expect(
+      screen.getByText(/Tài khoản nhân viên của bạn hiện tại chưa được gán vào bất kỳ bãi đỗ xe nào/i)
+    ).toBeDefined();
+    expect(checkinService.getSessionHistory).not.toHaveBeenCalled();
   });
 });

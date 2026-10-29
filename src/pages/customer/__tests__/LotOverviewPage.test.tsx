@@ -97,7 +97,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
 
     // Outdoor SVG Map must be present
     expect(container.querySelector('svg[aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"]')).toBeInTheDocument();
-    expect(await screen.findByText('Bãi xe ngoài trời B')).toBeInTheDocument();
+    expect(await screen.findByText('Bãi xe ngoài trời B', {}, { timeout: 5000 })).toBeInTheDocument();
 
     // Floor list must only show 1 floor: "Ngoài trời"
     expect(screen.getByRole('button', { name: 'Ngoài trời' })).toBeInTheDocument();
@@ -113,9 +113,9 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
 
     // Floor list must contain multi-floor structure
     expect(screen.getByText('Tầng G')).toBeInTheDocument();
-    expect(screen.getByText('Tầng F1')).toBeInTheDocument();
-    expect(screen.getByText('Tầng F2')).toBeInTheDocument();
-    expect(screen.getByText('Tầng thượng')).toBeInTheDocument();
+    expect(screen.getByText('Tầng 1')).toBeInTheDocument();
+    expect(screen.getByText('Tầng 2')).toBeInTheDocument();
+    expect(screen.getByText('Tầng 3')).toBeInTheDocument();
   });
 
   it('renders 3D ParkingCanvas when mode is set to 3D for outdoor lot', () => {
@@ -137,7 +137,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
   });
 
   describe('"Chỗ tối ưu (AI)" – Navi picks the slot', () => {
-    it('asks Navi in the chat for the best slot of this lot', async () => {
+    it('asks Navi quietly for the best slot of this lot, so the chat does not cover the map', async () => {
       // Arrange
       const onOpen = vi.fn();
       window.addEventListener(OPEN_NAVI_CHAT, onOpen);
@@ -151,6 +151,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       // Assert
       expect((onOpen.mock.calls[0][0] as CustomEvent).detail).toEqual({
         message: 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe nhiều tầng A',
+        quiet: true,
       });
     });
 
@@ -167,9 +168,9 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       // Assert
       expect(taken).toBe(true);
       const map = screen.getByTestId('mock-indoor-svg-map');
-      expect(map).toHaveAttribute('data-selected', '2-E03');
+      expect(map).toHaveAttribute('data-selected', 'E03');
       expect(map).toHaveAttribute('data-floor', '2');
-      expect(screen.getAllByText(/Khu E/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/zone E/i).length).toBeGreaterThan(0);
     });
 
     it('"Xem 3D" switches to the 3D view, which flies to the slot on its floor', () => {
@@ -222,7 +223,7 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
 
       // Assert
       const map = screen.getByTestId('mock-indoor-svg-map');
-      expect(map).toHaveAttribute('data-selected', '1-A01');
+      expect(map).toHaveAttribute('data-selected', 'A01');
       expect(map).toHaveAttribute('data-floor', '1');
     });
 

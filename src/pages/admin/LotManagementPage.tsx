@@ -13,6 +13,7 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import StaffTransferModal from '@/components/admin/StaffTransferModal';
 import { AdminParkingLot } from '@/domain/entities';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -165,13 +166,14 @@ export const LotManagementPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
 
-  const [statusFeedback, setStatusFeedback] = useState<{ lotId: string; message: string } | null>(null);
+  
 
-  const showStatusFeedback = (lotId: string, msg: string) => {
-    setStatusFeedback({ lotId, message: msg });
-    setTimeout(() => {
-      setStatusFeedback((curr) => (curr?.lotId === lotId ? null : curr));
-    }, 3500);
+  const showStatusFeedback = (_lotId: string, msg: string) => {
+    if (msg.includes('Không đổi được') || msg.toLowerCase().includes('lỗi')) {
+      toast.error(msg);
+    } else {
+      toast.success(msg);
+    }
   };
 
   // Tải danh sách bãi đỗ xe từ Backend API khi trang được tải
@@ -364,9 +366,10 @@ export const LotManagementPage: React.FC = () => {
             {/* Status Filter */}
             <div className="relative">
               <select
+                aria-label="Lọc theo trạng thái bãi đỗ"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="appearance-none pl-3 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] focus:outline-none cursor-pointer transition-colors shadow-xs"
+                className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] outline-none cursor-pointer transition-all shadow-2xs"
               >
                 <option value="all">Tất cả trạng thái</option>
                 <option value="active">Mở cửa (Hoạt động)</option>
@@ -383,9 +386,10 @@ export const LotManagementPage: React.FC = () => {
             {/* District Filter */}
             <div className="relative">
               <select
+                aria-label="Lọc theo quận"
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] focus:outline-none cursor-pointer transition-colors shadow-xs"
+                className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] outline-none cursor-pointer transition-all shadow-2xs"
               >
                 <option value="all">Tất cả quận</option>
                 <option value="Quận 1">Quận 1</option>
@@ -453,9 +457,6 @@ export const LotManagementPage: React.FC = () => {
                             <h2 className="text-base sm:text-lg font-bold text-[var(--text-muted)] line-through">
                               {lot.name}
                             </h2>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)]">
-                              {lot.code}
-                            </span>
                           </div>
                           <p className="text-xs text-[var(--text-muted)] mt-1 flex items-center gap-1">
                             <MapPin size={12} className="text-[var(--text-muted)] shrink-0" />
@@ -490,9 +491,6 @@ export const LotManagementPage: React.FC = () => {
                           <h2 className="text-base sm:text-lg font-bold text-[var(--text-main)]">
                             {lot.name}
                           </h2>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)]">
-                            {lot.code}
-                          </span>
                         </div>
                         <p className="text-xs text-[var(--text-muted)] mt-1 flex items-center gap-1">
                           <MapPin size={12} className="text-[var(--primary)] shrink-0" />
@@ -507,13 +505,7 @@ export const LotManagementPage: React.FC = () => {
                         status={lot.status}
                         onChange={(newStatus) => handleToggleStatus(lot.id, newStatus)}
                       />
-                      {statusFeedback && statusFeedback.lotId === lot.id && (
-                        <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in duration-200">
-                          <CheckCircle2 size={11} />
-                          <span>{statusFeedback.message}</span>
-                        </span>
-                      )}
-                    </div>
+                      </div>
                   </div>
 
                   {/* Capacity Bar & Numbers */}
@@ -610,9 +602,8 @@ export const LotManagementPage: React.FC = () => {
                         <div className={`font-bold text-sm ${lot.status === 'inactive' ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-main)]'}`}>
                           {lot.name}
                         </div>
-                        <div className="text-[11px] text-[var(--text-muted)] font-mono">{lot.code}</div>
-                        {lot.status === 'inactive' && lot.address && (
-                          <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{lot.address}</div>
+                        {lot.address && (
+                          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 line-clamp-1">{lot.address}</div>
                         )}
                       </td>
                       <td className="py-3 px-4 text-[var(--text-muted)]">
@@ -657,13 +648,7 @@ export const LotManagementPage: React.FC = () => {
                               onChange={(newStatus) => handleToggleStatus(lot.id, newStatus)}
                             />
                           )}
-                          {statusFeedback && statusFeedback.lotId === lot.id && (
-                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in duration-200">
-                              <CheckCircle2 size={11} />
-                              <span>{statusFeedback.message}</span>
-                            </span>
-                          )}
-                        </div>
+                          </div>
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-2">

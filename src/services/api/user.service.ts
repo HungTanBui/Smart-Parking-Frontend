@@ -7,6 +7,14 @@ export interface UserProfileData {
   roleName: string | "";
   avatarUrl: string | "";
   passwordLastChanged?: string | "";
+  isVneidVerified?: boolean;
+}
+
+export interface LinkVneidRequest {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+  nonce: string;
 }
 
 export interface UpdateProfileRequest {
@@ -74,6 +82,13 @@ export const userService = {
   },
 
   /**
+   * Liên kết VNeID với tài khoản đang đăng nhập (code từ trang callback VNeID)
+   */
+  async linkVneid(data: LinkVneidRequest): Promise<ApiResponse<void>> {
+    return apiClient.post<void>('/user/profile/vneid', data);
+  },
+
+  /**
    * Đổi mật khẩu người dùng
    */
   async changePassword(data: ChangePasswordRequest): Promise<ApiResponse<any>> {
@@ -91,8 +106,15 @@ export const userService = {
   /**
    * Lấy danh sách nhân viên có vai trò Staff (Dành cho Admin/Manager)
    */
-  async getStaffUsers(): Promise<ApiResponse<StaffUserItem[]>> {
-    return apiClient.get<StaffUserItem[]>('/user/staff');
+  async getStaffUsers(params?: { page?: number; pageSize?: number; search?: string; parkingLotId?: string; isAssigned?: boolean }): Promise<ApiResponse<StaffUserItem[] | PagedStaffUsersResult>> {
+    const query = new URLSearchParams();
+    if (params?.page) query.append('page', params.page.toString());
+    if (params?.pageSize) query.append('pageSize', params.pageSize.toString());
+    if (params?.search) query.append('search', params.search);
+    if (params?.parkingLotId) query.append('parkingLotId', params.parkingLotId);
+    if (params?.isAssigned !== undefined) query.append('isAssigned', params.isAssigned.toString());
+    const qs = query.toString();
+    return apiClient.get(`/user/staff${qs ? `?${qs}` : ''}`);
   },
 
   /**
@@ -118,3 +140,11 @@ export interface StaffUserItem {
   password?: string;
 }
 
+
+export interface PagedStaffUsersResult {
+  items: StaffUserItem[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}

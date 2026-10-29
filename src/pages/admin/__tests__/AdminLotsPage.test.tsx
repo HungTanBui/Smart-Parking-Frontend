@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Toaster } from 'sonner';
 import { MemoryRouter } from 'react-router-dom';
 import AdminLotsPage from '../AdminLotsPage';
 import { parkingLotAdminService } from '@/services/api/parking-lot.service';
@@ -19,7 +20,13 @@ const lot = (id: string, name: string, extra: Record<string, unknown> = {}) => (
   ...extra,
 });
 
-const page = (items: unknown[]) => ({ items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1 });
+const page = (items: unknown[], totalCount = items.length, totalPages = 1, p = 1) => ({
+  items,
+  page: p,
+  pageSize: 6,
+  totalCount,
+  totalPages,
+});
 
 const MANAGERS = [
   { userId: 'm-1', email: 'an@gmail.com', fullName: 'Nguyễn An', isActive: true },
@@ -29,6 +36,7 @@ const MANAGERS = [
 const renderPage = () =>
   render(
     <MemoryRouter>
+      <Toaster />
       <AdminLotsPage />
     </MemoryRouter>
   );
@@ -100,5 +108,17 @@ describe('AdminLotsPage', () => {
     expect(await screen.findByText('Bãi A')).toBeInTheDocument();
     expect(await screen.findByText(/Bạn không có quyền\. Chưa giao được chủ bãi\./)).toBeInTheDocument();
     expect(screen.getByLabelText('Chủ bãi của Bãi A')).toBeDisabled();
+  });
+
+  it('renders pagination footer with 6 lots per page and page navigation controls', async () => {
+    vi.spyOn(parkingLotAdminService, 'getAdminLots').mockResolvedValue(
+      page([lot('a', 'Bãi A'), lot('b', 'Bãi B')], 12, 2, 1) as any
+    );
+
+    renderPage();
+
+    expect(await screen.findByText('Bãi A')).toBeInTheDocument();
+    expect(screen.getByText(/Hiển thị/i)).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: /Phân trang bãi đỗ/i })).toBeInTheDocument();
   });
 });

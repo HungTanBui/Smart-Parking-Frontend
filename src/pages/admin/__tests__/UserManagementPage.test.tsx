@@ -57,7 +57,7 @@ describe('UserManagementPage', () => {
         role: 'all',
         status: 'all',
         page: 1,
-        pageSize: 7,
+        pageSize: 6,
       });
       expect(UserManagementService.getStats).toHaveBeenCalled();
       expect(screen.getByText('Không tìm thấy tài khoản phù hợp')).toBeDefined();
@@ -80,7 +80,7 @@ describe('UserManagementPage', () => {
         role: 'all',
         status: 'all',
         page: 1,
-        pageSize: 7,
+        pageSize: 6,
       });
     });
 
@@ -93,7 +93,7 @@ describe('UserManagementPage', () => {
         role: 'staff',
         status: 'all',
         page: 1,
-        pageSize: 7,
+        pageSize: 6,
       });
     });
   });

@@ -1,6 +1,6 @@
 export type ManagedUserRole = 'admin' | 'manager' | 'staff' | 'user';
 
-export const DEFAULT_USER_PAGE_SIZE = 7;
+export const DEFAULT_USER_PAGE_SIZE = 6;
 
 export interface ManagedUser {
   id: string;

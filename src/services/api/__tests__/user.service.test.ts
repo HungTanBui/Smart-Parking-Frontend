@@ -32,6 +32,18 @@ describe('userService', () => {
     expect(result.data?.passwordLastChanged).toBe('2026-09-20T14:10:00Z');
   });
 
+  it('linkVneid should post the VNeID code to /user/profile/vneid', async () => {
+    // Arrange
+    const payload = { code: 'c', codeVerifier: 'v', redirectUri: 'http://localhost/auth/vneid/callback', nonce: 'n' };
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({ success: true, message: 'OK' } as any);
+
+    // Act
+    await userService.linkVneid(payload);
+
+    // Assert
+    expect(postSpy).toHaveBeenCalledWith('/user/profile/vneid', payload);
+  });
+
   it('updateProfile should construct FormData with fields and File avatar', async () => {
     // Arrange
     const file = new File(['content'], 'my-photo.png', { type: 'image/png' });

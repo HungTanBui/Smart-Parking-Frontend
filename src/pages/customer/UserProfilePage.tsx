@@ -9,6 +9,7 @@ import { userService, UserProfileData } from '../../services/api/user.service';
 import { useNavigate } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import { useUserStore, extractRoleFromJwt, resolveAuthenticatedRole } from '@/stores/useUserStore';
 
 const getInitials = (name?: string): string => {
@@ -175,10 +176,10 @@ const UserProfilePage: React.FC = () => {
                           {userData.debtLocation}. Vui lòng tất toán để giữ tính năng mở barie tự động.
                         </p>
                         <div className="mt-3 flex items-center gap-2">
-                          <button className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold hover:bg-[var(--primary-hover)] transition-all flex-1 shadow-xs cursor-pointer" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">
+                          <button className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold hover:bg-[var(--primary-hover)] transition-all flex-1 shadow-xs cursor-pointer" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
                             Thanh toán ngay
                           </button>
-                          <button className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] text-xs font-medium transition-colors cursor-pointer" onClick={() => alert('Chức năng này hiện chưa được triển khai!')} type="button">
+                          <button className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] text-xs font-medium transition-colors cursor-pointer" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
                             Chi tiết
                           </button>
                         </div>

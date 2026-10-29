@@ -274,6 +274,7 @@ export default function FindParkingPage() {
   const [facilityInfoMap, setFacilityInfoMap] = useState<Record<string, ParkingFacilityInfoDto>>({});
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [etaMap, setEtaMap] = useState<Record<string, { distanceText: string; durationText: string; distanceMeters: number }>>({});
+  const [lotCustomMeta, setLotCustomMeta] = useState<Record<string, { hourlyPrice?: number; hasEV?: boolean }>>({});
 
   // Đồng bộ số chỗ trống và thông tin thực tế từ database cho từng bãi xe bên ngoài
   const syncedLots = useMemo(() => {
@@ -323,7 +324,7 @@ export default function FindParkingPage() {
         status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied',
       };
     });
-  }, [facilityInfoMap, etaMap, vehicleLocation, userLocation]);
+  }, [facilityInfoMap, etaMap, vehicleLocation, userLocation, lotCustomMeta]);
 
   // Selected Lot object
   const selectedLot = useMemo(() => {
@@ -356,15 +357,19 @@ export default function FindParkingPage() {
       ParkingLotService.getParkingLots({ includeInactive: false })
         .then((res) => {
           if (res?.items && res.items.length > 0) {
+            const nextMeta: Record<string, { hourlyPrice?: number; hasEV?: boolean }> = {};
             res.items.forEach((item) => {
               const match = PARKING_LOTS.find(
                 (l) => l.id === item.id || l.routeId === item.code || l.name === item.name
               );
               if (match) {
-                if (typeof item.hourlyPrice === 'number') match.hourlyPrice = item.hourlyPrice;
-                if (typeof item.hasEvCharging === 'boolean') match.hasEV = item.hasEvCharging;
+                nextMeta[match.id] = {
+                  hourlyPrice: typeof item.hourlyPrice === 'number' ? item.hourlyPrice : undefined,
+                  hasEV: typeof item.hasEvCharging === 'boolean' ? item.hasEvCharging : undefined,
+                };
               }
             });
+            setLotCustomMeta((prev) => ({ ...prev, ...nextMeta }));
           }
         })
         .catch((err) => {
@@ -463,16 +468,20 @@ export default function FindParkingPage() {
       ? 'Nhiêu Lộc, TP. Hồ Chí Minh • 550 Cách Mạng Tháng Tám'
       : 'Diên Hồng, TP. Hồ Chí Minh • 332 Tô Hiến Thành';
 
+    const cleanFloor = (n: string, idx: number) => {
+      const c = n.replace(/\s*\([^)]*\)/g, '').trim();
+      return c.toLowerCase().includes('ground') || c === 'G' ? 'Tầng G' : c;
+    };
     const floors: ParkingFloorSummaryDto[] =
       dbInfo?.floors && dbInfo.floors.length > 0
-        ? dbInfo.floors
+        ? dbInfo.floors.map((f) => ({ ...f, name: cleanFloor(f.name, f.floorNumber) }))
         : isOutdoor
           ? [{ floorNumber: 0, name: 'Ngoài trời', totalSlots: totalCapacity, availableSlots }]
           : [
-            { floorNumber: 0, name: 'Tầng G (Tầng trệt)', totalSlots: 101, availableSlots: 23 },
-            { floorNumber: 1, name: 'Tầng 1 (Tầng F1)', totalSlots: 98, availableSlots: 22 },
-            { floorNumber: 2, name: 'Tầng 2 (Tầng F2)', totalSlots: 98, availableSlots: 22 },
-            { floorNumber: 3, name: 'Tầng 3 (Sân thượng)', totalSlots: 104, availableSlots: 19 },
+            { floorNumber: 0, name: 'Tầng G', totalSlots: 101, availableSlots: 23 },
+            { floorNumber: 1, name: 'Tầng 1', totalSlots: 98, availableSlots: 22 },
+            { floorNumber: 2, name: 'Tầng 2', totalSlots: 98, availableSlots: 22 },
+            { floorNumber: 3, name: 'Tầng 3', totalSlots: 104, availableSlots: 19 },
           ];
 
     const availPercent = Math.round((availableSlots / totalCapacity) * 100);

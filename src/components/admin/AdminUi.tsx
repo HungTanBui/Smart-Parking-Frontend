@@ -1,4 +1,11 @@
 import React from 'react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import {
   LOT_STATUS_LABELS,
@@ -100,7 +107,8 @@ export const ActiveBadge: React.FC<{ isActive: boolean }> = ({ isActive }) =>
   isActive ? (
     <span className="text-xs text-[var(--text-muted)]">Đang hoạt động</span>
   ) : (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border bg-slate-500/10 text-slate-400 border-slate-500/30">
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border bg-rose-500/10 text-rose-500 border-rose-500/30 shadow-2xs">
+      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
       Đã ngừng hoạt động
     </span>
   );
@@ -167,23 +175,69 @@ export const ConfirmDialog: React.FC<{
   onConfirm: () => void;
   onClose: () => void;
 }> = ({ title, message, confirmLabel, danger, busy, error, onConfirm, onClose }) => (
-  <Modal
-    title={title}
-    onClose={onClose}
-    footer={
-      <>
-        <SecondaryButton onClick={onClose} disabled={busy}>Hủy</SecondaryButton>
+  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200" role="presentation">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl text-[var(--text-main)] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200 font-['Be_Vietnam_Pro',sans-serif]"
+    >
+      {/* Header với icon badge trực quan */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-main)]">
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              danger
+                ? 'bg-rose-500/10 text-rose-500 dark:bg-rose-500/20 dark:text-rose-400'
+                : 'bg-[var(--primary-soft)] text-[var(--primary)]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[20px]">
+              {danger ? 'warning' : 'check_circle'}
+            </span>
+          </div>
+          <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)] leading-snug">{title}</h3>
+        </div>
+        <IconButton icon="close" label="Đóng" onClick={onClose} disabled={busy} />
+      </div>
+
+      {/* Nội dung thông báo */}
+      <div className="px-6 py-5 flex flex-col gap-3">
+        {error && <Notice type="error" text={error} />}
+        <div className="text-xs sm:text-sm text-[var(--text-main)] leading-relaxed">{message}</div>
+      </div>
+
+      {/* Footer các nút hành động */}
+      <div className="px-6 py-3.5 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 flex items-center justify-end gap-2.5">
+        <SecondaryButton onClick={onClose} disabled={busy}>
+          Hủy
+        </SecondaryButton>
         {danger ? (
-          <DangerButton onClick={onConfirm} disabled={busy}>{busy ? 'Đang xử lý...' : confirmLabel}</DangerButton>
+          <DangerButton onClick={onConfirm} disabled={busy}>
+            {busy ? (
+              <>
+                <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                <span>Đang xử lý...</span>
+              </>
+            ) : (
+              confirmLabel
+            )}
+          </DangerButton>
         ) : (
-          <PrimaryButton onClick={onConfirm} disabled={busy}>{busy ? 'Đang xử lý...' : confirmLabel}</PrimaryButton>
+          <PrimaryButton onClick={onConfirm} disabled={busy}>
+            {busy ? (
+              <>
+                <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                <span>Đang xử lý...</span>
+              </>
+            ) : (
+              confirmLabel
+            )}
+          </PrimaryButton>
         )}
-      </>
-    }
-  >
-    {error && <Notice type="error" text={error} />}
-    <div className="text-sm text-[var(--text-main)] leading-relaxed">{message}</div>
-  </Modal>
+      </div>
+    </div>
+  </div>
 );
 
 // index.css forces a dark green text color (!important) on every input for the light cards of the
@@ -220,8 +274,24 @@ export const TextInput: React.FC<React.InputHTMLAttributes<HTMLInputElement> & {
   <input {...props} aria-invalid={invalid || undefined} className={`${inputClass} ${invalid ? 'border-red-500' : ''} ${className}`} />
 );
 
-export const SelectInput: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({ className = '', children, ...props }) => (
-  <select {...props} className={`${inputClass} ${className}`}>{children}</select>
+export const SelectInput: React.FC<React.SelectHTMLAttributes<HTMLSelectElement> & { containerClassName?: string }> = ({
+  className = '',
+  containerClassName = '',
+  children,
+  ...props
+}) => (
+  <div className={`relative inline-block w-full ${containerClassName}`}>
+    <select
+      {...props}
+      className={`w-full appearance-none pl-3.5 pr-9 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-sm font-medium text-[var(--text-main)] transition-all cursor-pointer shadow-2xs outline-none ${className}`}
+    >
+      {children}
+    </select>
+    <ChevronDown
+      size={15}
+      className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-muted)] transition-colors"
+    />
+  </div>
 );
 
 export const TextArea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }> = ({ invalid, className = '', ...props }) => (
@@ -248,27 +318,129 @@ export const Checkbox: React.FC<{ id: string; label: string; checked: boolean; o
   </label>
 );
 
-export const Pagination: React.FC<{ page: number; totalPages: number; totalCount: number; onChange: (page: number) => void }> = ({
+export const Pagination: React.FC<{
+  page: number;
+  totalPages: number;
+  totalCount: number;
+  pageSize?: number;
+  unitLabel?: string;
+  disabled?: boolean;
+  onChange: (page: number) => void;
+}> = ({
   page,
   totalPages,
   totalCount,
+  pageSize = 6,
+  unitLabel = 'bãi',
+  disabled = false,
   onChange,
-}) => (
-  <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-[var(--text-muted)]">
-    <span>
-      Tổng <strong className="text-[var(--text-main)]">{totalCount}</strong> bãi
-    </span>
-    <div className="flex items-center gap-2">
-      <SecondaryButton onClick={() => onChange(page - 1)} disabled={page <= 1} aria-label="Trang trước">
-        <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-      </SecondaryButton>
-      <span>
-        Trang {totalPages === 0 ? 0 : page}/{totalPages}
-      </span>
-      <SecondaryButton onClick={() => onChange(page + 1)} disabled={page >= totalPages} aria-label="Trang sau">
-        <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-      </SecondaryButton>
+}) => {
+  const safeTotalPages = Math.max(1, totalPages);
+  const startItemIndex = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endItemIndex = Math.min(totalCount, page * pageSize);
+
+  const getPageNumbers = () => {
+    const pages: number[] = [];
+    const maxVisible = 5;
+    let start = Math.max(1, page - Math.floor(maxVisible / 2));
+    let end = Math.min(safeTotalPages, start + maxVisible - 1);
+    if (end - start + 1 < maxVisible) {
+      start = Math.max(1, end - maxVisible + 1);
+    }
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
+
+  const pageNumbers = getPageNumbers();
+
+  return (
+    <div className="px-4 py-3.5 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/20 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span>
+          Hiển thị{' '}
+          <strong className="text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+            {startItemIndex}–{endItemIndex}
+          </strong>{' '}
+          trên tổng số{' '}
+          <strong className="text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+            {totalCount}
+          </strong>{' '}
+          {unitLabel}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-1.5" role="navigation" aria-label={`Phân trang ${unitLabel}`}>
+        <button
+          type="button"
+          onClick={() => onChange(1)}
+          disabled={page <= 1 || disabled}
+          className="p-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          title="Trang đầu"
+          aria-label="Trang đầu"
+        >
+          <ChevronsLeft size={14} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(1, page - 1))}
+          disabled={page <= 1 || disabled}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-main)] font-semibold hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          title="Trang trước"
+          aria-label="Trang trước"
+        >
+          <ChevronLeft size={14} />
+          <span className="hidden sm:inline">Trước</span>
+        </button>
+
+        <div className="flex items-center gap-1">
+          {pageNumbers.map((pageNum) => {
+            const isActive = pageNum === page;
+            return (
+              <button
+                key={pageNum}
+                type="button"
+                onClick={() => onChange(pageNum)}
+                disabled={disabled}
+                aria-current={isActive ? 'page' : undefined}
+                className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold font-['JetBrains_Mono',monospace] transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs shadow-emerald-500/20'
+                    : 'border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                }`}
+              >
+                {pageNum}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onChange(Math.min(safeTotalPages, page + 1))}
+          disabled={page >= safeTotalPages || disabled}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-main)] font-semibold hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          title="Trang tiếp"
+          aria-label="Trang sau"
+        >
+          <span className="hidden sm:inline">Sau</span>
+          <ChevronRight size={14} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onChange(safeTotalPages)}
+          disabled={page >= safeTotalPages || disabled}
+          className="p-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          title="Trang cuối"
+          aria-label="Trang cuối"
+        >
+          <ChevronsRight size={14} />
+        </button>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 

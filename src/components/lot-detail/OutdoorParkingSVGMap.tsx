@@ -6,6 +6,9 @@ import { SignalRService } from '@/services/realtime/signalr.service';
 import { LayoutGridSpot } from '@/domain/entities';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { getSlotVisuals } from '@/utils/slotVisuals';
+import { useUserStore } from '@/stores/useUserStore';
+import { buildOutdoorRoute } from './naviRoute';
+import { NaviGuide, NaviWalker } from './NaviWalker';
 
 interface OutdoorParkingSVGMapProps {
   lotId?: string;
@@ -16,6 +19,7 @@ interface OutdoorParkingSVGMapProps {
   spots?: LayoutGridSpot[];
   batchSelectedSpotIds?: string[];
   isEditable?: boolean;
+  isStaff?: boolean;
 }
 
 type LiveSlot = { status: string; plate?: string | null };
@@ -427,6 +431,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   spots,
   batchSelectedSpotIds = [],
   isEditable = false,
+  isStaff = false,
 }) => {
   const allSlots = useMemo(() => {
     const rawSlots = generateOutdoorSlots();
@@ -629,6 +634,17 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
 
   const dimensions = OUTDOOR_LOT_CONFIG.dimensions;
 
+  // Navi walks from the entry gate to the selected free slot, as on the lot A map; not in the admin layout editor or for staff
+  const userRole = useUserStore((s) => s.role);
+  const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
+  const svgRef = useRef<SVGSVGElement>(null);
+  const guidePathRef = useRef<SVGPathElement>(null);
+  const guideTarget = isEditable
+    ? undefined
+    : allSlots.find((s: any) => s.id === activeSelectedId && (liveSlots[s.id]?.status ?? s.status) === 'available');
+  const shouldShowNavi = !isEffectiveStaff && !isEditable && Boolean(guideTarget);
+  const guideRoute = useMemo(() => (shouldShowNavi && guideTarget ? buildOutdoorRoute(guideTarget) : null), [shouldShowNavi, guideTarget]);
+
   return (
     <div
       id="arch-map-wrapper"
@@ -683,6 +699,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         }}
       >
         <svg
+          ref={svgRef}
           viewBox="-49 -41.5 98 88.5"
           xmlns="http://www.w3.org/2000/svg"
           className="h-full w-full max-h-[92vh]"
@@ -736,8 +753,14 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
               />
             );
           })}
+
+          {/* Navi enters every lot B slot along its 4.75 long side; the line stops at the slot edge */}
+          {shouldShowNavi && guideRoute && <NaviGuide route={guideRoute} slotLength={4.75} pathRef={guidePathRef} />}
         </svg>
       </div>
+
+      {/* Outside the zoom/pan wrapper so Navi keeps its size; the guide path inside the svg follows the zoom */}
+      {shouldShowNavi && guideTarget && <NaviWalker routeKey={guideTarget.id} svgRef={svgRef} pathRef={guidePathRef} />}
     </div>
   );
 };

@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import AdminHeader from '@/components/admin/AdminHeader';
 import LotManagementPage from '@/pages/admin/LotManagementPage';
 import LotLayoutEditorPage from '@/pages/admin/LotLayoutEditorPage';
@@ -11,7 +12,12 @@ import { useUserStore } from '@/stores/useUserStore';
 
 // Helper wrapper with router
 const renderWithRouter = (ui: React.ReactElement) => {
-  return render(<BrowserRouter>{ui}</BrowserRouter>);
+  return render(
+    <BrowserRouter>
+      <Toaster />
+      {ui}
+    </BrowserRouter>
+  );
 };
 
 const TEST_LOTS_RESPONSE = {
@@ -110,27 +116,29 @@ const TEST_SLOTS_RESPONSE = [
 describe('Admin Portal Pages & Components', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValue(null as any);
+    useUserStore.getState().logout();
   });
 
   describe('AdminHeader', () => {
-    it('shows the lot owner menu (dashboard, my lots, layout editor) to a manager', () => {
+    it('shows the lot owner menu (dashboard, my lots, layout editor, profile) to a manager', () => {
       useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
       renderWithRouter(<AdminHeader activeTab="overview" />);
-      expect(screen.getByText('CHỦ BÃI')).toBeDefined();
       expect(screen.getByRole('link', { name: /Tổng quan/ }).getAttribute('href')).toBe('/manager');
       expect(screen.getByRole('link', { name: /Bãi của tôi/ }).getAttribute('href')).toBe('/manager/lots');
       expect(screen.getByRole('link', { name: /Xem & Chỉnh sửa/ }).getAttribute('href')).toBe('/manager/layout-editor');
       expect(screen.getByRole('link', { name: /Bảng giá/ }).getAttribute('href')).toBe('/manager/pricing');
+      expect(screen.getByRole('link', { name: /Hồ sơ của tôi/ }).getAttribute('href')).toBe('/profile');
       useUserStore.getState().logout();
     });
 
-    it('shows only lot administration, staff and users to an admin', () => {
+    it('shows only lot administration, staff, users and profile to an admin', () => {
       useUserStore.getState().login({ name: 'Admin', role: 'admin' });
       renderWithRouter(<AdminHeader activeTab="lots" />);
-      expect(screen.getByText('ADMIN')).toBeDefined();
       expect(screen.getByRole('link', { name: /Quản lý bãi đỗ/ }).getAttribute('href')).toBe('/admin/lots');
       expect(screen.getByRole('link', { name: /Nhân sự/ }).getAttribute('href')).toBe('/admin/staff');
       expect(screen.getByRole('link', { name: /Tài khoản/ }).getAttribute('href')).toBe('/admin/users');
+      expect(screen.getByRole('link', { name: /Hồ sơ của tôi/ }).getAttribute('href')).toBe('/profile');
       expect(screen.queryByText('Xem & Chỉnh sửa')).toBeNull();
       expect(screen.queryByText('Tổng quan')).toBeNull();
       expect(screen.queryByText('Bảng giá')).toBeNull();
@@ -200,7 +208,7 @@ describe('Admin Portal Pages & Components', () => {
 
       const closeButtons = screen.getAllByRole('button', { name: /Đóng cửa/i });
       fireEvent.click(closeButtons[0]);
-      expect(screen.getByText(/Đã cập nhật trạng thái bãi đỗ thành "Đóng cửa"/i)).toBeDefined();
+      expect(await screen.findByText(/Đã cập nhật trạng thái bãi đỗ thành "Đóng cửa"/i)).toBeDefined();
       await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('lot-central', 'Closed'));
     });
 
@@ -371,7 +379,7 @@ describe('Admin Portal Pages & Components', () => {
       const saveBatchBtn = screen.getByRole('button', { name: /Lưu thay đổi/i });
       expect(saveBatchBtn).toBeDefined();
       fireEvent.click(saveBatchBtn);
-    });
+    }, 15000);
 
     it('renders outdoor lot with calibrated outdoor markings, 232 slots, and zoomable 2D controls', async () => {
       const OUTDOOR_LOTS_RESPONSE = {

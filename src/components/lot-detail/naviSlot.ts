@@ -6,6 +6,8 @@ export const SELECT_SLOT = 'navi-select-slot';
 
 export interface OpenNaviChatDetail {
   message?: string;
+  /** Answer next to the launcher and keep the chat closed, so the map stays visible. */
+  quiet?: boolean;
 }
 
 export interface SlotRequest {
@@ -22,9 +24,9 @@ const MAP_ROUTES: Record<string, string> = {
   'lot-outdoor': 'lot-outdoor',
 };
 
-/** Opens the Navi chat and sends the question as if the user typed it. */
-export const askNavi = (message: string) =>
-  window.dispatchEvent(new CustomEvent<OpenNaviChatDetail>(OPEN_NAVI_CHAT, { detail: { message } }));
+/** Sends the question to Navi as if the user typed it; opens the chat unless `quiet`. */
+export const askNavi = (message: string, options: { quiet?: boolean } = {}) =>
+  window.dispatchEvent(new CustomEvent<OpenNaviChatDetail>(OPEN_NAVI_CHAT, { detail: { message, ...options } }));
 
 /** The slot of a "select_slot" action from the assistant; null for any other action. */
 export const slotOf = (action: AssistantAction): SlotRequest | null =>

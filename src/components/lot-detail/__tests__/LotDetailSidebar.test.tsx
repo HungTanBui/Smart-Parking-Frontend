@@ -348,4 +348,23 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(onBookSpot).toHaveBeenCalledTimes(1);
     expect(onBookSpot).toHaveBeenCalledWith('G-N05');
   });
+
+  it('does not render directions, save, share, call, booking buttons, or star rating when isStaff is true', () => {
+    render(
+      <LotDetailSidebar
+        facilityInfo={mockFacilityInfo}
+        activeTab="overview"
+        onTabChange={vi.fn()}
+        isStaff={true}
+      />
+    );
+
+    expect(screen.queryByText('4.8')).not.toBeInTheDocument();
+    expect(screen.queryByText(/đánh giá/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Đường đi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lưu')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chia sẻ')).not.toBeInTheDocument();
+    expect(screen.queryByText('Gọi điện')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tiếp tục đặt chỗ này')).not.toBeInTheDocument();
+  });
 });

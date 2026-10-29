@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import StaffManagementPage from '../StaffManagementPage';
 import { userService, StaffUserItem } from '@/services/api/user.service';
@@ -101,7 +101,7 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
       totalPages: 1,
     } as any);
 
-    vi.spyOn(SignalRService, 'onStaffAssignmentChanged').mockReturnValue(() => {});
+    vi.spyOn(SignalRService, 'onStaffAssignmentChanged').mockReturnValue(() => { });
   });
 
   const renderPage = () =>
@@ -120,14 +120,15 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     expect(screen.getByText('Tổng số nhân sự')).toBeDefined();
     expect(screen.getByText('Đang làm việc tại bãi')).toBeDefined();
 
-    await screen.findByText('Nguyễn Văn An');
+    await screen.findAllByText('Nguyễn Văn An');
 
     // Table headers
     expect(screen.getByText('Thay đổi gần nhất')).toBeDefined();
 
     // Staff names in table
-    expect(screen.getByText('Nguyễn Văn An')).toBeDefined();
-    expect(screen.getByText('Trần Thị Bình')).toBeDefined();
+    const staffTable = screen.getByTestId('staff-table');
+    expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+    expect(within(staffTable).getByText('Trần Thị Bình')).toBeDefined();
 
     // Assigned lot for staff 1 (present in both table row and filter option)
     expect(screen.getAllByText('Bãi xe Trung tâm').length).toBeGreaterThan(0);
@@ -144,16 +145,18 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('Nguyễn Văn An')).toBeDefined();
-      expect(screen.getByText('Trần Thị Bình')).toBeDefined();
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+      expect(within(staffTable).getByText('Trần Thị Bình')).toBeDefined();
     });
 
     const searchInput = screen.getByPlaceholderText(/Tìm theo họ tên nhân viên/i);
     fireEvent.change(searchInput, { target: { value: 'Bình' } });
 
     await waitFor(() => {
-      expect(screen.queryByText('Nguyễn Văn An')).toBeNull();
-      expect(screen.getByText('Trần Thị Bình')).toBeDefined();
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).queryByText('Nguyễn Văn An')).toBeNull();
+      expect(within(staffTable).getByText('Trần Thị Bình')).toBeDefined();
     });
   });
 
@@ -161,9 +164,9 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Tất cả bãi xe' })).toBeDefined();
-      expect(screen.getByRole('option', { name: 'Bãi xe Trung tâm' })).toBeDefined();
-      expect(screen.getByRole('option', { name: 'Bãi xe Ngoài trời B' })).toBeDefined();
+      expect(screen.getAllByRole('option', { name: 'Tất cả bãi xe' }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('option', { name: 'Bãi xe Trung tâm' }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('option', { name: 'Bãi xe Ngoài trời B' }).length).toBeGreaterThan(0);
       expect(screen.getByRole('option', { name: 'Chưa phân bãi' })).toBeDefined();
 
       // Ensure no count suffixes like (2), (1 NV), or (0) exist in options
@@ -196,7 +199,8 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('Nguyễn Văn An')).toBeDefined();
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
     });
 
     // Staff 1 is assigned to 'Bãi xe Trung tâm', click edit button
@@ -246,6 +250,158 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     fireEvent.click(saveBtn);
     await waitFor(() => {
       expect(toastSpy).toHaveBeenCalledWith('Đã cập nhật thông tin nhân sự!');
+    });
+  });
+
+  it('opens create staff modal when clicking "Thêm nhân viên" button', async () => {
+    render(
+      <BrowserRouter>
+        <StaffManagementPage />
+      </BrowserRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Quản lý Nhân sự')).toBeDefined();
+    });
+
+    const addBtn = screen.getByRole('button', { name: /Thêm nhân viên/i });
+    expect(addBtn).toBeDefined();
+
+    fireEvent.click(addBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('Thêm nhân viên mới')).toBeDefined();
+      expect(screen.getByPlaceholderText('nhanvien@spacein.vn')).toBeDefined();
+    });
+  });
+
+  it('renders staff assignment history section without lot-code, status, or assigned-by columns', async () => {
+    renderPage();
+
+    // Verify section title and table
+    await waitFor(() => {
+      expect(screen.getByText('Lịch sử phân bãi trực')).toBeDefined();
+    });
+
+    const historyTable = screen.getByTestId('history-table');
+    expect(historyTable).toBeDefined();
+
+    // Verify headers do NOT have 'Trạng thái' or 'Người chỉ định'
+    expect(within(historyTable).queryByText('Trạng thái')).toBeNull();
+    expect(within(historyTable).queryByText('Người chỉ định')).toBeNull();
+
+    // Verify assignment history row content (no lot-code LOT-01, no status badge)
+    expect(within(historyTable).getByText('Nguyễn Văn An')).toBeDefined();
+    expect(within(historyTable).getByText('staff1@gmail.com')).toBeDefined();
+    expect(within(historyTable).getByText('Bãi xe Trung tâm')).toBeDefined();
+    expect(within(historyTable).queryByText('LOT-01')).toBeNull();
+    expect(within(historyTable).queryByText('Đang trực')).toBeNull();
+    expect(within(historyTable).getByText('Ca sáng chốt vào')).toBeDefined();
+
+    // Verify history filter input
+    const historySearch = screen.getByPlaceholderText(/Tìm theo nhân viên, bãi xe, ghi chú.../i);
+    expect(historySearch).toBeDefined();
+  });
+
+  it('renders pagination footer with 6 items per page and page navigation controls', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+    });
+
+    // Check pagination footer
+    expect(screen.getAllByText(/Hiển thị/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/trên tổng số/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole('navigation', { name: /Phân trang nhân sự/i })).toBeDefined();
+  });
+  it('renders lot name as plain text without button in BÃI LÀM VIỆC column', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+    });
+
+    const staffTable = screen.getByTestId('staff-table');
+    // BÃI LÀM VIỆC is plain text, not a button
+    const lotCellText = within(staffTable).getByText('Bãi xe Trung tâm');
+    expect(lotCellText.closest('button')).toBeNull();
+  });
+
+  it('supports sorting history by latest and earliest, and shows history pagination', async () => {
+    const multiAssignments: StaffAssignmentItem[] = [
+      {
+        id: 'assign-1',
+        staffUserId: 'staff-uuid-1',
+        parkingLotId: 'lot-central',
+        lotName: 'Bãi xe Trung tâm',
+        lotCode: 'LOT-01',
+        assignedFrom: '2026-01-01T08:00:00Z',
+        isActive: false,
+        note: 'Bản ghi cũ nhất',
+      },
+      {
+        id: 'assign-2',
+        staffUserId: 'staff-uuid-1',
+        parkingLotId: 'lot-central',
+        lotName: 'Bãi xe Trung tâm',
+        lotCode: 'LOT-01',
+        assignedFrom: '2026-10-15T08:00:00Z',
+        isActive: true,
+        note: 'Bản ghi mới nhất',
+      },
+    ];
+
+    vi.spyOn(staffAssignmentService, 'getAssignments').mockImplementation(async ({ activeOnly }: any) => ({
+      success: true,
+      message: 'OK',
+      data: activeOnly ? [multiAssignments[1]] : multiAssignments,
+    }));
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('Lịch sử phân bãi trực')).toBeDefined();
+    });
+
+    const sortSelect = screen.getByLabelText('Sắp xếp thời gian phân bãi') as HTMLSelectElement;
+    expect(sortSelect).toBeDefined();
+    expect(sortSelect.value).toBe('latest');
+
+    // Default latest first: 'Bản ghi mới nhất' should appear before 'Bản ghi cũ nhất'
+    const historyTable = screen.getByTestId('history-table');
+    expect(within(historyTable).getByText('Bản ghi mới nhất')).toBeDefined();
+    expect(within(historyTable).getByText('Bản ghi cũ nhất')).toBeDefined();
+
+    // Change sort to earliest
+    fireEvent.change(sortSelect, { target: { value: 'earliest' } });
+    expect(sortSelect.value).toBe('earliest');
+
+    // History pagination exists
+    expect(screen.getByRole('navigation', { name: /Phân trang lượt phân bãi/i })).toBeDefined();
+  });
+
+  it('handles paged response format from getStaffUsers without error', async () => {
+    vi.spyOn(userService, 'getStaffUsers').mockResolvedValue({
+      success: true,
+      message: 'OK',
+      data: {
+        items: mockStaff,
+        page: 1,
+        pageSize: 6,
+        totalCount: mockStaff.length,
+        totalPages: 1,
+      } as any,
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+      expect(within(staffTable).getByText('Trần Thị Bình')).toBeDefined();
     });
   });
 });
