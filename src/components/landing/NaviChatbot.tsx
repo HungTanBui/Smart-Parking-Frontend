@@ -552,7 +552,21 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
     ask((signal) => assistantService.resolveAction(convId, action.id, confirm, signal));
   };
 
+  // Two clicks: the first only arms the button for 3 s, so one stray click does not wipe the chat (team audit 29/10)
+  const [clearArmed, setClearArmed] = useState(false);
+  useEffect(() => {
+    if (!clearArmed) return;
+    const t = setTimeout(() => setClearArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [clearArmed]);
+
   const handleClearHistory = () => {
+    if (!clearArmed) {
+      setClearArmed(true);
+      setAnnouncement('Bấm lần nữa để xóa đoạn chat.');
+      return;
+    }
+    setClearArmed(false);
     stopVoice();
     if (conversationId.current) {
       assistantService.endConversation(conversationId.current).catch(() => { });
@@ -717,11 +731,12 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                 <button
                   onClick={handleClearHistory}
                   disabled={isThinking}
-                  title="Xóa đoạn chat"
-                  aria-label="Xóa đoạn chat"
-                  className="p-2 rounded-lg text-emerald-200/70 hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer"
+                  title={clearArmed ? 'Bấm lần nữa để xóa' : 'Xóa đoạn chat'}
+                  aria-label={clearArmed ? 'Bấm lần nữa để xóa đoạn chat' : 'Xóa đoạn chat'}
+                  className={`p-2 rounded-lg flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 ${clearArmed ? 'bg-red-600 text-white' : 'text-emerald-200/70 hover:text-white hover:bg-white/10'}`}
                 >
                   <Trash2 size={16} />
+                  {clearArmed && <span>Xóa?</span>}
                 </button>
                 <button
                   onClick={() => setIsExpanded((v) => !v)}

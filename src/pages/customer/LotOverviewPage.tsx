@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
@@ -33,6 +34,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   const isOutdoor = lotId === 'lot-outdoor' || lotId === 'lot-b' || lotId?.includes('outdoor');
   // Backend code of the lot shown here (facility-info, Navi's slot suggestions)
   const lotCode = isOutdoor ? 'lot-outdoor' : 'bai-xe-nguyen-hue';
+  // An unknown id ("/lots/B/map") used to show lot A silently (team audit 29/10); send the user back to the lot list
+  const knownLot = isOutdoor || ['lot-central', 'lot-a', 'bai-xe-nguyen-hue'].includes(lotId);
+  useEffect(() => {
+    if (!knownLot) {
+      toast.error('Không tìm thấy bãi xe này.');
+      navigate('/find', { replace: true });
+    }
+  }, [knownLot, navigate]);
 
   const floorList = isOutdoor
     ? [{ index: 0, label: 'Ngoài trời' }]

@@ -39,6 +39,9 @@ import { SignalRService } from '@/services/realtime/signalr.service';
 import { NavigationService } from '@/services/api/navigation.service';
 import { useVehicleLocation } from '@/hooks/useVehicleLocation';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import type { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+
+const firstBlockText = (p: LotPricingPolicy) => `${p.firstBlockPrice.toLocaleString('vi-VN')} đ/${p.firstBlockMinutes} phút`;
 
 export interface ParkingLotSummary {
   id: string;
@@ -274,6 +277,8 @@ export default function FindParkingPage() {
   const [showLocationErrorToast, setShowLocationErrorToast] = useState(false);
   const [facilityInfoMap, setFacilityInfoMap] = useState<Record<string, ParkingFacilityInfoDto>>({});
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  // Current tariff per lot from the Parking service, so the card shows what the exit gate and Navi charge
+  const [pricingMap, setPricingMap] = useState<Record<string, LotPricingPolicy>>({});
   const [etaMap, setEtaMap] = useState<Record<string, { distanceText: string; durationText: string; distanceMeters: number }>>({});
 
   // Đồng bộ số chỗ trống và thông tin thực tế từ database cho từng bãi xe bên ngoài
@@ -294,11 +299,17 @@ export default function FindParkingPage() {
 
       const distance = eta?.distanceText || haversineText;
       const distanceMeters = eta?.distanceMeters || haversineMeters;
+      // Goong gives the driving distance once it answers; until then it is straight-line, so say which (personas 29/10: "4,31 km became 21,31 km")
+      const distanceKind = eta?.distanceText ? 'đường đi' : 'đường chim bay';
+      const pricing = pricingMap[lot.id];
+      const priceDisplay = pricing ? firstBlockText(pricing) : lot.priceDisplay;
 
       if (!dbInfo) {
         return {
           ...lot,
+          priceDisplay,
           distance,
+          distanceKind,
           distanceMeters,
           haversineMeters,
           haversineText,
@@ -312,7 +323,9 @@ export default function FindParkingPage() {
         ...lot,
         name: dbInfo.name || lot.name,
         address: dbInfo.address || lot.address,
+        priceDisplay,
         distance,
+        distanceKind,
         distanceMeters,
         haversineMeters,
         haversineText,
@@ -324,7 +337,7 @@ export default function FindParkingPage() {
         status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied',
       };
     });
-  }, [facilityInfoMap, etaMap, vehicleLocation, userLocation]);
+  }, [facilityInfoMap, pricingMap, etaMap, vehicleLocation, userLocation]);
 
   // Selected Lot object
   const selectedLot = useMemo(() => {
@@ -364,6 +377,9 @@ export default function FindParkingPage() {
               if (match) {
                 if (typeof item.hourlyPrice === 'number') match.hourlyPrice = item.hourlyPrice;
                 if (typeof item.hasEvCharging === 'boolean') match.hasEV = item.hasEvCharging;
+                ParkingLotService.getCurrentPricing(item.id).then((pricing) => {
+                  if (pricing) setPricingMap((prev) => ({ ...prev, [match.id]: pricing }));
+                });
               }
             });
           }
@@ -459,7 +475,8 @@ export default function FindParkingPage() {
       dbInfo?.imageUrl || selectedLot.thumbnail || (isOutdoor ? '/outdoor-parking-hero.jpg' : '/parking_cctv.jpg');
     const rating = dbInfo?.rating ?? selectedLot.rating ?? (isOutdoor ? 4.8 : 4.9);
     const reviewCount = dbInfo?.reviewCount ?? selectedLot.reviewsCount ?? (isOutdoor ? 342 : 875);
-    const basePrice = isOutdoor ? '25.000 đ' : '30.000 đ';
+    const pricing = pricingMap[selectedLot.id];
+    const basePrice = pricing ? `${pricing.firstBlockPrice.toLocaleString('vi-VN')} đ` : isOutdoor ? '25.000 đ' : '30.000 đ';
     const areaSubtext = isOutdoor
       ? 'Nhiêu Lộc, TP. Hồ Chí Minh • 550 Cách Mạng Tháng Tám'
       : 'Diên Hồng, TP. Hồ Chí Minh • 332 Tô Hiến Thành';
@@ -508,6 +525,7 @@ export default function FindParkingPage() {
       rating,
       reviewCount,
       basePrice,
+      firstBlockMinutes: pricing?.firstBlockMinutes ?? 90,
       isOutdoor,
       floors,
       availPercent,
@@ -515,7 +533,7 @@ export default function FindParkingPage() {
       resPercent,
       maintPercent,
     };
-  }, [selectedLot, facilityInfoMap, etaMap]);
+  }, [selectedLot, facilityInfoMap, pricingMap, etaMap]);
 
   // Navi's "Bảng giá" chip asks about the lot shown in the detail panel
   const setActiveLot = useParkingLotStore((st) => st.setActiveLot);
@@ -1929,6 +1947,7 @@ export default function FindParkingPage() {
                             </div>
                             <span className="text-[11px] text-[var(--text-muted)] shrink-0">
                               {lot.distance}
+                              {'distanceKind' in lot && <span className="opacity-80"> · {lot.distanceKind}</span>}
                             </span>
                           </div>
 
@@ -2358,7 +2377,7 @@ export default function FindParkingPage() {
                               <div className="text-sm font-bold text-[var(--text-main)]">
                                 {lotDetails.basePrice}{' '}
                                 <span className="text-xs font-normal text-[var(--text-muted)]">
-                                  / 90 phút đầu
+                                  / {lotDetails.firstBlockMinutes} phút đầu
                                 </span>
                               </div>
                               <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -2487,7 +2506,7 @@ export default function FindParkingPage() {
                             <span className="font-bold text-[var(--status-avail)]">Miễn phí</span>
                           </div>
                           <div className="flex items-center justify-between py-1">
-                            <span className="text-[var(--text-muted)] font-medium">90 phút đầu tiên:</span>
+                            <span className="text-[var(--text-muted)] font-medium">{lotDetails.firstBlockMinutes} phút đầu tiên:</span>
                             <span className="font-bold text-[var(--text-main)]">
                               {lotDetails.basePrice}
                             </span>
