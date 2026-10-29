@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 // @ts-ignore
 import { generateBuildingSlots, BUILDING_CONFIG } from '@/three-engine/building/data/buildingConfig.js';
 // @ts-ignore
@@ -8,6 +9,7 @@ import { SignalRService } from '@/services/realtime/signalr.service';
 import { buildGuideRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { getSlotVisuals } from '@/utils/slotVisuals';
+import { useUserStore } from '@/stores/useUserStore';
 
 // Kept here so existing imports of the lot A map keep working
 export { walkFacing } from './naviRoute';
@@ -18,6 +20,7 @@ interface ParkingSVGMapProps {
   selectedSlotId?: string | null;
   onSlotSelect?: (slot: any) => void;
   className?: string;
+  isStaff?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -180,7 +183,12 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   const y = slot.position.z;
   const rotationDeg = (slot.rotationY * 180) / Math.PI;
 
-  const label = `${slot.rowCode}${String(slot.col).padStart(2, '0')}`;
+  // Xóa mọi tiền tố tầng (ví dụ "1-A01" -> "A01", "G-A01" -> "A01", "1-J01" -> "J01")
+  const rawId = slot.id || `${slot.rowCode || ''}${String(slot.col || '').padStart(2, '0')}`;
+  const cleanId = rawId.replace(/^(\d+|G|F\d+)-/i, '').trim();
+  const label = cleanId;
+  const cleanRowCode = (slot.rowCode || '').replace(/^(\d+|G|F\d+)-/i, '').trim();
+  const displayTop = cleanRowCode || cleanId.replace(/[0-9]/g, '');
   const isVerticalSlot = Math.abs(Math.cos(slot.rotationY)) > 0.5;
 
   return (
@@ -195,10 +203,10 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
         e.stopPropagation();
         // Maintenance: Chặn người dùng sử dụng / chọn ô đỗ này
         if (isMaintenance) return;
-        onSelect(slot);
+        onSelect({ ...slot, id: cleanId });
       }}
     >
-      <title>{slot.id}</title>
+      <title>{cleanId}</title>
       <rect
         x={-w / 2}
         y={-h / 2}
@@ -216,15 +224,15 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
         textAnchor="middle"
         dominantBaseline="central"
         fill={textColor}
-        fontSize={isVerticalSlot ? "0.9" : "1.1"}
+        fontSize={isVerticalSlot ? "0.85" : "0.95"}
         fontWeight="700"
         style={{ userSelect: 'none' }}
         transform={`rotate(${rotationDeg})`}
       >
         {isVerticalSlot ? (
           <>
-            <tspan x="0" dy="-0.4em">{slot.rowCode}</tspan>
-            <tspan x="0" dy="1.1em">{String(slot.col).padStart(2, '0')}</tspan>
+            <tspan x="0" dy="-0.45em" fontSize="0.75">{displayTop}</tspan>
+            <tspan x="0" dy="1.15em" fontSize="0.8">{String(slot.col).padStart(2, '0')}</tspan>
           </>
         ) : (
           label
@@ -240,11 +248,12 @@ ParkingSlotItem.displayName = 'ParkingSlotItem';
 // 3. MAIN COMPONENT: PARKING SVG MAP
 // ─────────────────────────────────────────────────────────────────────────────
 export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
-  lotId: _lotId,
+  lotId,
   floorId,
   selectedSlotId,
   onSlotSelect,
-  className = ''
+  className = '',
+  isStaff = false
 }) => {
   // 1. Nguồn dữ liệu slot đồng bộ 100% với mô hình 3D
   const allSlots = useMemo(() => generateBuildingSlots(), []);
@@ -284,51 +293,60 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   // 4. Lấy dữ liệu toàn bộ bãi đỗ từ Database API ngay khi mount
   useEffect(() => {
     let isCancelled = false;
-    ParkingSpotService.getSlots().then((apiSlots) => {
+    ParkingSpotService.getSlots(null, lotId).then((apiSlots) => {
       if (isCancelled || !apiSlots || apiSlots.length === 0) return;
       const statusMap: Record<string, { status: string; plate?: string | null }> = {};
       apiSlots.forEach((s) => {
-        statusMap[s.slotCode] = {
+        const clean = s.slotCode.includes('-') ? s.slotCode.split('-')[1] : s.slotCode;
+        const info = {
           status: STATUS_ENUM_TO_STRING[s.status] || 'available',
           plate: s.currentPlateNumber,
         };
+        statusMap[s.slotCode] = info;
+        statusMap[clean] = info;
       });
       setLiveSlotsMap((prev) => ({ ...prev, ...statusMap }));
     });
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [lotId]);
 
   // Làm mới tầng hiện tại khi activeFloorIndex thay đổi
   useEffect(() => {
     let isCancelled = false;
-    ParkingSpotService.getSlots(activeFloorIndex).then((apiSlots) => {
+    ParkingSpotService.getSlots(activeFloorIndex, lotId).then((apiSlots) => {
       if (isCancelled || !apiSlots || apiSlots.length === 0) return;
       const statusMap: Record<string, { status: string; plate?: string | null }> = {};
       apiSlots.forEach((s) => {
-        statusMap[s.slotCode] = {
+        const clean = s.slotCode.includes('-') ? s.slotCode.split('-')[1] : s.slotCode;
+        const info = {
           status: STATUS_ENUM_TO_STRING[s.status] || 'available',
           plate: s.currentPlateNumber,
         };
+        statusMap[s.slotCode] = info;
+        statusMap[clean] = info;
       });
       setLiveSlotsMap((prev) => ({ ...prev, ...statusMap }));
     });
     return () => {
       isCancelled = true;
     };
-  }, [activeFloorIndex]);
+  }, [activeFloorIndex, lotId]);
 
   // 5. Lắng nghe cập nhật Real-time từ SignalR Hub (cập nhật tức thời không cần đổi tầng)
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
       const statusStr = STATUS_ENUM_TO_STRING[updatedSlot.status] || 'available';
+      const clean = updatedSlot.slotCode.includes('-') ? updatedSlot.slotCode.split('-')[1] : updatedSlot.slotCode;
+      const info = {
+        status: statusStr,
+        plate: updatedSlot.currentPlateNumber,
+      };
       setLiveSlotsMap((prev) => ({
         ...prev,
-        [updatedSlot.slotCode]: {
-          status: statusStr,
-          plate: updatedSlot.currentPlateNumber,
-        },
+        [updatedSlot.slotCode]: info,
+        [clean]: info,
       }));
     });
 
@@ -338,17 +356,19 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   }, []);
 
   // Xử lý click chọn slot (tham chiếu hàm ổn định cho React.memo)
-  const handleSlotClick = useCallback((slot: any) => {
-    if (activeSelectedId === slot.id) {
+    const handleSlotClick = useCallback((slot: any) => {
+    const cleanId = (slot.id && slot.id.includes('-') ? slot.id.split('-')[1] : slot.id) || `${slot.rowCode}${String(slot.col).padStart(2, '0')}`;
+    if (activeSelectedId === slot.id || activeSelectedId === cleanId) {
       handleClearSelection();
       onSlotSelect?.(null);
       bus.emit('slot:clear-selection');
     } else {
       setSuppressedHoverId(null);
-      setInternalSelectedId(slot.id);
-      const live = liveSlotsMap[slot.id];
+      setInternalSelectedId(cleanId);
+      const live = liveSlotsMap[cleanId] || liveSlotsMap[slot.id];
       const eff = {
         ...slot,
+        id: cleanId,
         status: live ? live.status : slot.status,
         vehicle: live?.plate ? { ...(slot.vehicle || {}), plate: live.plate } : slot.vehicle,
       };
@@ -369,19 +389,89 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
     setSuppressedHoverId(null);
   }, []);
 
+  // Trạng thái Zoom & Pan tương tác người dùng
+  const [zoomLevel, setZoomLevel] = useState<number>(1.0);
+  const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const isDraggingRef = useRef(false);
+  const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  // Reset zoom khi đổi tầng hoặc đổi bãi
+  useEffect(() => {
+    setZoomLevel(1.0);
+    setPanOffset({ x: 0, y: 0 });
+  }, [floorId, lotId]);
+
+  const handleZoomIn = () => {
+    setZoomLevel((prev) => Math.min(Number((prev + 0.25).toFixed(2)), 2.5));
+  };
+
+  const handleZoomOut = () => {
+    setZoomLevel((prev) => {
+      const next = Math.max(Number((prev - 0.25).toFixed(2)), 1.0);
+      if (next <= 1.0) {
+        setPanOffset({ x: 0, y: 0 });
+      }
+      return next;
+    });
+  };
+
+  const handleResetZoom = () => {
+    setZoomLevel(1.0);
+    setPanOffset({ x: 0, y: 0 });
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey || zoomLevel > 1.0) {
+      e.preventDefault();
+      if (e.deltaY < 0) {
+        handleZoomIn();
+      } else {
+        handleZoomOut();
+      }
+    }
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (zoomLevel > 1.0) {
+      isDraggingRef.current = true;
+      dragStartRef.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isDraggingRef.current && zoomLevel > 1.0) {
+      setPanOffset({
+        x: e.clientX - dragStartRef.current.x,
+        y: e.clientY - dragStartRef.current.y,
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    isDraggingRef.current = false;
+  };
+
   // Kích thước toà nhà từ config
   const buildingWidth = BUILDING_CONFIG.dimensions.width;
   const buildingDepth = BUILDING_CONFIG.dimensions.depth;
 
   const svgRef = useRef<SVGSVGElement>(null);
   const guidePathRef = useRef<SVGPathElement>(null);
+  const userRole = useUserStore((s) => s.role);
+  const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   const guideTarget = floorSlots.find(
     (s: any) => s.id === activeSelectedId && (liveSlotsMap[s.id]?.status ?? s.status) === 'available',
   );
+  const shouldShowNavi = !isEffectiveStaff && Boolean(guideTarget);
 
   return (
     <div
       className={`parking-svg-container relative w-full h-full flex items-center justify-center p-2 bg-[var(--scene-bg)] select-none overflow-hidden ${className}`}
+      onWheel={handleWheel}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      style={{ cursor: zoomLevel > 1.0 ? (isDraggingRef.current ? 'grabbing' : 'grab') : 'default' }}
       onClick={(e) => {
         if ((e.target as HTMLElement).tagName === 'svg' || (e.target as HTMLElement).classList?.contains('parking-svg-container')) {
           handleClearSelection();
@@ -390,7 +480,50 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
         }
       }}
     >
-      <svg
+      {/* Thanh công cụ Zoom In / Zoom Out / Reset nhỏ gọn trực quan giống bãi B */}
+      <div className="absolute bottom-4 right-4 z-20 flex flex-col gap-1.5 p-1 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-lg">
+        <button
+          type="button"
+          onClick={handleZoomIn}
+          title="Phóng to bản đồ"
+          aria-label="Phóng to bản đồ"
+          className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] active:scale-95 transition-all cursor-pointer"
+        >
+          <ZoomIn size={16} />
+        </button>
+        <button
+          type="button"
+          onClick={handleZoomOut}
+          title="Thu nhỏ bản đồ"
+          aria-label="Thu nhỏ bản đồ"
+          disabled={zoomLevel <= 1.0}
+          className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer"
+        >
+          <ZoomOut size={16} />
+        </button>
+        <button
+          type="button"
+          onClick={handleResetZoom}
+          title="Khôi phục góc nhìn chuẩn"
+          aria-label="Khôi phục góc nhìn chuẩn"
+          disabled={zoomLevel <= 1.0 && panOffset.x === 0 && panOffset.y === 0}
+          className="size-8 rounded-xl flex items-center justify-center text-[var(--primary)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer text-xs font-bold"
+        >
+          <RotateCcw size={14} />
+        </button>
+        <div className="text-[9px] font-bold text-center text-[var(--text-muted)] py-0.5 select-none">
+          {Math.round(zoomLevel * 100)}%
+        </div>
+      </div>
+
+      <div
+        className="w-full h-full flex items-center justify-center transition-transform duration-75"
+        style={{
+          transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomLevel})`,
+          transformOrigin: 'center center',
+        }}
+      >
+        <svg
         ref={svgRef}
         viewBox="-50 -28 100 58"
         xmlns="http://www.w3.org/2000/svg"
@@ -437,12 +570,13 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
           />
         ))}
 
-        {guideTarget && (
+        {shouldShowNavi && guideTarget && (
           <NaviGuide route={buildGuideRoute(activeFloorIndex, guideTarget)} slotLength={guideTarget.length} pathRef={guidePathRef} />
         )}
       </svg>
+      </div>
 
-      {guideTarget && <NaviWalker routeKey={`${activeFloorIndex}:${guideTarget.id}`} svgRef={svgRef} pathRef={guidePathRef} />}
+      {shouldShowNavi && guideTarget && <NaviWalker routeKey={`${activeFloorIndex}:${guideTarget.id}`} svgRef={svgRef} pathRef={guidePathRef} />}
     </div>
   );
 };

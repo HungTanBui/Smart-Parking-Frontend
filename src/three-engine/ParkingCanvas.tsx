@@ -67,9 +67,10 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       let lotJsonConfig: any = null;
 
       const isOutdoor =
-        isOutdoorProp ||
+        Boolean(isOutdoorProp) ||
         lotId === 'lot-outdoor' ||
         lotId === 'lot-b' ||
+        lotId?.toLowerCase() === '173144ff-f269-407c-921c-a38255947946' ||
         lotId === 'parking-facility-outdoor-aerial-200' ||
         Boolean(lotId?.toLowerCase().includes('outdoor'));
 
@@ -115,7 +116,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       // 2. Lấy dữ liệu thực tế từ Database API để đồng bộ 100% với 3D
       const slots = generateBuildingSlots();
       try {
-        const apiSlots = await ParkingSpotService.getSlots();
+        const apiSlots = await ParkingSpotService.getSlots(null, lotId);
         if (apiSlots && apiSlots.length > 0) {
           const apiMap = new Map(apiSlots.map((s) => [s.slotCode, s]));
           slots.forEach((slot: any) => {
@@ -154,9 +155,12 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
         });
         viewerRef.current = viewer;
 
-        // If floorId was already selected before mount, apply isolation
+        // If floorId was already selected before mount, apply isolation; ngược lại luôn để toàn cảnh và có xe
         if (floorId !== undefined && floorId !== null) {
           bus.emit('ui:isolate-floor', floorId);
+        } else {
+          bus.emit('ui:isolate-floor', null);
+          bus.emit('ui:toggle-vehicles', true);
         }
       } catch (err) {
         console.error('[ParkingCanvas] Error initializing 3D viewer:', err);
@@ -180,7 +184,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       viewerRef.current?.dispose?.();
       viewerRef.current = null;
     };
-  }, [lotId, ui, configUrl]);
+  }, [lotId, ui, configUrl, isOutdoorProp]);
 
   // Update theme dynamically without recreating the 3D scene
   useEffect(() => {

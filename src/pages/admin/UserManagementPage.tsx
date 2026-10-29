@@ -28,6 +28,7 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { toast } from 'sonner';
 import {
   ManagedUser,
   ManagedUserRole,
@@ -99,7 +100,7 @@ export const UserManagementPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState<number>(1);
   const pageSize = DEFAULT_USER_PAGE_SIZE;
 
-  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedUserForDetail, setSelectedUserForDetail] = useState<ManagedUser | null>(null);
   const [selectedUserForRoleModal, setSelectedUserForRoleModal] = useState<ManagedUser | null>(null);
@@ -118,10 +119,13 @@ export const UserManagementPage: React.FC = () => {
   });
 
   const showToast = (text: string, type: 'success' | 'error' | 'info' = 'success') => {
-    setToastMessage({ text, type });
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
+    if (type === 'error') {
+      toast.error(text);
+    } else if (type === 'info') {
+      toast.info(text);
+    } else {
+      toast.success(text);
+    }
   };
 
   const isCurrentUser = useCallback((user: ManagedUser): boolean => {
@@ -330,32 +334,6 @@ export const UserManagementPage: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
-        {/* Toast Alert */}
-        {toastMessage && (
-          <div
-            className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl border shadow-lg flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200 ${
-              toastMessage.type === 'error'
-                ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
-                : toastMessage.type === 'info'
-                ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
-                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
-            }`}
-          >
-            {toastMessage.type === 'error' ? (
-              <AlertCircle size={18} />
-            ) : (
-              <CheckCircle2 size={18} />
-            )}
-            <span className="text-sm font-semibold">{toastMessage.text}</span>
-            <button
-              onClick={() => setToastMessage(null)}
-              className="ml-2 hover:opacity-75 transition-opacity"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-
         {/* Top Control Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border-main)]">
           <div>
@@ -363,14 +341,9 @@ export const UserManagementPage: React.FC = () => {
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)]">
                 Quản lý Người dùng & Phân quyền
               </h1>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500">
-                <ShieldCheck size={12} />
-                Root Admin
-              </span>
+
             </div>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Tra cứu thông tin, phân quyền vai trò (Admin, Manager, Staff, User), kích hoạt/khóa tài khoản và tạo tài khoản mới.
-            </p>
+
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -538,7 +511,7 @@ export const UserManagementPage: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Tìm theo tên, email, số điện thoại, ID..."
+              placeholder="Tìm theo tên, email hoặc số điện thoại..."
               className="w-full pl-10 pr-4 py-2 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all"
             />
             {searchQuery && (
@@ -557,51 +530,46 @@ export const UserManagementPage: React.FC = () => {
             <div className="flex items-center gap-1 p-1 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs">
               <button
                 onClick={() => handleRoleFilterChange('all')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'all'
-                    ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'all'
+                  ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Tất cả vai trò
               </button>
               <button
                 onClick={() => handleRoleFilterChange('admin')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'admin'
-                    ? 'bg-[var(--bg-surface)] text-emerald-500 shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'admin'
+                  ? 'bg-[var(--bg-surface)] text-emerald-500 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Admin
               </button>
               <button
                 onClick={() => handleRoleFilterChange('manager')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'manager'
-                    ? 'bg-[var(--bg-surface)] text-blue-400 shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'manager'
+                  ? 'bg-[var(--bg-surface)] text-blue-400 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Quản lý
               </button>
               <button
                 onClick={() => handleRoleFilterChange('staff')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'staff'
-                    ? 'bg-[var(--bg-surface)] text-amber-400 shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'staff'
+                  ? 'bg-[var(--bg-surface)] text-amber-400 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Nhân viên
               </button>
               <button
                 onClick={() => handleRoleFilterChange('user')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedRoleFilter === 'user'
-                    ? 'bg-[var(--bg-surface)] text-slate-300 shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${selectedRoleFilter === 'user'
+                  ? 'bg-[var(--bg-surface)] text-slate-300 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
               >
                 Khách hàng
               </button>
@@ -670,9 +638,8 @@ export const UserManagementPage: React.FC = () => {
                     return (
                       <tr
                         key={user.id}
-                        className={`hover:bg-[var(--bg-surface-hover)]/50 transition-colors ${
-                          !user.isActive ? 'opacity-70 bg-rose-500/5' : ''
-                        }`}
+                        className={`hover:bg-[var(--bg-surface-hover)]/50 transition-colors ${!user.isActive ? 'opacity-70 bg-rose-500/5' : ''
+                          }`}
                       >
                         {/* 1. Account details */}
                         <td className="py-3.5 px-4">
@@ -695,16 +662,13 @@ export const UserManagementPage: React.FC = () => {
                                 <Mail size={11} />
                                 {user.email}
                               </span>
-                              <span className="text-[10px] text-[var(--text-dim)] font-['JetBrains_Mono',monospace]">
-                                ID: {user.id}
-                              </span>
                             </div>
                           </div>
                         </td>
 
                         {/* 2. Phone */}
                         <td className="py-3.5 px-4 hidden md:table-cell">
-                          <span className="text-xs text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                          <span className="text-xs text-[var(--text-main)] font-medium">
                             {user.phoneNumber || '—'}
                           </span>
                         </td>
@@ -733,29 +697,26 @@ export const UserManagementPage: React.FC = () => {
                               onClick={() => handleToggleStatus(user)}
                               disabled={isSelf}
                               aria-disabled={isSelf}
-                              className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                                user.isActive
-                                  ? 'bg-emerald-500 shadow-xs shadow-emerald-500/30'
-                                  : 'bg-slate-600'
-                              } ${isSelf ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                              className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${user.isActive
+                                ? 'bg-emerald-500 shadow-xs shadow-emerald-500/30'
+                                : 'bg-slate-600'
+                                } ${isSelf ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                               title={
                                 isSelf
                                   ? 'Không thể vô hiệu hóa tài khoản của chính bạn'
                                   : user.isActive
-                                  ? 'Bấm để vô hiệu hóa tài khoản'
-                                  : 'Bấm để kích hoạt tài khoản'
+                                    ? 'Bấm để vô hiệu hóa tài khoản'
+                                    : 'Bấm để kích hoạt tài khoản'
                               }
                             >
                               <span
-                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                                  user.isActive ? 'translate-x-4' : 'translate-x-0'
-                                }`}
+                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${user.isActive ? 'translate-x-4' : 'translate-x-0'
+                                  }`}
                               />
                             </button>
                             <span
-                              className={`text-xs font-semibold flex items-center gap-1 ${
-                                user.isActive ? 'text-emerald-500' : 'text-rose-500'
-                              }`}
+                              className={`text-xs font-semibold flex items-center gap-1 ${user.isActive ? 'text-emerald-500' : 'text-rose-500'
+                                }`}
                             >
                               {user.isActive ? 'Hoạt động' : 'Vô hiệu'}
                               {isSelf && (
@@ -772,7 +733,7 @@ export const UserManagementPage: React.FC = () => {
 
                         {/* 5. Created Date */}
                         <td className="py-3.5 px-4 hidden lg:table-cell text-xs text-[var(--text-muted)]">
-                          <div className="flex items-center gap-1 font-['JetBrains_Mono',monospace]">
+                          <div className="flex items-center gap-1 font-medium">
                             <Calendar size={12} className="opacity-70" />
                             <span>{new Date(user.createdAt).toLocaleDateString('vi-VN')}</span>
                           </div>
@@ -802,17 +763,14 @@ export const UserManagementPage: React.FC = () => {
             <div className="flex items-center gap-2 flex-wrap">
               <span>
                 Hiển thị{' '}
-                <strong className="text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                <strong className="text-[var(--text-main)] font-semibold">
                   {startItemIndex}–{endItemIndex}
                 </strong>{' '}
                 trên tổng số{' '}
-                <strong className="text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                <strong className="text-[var(--text-main)] font-semibold">
                   {totalCount}
                 </strong>{' '}
                 tài khoản
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] text-[10px] font-['JetBrains_Mono',monospace] text-[var(--text-muted)]">
-                {pageSize} tài khoản / trang
               </span>
             </div>
 
@@ -853,11 +811,10 @@ export const UserManagementPage: React.FC = () => {
                       onClick={() => setCurrentPage(pageNum)}
                       disabled={loading}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold font-['JetBrains_Mono',monospace] transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs shadow-emerald-500/20'
-                          : 'border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                      }`}
+                      className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${isActive
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs shadow-emerald-500/20'
+                        : 'border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                        }`}
                     >
                       {pageNum}
                     </button>
@@ -961,7 +918,7 @@ export const UserManagementPage: React.FC = () => {
                     value={formData.phoneNumber}
                     onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
                     placeholder="Nhập số điện thoại"
-                    className="w-full px-3.5 py-2 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] font-['JetBrains_Mono',monospace]"
+                    className="w-full px-3.5 py-2 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] font-medium"
                   />
                 </div>
               </div>
@@ -992,17 +949,15 @@ export const UserManagementPage: React.FC = () => {
                       <div
                         key={r.value}
                         onClick={() => setFormData({ ...formData, role: r.value })}
-                        className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all flex flex-col justify-between ${
-                          isSelected
-                            ? 'border-[var(--primary)] bg-emerald-500/10 shadow-xs'
-                            : 'border-[var(--border-main)] bg-[var(--bg-page)] hover:bg-[var(--bg-surface-hover)]'
-                        }`}
+                        className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all flex flex-col justify-between ${isSelected
+                          ? 'border-[var(--primary)] bg-emerald-500/10 shadow-xs'
+                          : 'border-[var(--border-main)] bg-[var(--bg-page)] hover:bg-[var(--bg-surface-hover)]'
+                          }`}
                       >
                         <div className="flex items-center justify-between">
                           <span
-                            className={`text-xs font-bold ${
-                              isSelected ? 'text-[var(--primary)]' : 'text-[var(--text-main)]'
-                            }`}
+                            className={`text-xs font-bold ${isSelected ? 'text-[var(--primary)]' : 'text-[var(--text-main)]'
+                              }`}
                           >
                             {r.label.split('(')[0].trim()}
                           </span>
@@ -1030,14 +985,12 @@ export const UserManagementPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, isActive: !formData.isActive })}
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                    formData.isActive ? 'bg-emerald-500' : 'bg-slate-600'
-                  }`}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${formData.isActive ? 'bg-emerald-500' : 'bg-slate-600'
+                    }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
-                      formData.isActive ? 'translate-x-4' : 'translate-x-0'
-                    }`}
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${formData.isActive ? 'translate-x-4' : 'translate-x-0'
+                      }`}
                   />
                 </button>
               </div>
@@ -1103,9 +1056,6 @@ export const UserManagementPage: React.FC = () => {
                   <span className="text-xs text-[var(--text-muted)]">
                     {selectedUserForDetail.email}
                   </span>
-                  <span className="text-[11px] font-['JetBrains_Mono',monospace] text-[var(--text-dim)] mt-0.5">
-                    ID: {selectedUserForDetail.id}
-                  </span>
                 </div>
               </div>
 
@@ -1117,14 +1067,12 @@ export const UserManagementPage: React.FC = () => {
                   </span>
                   <div className="mt-1">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                        getRoleBadgeConfig(selectedUserForDetail.role).pill
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${getRoleBadgeConfig(selectedUserForDetail.role).pill
+                        }`}
                     >
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          getRoleBadgeConfig(selectedUserForDetail.role).dot
-                        }`}
+                        className={`w-1.5 h-1.5 rounded-full ${getRoleBadgeConfig(selectedUserForDetail.role).dot
+                          }`}
                       />
                       <span>{getRoleBadgeConfig(selectedUserForDetail.role).title}</span>
                     </span>
@@ -1137,9 +1085,8 @@ export const UserManagementPage: React.FC = () => {
                   </span>
                   <div className="mt-1 flex items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 text-xs font-bold ${
-                        selectedUserForDetail.isActive ? 'text-emerald-500' : 'text-rose-500'
-                      }`}
+                      className={`inline-flex items-center gap-1 text-xs font-bold ${selectedUserForDetail.isActive ? 'text-emerald-500' : 'text-rose-500'
+                        }`}
                     >
                       {selectedUserForDetail.isActive ? (
                         <CheckCircle2 size={13} />
@@ -1158,7 +1105,7 @@ export const UserManagementPage: React.FC = () => {
                   <span className="text-[var(--text-muted)] flex items-center gap-1.5">
                     <Phone size={13} /> Điện thoại
                   </span>
-                  <span className="font-semibold text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                  <span className="font-semibold text-[var(--text-main)]">
                     {selectedUserForDetail.phoneNumber || 'Chưa cập nhật'}
                   </span>
                 </div>
@@ -1167,7 +1114,7 @@ export const UserManagementPage: React.FC = () => {
                   <span className="text-[var(--text-muted)] flex items-center gap-1.5">
                     <Calendar size={13} /> Ngày tạo tài khoản
                   </span>
-                  <span className="font-semibold text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+                  <span className="font-semibold text-[var(--text-main)]">
                     {new Date(selectedUserForDetail.createdAt).toLocaleString('vi-VN')}
                   </span>
                 </div>
@@ -1189,11 +1136,10 @@ export const UserManagementPage: React.FC = () => {
                   <>
                     <button
                       onClick={() => handleToggleStatus(selectedUserForDetail)}
-                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                        selectedUserForDetail.isActive
-                          ? 'border-amber-500/30 text-amber-500 hover:bg-amber-500/10'
-                          : 'border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10'
-                      }`}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${selectedUserForDetail.isActive
+                        ? 'border-amber-500/30 text-amber-500 hover:bg-amber-500/10'
+                        : 'border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10'
+                        }`}
                     >
                       {selectedUserForDetail.isActive ? (
                         <>

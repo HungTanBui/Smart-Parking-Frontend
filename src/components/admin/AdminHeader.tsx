@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Sun,
@@ -8,11 +8,7 @@ import {
   LogOut,
   UserCheck,
   User,
-  Building2,
-  LayoutDashboard,
-  Grid3X3,
   Users,
-  BadgeDollarSign,
 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
@@ -25,18 +21,18 @@ interface AdminHeaderProps {
 
 // Admin: quản lý bãi đỗ, nhân sự & quản lý tài khoản người dùng. Manager (chủ bãi): dashboard, bãi của mình, sơ đồ, bảng giá.
 const ADMIN_NAV = [
-  { id: 'lots' as const, label: 'Quản lý bãi đỗ', path: '/admin/lots', icon: Building2 },
-  { id: 'staff' as const, label: 'Nhân sự', path: '/admin/staff', icon: UserCheck },
-  { id: 'users' as const, label: 'Tài khoản', path: '/admin/users', icon: Users },
-  { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile', icon: User },
+  { id: 'lots' as const, label: 'Quản lý bãi đỗ', path: '/admin/lots' },
+  { id: 'staff' as const, label: 'Nhân sự', path: '/admin/staff' },
+  { id: 'users' as const, label: 'Tài khoản', path: '/admin/users' },
+  { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
 ];
 
 const MANAGER_NAV = [
-  { id: 'overview' as const, label: 'Tổng quan', path: '/manager', icon: LayoutDashboard },
-  { id: 'lots' as const, label: 'Bãi của tôi', path: '/manager/lots', icon: Building2 },
-  { id: 'layout-editor' as const, label: 'Xem & Chỉnh sửa', path: '/manager/layout-editor', icon: Grid3X3 },
-  { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing', icon: BadgeDollarSign },
-  { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile', icon: User },
+  { id: 'overview' as const, label: 'Tổng quan', path: '/manager' },
+  { id: 'lots' as const, label: 'Bãi của tôi', path: '/manager/lots' },
+  { id: 'layout-editor' as const, label: 'Xem & Chỉnh sửa', path: '/manager/layout-editor' },
+  { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing' },
+  { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
 ];
 
 const getInitials = (name?: string): string => {
@@ -45,6 +41,9 @@ const getInitials = (name?: string): string => {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
+
+// Cache the last tab indicator rect to enable seamless transition animation across route navigations
+let lastAdminTabRect: { left: number; width: number } | null = null;
 
 export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveTab }) => {
   const navigate = useNavigate();
@@ -94,11 +93,66 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
   const isAdmin = role === 'admin';
   const isManager = role === 'manager';
-  const navItems: { id: AdminTab; label: string; path: string; icon: typeof Building2 }[] = isAdmin
+  const navItems: { id: AdminTab; label: string; path: string }[] = isAdmin
     ? ADMIN_NAV
     : isManager
       ? MANAGER_NAV
       : [];
+
+  const navRef = useRef<HTMLElement>(null);
+  const [indicatorStyle, setIndicatorStyle] = useState<{
+    left: number;
+    width: number;
+    opacity: number;
+  }>(() => {
+    if (lastAdminTabRect) {
+      return {
+        left: lastAdminTabRect.left,
+        width: lastAdminTabRect.width,
+        opacity: 1,
+      };
+    }
+    return { left: 0, width: 0, opacity: 0 };
+  });
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => {
+    const updateIndicator = () => {
+      if (!navRef.current) return;
+      const activeEl = navRef.current.querySelector<HTMLElement>('[data-active="true"]');
+      if (activeEl) {
+        const nextRect = {
+          left: activeEl.offsetLeft,
+          width: activeEl.offsetWidth,
+        };
+        lastAdminTabRect = nextRect;
+        setIndicatorStyle((prev) => {
+          if (
+            prev.left === nextRect.left &&
+            prev.width === nextRect.width &&
+            prev.opacity === 1
+          ) {
+            return prev;
+          }
+          return { ...nextRect, opacity: 1 };
+        });
+      } else {
+        setIndicatorStyle((prev) => (prev.opacity === 0 ? prev : { ...prev, opacity: 0 }));
+      }
+    };
+
+    updateIndicator();
+    const timer = requestAnimationFrame(() => {
+      setHasMounted(true);
+    });
+
+    window.addEventListener('resize', updateIndicator);
+    return () => {
+      cancelAnimationFrame(timer);
+      window.removeEventListener('resize', updateIndicator);
+    };
+  }, [currentTab, navItems.length]);
+
 
   return (
     <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
@@ -110,39 +164,46 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
             alt="SPACEIN"
             className="h-3.5 sm:h-4 w-auto object-contain transition-transform"
           />
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse" />
-            {isManager ? 'CHỦ BÃI' : isAdmin ? 'ADMIN' : ROLE_LABELS[role]}
-          </span>
+
         </Link>
       </div>
 
-      {/* 2. Center: Navigation Tabs (Synced underline style with customer pages) */}
-      <nav className="flex items-center gap-5 sm:gap-7 md:gap-9">
+      {/* 2. Center: Navigation Tabs with Smooth Animated Sliding Indicator */}
+      <nav ref={navRef} className="relative flex items-center gap-5 sm:gap-7 md:gap-9">
         {navItems.map((item) => {
           const isActive = currentTab === item.id;
-          const Icon = item.icon;
           return (
             <Link
               key={item.id}
+              data-tab-id={item.id}
+              data-active={isActive ? 'true' : undefined}
               aria-label={item.label}
               title={item.label}
               to={item.path}
-              className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer ${
+              className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex items-center cursor-pointer ${
                 isActive
                   ? 'text-[var(--text-main)] font-bold'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
-              <Icon size={15} className={isActive ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'} />
-              {/* Khổ hẹp chỉ hiện icon để menu không đè lên logo */}
-              <span className={navItems.length > 2 ? 'hidden md:inline' : ''}>{item.label}</span>
-              {isActive && (
-                <span className="absolute -bottom-2 w-full h-[2px] bg-[var(--primary)] rounded-full" />
-              )}
+              <span>{item.label}</span>
             </Link>
           );
         })}
+
+        {/* Thanh màu xanh có animation chuyển đổi mượt mà giữa các tab */}
+        <span
+          data-testid="admin-header-tab-indicator"
+          className="absolute -bottom-2 h-[2.5px] bg-[var(--primary)] rounded-full pointer-events-none"
+          style={{
+            transform: `translateX(${indicatorStyle.left}px)`,
+            width: `${indicatorStyle.width}px`,
+            opacity: indicatorStyle.opacity,
+            transition: hasMounted
+              ? 'transform 300ms cubic-bezier(0.4, 0, 0.2, 1), width 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease'
+              : 'opacity 150ms ease',
+          }}
+        />
       </nav>
 
       {/* 3. Right: Theme Toggle, Notification Bell & User Menu */}

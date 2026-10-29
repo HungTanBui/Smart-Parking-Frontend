@@ -19,6 +19,7 @@ import BookingPage from './pages/customer/BookingPage';
 import BookingHistoryPage from './pages/customer/BookingHistoryPage';
 import StaffCheckInOutPage from './pages/staff/StaffCheckInOutPage';
 import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
+import StaffLotMapPage from './pages/staff/StaffLotMapPage';
 import VneidCallbackPage from './pages/customer/VneidCallbackPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
@@ -114,6 +115,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['staff', 'manager', 'admin']}>
           <StaffSessionHistoryPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/staff/map"
+      element={
+        <ProtectedRoute allowedRoles={['staff', 'manager', 'admin']}>
+          <StaffLotMapPage />
         </ProtectedRoute>
       }
     />

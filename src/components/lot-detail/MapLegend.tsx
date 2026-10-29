@@ -1,17 +1,65 @@
 import React from 'react';
-import { MousePointer, RotateCw, Check, X, ShieldAlert } from 'lucide-react';
+import { MousePointer, RotateCw, Check, X, ShieldAlert, Eye, Car } from 'lucide-react';
 import { SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 
 export interface MapLegendProps {
   selectedSpot?: SpotInfo | null;
   onConfirmSpot?: (spotId: string) => void;
   onClearSpot?: () => void;
+  isStaff?: boolean;
+  onOpenStaffDetail?: () => void;
+  occupiedPlate?: string | null;
+  onOpenSessionDetail?: () => void;
 }
+
+/**
+ * Định dạng tên tầng và khu đỗ xe chuẩn hóa:
+ * - Ngoài trời: "Ngoài trời - Zone A" (viết hoa chuẩn chữ đầu và Zone)
+ * - Tầng toà nhà: "Tầng G - Zone A", "Tầng 1 - Zone J", "Tầng G - Zone D" (thay vì "Khu A" hay "zone A" chữ thường)
+ */
+export const formatZoneLocation = (floorName?: string, zone?: string): string => {
+  const isOutdoor = (floorName && floorName.toLowerCase().includes('ngoài trời')) ||
+                    (zone && zone.toLowerCase().includes('ngoài trời'));
+  if (isOutdoor) {
+    if (zone && /ngoài trời\s*-\s*zone/i.test(zone)) {
+      return zone.replace(/ngoài trời\s*-\s*zone/gi, 'Ngoài trời - Zone');
+    }
+    const cleanZone = (zone || '')
+      .replace(/^ngoài trời/i, '')
+      .replace(/^[\s•\-]+/, '')
+      .replace(/^khu\s+/i, '')
+      .replace(/^zone\s+/i, '')
+      .trim();
+    return cleanZone ? `Ngoài trời - Zone ${cleanZone}` : 'Ngoài trời';
+  }
+
+  // Bãi trong nhà / nhiều tầng
+  let fName = (floorName || 'Tầng G').trim();
+  fName = fName.replace(/\s*\([^)]*\)/g, '').trim();
+  if (fName.toLowerCase().includes('trệt') || fName.toLowerCase().includes('ground') || fName.toLowerCase() === 'floor g' || fName.toLowerCase() === 'g') {
+    fName = 'Tầng G';
+  }
+
+  const cleanZone = (zone || '')
+    .replace(/^khu\s+/i, '')
+    .replace(/^zone\s+/i, '')
+    .trim();
+  const zLabel = cleanZone ? `Zone ${cleanZone}` : '';
+
+  if (fName && zLabel) {
+    return `${fName} - ${zLabel}`;
+  }
+  return fName || zLabel;
+};
 
 export const MapLegend: React.FC<MapLegendProps> = ({
   selectedSpot,
   onConfirmSpot,
   onClearSpot,
+  isStaff = false,
+  onOpenStaffDetail,
+  occupiedPlate,
+  onOpenSessionDetail,
 }) => {
   const isAvailable = !selectedSpot?.status || selectedSpot.status === 'available';
   const isOccupied = selectedSpot?.status === 'occupied';
@@ -20,7 +68,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
 
   return (
     <div className="flex flex-col border-t border-[var(--border-main)] shrink-0 select-none transition-all z-10">
-      {/* 1. Dòng chú thích trạng thái & hướng dẫn tương tác (Màu nền mới: bg-surface-2) */}
+      {/* 1. Dòng chú thích trạng thái & hướng dẫn tương tác (Màu nền: bg-surface-2) */}
       <div className="h-10 px-4 md:px-6 flex items-center justify-between text-[11px] overflow-x-auto gap-4 transition-colors bg-[var(--bg-surface-2)]">
         {/* Trái: Chú thích màu sắc */}
         <div className="flex items-center gap-4 shrink-0 text-[var(--text-muted)] font-medium">
@@ -56,7 +104,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
         </div>
       </div>
 
-      {/* 2. Dòng thông tin slot đã chọn & Nút xác nhận đặt (Màu nền mới: bg-surface, chiều cao tăng thêm) */}
+      {/* 2. Dòng thông tin slot đã chọn & Nút xác nhận đặt / Thông tin xe */}
       {selectedSpot && (
         <div className="border-t border-[var(--border-main)] bg-[var(--bg-surface)] px-4 md:px-6 py-3.5 md:py-4 min-h-[58px] md:min-h-[62px] flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200">
           {/* Thông tin ô đỗ đã chọn */}
@@ -73,8 +121,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
             {/* Vị trí tầng & khu */}
             {(selectedSpot.floorName || selectedSpot.zone) && (
               <span className="text-xs text-[var(--text-muted)] font-medium">
-                ({selectedSpot.floorName}
-                {selectedSpot.zone ? ` • ${selectedSpot.zone}` : ''})
+                ({formatZoneLocation(selectedSpot.floorName, selectedSpot.zone)})
               </span>
             )}
 
@@ -104,6 +151,31 @@ export const MapLegend: React.FC<MapLegendProps> = ({
               </span>
             )}
 
+            {/* Khi có xe đỗ: Chỉ hiển thị biển số và nút Chi tiết mở modal cho Nhân viên (Staff). User bình thường không được xem biển số */}
+            {isStaff && isOccupied && (
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs text-[var(--text-main)] shadow-xs">
+                  <Car size={13} className="text-[var(--primary)]" />
+                  <span className="text-[11px] text-[var(--text-muted)] font-normal">Biển số:</span>
+                  <span className="font-bold tracking-wide uppercase">
+                    {occupiedPlate || selectedSpot.vehicle?.plate || 'Đang cập nhật'}
+                  </span>
+                </div>
+
+                {(onOpenSessionDetail || onOpenStaffDetail) && (
+                  <button
+                    type="button"
+                    onClick={onOpenSessionDetail || onOpenStaffDetail}
+                    className="px-3 py-1 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-[var(--primary-glow)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                    title="Xem chi tiết phiên gửi xe"
+                  >
+                    <Eye size={13} />
+                    <span>Chi tiết</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Khoảng cách / Tiện ích */}
             {selectedSpot.distanceToLift && (
               <span className="hidden lg:inline text-xs text-[var(--text-dim)]">
@@ -112,7 +184,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
             )}
           </div>
 
-          {/* Nhóm nút hành động: Hủy & Xác nhận đặt */}
+          {/* Nhóm nút hành động: Hủy & (nếu user) Xác nhận đặt */}
           <div className="flex items-center gap-2.5">
             <button
               onClick={onClearSpot}
@@ -123,18 +195,20 @@ export const MapLegend: React.FC<MapLegendProps> = ({
               <span>Hủy</span>
             </button>
 
-            <button
-              onClick={() => onConfirmSpot?.(selectedSpot.id)}
-              disabled={isOccupied || isMaintenance}
-              className={`px-4.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
-                isOccupied || isMaintenance
-                  ? 'bg-[var(--bg-surface-2)] text-[var(--text-dim)] border border-[var(--border-main)] cursor-not-allowed opacity-60'
-                  : 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer shadow-[var(--primary-glow)] hover:scale-[1.02] active:scale-[0.98]'
-              }`}
-            >
-              <Check size={14} className="stroke-[2.5]" />
-              <span>Xác nhận đặt</span>
-            </button>
+            {!isStaff && (
+              <button
+                onClick={() => onConfirmSpot?.(selectedSpot.id)}
+                disabled={isOccupied || isMaintenance}
+                className={`px-4.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
+                  isOccupied || isMaintenance
+                    ? 'bg-[var(--bg-surface-2)] text-[var(--text-dim)] border border-[var(--border-main)] cursor-not-allowed opacity-60'
+                    : 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer shadow-[var(--primary-glow)] hover:scale-[1.02] active:scale-[0.98]'
+                }`}
+              >
+                <Check size={14} className="stroke-[2.5]" />
+                <span>Xác nhận đặt</span>
+              </button>
+            )}
           </div>
         </div>
       )}

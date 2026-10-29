@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { Toaster } from 'sonner';
 import type { LotFloor, LotSlot, LotZone } from '@/domain/entities/parking-lot-management.entity';
 
 vi.mock('@/services/api/parking-lot.service', () => ({
@@ -44,7 +45,7 @@ describe('LotStructureTab', () => {
   });
 
   it('shows floors → zones → slots with the map status colors', async () => {
-    render(<LotStructureTab lotId="L" canManage onChanged={vi.fn()} />);
+    render(<><Toaster /><LotStructureTab lotId="L" canManage onChanged={vi.fn()} /></>);
 
     expect(await screen.findByText('Tầng trệt')).toBeInTheDocument();
     expect(await screen.findByText('Khu A')).toBeInTheDocument();
@@ -57,7 +58,7 @@ describe('LotStructureTab', () => {
   it('bulk creates slots and tells the parent to refresh totals', async () => {
     const onChanged = vi.fn();
     service.bulkCreateSlots.mockResolvedValue({ slots: [slot('G-A03', 'Available'), slot('G-A12', 'Available')], totalCapacity: 12 });
-    render(<LotStructureTab lotId="L" canManage onChanged={onChanged} />);
+    render(<><Toaster /><LotStructureTab lotId="L" canManage onChanged={onChanged} /></>);
 
     await waitForSlots();
     fireEvent.click(screen.getByRole('button', { name: /Tạo ô hàng loạt/ }));
@@ -72,7 +73,7 @@ describe('LotStructureTab', () => {
 
   it('shows the 409 message when deleting an occupied slot', async () => {
     service.deleteSlot.mockRejectedValue(new ApiError('Không thể xóa ô đang có xe đỗ hoặc đã được đặt trước.', 409));
-    render(<LotStructureTab lotId="L" canManage onChanged={vi.fn()} />);
+    render(<><Toaster /><LotStructureTab lotId="L" canManage onChanged={vi.fn()} /></>);
 
     await waitForSlots();
     fireEvent.click(screen.getByRole('button', { name: 'Xóa ô G-A02' }));
@@ -84,7 +85,7 @@ describe('LotStructureTab', () => {
   });
 
   it('manager sees the structure without any write button', async () => {
-    render(<LotStructureTab lotId="L" canManage={false} onChanged={vi.fn()} />);
+    render(<><Toaster /><LotStructureTab lotId="L" canManage={false} onChanged={vi.fn()} /></>);
 
     await waitForSlots();
     expect(screen.queryByRole('button', { name: /Thêm tầng|Thêm khu|Tạo ô hàng loạt/ })).not.toBeInTheDocument();

@@ -172,7 +172,7 @@ const loadPricing = async (lotId: string, withHistory: boolean): Promise<Pricing
 };
 
 const inputClass =
-  'w-full px-3 py-1.5 rounded-xl border bg-[var(--bg-surface-2)] text-xs font-bold font-mono focus:outline-none focus:border-[var(--primary)] ' +
+  'w-full px-3 py-1.5 rounded-xl border bg-[var(--bg-surface-2)] text-xs font-semibold focus:outline-none focus:border-[var(--primary)] ' +
   // index.css ép màu chữ của mọi input (!important) cho thẻ nền sáng; ở đây theo màu chữ của giao diện
   '![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]';
 
@@ -275,7 +275,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
             <h4 className="font-bold text-xs sm:text-sm text-[var(--text-main)] flex items-center gap-2">
               Bảng giá dịch vụ
               {current && (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]">
                   phiên bản {current.version}
                 </span>
               )}
@@ -314,14 +314,14 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
           {FIELDS.map((spec) => (
             <div key={spec.key} className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
               <div className="text-[11px] text-[var(--text-muted)]">{spec.label.replace(/ \((₫|phút|×)\)$/, '')}</div>
-              <div className="font-bold font-mono text-[var(--text-main)]" data-testid={`price-${spec.key}`}>
+              <div className="font-bold text-[var(--text-main)]" data-testid={`price-${spec.key}`}>
                 {formatValue(spec, current[spec.key])}
               </div>
             </div>
           ))}
           <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
             <div className="text-[11px] text-[var(--text-muted)]">Khung qua đêm (giờ VN)</div>
-            <div className="font-bold font-mono text-[var(--text-main)]">
+            <div className="font-bold text-[var(--text-main)]">
               {current.overnightStart} – {current.overnightEnd}
             </div>
           </div>
@@ -458,11 +458,11 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                       <td className="px-3 py-2">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.className}`}>{badge.text}</span>
                       </td>
-                      <td className="px-3 py-2 font-mono">{formatMinutes(p.firstBlockMinutes)} · {formatVnd(p.firstBlockPrice)}</td>
-                      <td className="px-3 py-2 font-mono">{formatVnd(p.hourlyPrice)}</td>
-                      <td className="px-3 py-2 font-mono">{formatVnd(p.overnightFee)}</td>
-                      <td className="px-3 py-2 font-mono">{formatVnd(p.monthlyFee)}</td>
-                      <td className="px-3 py-2 font-mono">{formatMultiplier(p.maxDynamicMultiplier)}</td>
+                      <td className="px-3 py-2 font-medium">{formatMinutes(p.firstBlockMinutes)} · {formatVnd(p.firstBlockPrice)}</td>
+                      <td className="px-3 py-2 font-medium">{formatVnd(p.hourlyPrice)}</td>
+                      <td className="px-3 py-2 font-medium">{formatVnd(p.overnightFee)}</td>
+                      <td className="px-3 py-2 font-medium">{formatVnd(p.monthlyFee)}</td>
+                      <td className="px-3 py-2 font-medium">{formatMultiplier(p.maxDynamicMultiplier)}</td>
                     </tr>
                   );
                 })}

@@ -83,7 +83,7 @@ describe('VneidCallbackPage', () => {
     renderPage();
 
     // Assert
-    expect(await screen.findByTestId('where')).toHaveTextContent('/lots/lot-central');
+    expect(await screen.findByTestId('where')).toHaveTextContent('/find');
     expect(mocks.readVneidCallback).toHaveBeenCalledWith('?code=c&state=s');
     expect(mocks.vneidLogin).toHaveBeenCalledTimes(1);
     expect(mocks.vneidLogin).toHaveBeenCalledWith(callback);
@@ -109,7 +109,7 @@ describe('VneidCallbackPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xác minh và đăng nhập' }));
 
     // Assert
-    expect(await screen.findByTestId('where')).toHaveTextContent('/lots/lot-central');
+    expect(await screen.findByTestId('where')).toHaveTextContent('/find');
     expect(mocks.vneidLogin).toHaveBeenNthCalledWith(2, { ticket: 't-1', email: 'binh@gmail.com' });
     expect(mocks.vneidLogin).toHaveBeenLastCalledWith({ ticket: 't-1', email: 'binh@gmail.com', emailCode: '123456' });
   });

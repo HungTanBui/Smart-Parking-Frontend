@@ -149,13 +149,16 @@ export function createBuildingViewer(appContainer, options = {}) {
     hotspotSystem.setMarkersVisible(visible);
   });
 
-  // Mặc định luôn KHÔNG hiển thị mô hình xe để tối ưu hiệu năng tối đa
-  let vehiclesVisible = false;
+  // Mặc định luôn hiển thị mô hình xe khi vào 3D
+  let vehiclesVisible = true;
   if (floorVehicleGroups) {
     floorVehicleGroups.forEach((vg) => {
-      vg.visible = false;
+      vg.visible = true;
     });
   }
+  vehicleMeshMap.forEach((mesh) => {
+    mesh.visible = true;
+  });
 
   listen('ui:toggle-vehicles', (visible) => {
     vehiclesVisible = visible;

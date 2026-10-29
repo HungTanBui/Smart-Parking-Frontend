@@ -112,7 +112,6 @@ describe('Role Separation for Page Functions', () => {
       renderWithRouter(<UserProfilePage />);
 
       // Admin header elements should be rendered
-      expect(screen.getByText('ADMIN')).toBeDefined();
       expect(screen.getByText('Tài khoản')).toBeDefined();
       expect(screen.getByText('Quản lý bãi đỗ')).toBeDefined();
       expect(screen.queryByText('Xem & Chỉnh sửa')).toBeNull();
