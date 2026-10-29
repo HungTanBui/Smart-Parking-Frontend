@@ -18,6 +18,7 @@ import {
 import { motion, AnimatePresence, useMotionValue, useDragControls } from 'framer-motion';
 import { ApiError } from '@/services/api/apiClient';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { useUserStore } from '@/stores/useUserStore';
 import { NaviPriceCard, parsePriceReply } from './NaviPriceCard';
 import {
   assistantService,
@@ -111,6 +112,29 @@ const MAX_INPUT_HEIGHT = 112;
 
 // Where the user dragged the launcher (offset from its bottom-right corner), kept across pages; per browser only
 const LAUNCHER_POSITION_KEY = 'navi_launcher_offset';
+
+// Chat history per account (guest separately) in this browser only, so another account on the same device never sees it.
+// Pending drafts are dropped: the server forgets them after 15 minutes. Capped so storage stays small.
+const HISTORY_KEY_PREFIX = 'navi_history:';
+const MAX_SAVED_MESSAGES = 100;
+
+export const loadHistory = (key: string): Message[] => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_MESSAGES;
+  } catch {
+    return INITIAL_MESSAGES;
+  }
+};
+
+export const saveHistory = (key: string, messages: Message[]) => {
+  try {
+    const kept = messages.slice(-MAX_SAVED_MESSAGES).map(({ pendingActions: _drafts, ...m }) => m);
+    localStorage.setItem(key, JSON.stringify(kept));
+  } catch {
+    // storage full or blocked: the chat still works, it just is not kept
+  }
+};
 
 const savedLauncherOffset = (): { x: number; y: number } => {
   try {
@@ -252,7 +276,16 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
   const wasOpen = useRef(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
+  const userId = useUserStore((st) => (st.isLoggedIn ? st.userId : null));
+  const historyKey = `${HISTORY_KEY_PREFIX}${userId ?? 'guest'}`;
+  const [messages, setMessages] = useState<Message[]>(() => loadHistory(historyKey));
+  // Signing in or out switches to that account's history
+  const [loadedKey, setLoadedKey] = useState(historyKey);
+  if (loadedKey !== historyKey) {
+    setLoadedKey(historyKey);
+    setMessages(loadHistory(historyKey));
+  }
+  useEffect(() => saveHistory(loadedKey, messages), [loadedKey, messages]);
   const [isThinking, setIsThinking] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -573,6 +606,11 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
       conversationId.current = undefined;
     }
     setMessages(INITIAL_MESSAGES);
+    try {
+      localStorage.removeItem(historyKey);
+    } catch {
+      // storage blocked: nothing was saved either
+    }
     setHasUnseen(false);
   };
 
