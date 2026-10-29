@@ -97,6 +97,16 @@ const SUGGESTED_QUESTIONS: { label: string; query: string; pending?: boolean }[]
   { label: '⏱️ Giữ chỗ 15 phút', query: 'Quyền lợi giữ chỗ 15 phút hoạt động ra sao?', pending: true },
 ];
 
+// Action links come from the assistant; only plain https links are opened so a javascript:/data: URL can never run
+export const safeUrl = (url?: string | null): string | undefined => {
+  if (!url) return undefined;
+  try {
+    return new URL(url).protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const MAX_INPUT_HEIGHT = 112;
 
 // Where the user dragged the launcher (offset from its bottom-right corner), kept across pages; per browser only
@@ -200,7 +210,7 @@ const ThinkingStage: React.FC<{ onCancel: () => void }> = ({ onCancel }) => {
       </Suspense>
       <span className="text-xs font-semibold text-[#0b3b2c]">
         {/* aria-hidden: screen readers would read the counter out every second */}
-        Navi đang suy nghĩ… <span className="tabular-nums text-gray-400" aria-hidden="true">{seconds}s</span>
+        Navi đang suy nghĩ… <span className="tabular-nums text-gray-600" aria-hidden="true">{seconds}s</span>
       </span>
       {seconds >= 20 && (
         <span className="max-w-[260px] text-[11px] leading-snug text-gray-500">
@@ -747,7 +757,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                   const isNavi = msg.sender === 'navi';
                   if (msg.isNote) {
                     return (
-                      <div key={msg.id} className="flex items-center justify-center gap-2 text-[11px] text-gray-400">
+                      <div key={msg.id} className="flex items-center justify-center gap-2 text-[11px] text-gray-600">
                         <span>{msg.text}</span>
                         {msg.retry && (
                           <button
@@ -815,7 +825,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                                             onClick={(e) => {
                                               if (selectSlotOnPage(target)) e.preventDefault();
                                             }}
-                                            className={`${view === '2d' ? 'flex-1' : ''} px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs`}
+                                            className={`${view === '2d' ? 'flex-1' : ''} px-3 py-2 rounded-[10px] bg-[#047857] hover:bg-[#065f46] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs`}
                                           >
                                             {view === '2d' ? <MapPin size={13} className="shrink-0" /> : <Box size={13} className="shrink-0" />}
                                             <span className="flex-1">{view === '2d' ? a.label : 'Xem 3D'}</span>
@@ -826,13 +836,13 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                                     </div>
                                   );
                                 }
-                                return a.url ? (
+                                return safeUrl(a.url) ? (
                                   <a
                                     key={i}
-                                    href={a.url}
+                                    href={safeUrl(a.url)}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                                    className="px-3 py-2 rounded-[10px] bg-[#047857] hover:bg-[#065f46] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
                                   >
                                     <span className="flex-1">{a.label}</span>
                                     <ChevronRight size={14} />
@@ -877,7 +887,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                           ))}
                         </div>
 
-                        <span className="block text-[10px] text-gray-400 px-1">
+                        <span className="block text-[10px] text-gray-600 px-1">
                           {msg.timestamp}
                           {msg.degraded && ' · chế độ dự phòng'}
                         </span>
