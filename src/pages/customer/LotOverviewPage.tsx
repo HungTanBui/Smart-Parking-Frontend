@@ -10,7 +10,6 @@ import { type SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import MapLegend from '@/components/lot-detail/MapLegend';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
-import NaviChatbot from '@/components/landing/NaviChatbot';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
@@ -405,7 +404,6 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
         </main>
       </div>
 
-      <NaviChatbot launcherLifted />
     </div>
   );
 };

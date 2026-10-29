@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, matchPath } from 'react-router-dom';
 import LandingPage from './pages/customer/LandingPage';
 import UserProfilePage from './pages/customer/UserProfilePage';
 import VehiclesPage from './pages/customer/VehiclesPage';
@@ -24,6 +24,7 @@ import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRout
 
 import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useUserStore';
 import { Toaster } from 'sonner';
+import NaviChatbot from './components/landing/NaviChatbot';
 
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
 
@@ -55,6 +56,19 @@ const StartupRoute: React.FC = () => {
     return <Navigate to="/check-in-out" replace />;
   }
   return <LandingPage />;
+};
+
+// Navi is mounted once for every customer/guest page so the chat survives navigation; management areas and staff/admin/manager accounts never see it.
+const NAVI_HIDDEN_PREFIXES = ['/admin', '/manager', '/check-in-out', '/staff'];
+const NAVI_HIDDEN_ROLES = ['admin', 'manager', 'staff'];
+
+export const GlobalNavi: React.FC = () => {
+  const { pathname } = useLocation();
+  const { isLoggedIn, role, accessToken } = useUserStore();
+  const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? role) : 'guest';
+  if (NAVI_HIDDEN_ROLES.includes(effectiveRole)) return null;
+  if (NAVI_HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  return <NaviChatbot launcherLifted={!!matchPath('/lots/:lotId', pathname)} />;
 };
 
 export const AppRoutes: React.FC = () => (
@@ -286,6 +300,7 @@ function App() {
         </div>
       }>
         <AppRoutes />
+        <GlobalNavi />
       </Suspense>
     </BrowserRouter>
   );
