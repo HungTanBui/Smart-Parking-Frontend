@@ -27,6 +27,7 @@ import {
   UpdatePricingRequest,
 } from '@/domain/entities/pricing-policy.entity';
 import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
+import type { AvailableStaff, LotStaff, LotStaffMember } from '@/domain/entities/lot-staff.entity';
 import type {
   BulkSlotsResult,
   BulkSlotsValues,
@@ -237,6 +238,38 @@ export class ParkingLotService {
     const qs = params.toString();
     const res = await parkingApiClient.get<LotDashboard>(`${MANAGER_LOTS}/${lotId}/dashboard${qs ? `?${qs}` : ''}`);
     return res.data || null;
+  }
+
+  /** Staff on duty at one of the manager's lots (read-only). Errors are thrown (ApiError) for the page to show. */
+  static async getLotStaff(lotId: string): Promise<LotStaff> {
+    const res = await parkingApiClient.get<LotStaff>(`${MANAGER_LOTS}/${encodeURIComponent(lotId)}/staff`);
+    return res.data ?? { lotId, staff: [], directoryAvailable: true };
+  }
+
+  /** Staff the manager can assign (active, on duty at no lot). 503 when Identity is down. */
+  static async getAvailableStaff(): Promise<AvailableStaff[]> {
+    const res = await parkingApiClient.get<AvailableStaff[]>('/manager/staff/available');
+    return res.data ?? [];
+  }
+
+  /** Puts a staff member on duty at one of the manager's lots. 409 = already on duty somewhere, 422 = not an active Staff. */
+  static async assignLotStaff(lotId: string, staffUserId: string, note: string | null): Promise<LotStaffMember | null> {
+    const res = await parkingApiClient.post<LotStaffMember>(`${MANAGER_LOTS}/${encodeURIComponent(lotId)}/staff`, { staffUserId, note });
+    return res.data ?? null;
+  }
+
+  /** Changes the shift note of a staff member on duty at the lot (empty clears it). */
+  static async updateLotStaffNote(lotId: string, staffUserId: string, note: string | null): Promise<LotStaffMember | null> {
+    const res = await parkingApiClient.patch<LotStaffMember>(
+      `${MANAGER_LOTS}/${encodeURIComponent(lotId)}/staff/${encodeURIComponent(staffUserId)}`,
+      { note }
+    );
+    return res.data ?? null;
+  }
+
+  /** Takes a staff member off duty at the lot (history is kept on the server). */
+  static async unassignLotStaff(lotId: string, staffUserId: string): Promise<void> {
+    await parkingApiClient.delete(`${MANAGER_LOTS}/${encodeURIComponent(lotId)}/staff/${encodeURIComponent(staffUserId)}`);
   }
 
   // ==========================================

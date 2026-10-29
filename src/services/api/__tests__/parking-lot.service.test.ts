@@ -66,6 +66,38 @@ describe('ParkingLotService', () => {
       expect(getSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1');
     });
 
+    it('getLotStaff reads the manager staff route and throws backend errors', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({ success: true, message: '', data: { lotId: 'lot-1', staff: [], directoryAvailable: true } });
+
+      const staff = await ParkingLotService.getLotStaff('lot-1');
+      expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/staff');
+      expect(staff.staff).toEqual([]);
+
+      getSpy.mockRejectedValueOnce(new Error('Không tìm thấy bãi đỗ.'));
+      await expect(ParkingLotService.getLotStaff('lot-2')).rejects.toThrow('Không tìm thấy bãi đỗ.');
+    });
+
+    it('calls the manager staff assignment routes', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({ success: true, message: '', data: [{ staffUserId: 's1', fullName: 'An', phoneNumber: null }] });
+      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce({ success: true, message: '', data: { staffUserId: 's1' } as any });
+      const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValueOnce({ success: true, message: '', data: null as any });
+      const deleteSpy = vi.spyOn(parkingApiClient, 'delete').mockResolvedValueOnce(null as any);
+
+      expect(await ParkingLotService.getAvailableStaff()).toHaveLength(1);
+      expect(getSpy).toHaveBeenCalledWith('/manager/staff/available');
+      expect((await ParkingLotService.assignLotStaff('lot-1', 's1', 'Ca sáng'))?.staffUserId).toBe('s1');
+      expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/staff', { staffUserId: 's1', note: 'Ca sáng' });
+      expect(await ParkingLotService.updateLotStaffNote('lot-1', 's1', null)).toBeNull();
+      expect(patchSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/staff/s1', { note: null });
+      await ParkingLotService.unassignLotStaff('lot-1', 's1');
+      expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/staff/s1');
+
+      getSpy.mockResolvedValueOnce({ success: true, message: '', data: null as any });
+      expect(await ParkingLotService.getAvailableStaff()).toEqual([]);
+      postSpy.mockRejectedValueOnce(new Error('Nhân viên này đang trực ở một bãi khác.'));
+      await expect(ParkingLotService.assignLotStaff('lot-1', 's1', null)).rejects.toThrow('đang trực ở một bãi khác');
+    });
+
     it('getDashboard sends the date range and throws backend errors', async () => {
       const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({ success: true, message: '', data: { lotId: 'lot-1' } });
 
