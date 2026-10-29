@@ -38,6 +38,7 @@ import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { NavigationService } from '@/services/api/navigation.service';
 import { useVehicleLocation } from '@/hooks/useVehicleLocation';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 export interface ParkingLotSummary {
   id: string;
@@ -515,6 +516,13 @@ export default function FindParkingPage() {
       maintPercent,
     };
   }, [selectedLot, facilityInfoMap, etaMap]);
+
+  // Navi's "Bảng giá" chip asks about the lot shown in the detail panel
+  const setActiveLot = useParkingLotStore((st) => st.setActiveLot);
+  useEffect(() => {
+    setActiveLot(selectedLot && lotDetails ? { id: selectedLot.id, name: lotDetails.name } : null);
+  }, [selectedLot, lotDetails, setActiveLot]);
+  useEffect(() => () => setActiveLot(null), [setActiveLot]);
 
   // Instant Search Results (matches name, address, district, tags)
   const searchResults = useMemo(() => {

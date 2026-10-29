@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence, useMotionValue, useDragControls } from 'framer-motion';
 import { ApiError } from '@/services/api/apiClient';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { NaviPriceCard, parsePriceReply } from './NaviPriceCard';
 import {
   assistantService,
   type AssistantAction,
@@ -81,7 +83,8 @@ const INITIAL_MESSAGES: Message[] = [
 const SUGGESTED_QUESTIONS: { label: string; query: string; pending?: boolean }[] = [
   { label: '📍 Bãi gần tôi', query: 'Bãi nào gần đây còn chỗ trống?' },
   { label: '✨ Chỗ đỗ tối ưu', query: 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe nhiều tầng A' },
-  { label: '💰 Bảng giá', query: 'Bảng giá Bãi xe ngoài trời B' },
+  // query filled in from the lot on screen, see priceQuery
+  { label: '💰 Bảng giá', query: 'Bảng giá' },
   { label: '⚖️ So sánh giá', query: 'So sánh giá gửi xe 2 tiếng ở các bãi' },
   { label: '🧭 Đường đi', query: 'Đi tới Bãi xe nhiều tầng A mất bao lâu?' },
   { label: '🏢 Tầng còn nhiều chỗ', query: 'Tầng nào ở Bãi xe nhiều tầng A còn nhiều chỗ nhất?' },
@@ -227,6 +230,9 @@ const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), input:not([
 
 /** launcherLifted: the page has a bar at the bottom (lot map legend) that the launcher would cover. */
 export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLifted = false }) => {
+  // The price chip asks about the lot the page shows; with none on screen the assistant lists every lot
+  const activeLotName = useParkingLotStore((st) => st.activeLotName);
+  const priceQuery = activeLotName ? `Bảng giá ${activeLotName}` : 'Bảng giá các bãi';
   const [isOpen, setIsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Always in the DOM: a live region mounted together with its text is often not read out
@@ -772,7 +778,10 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                             : 'bg-gradient-to-r from-[#10b981] to-[#059669] text-white rounded-tr-sm font-medium whitespace-pre-line'
                             }`}
                         >
-                          {isNavi ? <RichText text={msg.text} /> : msg.text}
+                          {isNavi ? (() => {
+                            const price = msg.isError ? null : parsePriceReply(msg.text);
+                            return price ? <NaviPriceCard price={price} /> : <RichText text={msg.text} />;
+                          })() : msg.text}
 
                           {(msg.isError || msg.degraded) && msg.retry && (
                             <button
@@ -900,7 +909,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
             {/* Quick suggestions: wrap instead of a horizontal strip a mouse wheel can't scroll; about 3 rows, the rest scrolls */}
             {!isThinking && (
               <div className="px-3 pt-2 pb-1.5 bg-white border-t border-[#e8f7ee] flex flex-wrap gap-1.5 shrink-0 max-h-[88px] overflow-y-auto">
-                {SUGGESTED_QUESTIONS.map((item) => (
+                {SUGGESTED_QUESTIONS.map((s) => (s.label === '💰 Bảng giá' ? { ...s, query: priceQuery } : s)).map((item) => (
                   <button
                     key={item.query}
                     disabled={item.pending}

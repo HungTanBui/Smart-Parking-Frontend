@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
@@ -72,6 +73,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({ initialTab = '
   const [currentFloor, setCurrentFloor] = useState<number | null>(linkedSlot && !isOutdoor ? linkedFloor : 0);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(null);
+
+  // Navi's "Bảng giá" chip asks about the lot on screen
+  const setActiveLot = useParkingLotStore((st) => st.setActiveLot);
+  const lotName = facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A');
+  useEffect(() => {
+    setActiveLot({ id: lotCode, name: lotName });
+    return () => setActiveLot(null);
+  }, [lotCode, lotName, setActiveLot]);
 
   // Tải thông tin tổng quan bãi xe từ Database khi mount
   useEffect(() => {
