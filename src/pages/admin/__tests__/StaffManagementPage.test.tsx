@@ -382,4 +382,26 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     // History pagination exists
     expect(screen.getByRole('navigation', { name: /Phân trang lượt phân bãi/i })).toBeDefined();
   });
+
+  it('handles paged response format from getStaffUsers without error', async () => {
+    vi.spyOn(userService, 'getStaffUsers').mockResolvedValue({
+      success: true,
+      message: 'OK',
+      data: {
+        items: mockStaff,
+        page: 1,
+        pageSize: 6,
+        totalCount: mockStaff.length,
+        totalPages: 1,
+      } as any,
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      const staffTable = screen.getByTestId('staff-table');
+      expect(within(staffTable).getByText('Nguyễn Văn An')).toBeDefined();
+      expect(within(staffTable).getByText('Trần Thị Bình')).toBeDefined();
+    });
+  });
 });

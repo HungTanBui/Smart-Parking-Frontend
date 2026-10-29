@@ -87,15 +87,31 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
     try {
       const [assignRes, staffRes] = await Promise.allSettled([
         staffAssignmentService.getAssignments({ activeOnly: true }),
-        userService.getStaffUsers(),
+        userService.getStaffUsers({ pageSize: 500 }),
       ]);
 
-      if (assignRes.status === 'fulfilled' && assignRes.value.data) {
-        setAssignments(assignRes.value.data);
+      if (assignRes.status === 'fulfilled' && assignRes.value) {
+        const rawAssign = assignRes.value.data;
+        const assignList = Array.isArray(rawAssign)
+          ? rawAssign
+          : Array.isArray((rawAssign as any)?.items)
+          ? (rawAssign as any).items
+          : Array.isArray(assignRes.value)
+          ? (assignRes.value as any)
+          : [];
+        setAssignments(assignList);
       }
 
-      if (staffRes.status === 'fulfilled' && staffRes.value.data) {
-        setStaffUsers(staffRes.value.data);
+      if (staffRes.status === 'fulfilled' && staffRes.value) {
+        const rawStaff = staffRes.value.data;
+        const staffListItems = Array.isArray(rawStaff)
+          ? rawStaff
+          : Array.isArray((rawStaff as any)?.items)
+          ? (rawStaff as any).items
+          : Array.isArray(staffRes.value)
+          ? (staffRes.value as any)
+          : [];
+        setStaffUsers(staffListItems);
       }
     } finally {
       setIsLoading(false);
@@ -111,9 +127,11 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
     }
   }, [isOpen, initialStaffUserId, staffList, assignmentsProp]);
 
-  const activeStaffList = staffList && staffList.length > 0 ? staffList : staffUsers;
-  const activeAssignments =
+  const rawStaffList = staffList && staffList.length > 0 ? staffList : staffUsers;
+  const activeStaffList = Array.isArray(rawStaffList) ? rawStaffList : [];
+  const rawAssignments =
     assignmentsProp && assignmentsProp.length > 0 ? assignmentsProp : assignments;
+  const activeAssignments = Array.isArray(rawAssignments) ? rawAssignments : [];
 
   const effectiveStaffUserId = initialStaffUserId || selectedStaffUserId || '';
 

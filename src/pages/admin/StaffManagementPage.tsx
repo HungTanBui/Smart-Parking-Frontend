@@ -78,26 +78,50 @@ export const StaffManagementPage: React.FC = () => {
     setIsLoading(true);
     try {
       const [staffRes, assignRes, historyRes, lotsRes] = await Promise.allSettled([
-        userService.getStaffUsers(),
+        userService.getStaffUsers({ pageSize: 500 }),
         staffAssignmentService.getAssignments({ activeOnly: true }),
         staffAssignmentService.getAssignments({ activeOnly: false }),
         ParkingLotService.getParkingLots(),
       ]);
 
-      if (staffRes.status === 'fulfilled' && staffRes.value.data) {
-        setStaffUsers(staffRes.value.data);
+      if (staffRes.status === 'fulfilled' && staffRes.value) {
+        const rawData = staffRes.value.data;
+        const staffList: StaffUserItem[] = Array.isArray(rawData)
+          ? rawData
+          : Array.isArray((rawData as any)?.items)
+          ? (rawData as any).items
+          : Array.isArray(staffRes.value)
+          ? (staffRes.value as any)
+          : [];
+        setStaffUsers(staffList);
       } else {
         setStaffUsers([]);
       }
 
-      if (assignRes.status === 'fulfilled' && assignRes.value.data) {
-        setAssignments(assignRes.value.data);
+      if (assignRes.status === 'fulfilled' && assignRes.value) {
+        const rawAssign = assignRes.value.data;
+        const assignList: StaffAssignmentItem[] = Array.isArray(rawAssign)
+          ? rawAssign
+          : Array.isArray((rawAssign as any)?.items)
+          ? (rawAssign as any).items
+          : Array.isArray(assignRes.value)
+          ? (assignRes.value as any)
+          : [];
+        setAssignments(assignList);
       } else {
         setAssignments([]);
       }
 
-      if (historyRes.status === 'fulfilled' && historyRes.value.data) {
-        setHistoryAssignments(historyRes.value.data);
+      if (historyRes.status === 'fulfilled' && historyRes.value) {
+        const rawHistory = historyRes.value.data;
+        const histList: StaffAssignmentItem[] = Array.isArray(rawHistory)
+          ? rawHistory
+          : Array.isArray((rawHistory as any)?.items)
+          ? (rawHistory as any).items
+          : Array.isArray(historyRes.value)
+          ? (historyRes.value as any)
+          : [];
+        setHistoryAssignments(histList);
       } else {
         setHistoryAssignments([]);
       }
@@ -138,7 +162,8 @@ export const StaffManagementPage: React.FC = () => {
   // Map staffUserId -> active StaffAssignment
   const assignmentMap = useMemo(() => {
     const map = new Map<string, StaffAssignmentItem>();
-    assignments.forEach((a) => {
+    const safeAssignments = Array.isArray(assignments) ? assignments : [];
+    safeAssignments.forEach((a) => {
       map.set(a.staffUserId.toLowerCase(), a);
     });
     return map;
@@ -147,7 +172,8 @@ export const StaffManagementPage: React.FC = () => {
   // Lookup map: staffUserId -> StaffUserItem
   const staffMap = useMemo(() => {
     const map = new Map<string, StaffUserItem>();
-    staffUsers.forEach((u) => {
+    const safeUsers = Array.isArray(staffUsers) ? staffUsers : [];
+    safeUsers.forEach((u) => {
       map.set(u.userId.toLowerCase(), u);
     });
     return map;
@@ -155,7 +181,8 @@ export const StaffManagementPage: React.FC = () => {
 
   // Filtered assignment history
   const filteredHistory = useMemo(() => {
-    const list = historyAssignments.filter((item) => {
+    const safeHistory = Array.isArray(historyAssignments) ? historyAssignments : [];
+    const list = safeHistory.filter((item) => {
       // Filter lot
       if (historyLotFilter !== 'all' && item.parkingLotId !== historyLotFilter) {
         return false;
@@ -197,13 +224,15 @@ export const StaffManagementPage: React.FC = () => {
 
 
   // Statistics
-  const totalStaff = staffUsers.length;
-  const assignedCount = staffUsers.filter((s) => assignmentMap.has(s.userId.toLowerCase())).length;
+  const safeStaffUsers = Array.isArray(staffUsers) ? staffUsers : [];
+  const totalStaff = safeStaffUsers.length;
+  const assignedCount = safeStaffUsers.filter((s) => assignmentMap.has(s.userId.toLowerCase())).length;
   const unassignedCount = totalStaff - assignedCount;
 
   // Filtered staff list
   const filteredStaff = useMemo(() => {
-    return staffUsers.filter((staff) => {
+    const safeList = Array.isArray(staffUsers) ? staffUsers : [];
+    return safeList.filter((staff) => {
       const assignment = assignmentMap.get(staff.userId.toLowerCase());
       const hasAssignment = !!assignment;
 
