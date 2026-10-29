@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
-import { useUserStore } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { useUserStore } from '@/stores/useUserStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
 import MapToolbar from '@/components/lot-detail/MapToolbar';
@@ -11,7 +11,6 @@ import { type SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import MapLegend from '@/components/lot-detail/MapLegend';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
-import NaviChatbot from '@/components/landing/NaviChatbot';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
@@ -142,6 +141,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   });
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
+  // Navi's "Bảng giá" chip asks about the lot on screen; staff keep their assigned lot in the store, so only customers and guests
+  const lotName = facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A');
+  useEffect(() => {
+    if (isStaff) return;
+    setActiveLot({ id: lotCode, name: lotName });
+    return () => setActiveLot(null);
+  }, [isStaff, lotCode, lotName, setActiveLot]);
+
   // Tải thông tin tổng quan bãi xe từ Database khi mount
   useEffect(() => {
     ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
@@ -172,9 +179,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             },
           ],
         });
+      } else if (!isStaff && params.lotId && !['lot-central', 'lot-a'].includes(params.lotId)) {
+        // An unknown id ("/lots/B/map") used to show lot A silently (team audit 29/10)
+        toast.error('Không tìm thấy bãi xe này.');
+        navigate('/find', { replace: true });
       }
     });
-  }, [lotCode, isOutdoor]);
+  }, [lotCode, isOutdoor, isStaff, params.lotId, navigate]);
 
   // Khi hoàn thành chuyển động thu gọn/mở rộng sidebar, cập nhật resize 1 lần để Three.js căn nét tuyệt đối
   useEffect(() => {
@@ -621,7 +632,6 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         />
       )}
 
-      {!isStaff && <NaviChatbot launcherLifted />}
     </div>
   );
 };

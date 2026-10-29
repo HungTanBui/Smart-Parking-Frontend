@@ -13,7 +13,6 @@ import FeaturesSection from '@/components/landing/FeaturesSection';
 import PricingSection from '@/components/landing/PricingSection';
 import CtaBanner from '@/components/landing/CtaBanner';
 import LandingFooter from '@/components/landing/LandingFooter';
-import NaviChatbot from '@/components/landing/NaviChatbot';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -104,7 +103,6 @@ export const LandingPage: React.FC = () => {
       <LandingFooter />
 
       {/* 9. Interactive Navi AI Chatbot Widget */}
-      <NaviChatbot />
     </div>
   );
 };

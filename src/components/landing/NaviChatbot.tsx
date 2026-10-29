@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence, useMotionValue, useDragControls } from 'framer-motion';
 import { ApiError } from '@/services/api/apiClient';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { useUserStore } from '@/stores/useUserStore';
+import { NaviPriceCard, parsePriceReply } from './NaviPriceCard';
 import {
   assistantService,
   type AssistantAction,
@@ -81,7 +84,8 @@ const INITIAL_MESSAGES: Message[] = [
 const SUGGESTED_QUESTIONS: { label: string; query: string; pending?: boolean }[] = [
   { label: '📍 Bãi gần tôi', query: 'Bãi nào gần đây còn chỗ trống?' },
   { label: '✨ Chỗ đỗ tối ưu', query: 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe nhiều tầng A' },
-  { label: '💰 Bảng giá', query: 'Bảng giá Bãi xe ngoài trời B' },
+  // query filled in from the lot on screen, see priceQuery
+  { label: '💰 Bảng giá', query: 'Bảng giá' },
   { label: '⚖️ So sánh giá', query: 'So sánh giá gửi xe 2 tiếng ở các bãi' },
   { label: '🧭 Đường đi', query: 'Đi tới Bãi xe nhiều tầng A mất bao lâu?' },
   { label: '🏢 Tầng còn nhiều chỗ', query: 'Tầng nào ở Bãi xe nhiều tầng A còn nhiều chỗ nhất?' },
@@ -94,10 +98,43 @@ const SUGGESTED_QUESTIONS: { label: string; query: string; pending?: boolean }[]
   { label: '⏱️ Giữ chỗ 15 phút', query: 'Quyền lợi giữ chỗ 15 phút hoạt động ra sao?', pending: true },
 ];
 
+// Action links come from the assistant; only plain https links are opened so a javascript:/data: URL can never run
+export const safeUrl = (url?: string | null): string | undefined => {
+  if (!url) return undefined;
+  try {
+    return new URL(url).protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const MAX_INPUT_HEIGHT = 112;
 
 // Where the user dragged the launcher (offset from its bottom-right corner), kept across pages; per browser only
 const LAUNCHER_POSITION_KEY = 'navi_launcher_offset';
+
+// Chat history per account (guest separately) in this browser only, so another account on the same device never sees it.
+// Pending drafts are dropped: the server forgets them after 15 minutes. Capped so storage stays small.
+const HISTORY_KEY_PREFIX = 'navi_history:';
+const MAX_SAVED_MESSAGES = 100;
+
+export const loadHistory = (key: string): Message[] => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_MESSAGES;
+  } catch {
+    return INITIAL_MESSAGES;
+  }
+};
+
+export const saveHistory = (key: string, messages: Message[]) => {
+  try {
+    const kept = messages.slice(-MAX_SAVED_MESSAGES).map(({ pendingActions: _drafts, ...m }) => m);
+    localStorage.setItem(key, JSON.stringify(kept));
+  } catch {
+    // storage full or blocked: the chat still works, it just is not kept
+  }
+};
 
 const savedLauncherOffset = (): { x: number; y: number } => {
   try {
@@ -189,15 +226,13 @@ const ThinkingStage: React.FC<{ onCancel: () => void }> = ({ onCancel }) => {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col items-center gap-1.5 py-2 text-center"
-      role="status"
-      aria-live="polite"
     >
       <Suspense fallback={<img src="/mascot/pbot_waving.png" alt="" className="w-24 h-24 object-contain animate-bounce" />}>
         <Navi state="think" size={130} fidget={false} className="navi-pop" />
       </Suspense>
       <span className="text-xs font-semibold text-[#0b3b2c]">
         {/* aria-hidden: screen readers would read the counter out every second */}
-        Navi đang suy nghĩ… <span className="tabular-nums text-gray-400" aria-hidden="true">{seconds}s</span>
+        Navi đang suy nghĩ… <span className="tabular-nums text-gray-600" aria-hidden="true">{seconds}s</span>
       </span>
       {seconds >= 20 && (
         <span className="max-w-[260px] text-[11px] leading-snug text-gray-500">
@@ -227,6 +262,9 @@ const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), input:not([
 
 /** launcherLifted: the page has a bar at the bottom (lot map legend) that the launcher would cover. */
 export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLifted = false }) => {
+  // The price chip asks about the lot the page shows; with none on screen the assistant lists every lot
+  const activeLotName = useParkingLotStore((st) => st.activeLotName);
+  const priceQuery = activeLotName ? `Bảng giá ${activeLotName}` : 'Bảng giá các bãi';
   const [isOpen, setIsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Always in the DOM: a live region mounted together with its text is often not read out
@@ -238,7 +276,16 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
   const wasOpen = useRef(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
+  const userId = useUserStore((st) => (st.isLoggedIn ? st.userId : null));
+  const historyKey = `${HISTORY_KEY_PREFIX}${userId ?? 'guest'}`;
+  const [messages, setMessages] = useState<Message[]>(() => loadHistory(historyKey));
+  // Signing in or out switches to that account's history
+  const [loadedKey, setLoadedKey] = useState(historyKey);
+  if (loadedKey !== historyKey) {
+    setLoadedKey(historyKey);
+    setMessages(loadHistory(historyKey));
+  }
+  useEffect(() => saveHistory(loadedKey, messages), [loadedKey, messages]);
   const [isThinking, setIsThinking] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -538,13 +585,32 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
     ask((signal) => assistantService.resolveAction(convId, action.id, confirm, signal));
   };
 
+  // Two clicks: the first only arms the button for 3 s, so one stray click does not wipe the chat (team audit 29/10)
+  const [clearArmed, setClearArmed] = useState(false);
+  useEffect(() => {
+    if (!clearArmed) return;
+    const t = setTimeout(() => setClearArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [clearArmed]);
+
   const handleClearHistory = () => {
+    if (!clearArmed) {
+      setClearArmed(true);
+      setAnnouncement('Bấm lần nữa để xóa đoạn chat.');
+      return;
+    }
+    setClearArmed(false);
     stopVoice();
     if (conversationId.current) {
       assistantService.endConversation(conversationId.current).catch(() => { });
       conversationId.current = undefined;
     }
     setMessages(INITIAL_MESSAGES);
+    try {
+      localStorage.removeItem(historyKey);
+    } catch {
+      // storage blocked: nothing was saved either
+    }
     setHasUnseen(false);
   };
 
@@ -693,7 +759,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                       AI 24/7
                     </span>
                   </div>
-                  <span className="text-[11px] text-[#a7f3d0]/80" aria-live="polite">
+                  <span className="text-[11px] text-[#a7f3d0]/80">
                     {statusText}
                   </span>
                 </div>
@@ -703,11 +769,12 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                 <button
                   onClick={handleClearHistory}
                   disabled={isThinking}
-                  title="Xóa đoạn chat"
-                  aria-label="Xóa đoạn chat"
-                  className="p-2 rounded-lg text-emerald-200/70 hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer"
+                  title={clearArmed ? 'Bấm lần nữa để xóa' : 'Xóa đoạn chat'}
+                  aria-label={clearArmed ? 'Bấm lần nữa để xóa đoạn chat' : 'Xóa đoạn chat'}
+                  className={`p-2 rounded-lg flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 ${clearArmed ? 'bg-red-600 text-white' : 'text-emerald-200/70 hover:text-white hover:bg-white/10'}`}
                 >
                   <Trash2 size={16} />
+                  {clearArmed && <span>Xóa?</span>}
                 </button>
                 <button
                   onClick={() => setIsExpanded((v) => !v)}
@@ -733,15 +800,16 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
               <div
                 ref={scrollRef}
                 onScroll={handleScroll}
+                // One spoken channel for messages (role=log is polite already); events go to the sr-only announcement. Team audit 29/10:
+                // the header status and the thinking indicator were live regions too, so a reply could be read twice
                 role="log"
-                aria-live="polite"
                 className="absolute inset-0 p-4 overflow-y-auto overscroll-contain space-y-3.5 bg-[#f7fdf9]"
               >
                 {messages.map((msg) => {
                   const isNavi = msg.sender === 'navi';
                   if (msg.isNote) {
                     return (
-                      <div key={msg.id} className="flex items-center justify-center gap-2 text-[11px] text-gray-400">
+                      <div key={msg.id} className="flex items-center justify-center gap-2 text-[11px] text-gray-600">
                         <span>{msg.text}</span>
                         {msg.retry && (
                           <button
@@ -772,7 +840,10 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                             : 'bg-gradient-to-r from-[#10b981] to-[#059669] text-white rounded-tr-sm font-medium whitespace-pre-line'
                             }`}
                         >
-                          {isNavi ? <RichText text={msg.text} /> : msg.text}
+                          {isNavi ? (() => {
+                            const price = msg.isError ? null : parsePriceReply(msg.text);
+                            return price ? <NaviPriceCard price={price} /> : <RichText text={msg.text} />;
+                          })() : msg.text}
 
                           {(msg.isError || msg.degraded) && msg.retry && (
                             <button
@@ -806,7 +877,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                                             onClick={(e) => {
                                               if (selectSlotOnPage(target)) e.preventDefault();
                                             }}
-                                            className={`${view === '2d' ? 'flex-1' : ''} px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs`}
+                                            className={`${view === '2d' ? 'flex-1' : ''} px-3 py-2 rounded-[10px] bg-[#047857] hover:bg-[#065f46] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs`}
                                           >
                                             {view === '2d' ? <MapPin size={13} className="shrink-0" /> : <Box size={13} className="shrink-0" />}
                                             <span className="flex-1">{view === '2d' ? a.label : 'Xem 3D'}</span>
@@ -817,13 +888,13 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                                     </div>
                                   );
                                 }
-                                return a.url ? (
+                                return safeUrl(a.url) ? (
                                   <a
                                     key={i}
-                                    href={a.url}
+                                    href={safeUrl(a.url)}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-3 py-2 rounded-[10px] bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                                    className="px-3 py-2 rounded-[10px] bg-[#047857] hover:bg-[#065f46] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
                                   >
                                     <span className="flex-1">{a.label}</span>
                                     <ChevronRight size={14} />
@@ -868,7 +939,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                           ))}
                         </div>
 
-                        <span className="block text-[10px] text-gray-400 px-1">
+                        <span className="block text-[10px] text-gray-600 px-1">
                           {msg.timestamp}
                           {msg.degraded && ' · chế độ dự phòng'}
                         </span>
@@ -900,7 +971,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
             {/* Quick suggestions: wrap instead of a horizontal strip a mouse wheel can't scroll; about 3 rows, the rest scrolls */}
             {!isThinking && (
               <div className="px-3 pt-2 pb-1.5 bg-white border-t border-[#e8f7ee] flex flex-wrap gap-1.5 shrink-0 max-h-[88px] overflow-y-auto">
-                {SUGGESTED_QUESTIONS.map((item) => (
+                {SUGGESTED_QUESTIONS.map((s) => (s.label === '💰 Bảng giá' ? { ...s, query: priceQuery } : s)).map((item) => (
                   <button
                     key={item.query}
                     disabled={item.pending}
