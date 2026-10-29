@@ -202,8 +202,6 @@ const ThinkingStage: React.FC<{ onCancel: () => void }> = ({ onCancel }) => {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col items-center gap-1.5 py-2 text-center"
-      role="status"
-      aria-live="polite"
     >
       <Suspense fallback={<img src="/mascot/pbot_waving.png" alt="" className="w-24 h-24 object-contain animate-bounce" />}>
         <Navi state="think" size={130} fidget={false} className="navi-pop" />
@@ -709,7 +707,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                       AI 24/7
                     </span>
                   </div>
-                  <span className="text-[11px] text-[#a7f3d0]/80" aria-live="polite">
+                  <span className="text-[11px] text-[#a7f3d0]/80">
                     {statusText}
                   </span>
                 </div>
@@ -749,8 +747,9 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
               <div
                 ref={scrollRef}
                 onScroll={handleScroll}
+                // One spoken channel for messages (role=log is polite already); events go to the sr-only announcement. Team audit 29/10:
+                // the header status and the thinking indicator were live regions too, so a reply could be read twice
                 role="log"
-                aria-live="polite"
                 className="absolute inset-0 p-4 overflow-y-auto overscroll-contain space-y-3.5 bg-[#f7fdf9]"
               >
                 {messages.map((msg) => {
