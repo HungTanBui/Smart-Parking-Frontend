@@ -113,6 +113,48 @@ describe('AuthContainer (AAA Pattern)', () => {
     });
   });
 
+  it('displays lockout message when login fails with AUTH_ACCOUNT_LOCKED code', async () => {
+    // Arrange
+    const err: any = new Error('Too many failed attempts.');
+    err.code = 'AUTH_ACCOUNT_LOCKED';
+    (authService.login as any).mockRejectedValueOnce(err);
+    renderComponent();
+
+    // Act
+    const emailInput = screen.getByPlaceholderText('ví dụ: yourname@gmail.com');
+    const passwordInput = screen.getByPlaceholderText('••••••••');
+    fireEvent.change(emailInput, { target: { value: 'locked@example.com' } });
+    fireEvent.change(passwordInput, { target: { value: 'WrongPass123!' } });
+
+    const submitBtn = screen.getByRole('button', { name: 'Đăng nhập' });
+    fireEvent.click(submitBtn);
+
+    // Assert
+    await waitFor(() => {
+      expect(
+        screen.getByText('Tài khoản đã bị tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau.')
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('displays session terminated banner when reason=elsewhere is in URL', () => {
+    // Arrange
+    window.history.pushState({}, '', '/login?reason=elsewhere');
+
+    // Act
+    renderComponent();
+
+    // Assert
+    expect(
+      screen.getByText(
+        'Phiên đăng nhập đã kết thúc do tài khoản được đăng nhập ở thiết bị khác hoặc thông tin bảo mật đã thay đổi.'
+      )
+    ).toBeInTheDocument();
+
+    // Clean up
+    window.history.pushState({}, '', '/login');
+  });
+
   it('handles successful sign in and invokes userStore.login and onSuccess', async () => {
     // Arrange
     const onSuccess = vi.fn();

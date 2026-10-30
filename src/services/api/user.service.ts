@@ -128,6 +128,14 @@ export const userService = {
   },
 };
 
+export interface StaffCurrentAssignment {
+  assignmentId: string;
+  parkingLotId: string;
+  lotName: string;
+  lotCode: string;
+  assignedFrom: string;
+}
+
 export interface StaffUserItem {
   userId: string;
   email: string;
@@ -138,6 +146,7 @@ export interface StaffUserItem {
   roleName: string;
   createdAt: string;
   password?: string;
+  currentAssignment?: StaffCurrentAssignment | null;
 }
 
 
