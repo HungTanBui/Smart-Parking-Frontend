@@ -106,6 +106,31 @@ describe('apiClient and request utility', () => {
       await expect(request('/auth/register')).rejects.toThrow('Mật khẩu phải chứa ít nhất 8 ký tự');
     });
 
+    it('should extract the first validation error message from errorDetails array when errors dict is absent', async () => {
+      // Arrange
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          success: false,
+          message: 'Validation failed.',
+          errorCode: 'VALIDATION_FAILED',
+          errorDetails: ['Email domain not supported.', 'Password too short.'],
+        }),
+      });
+      global.fetch = mockFetch;
+
+      // Act & Assert
+      try {
+        await request('/auth/register');
+        expect.fail('should have thrown ApiError');
+      } catch (err: any) {
+        expect(err.message).toBe('Email domain not supported.');
+        expect(err.code).toBe('VALIDATION_FAILED');
+        expect(err.errorDetails).toEqual(['Email domain not supported.', 'Password too short.']);
+      }
+    });
+
     it('should fallback to status code message when response is not ok and body is empty', async () => {
       // Arrange
       const mockFetch = vi.fn().mockResolvedValue({

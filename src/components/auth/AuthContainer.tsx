@@ -87,6 +87,19 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Check for logout reason parameter in URL
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const reason = params.get('reason');
+      if (reason === 'elsewhere') {
+        setErrorMessage('Phiên đăng nhập đã kết thúc do tài khoản được đăng nhập ở thiết bị khác hoặc thông tin bảo mật đã thay đổi.');
+      } else if (reason === 'expired') {
+        setErrorMessage('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      }
+    }
+  }, []);
+
   // ── Password Validation Criteria (SRS Realtime) ──
   const passwordCriteria = [
     {
@@ -415,10 +428,16 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
       }
     } catch (err: any) {
       let msg = err.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.';
-      if (msg.includes('Invalid email or password') || msg.includes('Invalid credentials')) {
+      if (err.code === 'AUTH_INVALID_CREDENTIALS' || msg.includes('Invalid email or password') || msg.includes('Invalid credentials')) {
         msg = 'Email hoặc mật khẩu không chính xác.';
-      } else if (msg.includes('Email is not verified')) {
+      } else if (err.code === 'AUTH_EMAIL_NOT_VERIFIED' || msg.includes('Email is not verified')) {
         msg = 'Tài khoản chưa được kích hoạt email. Vui lòng xác thực mã OTP.';
+      } else if (err.code === 'AUTH_ACCOUNT_LOCKED') {
+        msg = 'Tài khoản đã bị tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau.';
+      } else if (err.code === 'AUTH_ACCOUNT_DEACTIVATED') {
+        msg = 'Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.';
+      } else if (err.code === 'AUTH_PASSWORD_NOT_SET') {
+        msg = 'Tài khoản được đăng ký qua Google/VNeID chưa đặt mật khẩu. Vui lòng đăng nhập qua Google/VNeID hoặc sử dụng Quên mật khẩu.';
       }
       setErrorMessage(msg);
     } finally {
@@ -501,7 +520,11 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
       setResendNotice(`Mã OTP xác thực 6 số đã được gửi đến email ${emailTrim}!`);
       setCurrentView('otp');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Đăng ký tài khoản không thành công. Vui lòng thử lại.');
+      if (err.code === 'EMAIL_ALREADY_EXISTS' || err.code === 'AUTH_EMAIL_EXISTS') {
+        setErrorMessage('Email này đã được sử dụng. Vui lòng đăng nhập hoặc sử dụng email khác.');
+      } else {
+        setErrorMessage(err.message || 'Đăng ký tài khoản không thành công. Vui lòng thử lại.');
+      }
     } finally {
       setIsLoading(false);
     }

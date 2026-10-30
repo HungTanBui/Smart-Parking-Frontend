@@ -10,21 +10,30 @@ export interface ApiResponse<T = any> {
   message: string;
   data?: T;
   errors?: Record<string, string[]>;
+  errorDetails?: string[];
   errorCode?: string | null;
 }
 
 export class ApiError extends Error {
   errors?: Record<string, string[]>;
+  errorDetails?: string[];
   status?: number;
   /** errorCode from the server body, e.g. SESSION_TERMINATED */
   code?: string;
 
-  constructor(message: string, status?: number, errors?: Record<string, string[]>, code?: string) {
+  constructor(
+    message: string,
+    status?: number,
+    errors?: Record<string, string[]>,
+    code?: string,
+    errorDetails?: string[]
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
     this.code = code;
+    this.errorDetails = errorDetails;
   }
 }
 
@@ -149,9 +158,17 @@ async function send<T>(
         if (errorEntries.length > 0 && errorEntries[0].length > 0) {
           errorMessage = errorEntries[0][0];
         }
+      } else if (Array.isArray(data?.errorDetails) && data.errorDetails.length > 0) {
+        errorMessage = data.errorDetails[0];
       }
 
-      throw new ApiError(errorMessage, response.status, data?.errors, data?.errorCode ?? undefined);
+      throw new ApiError(
+        errorMessage,
+        response.status,
+        data?.errors,
+        data?.errorCode ?? undefined,
+        data?.errorDetails
+      );
     }
 
     return data as ApiResponse<T>;
