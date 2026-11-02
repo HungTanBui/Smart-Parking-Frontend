@@ -139,7 +139,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     }
     return 0;
   });
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1024);
 
   // Navi's "Bảng giá" chip asks about the lot on screen; staff keep their assigned lot in the store, so only customers and guests
   const lotName = facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A');
@@ -426,7 +426,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       <LotDetailHeader activeTab={isStaff ? "map" : "find"} />
 
       {/* 2. Main Center Split (Sidebar + Canvas luôn hiển thị trên màn hình chính) */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative pb-16 md:pb-0">
         {/* Left Sidebar: Hiển thị nội dung theo Tab [Tổng quan] [Bảng giá] */}
         <LotDetailSidebar
           facilityInfo={facilityInfo}
@@ -441,7 +441,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         />
 
         {/* Center / Right: 3D Multi-story Parking Viewer (Luôn hiển thị 100% thời gian) */}
-        <main className="flex-1 flex flex-col relative overflow-hidden bg-[var(--bg-page)] min-w-0">
+        <main className="flex-1 flex flex-col relative overflow-hidden bg-[var(--bg-page)] min-w-0 w-full h-full">
           {/* Toolbar trên bản đồ 3D / 2D */}
           <MapToolbar
             viewMode={viewMode}

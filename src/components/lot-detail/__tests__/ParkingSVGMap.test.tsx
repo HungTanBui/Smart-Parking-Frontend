@@ -386,6 +386,48 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(zoomOutBtn).toBeDisabled();
   });
+
+  it('prohibits panning at default zoom (100%) and only allows dragging/panning when zoomed in', () => {
+    // Arrange
+    const { container } = render(<ParkingSVGMap lotId="lot-central" floorId={0} />);
+    const mapWrapper = container.querySelector('.parking-svg-container') as HTMLElement;
+    const transformContainer = mapWrapper.querySelector('div.w-full.h-full') as HTMLElement;
+    const zoomInBtn = screen.getByTitle('Phóng to bản đồ');
+
+    // Default zoom is 1.0 (100%): cursor is default
+    expect(mapWrapper.style.cursor).toBe('default');
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Attempt to drag at 100% zoom (mouse drag)
+    fireEvent.mouseDown(mapWrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(mapWrapper, { clientX: 150, clientY: 150, movementX: 50, movementY: 50 });
+    fireEvent.mouseUp(mapWrapper);
+
+    // Assert: Pan offset remains 0px, 0px
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Attempt touch drag at 100% zoom
+    fireEvent.touchStart(mapWrapper, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchMove(mapWrapper, { touches: [{ clientX: 160, clientY: 180 }] });
+    fireEvent.touchEnd(mapWrapper);
+
+    // Assert: Still no pan
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Zoom in to 125%
+    fireEvent.click(zoomInBtn);
+    expect(mapWrapper.style.cursor).toBe('grab');
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1.25)');
+
+    // Now drag with mouse when zoomed in
+    fireEvent.mouseDown(mapWrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(mapWrapper, { clientX: 150, clientY: 170, movementX: 50, movementY: 70 });
+
+    // Assert: Panning works and updates transform
+    expect(transformContainer.style.transform).toBe('translate(50px, 70px) scale(1.25)');
+
+    fireEvent.mouseUp(mapWrapper);
+  });
 });
 
 describe('walkFacing (Navi heading on the 2D map)', () => {

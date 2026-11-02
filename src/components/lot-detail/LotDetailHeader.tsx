@@ -179,7 +179,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       </div>
 
       {/* 2. Center: Navigation Tabs with Smooth Animated Sliding Indicator */}
-      <nav ref={navRef} className="relative flex items-center gap-5 sm:gap-7 md:gap-9">
+      <nav ref={navRef} className="relative hidden md:flex items-center gap-5 sm:gap-7 md:gap-9">
         {navItems.map((item) => {
           const isActive = currentTab === item.id;
           return (

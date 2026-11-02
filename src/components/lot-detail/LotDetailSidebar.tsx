@@ -80,32 +80,62 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   const maintPercent = totalCapacity > 0 ? Math.round((maintenanceSlots / totalCapacity) * 100) : 0;
 
   return (
-    <div className="relative h-full shrink-0 flex z-30">
-      <aside
-        className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${isCollapsed
-          ? 'w-0 opacity-0 border-r-0 pointer-events-none'
-          : 'w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)]'
-          }`}
+    <>
+      {/* Mobile Drawer Backdrop when open */}
+      {!isCollapsed && (
+        <div
+          onClick={onToggleCollapse}
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden transition-opacity"
+          aria-hidden="true"
+        />
+      )}
+
+      <div
+        className={`${
+          isCollapsed
+            ? 'hidden lg:flex'
+            : 'fixed inset-x-0 bottom-0 top-16 z-50 flex flex-col justify-end lg:static lg:inset-auto'
+        } lg:relative lg:h-full lg:shrink-0 lg:flex lg:z-30`}
       >
-      {/* Scrollable Content */}
-      <div className="w-[410px] xl:w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
-        {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
-        <div>
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <h2 className="text-2xl font-semibold text-[var(--text-main)] tracking-tight truncate min-w-0">
-              {lotName}
-            </h2>
-            {!isEffectiveStaff && onBack && (
-              <button
-                onClick={onBack}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer"
-                title="Quay lại"
-              >
-                <ArrowLeft size={14} />
-                <span>Quay lại</span>
-              </button>
-            )}
-          </div>
+        <aside
+          className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${
+            isCollapsed
+              ? 'w-0 opacity-0 border-r-0 pointer-events-none'
+              : 'w-full max-w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)] rounded-t-2xl lg:rounded-none shadow-2xl lg:shadow-none'
+          }`}
+        >
+          {/* Scrollable Content */}
+          <div className="w-full max-w-full lg:max-w-[410px] xl:max-w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
+            {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <h2 className="text-2xl font-semibold text-[var(--text-main)] tracking-tight truncate min-w-0">
+                  {lotName}
+                </h2>
+                <div className="flex items-center gap-2">
+                  {!isEffectiveStaff && onBack && (
+                    <button
+                      onClick={onBack}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer"
+                      title="Quay lại"
+                    >
+                      <ArrowLeft size={14} />
+                      <span>Quay lại</span>
+                    </button>
+                  )}
+                  {onToggleCollapse && (
+                    <button
+                      type="button"
+                      onClick={onToggleCollapse}
+                      className="lg:hidden p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors cursor-pointer shrink-0"
+                      title="Đóng thông tin bãi"
+                      aria-label="Đóng thông tin bãi"
+                    >
+                      <X size={18} />
+                    </button>
+                  )}
+                </div>
+              </div>
 
 
           {/* Ảnh bãi xe nằm giữa dòng địa chỉ và dòng đánh giá */}
@@ -628,11 +658,11 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
       )}
     </aside>
 
-    {/* Nút thu gọn / mở rộng ở giữa cạnh phải của sidebar card */}
+    {/* Nút thu gọn / mở rộng ở giữa cạnh phải của sidebar card (chỉ hiện trên desktop) */}
     {onToggleCollapse && (
       <button
         onClick={onToggleCollapse}
-        className="absolute top-1/2 -translate-y-1/2 left-full z-40 flex items-center justify-center w-6 h-12 rounded-r-xl border border-l-0 border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)] shadow-md transition-all cursor-pointer"
+        className="hidden lg:flex absolute top-1/2 -translate-y-1/2 left-full z-40 items-center justify-center w-6 h-12 rounded-r-xl border border-l-0 border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)] shadow-md transition-all cursor-pointer"
         title={isCollapsed ? 'Mở rộng thông tin tòa nhà' : 'Thu gọn thông tin tòa nhà (Mở rộng bản đồ)'}
         aria-label={isCollapsed ? 'Mở rộng thông tin tòa nhà' : 'Thu gọn thông tin tòa nhà'}
       >
@@ -640,6 +670,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
       </button>
     )}
   </div>
+  </>
 );
 };
 

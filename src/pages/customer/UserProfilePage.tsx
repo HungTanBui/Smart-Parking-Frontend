@@ -95,7 +95,7 @@ const UserProfilePage: React.FC = () => {
 
       <main className="flex-1 w-full bg-[var(--bg-page)]">
         <div className="flex flex-col w-full">
-          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8">
             {/* Top Metadata Header */}
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
               <div className="flex flex-col gap-1">

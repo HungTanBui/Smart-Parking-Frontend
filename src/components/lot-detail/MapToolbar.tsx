@@ -28,8 +28,8 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   viewMode,
   onViewModeChange,
   onSelectOptimalSpot,
-  isSidebarCollapsed: _isSidebarCollapsed = false,
-  onToggleSidebar: _onToggleSidebar,
+  isSidebarCollapsed = false,
+  onToggleSidebar,
   isStaff = false,
 }) => {
   const is3D = viewMode === '3d' || viewMode === 'sky';
@@ -247,6 +247,18 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
         )}
 
         {/* Chỗ tối ưu AI - Ẩn đối với tài khoản nhân viên (Staff) */}
+        {/* Nút mở thông tin bãi khi đang thu gọn */}
+        {isSidebarCollapsed && onToggleSidebar && (
+          <button
+            onClick={onToggleSidebar}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--bg-surface-2)] text-[var(--text-main)] border border-[var(--border-main)] hover:border-[var(--border-accent)] transition-all shrink-0 cursor-pointer"
+            title="Mở thông tin bãi xe"
+          >
+            <ChevronRight size={14} className="text-[var(--primary)]" />
+            <span>Thông tin bãi</span>
+          </button>
+        )}
+
         {!isStaff && onSelectOptimalSpot && (
           <button
             onClick={onSelectOptimalSpot}

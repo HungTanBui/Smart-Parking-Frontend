@@ -351,7 +351,7 @@ export const VehiclesPage: React.FC = () => {
       />
 
       {/* Main Container */}
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-6">
 
         {isStaffView ? (
           <StaffVehicleLookupView />
@@ -1096,6 +1096,26 @@ export const VehiclesPage: React.FC = () => {
             ) : null}
           </div>
         )}
+            {/* Mobile Floating Action Button (FAB) Thêm xe */}
+            {!isStaffView && !isManagerView && (
+              <div className="md:hidden fixed bottom-20 right-4 z-30">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (personalVehicles.length >= 10) {
+                      toast.error('Tài khoản đã đạt mức tối đa 10/10 xe (Theo quy định BR-VEH-01).');
+                      return;
+                    }
+                    setIsAddModalOpen(true);
+                  }}
+                  className="flex items-center gap-2 px-4 py-3 rounded-full bg-[var(--primary)] text-[var(--on-primary)] shadow-2xl font-bold text-sm transition-all active:scale-95 cursor-pointer"
+                  title="Thêm xe mới"
+                >
+                  <span className="material-symbols-outlined text-[20px]">add</span>
+                  <span>Thêm xe</span>
+                </button>
+              </div>
+            )}
         </>
       )}
       </main>

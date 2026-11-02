@@ -554,6 +554,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   }, []);
 
   const handleSlotClick = useCallback((slot: any) => {
+    if (dragDistanceRef.current > 8) return;
     const slotCode = slot.id || slot.code;
     if (activeSelectedId === slotCode || (activeSelectedId && slot.code && activeSelectedId === slot.code)) {
       onSlotSelect?.(null);
@@ -583,15 +584,18 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
     setHoveredSlotId((current) => (current === id ? null : current));
   }, []);
 
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const dragDistanceRef = useRef(0);
+
   // Xử lý Zoom & Pan
   const handleZoomIn = () => {
-    setZoomLevel((prev) => Math.min(2.5, +(prev + 0.25).toFixed(2)));
+    setZoomLevel((prev) => Math.min(3.0, +(prev + 0.25).toFixed(2)));
   };
 
   const handleZoomOut = () => {
     setZoomLevel((prev) => {
       const next = Math.max(1.0, +(prev - 0.25).toFixed(2));
-      if (next === 1.0) setPanOffset({ x: 0, y: 0 });
+      if (next <= 1.0) setPanOffset({ x: 0, y: 0 });
       return next;
     });
   };
@@ -613,14 +617,16 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    if (zoomLevel > 1.0) {
-      isDraggingRef.current = true;
-      dragStartRef.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
-    }
+    if (zoomLevel <= 1.0) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    isDraggingRef.current = true;
+    dragDistanceRef.current = 0;
+    dragStartRef.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (isDraggingRef.current && zoomLevel > 1.0) {
+      dragDistanceRef.current += Math.abs(e.movementX) + Math.abs(e.movementY);
       setPanOffset({
         x: e.clientX - dragStartRef.current.x,
         y: e.clientY - dragStartRef.current.y,
@@ -630,6 +636,31 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
 
   const handleMouseUp = () => {
     isDraggingRef.current = false;
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (zoomLevel <= 1.0) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    if (e.touches.length === 1) {
+      dragDistanceRef.current = 0;
+      touchStartRef.current = {
+        x: e.touches[0].clientX - panOffset.x,
+        y: e.touches[0].clientY - panOffset.y,
+      };
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartRef.current && e.touches.length === 1 && zoomLevel > 1.0) {
+      const newX = e.touches[0].clientX - touchStartRef.current.x;
+      const newY = e.touches[0].clientY - touchStartRef.current.y;
+      dragDistanceRef.current += Math.abs(newX - panOffset.x) + Math.abs(newY - panOffset.y);
+      setPanOffset({ x: newX, y: newY });
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchStartRef.current = null;
   };
 
   const dimensions = OUTDOOR_LOT_CONFIG.dimensions;
@@ -648,11 +679,15 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   return (
     <div
       id="arch-map-wrapper"
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[var(--scene-bg)] p-2 select-none ${className}`}
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[var(--scene-bg)] p-2 select-none touch-none ${className}`}
       onWheel={handleWheel}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
       style={{ cursor: zoomLevel > 1.0 ? (isDraggingRef.current ? 'grabbing' : 'grab') : 'default' }}
     >
       {/* Thanh công cụ Zoom In / Zoom Out / Reset nhỏ gọn trực quan (đặt ở góc dưới phải để không che nút Ngoài Trời) */}
@@ -681,7 +716,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
           onClick={handleResetZoom}
           title="Khôi phục góc nhìn chuẩn"
           aria-label="Khôi phục góc nhìn chuẩn"
-          disabled={zoomLevel <= 1.0 && panOffset.x === 0 && panOffset.y === 0}
+          disabled={zoomLevel === 1.0 && panOffset.x === 0 && panOffset.y === 0}
           className="size-8 rounded-xl flex items-center justify-center text-[var(--primary)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer text-xs font-bold"
         >
           <RotateCcw size={14} />

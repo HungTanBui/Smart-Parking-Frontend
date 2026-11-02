@@ -197,8 +197,8 @@ export default function FindParkingPage() {
 
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
-  const [selectedLotId, setSelectedLotId] = useState<string | null>('lot-central');
-  const [isDetailOpen, setIsDetailOpen] = useState(true);
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isDetailExiting, setIsDetailExiting] = useState(false);
   const exitTimeoutRef = useRef<any>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -206,7 +206,7 @@ export default function FindParkingPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
-  const [isSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const filterChipBase = 'px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)]';
   const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]';
   const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold shadow-2xs';
@@ -341,8 +341,9 @@ export default function FindParkingPage() {
   }, [facilityInfoMap, pricingMap, etaMap, vehicleLocation, userLocation, lotCustomMeta]);
 
   // Selected Lot object
-  const selectedLot = useMemo(() => {
-    return syncedLots.find((l) => l.id === selectedLotId) || syncedLots[0];
+  const selectedLot = useMemo<ParkingLotSummary | null>(() => {
+    if (!selectedLotId) return null;
+    return syncedLots.find((l) => l.id === selectedLotId) || null;
   }, [syncedLots, selectedLotId]);
 
   const [detailTab, setDetailTab] = useState<'overview' | 'pricing'>('overview');
@@ -458,6 +459,7 @@ export default function FindParkingPage() {
 
   // Tổng hợp thông tin bãi xe chuẩn như tab Đặt chỗ
   const lotDetails = useMemo(() => {
+    if (!selectedLot) return null;
     const isOutdoor =
       selectedLot.id === 'lot-outdoor' ||
       selectedLot.id?.includes('outdoor') ||
@@ -683,14 +685,21 @@ export default function FindParkingPage() {
       // Chiều rộng mảng panel bên trái trên desktop (Panel 1: ~380px + margin + Panel 2: ~420px ≈ 820px)
       // Nếu màn hình desktop (>= 1024px), dịch tâm sang trái để point nằm chính giữa khoảng trống bên phải
       let offsetX = 0;
-      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-        const leftPanelsWidth = hasDetail ? 820 : 400;
-        offsetX = leftPanelsWidth / 2;
+      let offsetY = 0;
+      if (typeof window !== 'undefined') {
+        if (window.innerWidth >= 1024) {
+          const leftPanelsWidth = hasDetail ? 820 : 400;
+          offsetX = leftPanelsWidth / 2;
+        } else if (hasDetail) {
+          // Mobile: Khi hiển thị bãi xe chiếm 50% ở nửa dưới màn hình,
+          // dịch tâm bản đồ xuống (offsetY > 0) để vị trí bãi xe hiển thị chính giữa nửa trên của màn hình
+          offsetY = window.innerHeight * 0.22;
+        }
       }
 
       if (L && map.project && map.unproject) {
         const targetPoint = map.project([lat, lng], targetZoom);
-        const offsetPoint = L.point(targetPoint.x - offsetX, targetPoint.y);
+        const offsetPoint = L.point(targetPoint.x - offsetX, targetPoint.y + offsetY);
         const targetLatLng = map.unproject(offsetPoint, targetZoom);
         map.flyTo(targetLatLng, targetZoom, { duration: 1.2 });
       } else {
@@ -715,6 +724,7 @@ export default function FindParkingPage() {
       if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current);
       setIsDetailExiting(false);
       setIsDetailOpen(true);
+      setIsSidebarOpen(true);
     }
     flyToLotWithOffset(lot, openDetail);
   }, [flyToLotWithOffset]);
@@ -1283,17 +1293,58 @@ export default function FindParkingPage() {
               margin-left: 0px;
             }
           }
-          .animate-drawer-open-wrapper {
-            animation: drawerExpand 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+          @keyframes mobileDrawerSlideUp {
+            0% {
+              transform: translateY(100%);
+            }
+            100% {
+              transform: translateY(0);
+            }
           }
-          .animate-drawer-close-wrapper {
-            animation: drawerCollapse 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+          @keyframes mobileDrawerSlideDown {
+            0% {
+              transform: translateY(0);
+            }
+            100% {
+              transform: translateY(100%);
+            }
           }
-          .animate-drawer-open-card {
-            animation: drawerSlideOut 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+          @media (min-width: 768px) {
+            .animate-drawer-open-wrapper {
+              animation: drawerExpand 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            }
+            .animate-drawer-close-wrapper {
+              animation: drawerCollapse 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            }
+            .animate-drawer-open-card {
+              animation: drawerSlideOut 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            }
+            .animate-drawer-close-card {
+              animation: drawerSlideIn 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            }
           }
-          .animate-drawer-close-card {
-            animation: drawerSlideIn 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+          @media (max-width: 767px) {
+            .animate-drawer-open-wrapper,
+            .animate-drawer-close-wrapper {
+              width: 100% !important;
+              max-width: 100% !important;
+              margin-left: 0 !important;
+              margin-right: 0 !important;
+            }
+            .animate-drawer-open-card {
+              animation: mobileDrawerSlideUp 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+              width: 100% !important;
+              max-width: 100% !important;
+              margin-left: 0 !important;
+              margin-right: 0 !important;
+            }
+            .animate-drawer-close-card {
+              animation: mobileDrawerSlideDown 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+              width: 100% !important;
+              max-width: 100% !important;
+              margin-left: 0 !important;
+              margin-right: 0 !important;
+            }
           }
           @keyframes vehicleRadarPulse {
             0% {
@@ -1321,13 +1372,32 @@ export default function FindParkingPage() {
           }
         `}</style>
 
+        {/* Top-Left Toggle Search Button (Chỉ hiển thị icon trong khung tròn, giống nhau trên cả mobile lẫn web) */}
+        {!isSidebarOpen && !isDetailOpen && (
+          <div className="absolute top-3.5 left-3.5 md:top-4 md:left-4 z-30 pointer-events-auto">
+            <button
+              type="button"
+              data-testid="btn-toggle-search-mobile"
+              onClick={() => setIsSidebarOpen(true)}
+              className="size-10 rounded-full border shadow-xl backdrop-blur-md transition-all active:scale-95 hover:scale-105 cursor-pointer flex items-center justify-center bg-[var(--bg-surface)]/95 text-[var(--primary)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]"
+              title="Tìm kiếm bãi xe"
+              aria-label="Tìm kiếm bãi xe"
+            >
+              <Search size={18} />
+            </button>
+          </div>
+        )}
+
         {/* ── 3. FLOATING SIDEBAR (Dual Side-by-Side: Search/List + Adjacent Detail Tab) ── */}
         <div
-          className={`absolute top-4 bottom-4 left-4 z-20 flex flex-row items-stretch max-w-[calc(100vw-2rem)] transition-all duration-300 pointer-events-none ${isSidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-[500px] opacity-0'
-            }`}
+          className={`absolute z-20 flex flex-row items-stretch transition-all duration-300 pointer-events-none ${isDetailOpen && selectedLot
+              ? 'bottom-16 left-0 right-0 w-full top-auto h-[50dvh] sm:h-[52dvh] md:w-auto md:top-4 md:bottom-4 md:left-4 md:right-auto md:h-auto'
+              : 'top-0 bottom-16 left-0 right-0 w-full md:w-auto md:top-4 md:bottom-4 md:left-4 md:right-auto'
+            } ${isSidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0'}`}
         >
           {/* PANEL 1: SEARCH & LOTS FLAT LIST */}
-          <div className="w-[360px] sm:w-[380px] shrink-0 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl shadow-xl flex flex-col h-full pointer-events-auto overflow-hidden relative z-10">
+          <div className={`w-full md:w-[380px] shrink-0 bg-[var(--bg-surface)] border-y border-[var(--border-main)] md:border rounded-none md:rounded-2xl shadow-xl flex-col h-full pointer-events-auto overflow-hidden relative z-10 ${isDetailOpen ? "hidden md:flex" : "flex"}`}>
+
             {/* Top Search & Filter Bar */}
             <div className="p-3.5 border-b border-[var(--border-main)] bg-[var(--bg-surface)] flex flex-col gap-2.5 relative z-30">
               {/* Row 1: Search Input + Pinned Filter Popover Trigger */}
@@ -1464,8 +1534,8 @@ export default function FindParkingPage() {
                               data-testid={`radius-opt-${r.value ?? 'all'}`}
                               onClick={() => setSelectedRadius(r.value)}
                               className={`px-2 py-1.5 rounded-lg text-xs font-semibold border transition-all text-center cursor-pointer ${selectedRadius === r.value
-                                  ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-2xs'
-                                  : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]'
+                                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-2xs'
+                                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]'
                                 }`}
                             >
                               {r.label}
@@ -1579,8 +1649,8 @@ export default function FindParkingPage() {
                               data-testid={`price-opt-${pr.value}`}
                               onClick={() => handleSetPresetPrice(pr.value as any)}
                               className={`px-1.5 py-1 rounded text-[10px] font-semibold border transition-all text-center cursor-pointer ${selectedPriceRange === pr.value
-                                  ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-2xs'
-                                  : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]'
+                                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-2xs'
+                                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]'
                                 }`}
                             >
                               {pr.label}
@@ -1604,6 +1674,18 @@ export default function FindParkingPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Close Search Panel Button (Cả mobile lẫn web) */}
+                <button
+                  type="button"
+                  data-testid="btn-close-search-panel"
+                  onClick={() => setIsSidebarOpen(false)}
+                  className="h-[38px] w-[38px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-main)] transition-colors cursor-pointer shrink-0"
+                  title="Ẩn tìm kiếm"
+                  aria-label="Ẩn tìm kiếm"
+                >
+                  <X className="size-4" />
+                </button>
               </div>
 
               {/* Instant Search Autocomplete Dropdown */}
@@ -2064,17 +2146,20 @@ export default function FindParkingPage() {
           </div>
 
           {/* PANEL 2: ADJACENT DETAIL TAB (Physical sliding drawer "đóng ra / đóng vô" from behind Panel 1) */}
-          {isDetailOpen && selectedLot && (
+          {isDetailOpen && selectedLot && lotDetails && (
             <div
-              className={`h-full pointer-events-auto flex flex-col overflow-hidden shrink-0 relative z-0 ${isDetailExiting ? 'animate-drawer-close-wrapper' : 'animate-drawer-open-wrapper'
+              className={`h-full w-full md:w-auto pointer-events-auto flex flex-col overflow-hidden shrink-0 relative z-0 ${isDetailExiting ? 'animate-drawer-close-wrapper' : 'animate-drawer-open-wrapper'
                 }`}
             >
               <div
-                className={`w-[360px] sm:w-[410px] xl:w-[430px] shrink-0 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl shadow-2xl flex flex-col h-full overflow-hidden select-none ${isDetailExiting ? 'animate-drawer-close-card' : 'animate-drawer-open-card'
+                className={`w-full md:w-[410px] xl:w-[430px] shrink-0 bg-[var(--bg-surface)] border-t border-x-0 border-b-0 md:border border-[var(--border-main)] rounded-t-2xl rounded-b-none md:rounded-2xl shadow-2xl flex flex-col h-full overflow-hidden select-none ${isDetailExiting ? 'animate-drawer-close-card' : 'animate-drawer-open-card'
                   }`}
               >
                 {/* Scrollable Content - Hoàn toàn đồng bộ với thông tin tổng quan của tab Đặt chỗ */}
                 <div className="w-full shrink-0 flex-1 flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
+                  {/* Mobile drag handle bar */}
+                  <div className="w-10 h-1 bg-[var(--border-main)] rounded-full mx-auto -mt-1 mb-1 md:hidden shrink-0" />
+
                   {/* Header: Tên bãi xe, Badge đang mở cửa & Nút đóng trang (Không thêm chữ Hết chỗ bên cạnh tên bãi xe) */}
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -2600,8 +2685,31 @@ export default function FindParkingPage() {
           )}
         </div>
 
-        {/* ── 4. MAP TOP-RIGHT FLOATING CONTROLS ───────────────────────────── */}
-        <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2.5">
+        {/* Mobile View Toggle Pill: Map vs List (Chỉ hiện khi chưa mở chi tiết bãi xe và chưa mở tìm kiếm) */}
+        {!isSidebarOpen && !isDetailOpen && (
+          <div className="md:hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen((prev) => !prev)}
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--bg-surface)]/95 text-[var(--text-main)] border border-[var(--border-main)] shadow-xl text-xs font-bold transition-all active:scale-95 cursor-pointer backdrop-blur-md"
+            >
+              {isSidebarOpen ? (
+                <>
+                  <MapPin className="size-3.5 text-[var(--primary)]" />
+                  <span>Xem bản đồ</span>
+                </>
+              ) : (
+                <>
+                  <SquareParking className="size-3.5 text-[var(--primary)]" />
+                  <span>Danh sách ({displayedLots.length})</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* ── 4. MAP TOP-RIGHT FLOATING CONTROLS (Ẩn trên mobile khi đang mở bảng tìm kiếm) ───────────────────────────── */}
+        <div className={`absolute top-4 right-4 z-20 flex-col items-end gap-2.5 ${isSidebarOpen ? 'hidden md:flex' : 'flex'}`}>
           {/* Map Zoom & Recenter Dock */}
           <div className="flex flex-col bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100 overflow-hidden">
             <button
@@ -2621,13 +2729,12 @@ export default function FindParkingPage() {
             <button
               data-testid="btn-locate-vehicle"
               onClick={handleLocateVehicle}
-              className={`p-2.5 hover:bg-slate-50 transition-colors cursor-pointer relative ${
-                isLocatingVehicle
+              className={`p-2.5 hover:bg-slate-50 transition-colors cursor-pointer relative ${isLocatingVehicle
                   ? 'text-sky-500'
                   : userLocation
                     ? 'text-sky-600'
                     : 'text-slate-600 hover:text-sky-600'
-              }`}
+                }`}
               title="Vị trí của tôi (GPS)"
             >
               {isLocatingVehicle ? (
@@ -2658,7 +2765,7 @@ export default function FindParkingPage() {
         </div>
 
         {/* Lightbox Modal xem ảnh bãi xe phóng to - Đặt ở root level để nhận trọn vẹn pointer events */}
-        {isImageModalOpen && (
+        {isImageModalOpen && lotDetails && (
           <div
             className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200 pointer-events-auto cursor-pointer"
             onClick={() => setIsImageModalOpen(false)}
