@@ -110,7 +110,8 @@ export interface SessionHistoryItem {
 export interface PagedSessionHistory {
   items: SessionHistoryItem[];
   totalCount: number;
-  pageNumber: number;
+  page?: number;
+  pageNumber?: number;
   pageSize: number;
   totalPages: number;
 }
@@ -587,6 +588,7 @@ export const checkinService = {
       return res.data ?? {
         items: [],
         totalCount: 0,
+        page: params?.page || 1,
         pageNumber: params?.page || 1,
         pageSize: params?.pageSize || 20,
         totalPages: 1,
@@ -595,6 +597,7 @@ export const checkinService = {
       return {
         items: [],
         totalCount: 0,
+        page: params?.page || 1,
         pageNumber: params?.page || 1,
         pageSize: params?.pageSize || 20,
         totalPages: 1,

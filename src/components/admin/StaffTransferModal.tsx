@@ -87,7 +87,7 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
     try {
       const [assignRes, staffRes] = await Promise.allSettled([
         staffAssignmentService.getAssignments({ activeOnly: true }),
-        userService.getStaffUsers({ pageSize: 500 }),
+        userService.getStaffUsers({ pageSize: 50 }),
       ]);
 
       if (assignRes.status === 'fulfilled' && assignRes.value) {

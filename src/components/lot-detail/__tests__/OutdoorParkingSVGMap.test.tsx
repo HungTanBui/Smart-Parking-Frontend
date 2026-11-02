@@ -6,17 +6,30 @@ import OutdoorParkingSVGMap from '../OutdoorParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 
-vi.mock('@/services/api/parking-spot.service', () => ({
-  ParkingSpotService: {
-    getSlots: vi.fn(),
-  },
-  STATUS_ENUM_TO_STRING: {
+vi.mock('@/services/api/parking-spot.service', async () => {
+  const actual = await vi.importActual<any>('@/services/api/parking-spot.service');
+  const mockStatusMap: Record<any, any> = {
     0: 'available',
     1: 'occupied',
     2: 'reserved',
     3: 'maintenance',
-  },
-}));
+    Occupied: 'occupied',
+    occupied: 'occupied',
+    Reserved: 'reserved',
+    reserved: 'reserved',
+    Available: 'available',
+    available: 'available',
+  };
+  return {
+    ...actual,
+    ParkingSpotService: {
+      ...actual.ParkingSpotService,
+      getSlots: vi.fn(),
+    },
+    STATUS_ENUM_TO_STRING: mockStatusMap,
+    normalizeSlotStatus: (s: any) => mockStatusMap[s] ?? actual.normalizeSlotStatus(s),
+  };
+});
 
 vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
 

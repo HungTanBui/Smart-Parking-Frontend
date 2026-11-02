@@ -4,7 +4,7 @@ import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { generateBuildingSlots, BUILDING_CONFIG } from '@/three-engine/building/data/buildingConfig.js';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { buildGuideRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
@@ -299,7 +299,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
       apiSlots.forEach((s) => {
         const clean = s.slotCode.includes('-') ? s.slotCode.split('-')[1] : s.slotCode;
         const info = {
-          status: STATUS_ENUM_TO_STRING[s.status] || 'available',
+          status: normalizeSlotStatus(s.status),
           plate: s.currentPlateNumber,
         };
         statusMap[s.slotCode] = info;
@@ -321,7 +321,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
       apiSlots.forEach((s) => {
         const clean = s.slotCode.includes('-') ? s.slotCode.split('-')[1] : s.slotCode;
         const info = {
-          status: STATUS_ENUM_TO_STRING[s.status] || 'available',
+          status: normalizeSlotStatus(s.status),
           plate: s.currentPlateNumber,
         };
         statusMap[s.slotCode] = info;
@@ -337,7 +337,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   // 5. Lắng nghe cập nhật Real-time từ SignalR Hub (cập nhật tức thời không cần đổi tầng)
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
-      const statusStr = STATUS_ENUM_TO_STRING[updatedSlot.status] || 'available';
+      const statusStr = normalizeSlotStatus(updatedSlot.status);
       const clean = updatedSlot.slotCode.includes('-') ? updatedSlot.slotCode.split('-')[1] : updatedSlot.slotCode;
       const info = {
         status: statusStr,

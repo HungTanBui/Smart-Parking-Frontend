@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   ParkingSpotService,
   STATUS_ENUM_TO_STRING,
+  normalizeSlotStatus,
+  normalizeSlotType,
   ParkingSlotApiDto,
 } from '../parking-spot.service';
 
@@ -17,6 +19,22 @@ describe('ParkingSpotService and status enum mappings', () => {
       expect(STATUS_ENUM_TO_STRING[1]).toBe('reserved');
       expect(STATUS_ENUM_TO_STRING[2]).toBe('occupied');
       expect(STATUS_ENUM_TO_STRING[3]).toBe('maintenance');
+    });
+
+    it('should map string status enums to normalized lowercase values', () => {
+      expect(STATUS_ENUM_TO_STRING['Available']).toBe('available');
+      expect(STATUS_ENUM_TO_STRING['Occupied']).toBe('occupied');
+      expect(STATUS_ENUM_TO_STRING['Reserved']).toBe('reserved');
+      expect(STATUS_ENUM_TO_STRING['Maintenance']).toBe('maintenance');
+      expect(STATUS_ENUM_TO_STRING['Unavailable']).toBe('unavailable');
+
+      expect(normalizeSlotStatus('Occupied')).toBe('occupied');
+      expect(normalizeSlotStatus(2)).toBe('occupied');
+      expect(normalizeSlotStatus(null)).toBe('available');
+
+      expect(normalizeSlotType('EV')).toBe('ev');
+      expect(normalizeSlotType(3)).toBe('ev');
+      expect(normalizeSlotType('Handicap')).toBe('handicap');
     });
   });
 

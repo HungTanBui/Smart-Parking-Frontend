@@ -15,7 +15,7 @@ import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
-import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto } from '@/services/api/parking-spot.service';
+import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { checkinService, ParkingSessionSummary, SessionHistoryItem } from '@/services/api/checkin.service';
 import { toast } from 'sonner';
 // @ts-ignore
@@ -271,7 +271,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
       setSelectedSpot((prev) => {
         if (!prev || prev.id !== updatedSlot.slotCode) return prev;
-        const newStatus = STATUS_ENUM_TO_STRING[updatedSlot.status] || prev.status;
+        const newStatus = normalizeSlotStatus(updatedSlot.status);
         return {
           ...prev,
           status: newStatus,

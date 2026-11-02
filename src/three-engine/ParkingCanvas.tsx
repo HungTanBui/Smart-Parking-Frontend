@@ -8,7 +8,7 @@ import { createOutdoorFacility } from './outdoor/createOutdoorFacility.js';
 import { bus } from './building/core/EventBus.js';
 // @ts-ignore
 import { generateBuildingSlots } from './building/data/buildingConfig.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 
 interface ParkingCanvasProps {
   lotId?: string;
@@ -122,7 +122,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           slots.forEach((slot: any) => {
             const apiSlot = apiMap.get(slot.id);
             if (apiSlot) {
-              const statusStr = STATUS_ENUM_TO_STRING[apiSlot.status] || 'available';
+              const statusStr = normalizeSlotStatus(apiSlot.status);
               slot.status = statusStr;
               if (statusStr === 'occupied') {
                 slot.vehicle = {
