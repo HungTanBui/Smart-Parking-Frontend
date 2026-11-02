@@ -159,7 +159,13 @@ async function send<T>(
           errorMessage = errorEntries[0][0];
         }
       } else if (Array.isArray(data?.errorDetails) && data.errorDetails.length > 0) {
-        errorMessage = data.errorDetails[0];
+        // Backends send ErrorDetail objects ({ errorMessage, errorCode, errorField }); the top-level message is
+        // the user-facing sentence, so detail objects only fill in when it is missing. Strings are older services.
+        const first: unknown = data.errorDetails[0];
+        const detail = typeof first === 'string' ? first : (first as { errorMessage?: string } | null)?.errorMessage;
+        if (detail && (typeof first === 'string' || !data?.message)) {
+          errorMessage = detail;
+        }
       }
 
       throw new ApiError(
