@@ -95,7 +95,7 @@ describe('AuthContainer (AAA Pattern)', () => {
 
   it('displays error message when sign in fails', async () => {
     // Arrange
-    (authService.login as any).mockRejectedValueOnce(new Error('Invalid email or password'));
+    (authService.login as any).mockRejectedValueOnce(Object.assign(new Error('Email hoặc mật khẩu không chính xác.'), { code: 'AUTH_INVALID_CREDENTIALS' }));
     renderComponent();
 
     // Act
@@ -397,7 +397,7 @@ describe('AuthContainer (AAA Pattern)', () => {
     expect(screen.getByText('Vui lòng nhập đầy đủ email và mật khẩu.')).toBeInTheDocument();
 
     // Arrange 2: Email not verified error from server
-    (authService.login as any).mockRejectedValueOnce(new Error('Email is not verified'));
+    (authService.login as any).mockRejectedValueOnce(Object.assign(new Error('Email chưa được xác thực.'), { code: 'AUTH_EMAIL_NOT_VERIFIED' }));
     const emailInput = screen.getByPlaceholderText('ví dụ: yourname@gmail.com');
     const passwordInput = screen.getByPlaceholderText('••••••••');
     fireEvent.change(emailInput, { target: { value: 'unverified@spacein.vn' } });

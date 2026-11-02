@@ -428,9 +428,9 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
       }
     } catch (err: any) {
       let msg = err.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.';
-      if (err.code === 'AUTH_INVALID_CREDENTIALS' || msg.includes('Invalid email or password') || msg.includes('Invalid credentials')) {
+      if (err.code === 'AUTH_INVALID_CREDENTIALS') {
         msg = 'Email hoặc mật khẩu không chính xác.';
-      } else if (err.code === 'AUTH_EMAIL_NOT_VERIFIED' || msg.includes('Email is not verified')) {
+      } else if (err.code === 'AUTH_EMAIL_NOT_VERIFIED') {
         msg = 'Tài khoản chưa được kích hoạt email. Vui lòng xác thực mã OTP.';
       } else if (err.code === 'AUTH_ACCOUNT_LOCKED') {
         msg = 'Tài khoản đã bị tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau.';

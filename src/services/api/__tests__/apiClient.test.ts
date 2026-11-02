@@ -131,6 +131,38 @@ describe('apiClient and request utility', () => {
       }
     });
 
+    it('should show the top-level message for ErrorDetail objects, never [object Object]', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({
+          success: false,
+          message: 'Đã có lỗi xảy ra. Vui lòng thử lại sau.',
+          errorCode: 'UNEXPECTED_ERROR',
+          errorDetails: [{ errorMessage: 'Object reference not set', errorCode: 'InternalServerError', errorField: 'Api' }],
+          errors: null,
+        }),
+      });
+      global.fetch = mockFetch;
+
+      await expect(request('/slots')).rejects.toThrow('Đã có lỗi xảy ra. Vui lòng thử lại sau.');
+    });
+
+    it('should use ErrorDetail.errorMessage when the top-level message is missing', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          success: false,
+          errorCode: 'CONFLICT',
+          errorDetails: [{ errorMessage: 'Email này đã được sử dụng.', errorCode: 'CONFLICT', errorField: '' }],
+        }),
+      });
+      global.fetch = mockFetch;
+
+      await expect(request('/auth/register')).rejects.toThrow('Email này đã được sử dụng.');
+    });
+
     it('should fallback to status code message when response is not ok and body is empty', async () => {
       // Arrange
       const mockFetch = vi.fn().mockResolvedValue({
