@@ -1,3 +1,4 @@
+import { normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import './style.css';
 import * as THREE from 'three';
 import gsap from 'gsap';
@@ -240,16 +241,7 @@ export function createBuildingViewer(appContainer, options = {}) {
     const targetSlot = slots.find((s) => s.id === slotCode || s.code === slotCode);
     if (!targetSlot) return;
 
-    const statusMap = {
-      0: 'available',
-      1: 'reserved',
-      2: 'occupied',
-      3: 'maintenance'
-    };
-
-    const statusString = typeof slotDto.status === 'number'
-      ? (statusMap[slotDto.status] || 'available')
-      : (slotDto.status || 'available');
+    const statusString = normalizeSlotStatus(slotDto.status);
 
     targetSlot.status = statusString;
     slotBuilder.updateSlotColor(targetSlot.padMesh, targetSlot.instanceId, statusString);

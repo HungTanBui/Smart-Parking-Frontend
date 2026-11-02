@@ -70,6 +70,7 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
     vi.spyOn(checkinService, 'getSessionHistory').mockResolvedValue({
       items: mockItems,
       totalCount: 2,
+      page: 1,
       pageNumber: 1,
       pageSize: 15,
       totalPages: 1,

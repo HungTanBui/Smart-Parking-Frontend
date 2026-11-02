@@ -78,7 +78,7 @@ export const StaffManagementPage: React.FC = () => {
     setIsLoading(true);
     try {
       const [staffRes, assignRes, historyRes, lotsRes] = await Promise.allSettled([
-        userService.getStaffUsers({ pageSize: 500 }),
+        userService.getStaffUsers({ pageSize: 50 }),
         staffAssignmentService.getAssignments({ activeOnly: true }),
         staffAssignmentService.getAssignments({ activeOnly: false }),
         ParkingLotService.getParkingLots(),

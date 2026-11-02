@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 // @ts-ignore - outdoor layout is shared with the Three.js digital twin.
 import { generateOutdoorSlots, OUTDOOR_LOT_CONFIG } from '@/three-engine/outdoor/data/outdoorLotConfig.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { LayoutGridSpot } from '@/domain/entities';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
@@ -525,7 +525,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
         const next: Record<string, LiveSlot> = {};
         slotsList.forEach((slot) => {
           next[slot.slotCode] = {
-            status: STATUS_ENUM_TO_STRING[slot.status] || 'available',
+            status: normalizeSlotStatus(slot.status),
             plate: slot.currentPlateNumber,
           };
         });
@@ -543,7 +543,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
       setLiveSlots((current) => ({
         ...current,
         [slot.slotCode]: {
-          status: STATUS_ENUM_TO_STRING[slot.status] || 'available',
+          status: normalizeSlotStatus(slot.status),
           plate: slot.currentPlateNumber,
         },
       }));

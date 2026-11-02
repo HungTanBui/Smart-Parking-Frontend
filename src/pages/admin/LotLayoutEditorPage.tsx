@@ -44,7 +44,7 @@ import { generateBuildingSlots } from '@/three-engine/building/data/buildingConf
 import { generateOutdoorSlots } from '@/three-engine/outdoor/data/outdoorLotConfig.js';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
-import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
 import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 
@@ -446,22 +446,14 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
 
             const isEVZone = slot.zoneCode === 'EV';
             const typeStr: LayoutGridSpot['type'] =
-              rs?.slotType === 3 || isEVZone
+              (rs ? normalizeSlotType(rs.slotType) : normalizeSlotType(slot.slotType)) === 'ev' || isEVZone
                 ? 'ev'
-                : rs?.slotType === 2 || slot.isHandicap
+                : (rs ? normalizeSlotType(rs.slotType) : normalizeSlotType(slot.slotType)) === 'handicap' || slot.isHandicap
                   ? 'handicap'
                   : 'car';
 
             const statusStr: LayoutGridSpot['status'] =
-              rs?.status === 2 || (!rs && slot.status === 'occupied')
-                ? 'occupied'
-                : rs?.status === 1 || (!rs && slot.status === 'reserved')
-                  ? 'reserved'
-                  : rs?.status === 3 || (!rs && slot.status === 'maintenance')
-                    ? 'maintenance'
-                    : rs?.status === 4 || (!rs && slot.status === 'unavailable')
-                      ? 'unavailable'
-                      : 'available';
+              rs ? normalizeSlotStatus(rs.status) : normalizeSlotStatus(slot.status);
 
             const spotLotStatus: LayoutGridSpot['lotStatus'] =
               statusStr === 'occupied'
@@ -547,21 +539,12 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
                 : 0);
 
             const typeStr: LayoutGridSpot['type'] =
-              slot.slotType === 3
+              normalizeSlotType(slot.slotType) === 'ev'
                 ? 'ev'
-                : slot.slotType === 2
+                : normalizeSlotType(slot.slotType) === 'handicap'
                   ? 'handicap'
                   : 'car';
-            const statusStr: LayoutGridSpot['status'] =
-              slot.status === 2
-                ? 'occupied'
-                : slot.status === 1
-                  ? 'reserved'
-                  : slot.status === 3
-                    ? 'maintenance'
-                    : slot.status === 4
-                      ? 'unavailable'
-                      : 'available';
+            const statusStr: LayoutGridSpot['status'] = normalizeSlotStatus(slot.status);
 
             const spotLotStatus: LayoutGridSpot['lotStatus'] =
               statusStr === 'occupied'

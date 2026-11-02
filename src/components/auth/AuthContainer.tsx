@@ -264,7 +264,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
               userId: loginRes.data.user.userId || (loginRes.data.user as { id?: string }).id,
               email: loginRes.data.user.email,
               name: loginRes.data.user.fullName,
-              role: loginRes.data.user.role || (loginRes.data.user as { roleName?: string }).roleName,
+              role: loginRes.data.user.role || (loginRes.data.user as any).roleName,
               accessToken: loginRes.data.accessToken,
               refreshToken: loginRes.data.refreshToken,
             });
@@ -388,7 +388,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(loggedUserRole
       userId: data.user.userId || (data.user as { id?: string }).id,
       email: data.user.email,
       name: data.user.fullName,
-role: data.user.role || (data.user as { roleName?: string }).roleName,
+role: data.user.role || (data.user as any).roleName,
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
@@ -399,7 +399,7 @@ role: data.user.role || (data.user as { roleName?: string }).roleName,
       if (onSuccess) {
         onSuccess({ email: data.user.email, name: data.user.fullName });
       } else {
-const currentRole = useUserStore.getState().role || normalizeRole(data.user.role || (data.user as { roleName?: string }).roleName);
+const currentRole = useUserStore.getState().role || normalizeRole(data.user.role || (data.user as any).roleName);
         const defaultTarget = homePathForRole(currentRole);
         navigate(defaultTarget, { replace: true });
       }
