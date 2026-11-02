@@ -657,7 +657,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
           }}
           onDragEnd={saveLauncherOffset}
           title="Kéo để di chuyển Navi"
-          className={`fixed ${launcherLifted ? 'bottom-24' : 'bottom-6'} right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing`}
+          className={`fixed ${launcherLifted ? 'bottom-24' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6'} right-4 md:right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing`}
         >
           {notice && (
             // Clicks inside the bubble must not start a launcher drag

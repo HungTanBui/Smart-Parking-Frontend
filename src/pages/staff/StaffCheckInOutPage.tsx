@@ -517,7 +517,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       {/* Giữ Header SPACEIN chung của hệ thống */}
       <LotDetailHeader activeTab="home" />
 
-      <main className="flex-1 min-h-0 w-full px-2.5 sm:px-4 py-2 sm:py-2.5 flex flex-col gap-2 sm:gap-2.5">
+      <main className="flex-1 min-h-0 w-full px-2.5 sm:px-4 py-2 sm:py-2.5 pb-20 md:pb-2.5 flex flex-col gap-2 sm:gap-2.5">
         {isStaffWithoutLot ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl m-2 sm:m-4 shadow-sm animate-in fade-in duration-200">
             <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4 shadow-xs">

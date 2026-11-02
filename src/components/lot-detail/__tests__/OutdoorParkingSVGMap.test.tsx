@@ -260,4 +260,58 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
       expect(guideLine(container)).not.toBeInTheDocument();
     });
   });
+
+  it('renders zoom controls and handles zoom and pan', () => {
+    // Arrange & Act
+    const { container } = render(<OutdoorParkingSVGMap lotId="lot-outdoor" floorId={null} />);
+    const mapWrapper = container.querySelector('#arch-map-wrapper') as HTMLElement;
+    const transformContainer = mapWrapper.querySelector('div.w-full.h-full') as HTMLElement;
+    const zoomInBtn = screen.getByTitle('Phóng to bản đồ');
+    const zoomOutBtn = screen.getByTitle('Thu nhỏ bản đồ');
+    const resetBtn = screen.getByTitle('Khôi phục góc nhìn chuẩn');
+
+    // Default 100%: cursor is default, buttons disabled
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
+    expect(mapWrapper.style.cursor).toBe('default');
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Attempt to drag at 100% zoom (mouse drag) - should not pan
+    fireEvent.mouseDown(mapWrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(mapWrapper, { clientX: 150, clientY: 150, movementX: 50, movementY: 50 });
+    fireEvent.mouseUp(mapWrapper);
+
+    // Assert: Pan offset remains 0px, 0px
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Attempt touch drag at 100% zoom - should not pan
+    fireEvent.touchStart(mapWrapper, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchMove(mapWrapper, { touches: [{ clientX: 160, clientY: 180 }] });
+    fireEvent.touchEnd(mapWrapper);
+
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Zoom In to 125%
+    fireEvent.click(zoomInBtn);
+    expect(screen.getByText('125%')).toBeInTheDocument();
+    expect(zoomOutBtn).not.toBeDisabled();
+    expect(resetBtn).not.toBeDisabled();
+    expect(mapWrapper.style.cursor).toBe('grab');
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1.25)');
+
+    // Now drag with mouse when zoomed in - should pan
+    fireEvent.mouseDown(mapWrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(mapWrapper, { clientX: 150, clientY: 170, movementX: 50, movementY: 70 });
+
+    expect(transformContainer.style.transform).toBe('translate(50px, 70px) scale(1.25)');
+
+    fireEvent.mouseUp(mapWrapper);
+
+    // Reset zoom
+    fireEvent.click(resetBtn);
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+  });
 });

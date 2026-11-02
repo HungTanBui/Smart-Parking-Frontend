@@ -101,7 +101,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
       {/* Header SPACEIN chung của hệ thống với tab Lịch sử active */}
       <LotDetailHeader activeTab="history" />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-6 flex flex-col gap-4">
         {isStaffWithoutLot ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 sm:p-12 text-center bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl my-6 shadow-sm animate-in fade-in duration-200">
             <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4 shadow-xs">

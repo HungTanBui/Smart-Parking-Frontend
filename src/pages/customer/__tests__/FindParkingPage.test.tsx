@@ -113,7 +113,10 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
-    // Initially active lot (Bãi xe Nguyễn Huệ) has emerald left border
+    // Select lot A first to open detail
+    fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
+
+    // Active lot (Bãi xe nhiều tầng A) has emerald left border
     expect(container.querySelector('.border-l-emerald-600')).toBeInTheDocument();
 
     const closeBtn = screen.getByTitle('Đóng tab chi tiết');
@@ -133,6 +136,9 @@ describe('FindParkingPage', () => {
         <FindParkingPage />
       </MemoryRouter>
     );
+
+    // Select lot A to open detail
+    fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
 
     const ctaBtn = screen.getByTestId('btn-book-lot');
     fireEvent.click(ctaBtn);
@@ -227,6 +233,9 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
+    // Select lot A to open detail
+    fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
+
     // Click on lot image in detail panel to open modal
     const imageHero = screen.getByTitle('Nhấn để phóng to ảnh bãi xe');
     fireEvent.click(imageHero);
@@ -284,6 +293,10 @@ describe('FindParkingPage', () => {
 
     const availTexts = container.querySelectorAll('.text-emerald-600');
     expect(availTexts.length).toBeGreaterThan(0);
+
+    // Select lot A to view detail
+    fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
+
     // Booking button is enabled
     const ctaBtn = screen.getByTestId('btn-book-lot');
     expect(ctaBtn).not.toBeDisabled();
@@ -646,6 +659,50 @@ describe('FindParkingPage', () => {
     fireEvent.click(resetBtn);
     expect(screen.getByTestId('lot-card-lot-central')).toBeInTheDocument();
     expect(screen.getByTestId('lot-card-lot-outdoor')).toBeInTheDocument();
+  });
+
+  it('should render search toggle button by default and toggle search sidebar visibility', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // By default, search sidebar is closed and search toggle button is rendered
+    const toggleSearchBtn = screen.getByTestId('btn-toggle-search-mobile');
+    expect(toggleSearchBtn).toBeInTheDocument();
+
+    // Clicking search button opens search sidebar and reveals close button
+    fireEvent.click(toggleSearchBtn);
+    const closeSearchPanelBtn = screen.getByTestId('btn-close-search-panel');
+    expect(closeSearchPanelBtn).toBeInTheDocument();
+
+    // Close button inside search panel closes sidebar and restores search button
+    fireEvent.click(closeSearchPanelBtn);
+    expect(screen.getByTestId('btn-toggle-search-mobile')).toBeInTheDocument();
+  });
+
+  it('should initialize in unsearched state with no lot selected and detail panel closed', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Search input is empty
+    const searchInput = screen.getByPlaceholderText('Tìm bãi xe gần bạn') as HTMLInputElement;
+    expect(searchInput.value).toBe('');
+
+    // Detail panel and booking button are not in DOM initially
+    expect(screen.queryByTitle('Đóng tab chi tiết')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('btn-book-lot')).not.toBeInTheDocument();
+
+    // No lot card has active selection border
+    expect(container.querySelector('.border-l-emerald-600')).not.toBeInTheDocument();
+
+    // Both lots are rendered in list
+    expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
   });
 });
 

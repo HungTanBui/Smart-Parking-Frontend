@@ -27,6 +27,7 @@ import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRout
 import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useUserStore';
 import { Toaster } from 'sonner';
 import NaviChatbot from './components/landing/NaviChatbot';
+import BottomNavigationBar from './components/common/BottomNavigationBar';
 
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
 
@@ -319,6 +320,7 @@ function App() {
       }>
         <AppRoutes />
         <GlobalNavi />
+        <BottomNavigationBar />
       </Suspense>
     </BrowserRouter>
   );
