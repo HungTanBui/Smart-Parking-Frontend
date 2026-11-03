@@ -2672,7 +2672,12 @@ export default function FindParkingPage() {
                   ) : (
                     <button
                       data-testid="btn-book-lot"
-                      onClick={() => handleDoubleClickLot(selectedLot)}
+                      onClick={() => {
+                        const targetLotId = selectedLot.id || selectedLot.routeId;
+                        navigate(
+                          `/booking?lotId=${encodeURIComponent(targetLotId)}&lotName=${encodeURIComponent(selectedLot.name)}`
+                        );
+                      }}
                       className="w-full py-3.5 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
                     >
                       <Zap size={18} className="fill-current" />

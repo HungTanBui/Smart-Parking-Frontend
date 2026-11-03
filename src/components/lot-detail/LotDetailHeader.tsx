@@ -66,7 +66,6 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         { id: 'home' as const, label: 'Trang chủ', visible: true },
         { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
         { id: 'booking' as const, label: 'Đặt chỗ', visible: isUserOrAdmin },
-        { id: 'history' as const, label: 'Lịch sử', visible: isUserOrAdmin },
         { id: 'vehicles' as const, label: 'Xe', visible: isUser },
         { id: 'profile' as const, label: 'Tôi', visible: true },
       ].filter((item) => item.visible);
