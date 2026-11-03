@@ -83,7 +83,7 @@ export const HeroSection: React.FC = () => {
   };
 
   const handleRegisterClick = () => {
-    navigate('/register');
+    navigate('/booking');
   };
 
   const quickLocations = ['Quận 1', 'Sân bay TSN', 'Landmark 81', 'Vincom Đồng Khởi', 'Quận 3'];

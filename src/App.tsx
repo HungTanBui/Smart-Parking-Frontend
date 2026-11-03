@@ -22,6 +22,7 @@ import StaffCheckInOutPage from './pages/staff/StaffCheckInOutPage';
 import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
 import StaffLotMapPage from './pages/staff/StaffLotMapPage';
 import VneidCallbackPage from './pages/customer/VneidCallbackPage';
+import VnpayReturnPage from './pages/customer/VnpayReturnPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useUserStore';
@@ -100,6 +101,8 @@ export const AppRoutes: React.FC = () => (
     <Route path="/auth" element={<Navigate to="/login" replace />} />
     {/* VNeID returns here for sign-in and for linking from the profile (already signed in) */}
     <Route path="/auth/vneid/callback" element={<VneidCallbackPage />} />
+    {/* VNPay Gateway Callback Return URL */}
+    <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
     <Route path="/forgot-password" element={<LoginPage initialMode="forgot" />} />
 
     {/* Trang dành cho Staff: Check-in / Check-out & Lịch sử */}
@@ -165,7 +168,7 @@ export const AppRoutes: React.FC = () => (
     <Route
       path="/booking"
       element={
-        <ProtectedRoute allowedRoles={['admin', 'user']}>
+        <ProtectedRoute allowedRoles={['admin', 'user', 'guest']}>
           <BookingPage />
         </ProtectedRoute>
       }
