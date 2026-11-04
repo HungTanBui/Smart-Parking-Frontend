@@ -73,6 +73,14 @@ vi.mock('@/components/lot-detail/ParkingSVGMap', () => ({
   ),
 }));
 
+vi.mock('@/components/lot-detail/UndergroundParkingSVGMap', () => ({
+  default: ({ lotId, floorId, selectedSlotId }: any) => (
+    <div data-testid="mock-underground-svg-map" data-floor={floorId} data-selected={selectedSlotId ?? ''}>
+      Underground SVG Map for {lotId}
+    </div>
+  ),
+}));
+
 // The chat is tested through naviSlot; here it would call the assistant API
 vi.mock('@/components/landing/NaviChatbot', () => ({ default: () => null }));
 
@@ -122,6 +130,28 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
     renderWithLotId('lot-outdoor', '?view=3d');
 
     expect(screen.getByTestId('mock-parking-canvas')).toBeInTheDocument();
+  });
+
+  it('opens in 2D mode by default when viewing underground lot C and allows switching to 3D', () => {
+    renderWithLotId('lot-underground');
+
+    // 2D Underground SVG map is rendered by default
+    expect(screen.getByTestId('mock-underground-svg-map')).toBeInTheDocument();
+    expect(screen.getByText('Underground SVG Map for lot-underground')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-parking-canvas')).not.toBeInTheDocument();
+
+    // Floor list must contain B1 and B2
+    expect(screen.getByText('Tầng B1')).toBeInTheDocument();
+    expect(screen.getByText('Tầng B2')).toBeInTheDocument();
+
+    // Clicking "3D" switches to 3D canvas
+    const switch3dBtn = screen.getByRole('button', { name: /^3D$/ });
+    expect(switch3dBtn).toBeInTheDocument();
+    fireEvent.click(switch3dBtn);
+
+    const canvas = screen.getByTestId('mock-parking-canvas');
+    expect(canvas).toBeInTheDocument();
+    expect(canvas).toHaveAttribute('data-floor', '');
   });
 
   it('selects an outdoor slot when clicked in 2D map and updates the legend/sidebar', () => {

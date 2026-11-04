@@ -22,6 +22,7 @@ export interface SlotRequest {
 const MAP_ROUTES: Record<string, string> = {
   'bai-xe-nguyen-hue': 'lot-central',
   'lot-outdoor': 'lot-outdoor',
+  'lot-underground': 'lot-underground',
 };
 
 /** Sends the question to Navi as if the user typed it; opens the chat unless `quiet`. */

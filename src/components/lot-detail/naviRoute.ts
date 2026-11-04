@@ -85,3 +85,62 @@ export const buildOutdoorRoute = (slot: { zoneCode: string; col: number; positio
       : B_ZONE_AISLES[slot.zoneCode]?.[slot.col <= 10 ? 0 : 1] ?? 0;
   return simplify([B_GATE, [aisle, B_SOUTH_LANE], [aisle, z], [x, z]]);
 };
+
+/**
+ * Route for Underground parking facility C (SPACEIN Tower, B1/B2).
+ * Clockwise traffic loop: North aisle -> East aisle -> South aisle -> West aisle,
+ * with middle aisle and cross connecting aisle.
+ */
+export const buildUndergroundRoute = (
+  floorIndex: number,
+  slot: { position: { x: number; z: number }; rowCode?: string; zoneCode?: string }
+): Pt[] => {
+  const { x, z } = slot.position;
+  const start: Pt[] = floorIndex === 0
+    ? [[-24, 21], [-24, 11]]
+    : [[16, 0.2], [5.8, 0.2]];
+
+  const row = (slot.rowCode || slot.zoneCode || 'A').toUpperCase();
+  let access: Pt;
+  let waypoints: Pt[] = [];
+
+  if (row === 'G') {
+    access = [-35.8, z];
+    if (floorIndex === 0) {
+      waypoints = [[-35.8, 11]];
+    } else {
+      waypoints = [[5.8, 11], [-35.8, 11]];
+    }
+  } else if (row === 'H') {
+    access = [35.8, z];
+    if (floorIndex === 0) {
+      waypoints = [[-35.8, 11], [-35.8, -21.8], [35.8, -21.8]];
+    } else {
+      waypoints = [[5.8, -5.4], [-35.8, -5.4], [-35.8, -21.8], [35.8, -21.8]];
+    }
+  } else if (row === 'A' || row === 'B') {
+    access = [x, -21.8];
+    if (floorIndex === 0) {
+      waypoints = [[-35.8, 11], [-35.8, -21.8]];
+    } else {
+      waypoints = [[5.8, -5.4], [-35.8, -5.4], [-35.8, -21.8]];
+    }
+  } else if (row === 'C' || row === 'D') {
+    access = [x, -5.4];
+    if (floorIndex === 0) {
+      waypoints = [[-35.8, 11], [-35.8, -21.8], [35.8, -21.8], [35.8, -5.4]];
+    } else {
+      waypoints = [[5.8, -5.4]];
+    }
+  } else {
+    // Row E, F: South aisle z = 11.0
+    access = [x, 11];
+    if (floorIndex === 0) {
+      waypoints = [];
+    } else {
+      waypoints = [[5.8, 11]];
+    }
+  }
+
+  return simplify([...start, ...waypoints, access, [x, z]]);
+};

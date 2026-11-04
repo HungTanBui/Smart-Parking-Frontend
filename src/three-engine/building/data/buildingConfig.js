@@ -377,8 +377,8 @@ export function generateBuildingSlots() {
 
       // ── 3. DÃY TƯỜNG TÂY (West Row, x=-38.5) ─────────────────────────────
       const westSlots = [
-        -9.6, -6.8, -4.0, -1.2,
-        1.2, 4.0, 6.8, 9.6
+        -9.6, -6.9, -4.2, -1.5,
+        1.2, 3.9, 6.6, 9.3
       ];
       westSlots.forEach((z) => {
         defs.push({ x: -38.5, z, rot: Math.PI / 2, rowCode: 'W', rowName: 'West Edge' });
