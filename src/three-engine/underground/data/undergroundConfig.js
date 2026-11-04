@@ -68,8 +68,8 @@ export const UG_ROWS = [
   { code: 'D', name: 'Khu D – Cạnh ramp (Bắc)', axis: 'x', z: 0.2, rotationY: Math.PI, start: -31.05, count: 12 },
   { code: 'E', name: 'Khu E – Cạnh ramp (Nam)', axis: 'x', z: 5.4, rotationY: 0, start: -31.05, count: 12 },
   { code: 'F', name: 'Khu F – Sát tường Nam', axis: 'x', z: 16.6, rotationY: Math.PI, start: -31.05, count: 23 },
-  { code: 'G', name: 'Khu G – Trạm sạc EV phía Tây', axis: 'z', x: -41.4, rotationY: Math.PI / 2, start: -24.3, count: 14 },
-  { code: 'H', name: 'Khu H – Trạm sạc EV phía Đông', axis: 'z', x: 41.4, rotationY: -Math.PI / 2, start: -24.3, count: 14 }
+  { code: 'G', name: 'Khu G – Trạm sạc EV phía Tây', axis: 'z', x: -41.4, rotationY: Math.PI / 2, start: -22.95, count: 13 },
+  { code: 'H', name: 'Khu H – Trạm sạc EV phía Đông', axis: 'z', x: 41.4, rotationY: -Math.PI / 2, start: -22.95, count: 13 }
 ];
 
 export const UNDERGROUND_CONFIG = {
@@ -174,7 +174,7 @@ export function isBlocked(row, x, floorIndex, z = 0) {
   const { core, outerRamps } = UG_DIMENSIONS;
   if (row.code === 'A' && x + half > core.minX && x - half < core.maxX) return true;
   if (EV_TOTEM_SPOTS.some((s) => s.rowCode === row.code && s.floorIndex === floorIndex && z > s.minZ)) return true;
-  if (row.code === 'F' && floorIndex === 0) {
+  if (row.code === 'F') {
     return [outerRamps.entrance.centerX, outerRamps.exit.centerX]
       .some((cx) => Math.abs(x - cx) < outerRamps.openingHalf + half);
   }

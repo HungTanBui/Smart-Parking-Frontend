@@ -12,6 +12,7 @@ import MapLegend from '@/components/lot-detail/MapLegend';
 import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
+import UndergroundParkingSVGMap from '@/components/lot-detail/UndergroundParkingSVGMap';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
@@ -537,8 +538,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             )}
 
             {/* Floating Floor Selector at Top Right */}
-            {!(isUnderground && viewMode === '2d') && (
-              <div className="absolute top-3.5 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
+                          <div className="absolute top-3.5 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
               {viewMode !== '2d' && floorList.length > 1 && (
                 <button
                   onClick={() => handleFloorChange(null)}
@@ -566,7 +566,6 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                 );
               })}
               </div>
-            )}
 
             {/* Chuyển đổi giữa Mô hình 3D và Bản vẽ 2D SVG: Khi ở chế độ 2D, hoàn toàn giải phóng 3D WebGL để chống lag tuyệt đối */}
             {(viewMode === '3d' || viewMode === 'sky') && (
@@ -613,28 +612,34 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             {viewMode === '2d' && (
               <div className="w-full h-full">
                 {isUnderground ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-[var(--bg-surface)] text-center select-none">
-                    <div className="w-20 h-20 mb-5 rounded-3xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center shadow-lg text-[var(--primary)]">
-                      <Layers2 size={38} className="opacity-80" />
-                    </div>
-                    <h3 className="text-xl font-bold text-[var(--text-main)] mb-2">
-                      Sơ đồ 2D chưa khả dụng
-                    </h3>
-                    <p className="text-sm text-[var(--text-muted)] max-w-md mb-6 leading-relaxed">
-                      Bãi xe ngầm hiện chưa có sơ đồ vector 2D. Vui lòng chuyển sang mô hình <span className="font-semibold text-[var(--primary)]">3D Digital Twin</span> để xem toàn cảnh chi tiết, kiểm tra vị trí ô đỗ và trạm sạc EV.
-                    </p>
-                    <button
-                      onClick={() => {
-                        handleFloorChange(null);
-                        handleViewModeChange('3d');
-                      }}
-                      className="px-6 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] font-semibold shadow-md shadow-[var(--primary-glow)] hover:opacity-95 transition-all flex items-center gap-2 text-sm cursor-pointer"
-                    >
-                      <Cuboid size={18} />
-                      <span>Xem toàn cảnh 3D</span>
-                    </button>
-                  </div>
-                ) : isOutdoor ? (
+                  <UndergroundParkingSVGMap
+                    lotId={lotId}
+                    floorId={currentFloor}
+                    selectedSlotId={selectedSpot?.id}
+                    className="w-full h-full"
+                    isStaff={isStaff}
+                    onSlotSelect={(slot) => {
+                      if (!slot) {
+                        setSelectedSpot(null);
+                        return;
+                      }
+                      if (slot.floorIndex !== undefined) {
+                        setCurrentFloor(slot.floorIndex);
+                      }
+                      const cleanId = cleanSlotCode(slot.id);
+                      const fName = formatFloorName(slot.floorName || (slot.floorIndex === 0 ? 'Tầng B1' : 'Tầng B2'), slot.floorIndex ?? 0);
+                      const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Zone A');
+                      setSelectedSpot({
+                        id: cleanId,
+                        floorName: fName,
+                        zone: rowLabel,
+                        pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
+                        isNearElevator: slot.col <= 4 || (slot.rowCode === 'A' && Math.abs(slot.position?.x ?? 0) < 8),
+                        status: slot.status,
+                        vehicle: slot.vehicle,
+                      });
+                    }}
+                  />) : isOutdoor ? (
                   <OutdoorParkingSVGMap
                     lotId={lotId}
                     floorId={currentFloor}
