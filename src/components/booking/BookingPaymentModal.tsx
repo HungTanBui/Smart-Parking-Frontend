@@ -2,20 +2,18 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   Clock,
-  QrCode,
   Copy,
   CheckCircle2,
   AlertTriangle,
-  Building2,
-  Car,
-  Calendar,
   ShieldCheck,
   Check,
-  Sparkles,
+  CreditCard,
 } from 'lucide-react';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import { bookingService } from '@/services/api/booking.service';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
+import { VnpayCheckoutButton } from '@/components/payment/VnpayCheckoutButton';
+import { PaymentType } from '@/services/api/payment.service';
 import { toast } from 'sonner';
 
 export interface BookingPaymentModalProps {
@@ -99,7 +97,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  // Confirm payment
+  // Direct confirmation for demo or sandbox test without network
   const handleConfirmPayment = async () => {
     if (!booking) return;
     setIsProcessing(true);
@@ -117,11 +115,6 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   };
 
   if (!isOpen || !activeBooking) return null;
-
-  const vietQrUrl = bookingService.getVietQrUrl(
-    activeBooking.bookingCode,
-    activeBooking.totalFee
-  );
 
   return (
     <div
@@ -141,7 +134,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                   ? 'bg-emerald-500/10 text-emerald-500'
                   : isExpired
                   ? 'bg-rose-500/10 text-rose-500'
-                  : 'bg-[var(--primary)]/10 text-[var(--primary)]'
+                  : 'bg-blue-500/10 text-blue-500'
               }`}
             >
               {isPaidSuccess ? (
@@ -149,7 +142,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               ) : isExpired ? (
                 <AlertTriangle className="size-5" />
               ) : (
-                <QrCode className="size-5" />
+                <CreditCard className="size-5" />
               )}
             </div>
             <div>
@@ -158,7 +151,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                   ? 'Vé đặt chỗ đã được xác nhận'
                   : isExpired
                   ? 'Thời gian giữ chỗ đã hết hạn'
-                  : 'Thanh toán giữ chỗ qua VietQR'}
+                  : 'Thanh toán giữ chỗ qua cổng VNPay'}
               </h2>
               <p className="text-xs text-[var(--text-muted)] font-mono">
                 Mã đặt chỗ: <span className="font-bold text-[var(--text-main)]">{activeBooking.bookingCode}</span>
@@ -196,7 +189,6 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                 <div className="text-xs font-semibold text-[var(--text-muted)] mb-2 uppercase tracking-wider">
                   Mã QR Check-in vào bãi
                 </div>
-                {/* Visual SVG QR checkin pattern */}
                 <div className="w-48 h-48 rounded-xl bg-white p-3 flex flex-col items-center justify-center shadow-md border border-zinc-200">
                   <img
                     src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
@@ -205,7 +197,6 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                     alt="Mã QR Check-in"
                     className="w-full h-full object-contain"
                     onError={(e) => {
-                      // Fallback: visual placeholder if remote qr service is blocked
                       (e.target as HTMLElement).style.display = 'none';
                     }}
                   />
@@ -265,7 +256,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               </button>
             </div>
           ) : (
-            /* PENDING PAYMENT STATE (WITH 15M COUNTDOWN) */
+            /* PENDING PAYMENT STATE (WITH 15M COUNTDOWN & VNPAY) */
             <div className="space-y-5">
               {/* 15m Countdown Banner */}
               <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-3 text-amber-500">
@@ -283,98 +274,112 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                 </div>
               </div>
 
-              {/* VietQR Presentation Card */}
-              <div className="p-5 rounded-2xl bg-[var(--bg-page)] border border-[var(--border-main)] flex flex-col sm:flex-row items-center gap-5 shadow-xs">
-                {/* VietQR Code Frame */}
-                <div className="shrink-0 flex flex-col items-center">
-                  <div className="w-48 h-48 rounded-xl bg-white p-2.5 flex items-center justify-center shadow-md border border-zinc-200">
-                    <img
-                      src={vietQrUrl}
-                      alt="VietQR Code"
-                      className="w-full h-full object-contain"
-                      onError={(e) => {
-                        // Fallback image URL
-                        (e.target as HTMLImageElement).src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=SPACEIN_${activeBooking.bookingCode}`;
-                      }}
-                    />
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)] font-medium mt-2 flex items-center gap-1">
-                    <Sparkles className="size-3 text-[var(--primary)]" />
-                    <span>Quét mã bằng app ngân hàng / ví điện tử</span>
-                  </div>
+              {/* Order Summary Card */}
+              <div className="p-4 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] text-xs sm:text-sm space-y-2">
+                <div className="flex justify-between py-1 border-b border-[var(--border-main)]/50">
+                  <span className="text-[var(--text-muted)]">Bãi đỗ xe:</span>
+                  <span className="font-semibold">{activeBooking.lotName}</span>
                 </div>
-
-                {/* Bank Account Transfer Info */}
-                <div className="flex-1 w-full space-y-2.5 text-xs sm:text-sm">
-                  <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider">Ngân hàng thụ hưởng</div>
-                      <div className="font-bold">MB Bank (Ngân hàng Quân Đội)</div>
-                    </div>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider">Số tài khoản</div>
-                      <div className="font-mono font-bold text-sm sm:text-base">090912345678</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy('090912345678', 'Số tài khoản')}
-                      className="p-1.5 rounded-lg border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-                      title="Sao chép số tài khoản"
-                    >
-                      {copiedField === 'Số tài khoản' ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
-                    </button>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider">Số tiền chuyển khoản</div>
-                      <div className="font-mono font-bold text-sm sm:text-base text-[var(--primary)]">
-                        {activeBooking.totalFee.toLocaleString('vi-VN')} đ
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(activeBooking.totalFee.toString(), 'Số tiền')}
-                      className="p-1.5 rounded-lg border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-                      title="Sao chép số tiền"
-                    >
-                      {copiedField === 'Số tiền' ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
-                    </button>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider">Nội dung chuyển khoản</div>
-                      <div className="font-mono font-bold text-sm text-[var(--text-main)]">
-                        SPACEIN {activeBooking.bookingCode}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(`SPACEIN ${activeBooking.bookingCode}`, 'Nội dung')}
-                      className="p-1.5 rounded-lg border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-                      title="Sao chép nội dung"
-                    >
-                      {copiedField === 'Nội dung' ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
-                    </button>
-                  </div>
+                <div className="flex justify-between py-1 border-b border-[var(--border-main)]/50">
+                  <span className="text-[var(--text-muted)]">Vị trí ô đỗ:</span>
+                  <span className="font-bold text-[var(--primary)] font-mono text-base">
+                    {activeBooking.slotCode} ({activeBooking.floorName})
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-[var(--border-main)]/50">
+                  <span className="text-[var(--text-muted)]">Biển số xe:</span>
+                  <span className="font-bold font-mono">{activeBooking.licensePlate}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-[var(--border-main)]/50">
+                  <span className="text-[var(--text-muted)]">Thời gian đặt:</span>
+                  <span className="font-medium font-mono">
+                    {formatToDdMmYy(activeBooking.startDate || (activeBooking as any).date)} ({activeBooking.startTime} – {activeBooking.endTime})
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 items-baseline">
+                  <span className="font-bold">Tổng thanh toán:</span>
+                  <span className="font-bold font-mono text-xl text-blue-600 dark:text-blue-400">
+                    {activeBooking.totalFee.toLocaleString('vi-VN')} đ
+                  </span>
                 </div>
               </div>
 
-              {/* Booking Context Pill */}
-              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)]/30 border border-[var(--border-main)] text-xs flex flex-wrap items-center justify-between gap-3 text-[var(--text-muted)]">
-                <div>
-                  Vị trí: <strong className="text-[var(--text-main)] font-mono">{activeBooking.slotCode}</strong> ({activeBooking.lotName} • {activeBooking.floorName})
+              {/* VNPay Checkout Button */}
+              <div className="pt-1">
+                <VnpayCheckoutButton
+                  amount={activeBooking.totalFee}
+                  orderReferenceId={activeBooking.bookingCode}
+                  orderInfo={`Thanh toan giu cho o ${activeBooking.slotCode} tai ${activeBooking.lotName}`}
+                  paymentType={PaymentType.SessionFee}
+                  redirectAfterSuccess="/booking?tab=history"
+                  sourceTitle="Trang đặt chỗ"
+                  className="w-full !py-3.5 !rounded-xl !text-base"
+                  buttonText={`Thanh toán ${activeBooking.totalFee.toLocaleString('vi-VN')} đ qua VNPay`}
+                />
+              </div>
+
+              {/* Sandbox Testing Guide Card (Sprint 4) */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                    <CreditCard size={14} /> Thông tin Thẻ Test VNPay Sandbox
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-bold">
+                    Ngân hàng NCB
+                  </span>
                 </div>
-                <div>
-                  Xe: <strong className="text-[var(--text-main)] font-mono">{activeBooking.licensePlate}</strong>
+
+                <div className="space-y-2 bg-white/70 dark:bg-slate-900/70 p-3 rounded-xl border border-amber-500/20 text-slate-700 dark:text-slate-300">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Số thẻ:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono font-bold">9704198526191432198</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy('9704198526191432198', 'Số thẻ')}
+                        className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                        title="Sao chép số thẻ"
+                      >
+                        {copiedField === 'Số thẻ' ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Tên chủ thẻ:</span>
+                    <span className="font-bold">NGUYEN VAN A</span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Ngày phát hành:</span>
+                    <span className="font-bold">07/15</span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Mã OTP:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">123456</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy('123456', 'OTP')}
+                        className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                        title="Sao chép OTP"
+                      >
+                        {copiedField === 'OTP' ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  Thời gian: <strong className="text-[var(--text-main)]">{activeBooking.startTime} – {activeBooking.endTime}</strong>
-                </div>
+
+                <p className="text-[11px] text-amber-700/90 dark:text-amber-400/90 leading-relaxed">
+                  👉 Khi chuyển sang cổng VNPay, quý khách chọn <strong>Ngân hàng NCB</strong>, nhập thông tin trên và điền OTP <code>123456</code> để thanh toán thành công.
+                </p>
+              </div>
+
+              {/* Security Banner */}
+              <div className="flex items-center justify-center gap-2 text-xs text-[var(--text-muted)] pt-1">
+                <ShieldCheck size={14} className="text-emerald-500" />
+                <span>Bảo mật giao dịch bằng chuẩn HMAC-SHA512 qua VNPay Sandbox</span>
               </div>
             </div>
           )}
@@ -415,10 +420,10 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                 type="button"
                 onClick={handleConfirmPayment}
                 disabled={isProcessing}
-                className="px-6 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-sm font-bold shadow-md shadow-[var(--primary-glow)] disabled:opacity-50 transition-all flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-emerald-500 hover:bg-emerald-500/10 border border-dashed border-[var(--border-main)] transition-colors cursor-pointer"
+                title="Xác nhận nhanh trong môi trường thử nghiệm"
               >
-                <CheckCircle2 className="size-4" />
-                <span>{isProcessing ? 'Đang kiểm tra...' : 'Tôi đã chuyển khoản thành công'}</span>
+                {isProcessing ? 'Đang xử lý...' : 'Xác nhận Demo (Bỏ qua VNPay)'}
               </button>
             </>
           )}
@@ -429,4 +434,3 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
 };
 
 export default BookingPaymentModal;
-

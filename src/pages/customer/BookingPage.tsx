@@ -12,6 +12,7 @@ import {
   Check,
   ChevronRight,
   ShieldAlert,
+  ShieldCheck,
   Plus,
   RefreshCw,
   Sparkles,
@@ -735,7 +736,7 @@ export const BookingPage: React.FC = () => {
                     <span>Lưu ý quan trọng khi giữ chỗ</span>
                   </div>
                   <p className="text-[11px] text-amber-500/90 leading-relaxed">
-                    Sau khi nhấn tạo đặt chỗ, hệ thống sẽ bảo lưu vị trí ô đỗ trong <strong>15 phút</strong>. Quý khách vui lòng quét mã VietQR để hoàn tất thanh toán. Quá 15 phút không thanh toán, đặt chỗ sẽ tự động bị hủy.
+                    Sau khi nhấn tạo đặt chỗ, hệ thống sẽ bảo lưu vị trí ô đỗ trong <strong>15 phút</strong>. Quý khách vui lòng tiến hành thanh toán qua cổng VNPay để hoàn tất. Quá 15 phút không thanh toán, đặt chỗ sẽ tự động bị hủy.
                   </p>
                 </div>
 
@@ -763,9 +764,14 @@ export const BookingPage: React.FC = () => {
                   disabled={isSubmitting || !selectedVehicle || !slotCode || Boolean(timeErrorNotice)}
                   className="w-full py-3.5 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm shadow-md shadow-[var(--primary-glow)] disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <QrCode className="size-4" />
-                  <span>{isSubmitting ? 'Đang tạo đơn...' : 'Tạo đặt chỗ & Lấy mã VietQR'}</span>
+                  <CreditCard className="size-4" />
+                  <span>{isSubmitting ? 'Đang tạo đơn...' : 'Tạo đặt chỗ & Thanh toán qua VNPay'}</span>
                 </button>
+
+                <div className="flex items-center justify-center gap-2 text-xs text-[var(--text-muted)] pt-1">
+                  <ShieldCheck size={14} className="text-emerald-500" />
+                  <span>Bảo mật giao dịch bằng chuẩn HMAC-SHA512 qua VNPay Sandbox</span>
+                </div>
               </div>
             </div>
           </form>

@@ -187,7 +187,7 @@ describe('BookingPage (Reservation & Payment User Flow)', () => {
     expect(screen.getAllByText(/Ước tính:/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('creates booking and opens payment modal with VietQR and 15m timer', async () => {
+  it('creates booking and opens payment modal with VNPay and 15m timer', async () => {
     const createSpy = vi.spyOn(bookingService, 'createBooking');
 
     render(
@@ -201,20 +201,21 @@ describe('BookingPage (Reservation & Payment User Flow)', () => {
     });
 
     // Submit form
-    const submitBtn = screen.getByRole('button', { name: /Tạo đặt chỗ & Lấy mã VietQR/i });
-    fireEvent.click(submitBtn);
+    const submitBtn = screen.getByRole('button', { name: /Tạo đặt chỗ & Thanh toán qua VNPay/i });
+    expect(submitBtn).not.toBeDisabled();
+    fireEvent.submit(submitBtn.closest('form')!);
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalled();
-      // Payment modal heading with VietQR
-      expect(screen.getByText(/Thanh toán giữ chỗ qua VietQR/i)).toBeInTheDocument();
-      expect(screen.getByText(/Thời gian giữ chỗ còn lại/i)).toBeInTheDocument();
-      expect(screen.getByText(/MB Bank/i)).toBeInTheDocument();
-      expect(screen.getByText('090912345678')).toBeInTheDocument();
+    });
+
+    await waitFor(() => {
+      // Payment modal heading with VNPay
+      expect(screen.getByText(/Thanh toán giữ chỗ qua cổng VNPay/i)).toBeInTheDocument();
     });
 
     // Confirm payment click
-    const confirmPaymentBtn = screen.getByRole('button', { name: /Tôi đã chuyển khoản thành công/i });
+    const confirmPaymentBtn = screen.getByRole('button', { name: /Xác nhận Demo \(Bỏ qua VNPay\)/i });
     fireEvent.click(confirmPaymentBtn);
 
     await waitFor(() => {

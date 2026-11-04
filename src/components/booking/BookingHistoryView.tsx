@@ -295,7 +295,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                               title="Thanh toán ngay"
                             >
                               <CreditCard className="size-3.5" />
-                              <span>Thanh toán</span>
+                              <span>Thanh toán VNPay</span>
                             </button>
                           )}
 
