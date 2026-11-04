@@ -81,7 +81,8 @@ export interface ShiftAssignment {
 
 export interface ScheduleStaff {
   staffUserId: string;
-  fullName: string;
+  /** Tên lấy từ Identity; null khi không tra được */
+  fullName: string | null;
 }
 
 /** Lịch phân công của bãi trong một khoảng ngày. */
@@ -105,7 +106,8 @@ export interface AssignShiftsRequest {
 export interface AttendanceRow {
   assignmentId: string;
   staffUserId: string;
-  fullName: string;
+  /** Tên lấy từ Identity; null khi không tra được */
+  fullName: string | null;
   workDate: string;
   shiftName: string;
   startsAt: string;
@@ -121,9 +123,11 @@ export interface AttendanceRow {
   nightMinutes: number;
   clockInOutsideGeofence: boolean;
   clockOutOutsideGeofence: boolean;
-  clockInFace: FaceCheck;
-  clockOutFace: FaceCheck;
-  reviewStatus: AttendanceReviewStatus;
+  /** null khi chưa có dòng chấm công */
+  clockInFace: FaceCheck | null;
+  clockOutFace: FaceCheck | null;
+  /** null khi chưa có dòng chấm công */
+  reviewStatus: AttendanceReviewStatus | null;
   hasPendingCorrection: boolean;
   isLocked: boolean;
 }
@@ -131,7 +135,7 @@ export interface AttendanceRow {
 /** Một lần sửa giờ chấm công (GET .../attendance/{assignmentId}/history). */
 export interface AttendanceChange {
   id: string;
-  shiftAssignmentId: string;
+  assignmentId: string;
   changedBy: string;
   changedAt: string;
   oldClockIn: string | null;
@@ -140,13 +144,14 @@ export interface AttendanceChange {
   newClockOut: string | null;
   reason: string;
   source: AttendanceChangeSource;
-  changedByName?: string | null;
 }
 
 /** Giải trình chấm công của nhân viên (nhân viên gửi, quản lý duyệt). */
 export interface Correction {
   id: string;
   assignmentId: string;
+  /** Tên nhân viên – có ở danh sách của quản lý */
+  staffName: string | null;
   requestedClockIn: string | null;
   requestedClockOut: string | null;
   reason: string;
@@ -155,20 +160,13 @@ export interface Correction {
   reviewedAt: string | null;
   reviewNote: string | null;
   staffUserId: string;
-  /** Tên nhân viên – có ở danh sách của quản lý */
-  staffName: string | null;
-  // Bổ sung cho danh sách của quản lý
-  shiftName?: string | null;
-  workDate?: string;
-  /** Giờ chấm công hiện tại trên hệ thống */
-  clockInAt?: string | null;
-  clockOutAt?: string | null;
 }
 
 /** Tổng hợp công theo nhân viên (GET .../attendance/summary). */
 export interface AttendanceSummaryRow {
   staffUserId: string;
-  fullName: string;
+  /** Tên lấy từ Identity; null khi không tra được */
+  fullName: string | null;
   shifts: number;
   workedMinutes: number;
   nightMinutes: number;
@@ -182,10 +180,15 @@ export interface AttendanceSummaryRow {
 /** Kỳ công đã chốt (GET .../attendance/locks). */
 export interface AttendanceLock {
   id: string;
+  lotId: string;
   /** "yyyy-MM-dd", inclusive */
   from: string;
   /** "yyyy-MM-dd", inclusive */
   to: string;
+  /** Cùng giá trị với from (backend trả thêm) */
+  fromDate: string;
+  /** Cùng giá trị với to (backend trả thêm) */
+  toDate: string;
   lockedBy: string;
   lockedAt: string;
 }
@@ -217,16 +220,22 @@ export interface FacePoseCheck {
   imageHeight: number;
 }
 
-/** Trạng thái đăng ký khuôn mặt của nhân viên / danh sách chờ duyệt của quản lý. */
+/**
+ * Trạng thái đăng ký khuôn mặt: bản của nhân viên (GET /staff/face) chỉ có các trường đầu,
+ * bản của quản lý (GET .../face-enrollments) thêm nhân viên, thời điểm đồng ý và ảnh chờ duyệt.
+ */
 export interface FaceEnrollmentInfo {
   id: string;
   status: FaceEnrollmentStatus;
   createdAt: string;
   reviewedAt: string | null;
   rejectReason: string | null;
+  /** Nhân viên đã có mẫu được duyệt (bản của nhân viên) */
+  hasApprovedTemplate?: boolean;
   // Bổ sung cho danh sách của quản lý
   staffUserId?: string;
-  fullName?: string | null;
+  /** Tên nhân viên; null khi không tra được */
+  staffName?: string | null;
   consentAt?: string | null;
   /** Ảnh duyệt (data URL), chỉ còn khi PendingApproval */
   photos?: string[] | null;

@@ -1,0 +1,119 @@
+// Định dạng ngày / giờ Việt Nam và các phép tính khoảng ngày cho trang Ca & chấm công.
+import { addDays, todayVn } from '@/components/manager/dashboardData';
+
+export { addDays, todayVn };
+
+export const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+const timeFormat = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+const partsOf = (format: Intl.DateTimeFormat, iso: string) =>
+  Object.fromEntries(format.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+
+/** ISO UTC → "HH:mm" (giờ VN); null → "—". */
+export const formatTime = (iso: string | null | undefined): string => {
+  if (!iso) return '—';
+  const parts = partsOf(timeFormat, iso);
+  return `${parts.hour}:${parts.minute}`;
+};
+
+/** ISO UTC → "dd/MM/yyyy HH:mm" (giờ VN). */
+export const formatDateTime = (iso: string): string => {
+  const p = partsOf(dateTimeFormat, iso);
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+};
+
+/** "yyyy-MM-dd" → "dd/MM/yyyy" (ngày làm việc, không phụ thuộc múi giờ). */
+export const formatDate = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+
+/** ISO UTC → "dd/MM/yyyy" (giờ VN). */
+export const formatIsoDate = (iso: string): string => {
+  const p = partsOf(dateFormat, iso);
+  return `${p.day}/${p.month}/${p.year}`;
+};
+
+/** ISO UTC → giá trị cho <input type="datetime-local"> theo giờ VN. */
+export const isoToVnInput = (iso: string | null): string => {
+  if (!iso) return '';
+  return new Date(new Date(iso).getTime() + VN_OFFSET_MS).toISOString().slice(0, 16);
+};
+
+/** Giá trị <input type="datetime-local"> (giờ VN) → ISO UTC; rỗng → null. */
+export const vnInputToIso = (value: string): string | null => {
+  if (!value) return null;
+  const withSeconds = value.length === 16 ? `${value}:00` : value;
+  const utc = new Date(`${withSeconds}.000Z`).getTime() - VN_OFFSET_MS;
+  return new Date(utc).toISOString();
+};
+
+export const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+/** "yyyy-MM-dd" → "T2 02/11". */
+export const weekdayDateLabel = (date: string): string => {
+  const index = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return `${WEEKDAY_LABELS[index]} ${date.slice(8, 10)}/${date.slice(5, 7)}`;
+};
+
+/** Thứ Hai của tuần chứa ngày (giờ VN). */
+export const mondayOf = (date: string): string => {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDays(date, -((day + 6) % 7));
+};
+
+/** Bảy ngày của tuần bắt đầu từ Thứ Hai. */
+export const weekDates = (monday: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+
+/** Thứ Hai của tuần hiện tại (giờ VN). */
+export const currentMonday = (now: Date = new Date()): string => mondayOf(todayVn(now));
+
+/** Khoảng ngày của tháng hiện tại (giờ VN). */
+export const currentMonthRange = (now: Date = new Date()): { from: string; to: string } => {
+  const today = todayVn(now);
+  const first = `${today.slice(0, 7)}-01`;
+  const last = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0));
+  return { from: first, to: last.toISOString().slice(0, 10) };
+};
+
+/** Thời lượng ca (phút), ca qua đêm cộng 24 giờ; end = start → 0. */
+export const shiftLengthMinutes = (startTime: string, endTime: string): number => {
+  const [sh, sm] = startTime.split(':').map(Number);
+  const [eh, em] = endTime.split(':').map(Number);
+  if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return 0;
+  const start = sh * 60 + sm;
+  const end = eh * 60 + em;
+  return (end - start + 24 * 60) % (24 * 60);
+};
+
+/** true khi ca kết thúc không muộn hơn giờ bắt đầu (qua đêm). */
+export const isOvernightShift = (startTime: string, endTime: string): boolean => endTime <= startTime;
+
+/** Lỗi khoảng ngày (tối đa `maxDays` ngày) hoặc null khi hợp lệ. */
+export const rangeError = (from: string, to: string, maxDays = 31): string | null => {
+  if (!from || !to) return 'Chọn khoảng ngày.';
+  if (to < from) return 'Ngày kết thúc phải sau ngày bắt đầu.';
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  if (days > maxDays) return `Khoảng ngày tối đa ${maxDays} ngày.`;
+  return null;
+};
