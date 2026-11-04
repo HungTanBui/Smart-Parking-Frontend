@@ -165,7 +165,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   }, []);
 
   return (
-    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0">
+    <header className="relative h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0">
       {/* 1. Left: SPACEIN Brand */}
       <div className="flex items-center gap-3">
         <Link to={isAdminOrManager || isStaff ? homePathForRole(role) : '/'} className="flex items-center group shrink-0">
@@ -178,7 +178,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       </div>
 
       {/* 2. Center: Navigation Tabs with Smooth Animated Sliding Indicator */}
-      <nav ref={navRef} className="relative hidden md:flex items-center gap-5 sm:gap-7 md:gap-9">
+      <nav ref={navRef} className="hidden md:flex items-center gap-5 sm:gap-7 md:gap-9 absolute left-1/2 -translate-x-1/2">
         {navItems.map((item) => {
           const isActive = currentTab === item.id;
           return (

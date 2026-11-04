@@ -130,7 +130,7 @@ describe('FindParkingPage', () => {
     });
   });
 
-  it('should navigate to booking page when clicking "Đặt chỗ"', () => {
+  it('should navigate to view lot page when clicking "Đặt chỗ"', () => {
     render(
       <MemoryRouter>
         <FindParkingPage />
@@ -144,7 +144,7 @@ describe('FindParkingPage', () => {
     fireEvent.click(ctaBtn);
 
     expect(mockNavigate).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/booking\?lotId=.*&lotName=/)
+      expect.stringMatching(/^\/lots\//)
     );
 
     // Switch to outdoor lot and click CTA
@@ -152,7 +152,7 @@ describe('FindParkingPage', () => {
     fireEvent.click(screen.getByTestId('btn-book-lot'));
 
     expect(mockNavigate).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/booking\?lotId=.*&lotName=/)
+      expect.stringMatching(/^\/lots\//)
     );
   });
 

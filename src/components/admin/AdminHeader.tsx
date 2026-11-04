@@ -156,7 +156,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
 
   return (
-    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
+    <header className="relative h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
       {/* 1. Left: Brand + Role Console Badge (shrink-0: the menu must not slide over the logo on phones) */}
       <div className="flex items-center gap-3 shrink-0">
         <Link to={homePathForRole(role)} className="flex items-center gap-2 group shrink-0">
@@ -170,7 +170,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
       </div>
 
       {/* 2. Center: Navigation Tabs with Smooth Animated Sliding Indicator */}
-      <nav ref={navRef} className="relative flex items-center gap-5 sm:gap-7 md:gap-9">
+      <nav ref={navRef} className="flex items-center gap-5 sm:gap-7 md:gap-9 absolute left-1/2 -translate-x-1/2">
         {navItems.map((item) => {
           const isActive = currentTab === item.id;
           return (

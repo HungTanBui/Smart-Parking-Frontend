@@ -78,7 +78,7 @@ export const BlendedStepperBlock: React.FC<BlendedStepperBlockProps> = ({
       {/* Label above block */}
       <div className="text-[10px] font-semibold text-[var(--text-muted)] tracking-wider uppercase mb-1 flex items-center gap-0.5">
         <span>{label}</span>
-        {stepNote && <span className="text-[9px] text-[var(--primary)] font-mono">({stepNote})</span>}
+        {stepNote && <span className="text-[9px] text-[var(--primary)] font-sans">({stepNote})</span>}
       </div>
 
       {/* External Up Button (Outside the input box) */}
@@ -104,7 +104,7 @@ export const BlendedStepperBlock: React.FC<BlendedStepperBlockProps> = ({
           disabled={disabled}
           aria-label={ariaLabel}
           maxLength={maxLength}
-          className="w-full h-9 text-center font-mono font-bold text-sm sm:text-base leading-none bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-main)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/25 rounded-xl shadow-xs focus:outline-none transition-all select-all"
+          className="w-full h-9 text-center font-sans font-bold text-sm sm:text-base leading-none bg-[var(--bg-surface)] dark:bg-slate-800 text-slate-900 dark:text-white border border-[var(--border-main)] dark:border-slate-700 hover:border-[var(--primary)]/50 focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/25 rounded-xl shadow-xs focus:outline-none transition-all select-all"
         />
       </div>
 

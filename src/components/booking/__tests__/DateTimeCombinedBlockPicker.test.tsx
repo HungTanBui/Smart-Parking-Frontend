@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
-import { DateTimeCombinedBlockPicker, getTimePeriod, getDateLabel } from '../DateTimeCombinedBlockPicker';
+import { describe, it, expect } from 'vitest';
+import { DateTimeCombinedBlockPicker, getTimePeriod } from '../DateTimeCombinedBlockPicker';
 
 describe('DateTimeCombinedBlockPicker', () => {
   it('determines AM / PM correctly according to rules (00:00 - 12:00 is AM, 12:01 - 23:59 is PM)', () => {

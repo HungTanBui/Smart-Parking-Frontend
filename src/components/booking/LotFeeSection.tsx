@@ -22,6 +22,7 @@ export interface LotFeeSectionProps {
   endDate?: string;
   endTime?: string;
   durationHours?: number;
+  bookingType?: 'hourly' | 'monthly';
   onSelectSlotType?: (type: 'standard' | 'ev') => void;
   onApplyOvernightWindow?: () => void;
   className?: string;
@@ -36,6 +37,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
   endDate,
   endTime,
   durationHours = 3,
+  bookingType = 'hourly',
   onSelectSlotType,
   onApplyOvernightWindow,
   className = '',
@@ -97,7 +99,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
                 Đơn này
               </span>
             </div>
-            <div className="text-lg font-mono font-bold text-[var(--primary)]">
+            <div className="text-lg font-sans font-bold text-[var(--primary)]">
               15.000 đ <span className="text-xs font-normal text-[var(--text-muted)]">/ lượt</span>
             </div>
             <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
@@ -130,7 +132,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
                 </span>
               )}
             </div>
-            <div className="text-lg font-mono font-bold text-[var(--text-main)]">
+            <div className="text-lg font-sans font-bold text-[var(--text-main)]">
               {baseHourlyPrice.toLocaleString('vi-VN')} đ{' '}
               <span className="text-xs font-normal text-[var(--text-muted)]">/ giờ</span>
             </div>
@@ -164,7 +166,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
                 </span>
               )}
             </div>
-            <div className="text-lg font-mono font-bold text-blue-500">
+            <div className="text-lg font-sans font-bold text-blue-500">
               {evHourlyPrice.toLocaleString('vi-VN')} đ{' '}
               <span className="text-xs font-normal text-[var(--text-muted)]">/ giờ</span>
             </div>
@@ -202,7 +204,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
                 </span>
               )}
             </div>
-            <div className="text-lg font-mono font-bold text-[var(--text-main)]">
+            <div className="text-lg font-sans font-bold text-[var(--text-main)]">
               {overnightFee.toLocaleString('vi-VN')} đ{' '}
               <span className="text-xs font-normal text-[var(--text-muted)]">/ đêm</span>
             </div>
@@ -240,7 +242,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
                 </span>
               )}
             </div>
-            <div className="text-lg font-mono font-bold text-emerald-500">
+            <div className="text-lg font-sans font-bold text-emerald-500">
               {graceMinutes} phút đầu <span className="text-xs font-normal text-[var(--text-muted)]">miễn phí</span>
             </div>
             <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
@@ -250,18 +252,33 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
         </div>
 
         {/* 6. Monthly Subscription */}
-        <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)]/30 border border-[var(--border-main)] space-y-2 flex flex-col justify-between">
+        <div
+          className={`p-3.5 rounded-xl border space-y-2 flex flex-col justify-between transition-all ${
+            bookingType === 'monthly'
+              ? 'bg-[var(--primary)]/10 border-[var(--primary)] ring-1 ring-[var(--primary)]/30 shadow-xs'
+              : 'bg-[var(--bg-surface-2)]/30 border-[var(--border-main)]'
+          }`}
+        >
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">
                 <ShieldCheck className="size-3.5 text-[var(--primary)]" />
                 <span>Thuê bao tháng</span>
               </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] font-bold">
-                Tiết kiệm 40%
-              </span>
+              {bookingType === 'monthly' ? (
+                <span
+                  aria-label="Đang chọn gói tháng"
+                  className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center select-none shadow-xs shrink-0"
+                >
+                  <Check className="size-3" />
+                </span>
+              ) : (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] font-bold">
+                  Tiết kiệm 40%
+                </span>
+              )}
             </div>
-            <div className="text-lg font-mono font-bold text-[var(--text-main)]">
+            <div className="text-lg font-sans font-bold text-[var(--text-main)]">
               {monthlyFee.toLocaleString('vi-VN')} đ{' '}
               <span className="text-xs font-normal text-[var(--text-muted)]">/ tháng</span>
             </div>

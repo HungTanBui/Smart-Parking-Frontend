@@ -24,6 +24,11 @@ describe('bookingService', () => {
     expect(evFees.reservationFee).toBe(15000);
     expect(evFees.estimatedParkingFee).toBe(60000); // 2 * 30000
     expect(evFees.totalFee).toBe(75000);
+
+    const monthlyFees = bookingService.calculateFees(720, 'standard', null, undefined, 'monthly');
+    expect(monthlyFees.totalFee).toBe(1600000);
+    expect(monthlyFees.estimatedParkingFee).toBe(1600000);
+    expect(monthlyFees.reservationFee).toBe(0);
   });
 
   it('calculates fees responsively based on custom LotPricingPolicy and overnight surcharge', () => {
@@ -125,8 +130,55 @@ describe('bookingService', () => {
     });
 
     const confirmed = await bookingService.confirmPayment(created.id);
+    expect(confirmed.status).toBe('confirmed');
     expect(confirmed.paymentStatus).toBe('paid');
     expect(confirmed.confirmedAt).toBeDefined();
+  });
+
+  it('cancels booking and saves with status cancelled in history list', async () => {
+    const created = await bookingService.createBooking({
+      lotId: 'bai-xe-nguyen-hue',
+      floorNumber: 0,
+      slotCode: 'A-30',
+      vehicleId: 'veh-01',
+      licensePlate: '51H-123.45',
+      date: '2026-11-03',
+      startTime: '10:00',
+      endTime: '12:00',
+    });
+
+    const cancelled = await bookingService.cancelBooking(created.id);
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.cancelledAt).toBeDefined();
+
+    const history = await bookingService.getMyBookings();
+    const found = history.items.find((item) => item.id === created.id);
+    expect(found).toBeDefined();
+    expect(found?.status).toBe('cancelled');
+  });
+
+  it('marks unpaid booking past expiration with status cancelled in history list', async () => {
+    const created = await bookingService.createBooking({
+      lotId: 'bai-xe-nguyen-hue',
+      floorNumber: 0,
+      slotCode: 'A-40',
+      vehicleId: 'veh-01',
+      licensePlate: '51H-123.45',
+      date: '2026-11-03',
+      startTime: '10:00',
+      endTime: '12:00',
+    });
+
+    // Artificially expire the booking
+    const all = bookingService._getAllBookings();
+    const idx = all.findIndex((b) => b.id === created.id);
+    all[idx].paymentExpiresAt = new Date(Date.now() - 60 * 1000).toISOString();
+    bookingService._saveBookings(all);
+
+    const history = await bookingService.getMyBookings();
+    const found = history.items.find((item) => item.id === created.id);
+    expect(found).toBeDefined();
+    expect(found?.status).toBe('cancelled');
   });
 });
 

@@ -21,6 +21,8 @@ export interface BookingReservation {
   vehicleId: string;
   licensePlate: string;
   vehicleModel: string;
+  isEvVehicle?: boolean;
+  bookingType?: 'hourly' | 'monthly';
   startDate: string; // YYYY-MM-DD (start date)
   endDate?: string; // YYYY-MM-DD (end date)
   startTime: string; // HH:mm
@@ -29,11 +31,13 @@ export interface BookingReservation {
   reservationFee: number;
   estimatedParkingFee: number;
   totalFee: number;
+  status?: BookingStatus;
   paymentStatus: 'unpaid' | 'paid' | 'refunded';
   paymentMethod: 'VietQR' | 'ePass' | 'MoMo';
   paymentExpiresAt: string; // ISO 8601 string (15 mins from creation)
   createdAt: string; // ISO 8601 string
   confirmedAt?: string; // ISO 8601 string
+  cancelledAt?: string; // ISO 8601 string
   qrCheckinCode: string; // Voucher check-in code
 }
 
@@ -48,6 +52,8 @@ export interface CreateBookingDto {
   vehicleId: string;
   licensePlate: string;
   vehicleModel?: string;
+  isEvVehicle?: boolean;
+  bookingType?: 'hourly' | 'monthly';
   date: string; // Start date
   startDate?: string;
   endDate?: string; // End date
@@ -97,12 +103,12 @@ export const BOOKING_STATUS_CONFIG: Record<
   },
   cancelled: {
     label: 'Đã hủy',
-    badgeClass: 'bg-red-500/10 text-red-500 border border-red-500/20',
-    borderClass: 'border-red-500/30',
+    badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
+    borderClass: 'border-rose-500/30',
   },
   expired: {
-    label: 'Hết hạn',
-    badgeClass: 'bg-zinc-500/10 text-zinc-400 border border-zinc-500/20',
-    borderClass: 'border-zinc-500/30',
+    label: 'Đã hủy',
+    badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
+    borderClass: 'border-rose-500/30',
   },
 };

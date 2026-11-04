@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Search,
   RefreshCw,
-  QrCode,
   Calendar,
   Clock,
   Car,
@@ -91,12 +90,14 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
 
   const getStatusBadge = (item: BookingReservation) => {
     const now = Date.now();
-    const isExpired = item.paymentStatus === 'unpaid' && new Date(item.paymentExpiresAt).getTime() < now;
-    const effectiveStatus: BookingStatus = isExpired
-      ? 'expired'
-      : item.paymentStatus === 'paid'
-      ? 'confirmed'
-      : 'pending_payment';
+    const isUnpaidExpired =
+      item.paymentStatus === 'unpaid' && new Date(item.paymentExpiresAt).getTime() < now;
+    const effectiveStatus: BookingStatus =
+      item.status === 'cancelled' || isUnpaidExpired
+        ? 'cancelled'
+        : item.status === 'confirmed' || item.paymentStatus === 'paid'
+        ? 'confirmed'
+        : 'pending_payment';
 
     const cfg = BOOKING_STATUS_CONFIG[effectiveStatus] || BOOKING_STATUS_CONFIG.pending_payment;
     return (
@@ -171,16 +172,16 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setStatusFilter('expired');
+              setStatusFilter('cancelled');
               setPage(1);
             }}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'expired'
-                ? 'bg-zinc-600 text-white shadow-xs'
+              statusFilter === 'cancelled' || statusFilter === 'expired'
+                ? 'bg-rose-500 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
             }`}
           >
-            Hết hạn
+            Đã hủy
           </button>
           <button
             type="button"
@@ -232,14 +233,24 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               </thead>
               <tbody className="divide-y divide-[var(--border-main)]">
                 {items.map((b) => {
-                  const isUnpaid = b.paymentStatus === 'unpaid';
-                  const isExpired = isUnpaid && new Date(b.paymentExpiresAt).getTime() < Date.now();
-                  const isPaid = b.paymentStatus === 'paid';
+                  const isCancelled = b.status === 'cancelled';
+                  const isUnpaidExpired =
+                    !isCancelled &&
+                    b.paymentStatus === 'unpaid' &&
+                    new Date(b.paymentExpiresAt).getTime() < Date.now();
+                  const isUnpaid = !isCancelled && !isUnpaidExpired && b.paymentStatus === 'unpaid';
+                  const isEv = Boolean(
+                    b.isEvVehicle ||
+                    b.slotType === 'ev' ||
+                    b.vehicleModel?.toLowerCase().includes('vf') ||
+                    b.vehicleModel?.toLowerCase().includes('vinfast') ||
+                    b.vehicleModel?.toLowerCase().includes('ev')
+                  );
 
                   return (
                     <tr key={b.id} className="hover:bg-[var(--bg-surface-2)]/30 transition-colors">
                       {/* Booking Code */}
-                      <td className="px-4 py-3.5 font-mono font-bold text-[var(--text-main)]">
+                      <td className="px-4 py-3.5 font-bold text-[var(--text-main)]">
                         {b.bookingCode}
                       </td>
 
@@ -247,7 +258,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                       <td className="px-4 py-3.5">
                         <div className="font-semibold text-[var(--text-main)]">{b.lotName}</div>
                         <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5">
-                          <span className="font-mono font-bold text-[var(--primary)]">{b.slotCode}</span>
+                          <span className="font-bold text-[var(--primary)]">{b.slotCode}</span>
                           <span>•</span>
                           <span>{b.floorName}</span>
                           {b.slotType === 'ev' && (
@@ -258,24 +269,33 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                         </div>
                       </td>
 
-                      {/* Vehicle */}
+                      {/* Vehicle with EV Tag (blue) */}
                       <td className="px-4 py-3.5">
-                        <div className="font-mono font-bold">{b.licensePlate}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold">{b.licensePlate}</span>
+                          {isEv && (
+                            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25">
+                              EV
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-[var(--text-muted)] truncate max-w-[140px]">
                           {b.vehicleModel}
                         </div>
                       </td>
 
-                      {/* Date & Time */}
+                      {/* Date & Time (Showing both Start and End date) */}
                       <td className="px-4 py-3.5">
-                        <div className="font-medium font-mono">{formatToDdMmYy(b.startDate || (b as any).date)}</div>
-                        <div className="text-xs text-[var(--text-muted)] font-mono">
-                          {b.startTime} – {b.endTime} ({b.durationHours}h)
+                        <div className="font-medium">
+                          {formatToDdMmYy(b.startDate || (b as any).date)} – {formatToDdMmYy(b.endDate || b.startDate || (b as any).date)}
+                        </div>
+                        <div className="text-xs text-[var(--text-muted)]">
+                          {b.startTime} – {b.endTime} ({b.durationHours >= 720 ? '1 tháng' : `${b.durationHours}h`})
                         </div>
                       </td>
 
                       {/* Total Fee */}
-                      <td className="px-4 py-3.5 text-right font-mono font-bold text-[var(--text-main)]">
+                      <td className="px-4 py-3.5 text-right font-bold text-[var(--text-main)]">
                         {b.totalFee.toLocaleString('vi-VN')} đ
                       </td>
 
@@ -287,7 +307,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                       {/* Actions */}
                       <td className="px-4 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {isUnpaid && !isExpired && (
+                          {isUnpaid && (
                             <button
                               type="button"
                               onClick={() => setSelectedBookingForPayment(b)}
@@ -299,19 +319,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                             </button>
                           )}
 
-                          {isPaid && (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedBookingForPayment(b)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] border border-[var(--primary)]/30 text-xs font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
-                              title="Xem vé QR vào bãi"
-                            >
-                              <QrCode className="size-3.5" />
-                              <span>Vé QR</span>
-                            </button>
-                          )}
-
-                          {isUnpaid && !isExpired && (
+                          {isUnpaid && (
                             <button
                               type="button"
                               onClick={() => handleCancel(b)}
@@ -335,8 +343,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         {totalCount > 0 && (
           <div className="px-4 py-3 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/20 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
             <div>
-              Hiển thị <strong className="font-mono text-[var(--text-main)]">{startItem}–{endItem}</strong> trên tổng số{' '}
-              <strong className="font-mono text-[var(--text-main)]">{totalCount}</strong> lượt đặt chỗ
+              Hiển thị <strong className="text-[var(--text-main)]">{startItem}–{endItem}</strong> trên tổng số{' '}
+              <strong className="text-[var(--text-main)]">{totalCount}</strong> lượt đặt chỗ
             </div>
 
             <div className="flex items-center gap-1.5" role="navigation" aria-label="Phân trang lịch sử">
@@ -368,7 +376,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                       key={num}
                       type="button"
                       onClick={() => setPage(num)}
-                      className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer ${
+                      className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         isActive
                           ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                           : 'border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
@@ -414,6 +422,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             loadData();
           }}
           onPaymentSuccess={() => {
+            loadData();
+          }}
+          onBookingCancelled={() => {
+            setSelectedBookingForPayment(null);
             loadData();
           }}
         />

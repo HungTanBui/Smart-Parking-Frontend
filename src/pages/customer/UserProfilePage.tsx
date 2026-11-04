@@ -6,7 +6,7 @@ import { PrivacyTab } from './profile-tabs/PrivacyTab';
 import { SupportTab } from './profile-tabs/SupportTab';
 import { profileService } from '../../services/mock/profileService';
 import { userService, UserProfileData } from '../../services/api/user.service';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { toast } from 'sonner';
@@ -23,9 +23,17 @@ const UserProfilePage: React.FC = () => {
   const [userData, setUserData] = useState(() => profileService.getMockDataSync());
   const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab') || searchParams.get('section');
   const { role: storeRole, accessToken, isLoggedIn, logout } = useUserStore();
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
-  const [activeSection, setActiveSection] = useState('personal-info');
+  const [activeSection, setActiveSection] = useState(() => requestedTab || 'personal-info');
+
+  useEffect(() => {
+    if (requestedTab) {
+      setActiveSection(requestedTab);
+    }
+  }, [requestedTab]);
 
   // Role permissions per user specification:
   // - profile & security: [admin, manager, staff, user]

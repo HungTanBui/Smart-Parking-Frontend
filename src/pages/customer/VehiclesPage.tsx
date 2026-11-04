@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -20,6 +20,8 @@ import {
   RegisterVehicleDto
 } from '@/services/api/vehicle.service';
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
+import { bookingService } from '@/services/api/booking.service';
+import { formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
 import StaffVehicleLookupView from '@/components/vehicle/StaffVehicleLookupView';
 import ManagerVehicleApprovalView from '@/components/vehicle/ManagerVehicleApprovalView';
 
@@ -50,6 +52,19 @@ export const VehiclesPage: React.FC = () => {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   
+
+  // Synchronized bookings for selected vehicle from booking service
+  const vehicleBookings = useMemo(() => {
+    if (!selectedVehicleId) return [];
+    const target = vehicles.find((v) => v.id === selectedVehicleId);
+    if (!target) return [];
+    const all = bookingService._getAllBookings();
+    const cleanPlate = target.licensePlate?.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    return all.filter((b) => {
+      const bPlate = b.licensePlate?.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+      return b.vehicleId === target.id || (cleanPlate && bPlate === cleanPlate);
+    });
+  }, [vehicles, selectedVehicleId]);
 
   // Hidden quick file upload ref
   const quickFileInputRef = useRef<HTMLInputElement>(null);
@@ -1004,18 +1019,15 @@ export const VehiclesPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* 4. LỊCH SỬ ĐỖ GẦN NHẤT (LC-05, BR-PAY) */}
+                {/* 4. LỊCH SỬ ĐẶT CHỖ & ĐỖ GẦN NHẤT (LC-05, BR-PAY) */}
                 <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-col gap-4">
-                  <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                    UNIMPLEMENTED
-                  </span>
                   <div className="flex items-center justify-between">
                     <h3 className="text-base font-bold text-[var(--text-main)]">
-                      Lịch sử đỗ gần nhất
+                      Lịch sử đặt chỗ &amp; đỗ gần nhất
                     </h3>
 
                     <button
-                      onClick={() => navigate('/profile')}
+                      onClick={() => navigate('/profile?tab=transactions')}
                       className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <span>Xem tất cả biên lai</span>
@@ -1023,11 +1035,72 @@ export const VehiclesPage: React.FC = () => {
                     </button>
                   </div>
                   <div className="flex flex-col gap-2.5">
-                    {selectedVehicle.parkingHistory.length === 0 ? (
+                    {vehicleBookings.length === 0 && selectedVehicle.parkingHistory.length === 0 ? (
                       <p className="text-xs text-[var(--text-muted)] py-3 text-center">
-                        Chưa có lượt đỗ nào được ghi nhận cho xe này.
+                        Chưa có lượt đặt chỗ hoặc gửi xe nào được ghi nhận cho xe này.
                       </p>
                     ) : (
+                      <>
+                        {/* Synchronized booking reservations */}
+                        {vehicleBookings.map((b) => (
+                          <div
+                            key={b.id}
+                            className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-xs border border-emerald-500/20">
+                                <span className="material-symbols-outlined text-[18px]">bookmark</span>
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-bold text-[var(--text-main)]">
+                                    {b.lotName} • Ô {b.slotCode}
+                                  </span>
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface-3)] text-[var(--text-muted)]">
+                                    {b.bookingCode}
+                                  </span>
+                                </div>
+                                <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
+                                  {b.startDate} {b.startTime} - {b.endDate || b.startDate} {b.endTime}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                              <div className="text-right">
+                                <span className="text-xs font-extrabold text-[var(--text-main)] block">
+                                  {b.totalFee.toLocaleString('vi-VN')} ₫
+                                </span>
+                                <span
+                                  className={`text-[10px] font-semibold block ${
+                                    b.status === 'confirmed' || b.paymentStatus === 'paid'
+                                      ? 'text-emerald-500'
+                                      : b.status === 'cancelled'
+                                      ? 'text-rose-500'
+                                      : 'text-amber-500'
+                                  }`}
+                                >
+                                  {b.status === 'confirmed' || b.paymentStatus === 'paid'
+                                    ? 'Đã thanh toán (VietQR)'
+                                    : b.status === 'cancelled'
+                                    ? 'Đã hủy'
+                                    : 'Chờ thanh toán'}
+                                </span>
+                              </div>
+
+                              <button
+                                onClick={() => navigate('/profile?tab=transactions')}
+                                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-3)] transition-colors cursor-pointer"
+                                title="Xem biên lai trong Giao dịch"
+                              >
+                                <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                    {selectedVehicle.parkingHistory.length > 0 &&
                       selectedVehicle.parkingHistory.map((item) => (
                         <div
                           key={item.id}
@@ -1069,7 +1142,7 @@ export const VehiclesPage: React.FC = () => {
                           </div>
                         </div>
                       ))
-                    )}
+                    }
                   </div>
                 </div>
 

@@ -12,6 +12,7 @@ vi.mock('react-router-dom', async () => {
     useNavigate: () => mockNavigate,
   };
 });
+
 import BookingPage from '../BookingPage';
 import BookingHistoryPage from '../BookingHistoryPage';
 import { vehicleService } from '@/services/api/vehicle.service';
@@ -32,8 +33,17 @@ vi.mock('@/services/api/parking-spot.service', () => ({
   },
 }));
 
-vi.mock('@/three-engine/ParkingCanvas', () => ({
-  default: () => <div data-testid="mock-parking-canvas" />,
+vi.mock('@/services/api/parking-lot.service', () => ({
+  ParkingLotService: {
+    getCurrentPricing: vi.fn().mockResolvedValue({
+      hourlyPrice: 20000,
+      overnightFee: 50000,
+      graceMinutes: 15,
+      monthlyFee: 1600000,
+      overnightStart: '22:00',
+      overnightEnd: '06:00',
+    }),
+  },
 }));
 
 const mockVehicles = [
@@ -83,8 +93,9 @@ let mockVehiclesResponse = {
   vehicles: mockVehicles as any,
 };
 
-describe('BookingPage (Reservation & Payment User Flow)', () => {
+describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
     mockVehiclesResponse = {
       status: 200,
@@ -100,38 +111,78 @@ describe('BookingPage (Reservation & Payment User Flow)', () => {
     });
   });
 
-  it('renders booking page with slot, lot, fee breakdown, and 15m expiry notice', async () => {
+  it('renders Step 1 (Quy định bãi đỗ) with multi-line selected slot & lot in right sidebar including address, 8 rules, and disables Đồng ý until agreed', async () => {
     render(
       <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-05&floor=1&floorName=T%E1%BA%A7ng%201']}>
         <BookingPage />
       </MemoryRouter>
     );
 
-    // Title
-    expect(screen.getByRole('heading', { level: 1, name: /Đặt chỗ trước bãi đỗ xe/i })).toBeInTheDocument();
+    // Title and wizard steps
+    expect(screen.getByText(/Đặt chỗ bãi xe/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\. QUY ĐỊNH BÃI ĐỖ/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\. ĐẶT CHỖ & THỜI GIAN/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\. THANH TOÁN/i)).toBeInTheDocument();
 
-    // Slot and Lot Info
+    // Multi-line Selected slot & lot box in right sidebar
+    expect(screen.getByText(/Vị trí ô đỗ & Bãi xe đã chọn/i)).toBeInTheDocument();
+    expect(screen.getByText(/Địa chỉ:/i)).toBeInTheDocument();
+    expect(screen.getByText(/332 Tô Hiến Thành/i)).toBeInTheDocument();
     expect(screen.getAllByText('A-05').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Tầng 1').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('button', { name: /Đổi ô đỗ \/ Bãi khác/i })).toBeInTheDocument();
 
-    // 15-Minute Expiry Notice
-    expect(screen.getByText(/Lưu ý quan trọng khi giữ chỗ/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/15 phút/i).length).toBeGreaterThanOrEqual(1);
+    // Step 1 Header & Regulations
+    expect(screen.getByRole('heading', { level: 2, name: /Quy định bãi đỗ xe/i })).toBeInTheDocument();
+    expect(screen.getByText(/dưới 5 km\/h/i)).toBeInTheDocument();
+    expect(screen.getByText(/tự động phân bổ tại barrier/i)).toBeInTheDocument();
 
-    // Fees Breakdown
-    expect(screen.getByText(/Phí giữ chỗ bảo lưu vị trí:/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/15.000 đ/i).length).toBeGreaterThanOrEqual(1);
+    // Agree button is disabled initially
+    const agreeBtn = screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i });
+    expect(agreeBtn).toBeDisabled();
 
-    // Lot Fee Section (Section 4)
-    expect(screen.getByRole('heading', { level: 2, name: /4. Biểu phí bãi đỗ xe/i })).toBeInTheDocument();
-
-    // Registered vehicles loaded
-    await waitFor(() => {
-      expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
-    });
+    // Click redesigned agreement checkbox container
+    const checkboxCard = screen.getByTestId('agree-regulations-container');
+    fireEvent.click(checkboxCard);
+    expect(agreeBtn).not.toBeDisabled();
   });
 
-  it('shows warning alert when user has no registered vehicle', async () => {
+  it('allows advancing to Step 2 (Đặt chỗ & Thời gian) and splits vehicles into regular/ev categories when EV vehicle is present', async () => {
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    // Agree to terms in Step 1
+    const checkboxCard = screen.getByTestId('agree-regulations-container');
+    fireEvent.click(checkboxCard);
+    const agreeBtn = screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i });
+    fireEvent.click(agreeBtn);
+
+    // Now in Step 2: Đặt chỗ & Thời gian
+    await waitFor(() => {
+      // Multi-line selected slot in right sidebar
+      expect(screen.getByText(/Vị trí ô đỗ & Bãi xe đã chọn/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /2\. Thời gian đặt chỗ/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /3\. Phương tiện đặt chỗ/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /4\. Biểu phí bãi đỗ xe/i })).toBeInTheDocument();
+    });
+
+    // Vehicles split into categories (regular / ev tabs and category headers)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Xe điện EV/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xe tiêu chuẩn/i })).toBeInTheDocument();
+      expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('51K-999.99').length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Right sidebar shows Fee Calculation (Chi phí đặt chỗ) on Step 2
+    expect(screen.getByText(/Chi phí đặt chỗ/i)).toBeInTheDocument();
+    expect(screen.getByText(/Phí giữ chỗ bảo lưu vị trí:/i)).toBeInTheDocument();
+  });
+
+  it('shows warning alert when user has no registered vehicle in Step 2', async () => {
     mockVehiclesResponse = {
       status: 200,
       success: true,
@@ -144,6 +195,10 @@ describe('BookingPage (Reservation & Payment User Flow)', () => {
       </MemoryRouter>
     );
 
+    // Agree in Step 1
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
+
     await waitFor(() => {
       expect(
         screen.getByText(/Chưa có xe nào được đăng ký trong tài khoản/i)
@@ -155,73 +210,241 @@ describe('BookingPage (Reservation & Payment User Flow)', () => {
     expect(regBtn.className).toContain('w-full');
   });
 
-  it('allows user to switch vehicles and change booking duration', async () => {
+  it('allows user to switch vehicles and change booking duration in Step 2', async () => {
     render(
       <MemoryRouter initialEntries={['/booking']}>
         <BookingPage />
       </MemoryRouter>
     );
+
+    // Step 1 -> Step 2
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
 
     await waitFor(() => {
       expect(screen.getByText('51K-999.99')).toBeInTheDocument();
     });
 
-    // Select second vehicle
+    // Switch to second vehicle
     fireEvent.click(screen.getByText('51K-999.99'));
 
-    // Increase end hour via external stepper button
+    // Step up hour
     const incHourBtns = screen.getAllByRole('button', { name: /Tăng Giờ/i });
-    fireEvent.click(incHourBtns[1]); // End time hour button
+    fireEvent.click(incHourBtns[1]);
 
-    expect(screen.getAllByText(/Ước tính:/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Thời lượng giữ chỗ dự kiến:/i)).toBeInTheDocument();
   });
 
-  it('enforces minimum reservation duration of at least 15 minutes', async () => {
-    render(
-      <MemoryRouter initialEntries={['/booking']}>
-        <BookingPage />
-      </MemoryRouter>
-    );
-
-    expect(screen.getAllByText(/Tối thiểu 15'/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Ước tính:/i).length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('creates booking and opens payment modal with VNPay and 15m timer', async () => {
+  it('completes the full 3-step booking flow, verifies payment option moved under summary on Step 3, card info removed from right sidebar, and opens modal', async () => {
     const createSpy = vi.spyOn(bookingService, 'createBooking');
 
     render(
-      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01&floor=0']}>
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
         <BookingPage />
       </MemoryRouter>
     );
 
+    // Step 1: Agree and Continue
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
+
+    // Step 2: Verify vehicles loaded and click Continue to payment
     await waitFor(() => {
       expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
     });
 
-    // Submit form
-    const submitBtn = screen.getByRole('button', { name: /Tạo đặt chỗ & Thanh toán qua VNPay/i });
-    expect(submitBtn).not.toBeDisabled();
-    fireEvent.submit(submitBtn.closest('form')!);
+    const continueBtn = screen.getByRole('button', { name: /Tiếp tục thanh toán/i });
+    expect(continueBtn).not.toBeDisabled();
+    fireEvent.click(continueBtn);
+
+    // Step 3: Billing Summary & Payment Option under summary in left column
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: /Tóm tắt đơn đặt chỗ/i })).toBeInTheDocument();
+      expect(screen.getByText(/Cổng thanh toán VNPay/i)).toBeInTheDocument();
+    });
+
+    // Card info and fee calculation are removed from right sidebar on Step 3 page
+    expect(screen.queryByText(/Phí giữ chỗ bảo lưu vị trí:/i)).not.toBeInTheDocument();
+
+    // Action button in left card below billing summary & payment method
+    const proceedBtn = screen.getByRole('button', { name: /Tạo đặt chỗ & Thanh toán qua VNPay/i });
+    fireEvent.click(proceedBtn);
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalled();
     });
 
+    // Payment modal opens: redesigned VietQR PayOS lookalike with card info & QR
     await waitFor(() => {
-      // Payment modal heading with VNPay
       expect(screen.getByText(/Thanh toán giữ chỗ qua cổng VNPay/i)).toBeInTheDocument();
+      // QR code for payment
+      expect(screen.getAllByText(/quét mã VietQR/i).length).toBeGreaterThanOrEqual(1);
+      // Total payment / Transfer amount
+      expect(screen.getByText(/Số tiền:/i)).toBeInTheDocument();
+      // Bank transfer info in modal (VietQR lookalike)
+      expect(screen.getByText('090912345678')).toBeInTheDocument();
+      expect(screen.getByText('SPACEIN PARKING SYSTEM')).toBeInTheDocument();
+      // Sandbox test card info removed from modal
+      expect(screen.queryByText(/Thông tin Thẻ Test VNPay Sandbox/i)).not.toBeInTheDocument();
     });
 
-    // Confirm payment click
+    // Confirm demo payment closes modal directly and completes booking
     const confirmPaymentBtn = screen.getByRole('button', { name: /Xác nhận Demo \(Bỏ qua VNPay\)/i });
     fireEvent.click(confirmPaymentBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/Đặt chỗ thành công!/i)).toBeInTheDocument();
-      expect(screen.getByText(/Mã QR Check-in vào bãi/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Thanh toán giữ chỗ qua cổng VNPay/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/Đã xác nhận/i)).toBeInTheDocument();
     });
+  });
+
+  it('shows warning when user chooses regular vehicle type on EV zone', async () => {
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotType=ev&slotCode=EV-01']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    // Step 1: Agree and advance
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
+
+    // Step 2: User has 51H-888.88 (gasoline) and 51K-999.99 (EV)
+    await waitFor(() => {
+      expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Select regular vehicle (51H-888.88)
+    const regularVehicleCard = screen.getAllByText('51H-888.88')[0].closest('div');
+    if (regularVehicleCard) fireEvent.click(regularVehicleCard);
+
+    // Warning is displayed and blocks user from moving to next step
+    await waitFor(() => {
+      expect(screen.getByTestId('ev-zone-warning')).toBeInTheDocument();
+      expect(screen.getByText(/Cảnh báo: Ô đỗ thuộc khu vực sạc xe điện \(EV Zone\)/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Tiếp tục thanh toán/i })).toBeDisabled();
+    });
+
+    // Switch to EV vehicle (51K-999.99)
+    const evVehicleCard = screen.getAllByText('51K-999.99')[0].closest('div');
+    if (evVehicleCard) fireEvent.click(evVehicleCard);
+
+    // Warning disappears and user can proceed
+    await waitFor(() => {
+      expect(screen.queryByTestId('ev-zone-warning')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Tiếp tục thanh toán/i })).toBeEnabled();
+    });
+  });
+
+  it('allows choosing monthly subscription option and calculates 1 month reservation with monthly fee', async () => {
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    // Agree to Step 1
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
+
+    // Step 2: Switch to monthly subscription
+    await waitFor(() => {
+      expect(screen.getByText(/Thuê bao tháng \(1 tháng\)/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText(/Thuê bao tháng \(1 tháng\)/i));
+
+    // Verify 1 month duration text and fixed 30-day badge appear
+    await waitFor(() => {
+      expect(screen.getByText(/Bảo lưu cố định 30 ngày \(24\/7\)/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/1.600.000 đ/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Advance to Step 3
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
+
+    // Step 3 shows monthly subscription summary
+    await waitFor(() => {
+      expect(screen.getAllByText(/Thuê bao tháng \(30 ngày\)/i).length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  it('shows cancellation warning on clicking [X] in payment modal and cancels booking upon confirmation', async () => {
+    const cancelSpy = vi.spyOn(bookingService, 'cancelBooking');
+
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    // Step 1
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
+
+    // Step 2
+    await waitFor(() => {
+      expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
+
+    // Step 3
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Tạo đặt chỗ & Thanh toán qua VNPay/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tạo đặt chỗ & Thanh toán qua VNPay/i }));
+
+    // Modal opens
+    await waitFor(() => {
+      expect(screen.getByText(/Thanh toán giữ chỗ qua cổng VNPay/i)).toBeInTheDocument();
+    });
+
+    // Click [X] button
+    const closeBtn = screen.getByRole('button', { name: /Đóng cửa sổ thanh toán/i });
+    fireEvent.click(closeBtn);
+
+    // Warning modal overlay appears
+    await waitFor(() => {
+      expect(screen.getByText(/Hủy đơn đặt chỗ & thanh toán\?/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Đồng ý hủy đơn/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Không, giữ lại đơn/i })).toBeInTheDocument();
+    });
+
+    // User confirms cancellation
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý hủy đơn/i }));
+
+    await waitFor(() => {
+      expect(cancelSpy).toHaveBeenCalled();
+    });
+  });
+
+  it('displays cancelled bookings with status Đã hủy and hides payment buttons in history tab', async () => {
+    const booking = await bookingService.createBooking({
+      lotId: 'bai-xe-nguyen-hue',
+      floorNumber: 0,
+      slotCode: 'A-99',
+      vehicleId: 'veh-test-01',
+      licensePlate: '51H-888.88',
+      date: '2026-11-04',
+      startTime: '09:00',
+      endTime: '12:00',
+    });
+
+    await bookingService.cancelBooking(booking.id);
+
+    render(
+      <MemoryRouter initialEntries={['/booking?tab=history']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(booking.bookingCode)).toBeInTheDocument();
+      expect(screen.getAllByText('Đã hủy').length).toBeGreaterThanOrEqual(2);
+    });
+
+    // Cancelled booking should NOT have a payment or cancel button in actions
+    expect(screen.queryByRole('button', { name: /Thanh toán VNPay/i })).not.toBeInTheDocument();
   });
 
   it('allows switching to history tab', async () => {

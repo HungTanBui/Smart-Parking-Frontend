@@ -1,5 +1,6 @@
 import {
   BookingReservation,
+  BookingStatus,
   CreateBookingDto,
   BookingHistoryFilter,
   PagedBookingResult,
@@ -39,6 +40,23 @@ export const checkIsOvernightWindow = (
     return false;
   } catch {
     return false;
+  }
+};
+
+/**
+ * Calculates a date string exactly 1 month later (YYYY-MM-DD)
+ */
+export const addOneMonth = (startDate: string): string => {
+  try {
+    const [y, m, d] = startDate.split('-').map(Number);
+    const dateObj = new Date(y, m - 1, d);
+    dateObj.setMonth(dateObj.getMonth() + 1);
+    const ny = dateObj.getFullYear();
+    const nm = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const nd = String(dateObj.getDate()).padStart(2, '0');
+    return `${ny}-${nm}-${nd}`;
+  } catch {
+    return startDate;
   }
 };
 
@@ -114,7 +132,8 @@ export const bookingService = {
     durationHours: number,
     slotType: 'standard' | 'ev' = 'standard',
     pricing?: LotPricingPolicy | null,
-    dateParams?: { startDate?: string; startTime?: string; endDate?: string; endTime?: string }
+    dateParams?: { startDate?: string; startTime?: string; endDate?: string; endTime?: string },
+    bookingType: 'hourly' | 'monthly' = 'hourly'
   ): {
     reservationFee: number;
     estimatedParkingFee: number;
@@ -124,6 +143,19 @@ export const bookingService = {
     isOvernightApplied: boolean;
     isGraceApplied: boolean;
   } {
+    if (bookingType === 'monthly') {
+      const monthlyFee = pricing?.monthlyFee && pricing.monthlyFee > 0 ? pricing.monthlyFee : 1600000;
+      return {
+        reservationFee: 0,
+        estimatedParkingFee: monthlyFee,
+        overnightFee: 0,
+        totalFee: monthlyFee,
+        hourlyRate: 0,
+        isOvernightApplied: false,
+        isGraceApplied: false,
+      };
+    }
+
     const reservationFee = 15000; // Phí giữ chỗ cố định
     const baseHourly = pricing?.hourlyPrice && pricing.hourlyPrice > 0 ? pricing.hourlyPrice : 20000;
     const hourlyRate = slotType === 'ev' ? (baseHourly === 20000 ? 30000 : Math.round(baseHourly * 1.5)) : baseHourly;
@@ -174,11 +206,29 @@ export const bookingService = {
    */
   async createBooking(dto: CreateBookingDto, userName = 'Khách hàng'): Promise<BookingReservation> {
     const all = this._getAllBookings();
-    const durationHours = dto.endDate
-      ? this.calculateDurationHoursWithDates(dto.date, dto.startTime, dto.endDate, dto.endTime)
+    const isMonthly = dto.bookingType === 'monthly';
+    const computedEndDate = isMonthly
+      ? dto.endDate || addOneMonth(dto.date)
+      : dto.endDate || dto.date;
+
+    const durationHours = isMonthly
+      ? 720
+      : computedEndDate
+      ? this.calculateDurationHoursWithDates(dto.date, dto.startTime, computedEndDate, dto.endTime)
       : this.calculateDurationHours(dto.startTime, dto.endTime);
 
-    const fees = this.calculateFees(durationHours, dto.slotType);
+    const fees = this.calculateFees(
+      durationHours,
+      dto.slotType,
+      undefined,
+      {
+        startDate: dto.date,
+        startTime: dto.startTime,
+        endDate: computedEndDate,
+        endTime: dto.endTime,
+      },
+      dto.bookingType
+    );
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 15 * 60 * 1000); // 15 phút
@@ -200,14 +250,20 @@ export const bookingService = {
       vehicleId: dto.vehicleId,
       licensePlate: dto.licensePlate,
       vehicleModel: dto.vehicleModel || 'Ô tô tiêu chuẩn',
+      isEvVehicle:
+        dto.isEvVehicle ??
+        (dto.slotType === 'ev' ||
+          Boolean(dto.vehicleModel?.toLowerCase().includes('vf') || dto.vehicleModel?.toLowerCase().includes('vinfast'))),
+      bookingType: dto.bookingType || 'hourly',
       startDate: dto.date,
-      endDate: dto.endDate || dto.date,
+      endDate: computedEndDate,
       startTime: dto.startTime,
       endTime: dto.endTime,
       durationHours,
       reservationFee: fees.reservationFee,
       estimatedParkingFee: fees.estimatedParkingFee,
       totalFee: fees.totalFee,
+      status: 'pending_payment',
       paymentStatus: 'unpaid',
       paymentMethod: 'VietQR',
       paymentExpiresAt: expiresAt.toISOString(),
@@ -237,13 +293,15 @@ export const bookingService = {
     const pageSize = Math.min(50, Math.max(1, filter.pageSize ?? 10));
     let all = this._getAllBookings();
 
-    // Tự động kiểm tra và cập nhật trạng thái nếu đơn pending đã quá 15 phút
+    // Tự động kiểm tra và cập nhật trạng thái nếu đơn pending đã quá 15 phút (unpaid) thành 'cancelled'
     const nowTime = Date.now();
     let hasChanges = false;
     all = all.map((item) => {
-      if (item.paymentStatus === 'unpaid' && new Date(item.paymentExpiresAt).getTime() < nowTime) {
+      const isUnpaidExpired =
+        item.paymentStatus === 'unpaid' && new Date(item.paymentExpiresAt).getTime() < nowTime;
+      if (isUnpaidExpired && item.status !== 'cancelled') {
         hasChanges = true;
-        return { ...item, paymentStatus: 'unpaid' };
+        return { ...item, status: 'cancelled' as BookingStatus };
       }
       return item;
     });
@@ -266,11 +324,19 @@ export const bookingService = {
     // Lọc theo status
     if (filter.status && filter.status !== 'all') {
       all = all.filter((b) => {
-        const isExpired = b.paymentStatus === 'unpaid' && new Date(b.paymentExpiresAt).getTime() < nowTime;
-        if (filter.status === 'expired') return isExpired;
-        if (filter.status === 'pending_payment') return b.paymentStatus === 'unpaid' && !isExpired;
-        if (filter.status === 'confirmed') return b.paymentStatus === 'paid';
-        return true;
+        const isUnpaidExpired =
+          b.paymentStatus === 'unpaid' && new Date(b.paymentExpiresAt).getTime() < nowTime;
+        const currentStatus: BookingStatus =
+          b.status === 'cancelled' || isUnpaidExpired
+            ? 'cancelled'
+            : b.status === 'confirmed' || b.paymentStatus === 'paid'
+            ? 'confirmed'
+            : 'pending_payment';
+
+        if (filter.status === 'cancelled' || filter.status === 'expired') {
+          return currentStatus === 'cancelled';
+        }
+        return currentStatus === filter.status;
       });
     }
 
@@ -307,6 +373,7 @@ export const bookingService = {
 
     const updated: BookingReservation = {
       ...current,
+      status: 'confirmed',
       paymentStatus: 'paid',
       confirmedAt: now.toISOString(),
     };
@@ -329,7 +396,9 @@ export const bookingService = {
     const current = all[idx];
     const updated: BookingReservation = {
       ...current,
+      status: 'cancelled',
       paymentStatus: current.paymentStatus === 'paid' ? 'refunded' : 'unpaid',
+      cancelledAt: new Date().toISOString(),
     };
 
     all[idx] = updated;

@@ -331,7 +331,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
             <div className="text-[10px] uppercase mb-1 opacity-0 select-none">/</div>
             <div className="h-5 mb-1" aria-hidden="true" />
             <div className="h-9 flex items-center justify-center">
-              <span className="font-mono font-bold text-[var(--text-muted)] select-none text-base">/</span>
+              <span className="font-sans font-bold text-slate-900 dark:text-white select-none text-base">/</span>
             </div>
             <div className="h-5 mt-1" aria-hidden="true" />
           </div>
@@ -368,7 +368,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
             <div className="text-[10px] uppercase mb-1 opacity-0 select-none">/</div>
             <div className="h-5 mb-1" aria-hidden="true" />
             <div className="h-9 flex items-center justify-center">
-              <span className="font-mono font-bold text-[var(--text-muted)] select-none text-base">/</span>
+              <span className="font-sans font-bold text-slate-900 dark:text-white select-none text-base">/</span>
             </div>
             <div className="h-5 mt-1" aria-hidden="true" />
           </div>
@@ -442,7 +442,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
             <div className="text-[10px] uppercase mb-1 opacity-0 select-none">:</div>
             <div className="h-5 mb-1" aria-hidden="true" />
             <div className="h-9 flex items-center justify-center">
-              <span className="font-mono font-bold text-[var(--text-muted)] select-none text-base">:</span>
+              <span className="font-sans font-bold text-slate-900 dark:text-white select-none text-base">:</span>
             </div>
             <div className="h-5 mt-1" aria-hidden="true" />
           </div>
@@ -487,7 +487,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
 
             {/* Aligned AM/PM Box: w-full h-9 rounded-xl border */}
             <div
-              className={`w-full h-9 rounded-xl border flex items-center justify-center font-mono font-bold text-xs sm:text-sm shadow-xs transition-colors ${
+              className={`w-full h-9 rounded-xl border flex items-center justify-center font-sans font-bold text-xs sm:text-sm shadow-xs transition-colors ${
                 parsedTime.period === 'AM'
                   ? 'bg-amber-500/10 border-amber-500/35 text-amber-500'
                   : 'bg-indigo-500/10 border-indigo-500/35 text-indigo-400'
