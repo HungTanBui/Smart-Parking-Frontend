@@ -492,7 +492,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
     >
       <svg
         ref={svgRef}
-        viewBox="-47 -32 94 62"
+        viewBox="-48 -35.5 96 65"
         className="w-full h-full"
         style={{
           transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)`,

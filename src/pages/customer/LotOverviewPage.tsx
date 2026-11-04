@@ -515,7 +515,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
             {/* Đổi bãi trực nếu nhân viên được phân công nhiều bãi */}
             {isStaff && assignedLots && assignedLots.length > 1 && (
-              <div className="absolute top-3.5 left-4 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl">
+              <div className="absolute top-1.5 md:top-2 left-4 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl">
                 <span className="text-xs font-semibold text-[var(--text-muted)] pl-2">Bãi trực:</span>
                 <select
                   value={staffMatchedLot?.id || lotId}
@@ -538,7 +538,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             )}
 
             {/* Floating Floor Selector at Top Right */}
-                          <div className="absolute top-3.5 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
+            <div className="absolute top-1.5 md:top-2 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
               {viewMode !== '2d' && floorList.length > 1 && (
                 <button
                   onClick={() => handleFloorChange(null)}
