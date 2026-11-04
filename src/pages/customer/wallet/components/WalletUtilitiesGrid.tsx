@@ -71,7 +71,7 @@ export const WalletUtilitiesGrid: React.FC<WalletUtilitiesGridProps> = ({
       <div className="flex items-center justify-between mb-2.5 px-0.5">
         <div className="flex items-center gap-2">
           <span className="font-bold text-sm sm:text-base text-[var(--text-main)]">
-            Các tiện ích
+            Tiện ích
           </span>
         </div>
 
