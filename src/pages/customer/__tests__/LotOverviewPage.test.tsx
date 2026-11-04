@@ -124,6 +124,23 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
     expect(screen.getByTestId('mock-parking-canvas')).toBeInTheDocument();
   });
 
+  it('opens in 2D mode by default when viewing underground lot C and allows switching to 3D', () => {
+    renderWithLotId('lot-underground');
+
+    // 2D placeholder card is shown by default
+    expect(screen.getByText('Sơ đồ 2D chưa khả dụng')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-parking-canvas')).not.toBeInTheDocument();
+
+    // Clicking "Xem toàn cảnh 3D" switches to 3D canvas with all floors view
+    const switch3dBtn = screen.getByRole('button', { name: /Xem toàn cảnh 3D/ });
+    expect(switch3dBtn).toBeInTheDocument();
+    fireEvent.click(switch3dBtn);
+
+    const canvas = screen.getByTestId('mock-parking-canvas');
+    expect(canvas).toBeInTheDocument();
+    expect(canvas).toHaveAttribute('data-floor', '');
+  });
+
   it('selects an outdoor slot when clicked in 2D map and updates the legend/sidebar', () => {
     const { container } = renderWithLotId('lot-outdoor');
 

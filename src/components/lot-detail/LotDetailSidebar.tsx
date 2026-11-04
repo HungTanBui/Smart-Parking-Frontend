@@ -51,17 +51,36 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   // Dữ liệu fallback chuẩn từ database nếu API đang tải
   const lotName = facilityInfo?.name || 'Bãi xe nhiều tầng A';
-  const lotAddress = facilityInfo?.address || (lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor') ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam' : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
-  const totalCapacity = facilityInfo?.totalCapacity || 401;
-  const availableSlots = facilityInfo?.availableSlots ?? 86;
-  const occupiedSlots = facilityInfo?.occupiedSlots ?? 195;
-  const reservedSlots = facilityInfo?.reservedSlots ?? 99;
-  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 21;
-  const totalFloors = facilityInfo?.totalFloors || 4;
-  const width = facilityInfo?.width || 86;
-  const depth = facilityInfo?.depth || 42;
-  const floorHeight = facilityInfo?.floorHeight || 3.8;
-  const lotImage = facilityInfo?.imageUrl || '/parking_cctv.jpg';
+  const isUnderground =
+    lotName.includes('ngầm') ||
+    lotName.endsWith(' C') ||
+    lotName.toLowerCase().includes('underground') ||
+    facilityInfo?.code === 'lot-underground' ||
+    facilityInfo?.code === 'lot-c';
+  const isOutdoor =
+    lotName.includes('ngoài trời') ||
+    lotName.endsWith(' B') ||
+    lotName.toLowerCase().includes('outdoor') ||
+    facilityInfo?.code === 'lot-outdoor';
+  const lotAddress =
+    facilityInfo?.address ||
+    (isOutdoor
+      ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam'
+      : isUnderground
+      ? '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh'
+      : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
+  const totalCapacity = facilityInfo?.totalCapacity || (isUnderground ? 272 : 401);
+  const availableSlots = facilityInfo?.availableSlots ?? (isUnderground ? 185 : 86);
+  const occupiedSlots = facilityInfo?.occupiedSlots ?? (isUnderground ? 65 : 195);
+  const reservedSlots = facilityInfo?.reservedSlots ?? (isUnderground ? 22 : 99);
+  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 0;
+  const totalFloors = facilityInfo?.totalFloors || (isUnderground ? 2 : 4);
+  const width = facilityInfo?.width || (isUnderground ? 88 : 86);
+  const depth = facilityInfo?.depth || (isUnderground ? 49.2 : 42);
+  const floorHeight = facilityInfo?.floorHeight || (isUnderground ? 3.6 : 3.8);
+  const lotImage =
+    facilityInfo?.imageUrl ||
+    (isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
   const rating = facilityInfo?.rating ?? 5.0;
   const reviewCount = facilityInfo?.reviewCount ?? 0;
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);

@@ -5,6 +5,8 @@ import { createBuildingViewer } from './building/createBuildingViewer.js';
 // @ts-ignore
 import { createOutdoorFacility } from './outdoor/createOutdoorFacility.js';
 // @ts-ignore
+import { createUndergroundFacility } from './underground/createUndergroundFacility.js';
+// @ts-ignore
 import { bus } from './building/core/EventBus.js';
 // @ts-ignore
 import { generateBuildingSlots } from './building/data/buildingConfig.js';
@@ -86,6 +88,38 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           viewerRef.current = viewer;
         } catch (err) {
           console.error('[ParkingCanvas] Error initializing outdoor 3D viewer:', err);
+        } finally {
+          if (!isCancelled) {
+            setIsLoading(false);
+          }
+        }
+        return;
+      }
+
+      const isUnderground =
+        lotId === 'lot-underground' ||
+        lotId === 'lot-c' ||
+        lotId === 'parking-facility-underground-tower' ||
+        Boolean(lotId?.toLowerCase().includes('underground'));
+
+      if (isUnderground) {
+        try {
+          if (!containerRef.current) return;
+          // @ts-ignore
+          const viewer = createUndergroundFacility(containerRef.current, {
+            theme,
+            ui,
+            lotId: lotId || 'lot-underground',
+          });
+          viewerRef.current = viewer;
+
+          if (floorId !== undefined && floorId !== null) {
+            bus.emit('ui:isolate-floor', floorId);
+          } else {
+            bus.emit('ui:isolate-floor', null);
+          }
+        } catch (err) {
+          console.error('[ParkingCanvas] Error initializing underground 3D viewer:', err);
         } finally {
           if (!isCancelled) {
             setIsLoading(false);
