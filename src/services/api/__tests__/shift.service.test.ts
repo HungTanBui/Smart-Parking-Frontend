@@ -450,9 +450,17 @@ describe('ShiftService', () => {
     });
 
     it('getMyFace reads /staff/face and returns null when there is no enrollment', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok({ id: 'face-1' }) as any);
+      const enrollment = {
+        id: 'face-1',
+        status: 'PendingApproval',
+        createdAt: '2026-11-01T03:00:00Z',
+        reviewedAt: null,
+        rejectReason: null,
+        hasApprovedTemplate: false,
+      };
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok(enrollment) as any);
 
-      expect((await ShiftService.getMyFace())?.id).toBe('face-1');
+      expect(await ShiftService.getMyFace()).toEqual(enrollment);
       expect(getSpy).toHaveBeenCalledWith('/staff/face');
 
       getSpy.mockResolvedValueOnce(empty as any);
@@ -460,9 +468,12 @@ describe('ShiftService', () => {
     });
 
     it('enrollFace posts images, challenge and consent', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'face-1' }) as any);
+      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(
+        ok({ id: 'face-1', status: 'PendingApproval', hasApprovedTemplate: true }) as any
+      );
 
       const info = await ShiftService.enrollFace(['img-1'], 'turnLeft');
+      expect(info?.hasApprovedTemplate).toBe(true);
       expect(postSpy).toHaveBeenCalledWith('/staff/face', {
         images: ['img-1'],
         challenge: 'turnLeft',
