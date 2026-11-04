@@ -80,11 +80,12 @@ describe('FindParkingPage', () => {
 
     // Section title
     expect(screen.getByText('Gần bạn')).toBeInTheDocument();
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
 
-    // 2 lots in sidebar
+    // Lots in sidebar
     expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Bãi xe ngầm C/).length).toBeGreaterThan(0);
 
     // Check map controls
     expect(screen.getByTitle('Phóng to')).toBeInTheDocument();
@@ -380,15 +381,15 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
-    // Initial state: 2 lots visible
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    // Initial state: 3 lots visible
+    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
 
     // Click "Còn chỗ" filter chip
     const availableChip = screen.getByRole('button', { name: 'Còn chỗ' });
     fireEvent.click(availableChip);
 
-    // Filtered to available lots only (2 lots with available spots > 0)
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    // Filtered to available lots only (3 lots with available spots > 0)
+    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
 
     // Clear filter button appears
     const clearBtn = screen.getByTitle('Xóa bộ lọc');
@@ -397,7 +398,7 @@ describe('FindParkingPage', () => {
     // Clicking active filter chip again toggles it off (returns to 'all')
     fireEvent.click(availableChip);
     expect(screen.queryByTitle('Xóa bộ lọc')).not.toBeInTheDocument();
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
 
     // Open "Bộ lọc" dropdown
     const filterBtn = screen.getByTitle('Các bộ lọc bổ sung');
@@ -408,8 +409,8 @@ describe('FindParkingPage', () => {
     const evOption = screen.getByRole('button', { name: /Có sạc EV/i });
     fireEvent.click(evOption);
 
-    // Only outdoor lot has EV
-    expect(screen.getByText('1 bãi xe')).toBeInTheDocument();
+    // Both outdoor lot and underground lot have EV
+    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
 
     // Verify feature tags are rendered on outdoor lot
     expect(screen.getAllByText('Có sạc EV').length).toBeGreaterThan(0);
@@ -419,7 +420,7 @@ describe('FindParkingPage', () => {
     // Click "Xóa lọc" to reset
     const resetBtn = screen.getByTitle('Xóa bộ lọc');
     fireEvent.click(resetBtn);
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
   });
 
   it('should toggle ascending and descending sort order when clicking sort order button', () => {
@@ -443,7 +444,7 @@ describe('FindParkingPage', () => {
     // Click to toggle to descending (farthest first: Ngoài trời B 1800m)
     fireEvent.click(sortBtn);
     expect(screen.getByText('Xa → Gần')).toBeInTheDocument();
-    expect(getFirstLotTitle()).toContain('Bãi xe ngoài trời B');
+    expect(getFirstLotTitle()).toContain('Bãi xe ngầm C');
 
     // Click again to toggle back to ascending (closest first: Bãi xe nhiều tầng A 600m)
     fireEvent.click(sortBtn);
@@ -462,13 +463,13 @@ describe('FindParkingPage', () => {
     const indoorChip = screen.getByRole('button', { name: /Bãi trong nhà/i });
     fireEvent.click(indoorChip);
 
-    // Only Bãi xe nhiều tầng A has this tag / is indoor
-    expect(screen.getByText('1 bãi xe')).toBeInTheDocument();
+    // Both Bãi xe nhiều tầng A and Bãi xe ngầm C have this tag / are indoor
+    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
     expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
 
     // Click again to toggle off
     fireEvent.click(indoorChip);
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
   });
 
   it('should render locate vehicle button on map controls and trigger vehicle location', () => {
@@ -610,7 +611,7 @@ describe('FindParkingPage', () => {
 
     const descCards = screen.getAllByTestId(/^lot-card-/);
     expect(descCards[0]).toHaveAttribute('data-testid', 'lot-card-lot-central');
-    expect(descCards[1]).toHaveAttribute('data-testid', 'lot-card-lot-outdoor');
+    expect(descCards[2]).toHaveAttribute('data-testid', 'lot-card-lot-outdoor');
   });
 
   it('should display EV badge on lot card with EV charging station', () => {

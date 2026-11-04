@@ -20,15 +20,14 @@ vi.mock('@/services/api/parking-spot.service', () => ({
 describe('BookingPage', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('renders booking placeholder', () => {
+  it('renders booking confirmation page', () => {
     render(
       <MemoryRouter>
         <BookingPage />
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Đặt chỗ' })).toBeInTheDocument();
-    expect(screen.getByText('Chưa làm')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Xác nhận Đặt chỗ/i })).toBeInTheDocument();
   });
 });
 

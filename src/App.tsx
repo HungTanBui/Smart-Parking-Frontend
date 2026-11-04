@@ -23,6 +23,7 @@ import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
 import StaffLotMapPage from './pages/staff/StaffLotMapPage';
 import VneidCallbackPage from './pages/customer/VneidCallbackPage';
 import VnpayReturnPage from './pages/customer/VnpayReturnPage';
+import WalletPage from './pages/customer/wallet/WalletPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useUserStore';
@@ -194,6 +195,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['user', 'manager', 'staff']}>
           <VehiclesPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/wallet"
+      element={
+        <ProtectedRoute allowedRoles={['admin', 'manager', 'user']}>
+          <WalletPage />
         </ProtectedRoute>
       }
     />

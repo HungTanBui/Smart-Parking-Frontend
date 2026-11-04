@@ -360,11 +360,11 @@ export const Pagination: React.FC<{
       <div className="flex items-center gap-2 flex-wrap">
         <span>
           Hiển thị{' '}
-          <strong className="text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+          <strong className="text-[var(--text-main)] tabular-nums">
             {startItemIndex}–{endItemIndex}
           </strong>{' '}
           trên tổng số{' '}
-          <strong className="text-[var(--text-main)] font-['JetBrains_Mono',monospace]">
+          <strong className="text-[var(--text-main)] tabular-nums">
             {totalCount}
           </strong>{' '}
           {unitLabel}
@@ -405,7 +405,7 @@ export const Pagination: React.FC<{
                 onClick={() => onChange(pageNum)}
                 disabled={disabled}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold font-['JetBrains_Mono',monospace] transition-all cursor-pointer ${
+                className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold tabular-nums transition-all cursor-pointer ${
                   isActive
                     ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs shadow-emerald-500/20'
                     : 'border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'

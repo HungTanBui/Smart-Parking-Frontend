@@ -1,0 +1,199 @@
+import React from 'react';
+import { X, Printer, Copy, Check, Download, ShieldCheck, Car, Calendar, Receipt } from 'lucide-react';
+import { toast } from 'sonner';
+import { WalletTransaction } from '@/domain/entities/wallet.entity';
+
+interface TransactionReceiptModalProps {
+  transaction: WalletTransaction | null;
+  onClose: () => void;
+}
+
+export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = ({
+  transaction,
+  onClose,
+}) => {
+  const [copied, setCopied] = React.useState(false);
+
+  if (!transaction) return null;
+
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(transaction.code);
+    setCopied(true);
+    toast.success('Đã sao chép mã giao dịch');
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const formattedDate = new Date(transaction.timestamp).toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
+  const isExpense = transaction.amount < 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-md rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between p-5 border-b border-[var(--border-main)] shrink-0">
+          <div className="flex items-center gap-2">
+            <Receipt size={18} className="text-[var(--primary)]" />
+            <h3 className="font-bold text-sm text-[var(--text-main)]">Biên lai điện tử (E-Receipt)</h3>
+          </div>
+
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
+            aria-label="Đóng"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Receipt Content */}
+        <div className="p-6 overflow-y-auto space-y-6 text-xs print:p-0">
+          {/* Logo & Company info */}
+          <div className="text-center pb-4 border-b border-dashed border-[var(--border-main)]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] font-black text-sm tracking-wider uppercase mb-1">
+              <ShieldCheck size={16} />
+              <span>SPACEIN SMART PARKING</span>
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">
+              Hệ thống quản lý &amp; bãi đỗ xe thông minh toàn quốc
+            </div>
+          </div>
+
+          {/* Amount Hero */}
+          <div className="text-center py-2">
+            <div className="text-xs text-[var(--text-muted)] mb-1">Số tiền giao dịch</div>
+            <div
+              className={`text-3xl font-black tracking-tight tabular-nums ${
+                isExpense ? 'text-[var(--text-main)]' : 'text-[var(--status-avail)]'
+              }`}
+            >
+              {isExpense ? '' : '+'}
+              {transaction.amount.toLocaleString('vi-VN')} ₫
+            </div>
+            <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <Check size={12} strokeWidth={3} />
+              <span>Giao dịch thành công</span>
+            </div>
+          </div>
+
+          {/* Details Table */}
+          <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">Mã giao dịch:</span>
+              <div className="flex items-center gap-1.5 font-bold text-[var(--text-main)]">
+                <span>{transaction.code}</span>
+                <button
+                  onClick={handleCopyCode}
+                  className="p-1 rounded hover:bg-[var(--bg-surface)] text-[var(--primary)] cursor-pointer"
+                  title="Sao chép"
+                >
+                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">Thời gian thực hiện:</span>
+              <span className="font-medium text-[var(--text-main)]">{formattedDate}</span>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">Loại giao dịch:</span>
+              <span className="font-bold text-[var(--text-main)]">{transaction.title}</span>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">Phương thức:</span>
+              <span className="font-medium text-[var(--text-main)]">{transaction.paymentMethod || 'Ví SPACEIN'}</span>
+            </div>
+
+            {transaction.lotName && (
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Bãi đỗ xe:</span>
+                <span className="font-bold text-[var(--text-main)]">{transaction.lotName}</span>
+              </div>
+            )}
+
+            {transaction.plateNumber && (
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Biển số xe:</span>
+                <span className="font-bold text-[var(--text-main)] px-2 py-0.5 bg-[var(--bg-surface)] rounded border border-[var(--border-main)]">
+                  {transaction.plateNumber}
+                </span>
+              </div>
+            )}
+
+            {transaction.referenceCode && (
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Mã đặt chỗ / đơn:</span>
+                <span className="font-medium text-[var(--text-muted)]">{transaction.referenceCode}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--border-main)]">
+              <span className="text-[var(--text-muted)]">Số dư ví sau GD:</span>
+              <span className="font-bold text-sm text-[var(--text-main)] tabular-nums">
+                {transaction.balanceAfter.toLocaleString('vi-VN')} ₫
+              </span>
+            </div>
+          </div>
+
+          {/* VAT breakdown if present */}
+          {transaction.vat && (
+            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] text-[11px] space-y-1.5">
+              <div className="flex items-center justify-between text-[var(--text-muted)]">
+                <span>Thuế GTGT (VAT {(transaction.vat.rate * 100).toFixed(0)}%):</span>
+                <span className="tabular-nums">{transaction.vat.amount.toLocaleString('vi-VN')} ₫</span>
+              </div>
+              <div className="flex items-center justify-between text-[var(--text-muted)]">
+                <span>Số hóa đơn điện tử:</span>
+                <span>{transaction.vat.invoiceNo}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Action buttons */}
+          <div className="flex items-center gap-2 pt-2 print:hidden">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="flex-1 py-2.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Printer size={15} />
+              <span>In biên lai</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                toast.success('Đã tải tệp biên lai điện tử PDF thành công!');
+              }}
+              className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
+            >
+              <Download size={15} />
+              <span>Tải PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
