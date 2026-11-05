@@ -20,12 +20,40 @@ export interface LotPricingPolicy {
   overnightStart: string; // 'HH:mm', mặc định '22:00'
   overnightEnd: string; // 'HH:mm', mặc định '06:00'
   monthlyFee: number; // VNĐ, mặc định 1600000
-  maxDynamicMultiplier: number; // Mặc định 1.50
+  maxDynamicMultiplier: number; // Cap of every dynamic multiplier, default 1.50
+  // Dynamic pricing US-6.2 / SRS 3.5.2 (optional: older backends do not send them)
+  peakStart?: string; // 'HH:mm' Vietnam time, first peak window, default '07:00'
+  peakEnd?: string; // default '09:00'
+  secondPeakStart?: string | null; // second peak window, null = none; default '17:00'
+  secondPeakEnd?: string | null; // default '19:00'
+  peakWeekdaysOnly?: boolean; // peak hours Monday to Friday only, default true
+  peakMultiplier?: number; // default 1.2
+  occupancyMultiplier?: number; // default 1.3
+  occupancyThresholdPercent?: number; // % of usable slots in use that raises the price, 70–95, default 85 (released at threshold − 5)
   createdAt?: string;
   createdBy?: string | null;
 }
 
 export type PricingPolicyDto = LotPricingPolicy;
+
+export type DynamicPricingReason = 'None' | 'PeakHour' | 'HighOccupancy' | 'PeakHourAndHighOccupancy';
+
+// GET /parking-lots/{lotId}/dynamic-pricing: whether a car entering now pays the dynamic price (US-6.2)
+export interface DynamicPricingStatus {
+  active: boolean;
+  multiplier: number;
+  reason: DynamicPricingReason;
+  peakStart: string; // 'HH:mm' Vietnam time
+  peakEnd: string;
+  occupancyRate: number; // % of usable slots occupied or reserved, one decimal
+  occupancyThresholdPercent?: number; // fuller than this = nearly full
+  secondPeakStart?: string | null;
+  secondPeakEnd?: string | null;
+  peakWeekdaysOnly?: boolean;
+  peakMultiplier?: number; // applied in a peak window
+  occupancyMultiplier?: number; // applied while nearly full
+  maxDynamicMultiplier?: number; // cap when both apply
+}
 
 export interface UpdatePricingRequest {
   effectiveFrom?: string | null; // ISO UTC hoặc null (áp dụng ngay)
@@ -41,4 +69,12 @@ export interface UpdatePricingRequest {
   overnightEnd?: string;
   monthlyFee?: number;
   maxDynamicMultiplier?: number;
+  peakStart?: string;
+  peakEnd?: string;
+  secondPeakStart?: string; // '' removes the second peak window
+  secondPeakEnd?: string;
+  peakWeekdaysOnly?: boolean;
+  peakMultiplier?: number;
+  occupancyMultiplier?: number;
+  occupancyThresholdPercent?: number;
 }

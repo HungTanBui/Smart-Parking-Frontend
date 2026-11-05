@@ -18,9 +18,12 @@ type NumberField =
   | 'extendedBlockPrice'
   | 'overnightFee'
   | 'monthlyFee'
-  | 'maxDynamicMultiplier';
+  | 'maxDynamicMultiplier'
+  | 'peakMultiplier'
+  | 'occupancyMultiplier'
+  | 'occupancyThresholdPercent';
 
-type FieldKind = 'vnd' | 'minutes' | 'multiplier';
+type FieldKind = 'vnd' | 'minutes' | 'multiplier' | 'percent';
 
 interface FieldSpec {
   key: NumberField;
@@ -29,6 +32,8 @@ interface FieldSpec {
   min: number;
   max: number;
   hint?: string;
+  /** Used when an older backend does not send the field. */
+  fallback?: number;
 }
 
 const MAX_VND = 1_000_000_000;
@@ -43,13 +48,56 @@ const FIELDS: FieldSpec[] = [
   { key: 'extendedBlockPrice', label: 'Giá mỗi block quá 24 giờ (₫)', kind: 'vnd', min: 0, max: MAX_VND },
   { key: 'overnightFee', label: 'Phí qua đêm (₫)', kind: 'vnd', min: 0, max: MAX_VND },
   { key: 'monthlyFee', label: 'Vé tháng (₫)', kind: 'vnd', min: 0, max: MAX_VND },
-  { key: 'maxDynamicMultiplier', label: 'Hệ số giá động tối đa (×)', kind: 'multiplier', min: 1, max: 1.5, hint: '1,0 – 1,5 (BR-PAY-05)' },
+  {
+    key: 'peakMultiplier',
+    label: 'Hệ số giờ cao điểm (×)',
+    kind: 'multiplier',
+    min: 1,
+    max: 1.5,
+    hint: '1,0 – 1,5; 1,0 = không tăng giá giờ cao điểm',
+    fallback: 1.2,
+  },
+  {
+    key: 'occupancyMultiplier',
+    label: 'Hệ số khi bãi gần đầy (×)',
+    kind: 'multiplier',
+    min: 1,
+    max: 1.5,
+    hint: '1,0 – 1,5; 1,0 = không tăng giá khi gần đầy',
+    fallback: 1.3,
+  },
+  {
+    key: 'occupancyThresholdPercent',
+    label: 'Ngưỡng lấp đầy để tăng giá (%)',
+    kind: 'percent',
+    min: 70,
+    max: 95,
+    hint: '70 – 95: đầy hơn mức này thì tăng giá, xuống còn ngưỡng − 5 thì thôi',
+    fallback: 85,
+  },
+  { key: 'maxDynamicMultiplier', label: 'Hệ số giá động tối đa (×)', kind: 'multiplier', min: 1, max: 1.5, hint: 'Trần của 2 hệ số trên, 1,0 – 1,5 (BR-PAY-05)' },
+];
+
+type TimeField = 'overnightStart' | 'overnightEnd' | 'peakStart' | 'peakEnd' | 'secondPeakStart' | 'secondPeakEnd';
+
+const TIME_FIELDS: { key: TimeField; label: string; placeholder: string; optional?: boolean }[] = [
+  { key: 'overnightStart', label: 'Qua đêm từ (giờ VN)', placeholder: '22:00' },
+  { key: 'overnightEnd', label: 'Qua đêm đến (giờ VN)', placeholder: '06:00' },
+  { key: 'peakStart', label: 'Cao điểm 1 từ (giờ VN)', placeholder: '07:00' },
+  { key: 'peakEnd', label: 'Cao điểm 1 đến (giờ VN)', placeholder: '09:00' },
+  { key: 'secondPeakStart', label: 'Cao điểm 2 từ (giờ VN)', placeholder: 'Bỏ trống = không có', optional: true },
+  { key: 'secondPeakEnd', label: 'Cao điểm 2 đến (giờ VN)', placeholder: 'Bỏ trống = không có', optional: true },
 ];
 
 interface PricingForm {
   values: Record<NumberField, string>;
   overnightStart: string;
   overnightEnd: string;
+  peakStart: string;
+  peakEnd: string;
+  secondPeakStart: string;
+  secondPeakEnd: string;
+  peakWeekdaysOnly: boolean;
   applyNow: boolean;
   /** Giờ Việt Nam, dạng của input datetime-local ("YYYY-MM-DDTHH:mm"). */
   effectiveLocal: string;
@@ -93,15 +141,35 @@ const vnLocalToUtcIso = (local: string): string | null => {
   return new Date(utc).toISOString();
 };
 
-const formatValue = (spec: FieldSpec, value: number) =>
-  spec.kind === 'vnd' ? formatVnd(value) : spec.kind === 'minutes' ? formatMinutes(value) : formatMultiplier(value);
+const formatValue = (spec: FieldSpec, value: number) => {
+  if (spec.kind === 'vnd') return formatVnd(value);
+  if (spec.kind === 'minutes') return formatMinutes(value);
+  if (spec.kind === 'percent') return `${value}%`;
+  return formatMultiplier(value);
+};
+
+const valueOf = (p: LotPricingPolicy, spec: FieldSpec): number | undefined => p[spec.key] ?? spec.fallback;
+
+/** "07:00 – 09:00, 17:00 – 19:00 (T2 – T6)"; older backends without the fields show the SRS defaults. */
+const formatPeakWindows = (p: LotPricingPolicy) => {
+  const first = `${p.peakStart ?? '07:00'} – ${p.peakEnd ?? '09:00'}`;
+  const second =
+    p.peakStart === undefined ? '17:00 – 19:00' : p.secondPeakStart && p.secondPeakEnd ? `${p.secondPeakStart} – ${p.secondPeakEnd}` : null;
+  const days = p.peakWeekdaysOnly === false ? 'mọi ngày' : 'T2 – T6';
+  return `${second ? `${first}, ${second}` : first} (${days})`;
+};
 
 // ── Form ──
 
 const toForm = (p: LotPricingPolicy): PricingForm => ({
-  values: Object.fromEntries(FIELDS.map((f) => [f.key, String(p[f.key] ?? '')])) as Record<NumberField, string>,
+  values: Object.fromEntries(FIELDS.map((f) => [f.key, String(valueOf(p, f) ?? '')])) as Record<NumberField, string>,
   overnightStart: p.overnightStart,
   overnightEnd: p.overnightEnd,
+  peakStart: p.peakStart ?? '07:00',
+  peakEnd: p.peakEnd ?? '09:00',
+  secondPeakStart: p.peakStart === undefined ? '17:00' : (p.secondPeakStart ?? ''),
+  secondPeakEnd: p.peakStart === undefined ? '19:00' : (p.secondPeakEnd ?? ''),
+  peakWeekdaysOnly: p.peakWeekdaysOnly ?? true,
   applyNow: true,
   effectiveLocal: '',
 });
@@ -114,6 +182,7 @@ const parseField = (spec: FieldSpec, raw: string): number | null => {
     const value = Number(text.replace(',', '.'));
     return Number.isFinite(value) ? value : null;
   }
+  if (spec.kind === 'percent') return /^\d+$/.test(text) ? Number(text) : null;
   const digits = text.replace(/[.\s,]/g, '');
   return /^-?\d+$/.test(digits) ? Number(digits) : null;
 };
@@ -124,7 +193,8 @@ const fieldError = (spec: FieldSpec, value: number | null): string | null => {
   if (spec.kind === 'minutes' && (value < spec.min || value > spec.max)) {
     return spec.key === 'firstBlockMinutes' ? 'Block đầu phải ngắn hơn 1440 phút (24 giờ).' : `Số phút phải từ ${spec.min} đến ${spec.max}.`;
   }
-  if (spec.kind === 'multiplier' && (value < spec.min || value > spec.max)) return 'Hệ số giá động tối đa phải từ 1,0 đến 1,5.';
+  if (spec.kind === 'multiplier' && (value < spec.min || value > spec.max)) return `${spec.label.replace(' (×)', '')} phải từ 1,0 đến 1,5.`;
+  if (spec.kind === 'percent' && (value < spec.min || value > spec.max)) return `Ngưỡng phải là số nguyên từ ${spec.min} đến ${spec.max}.`;
   return null;
 };
 
@@ -149,6 +219,30 @@ const buildRequest = (form: PricingForm): { body?: UpdatePricingRequest; errors:
   }
   body.overnightStart = form.overnightStart;
   body.overnightEnd = form.overnightEnd;
+
+  if (!TIME_PATTERN.test(form.peakStart)) errors.peakStart = 'Giờ phải có dạng HH:mm, ví dụ 17:00.';
+  if (!TIME_PATTERN.test(form.peakEnd)) errors.peakEnd = 'Giờ phải có dạng HH:mm, ví dụ 19:00.';
+  if (!errors.peakStart && !errors.peakEnd && form.peakStart === form.peakEnd) {
+    errors.peakEnd = 'Giờ bắt đầu và giờ kết thúc cao điểm không được trùng nhau.';
+  }
+  body.peakStart = form.peakStart;
+  body.peakEnd = form.peakEnd;
+
+  // Second window: both times, or both empty (sent as "" so the backend removes it)
+  const secondStart = form.secondPeakStart.trim();
+  const secondEnd = form.secondPeakEnd.trim();
+  if (!secondStart !== !secondEnd) {
+    errors.secondPeakEnd = 'Khung cao điểm 2 cần đủ giờ bắt đầu và giờ kết thúc, hoặc bỏ trống cả hai.';
+  } else if (secondStart) {
+    if (!TIME_PATTERN.test(secondStart)) errors.secondPeakStart = 'Giờ phải có dạng HH:mm, ví dụ 17:00.';
+    if (!TIME_PATTERN.test(secondEnd)) errors.secondPeakEnd = 'Giờ phải có dạng HH:mm, ví dụ 19:00.';
+    if (!errors.secondPeakStart && !errors.secondPeakEnd && secondStart === secondEnd) {
+      errors.secondPeakEnd = 'Giờ bắt đầu và giờ kết thúc cao điểm không được trùng nhau.';
+    }
+  }
+  body.secondPeakStart = secondStart;
+  body.secondPeakEnd = secondEnd;
+  body.peakWeekdaysOnly = form.peakWeekdaysOnly;
 
   if (form.applyNow) {
     body.effectiveFrom = null;
@@ -313,9 +407,9 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
           {FIELDS.map((spec) => (
             <div key={spec.key} className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
-              <div className="text-[11px] text-[var(--text-muted)]">{spec.label.replace(/ \((₫|phút|×)\)$/, '')}</div>
+              <div className="text-[11px] text-[var(--text-muted)]">{spec.label.replace(/ \((₫|phút|×|%)\)$/, '')}</div>
               <div className="font-bold text-[var(--text-main)]" data-testid={`price-${spec.key}`}>
-                {formatValue(spec, current[spec.key])}
+                {formatValue(spec, valueOf(current, spec) ?? 0)}
               </div>
             </div>
           ))}
@@ -323,6 +417,12 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
             <div className="text-[11px] text-[var(--text-muted)]">Khung qua đêm (giờ VN)</div>
             <div className="font-bold text-[var(--text-main)]">
               {current.overnightStart} – {current.overnightEnd}
+            </div>
+          </div>
+          <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+            <div className="text-[11px] text-[var(--text-muted)]">Giờ cao điểm (giờ VN)</div>
+            <div className="font-bold text-[var(--text-main)]" data-testid="price-peakWindow">
+              {formatPeakWindows(current)}
             </div>
           </div>
           <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
@@ -362,14 +462,14 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                 )}
               </div>
             ))}
-            {(['overnightStart', 'overnightEnd'] as const).map((key) => (
+            {TIME_FIELDS.map(({ key, label, placeholder, optional }) => (
               <div key={key}>
                 <label htmlFor={`pricing-${key}`} className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                  {key === 'overnightStart' ? 'Qua đêm từ (giờ VN)' : 'Qua đêm đến (giờ VN)'} <span className="text-red-500">*</span>
+                  {label} {!optional && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   id={`pricing-${key}`}
-                  placeholder={key === 'overnightStart' ? '22:00' : '06:00'}
+                  placeholder={placeholder}
                   value={form[key]}
                   onChange={(e) => setForm((f) => (f ? { ...f, [key]: e.target.value } : f))}
                   aria-invalid={errors[key] ? true : undefined}
@@ -379,6 +479,19 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               </div>
             ))}
           </div>
+          <label className="inline-flex items-center gap-2 font-semibold text-[var(--text-main)] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={form.peakWeekdaysOnly}
+              onChange={(e) => setForm((f) => (f ? { ...f, peakWeekdaysOnly: e.target.checked } : f))}
+              className="w-4 h-4 accent-[var(--primary)]"
+            />
+            Giờ cao điểm chỉ áp dụng thứ 2 – thứ 6
+          </label>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Xe vào trong giờ cao điểm hoặc khi bãi gần đầy sẽ tính phí theo giờ × hệ số tương ứng (cả hai thì lấy hệ số lớn hơn, không
+            vượt hệ số tối đa), chốt lúc xe vào. Xe vào đúng ô đã đặt trước giữ giá lúc đặt. Đặt hệ số tối đa 1,0 để tắt giá động.
+          </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-main)]">
             <label className="inline-flex items-center gap-2 font-semibold text-[var(--text-main)] cursor-pointer select-none">
