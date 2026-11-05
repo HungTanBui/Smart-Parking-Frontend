@@ -42,7 +42,7 @@ describe('LotDetailHeader', () => {
     expect(screen.getByText('Trang chủ')).toBeInTheDocument();
     expect(screen.getByText('Tìm bãi')).toBeInTheDocument();
     expect(screen.getByText('Đặt chỗ')).toBeInTheDocument();
-    expect(screen.getByText('Lịch sử')).toBeInTheDocument();
+    expect(screen.queryByText('Lịch sử')).not.toBeInTheDocument();
     expect(screen.getByText('Xe')).toBeInTheDocument();
     expect(screen.getByText('Tôi')).toBeInTheDocument();
   });
@@ -76,10 +76,10 @@ describe('LotDetailHeader', () => {
     expect(onTabChange).toHaveBeenCalledWith('booking');
     expect(mockNavigate).toHaveBeenCalledWith('/booking');
 
-    // Act: Click "Lịch sử"
-    fireEvent.click(screen.getByText('Lịch sử'));
-    expect(onTabChange).toHaveBeenCalledWith('history');
-    expect(mockNavigate).toHaveBeenCalledWith('/history');
+    // Act: Click "Xe"
+    fireEvent.click(screen.getByText('Xe'));
+    expect(onTabChange).toHaveBeenCalledWith('vehicles');
+    expect(mockNavigate).toHaveBeenCalledWith('/vehicles');
 
     // Act: Click "Tôi"
     fireEvent.click(screen.getByText('Tôi'));

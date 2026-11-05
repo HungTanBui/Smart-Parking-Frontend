@@ -1269,7 +1269,7 @@ export default function FindParkingPage() {
   };
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors relative">
+    <div className="w-full h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors relative">
       {/* 1. Global Navigation Header */}
       <LotDetailHeader activeTab="find" />
 

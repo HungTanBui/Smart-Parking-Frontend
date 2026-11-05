@@ -269,5 +269,19 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       // Assert
       expect(screen.getAllByText('A02').length).toBeGreaterThan(0);
     });
+
+    it('does not render bottom slot selection bar and renders booking button in top-left corner', () => {
+      renderWithLotId('lot-outdoor');
+      act(() => {
+        selectSlotOnPage({ lotCode: 'lot-outdoor', slotCode: 'A02', floorNumber: 0 });
+      });
+
+      // Bottom bar "Ô ĐÃ CHỌN:" should NOT be rendered for customer
+      expect(screen.queryByText(/Ô ĐÃ CHỌN:/i)).not.toBeInTheDocument();
+
+      // Top-left booking button should be present
+      const bookingBtn = screen.getByRole('button', { name: /Đặt chỗ ô A02/i });
+      expect(bookingBtn).toBeInTheDocument();
+    });
   });
 });

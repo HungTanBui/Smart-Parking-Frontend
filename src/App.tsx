@@ -42,7 +42,7 @@ const HistoryRoute: React.FC = () => {
   if (role === 'staff') {
     return <StaffSessionHistoryPage />;
   }
-  return <BookingHistoryPage />;
+  return <Navigate to="/booking?tab=history" replace />;
 };
 
 /**
