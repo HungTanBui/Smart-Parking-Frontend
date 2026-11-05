@@ -53,7 +53,7 @@ export const WithdrawModal: React.FC<WithdrawModalProps> = ({ isOpen, onClose })
     }
 
     if (pin.length < 6) {
-      toast.error('Vui lòng nhập mã PIN ví gồm 6 chữ số (Mặc định: 123456)');
+      toast.error('Vui lòng nhập mã PIN ví gồm 6 chữ số');
       return;
     }
 
@@ -225,7 +225,7 @@ export const WithdrawModal: React.FC<WithdrawModalProps> = ({ isOpen, onClose })
           {/* Mã PIN xác thực */}
           <div>
             <label className="block text-xs font-bold text-[var(--text-main)] uppercase tracking-wider mb-1.5">
-              Nhập mã PIN ví (Mặc định: 123456)
+              Nhập mã PIN ví (6 số)
             </label>
             <input
               type="password"

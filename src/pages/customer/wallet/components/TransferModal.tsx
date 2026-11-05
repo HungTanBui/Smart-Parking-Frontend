@@ -16,7 +16,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [amountStr, setAmountStr] = useState('');
   const [note, setNote] = useState('');
-  const [pin, setPin] = useState('123456');
+  const [pin, setPin] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [transferredTx, setTransferredTx] = useState<any>(null);
 
@@ -233,7 +233,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
             {/* PIN */}
             <div>
               <label className="block text-xs font-bold text-[var(--text-main)] uppercase tracking-wider mb-1.5">
-                Mã PIN ví (Mặc định: 123456)
+                Mã PIN ví (6 số)
               </label>
               <input
                 type="password"

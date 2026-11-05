@@ -244,8 +244,8 @@ export interface WalletService {
   resetMock(): Promise<void>;
 }
 
-const STORAGE_KEY = 'spacein_wallet_storage_v3';
-const IDEMPOTENCY_KEY = 'spacein_wallet_idempotency_v3';
+const STORAGE_KEY = 'spacein_wallet_storage_v4';
+const IDEMPOTENCY_KEY = 'spacein_wallet_idempotency_v4';
 
 const DEFAULT_PACKAGES: TopupPackage[] = [
   { id: 'pkg-50k', amount: 50000, bonusAmount: 0 },
@@ -256,134 +256,25 @@ const DEFAULT_PACKAGES: TopupPackage[] = [
 ];
 
 const INITIAL_WALLET: WalletInfo = {
-  id: 'wal-usr-001',
-  userId: 'usr-customer-01',
-  balance: 250000,
-  withdrawableBalance: 240000,
+  id: '',
+  userId: '',
+  balance: 0,
+  withdrawableBalance: 0,
   points: 1250,
   tier: 'Gold',
-  cardNumber: '8899 4520 8912 2026',
+  cardNumber: '8899 0000 0000 2026',
   status: 'active',
-  hasPin: true,
+  hasPin: false,
   hideBalance: false,
   lowBalanceThreshold: 50000,
   limits: {
     perTransaction: 1000000,
     perDay: 5000000,
   },
-  createdAt: '2026-01-15T08:00:00.000Z',
+  createdAt: new Date().toISOString(),
 };
 
-const INITIAL_TRANSACTIONS: WalletTransaction[] = [
-  {
-    id: 'tx-000-gift',
-    code: 'WAL-20261104-REW',
-    idempotencyKey: 'init-000-gift',
-    type: 'cashback',
-    status: 'completed',
-    title: 'Đổi điểm thưởng SPACEIN Points',
-    description: 'Quy đổi 500 điểm thưởng sang 50.000 đ vào số dư ví',
-    amount: 50000,
-    bonusPortion: 50000,
-    balanceAfter: 250000,
-    timestamp: '2026-11-04T12:00:00.000Z',
-    referenceCode: 'PTS-REWARD-500',
-    paymentMethod: 'Điểm thưởng SPACEIN',
-  },
-  {
-    id: 'tx-000-wd',
-    code: 'WAL-20261103-WD',
-    idempotencyKey: 'init-000-wd',
-    type: 'withdraw',
-    status: 'completed',
-    title: 'Rút tiền về tài khoản ngân hàng',
-    description: 'Rút về tài khoản MBBank (STK: 098****888)',
-    amount: -50000,
-    balanceAfter: 200000,
-    timestamp: '2026-11-03T15:30:00.000Z',
-    referenceCode: 'WD-MB-9901',
-    paymentMethod: 'MBBank - 098****888',
-  },
-  {
-    id: 'tx-001',
-    code: 'WAL-20261104-001',
-    idempotencyKey: 'init-001',
-    type: 'topup',
-    status: 'completed',
-    title: 'Nạp tiền vào ví',
-    description: 'Nạp tiền qua Cổng thanh toán VNPay Sandbox',
-    amount: 200000,
-    bonusPortion: 10000,
-    balanceAfter: 250000,
-    timestamp: '2026-11-01T08:30:00.000Z',
-    referenceCode: 'VNPAY-882319',
-    paymentMethod: 'Cổng thanh toán VNPay',
-  },
-  {
-    id: 'tx-002',
-    code: 'WAL-20261103-002',
-    idempotencyKey: 'init-002',
-    type: 'reservation_fee',
-    status: 'completed',
-    title: 'Đặt trước chỗ đỗ xe',
-    description: 'Thanh toán phí giữ chỗ trước tại Bãi xe nhiều tầng A (Vị trí 1-A01)',
-    amount: -30000,
-    balanceAfter: 50000,
-    timestamp: '2026-10-31T14:15:00.000Z',
-    referenceCode: 'RES-LOT-A-9921',
-    lotName: 'Bãi xe nhiều tầng A',
-    plateNumber: '51K-889.92',
-    paymentMethod: 'Ví SPACEIN',
-    vat: { rate: 0.08, amount: 2400, invoiceNo: 'INV-20261103-01' },
-  },
-  {
-    id: 'tx-003',
-    code: 'WAL-20261102-003',
-    idempotencyKey: 'init-003',
-    type: 'parking_fee',
-    status: 'completed',
-    title: 'Thanh toán phí gửi xe',
-    description: 'Phí gửi xe theo lượt tại Bãi xe ngoài trời B (Thời lượng 2 giờ 15 phút)',
-    amount: -25000,
-    balanceAfter: 80000,
-    timestamp: '2026-10-30T10:45:00.000Z',
-    referenceCode: 'SES-OUTDOOR-4412',
-    lotName: 'Bãi xe ngoài trời B',
-    plateNumber: '51K-889.92',
-    paymentMethod: 'Ví SPACEIN',
-    vat: { rate: 0.08, amount: 2000, invoiceNo: 'INV-20261102-05' },
-  },
-  {
-    id: 'tx-004',
-    code: 'WAL-20261028-004',
-    idempotencyKey: 'init-004',
-    type: 'refund',
-    status: 'completed',
-    title: 'Hoàn tiền đặt chỗ',
-    description: 'Hoàn tiền huỷ đặt chỗ trước hạn tại Bãi xe ngầm C (Lê Duẩn)',
-    amount: 30000,
-    balanceAfter: 105000,
-    timestamp: '2026-10-28T16:20:00.000Z',
-    relatedTransactionId: 'tx-prior-000',
-    referenceCode: 'REFUND-C-1102',
-    lotName: 'Bãi xe ngầm C',
-    paymentMethod: 'Hoàn về Ví SPACEIN',
-  },
-  {
-    id: 'tx-005',
-    code: 'WAL-20261020-005',
-    idempotencyKey: 'init-005',
-    type: 'topup',
-    status: 'completed',
-    title: 'Nạp tiền vào ví',
-    description: 'Nạp tiền qua Chuyển khoản VietQR nhanh',
-    amount: 100000,
-    balanceAfter: 75000,
-    timestamp: '2026-10-20T09:00:00.000Z',
-    referenceCode: 'VIETQR-90128',
-    paymentMethod: 'VietQR Ngân hàng MBBank',
-  },
-];
+const INITIAL_TRANSACTIONS: WalletTransaction[] = [];
 
 const INITIAL_POINT_HISTORY: PointTransaction[] = [
   {
@@ -444,7 +335,7 @@ export class MockWalletService implements WalletService {
   public pointHistory: PointTransaction[] = [...INITIAL_POINT_HISTORY];
   public sessions: Map<string, TopupSession> = new Map();
   public idempotencyStore: Map<string, any> = new Map();
-  public mockPin = '123456';
+  public mockPin: string | null = null;
 
   constructor() {
     this.wallet = { ...INITIAL_WALLET };
@@ -520,6 +411,9 @@ export class MockWalletService implements WalletService {
   }
 
   public async apiWithdraw(data: WithdrawWalletRequest): Promise<ApiResponse<WithdrawWalletResponseDto>> {
+    if (!this.mockPin || data.pin !== this.mockPin) {
+      throw new ApiError('Mã PIN không chính xác hoặc ví chưa thiết lập mã PIN.', 400);
+    }
     if (this.wallet.balance < data.amount) {
       throw new ApiError('Số dư ví không đủ để rút.', 400);
     }
@@ -667,7 +561,7 @@ export class MockWalletService implements WalletService {
   }
 
   public async apiChangePin(data: ChangeWalletPinRequest): Promise<ApiResponse<object | null>> {
-    if (data.oldPin !== this.mockPin) throw new ApiError('Mã PIN cũ không chính xác.', 400);
+    if (!this.mockPin || data.oldPin !== this.mockPin) throw new ApiError('Mã PIN cũ không chính xác.', 400);
     this.mockPin = data.newPin;
     return { success: true, message: 'Đổi mã PIN thành công.', data: null };
   }
@@ -919,8 +813,8 @@ export class MockWalletService implements WalletService {
       idempotencyKey: `topup-${sessionId}`,
       type: 'topup',
       status: 'completed',
-      title: 'Nạp tiền vào ví',
-      description: `Nạp ${session.amount.toLocaleString('vi-VN')} đ ${session.bonusAmount > 0 ? `(+ thưởng ${session.bonusAmount.toLocaleString('vi-VN')} đ)` : ''} qua ${session.method === 'vnpay' ? 'VNPay' : session.method === 'vietqr' ? 'VietQR' : 'Thẻ ngân hàng'}`,
+      title: 'Nạp tiền từ ngân hàng',
+      description: `Nạp tiền từ ngân hàng qua ${session.method === 'vnpay' ? 'VNPAY' : session.method === 'vietqr' ? 'VietQR' : 'Thẻ ngân hàng'}`,
       amount: totalCredit,
       bonusPortion: session.bonusAmount,
       balanceAfter: this.wallet.balance,
@@ -1000,9 +894,9 @@ export class MockWalletService implements WalletService {
       id: `tx-${Date.now()}`,
       code: txCode,
       idempotencyKey: input.idempotencyKey,
-      type: 'reservation_fee',
+      type: 'parking_fee',
       status: 'completed',
-      title: input.title || 'Thanh toán phí giữ chỗ',
+      title: input.title || 'Thanh toán đỗ xe',
       description: input.description,
       amount: -input.amount,
       balanceAfter: this.wallet.balance,
@@ -1069,8 +963,8 @@ export class MockWalletService implements WalletService {
       return { ok: false, error: { code: 'WALLET_LOCKED', message: 'Ví của bạn đang bị khóa.' } };
     }
 
-    if (input.pin !== this.mockPin) {
-      return { ok: false, error: { code: 'PIN_INVALID', message: 'Mã PIN ví không chính xác.' } };
+    if (!this.mockPin || input.pin !== this.mockPin) {
+      return { ok: false, error: { code: 'PIN_INVALID', message: 'Mã PIN ví không chính xác hoặc chưa thiết lập mã PIN.' } };
     }
 
     if (input.amount < 50000) {
@@ -1118,8 +1012,8 @@ export class MockWalletService implements WalletService {
       return { ok: false, error: { code: 'WALLET_LOCKED', message: 'Ví của bạn đang bị khóa.' } };
     }
 
-    if (input.pin !== this.mockPin) {
-      return { ok: false, error: { code: 'PIN_INVALID', message: 'Mã PIN ví không chính xác.' } };
+    if (!this.mockPin || input.pin !== this.mockPin) {
+      return { ok: false, error: { code: 'PIN_INVALID', message: 'Mã PIN ví không chính xác hoặc chưa thiết lập mã PIN.' } };
     }
 
     if (input.amount < 10000) {
@@ -1146,8 +1040,8 @@ export class MockWalletService implements WalletService {
       idempotencyKey: input.idempotencyKey,
       type: 'transfer',
       status: 'completed',
-      title: 'Chuyển tiền ví SPACEIN',
-      description: `Chuyển tới ${input.recipientName || 'Người nhận'} (${input.recipientPhone})${input.note ? ` - "${input.note}"` : ''}`,
+      title: `Chuyển tiền đến ${input.recipientName || input.recipientPhone}`,
+      description: `Chuyển tiền đến ${input.recipientName || 'Người nhận'} (${input.recipientPhone})${input.note ? ` - ${input.note}` : ''}`,
       amount: -input.amount,
       balanceAfter: this.wallet.balance,
       timestamp: new Date().toISOString(),
@@ -1585,7 +1479,7 @@ export class ApiWalletService implements WalletService {
         bankName: input.bankName,
         bankAccountNumber: input.accountNumber,
         bankAccountHolder: input.accountName,
-        pin: input.pin || '123456',
+        pin: input.pin,
         note: `Rút tiền về tài khoản ${input.bankName} (${input.accountNumber})`,
       });
 
@@ -1627,7 +1521,7 @@ export class ApiWalletService implements WalletService {
       const res = await this.apiTransfer({
         receiverPhone: input.recipientPhone,
         amount: input.amount,
-        pin: input.pin || '123456',
+        pin: input.pin,
         note: input.note,
       });
 
@@ -1798,7 +1692,7 @@ export class ApiWalletService implements WalletService {
       tier: currentMock.tier || 'Gold',
       cardNumber: this.formatCardNumber(dto.id),
       status: dto.status?.toLowerCase() === 'locked' ? 'locked' : 'active',
-      hasPin: dto.hasPin ?? true,
+      hasPin: dto.hasPin ?? false,
       hideBalance: currentMock.hideBalance ?? false,
       lowBalanceThreshold: Number(dto.lowBalanceAlertThreshold ?? 50000),
       limits: {
@@ -1819,25 +1713,42 @@ export class ApiWalletService implements WalletService {
 
   private mapTransactionDto(dto: WalletTransactionDto): WalletTransaction {
     const typeUpper = (dto.transactionType || '').toUpperCase();
-    let type: WalletTransaction['type'] = 'reservation_fee';
+    let type: WalletTransaction['type'] = 'parking_fee';
     let title = dto.description || 'Giao dịch ví SPACEIN';
     let isDeduction = true;
 
     if (typeUpper === 'TOPUP') {
       type = 'topup';
-      title = 'Nạp tiền vào ví';
+      title = 'Nạp tiền từ ngân hàng';
       isDeduction = false;
     } else if (typeUpper === 'WITHDRAW') {
       type = 'withdraw';
-      title = 'Rút tiền về tài khoản ngân hàng';
+      title = dto.bankName ? `Rút tiền về ${dto.bankName}` : 'Rút tiền về tài khoản ngân hàng';
       isDeduction = true;
+    } else if (typeUpper === 'TRANSFEROUT') {
+      type = 'transfer';
+      title = dto.description?.startsWith('Chuyển tiền đến')
+        ? dto.description.split(' - ')[0].trim()
+        : 'Chuyển tiền ví SPACEIN';
+      isDeduction = true;
+    } else if (typeUpper === 'TRANSFERIN') {
+      type = 'transfer';
+      title = dto.description?.startsWith('Nhận tiền từ')
+        ? dto.description.split(' - ')[0].trim()
+        : 'Nhận tiền ví SPACEIN';
+      isDeduction = false;
     } else if (typeUpper === 'REFUND') {
       type = 'refund';
-      title = 'Hoàn tiền dịch vụ';
+      title = 'Hoàn tiền đỗ xe';
       isDeduction = false;
+    } else if (typeUpper === 'PAYMENT') {
+      const isReservation = dto.description?.toLowerCase().includes('giữ chỗ') || dto.description?.toLowerCase().includes('đặt trước');
+      type = isReservation ? 'reservation_fee' : 'parking_fee';
+      title = isReservation ? 'Thanh toán giữ chỗ' : 'Thanh toán đỗ xe';
+      isDeduction = true;
     } else {
       type = 'reservation_fee';
-      title = 'Thanh toán phí đỗ xe / giữ chỗ';
+      title = 'Thanh toán đỗ xe';
       isDeduction = true;
     }
 
@@ -1856,7 +1767,7 @@ export class ApiWalletService implements WalletService {
       balanceAfter: Number(dto.balanceAfter),
       timestamp: dto.createdAt,
       referenceCode: dto.referenceId || undefined,
-      paymentMethod: dto.bankName ? `${dto.bankName} - ${dto.bankAccountNumber}` : (type === 'topup' ? 'Cổng thanh toán' : 'Ví SPACEIN'),
+      paymentMethod: dto.bankName ? `${dto.bankName} - ${dto.bankAccountNumber}` : (type === 'topup' ? 'Cổng thanh toán / Ngân hàng' : 'Ví SPACEIN'),
     };
   }
 }

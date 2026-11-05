@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   ArrowDownLeft,
+  Send,
   Landmark,
   Banknote,
   MapPin,
@@ -45,6 +46,8 @@ export const TransactionHistoryList: React.FC<TransactionHistoryListProps> = ({
         result = result.filter(
           (t) => t.type === 'parking_fee' || t.type === 'reservation_fee' || t.type === 'subscription_fee'
         );
+      } else if (filterType === 'transfer') {
+        result = result.filter((t) => t.type === 'transfer');
       } else {
         result = result.filter((t) => t.type === filterType);
       }
@@ -107,10 +110,19 @@ export const TransactionHistoryList: React.FC<TransactionHistoryListProps> = ({
       return <MapPin size={18} className="text-sky-500" />;
     }
 
-    // Thanh toán phí gửi xe thì là icon màu đen
+    // Chuyển / Nhận tiền ví
+    if (type === 'transfer') {
+      if (title?.toLowerCase().includes('nhận tiền')) {
+        return <ArrowDownLeft size={18} className="text-emerald-500" />;
+      }
+      return <Send size={18} className="text-blue-500" />;
+    }
+
+    // Thanh toán phí đỗ xe / gửi xe thì là icon ô tô
     if (
       type === 'parking_fee' ||
       type === 'subscription_fee' ||
+      title?.toLowerCase().includes('thanh toán đỗ xe') ||
       title?.toLowerCase().includes('phí gửi xe')
     ) {
       return <Car size={18} className="text-zinc-900 dark:text-zinc-100" />;
@@ -132,6 +144,7 @@ export const TransactionHistoryList: React.FC<TransactionHistoryListProps> = ({
     { id: 'all', label: 'Tất cả' },
     { id: 'topup', label: 'Nạp tiền (+)' },
     { id: 'payment', label: 'Thanh toán (-)' },
+    { id: 'transfer', label: 'Chuyển / Nhận' },
     { id: 'withdraw', label: 'Rút tiền' },
     { id: 'refund', label: 'Hoàn tiền' },
   ];

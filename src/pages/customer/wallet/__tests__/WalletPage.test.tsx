@@ -13,6 +13,7 @@ vi.mock('@/components/lot-detail/LotDetailHeader', () => ({
 describe('WalletPage Integration', () => {
   beforeEach(async () => {
     await walletService.resetMock();
+    await walletService.apiSetPin({ pin: '123456', confirmPin: '123456' });
   });
 
   const renderPage = () => {
@@ -115,6 +116,7 @@ describe('WalletPage Integration', () => {
   });
 
   it('shows warning banner and intercepts actions with SetWalletPinModal when wallet has no PIN', async () => {
+    await walletService.resetMock();
     // Mock getWallet to return a wallet with hasPin = false
     vi.spyOn(walletService, 'getWallet').mockResolvedValueOnce({
       ok: true,

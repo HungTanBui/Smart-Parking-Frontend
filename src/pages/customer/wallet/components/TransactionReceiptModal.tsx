@@ -120,6 +120,13 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
               <span className="font-bold text-[var(--text-main)]">{transaction.title}</span>
             </div>
 
+            {transaction.description && transaction.description !== transaction.title && (
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[var(--text-muted)] shrink-0">Nội dung chi tiết:</span>
+                <span className="font-medium text-[var(--text-main)] text-right">{transaction.description}</span>
+              </div>
+            )}
+
             <div className="flex items-center justify-between">
               <span className="text-[var(--text-muted)]">Phương thức:</span>
               <span className="font-medium text-[var(--text-main)]">{transaction.paymentMethod || 'Ví SPACEIN'}</span>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, SlidersHorizontal, Lock, Unlock, AlertTriangle, RefreshCcw, ShieldCheck, Check } from 'lucide-react';
+import { X, SlidersHorizontal, Lock, Unlock, AlertTriangle, ShieldCheck, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
 
@@ -9,7 +9,7 @@ interface WalletSettingsModalProps {
 }
 
 export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen, onClose }) => {
-  const { wallet, toggleLockWallet, setLowBalanceThreshold, setLimits, resetMock, isActionLoading } = useWalletStore();
+  const { wallet, toggleLockWallet, setLowBalanceThreshold, setLimits, isActionLoading } = useWalletStore();
 
   const [threshold, setThreshold] = useState<number>(wallet?.lowBalanceThreshold ?? 50000);
   const [perTxnLimit, setPerTxnLimit] = useState<number>(wallet?.limits?.perTransaction ?? 1000000);
@@ -29,14 +29,6 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
   const handleToggleLock = async () => {
     await toggleLockWallet();
     toast.info(isLocked ? 'Đã mở khóa SPACEIN PAY.' : 'Đã tạm khóa SPACEIN PAY.');
-  };
-
-  const handleResetData = async () => {
-    if (window.confirm('Bạn có chắc muốn đặt lại toàn bộ số dư và lịch sử giao dịch mẫu về mặc định?')) {
-      await resetMock();
-      toast.success('Đã đặt lại dữ liệu Ví SPACEIN thành công!');
-      onClose();
-    }
   };
 
   return (
@@ -162,7 +154,7 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
           </div>
 
           {/* Nút lưu cài đặt */}
-          <div className="pt-2 space-y-2">
+          <div className="pt-2">
             <button
               type="button"
               onClick={handleSaveSettings}
@@ -170,16 +162,6 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
             >
               <Check size={16} />
               <span>Lưu thay đổi cài đặt</span>
-            </button>
-
-            {/* Reset Mock Data (Chỉ dùng cho dev/demo) */}
-            <button
-              type="button"
-              onClick={handleResetData}
-              className="w-full py-2.5 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCcw size={14} />
-              <span>Khôi phục dữ liệu mẫu ví (Reset Mock Demo)</span>
             </button>
           </div>
         </div>

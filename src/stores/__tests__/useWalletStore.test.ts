@@ -9,14 +9,15 @@ describe('useWalletStore & Wallet Invariants', () => {
     await useWalletStore.getState().fetchTransactions();
   });
 
-  it('initializes with default mock wallet values', () => {
+  it('initializes with clean initial wallet values', () => {
     const state = useWalletStore.getState();
     expect(state.wallet).not.toBeNull();
-    expect(state.wallet?.balance).toBe(250000);
+    expect(state.wallet?.balance).toBe(0);
+    expect(state.wallet?.hasPin).toBe(false);
     expect(state.wallet?.points).toBe(1250);
     expect(state.wallet?.tier).toBe('Gold');
     expect(state.wallet?.status).toBe('active');
-    expect(state.transactions.length).toBeGreaterThan(0);
+    expect(state.transactions.length).toBe(0);
   });
 
   it('completes topup correctly and updates balance invariant', async () => {
@@ -28,16 +29,20 @@ describe('useWalletStore & Wallet Invariants', () => {
     expect(success).toBe(true);
 
     const state = useWalletStore.getState();
-    // 250,000 + 200,000 + 10,000 = 460,000
-    expect(state.wallet?.balance).toBe(460000);
+    // 0 + 200,000 + 10,000 = 210,000
+    expect(state.wallet?.balance).toBe(210000);
 
     const latestTx = state.transactions[0];
     expect(latestTx.type).toBe('topup');
     expect(latestTx.amount).toBe(210000);
-    expect(latestTx.balanceAfter).toBe(460000);
+    expect(latestTx.balanceAfter).toBe(210000);
   });
 
   it('performs 1-click payment when balance is sufficient', async () => {
+    // Top up first so balance is sufficient
+    const session = await useWalletStore.getState().initiateTopup(250000, 'vnpay', 0);
+    await useWalletStore.getState().confirmTopup(session!.id);
+
     const res = await useWalletStore.getState().pay({
       amount: 30000,
       orderReferenceId: 'ORD-TEST-001',
@@ -59,7 +64,7 @@ describe('useWalletStore & Wallet Invariants', () => {
 
   it('rejects payment when balance is insufficient (INSUFFICIENT_BALANCE)', async () => {
     const res = await useWalletStore.getState().pay({
-      amount: 500000, // wallet has 250,000
+      amount: 500000,
       orderReferenceId: 'ORD-TEST-OVERFLOW',
       description: 'Thanh toán vượt số dư',
     });
@@ -69,10 +74,14 @@ describe('useWalletStore & Wallet Invariants', () => {
 
     // Balance remains unchanged
     const state = useWalletStore.getState();
-    expect(state.wallet?.balance).toBe(250000);
+    expect(state.wallet?.balance).toBe(0);
   });
 
   it('prevents double spending with idempotency', async () => {
+    // Top up first
+    const session = await useWalletStore.getState().initiateTopup(100000, 'vnpay', 0);
+    await useWalletStore.getState().confirmTopup(session!.id);
+
     const state = useWalletStore.getState();
     const initialBalance = state.wallet!.balance;
 
