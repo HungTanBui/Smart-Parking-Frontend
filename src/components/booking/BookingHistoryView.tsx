@@ -20,7 +20,7 @@ import {
   BookingStatus,
   BOOKING_STATUS_CONFIG,
 } from '@/domain/entities/booking.entity';
-import { bookingService } from '@/services/api/booking.service';
+import { bookingService, getEffectiveBookingStatus } from '@/services/api/booking.service';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
 import BookingPaymentModal from './BookingPaymentModal';
 import { toast } from 'sonner';
@@ -89,16 +89,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   };
 
   const getStatusBadge = (item: BookingReservation) => {
-    const now = Date.now();
-    const isUnpaidExpired =
-      item.paymentStatus === 'unpaid' && new Date(item.paymentExpiresAt).getTime() < now;
-    const effectiveStatus: BookingStatus =
-      item.status === 'cancelled' || isUnpaidExpired
-        ? 'cancelled'
-        : item.status === 'confirmed' || item.paymentStatus === 'paid'
-        ? 'confirmed'
-        : 'pending_payment';
-
+    const effectiveStatus = getEffectiveBookingStatus(item);
     const cfg = BOOKING_STATUS_CONFIG[effectiveStatus] || BOOKING_STATUS_CONFIG.pending_payment;
     return (
       <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${cfg.badgeClass}`}>
@@ -144,16 +135,16 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setStatusFilter('pending_payment');
+              setStatusFilter('active');
               setPage(1);
             }}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'pending_payment'
-                ? 'bg-amber-500 text-white shadow-xs'
+              statusFilter === 'active'
+                ? 'bg-blue-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
             }`}
           >
-            Chờ thanh toán
+            Đang hoạt động
           </button>
           <button
             type="button"
@@ -163,7 +154,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             }}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
               statusFilter === 'confirmed'
-                ? 'bg-emerald-500 text-white shadow-xs'
+                ? 'bg-emerald-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
             }`}
           >
@@ -172,16 +163,44 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           <button
             type="button"
             onClick={() => {
+              setStatusFilter('expired');
+              setPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              statusFilter === 'expired'
+                ? 'bg-slate-600 text-white shadow-xs'
+                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
+            }`}
+          >
+            Hết hạn
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setStatusFilter('cancelled');
               setPage(1);
             }}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'cancelled' || statusFilter === 'expired'
-                ? 'bg-rose-500 text-white shadow-xs'
+              statusFilter === 'cancelled'
+                ? 'bg-rose-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
             }`}
           >
             Đã hủy
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('pending_payment');
+              setPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              statusFilter === 'pending_payment'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
+            }`}
+          >
+            Chờ thanh toán
           </button>
           <button
             type="button"
@@ -233,12 +252,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               </thead>
               <tbody className="divide-y divide-[var(--border-main)]">
                 {items.map((b) => {
-                  const isCancelled = b.status === 'cancelled';
-                  const isUnpaidExpired =
-                    !isCancelled &&
-                    b.paymentStatus === 'unpaid' &&
-                    new Date(b.paymentExpiresAt).getTime() < Date.now();
-                  const isUnpaid = !isCancelled && !isUnpaidExpired && b.paymentStatus === 'unpaid';
+                  const effectiveStatus = getEffectiveBookingStatus(b);
+                  const isUnpaid = effectiveStatus === 'pending_payment';
                   const isEv = Boolean(
                     b.isEvVehicle ||
                     b.slotType === 'ev' ||

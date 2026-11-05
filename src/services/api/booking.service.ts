@@ -60,6 +60,83 @@ export const addOneMonth = (startDate: string): string => {
   }
 };
 
+/**
+ * Calculates time range bounds (in ms) for a booking reservation
+ */
+export const getBookingTimeRangeMs = (item: {
+  startDate?: string;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
+  date?: string;
+}): { startMs: number; endMs: number; openMs: number } => {
+  const parseDateTimeToMs = (dateStr?: string, timeStr?: string): number => {
+    if (!dateStr) return NaN;
+    const time = timeStr && timeStr.includes(':') ? timeStr : '00:00';
+    const cleanDate = dateStr.trim();
+    // DD/MM/YYYY
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(cleanDate)) {
+      const [d, m, y] = cleanDate.split('/');
+      return new Date(`${y}-${m}-${d}T${time}:00`).getTime();
+    }
+    // DD/MM/YY
+    if (/^\d{2}\/\d{2}\/\d{2}$/.test(cleanDate)) {
+      const [d, m, y] = cleanDate.split('/');
+      return new Date(`20${y}-${m}-${d}T${time}:00`).getTime();
+    }
+    // YYYY-MM-DD
+    const isoDate = cleanDate.split('T')[0];
+    return new Date(`${isoDate}T${time}:00`).getTime();
+  };
+
+  const startMs = parseDateTimeToMs(item.startDate || (item as any).date, item.startTime);
+  const endMs = parseDateTimeToMs(item.endDate || item.startDate || (item as any).date, item.endTime);
+  const openMs = isNaN(startMs) ? NaN : startMs - 10 * 60 * 1000; // 10 minutes before start time
+
+  return { startMs, endMs, openMs };
+};
+
+/**
+ * Returns the effective lifecycle status for history display:
+ * - 'cancelled': user cancelled OR overdue payment (unpaid after 15m)
+ * - 'confirmed': payment confirmed, before the active window
+ * - 'active': payment confirmed and opened to use (10m before start time until end time)
+ * - 'expired': payment confirmed and over end time of booking
+ * - 'pending_payment': unpaid and within 15m payment countdown
+ */
+export const getEffectiveBookingStatus = (
+  item: BookingReservation,
+  nowMs = Date.now()
+): BookingStatus => {
+  // 1. Canceled: user cancelled OR overdue payment
+  if (item.status === 'cancelled') {
+    return 'cancelled';
+  }
+  const expiresAtMs = item.paymentExpiresAt ? new Date(item.paymentExpiresAt).getTime() : 0;
+  const isUnpaidExpired = item.paymentStatus === 'unpaid' && expiresAtMs > 0 && expiresAtMs < nowMs;
+  if (isUnpaidExpired) {
+    return 'cancelled';
+  }
+
+  // Pending payment within 15m countdown
+  if (item.paymentStatus === 'unpaid') {
+    return 'pending_payment';
+  }
+
+  // 2. Confirmed payment -> time window logic:
+  // active: 10m before start time of booking until end time
+  // expired: over end time of booking
+  // confirmed: payment confirmed, before 10m window
+  const { endMs, openMs } = getBookingTimeRangeMs(item);
+  if (!isNaN(endMs) && nowMs > endMs) {
+    return 'expired';
+  }
+  if (!isNaN(openMs) && !isNaN(endMs) && nowMs >= openMs && nowMs <= endMs) {
+    return 'active';
+  }
+  return 'confirmed';
+};
+
 const STORAGE_KEY = 'spacein_user_bookings';
 
 export const bookingService = {
@@ -321,19 +398,11 @@ export const bookingService = {
       );
     }
 
-    // Lọc theo status
+    // Lọc theo status (active, confirmed, expired, cancelled, pending_payment)
     if (filter.status && filter.status !== 'all') {
       all = all.filter((b) => {
-        const isUnpaidExpired =
-          b.paymentStatus === 'unpaid' && new Date(b.paymentExpiresAt).getTime() < nowTime;
-        const currentStatus: BookingStatus =
-          b.status === 'cancelled' || isUnpaidExpired
-            ? 'cancelled'
-            : b.status === 'confirmed' || b.paymentStatus === 'paid'
-            ? 'confirmed'
-            : 'pending_payment';
-
-        if (filter.status === 'cancelled' || filter.status === 'expired') {
+        const currentStatus = getEffectiveBookingStatus(b, nowTime);
+        if (filter.status === 'cancelled' || (filter.status as string) === 'canceled') {
           return currentStatus === 'cancelled';
         }
         return currentStatus === filter.status;

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { bookingService } from '../booking.service';
+import { bookingService, getEffectiveBookingStatus } from '../booking.service';
 
 describe('bookingService', () => {
   beforeEach(() => {
@@ -180,5 +180,50 @@ describe('bookingService', () => {
     expect(found).toBeDefined();
     expect(found?.status).toBe('cancelled');
   });
-});
 
+  it('evaluates effective booking status correctly across the 4 lifecycle types', async () => {
+    // 1. Canceled (explicit cancellation or overdue payment)
+    const bCancelled = {
+      status: 'cancelled',
+      paymentStatus: 'unpaid',
+      paymentExpiresAt: '2026-11-05T08:00:00Z',
+      startDate: '2026-11-05',
+      startTime: '09:00',
+      endTime: '12:00',
+    } as any;
+    expect(getEffectiveBookingStatus(bCancelled)).toBe('cancelled');
+
+    const bOverdueUnpaid = {
+      status: 'pending_payment',
+      paymentStatus: 'unpaid',
+      paymentExpiresAt: '2026-11-05T08:00:00.000Z',
+      startDate: '2026-11-05',
+      startTime: '09:00',
+      endTime: '12:00',
+    } as any;
+    expect(getEffectiveBookingStatus(bOverdueUnpaid, new Date('2026-11-05T08:15:00.000Z').getTime())).toBe('cancelled');
+
+    // 2. Confirmed: paid, but before 10m window (e.g. at 08:30 for 09:00 start)
+    const bPaid = {
+      status: 'confirmed',
+      paymentStatus: 'paid',
+      startDate: '2026-11-05',
+      endDate: '2026-11-05',
+      startTime: '09:00',
+      endTime: '12:00',
+    } as any;
+    const timeAt0830 = new Date(2026, 10, 5, 8, 30).getTime();
+    expect(getEffectiveBookingStatus(bPaid, timeAt0830)).toBe('confirmed');
+
+    // 3. Active: paid, opened to use (10m before start until end, e.g. at 08:52 for 09:00 start)
+    const timeAt0852 = new Date(2026, 10, 5, 8, 52).getTime();
+    expect(getEffectiveBookingStatus(bPaid, timeAt0852)).toBe('active');
+
+    const timeAt1130 = new Date(2026, 10, 5, 11, 30).getTime();
+    expect(getEffectiveBookingStatus(bPaid, timeAt1130)).toBe('active');
+
+    // 4. Expired: paid, over end time (e.g. at 12:05 for 12:00 end)
+    const timeAt1205 = new Date(2026, 10, 5, 12, 5).getTime();
+    expect(getEffectiveBookingStatus(bPaid, timeAt1205)).toBe('expired');
+  });
+});

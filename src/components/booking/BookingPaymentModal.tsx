@@ -284,7 +284,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                     <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
                       <div>
                         <div className="text-[11px] text-[var(--text-muted)]">Số tài khoản:</div>
-                        <div className="font-mono font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-wider">
+                        <div className="font-sans font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-wider">
                           {bankAccountNo}
                         </div>
                       </div>
@@ -311,7 +311,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                     <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
                       <div>
                         <div className="text-[11px] text-[var(--text-muted)]">Số tiền:</div>
-                        <div className="font-mono font-black text-lg sm:text-xl text-[var(--primary)]">
+                        <div className="font-sans font-black text-lg sm:text-xl text-[var(--primary)]">
                           {totalAmountStr}
                         </div>
                       </div>
@@ -338,7 +338,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                     <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
                       <div>
                         <div className="text-[11px] text-[var(--text-muted)]">Nội dung:</div>
-                        <div className="font-mono font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                        <div className="font-sans font-bold text-sm sm:text-base text-slate-900 dark:text-white">
                           {transferContent}
                         </div>
                       </div>

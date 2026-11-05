@@ -107,8 +107,8 @@ export const BOOKING_STATUS_CONFIG: Record<
     borderClass: 'border-rose-500/30',
   },
   expired: {
-    label: 'Đã hủy',
-    badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
-    borderClass: 'border-rose-500/30',
+    label: 'Hết hạn',
+    badgeClass: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/20',
+    borderClass: 'border-slate-500/30',
   },
 };
