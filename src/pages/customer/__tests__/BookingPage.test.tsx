@@ -93,16 +93,97 @@ let mockVehiclesResponse = {
   vehicles: mockVehicles as any,
 };
 
+let mockBookings: any[] = [];
+
 describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    mockBookings = [];
     mockVehiclesResponse = {
       status: 200,
       success: true,
       vehicles: [...mockVehicles] as any,
     };
     vi.spyOn(vehicleService, 'getMyVehicles').mockImplementation(async () => mockVehiclesResponse);
+
+    vi.spyOn(bookingService, 'createBooking').mockImplementation(async (dto: any) => {
+      const booking = {
+        id: `bk-${Date.now()}`,
+        bookingCode: 'BK-123456',
+        lotId: dto.lotId || 'bai-xe-nguyen-hue',
+        lotName: dto.lotName || 'Bãi xe nhiều tầng A',
+        lotAddress: dto.lotAddress || '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh',
+        floorNumber: dto.floorNumber ?? 0,
+        floorName: dto.floorName || 'Tầng G',
+        slotCode: dto.slotCode || 'A-01',
+        slotType: dto.slotType || 'standard',
+        vehicleId: dto.vehicleId || 'veh-01',
+        licensePlate: dto.licensePlate || '51H-888.88',
+        vehicleModel: dto.vehicleModel || 'Mercedes AMG',
+        bookingType: dto.bookingType || 'hourly',
+        startDate: dto.startDate || dto.date || '2026-11-05',
+        endDate: dto.endDate || dto.date || '2026-11-05',
+        startTime: dto.startTime || '09:00',
+        endTime: dto.endTime || '12:00',
+        totalFee: 75000,
+        status: 'pending_payment',
+        paymentStatus: 'unpaid',
+        paymentMethod: 'VietQR',
+        paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        remainingSeconds: 900,
+        createdAt: new Date().toISOString(),
+        payment: {
+          bankName: 'Ngân hàng TMCP Quân đội (MB)',
+          accountName: 'SPACEIN PARKING SYSTEM',
+          accountNumber: '090912345678',
+          amount: 75000,
+          transferContent: 'SPACEIN BK-123456',
+          qrUrl: 'https://img.vietqr.io/image/MBBANK-090912345678-compact2.png',
+        },
+      } as any;
+      mockBookings.unshift(booking);
+      return booking;
+    });
+
+    vi.spyOn(bookingService, 'confirmPayment').mockImplementation(async (id: string) => {
+      const found = mockBookings.find((b) => b.id === id);
+      if (found) {
+        found.status = 'confirmed';
+        found.paymentStatus = 'paid';
+        return found;
+      }
+      return { ...mockBookings[0], status: 'confirmed', paymentStatus: 'paid' };
+    });
+
+    vi.spyOn(bookingService, 'cancelBooking').mockImplementation(async (id: string) => {
+      const found = mockBookings.find((b) => b.id === id);
+      if (found) {
+        found.status = 'canceled';
+        return found;
+      }
+      return { ...mockBookings[0], status: 'canceled' };
+    });
+
+    vi.spyOn(bookingService, 'getMyBookings').mockImplementation(async (filter: any = {}) => {
+      let items = [...mockBookings];
+      if (filter.status && filter.status !== 'all') {
+        items = items.filter((b) => {
+          if (filter.status === 'canceled' || filter.status === 'cancelled') {
+            return b.status === 'canceled' || b.status === 'cancelled';
+          }
+          return b.status === filter.status;
+        });
+      }
+      return {
+        items,
+        totalCount: items.length,
+        page: filter.page || 1,
+        pageSize: filter.pageSize || 10,
+        totalPages: 1,
+      };
+    });
+
     useUserStore.setState({
       isLoggedIn: true,
       role: 'user',

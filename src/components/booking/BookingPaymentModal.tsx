@@ -40,34 +40,35 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
       return;
     }
 
-    if (booking.status === 'cancelled') {
+    if (booking.status === 'canceled' || booking.status === 'cancelled') {
       setIsExpired(true);
       setShowCancelConfirm(false);
       return;
     }
 
-    const expiresAt = new Date(booking.paymentExpiresAt).getTime();
-    const now = Date.now();
-    const remaining = Math.max(0, Math.floor((expiresAt - now) / 1000));
-    setTimeLeftSeconds(remaining);
-    setIsExpired(remaining <= 0);
+    const expiresAtMs = booking.paymentExpiresAt ? new Date(booking.paymentExpiresAt).getTime() : Date.now();
+    const initialRemaining =
+      typeof booking.remainingSeconds === 'number'
+        ? Math.max(0, booking.remainingSeconds)
+        : Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
+    setTimeLeftSeconds(initialRemaining);
+    setIsExpired(initialRemaining <= 0);
     setShowCancelConfirm(false);
   }, [booking]);
 
-  // 15-minute countdown timer effect
+  // 15-minute countdown timer effect (decrements seconds from backend)
   useEffect(() => {
     if (!isOpen || !booking || isExpired) return;
 
     const interval = setInterval(() => {
-      const expiresAt = new Date(booking.paymentExpiresAt).getTime();
-      const now = Date.now();
-      const diff = Math.max(0, Math.floor((expiresAt - now) / 1000));
-      setTimeLeftSeconds(diff);
-
-      if (diff <= 0) {
-        setIsExpired(true);
-        clearInterval(interval);
-      }
+      setTimeLeftSeconds((prev) => {
+        if (prev <= 1) {
+          setIsExpired(true);
+          clearInterval(interval);
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
 
     return () => clearInterval(interval);
@@ -193,10 +194,12 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                 <AlertTriangle className="size-8" />
               </div>
               <h3 className="text-lg font-bold text-rose-500">
-                {activeBooking.status === 'cancelled' ? 'Đơn đặt chỗ đã bị hủy' : 'Đơn đặt chỗ đã hết hạn'}
+                {activeBooking.status === 'canceled' || activeBooking.status === 'cancelled'
+                  ? 'Đơn đặt chỗ đã bị hủy'
+                  : 'Đơn đặt chỗ đã hết hạn'}
               </h3>
               <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-                {activeBooking.status === 'cancelled'
+                {activeBooking.status === 'canceled' || activeBooking.status === 'cancelled'
                   ? `Đơn đặt chỗ ${activeBooking.bookingCode} đã được hủy. Vị trí ô đỗ ${activeBooking.slotCode} đã được mở lại cho khách hàng khác.`
                   : `Thời gian giữ chỗ 15 phút đã kết thúc. Vị trí ô đỗ ${activeBooking.slotCode} đã được tự động mở lại cho khách hàng khác trên hệ thống.`}
               </p>

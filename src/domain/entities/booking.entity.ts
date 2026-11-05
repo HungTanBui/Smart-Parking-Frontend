@@ -2,50 +2,61 @@ export type BookingStatus =
   | 'pending_payment'
   | 'confirmed'
   | 'active'
-  | 'completed'
-  | 'cancelled'
-  | 'expired';
+  | 'expired'
+  | 'canceled'
+  | 'cancelled';
+
+export interface BookingPaymentInfo {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  amount: number;
+  transferContent: string;
+  qrUrl: string;
+}
 
 export interface BookingReservation {
   id: string;
   bookingCode: string;
-  userId: string;
-  userName: string;
+  userId?: string;
+  userName?: string;
   lotId: string;
-  lotName: string;
-  lotAddress: string;
-  floorNumber: number;
-  floorName: string;
+  lotName?: string;
+  lotAddress?: string;
+  floorNumber?: number;
+  floorName?: string;
   slotCode: string;
-  slotType: 'standard' | 'ev';
-  vehicleId: string;
+  slotType?: 'standard' | 'ev';
+  vehicleId?: string;
   licensePlate: string;
-  vehicleModel: string;
+  vehicleModel?: string;
   isEvVehicle?: boolean;
   bookingType?: 'hourly' | 'monthly';
   startDate: string; // YYYY-MM-DD (start date)
   endDate?: string; // YYYY-MM-DD (end date)
   startTime: string; // HH:mm
   endTime: string; // HH:mm
-  durationHours: number;
-  reservationFee: number;
-  estimatedParkingFee: number;
+  durationHours?: number;
+  reservationFee?: number;
+  estimatedParkingFee?: number;
   totalFee: number;
   status?: BookingStatus;
-  paymentStatus: 'unpaid' | 'paid' | 'refunded';
-  paymentMethod: 'VietQR' | 'ePass' | 'MoMo';
-  paymentExpiresAt: string; // ISO 8601 string (15 mins from creation)
-  createdAt: string; // ISO 8601 string
+  paymentStatus?: 'unpaid' | 'paid' | 'refunded';
+  paymentMethod?: 'VietQR' | 'ePass' | 'MoMo' | string;
+  paymentExpiresAt?: string; // ISO 8601 string (15 mins from creation)
+  remainingSeconds?: number; // Countdown seconds from backend (e.g. 900)
+  payment?: BookingPaymentInfo;
+  createdAt?: string; // ISO 8601 string
   confirmedAt?: string; // ISO 8601 string
   cancelledAt?: string; // ISO 8601 string
-  qrCheckinCode: string; // Voucher check-in code
+  qrCheckinCode?: string; // Voucher check-in code
 }
 
 export interface CreateBookingDto {
   lotId: string;
   lotName?: string;
   lotAddress?: string;
-  floorNumber: number;
+  floorNumber?: number;
   floorName?: string;
   slotCode: string;
   slotType?: 'standard' | 'ev';
@@ -96,10 +107,10 @@ export const BOOKING_STATUS_CONFIG: Record<
     badgeClass: 'bg-blue-500/10 text-blue-500 border border-blue-500/20',
     borderClass: 'border-blue-500/30',
   },
-  completed: {
-    label: 'Đã hoàn thành',
-    badgeClass: 'bg-slate-500/10 text-[var(--text-muted)] border border-[var(--border-main)]',
-    borderClass: 'border-[var(--border-main)]',
+  canceled: {
+    label: 'Đã hủy',
+    badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
+    borderClass: 'border-rose-500/30',
   },
   cancelled: {
     label: 'Đã hủy',

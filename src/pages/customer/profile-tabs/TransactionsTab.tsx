@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { profileService, UserData } from '../../../services/mock/profileService';
 import { bookingService } from '@/services/api/booking.service';
+import { BookingReservation } from '@/domain/entities/booking.entity';
 import { formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
 
 interface TransactionItem {
@@ -31,28 +32,39 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
     }
   }, [isActive, hasFetched]);
 
+  const [bookingList, setBookingList] = useState<BookingReservation[]>([]);
+
+  useEffect(() => {
+    if (isActive) {
+      bookingService.getMyBookings({ pageSize: 50 }).then((res) => {
+        setBookingList(res.items || []);
+      }).catch(() => {
+        setBookingList([]);
+      });
+    }
+  }, [isActive]);
+
   // Synchronize bookings from booking service into user transactions
   const bookingTransactions = useMemo<TransactionItem[]>(() => {
     if (!isActive) return [];
-    const allBookings = bookingService._getAllBookings();
-    return allBookings.map((b) => {
-      const isPaid = b.status === 'confirmed' || b.paymentStatus === 'paid';
-      const isCancelled = b.status === 'cancelled';
-      const statusText = isPaid ? 'Đã thanh toán' : isCancelled ? 'Đã hủy' : 'Chờ thanh toán';
-      const formattedDate = b.startDate ? formatToDdMmYy(b.startDate) : (b.createdAt ? formatToDdMmYy(b.createdAt.split('T')[0]) : '');
+      return bookingList.map((b) => {
+        const isPaid = b.status === 'confirmed' || b.paymentStatus === 'paid';
+        const isCancelled = b.status === 'canceled' || b.status === 'cancelled';
+        const statusText = isPaid ? 'Đã thanh toán' : isCancelled ? 'Đã hủy' : 'Chờ thanh toán';
+        const formattedDate = b.startDate ? formatToDdMmYy(b.startDate) : (b.createdAt ? formatToDdMmYy(b.createdAt.split('T')[0]) : '');
 
-      return {
-        id: b.bookingCode,
-        date: `${formattedDate} ${b.startTime || ''}`.trim(),
-        location: `${b.lotName} (Ô ${b.slotCode})`,
-        plate: b.licensePlate,
-        amount: b.totalFee,
-        status: statusText,
-        isDebt: b.paymentStatus === 'unpaid' && !isCancelled,
-        hasVat: isPaid,
-      };
-    });
-  }, [isActive]);
+        return {
+          id: b.bookingCode,
+          date: `${formattedDate} ${b.startTime || ''}`.trim(),
+          location: `${b.lotName} (Ô ${b.slotCode})`,
+          plate: b.licensePlate,
+          amount: b.totalFee,
+          status: statusText,
+          isDebt: b.paymentStatus === 'unpaid' && !isCancelled,
+          hasVat: isPaid,
+        };
+      });
+  }, [isActive, bookingList]);
 
   const allTransactions = useMemo<TransactionItem[]>(() => {
     const baseTxs: TransactionItem[] = (data?.transactions || []).map((t: any) => ({
@@ -126,44 +138,40 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setFilterTab('all')}
-              className={`px-4 py-1.5 rounded-full font-body-sm font-semibold transition-colors cursor-pointer ${
-                filterTab === 'all'
+              className={`px-4 py-1.5 rounded-full font-body-sm font-semibold transition-colors cursor-pointer ${filterTab === 'all'
                   ? 'bg-primary/20 text-primary border border-primary/30'
                   : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
-              }`}
+                }`}
               type="button"
             >
               Tất cả ({allTransactions.length})
             </button>
             <button
               onClick={() => setFilterTab('paid')}
-              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${
-                filterTab === 'paid'
+              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${filterTab === 'paid'
                   ? 'bg-primary/20 text-primary border border-primary/30 font-semibold'
                   : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
-              }`}
+                }`}
               type="button"
             >
               Đã thanh toán ({allTransactions.filter((t) => !t.isDebt && t.status !== 'Đã hủy').length})
             </button>
             <button
               onClick={() => setFilterTab('debt')}
-              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${
-                filterTab === 'debt'
+              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${filterTab === 'debt'
                   ? 'bg-rose-500/20 text-rose-500 border border-rose-500/30 font-semibold'
                   : 'bg-surface-container text-error hover:bg-surface-container-high'
-              }`}
+                }`}
               type="button"
             >
               Công nợ ({allTransactions.filter((t) => t.isDebt).length})
             </button>
             <button
               onClick={() => setFilterTab('refunded')}
-              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${
-                filterTab === 'refunded'
+              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${filterTab === 'refunded'
                   ? 'bg-slate-500/20 text-[var(--text-main)] border border-slate-500/30 font-semibold'
                   : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
-              }`}
+                }`}
               type="button"
             >
               Đã hủy ({allTransactions.filter((t) => t.status === 'Đã hủy' || t.status.toLowerCase().includes('hoàn')).length})

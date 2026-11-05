@@ -1,3 +1,4 @@
+import { bookingApiClient } from './apiClient';
 import {
   BookingReservation,
   BookingStatus,
@@ -74,17 +75,14 @@ export const getBookingTimeRangeMs = (item: {
     if (!dateStr) return NaN;
     const time = timeStr && timeStr.includes(':') ? timeStr : '00:00';
     const cleanDate = dateStr.trim();
-    // DD/MM/YYYY
     if (/^\d{2}\/\d{2}\/\d{4}$/.test(cleanDate)) {
       const [d, m, y] = cleanDate.split('/');
       return new Date(`${y}-${m}-${d}T${time}:00`).getTime();
     }
-    // DD/MM/YY
     if (/^\d{2}\/\d{2}\/\d{2}$/.test(cleanDate)) {
       const [d, m, y] = cleanDate.split('/');
       return new Date(`20${y}-${m}-${d}T${time}:00`).getTime();
     }
-    // YYYY-MM-DD
     const isoDate = cleanDate.split('T')[0];
     return new Date(`${isoDate}T${time}:00`).getTime();
   };
@@ -98,7 +96,7 @@ export const getBookingTimeRangeMs = (item: {
 
 /**
  * Returns the effective lifecycle status for history display:
- * - 'cancelled': user cancelled OR overdue payment (unpaid after 15m)
+ * - 'canceled': user canceled OR overdue payment (unpaid after 15m)
  * - 'confirmed': payment confirmed, before the active window
  * - 'active': payment confirmed and opened to use (10m before start time until end time)
  * - 'expired': payment confirmed and over end time of booking
@@ -108,25 +106,19 @@ export const getEffectiveBookingStatus = (
   item: BookingReservation,
   nowMs = Date.now()
 ): BookingStatus => {
-  // 1. Canceled: user cancelled OR overdue payment
-  if (item.status === 'cancelled') {
-    return 'cancelled';
+  if (item.status === 'canceled' || item.status === 'cancelled') {
+    return 'canceled';
   }
   const expiresAtMs = item.paymentExpiresAt ? new Date(item.paymentExpiresAt).getTime() : 0;
   const isUnpaidExpired = item.paymentStatus === 'unpaid' && expiresAtMs > 0 && expiresAtMs < nowMs;
   if (isUnpaidExpired) {
-    return 'cancelled';
+    return 'canceled';
   }
 
-  // Pending payment within 15m countdown
   if (item.paymentStatus === 'unpaid') {
     return 'pending_payment';
   }
 
-  // 2. Confirmed payment -> time window logic:
-  // active: 10m before start time of booking until end time
-  // expired: over end time of booking
-  // confirmed: payment confirmed, before 10m window
   const { endMs, openMs } = getBookingTimeRangeMs(item);
   if (!isNaN(endMs) && nowMs > endMs) {
     return 'expired';
@@ -137,34 +129,7 @@ export const getEffectiveBookingStatus = (
   return 'confirmed';
 };
 
-const STORAGE_KEY = 'spacein_user_bookings';
-
 export const bookingService = {
-  /**
-   * Lấy danh sách toàn bộ đặt chỗ từ LocalStorage
-   */
-  _getAllBookings(): BookingReservation[] {
-    if (typeof window === 'undefined') return [];
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return [];
-      }
-      return JSON.parse(raw) as BookingReservation[];
-    } catch {
-      return [];
-    }
-  },
-
-  _saveBookings(bookings: BookingReservation[]): void {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings));
-    } catch (e) {
-      console.error('Failed to save bookings to localStorage:', e);
-    }
-  },
-
   /**
    * Tính toán thời lượng (giờ) giữa startTime và endTime trong cùng ngày
    */
@@ -174,7 +139,7 @@ export const bookingService = {
     if (Number.isNaN(startH) || Number.isNaN(endH)) return 0.25;
 
     let totalMinutes = endH * 60 + endM - (startH * 60 + startM);
-    if (totalMinutes <= 0) totalMinutes = 15; // Tối thiểu 15 phút
+    if (totalMinutes <= 0) totalMinutes = 15;
     return Math.max(0.25, Math.round((totalMinutes / 60) * 100) / 100);
   },
 
@@ -233,12 +198,11 @@ export const bookingService = {
       };
     }
 
-    const reservationFee = 15000; // Phí giữ chỗ cố định
+    const reservationFee = 15000;
     const baseHourly = pricing?.hourlyPrice && pricing.hourlyPrice > 0 ? pricing.hourlyPrice : 20000;
     const hourlyRate = slotType === 'ev' ? (baseHourly === 20000 ? 30000 : Math.round(baseHourly * 1.5)) : baseHourly;
     const safeHours = Math.max(0.25, durationHours);
 
-    // Grace period check (15m default): Nếu thời lượng <= graceMinutes, miễn phí tiền gửi xe
     const durationMinutes = Math.round(safeHours * 60);
     const graceMinutes = pricing?.graceMinutes && pricing.graceMinutes > 0 ? pricing.graceMinutes : 15;
     const isGraceApplied = durationMinutes <= graceMinutes;
@@ -248,7 +212,6 @@ export const bookingService = {
       estimatedParkingFee = 0;
     }
 
-    // Overnight surcharge check
     let isOvernightApplied = false;
     let overnightFee = 0;
     if (dateParams?.startDate && dateParams?.startTime && dateParams?.endDate && dateParams?.endTime) {
@@ -279,200 +242,109 @@ export const bookingService = {
   },
 
   /**
-   * Tạo yêu cầu đặt chỗ mới (trạng thái pending_payment, thời hạn 15 phút)
+   * 2.1 Tạo đơn đặt chỗ mới (POST /api/v1/bookings)
    */
-  async createBooking(dto: CreateBookingDto, userName = 'Khách hàng'): Promise<BookingReservation> {
-    const all = this._getAllBookings();
+  async createBooking(dto: CreateBookingDto): Promise<BookingReservation> {
     const isMonthly = dto.bookingType === 'monthly';
     const computedEndDate = isMonthly
-      ? dto.endDate || addOneMonth(dto.date)
-      : dto.endDate || dto.date;
+      ? dto.endDate || addOneMonth(dto.date || dto.startDate || '')
+      : dto.endDate || dto.date || dto.startDate;
 
-    const durationHours = isMonthly
-      ? 720
-      : computedEndDate
-      ? this.calculateDurationHoursWithDates(dto.date, dto.startTime, computedEndDate, dto.endTime)
-      : this.calculateDurationHours(dto.startTime, dto.endTime);
-
-    const fees = this.calculateFees(
-      durationHours,
-      dto.slotType,
-      undefined,
-      {
-        startDate: dto.date,
-        startTime: dto.startTime,
-        endDate: computedEndDate,
-        endTime: dto.endTime,
-      },
-      dto.bookingType
-    );
-
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + 15 * 60 * 1000); // 15 phút
-    const codeNum = Math.floor(100000 + Math.random() * 900000);
-    const bookingCode = `BK-${codeNum}`;
-
-    const newBooking: BookingReservation = {
-      id: `booking-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      bookingCode,
-      userId: 'user-default',
-      userName,
+    const requestBody = {
       lotId: dto.lotId,
-      lotName: dto.lotName || (dto.lotId.includes('outdoor') ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A'),
-      lotAddress: dto.lotAddress || (dto.lotId.includes('outdoor') ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh' : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh'),
-      floorNumber: dto.floorNumber,
-      floorName: dto.floorName || (dto.floorNumber === 0 ? 'Tầng G' : `Tầng ${dto.floorNumber}`),
       slotCode: dto.slotCode,
-      slotType: dto.slotType || 'standard',
       vehicleId: dto.vehicleId,
       licensePlate: dto.licensePlate,
-      vehicleModel: dto.vehicleModel || 'Ô tô tiêu chuẩn',
-      isEvVehicle:
-        dto.isEvVehicle ??
-        (dto.slotType === 'ev' ||
-          Boolean(dto.vehicleModel?.toLowerCase().includes('vf') || dto.vehicleModel?.toLowerCase().includes('vinfast'))),
       bookingType: dto.bookingType || 'hourly',
-      startDate: dto.date,
+      startDate: dto.startDate || dto.date,
       endDate: computedEndDate,
       startTime: dto.startTime,
       endTime: dto.endTime,
-      durationHours,
-      reservationFee: fees.reservationFee,
-      estimatedParkingFee: fees.estimatedParkingFee,
-      totalFee: fees.totalFee,
-      status: 'pending_payment',
-      paymentStatus: 'unpaid',
-      paymentMethod: 'VietQR',
-      paymentExpiresAt: expiresAt.toISOString(),
-      createdAt: now.toISOString(),
-      qrCheckinCode: `SPACEIN-PASS-${codeNum}`,
     };
 
-    all.unshift(newBooking);
-    this._saveBookings(all);
-    return newBooking;
+    const res = await bookingApiClient.post<BookingReservation>('/bookings', requestBody);
+    if (!res.data) {
+      throw new Error(res.message || 'Không thể tạo đơn đặt chỗ.');
+    }
+    return res.data;
   },
 
   /**
-   * Lấy chi tiết đặt chỗ theo ID
-   */
-  async getBookingById(id: string): Promise<BookingReservation | null> {
-    const all = this._getAllBookings();
-    const found = all.find((b) => b.id === id || b.bookingCode === id);
-    return found || null;
-  },
-
-  /**
-   * Lấy danh sách lịch sử đặt chỗ có phân trang và bộ lọc
+   * 2.2 Lấy lịch sử đặt chỗ của tôi (GET /api/v1/bookings/my-bookings)
    */
   async getMyBookings(filter: BookingHistoryFilter = {}): Promise<PagedBookingResult> {
-    const page = Math.max(1, filter.page ?? 1);
-    const pageSize = Math.min(50, Math.max(1, filter.pageSize ?? 10));
-    let all = this._getAllBookings();
-
-    // Tự động kiểm tra và cập nhật trạng thái nếu đơn pending đã quá 15 phút (unpaid) thành 'cancelled'
-    const nowTime = Date.now();
-    let hasChanges = false;
-    all = all.map((item) => {
-      const isUnpaidExpired =
-        item.paymentStatus === 'unpaid' && new Date(item.paymentExpiresAt).getTime() < nowTime;
-      if (isUnpaidExpired && item.status !== 'cancelled') {
-        hasChanges = true;
-        return { ...item, status: 'cancelled' as BookingStatus };
-      }
-      return item;
-    });
-    if (hasChanges) {
-      this._saveBookings(all);
-    }
-
-    // Lọc theo search
-    if (filter.search && filter.search.trim()) {
-      const q = filter.search.toLowerCase().trim();
-      all = all.filter(
-        (b) =>
-          b.bookingCode.toLowerCase().includes(q) ||
-          b.slotCode.toLowerCase().includes(q) ||
-          b.licensePlate.toLowerCase().includes(q) ||
-          b.lotName.toLowerCase().includes(q)
-      );
-    }
-
-    // Lọc theo status (active, confirmed, expired, cancelled, pending_payment)
+    const query = new URLSearchParams();
+    if (filter.page) query.set('page', String(filter.page));
+    if (filter.pageSize) query.set('pageSize', String(filter.pageSize));
     if (filter.status && filter.status !== 'all') {
-      all = all.filter((b) => {
-        const currentStatus = getEffectiveBookingStatus(b, nowTime);
-        if (filter.status === 'cancelled' || (filter.status as string) === 'canceled') {
-          return currentStatus === 'cancelled';
-        }
-        return currentStatus === filter.status;
-      });
+      const normalizedStatus = filter.status === 'cancelled' ? 'canceled' : filter.status;
+      query.set('status', normalizedStatus);
+    }
+    if (filter.search && filter.search.trim()) {
+      query.set('search', filter.search.trim());
     }
 
-    const totalCount = all.length;
-    const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-    const startIndex = (page - 1) * pageSize;
-    const items = all.slice(startIndex, startIndex + pageSize);
-
-    return {
-      items,
-      totalCount,
-      page,
-      pageSize,
-      totalPages,
-    };
+    const endpoint = `/bookings/my-bookings${query.toString() ? `?${query.toString()}` : ''}`;
+    const res = await bookingApiClient.get<PagedBookingResult>(endpoint);
+    if (!res.data) {
+      return {
+        items: [],
+        totalCount: 0,
+        page: filter.page || 1,
+        pageSize: filter.pageSize || 10,
+        totalPages: 0,
+      };
+    }
+    return res.data;
   },
 
   /**
-   * Xác nhận thanh toán thành công (giữ chỗ bảo lưu an toàn)
+   * 2.3 Xem chi tiết đơn đặt chỗ (GET /api/v1/bookings/{id})
    */
-  async confirmPayment(bookingId: string): Promise<BookingReservation> {
-    const all = this._getAllBookings();
-    const idx = all.findIndex((b) => b.id === bookingId || b.bookingCode === bookingId);
-    if (idx === -1) {
-      throw new Error('Không tìm thấy thông tin đặt chỗ.');
+  async getBookingById(id: string): Promise<BookingReservation | null> {
+    try {
+      const res = await bookingApiClient.get<BookingReservation>(
+        `/bookings/${encodeURIComponent(id)}`
+      );
+      return res.data ?? null;
+    } catch (err: any) {
+      if (err?.status === 404) return null;
+      throw err;
     }
-
-    const current = all[idx];
-    const now = new Date();
-    // Kiểm tra hết hạn 15 phút
-    if (new Date(current.paymentExpiresAt).getTime() < now.getTime()) {
-      throw new Error('Thời gian thanh toán 15 phút đã hết hạn. Vui lòng tạo đặt chỗ mới.');
-    }
-
-    const updated: BookingReservation = {
-      ...current,
-      status: 'confirmed',
-      paymentStatus: 'paid',
-      confirmedAt: now.toISOString(),
-    };
-
-    all[idx] = updated;
-    this._saveBookings(all);
-    return updated;
   },
 
   /**
-   * Hủy đặt chỗ
+   * 2.4 Xác nhận thanh toán đặt chỗ (POST /api/v1/bookings/{id}/confirm)
+   */
+  async confirmPayment(
+    bookingId: string,
+    paymentMethod = 'VietQR',
+    transactionRef?: string
+  ): Promise<BookingReservation> {
+    const res = await bookingApiClient.post<BookingReservation>(
+      `/bookings/${encodeURIComponent(bookingId)}/confirm`,
+      {
+        paymentMethod,
+        transactionRef: transactionRef || `MB-${Date.now().toString().slice(-6)}`,
+      }
+    );
+    if (!res.data) {
+      throw new Error(res.message || 'Không thể xác nhận thanh toán.');
+    }
+    return res.data;
+  },
+
+  /**
+   * 2.5 Hủy đơn đặt chỗ (POST /api/v1/bookings/{id}/cancel)
    */
   async cancelBooking(bookingId: string): Promise<BookingReservation> {
-    const all = this._getAllBookings();
-    const idx = all.findIndex((b) => b.id === bookingId || b.bookingCode === bookingId);
-    if (idx === -1) {
-      throw new Error('Không tìm thấy thông tin đặt chỗ.');
+    const res = await bookingApiClient.post<BookingReservation>(
+      `/bookings/${encodeURIComponent(bookingId)}/cancel`
+    );
+    if (!res.data) {
+      throw new Error(res.message || 'Không thể hủy đơn đặt chỗ.');
     }
-
-    const current = all[idx];
-    const updated: BookingReservation = {
-      ...current,
-      status: 'cancelled',
-      paymentStatus: current.paymentStatus === 'paid' ? 'refunded' : 'unpaid',
-      cancelledAt: new Date().toISOString(),
-    };
-
-    all[idx] = updated;
-    this._saveBookings(all);
-    return updated;
+    return res.data;
   },
 
   /**

@@ -124,11 +124,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('all');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'all'
+            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'all'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
-            }`}
+              }`}
           >
             Tất cả
           </button>
@@ -138,11 +137,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('active');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'active'
+            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'active'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
-            }`}
+              }`}
           >
             Đang hoạt động
           </button>
@@ -152,11 +150,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('confirmed');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'confirmed'
+            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'confirmed'
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
-            }`}
+              }`}
           >
             Đã xác nhận
           </button>
@@ -166,25 +163,23 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('expired');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'expired'
+            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'expired'
                 ? 'bg-slate-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
-            }`}
+              }`}
           >
             Hết hạn
           </button>
           <button
             type="button"
             onClick={() => {
-              setStatusFilter('cancelled');
+              setStatusFilter('canceled');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'cancelled'
+            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'canceled' || statusFilter === 'cancelled'
                 ? 'bg-rose-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
-            }`}
+              }`}
           >
             Đã hủy
           </button>
@@ -194,11 +189,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('pending_payment');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              statusFilter === 'pending_payment'
+            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'pending_payment'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
-            }`}
+              }`}
           >
             Chờ thanh toán
           </button>
@@ -305,7 +299,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                           {formatToDdMmYy(b.startDate || (b as any).date)} – {formatToDdMmYy(b.endDate || b.startDate || (b as any).date)}
                         </div>
                         <div className="text-xs text-[var(--text-muted)]">
-                          {b.startTime} – {b.endTime} ({b.durationHours >= 720 ? '1 tháng' : `${b.durationHours}h`})
+                          {b.startTime} – {b.endTime} ({((b.durationHours ?? 0) >= 720) ? '1 tháng' : `${b.durationHours ?? 0}h`})
                         </div>
                       </td>
 
@@ -391,11 +385,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                       key={num}
                       type="button"
                       onClick={() => setPage(num)}
-                      className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        isActive
+                      className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${isActive
                           ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                           : 'border border-[var(--border-main)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                      }`}
+                        }`}
                     >
                       {num}
                     </button>

@@ -21,6 +21,7 @@ import {
 } from '@/services/api/vehicle.service';
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import { bookingService } from '@/services/api/booking.service';
+import { BookingReservation } from '@/domain/entities/booking.entity';
 import { formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
 import StaffVehicleLookupView from '@/components/vehicle/StaffVehicleLookupView';
 import ManagerVehicleApprovalView from '@/components/vehicle/ManagerVehicleApprovalView';
@@ -53,18 +54,36 @@ export const VehiclesPage: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   
 
-  // Synchronized bookings for selected vehicle from booking service
+  const [userBookings, setUserBookings] = useState<BookingReservation[]>([]);
+
+  useEffect(() => {
+    bookingService.getMyBookings({ pageSize: 50 }).then((res) => {
+      setUserBookings(res.items || []);
+    }).catch(() => {
+      setUserBookings([]);
+    });
+  }, []);
+
+  // Synchronized bookings for selected vehicle from booking service (only succeed bookings)
   const vehicleBookings = useMemo(() => {
     if (!selectedVehicleId) return [];
     const target = vehicles.find((v) => v.id === selectedVehicleId);
     if (!target) return [];
-    const all = bookingService._getAllBookings();
     const cleanPlate = target.licensePlate?.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-    return all.filter((b) => {
+    return userBookings.filter((b) => {
       const bPlate = b.licensePlate?.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-      return b.vehicleId === target.id || (cleanPlate && bPlate === cleanPlate);
+      const matchesVehicle = b.vehicleId === target.id || (cleanPlate && bPlate === cleanPlate);
+      const isSucceed =
+        (b.paymentStatus === 'paid' ||
+          b.status === 'confirmed' ||
+          b.status === 'active' ||
+          b.status === 'expired') &&
+        b.status !== 'canceled' &&
+        b.status !== 'cancelled' &&
+        b.paymentStatus !== 'unpaid';
+      return matchesVehicle && isSucceed;
     });
-  }, [vehicles, selectedVehicleId]);
+  }, [vehicles, selectedVehicleId, userBookings]);
 
   // Hidden quick file upload ref
   const quickFileInputRef = useRef<HTMLInputElement>(null);
@@ -1075,23 +1094,23 @@ export const VehiclesPage: React.FC = () => {
                                   className={`text-[10px] font-semibold block ${
                                     b.status === 'confirmed' || b.paymentStatus === 'paid'
                                       ? 'text-emerald-500'
-                                      : b.status === 'cancelled'
+                                      : b.status === 'canceled' || b.status === 'cancelled'
                                       ? 'text-rose-500'
                                       : 'text-amber-500'
                                   }`}
                                 >
                                   {b.status === 'confirmed' || b.paymentStatus === 'paid'
                                     ? 'Đã thanh toán (VietQR)'
-                                    : b.status === 'cancelled'
+                                    : b.status === 'canceled' || b.status === 'cancelled'
                                     ? 'Đã hủy'
                                     : 'Chờ thanh toán'}
                                 </span>
                               </div>
 
                               <button
-                                onClick={() => navigate('/profile?tab=transactions')}
+                                onClick={() => navigate('/booking?tab=history')}
                                 className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-3)] transition-colors cursor-pointer"
-                                title="Xem biên lai trong Giao dịch"
+                                title="Xem lịch sử đặt chỗ & giao dịch"
                               >
                                 <span className="material-symbols-outlined text-[18px]">receipt_long</span>
                               </button>

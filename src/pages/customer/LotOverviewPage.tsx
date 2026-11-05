@@ -425,7 +425,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     : null;
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">
+    <div className="w-full h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">
       {/* 1. Header (Navbar chuẩn theo thiết kế SPACEIN) */}
       <LotDetailHeader activeTab={isStaff ? "map" : "find"} />
 
