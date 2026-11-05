@@ -40,6 +40,7 @@ export const VirtualWalletCard: React.FC<VirtualWalletCardProps> = ({
 
   const isLowBalance = wallet.balance < wallet.lowBalanceThreshold;
   const isLocked = wallet.status === 'locked';
+  const isNoPin = !wallet.hasPin;
 
   return (
     <div
@@ -59,9 +60,25 @@ export const VirtualWalletCard: React.FC<VirtualWalletCardProps> = ({
 
         {/* Status Pill Badge */}
         <div className="px-3 py-1 rounded-full bg-white/20 border border-white/25 text-white text-[11px] sm:text-xs font-medium flex items-center gap-1.5 backdrop-blur-xs shadow-xs">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-200" />
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              isLocked
+                ? 'bg-rose-400'
+                : isNoPin
+                ? 'bg-amber-300 animate-pulse'
+                : isLowBalance
+                ? 'bg-amber-300'
+                : 'bg-emerald-200'
+            }`}
+          />
           <span>
-            {isLocked ? 'Ví tạm khóa' : isLowBalance ? 'Số dư thấp' : 'Sẵn sàng thanh toán'}
+            {isLocked
+              ? 'Ví tạm khóa'
+              : isNoPin
+              ? 'Chưa đặt mã PIN'
+              : isLowBalance
+              ? 'Số dư thấp'
+              : 'Sẵn sàng thanh toán'}
           </span>
         </div>
       </div>

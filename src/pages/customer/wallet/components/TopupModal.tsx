@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   AlertCircle,
   Loader2,
+  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -460,6 +461,17 @@ export const TopupModal: React.FC<TopupModalProps> = ({
 
               {/* Nút hoàn tất / xác nhận mock */}
               <div className="space-y-2 pt-1">
+                {session.paymentUrl && (
+                  <a
+                    href={session.paymentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all cursor-pointer"
+                  >
+                    <ExternalLink size={18} />
+                    <span>Mở cổng thanh toán VNPay / PayOS để tiếp tục</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   disabled={isActionLoading}

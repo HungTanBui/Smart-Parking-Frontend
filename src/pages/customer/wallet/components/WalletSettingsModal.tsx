@@ -11,9 +11,9 @@ interface WalletSettingsModalProps {
 export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen, onClose }) => {
   const { wallet, toggleLockWallet, setLowBalanceThreshold, setLimits, resetMock, isActionLoading } = useWalletStore();
 
-  const [threshold, setThreshold] = useState<number>(wallet?.lowBalanceThreshold || 50000);
-  const [perTxnLimit, setPerTxnLimit] = useState<number>(wallet?.limits.perTransaction || 1000000);
-  const [perDayLimit, setPerDayLimit] = useState<number>(wallet?.limits.perDay || 5000000);
+  const [threshold, setThreshold] = useState<number>(wallet?.lowBalanceThreshold ?? 50000);
+  const [perTxnLimit, setPerTxnLimit] = useState<number>(wallet?.limits?.perTransaction ?? 1000000);
+  const [perDayLimit, setPerDayLimit] = useState<number>(wallet?.limits?.perDay ?? 5000000);
 
   if (!isOpen || !wallet) return null;
 

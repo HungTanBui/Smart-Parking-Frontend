@@ -113,4 +113,32 @@ describe('WalletPage Integration', () => {
     expect(await screen.findByText('Cài đặt & Hạn mức Ví')).toBeInTheDocument();
     expect(screen.getByText('Ngưỡng cảnh báo số dư thấp')).toBeInTheDocument();
   });
+
+  it('shows warning banner and intercepts actions with SetWalletPinModal when wallet has no PIN', async () => {
+    // Mock getWallet to return a wallet with hasPin = false
+    vi.spyOn(walletService, 'getWallet').mockResolvedValueOnce({
+      ok: true,
+      data: {
+        userId: 'test-user',
+        balance: 100000,
+        points: 50,
+        status: 'active',
+        hideBalance: false,
+        lowBalanceThreshold: 50000,
+        noPinLimit: 1000000,
+        dailyLimit: 5000000,
+        limits: { perTransaction: 1000000, perDay: 5000000 },
+        hasPin: false,
+      },
+    } as any);
+
+    renderPage();
+
+    // Security banner should be rendered
+    expect(await screen.findByText('Ví của bạn chưa thiết lập mã PIN bảo mật')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thiết lập mã PIN ngay/ })).toBeInTheDocument();
+
+    // The SetWalletPinModal auto-opens
+    expect(await screen.findByText('Kích hoạt mã PIN ví')).toBeInTheDocument();
+  });
 });

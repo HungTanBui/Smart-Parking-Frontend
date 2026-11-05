@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Send, User, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
+import { walletService } from '@/services/api/wallet.service';
 
 interface TransferModalProps {
   isOpen: boolean;
@@ -11,11 +12,36 @@ interface TransferModalProps {
 export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose }) => {
   const { wallet, transfer, isActionLoading } = useWalletStore();
   const [recipientPhone, setRecipientPhone] = useState('');
+  const [recipientName, setRecipientName] = useState('');
+  const [isLookingUp, setIsLookingUp] = useState(false);
   const [amountStr, setAmountStr] = useState('');
   const [note, setNote] = useState('');
   const [pin, setPin] = useState('123456');
   const [isSuccess, setIsSuccess] = useState(false);
   const [transferredTx, setTransferredTx] = useState<any>(null);
+
+  useEffect(() => {
+    const cleanPhone = recipientPhone.replace(/\D/g, '');
+    if (cleanPhone.length >= 10) {
+      setIsLookingUp(true);
+      walletService
+        .lookupRecipient(cleanPhone)
+        .then((res) => {
+          setIsLookingUp(false);
+          if (res.ok) {
+            setRecipientName(res.data.fullName);
+          } else {
+            setRecipientName('');
+          }
+        })
+        .catch(() => {
+          setIsLookingUp(false);
+          setRecipientName('');
+        });
+    } else {
+      setRecipientName('');
+    }
+  }, [recipientPhone]);
 
   if (!isOpen || !wallet) return null;
 
@@ -43,7 +69,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
     const res = await transfer({
       amount: currentAmount,
       recipientPhone,
-      recipientName: 'Hội viên SPACEIN',
+      recipientName: recipientName || 'Hội viên SPACEIN',
       note: note.trim() || undefined,
       pin,
     });
@@ -61,6 +87,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
     setIsSuccess(false);
     setTransferredTx(null);
     setRecipientPhone('');
+    setRecipientName('');
     setAmountStr('');
     setNote('');
     onClose();
@@ -97,20 +124,14 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
             <div>
               <h4 className="font-extrabold text-lg text-[var(--text-main)]">Chuyển tiền thành công!</h4>
               <p className="text-xs text-[var(--text-muted)] mt-1">
-                Đã chuyển đến {recipientPhone}
+                Đã chuyển đến {recipientName ? `${recipientName} (${recipientPhone})` : recipientPhone}
               </p>
             </div>
-            <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-left text-xs space-y-2">
+            <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs text-left space-y-2">
               <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Số tiền chuyển:</span>
-                <span className="font-extrabold text-emerald-500 tabular-nums">
-                  -{currentAmount.toLocaleString('vi-VN')} ₫
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Số dư ví còn lại:</span>
-                <span className="font-bold text-[var(--text-main)] tabular-nums">
-                  {transferredTx?.balanceAfter.toLocaleString('vi-VN')} ₫
+                <span className="text-[var(--text-muted)]">Số tiền đã chuyển:</span>
+                <span className="font-extrabold text-[var(--text-main)] text-base tabular-nums">
+                  {transferredTx?.amount ? Math.abs(transferredTx.amount).toLocaleString('vi-VN') : currentAmount.toLocaleString('vi-VN')} ₫
                 </span>
               </div>
               <div className="flex justify-between">
@@ -152,6 +173,17 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
                 />
                 <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               </div>
+              {isLookingUp && (
+                <div className="text-[11px] text-[var(--text-muted)] mt-1 animate-pulse">
+                  Đang tra cứu tài khoản SPACEIN...
+                </div>
+              )}
+              {recipientName && !isLookingUp && (
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5 p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                  <CheckCircle2 size={14} className="shrink-0" />
+                  <span>Người nhận: <strong>{recipientName}</strong></span>
+                </div>
+              )}
             </div>
 
             {/* Amount */}

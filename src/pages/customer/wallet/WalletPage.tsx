@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   Wallet,
   ShieldAlert,
+  KeyRound,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -24,6 +26,7 @@ import { TransactionReceiptModal } from './components/TransactionReceiptModal';
 import { MonthlyPassModal } from './components/MonthlyPassModal';
 import { VoucherModal } from './components/VoucherModal';
 import { ScanQrModal } from './components/ScanQrModal';
+import { SetWalletPinModal } from './components/SetWalletPinModal';
 import { TransactionHistoryList } from './components/TransactionHistoryList';
 
 export const WalletPage: React.FC = () => {
@@ -51,12 +54,30 @@ export const WalletPage: React.FC = () => {
   const [isScanQrOpen, setIsScanQrOpen] = useState(false);
   const [isRedeemOpen, setIsRedeemOpen] = useState(false);
   const [isPointHistoryOpen, setIsPointHistoryOpen] = useState(false);
+  const [isSetPinOpen, setIsSetPinOpen] = useState(false);
   const [selectedTx, setSelectedTx] = useState<WalletTransaction | null>(null);
 
   useEffect(() => {
     fetchWallet();
     fetchTransactions();
   }, [fetchWallet, fetchTransactions]);
+
+  // Tự động nhắc nhở và bật modal đặt mã PIN nếu ví chưa được thiết lập mã PIN
+  useEffect(() => {
+    if (wallet && !wallet.hasPin && !isLoading) {
+      setIsSetPinOpen(true);
+    }
+  }, [wallet?.hasPin, isLoading]);
+
+  // Hàm chặn thao tác ví nếu chưa tạo mã PIN
+  const requirePin = (action: () => void) => {
+    if (wallet && !wallet.hasPin) {
+      toast.warning('Vui lòng thiết lập mã PIN bảo mật trước khi sử dụng tính năng này!');
+      setIsSetPinOpen(true);
+      return;
+    }
+    action();
+  };
 
   // Tính tổng chi tiêu trong tháng hiện tại
   const monthlySpent = useMemo(() => {
@@ -118,19 +139,57 @@ export const WalletPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-[var(--text-main)] flex items-center gap-2.5">
-
               <span>Ví điện tử SPACEIN</span>
             </h1>
-
           </div>
 
-          {wallet?.status === 'locked' && (
-            <div className="px-3.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center gap-2">
-              <ShieldAlert size={14} />
-              <span>Ví đang tạm khóa</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {wallet && !wallet.hasPin && !isLoading && (
+              <button
+                type="button"
+                onClick={() => setIsSetPinOpen(true)}
+                className="px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500 text-xs font-bold flex items-center gap-1.5 hover:bg-amber-500/25 transition-colors cursor-pointer"
+              >
+                <KeyRound size={14} />
+                <span>Chưa kích hoạt mã PIN</span>
+              </button>
+            )}
+
+            {wallet?.status === 'locked' && (
+              <div className="px-3.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center gap-2">
+                <ShieldAlert size={14} />
+                <span>Ví đang tạm khóa</span>
+              </div>
+            )}
+          </div>
         </div>
+
+        {/* Security Warning Banner when PIN is not set */}
+        {wallet && !wallet.hasPin && !isLoading && (
+          <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-300">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-500 shrink-0">
+                <AlertTriangle size={20} />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-[var(--text-main)]">
+                  Ví của bạn chưa thiết lập mã PIN bảo mật
+                </h4>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Vui lòng tạo mã PIN 6 số để kích hoạt ví và thực hiện các giao dịch an toàn (nạp, rút, chuyển tiền, thanh toán).
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsSetPinOpen(true)}
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
+            >
+              <KeyRound size={15} />
+              <span>Thiết lập mã PIN ngay</span>
+            </button>
+          </div>
+        )}
 
         {/* Hàng trên: Card số dư được kéo dài + Các công cụ chính nằm kế bên ngang hàng */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch mb-6">
@@ -141,17 +200,17 @@ export const WalletPage: React.FC = () => {
               isLoading={isLoading}
               onToggleHideBalance={toggleHideBalance}
               onOpenSettings={() => setIsSettingsOpen(true)}
-              onOpenTopup={() => setIsTopupOpen(true)}
-              onOpenWithdraw={() => setIsWithdrawOpen(true)}
+              onOpenTopup={() => requirePin(() => setIsTopupOpen(true))}
+              onOpenWithdraw={() => requirePin(() => setIsWithdrawOpen(true))}
             />
           </div>
 
           {/* Cột phải: Các công cụ Rút tiền, Chuyển tiền, Mã QR, Cài đặt nằm ngang hàng với card */}
           <div className="lg:col-span-5 flex flex-col">
             <WalletToolsPanel
-              onOpenWithdraw={() => setIsWithdrawOpen(true)}
-              onOpenTransfer={() => setIsTransferOpen(true)}
-              onOpenQr={() => setIsQrOpen(true)}
+              onOpenWithdraw={() => requirePin(() => setIsWithdrawOpen(true))}
+              onOpenTransfer={() => requirePin(() => setIsTransferOpen(true))}
+              onOpenQr={() => requirePin(() => setIsQrOpen(true))}
               onOpenSettings={() => setIsSettingsOpen(true)}
               isLocked={wallet?.status === 'locked'}
             />
@@ -163,11 +222,11 @@ export const WalletPage: React.FC = () => {
           {/* Cột trái: Tiện ích (Quét mã QR thanh toán, Vé tháng, Đặt chỗ, Voucher, Đổi điểm) */}
           <div className="lg:col-span-7 flex flex-col">
             <WalletUtilitiesGrid
-              onOpenScanQr={() => setIsScanQrOpen(true)}
-              onOpenMonthlyPass={() => setIsMonthlyPassOpen(true)}
+              onOpenScanQr={() => requirePin(() => setIsScanQrOpen(true))}
+              onOpenMonthlyPass={() => requirePin(() => setIsMonthlyPassOpen(true))}
               onNavigateBooking={() => navigate('/find')}
               onOpenVouchers={() => setIsVoucherOpen(true)}
-              onOpenRedeem={() => setIsRedeemOpen(true)}
+              onOpenRedeem={() => requirePin(() => setIsRedeemOpen(true))}
             />
           </div>
 
@@ -175,7 +234,7 @@ export const WalletPage: React.FC = () => {
           <div className="lg:col-span-5 flex flex-col">
             <LoyaltyPointCard
               wallet={wallet}
-              onRedeemPoints={() => setIsRedeemOpen(true)}
+              onRedeemPoints={() => requirePin(() => setIsRedeemOpen(true))}
               onViewHistory={() => setIsPointHistoryOpen(true)}
               onAdjustPoints={adjustPoints}
               onSetPoints={setPoints}
@@ -188,11 +247,12 @@ export const WalletPage: React.FC = () => {
           transactions={transactions}
           isLoading={isLoading}
           onSelectTransaction={(tx) => setSelectedTx(tx)}
-          onOpenTopup={() => setIsTopupOpen(true)}
+          onOpenTopup={() => requirePin(() => setIsTopupOpen(true))}
         />
       </main>
 
       {/* Modals */}
+      <SetWalletPinModal isOpen={isSetPinOpen} onClose={() => setIsSetPinOpen(false)} />
       <TopupModal isOpen={isTopupOpen} onClose={() => setIsTopupOpen(false)} />
       <WithdrawModal isOpen={isWithdrawOpen} onClose={() => setIsWithdrawOpen(false)} />
       <TransferModal isOpen={isTransferOpen} onClose={() => setIsTransferOpen(false)} />

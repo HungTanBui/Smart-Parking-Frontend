@@ -129,7 +129,11 @@ export const VnpayReturnPage: React.FC = () => {
     if (savedContext?.redirectAfterSuccess) {
       navigate(savedContext.redirectAfterSuccess, { replace: true });
     } else {
-      navigate('/history', { replace: true });
+      if (transaction?.paymentType === 'WalletTopup') {
+        navigate('/wallet', { replace: true });
+      } else {
+        navigate('/history', { replace: true });
+      }
     }
   };
 
@@ -279,6 +283,8 @@ export const VnpayReturnPage: React.FC = () => {
                 <span>
                   {savedContext?.sourceTitle
                     ? `Quay lại ${savedContext.sourceTitle}`
+                    : transaction?.paymentType === 'WalletTopup'
+                    ? 'Về ví của tôi'
                     : 'Xem lịch sử / Chi tiết phiên đỗ'}
                 </span>
                 <ArrowRight className="w-4 h-4" />

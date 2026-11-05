@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, QrCode, Copy, Check, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { WalletInfo } from '@/domain/entities/wallet.entity';
+import { WalletQrDto, walletService } from '@/services/api/wallet.service';
 
 interface WalletQrModalProps {
   isOpen: boolean;
@@ -16,12 +17,24 @@ export const WalletQrModal: React.FC<WalletQrModalProps> = ({
   wallet,
   userName = 'Khách hàng SPACEIN',
 }) => {
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = useState(false);
+  const [backendQr, setBackendQr] = useState<WalletQrDto | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      walletService
+        .getWalletQr()
+        .then((res) => {
+          if (res.ok) setBackendQr(res.data);
+        })
+        .catch(() => {});
+    }
+  }, [isOpen]);
 
   if (!isOpen || !wallet) return null;
 
-  const qrData = `SPACEIN-WALLET:${wallet.id}:${wallet.cardNumber.replace(/\s+/g, '')}`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrData)}`;
+  const qrData = backendQr?.qrData || `SPACEIN-WALLET:${wallet.id}:${wallet.cardNumber.replace(/\s+/g, '')}`;
+  const qrUrl = backendQr?.qrUrl || `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrData)}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(wallet.cardNumber);
@@ -93,4 +106,3 @@ export const WalletQrModal: React.FC<WalletQrModalProps> = ({
     </div>
   );
 };
-
