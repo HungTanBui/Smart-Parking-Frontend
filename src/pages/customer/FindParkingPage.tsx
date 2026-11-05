@@ -125,6 +125,32 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     status: 'available',
     tags: ['Có sạc EV', 'Có mái che', 'Không gian mở'],
   },
+  {
+    id: 'lot-underground',
+    name: 'Bãi xe ngầm C (SPACEIN Tower)',
+    distance: '2,2 km',
+    distanceMeters: 2200,
+    availableSpots: 185,
+    totalSpots: 272,
+    priceDisplay: '30.000 đ/90 phút',
+    unitPrice: '30.000 đ',
+    hourlyPrice: 20000,
+    capacityText: '272 ô',
+    openingHours: '24/7',
+    address: '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    rating: 4.9,
+    reviewsCount: 215,
+    thumbnail: '/lot-underground.jpg',
+    routeId: 'lot-underground',
+    lat: 10.7801,
+    lng: 106.6992,
+    hasCanopy: true,
+    isIndoor: true,
+    hasEV: true,
+    isOpen: true,
+    status: 'available',
+    tags: ['Bãi trong nhà', 'Có sạc EV'],
+  },
 ];
 
 const LEAFLET_CSS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -357,6 +383,7 @@ export default function FindParkingPage() {
     const lotsToFetch = [
       { id: 'lot-central', code: 'bai-xe-nguyen-hue' },
       { id: 'lot-outdoor', code: 'lot-outdoor' },
+      { id: 'lot-underground', code: 'lot-underground' },
     ];
 
     const fetchAllFacilities = () => {
@@ -465,21 +492,26 @@ export default function FindParkingPage() {
       selectedLot.id?.includes('outdoor') ||
       selectedLot.name.toLowerCase().includes('ngoài trời');
 
+    const isUnderground =
+      selectedLot.id === 'lot-underground' ||
+      selectedLot.id?.includes('underground') ||
+      selectedLot.name.toLowerCase().includes('ngầm');
+
     const dbInfo = facilityInfoMap[selectedLot.id];
 
     const name = dbInfo?.name || selectedLot.name;
     const address = dbInfo?.address || selectedLot.address;
-    const totalCapacity = dbInfo?.totalCapacity || (isOutdoor ? 232 : 401);
+    const totalCapacity = dbInfo?.totalCapacity || (isUnderground ? 272 : isOutdoor ? 232 : 401);
     const availableSlots = dbInfo?.availableSlots ?? selectedLot.availableSpots;
-    const occupiedSlots = dbInfo?.occupiedSlots ?? (isOutdoor ? 108 : 195);
-    const reservedSlots = dbInfo?.reservedSlots ?? (isOutdoor ? 56 : 99);
-    const maintenanceSlots = dbInfo?.maintenanceSlots ?? (isOutdoor ? 0 : 21);
-    const totalFloors = dbInfo?.totalFloors || (isOutdoor ? 1 : 4);
-    const width = dbInfo?.width || (isOutdoor ? 120 : 86);
-    const depth = dbInfo?.depth || (isOutdoor ? 60 : 42);
-    const floorHeight = dbInfo?.floorHeight || (isOutdoor ? 4.0 : 3.8);
+    const occupiedSlots = dbInfo?.occupiedSlots ?? (isUnderground ? 65 : isOutdoor ? 108 : 195);
+    const reservedSlots = dbInfo?.reservedSlots ?? (isUnderground ? 22 : isOutdoor ? 56 : 99);
+    const maintenanceSlots = dbInfo?.maintenanceSlots ?? (isUnderground ? 0 : isOutdoor ? 0 : 21);
+    const totalFloors = dbInfo?.totalFloors || (isUnderground ? 2 : isOutdoor ? 1 : 4);
+    const width = dbInfo?.width || (isUnderground ? 88 : isOutdoor ? 120 : 86);
+    const depth = dbInfo?.depth || (isUnderground ? 49.2 : isOutdoor ? 60 : 42);
+    const floorHeight = dbInfo?.floorHeight || (isUnderground ? 3.6 : isOutdoor ? 4.0 : 3.8);
     const imageUrl =
-      dbInfo?.imageUrl || selectedLot.thumbnail || (isOutdoor ? '/outdoor-parking-hero.jpg' : '/parking_cctv.jpg');
+      dbInfo?.imageUrl || selectedLot.thumbnail || (isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
     const rating = dbInfo?.rating ?? selectedLot.rating ?? (isOutdoor ? 4.8 : 4.9);
     const reviewCount = dbInfo?.reviewCount ?? selectedLot.reviewsCount ?? (isOutdoor ? 342 : 875);
     const pricing = pricingMap[selectedLot.id];
@@ -495,6 +527,11 @@ export default function FindParkingPage() {
     const floors: ParkingFloorSummaryDto[] =
       dbInfo?.floors && dbInfo.floors.length > 0
         ? dbInfo.floors.map((f) => ({ ...f, name: cleanFloor(f.name, f.floorNumber) }))
+        : isUnderground
+          ? [
+            { floorNumber: 0, name: 'Tầng B1', totalSlots: 133, availableSlots: 85 },
+            { floorNumber: 1, name: 'Tầng B2', totalSlots: 139, availableSlots: 100 },
+          ]
         : isOutdoor
           ? [{ floorNumber: 0, name: 'Ngoài trời', totalSlots: totalCapacity, availableSlots }]
           : [

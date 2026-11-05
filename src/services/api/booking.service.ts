@@ -244,7 +244,7 @@ export const bookingService = {
   /**
    * 2.1 Tạo đơn đặt chỗ mới (POST /api/v1/bookings)
    */
-  async createBooking(dto: CreateBookingDto): Promise<BookingReservation> {
+  async createBooking(dto: CreateBookingDto, _userName?: string): Promise<BookingReservation> {
     const isMonthly = dto.bookingType === 'monthly';
     const computedEndDate = isMonthly
       ? dto.endDate || addOneMonth(dto.date || dto.startDate || '')
