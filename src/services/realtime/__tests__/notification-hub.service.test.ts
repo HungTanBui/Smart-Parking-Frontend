@@ -22,7 +22,7 @@ const { hub } = vi.hoisted(() => {
 
 vi.mock('@microsoft/signalr', () => ({
   HubConnectionState: { Connected: 'Connected', Disconnected: 'Disconnected' },
-  LogLevel: { Warning: 2 },
+  LogLevel: { Information: 2, Warning: 3, Error: 4 },
   HubConnectionBuilder: class {
     withUrl(url: string, options: typeof hub.options) {
       hub.url = url;
@@ -47,7 +47,7 @@ vi.mock('../../api/notification.service', () => ({
 }));
 
 import { notificationService } from '../../api/notification.service';
-import { startNotificationHub, stopNotificationHub, isTokenExpired } from '../notification-hub.service';
+import { startNotificationHub, stopNotificationHub, isTokenExpired, hubLogger } from '../notification-hub.service';
 
 const jwt = (exp: number) => `h.${btoa(JSON.stringify({ exp })).replace(/=+$/, '')}.s`;
 
@@ -120,6 +120,27 @@ describe('notification-hub.service', () => {
     expect(await hub.options.accessTokenFactory!()).toBe(jwt(1));
     localStorage.clear();
     expect(await hub.options.accessTokenFactory!()).toBe('');
+  });
+
+  it('hubLogger_ShouldDropOnlyStopDuringNegotiation_AndForwardWarningPlus', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    hubLogger.log(4, 'Failed to start the connection: Error: The connection was stopped during negotiation.');
+    hubLogger.log(2, 'Connection started.');
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
+
+    hubLogger.log(4, 'Failed to start the connection: Error: 401 Unauthorized');
+    hubLogger.log(3, 'Connection lost, reconnecting.');
+    expect(error).toHaveBeenCalledWith('[NotificationHub] Failed to start the connection: Error: 401 Unauthorized');
+    expect(warn).toHaveBeenCalledWith('[NotificationHub] Connection lost, reconnecting.');
+
+    error.mockRestore();
+    warn.mockRestore();
+    info.mockRestore();
   });
 
   it('isTokenExpired_ShouldHandleMalformedAndMissingExp', () => {

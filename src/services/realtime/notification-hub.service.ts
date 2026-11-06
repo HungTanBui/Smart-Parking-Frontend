@@ -33,6 +33,16 @@ async function currentAccessToken(): Promise<string> {
   return localStorage.getItem(ACCESS_TOKEN_KEY) ?? '';
 }
 
+/** Console logger at Warning+, minus the Error SignalR logs when stop() lands during negotiate (StrictMode, logout). */
+export const hubLogger: signalR.ILogger = {
+  log(level, message) {
+    if (level < signalR.LogLevel.Warning) return;
+    // expected and already handled by connect(); SignalR logs it at Error before rejecting start()
+    if (message.includes('The connection was stopped during negotiation')) return;
+    (level >= signalR.LogLevel.Error ? console.error : console.warn)(`[NotificationHub] ${message}`);
+  },
+};
+
 async function connect(): Promise<void> {
   const c = connection;
   if (!c || c.state !== signalR.HubConnectionState.Disconnected) return;
@@ -61,7 +71,7 @@ export async function startNotificationHub(handlers: NotificationHubHandlers): P
     connection = new signalR.HubConnectionBuilder()
       .withUrl(HUB_URL, { accessTokenFactory: currentAccessToken })
       .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
-      .configureLogging(signalR.LogLevel.Warning)
+      .configureLogging(hubLogger)
       .build();
     connection.on('NotificationReceived', handlers.onReceived);
     connection.onreconnected(() => handlers.onResync());
