@@ -188,7 +188,8 @@ describe('NotificationBell', () => {
     const list = document.getElementById(toggle.getAttribute('aria-controls') as string)!;
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     // the list never collapses to 0px; on very short viewports the whole panel scrolls instead
-    expect(list).toHaveClass('max-h-72', 'flex-1', 'min-h-16', 'overflow-y-auto');
+    // relative: sr-only spans in rows anchor to the list, not the scrolling panel
+    expect(list).toHaveClass('relative', 'max-h-72', 'flex-1', 'min-h-16', 'overflow-y-auto');
     // panel fits short/landscape viewports and keeps the footer link outside the scrolling list
     expect(panel).toHaveClass('flex', 'flex-col', 'overflow-y-auto', 'md:max-h-[calc(100dvh_-_5rem)]');
     expect(list).not.toContainElement(within(panel).getByRole('link', { name: 'Xem tất cả thông báo' }));

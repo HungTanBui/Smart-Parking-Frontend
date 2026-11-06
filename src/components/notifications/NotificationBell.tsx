@@ -242,7 +242,7 @@ export const NotificationBell: React.FC = () => {
             onScroll={onListScroll}
             // collapsed shows about three rows (~90px each); expanded uses most of the viewport;
             // min-h-16 keeps a focused row visible on very short viewports (fits 568x320 without panel scroll)
-            className={`${isExpanded ? 'max-h-[70vh]' : 'max-h-72'} flex-1 min-h-16 overflow-y-auto overscroll-contain`}
+            className={`${isExpanded ? 'max-h-[70vh]' : 'max-h-72'} relative flex-1 min-h-16 overflow-y-auto overscroll-contain`}
           >
             {status === 'loading' && (
               <div role="status" className="flex items-center justify-center gap-3 p-8 text-sm text-[var(--text-muted)]">
