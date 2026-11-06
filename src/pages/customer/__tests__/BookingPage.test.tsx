@@ -341,7 +341,8 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
     // Step 3: Billing Summary & Payment Option under summary in left column
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: /Tóm tắt đơn đặt chỗ/i })).toBeInTheDocument();
-      expect(screen.getByText(/Cổng thanh toán VNPay/i)).toBeInTheDocument();
+      expect(screen.getByText(/^VNPay$/i)).toBeInTheDocument();
+      expect(screen.getByText(/PayOS \(VietQR\)/i)).toBeInTheDocument();
     });
 
     // Card info and fee calculation are removed from right sidebar on Step 3 page

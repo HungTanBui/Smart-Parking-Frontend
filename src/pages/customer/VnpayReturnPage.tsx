@@ -109,12 +109,12 @@ export const VnpayReturnPage: React.FC = () => {
       });
   }, [location.search, rawResponseCode]);
 
-  const formatCurrency = (amount?: number) => {
+  const formatCurrency = (amount?: number | null) => {
     if (typeof amount !== 'number') return '0 đ';
     return `${amount.toLocaleString('vi-VN')} đ`;
   };
 
-  const formatDateTime = (dateStr?: string) => {
+  const formatDateTime = (dateStr?: string | null) => {
     if (!dateStr) return '—';
     try {
       const d = new Date(dateStr);

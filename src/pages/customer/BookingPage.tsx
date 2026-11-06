@@ -17,6 +17,7 @@ import {
   MapPin,
   Zap,
   XCircle,
+  QrCode,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
@@ -260,6 +261,7 @@ export const BookingPage: React.FC = () => {
   // Modal & submission states
   const [activePaymentBooking, setActivePaymentBooking] = useState<BookingReservation | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'vnpay' | 'payos'>('vnpay');
 
   // Vehicle category helpers
   const isEvVehicle = (v: Vehicle) =>
@@ -1240,25 +1242,91 @@ export const BookingPage: React.FC = () => {
                           Phương thức thanh toán
                         </div>
 
-                        <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-[var(--primary)] bg-[var(--primary)]/5 flex items-center justify-between shadow-xs">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center font-bold shrink-0">
-                              <CreditCard className="size-5" />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {/* 1. VNPay Gateway */}
+                          <div
+                            onClick={() => setSelectedPaymentMethod('vnpay')}
+                            className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${
+                              selectedPaymentMethod === 'vnpay'
+                                ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/20'
+                                : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div
+                                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${
+                                  selectedPaymentMethod === 'vnpay'
+                                    ? 'bg-white border-2 border-[var(--primary)] p-1 shadow-xs'
+                                    : 'bg-white border border-[var(--border-main)] p-1 opacity-80'
+                                }`}
+                              >
+                                <img
+                                  src="/payments/vnpay-logo.png"
+                                  alt="VNPay"
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                  VNPay
+                                </div>
+                                <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                                  Thẻ ATM & Quốc tế
+                                </div>
+                              </div>
                             </div>
-                            <div>
-                              <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <span>Cổng thanh toán VNPay</span>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/25">
-                                  Khuyên dùng
-                                </span>
-                              </div>
-                              <div className="text-xs text-[var(--text-muted)] mt-0.5">
-                                Quét mã VietQR, VNPAY-QR, Thẻ ATM nội địa (NCB) và Visa / MasterCard
-                              </div>
+                            <div
+                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
+                                selectedPaymentMethod === 'vnpay'
+                                  ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                                  : 'border-[var(--border-main)] bg-transparent'
+                              }`}
+                            >
+                              {selectedPaymentMethod === 'vnpay' && <Check className="size-3" />}
                             </div>
                           </div>
-                          <div className="w-5 h-5 rounded-full border-2 border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0">
-                            <Check className="size-3" />
+
+                          {/* 2. PayOS / VietQR Gateway (NEW PAYMENT METHOD) */}
+                          <div
+                            onClick={() => setSelectedPaymentMethod('payos')}
+                            className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${
+                              selectedPaymentMethod === 'payos'
+                                ? 'border-emerald-500 bg-emerald-500/5 ring-1 ring-emerald-500/30'
+                                : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div
+                                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${
+                                  selectedPaymentMethod === 'payos'
+                                    ? 'bg-white border-2 border-emerald-500 p-0.5 shadow-xs'
+                                    : 'bg-white border border-[var(--border-main)] p-0.5 opacity-80'
+                                }`}
+                              >
+                                <img
+                                  src="/payments/payos-logo.png"
+                                  alt="PayOS"
+                                  className="w-full h-full object-contain rounded-lg"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                  PayOS (VietQR)
+                                </div>
+                                <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                                  Quét mã VietQR
+                                </div>
+                              </div>
+                            </div>
+                            <div
+                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
+                                selectedPaymentMethod === 'payos'
+                                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                                  : 'border-[var(--border-main)] bg-transparent'
+                              }`}
+                            >
+                              {selectedPaymentMethod === 'payos' && <Check className="size-3" />}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1271,8 +1339,14 @@ export const BookingPage: React.FC = () => {
                           onClick={handleProceedToPayment}
                           className="w-full py-4 px-6 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-base shadow-md shadow-[var(--primary-glow)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
                         >
-                          <CreditCard className="size-5" />
-                          <span>{isSubmitting ? 'Đang tạo đơn đặt chỗ...' : 'Tạo đặt chỗ & Thanh toán qua VNPay'}</span>
+                          {selectedPaymentMethod === 'payos' ? <QrCode className="size-5" /> : <CreditCard className="size-5" />}
+                          <span>
+                            {isSubmitting
+                              ? 'Đang tạo đơn đặt chỗ...'
+                              : selectedPaymentMethod === 'payos'
+                              ? 'Tạo đặt chỗ & Mở mã VietQR (PayOS)'
+                              : 'Tạo đặt chỗ & Thanh toán qua VNPay'}
+                          </span>
                         </button>
 
                         <div className="flex items-center justify-between">
@@ -1456,6 +1530,7 @@ export const BookingPage: React.FC = () => {
         <BookingPaymentModal
           booking={activePaymentBooking}
           isOpen={true}
+          paymentMethod={selectedPaymentMethod}
           onClose={() => {
             setActivePaymentBooking(null);
             setActiveTab('history');

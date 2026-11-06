@@ -1,23 +1,42 @@
 import { paymentApiClient, ApiResponse } from './apiClient';
 
+/**
+ * Categorizes the business purpose of the parking payment, synchronized with Backend Domain.
+ */
 export enum PaymentType {
-  SessionFee = 1,          // Phí gửi xe theo phiên
+  SessionFee = 1,          // Phí gửi xe theo phiên/lượt
   MonthlySubscription = 2, // Phí mua / gia hạn gói vé tháng
-  WalletTopup = 3          // Nạp tiền ví điện tử
+  BookingDeposit = 3,      // Đặt cọc giữ chỗ (Booking)
+  WalletTopup = 4,         // Nạp tiền ví điện tử SpaceIn
+  DebtSettlement = 5,      // Thanh toán nợ / phí gửi xe quá hạn
+  Other = 99               // Khoản phí khác
 }
 
+/**
+ * Specifies the payment method used for the transaction.
+ */
 export enum PaymentMethod {
-  Vnpay = 1,
-  PayOs = 4
+  Vnpay = 1,  // Cổng thanh toán VNPAY (Thẻ ATM, Visa/Master, VNPAY-QR)
+  Cash = 2,   // Tiền mặt tại quầy / barrier
+  Wallet = 3, // Ví điện tử SpaceIn Wallet
+  PayOs = 4   // Cổng thanh toán PayOS (VietQR Chuyển khoản 24/7)
 }
 
-export type PaymentStatus = 'Pending' | 'Completed' | 'Failed' | 'Cancelled';
+export type PaymentStatus =
+  | 'Pending'
+  | 'Processing'
+  | 'Completed'
+  | 'Success'
+  | 'Failed'
+  | 'Cancelled'
+  | 'Canceled'
+  | 'Expired';
 
 export interface CreatePaymentUrlRequest {
   amount: number;
   orderInfo: string;
-  paymentType: PaymentType;
-  orderReferenceId: string;
+  paymentType?: PaymentType;
+  orderReferenceId?: string;
   returnUrl?: string;
 }
 
@@ -26,27 +45,104 @@ export interface CreatePaymentUrlResponse {
   transactionReference: string;
   paymentUrl: string;
   amount: number;
+  orderInfo?: string;
 }
 
+/**
+ * Request payload to generate a PayOS VietQR payment URL.
+ */
+export interface CreatePayosPaymentRequest {
+  amount: number;
+  orderInfo: string;
+  paymentType?: PaymentType;
+  orderReferenceId?: string;
+  returnUrl?: string;
+  cancelUrl?: string;
+  buyerName?: string;
+  buyerEmail?: string;
+  buyerPhone?: string;
+}
+
+/**
+ * Response payload returned after successfully generating a PayOS payment gateway URL and QR code.
+ */
+export interface CreatePayosPaymentUrlResponse {
+  paymentId: string;
+  orderCode: number;
+  transactionReference: string;
+  paymentUrl: string;
+  qrCode: string;
+  amount: number;
+  orderInfo: string;
+  paymentLinkId: string;
+}
+
+/**
+ * Request payload to generate a debt settlement payment link.
+ */
+export interface CreateDebtPaymentRequest {
+  sessionId: string;
+  licensePlate: string;
+  amount: number;
+  paymentMethod?: PaymentMethod;
+  orderInfo?: string;
+  returnUrl?: string;
+  cancelUrl?: string;
+}
+
+/**
+ * Response returned after successfully generating a debt settlement payment link/QR code.
+ */
+export interface CreateDebtPaymentUrlResponse {
+  paymentId: string;
+  transactionReference: string;
+  paymentUrl: string;
+  qrCode?: string | null;
+  orderCode?: number | null;
+  amount: number;
+  sessionId: string;
+  paymentMethod: PaymentMethod;
+}
+
+/**
+ * Unified payment transaction outcome details matching Backend PaymentTransactionDto.
+ */
 export interface PaymentTransactionResult {
   id: string;
   transactionReference: string;
+  orderReferenceId?: string | null;
+  userId?: string | null;
   amount: number;
-  paymentType: string;
-  paymentMethod: string;
+  paymentMethod: PaymentMethod | string;
+  paymentType: PaymentType | string;
   status: PaymentStatus;
-  orderReferenceId: string;
-  gatewayTransactionNo?: string;
-  bankCode?: string;
-  cardType?: string;
-  completedAt?: string;
-  failureReason?: string;
+  orderInfo?: string;
+  vnpayTransactionNo?: string | null;
+  /** Backward compatibility alias */
+  gatewayTransactionNo?: string | null;
+  bankCode?: string | null;
+  bankTranNo?: string | null;
+  cardType?: string | null;
+  vnpayResponseCode?: string | null;
+  payDate?: string | null;
+  /** Backward compatibility alias */
+  completedAt?: string | null;
+  failureReason?: string | null;
   createdAt?: string;
+  updatedAt?: string | null;
+}
+
+export interface PaymentHistoryParams {
+  page?: number;
+  pageNumber?: number;
+  pageSize?: number;
+  status?: PaymentStatus;
 }
 
 export interface PaginatedResult<T> {
   items: T[];
   totalCount: number;
+  page?: number;
   pageNumber: number;
   pageSize: number;
   totalPages: number;
@@ -73,6 +169,9 @@ export function getVnpayResponseDescription(code?: string | null): string {
   return VNPAY_RESPONSE_CODES[code] || `Giao dịch không thành công (Mã phản hồi: ${code}).`;
 }
 
+/**
+ * Payment API client communicating with Backend SmartParking.Payment.API service.
+ */
 export const paymentService = {
   /**
    * Khởi tạo giao dịch thanh toán và sinh URL chuyển hướng tới cổng VNPay Sandbox
@@ -90,6 +189,34 @@ export const paymentService = {
   },
 
   /**
+   * Khởi tạo liên kết thanh toán PayOS và mã VietQR chuyển khoản ngân hàng 24/7 (Open Banking)
+   */
+  async createPayosPaymentUrl(data: CreatePayosPaymentRequest): Promise<ApiResponse<CreatePayosPaymentUrlResponse>> {
+    return paymentApiClient.post<CreatePayosPaymentUrlResponse>('/payments/create-payos-url', data);
+  },
+
+  /**
+   * Tra cứu trạng thái giao dịch PayOS theo orderCode (tự động đồng bộ thời gian thực từ cổng PayOS)
+   */
+  async getPayosPaymentStatus(orderCode: number | string): Promise<ApiResponse<PaymentTransactionResult>> {
+    return paymentApiClient.get<PaymentTransactionResult>(`/payments/payos/status/${orderCode}`);
+  },
+
+  /**
+   * Khởi tạo link thanh toán nợ / phí gửi xe quá hạn theo phiên
+   */
+  async createDebtPaymentUrl(data: CreateDebtPaymentRequest): Promise<ApiResponse<CreateDebtPaymentUrlResponse>> {
+    return paymentApiClient.post<CreateDebtPaymentUrlResponse>('/payments/pay-debt', data);
+  },
+
+  /**
+   * Lấy thông tin thanh toán nợ mới nhất theo mã phiên đỗ xe
+   */
+  async getDebtPaymentBySession(sessionId: string): Promise<ApiResponse<PaymentTransactionResult>> {
+    return paymentApiClient.get<PaymentTransactionResult>(`/payments/debt/session/${encodeURIComponent(sessionId)}`);
+  },
+
+  /**
    * Tra cứu chi tiết giao dịch thanh toán theo ID
    */
   async getPaymentById(id: string): Promise<ApiResponse<PaymentTransactionResult>> {
@@ -97,22 +224,39 @@ export const paymentService = {
   },
 
   /**
-   * Tra cứu chi tiết giao dịch thanh toán theo mã tham chiếu (vnp_TxnRef)
+   * Tra cứu chi tiết giao dịch thanh toán theo mã tham chiếu (vnp_TxnRef hoặc orderReferenceId)
    */
   async getPaymentByReference(reference: string): Promise<ApiResponse<PaymentTransactionResult>> {
-    return paymentApiClient.get<PaymentTransactionResult>(`/payments/reference/${reference}`);
+    return paymentApiClient.get<PaymentTransactionResult>(`/payments/by-reference/${encodeURIComponent(reference)}`);
   },
 
   /**
    * Lấy lịch sử giao dịch thanh toán của người dùng hiện tại
    */
   async getPaymentHistory(
-    pageNumber = 1,
-    pageSize = 10
+    params: PaymentHistoryParams | number = 1,
+    pageSizeInput = 10
   ): Promise<ApiResponse<PaginatedResult<PaymentTransactionResult>>> {
-    return paymentApiClient.get<PaginatedResult<PaymentTransactionResult>>(
-      `/payments/history?pageNumber=${pageNumber}&pageSize=${pageSize}`
-    );
+    const page = typeof params === 'number' ? params : (params.page || params.pageNumber || 1);
+    const pageSize = typeof params === 'number' ? pageSizeInput : (params.pageSize || 10);
+    const status = typeof params === 'object' ? params.status : undefined;
+
+    const query = new URLSearchParams({
+      page: String(page),
+      pageNumber: String(page),
+      pageSize: String(pageSize),
+    });
+    if (status) query.set('status', status);
+
+    const res = await paymentApiClient.get<any>(`/payments/history?${query.toString()}`);
+    if (res.data) {
+      // Normalize response fields between BE PagedPaymentHistoryDto and FE PaginatedResult
+      const totalPages =
+        res.data.totalPages ||
+        (res.data.pageSize > 0 ? Math.ceil(res.data.totalCount / res.data.pageSize) : 0);
+      res.data.totalPages = totalPages;
+      res.data.pageNumber = res.data.page || res.data.pageNumber || page;
+    }
+    return res as ApiResponse<PaginatedResult<PaymentTransactionResult>>;
   }
 };
-
