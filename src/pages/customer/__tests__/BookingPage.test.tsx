@@ -543,6 +543,76 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
       expect(screen.getByPlaceholderText(/Tìm theo mã đặt chỗ, ô đỗ, biển số xe.../i)).toBeInTheDocument();
     });
   });
+
+  it('direct access to /booking without lot or slot prompts to choose a lot and assigns random slot for guest', async () => {
+    useUserStore.setState({
+      isLoggedIn: false,
+      role: 'guest',
+      userName: 'Khách vãng lai',
+      fullName: 'Khách vãng lai',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/booking']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    // 1. Shows lot selection section in Step 1 asking to choose a lot
+    await waitFor(() => {
+      expect(screen.getAllByText(/Chọn bãi đỗ xe/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // 2. Shows random slot assigned badge for guest
+    expect(screen.getByText('Ô ngẫu nhiên')).toBeInTheDocument();
+
+    // 3. Guest has [Chọn ô ngẫu nhiên] button but cannot pick a specific slot
+    const randomSlotBtn = screen.getByRole('button', { name: /Chọn ô ngẫu nhiên/i });
+    expect(randomSlotBtn).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chọn ô khác/i })).not.toBeInTheDocument();
+
+    // 4. Clicking [Chọn ô ngẫu nhiên] triggers re-roll
+    fireEvent.click(randomSlotBtn);
+  });
+
+  it('direct access to /booking for logged in user allows choosing a specific slot or random slot', async () => {
+    useUserStore.setState({
+      isLoggedIn: true,
+      role: 'user',
+      userName: 'Nguyễn Văn A',
+      fullName: 'Nguyễn Văn A',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/booking']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    // User has [Chọn ô khác] button to choose specific slot
+    const chooseSpecificSlotBtn = await screen.findByRole('button', { name: /Chọn ô khác/i });
+    expect(chooseSpecificSlotBtn).toBeInTheDocument();
+
+    // Also has [Chọn ô ngẫu nhiên] button
+    const randomSlotBtn = screen.getByRole('button', { name: /Chọn ô ngẫu nhiên/i });
+    expect(randomSlotBtn).toBeInTheDocument();
+
+    // Click [Chọn ô khác] opens specific slot modal
+    fireEvent.click(chooseSpecificSlotBtn);
+    expect(await screen.findByText(/Chọn vị trí ô đỗ chỉ định/i)).toBeInTheDocument();
+
+    // Click a specific slot inside the modal
+    const slotA03 = screen.getByRole('button', { name: /A-03/i });
+    fireEvent.click(slotA03);
+
+    // Verify slot is updated
+    await waitFor(() => {
+      expect(screen.getAllByText('A-03').length).toBeGreaterThanOrEqual(1);
+    });
+
+    // User can also click [Chọn ô ngẫu nhiên]
+    fireEvent.click(randomSlotBtn);
+  });
 });
 
 describe('BookingHistoryPage', () => {

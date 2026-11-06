@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, Check } from 'lucide-react';
+import { X, Check, Shuffle, LogIn, AlertCircle } from 'lucide-react';
 import { formatZoneLocation } from './MapLegend';
+import { useUserStore } from '@/stores/useUserStore';
 
 export interface SpotInfo {
   id: string;
@@ -15,18 +16,29 @@ export interface SpotInfo {
 
 interface SelectedSpotCardProps {
   spot: SpotInfo | null;
+  isGuest?: boolean;
   onClose: () => void;
   onConfirm: (spot: SpotInfo) => void;
+  onBookRandom?: () => void;
+  onLogin?: () => void;
   onChangeSpot?: () => void;
 }
 
 export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
   spot,
+  isGuest: isGuestProp,
   onClose,
   onConfirm,
+  onBookRandom,
+  onLogin,
   onChangeSpot: _onChangeSpot,
 }) => {
+  const storeIsLoggedIn = useUserStore((s) => s.isLoggedIn);
+  const storeRole = useUserStore((s) => s.role);
+
   if (!spot) return null;
+
+  const isGuest = isGuestProp !== undefined ? isGuestProp : (storeIsLoggedIn ? storeRole === 'guest' : false);
 
   const isAvailable = !spot.status || spot.status === 'available';
   const isOccupied = spot.status === 'occupied';
@@ -66,7 +78,7 @@ export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
         </div>
         <button
           onClick={onClose}
-          className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors shrink-0"
+          className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors shrink-0 cursor-pointer"
           title="Đóng thẻ (Bỏ chọn ô)"
         >
           <X size={16} />
@@ -86,16 +98,49 @@ export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
         </span>
       </div>
 
+      {/* Guest Restriction Notice */}
+      {isGuest && isAvailable && (
+        <div className="text-[11px] text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 rounded-lg font-medium mb-3 flex items-start gap-1.5">
+          <AlertCircle size={14} className="shrink-0 mt-0.5" />
+          <span>Khách vãng lai có thể xem thông tin ô nhưng không thể đặt đích danh ô này.</span>
+        </div>
+      )}
+
       {/* Actions */}
       <div className="flex items-center gap-2">
         {isAvailable ? (
-          <button
-            onClick={() => onConfirm(spot)}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
-          >
-            <Check size={16} />
-            Đặt chỗ này
-          </button>
+          isGuest ? (
+            <>
+              <button
+                type="button"
+                onClick={() => (onBookRandom ? onBookRandom() : onConfirm(spot))}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
+                title="Đặt chỗ với ô ngẫu nhiên do hệ thống phân bổ"
+              >
+                <Shuffle size={14} />
+                Đặt ô ngẫu nhiên
+              </button>
+              {onLogin && (
+                <button
+                  type="button"
+                  onClick={onLogin}
+                  className="py-2.5 px-3 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Đăng nhập tài khoản để tự chọn vị trí ô này"
+                >
+                  <LogIn size={14} />
+                  Đăng nhập
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              onClick={() => onConfirm(spot)}
+              className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
+            >
+              <Check size={16} />
+              Đặt chỗ này
+            </button>
+          )
         ) : (
           <button
             disabled

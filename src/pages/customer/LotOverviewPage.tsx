@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
-import { ShieldAlert, Car, X, Layers2, Cuboid } from 'lucide-react';
+import { ShieldAlert, Car, X } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
@@ -17,7 +17,7 @@ import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
-import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, ParkingFacilityInfoDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { checkinService, ParkingSessionSummary, SessionHistoryItem } from '@/services/api/checkin.service';
 import { toast } from 'sonner';
 // @ts-ignore
@@ -400,9 +400,19 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     });
   };
 
+  const isGuest = !isLoggedIn || role === 'guest';
+
+  const handleBookRandomSpot = () => {
+    const floorIndex = currentFloor ?? 0;
+    const floorName = floorList.find((f) => f.index === floorIndex)?.label || `Tầng ${floorIndex}`;
+    navigate(
+      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotName=${encodeURIComponent(lotName)}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=standard`
+    );
+  };
+
   const handleBookSpot = (spotId: string) => {
-    if (!isLoggedIn || role === 'guest') {
-      toast('Tính năng đặt chỗ trước yêu cầu đăng nhập tài khoản.', {
+    if (isGuest) {
+      toast('Khách vãng lai chỉ có thể đặt ô ngẫu nhiên. Vui lòng đăng nhập để chọn đích danh ô này.', {
         action: {
           label: 'Đăng nhập',
           onClick: () => navigate('/login', { state: { from: location } }),
@@ -496,6 +506,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
           onBack={isStaff ? undefined : () => navigate('/find')}
           selectedSpotId={selectedSpot?.id || 'Chưa chọn'}
           onBookSpot={handleBookSpot}
+          onBookRandomSpot={handleBookRandomSpot}
           activeTab={activeTab}
           onTabChange={handleTabChange}
           isCollapsed={isSidebarCollapsed}

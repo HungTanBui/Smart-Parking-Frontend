@@ -19,6 +19,8 @@ import {
   Phone,
   CreditCard,
   Layers,
+  Shuffle,
+  AlertCircle,
 } from 'lucide-react';
 import { ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { NavigationService } from '@/services/api/navigation.service';
@@ -27,6 +29,7 @@ import { useUserStore } from '@/stores/useUserStore';
 interface LotDetailSidebarProps {
   selectedSpotId?: string;
   onBookSpot?: (spotId: string) => void;
+  onBookRandomSpot?: () => void;
   activeTab: 'overview' | 'pricing';
   onTabChange: (tab: 'overview' | 'pricing') => void;
   isCollapsed?: boolean;
@@ -34,11 +37,13 @@ interface LotDetailSidebarProps {
   facilityInfo?: ParkingFacilityInfoDto | null;
   onBack?: () => void;
   isStaff?: boolean;
+  isGuest?: boolean;
 }
 
 export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   selectedSpotId = 'Chưa chọn',
   onBookSpot,
+  onBookRandomSpot,
   activeTab,
   onTabChange,
   isCollapsed = false,
@@ -46,8 +51,11 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   facilityInfo,
   onBack,
   isStaff = false,
+  isGuest: isGuestProp,
 }) => {
   const userRole = useUserStore((s) => s.role);
+  const isLoggedIn = useUserStore((s) => s.isLoggedIn);
+  const isGuest = isGuestProp !== undefined ? isGuestProp : (isLoggedIn ? userRole === 'guest' : false);
   const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   // Dữ liệu fallback chuẩn từ database nếu API đang tải
   const lotName = facilityInfo?.name || 'Bãi xe nhiều tầng A';
@@ -589,7 +597,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
       </div>
 
       {/* Sticky Bottom Booking Section - Ẩn đối với tài khoản nhân viên (Staff) */}
-      {!isStaff && (
+      {!isEffectiveStaff && (
       <div className="p-4 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] space-y-3 shrink-0">
         <div className="flex items-center justify-between text-xs">
           <div>
@@ -606,15 +614,31 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => onBookSpot?.(selectedSpotId)}
-          className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
-        >
-          <Car size={18} />
-          Tiếp tục đặt chỗ này
-        </button>
+        {isGuest ? (
+          <div className="space-y-2">
+            <div className="text-[11px] text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 font-medium">
+              <AlertCircle size={14} className="shrink-0" />
+              <span>Khách vãng lai được cấp ô ngẫu nhiên khi đặt chỗ. Đăng nhập để chọn ô này.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => (onBookRandomSpot ? onBookRandomSpot() : onBookSpot?.(selectedSpotId))}
+              className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+            >
+              <Shuffle size={18} />
+              Đặt ô ngẫu nhiên tại bãi
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => onBookSpot?.(selectedSpotId)}
+            className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+          >
+            <Car size={18} />
+            Tiếp tục đặt chỗ này
+          </button>
+        )}
       </div>
-
       )}
 
       {/* Lightbox Modal xem ảnh bãi xe phóng to */}

@@ -82,4 +82,47 @@ describe('SelectedSpotCard', () => {
     // Assert
     expect(screen.getByText(/Đã đặt trước/)).toBeInTheDocument();
   });
+
+  it('should render guest restriction notice and random booking button when isGuest is true', () => {
+    // Arrange
+    const spot: SpotInfo = {
+      id: 'A-101',
+      floorName: 'Tầng B1',
+      zone: 'Khu A',
+      pricePer90Min: '30.000đ',
+      isNearElevator: true,
+      status: 'available',
+    };
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
+    const onBookRandom = vi.fn();
+    const onLogin = vi.fn();
+
+    // Act
+    render(
+      <SelectedSpotCard
+        spot={spot}
+        isGuest={true}
+        onClose={onClose}
+        onConfirm={onConfirm}
+        onBookRandom={onBookRandom}
+        onLogin={onLogin}
+      />
+    );
+
+    // Assert
+    expect(screen.getByText('A-101')).toBeInTheDocument();
+    expect(screen.getByText(/không thể đặt đích danh ô này/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đặt chỗ này/i })).not.toBeInTheDocument();
+
+    const randomBtn = screen.getByRole('button', { name: /Đặt ô ngẫu nhiên/i });
+    expect(randomBtn).toBeInTheDocument();
+    fireEvent.click(randomBtn);
+    expect(onBookRandom).toHaveBeenCalledTimes(1);
+
+    const loginBtn = screen.getByRole('button', { name: /Đăng nhập/i });
+    expect(loginBtn).toBeInTheDocument();
+    fireEvent.click(loginBtn);
+    expect(onLogin).toHaveBeenCalledTimes(1);
+  });
 });
