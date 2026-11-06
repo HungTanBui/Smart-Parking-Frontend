@@ -1,28 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-  notificationService,
-  isInternalLink,
-  type NotificationCategory,
-  type NotificationDto,
-} from '@/services/api/notification.service';
+import { notificationService, type NotificationDto } from '@/services/api/notification.service';
 import { useNotificationStore } from '@/stores/useNotificationStore';
+import { NotificationItem } from '@/components/notifications/NotificationItem';
 
 const PAGE_SIZE = 20;
-
-const CATEGORY_LABELS: Record<NotificationCategory, string> = {
-  Booking: 'Đặt chỗ',
-  Payment: 'Thanh toán',
-  Session: 'Gửi xe',
-};
-
-const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
-
-const formatDate = (iso: string): string => {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : dateFormat.format(date);
-};
 
 const errorMessage = (err: unknown, fallback: string): string =>
   err instanceof Error && err.message ? err.message : fallback;
@@ -33,7 +15,6 @@ const focusRing =
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
-  const navigate = useNavigate();
   const lastReceived = useNotificationStore((s) => s.lastReceived);
 
   const [status, setStatus] = useState<LoadStatus>('idle');
@@ -86,17 +67,16 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
   const hasUnread = items.some((n) => !n.isRead);
   const markAllUnavailable = !hasUnread || isMarkingAll;
 
-  const openNotification = async (notification: NotificationDto) => {
-    if (!notification.isRead) {
-      try {
-        await notificationService.markRead(notification.id);
-        setItems((prev) => prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)));
-        useNotificationStore.getState().markedRead();
-      } catch (err) {
-        toast.error(errorMessage(err, 'Không đánh dấu đã đọc được.'));
-      }
+  // Actionable items navigate through their own <Link>; this only records the read
+  const markRead = async (notification: NotificationDto) => {
+    if (notification.isRead) return;
+    try {
+      await notificationService.markRead(notification.id);
+      setItems((prev) => prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)));
+      useNotificationStore.getState().markedRead();
+    } catch (err) {
+      toast.error(errorMessage(err, 'Không đánh dấu đã đọc được.'));
     }
-    if (isInternalLink(notification.linkUrl)) navigate(notification.linkUrl);
   };
 
   // aria-disabled instead of disabled: a disabled button drops keyboard focus to <body>
@@ -207,28 +187,7 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
             <ul aria-label="Danh sách thông báo" className="divide-y divide-[var(--border-main)]">
               {items.map((n) => (
                 <li key={n.id}>
-                  <button
-                    type="button"
-                    onClick={() => openNotification(n)}
-                    className={`w-full text-left flex gap-3 p-4 transition-colors hover:bg-[var(--bg-surface-hover)] ${
-                      n.isRead ? '' : 'bg-[var(--bg-surface-2)]'
-                    } ${focusRing}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`mt-1.5 w-2.5 h-2.5 shrink-0 rounded-full ${n.isRead ? '' : 'bg-[var(--primary)]'}`}
-                    />
-                    <span className="flex flex-col gap-1 min-w-0">
-                      <span className={`text-sm text-[var(--text-main)] ${n.isRead ? 'font-medium' : 'font-bold'}`}>
-                        {!n.isRead && <span className="sr-only">Chưa đọc: </span>}
-                        {n.title}
-                      </span>
-                      <span className="text-sm text-[var(--text-muted)]">{n.body}</span>
-                      <span className="text-xs text-[var(--text-muted)]">
-                        {CATEGORY_LABELS[n.category] ?? n.category} · <time dateTime={n.createdAt}>{formatDate(n.createdAt)}</time>
-                      </span>
-                    </span>
-                  </button>
+                  <NotificationItem notification={n} onActivate={markRead} />
                 </li>
               ))}
             </ul>

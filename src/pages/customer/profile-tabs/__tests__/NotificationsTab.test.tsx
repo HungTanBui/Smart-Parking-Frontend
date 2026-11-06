@@ -6,11 +6,6 @@ import { NotificationsTab } from '../NotificationsTab';
 import { notificationService, type NotificationDto } from '@/services/api/notification.service';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 
-const mockNavigate = vi.fn();
-vi.mock('react-router-dom', async () => ({
-  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
-  useNavigate: () => mockNavigate,
-}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/services/api/notification.service', async () => ({
   ...(await vi.importActual<typeof import('@/services/api/notification.service')>('@/services/api/notification.service')),
@@ -87,28 +82,43 @@ describe('NotificationsTab', () => {
     expect(items[1].querySelector('time')).toHaveTextContent('bad-date');
   });
 
-  it('clickUnread_ShouldMarkRead_DecrementCount_AndNavigateToRelativeLink', async () => {
+  it('actionableItem_ShouldBeLinkToItsPage_AndMarkReadOnClick', async () => {
     useNotificationStore.getState().setUnreadCount(1);
     svc.list.mockResolvedValue(page([make('1', { linkUrl: '/booking' })]));
     renderTab();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Tiêu đề 1/ }));
+    const link = await screen.findByRole('link', { name: /Tiêu đề 1/ });
+    expect(link).toHaveAttribute('href', '/booking');
+    expect(link).toHaveTextContent('Cần thao tác');
+    fireEvent.click(link);
 
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/booking'));
+    await waitFor(() => expect(useNotificationStore.getState().unreadCount).toBe(0));
     expect(svc.markRead).toHaveBeenCalledWith('1');
-    expect(useNotificationStore.getState().unreadCount).toBe(0);
     expect(screen.getByRole('listitem')).not.toHaveTextContent('Chưa đọc');
   });
 
-  it('clickRead_WithExternalLink_ShouldNeitherMarkNorNavigate', async () => {
+  it('informationalItem_ShouldBeMarkReadButton_WithoutLink', async () => {
+    svc.list.mockResolvedValue(page([make('1')]));
+    renderTab();
+
+    const button = await screen.findByRole('button', { name: /Tiêu đề 1.*Đánh dấu đã đọc/ });
+    expect(screen.queryByRole('link', { name: /Tiêu đề 1/ })).not.toBeInTheDocument();
+    fireEvent.click(button);
+
+    await waitFor(() => expect(svc.markRead).toHaveBeenCalledWith('1'));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('readItem_WithExternalLink_ShouldBeInformational_AndNotMarkAgain', async () => {
     svc.list.mockResolvedValue(page([make('1', { isRead: true, linkUrl: '//evil.example' })]));
     renderTab();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Tiêu đề 1/ }));
+    const button = await screen.findByRole('button', { name: /Tiêu đề 1/ });
+    expect(screen.queryByRole('link', { name: /Tiêu đề 1/ })).not.toBeInTheDocument();
+    fireEvent.click(button);
 
     await act(async () => {});
     expect(svc.markRead).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('markReadFailure_ShouldToastError_AndKeepUnread', async () => {

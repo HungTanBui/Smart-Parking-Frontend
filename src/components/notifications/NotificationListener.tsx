@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { useUserStore } from '@/stores/useUserStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { notificationService } from '@/services/api/notification.service';
+import { stripHighlight } from './notificationText';
 import { startNotificationHub, stopNotificationHub } from '@/services/realtime/notification-hub.service';
 
 /** Keeps the unread count and the realtime connection in step with the session; renders nothing. */
@@ -27,7 +28,7 @@ export const NotificationListener: React.FC = () => {
     void startNotificationHub({
       onReceived: (notification) => {
         store.received(notification);
-        toast.info(notification.title, { description: notification.body });
+        toast.info(stripHighlight(notification.title), { description: stripHighlight(notification.body) });
       },
       onResync: sync,
     });

@@ -3,7 +3,6 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Sun,
   Moon,
-  Bell,
   ChevronDown,
   LogOut,
   UserCheck,
@@ -11,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 type AdminTab = 'overview' | 'lots' | 'staff' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'profile';
@@ -224,13 +224,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
         </button>
 
         {/* Notifications */}
-        <button
-          className="relative p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-          title="Cảnh báo hệ thống"
-        >
-          <Bell size={18} />
-          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--primary)] ring-2 ring-[var(--bg-surface)]" />
-        </button>
+        <NotificationBell />
 
         {/* User Info & Avatar with User Menu */}
         <div className="relative" ref={userMenuRef}>

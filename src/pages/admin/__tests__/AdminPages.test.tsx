@@ -142,6 +142,7 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.queryByText('Xem & Chỉnh sửa')).toBeNull();
       expect(screen.queryByText('Tổng quan')).toBeNull();
       expect(screen.queryByText('Bảng giá')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Thông báo, 0 chưa đọc' })).toHaveAttribute('aria-expanded', 'false');
       useUserStore.getState().logout();
     });
   });
