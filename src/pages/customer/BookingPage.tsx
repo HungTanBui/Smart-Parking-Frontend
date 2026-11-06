@@ -17,9 +17,14 @@ import {
   MapPin,
   Zap,
   XCircle,
+  Wallet,
+  PlusCircle,
+  Lock,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { TopupModal } from '@/pages/customer/wallet/components/TopupModal';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { Vehicle } from '@/domain/entities/vehicle.entity';
 import { bookingService, addOneMonth } from '@/services/api/booking.service';
@@ -369,7 +374,24 @@ export const BookingPage: React.FC = () => {
   const canAccessStep2 = isTermsAgreed;
   const canAccessStep3 = isTermsAgreed && !timeErrorNotice && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone;
 
-  // Submit booking & open Payment Modal
+  const { wallet, fetchWallet, pay, isActionLoading } = useWalletStore();
+  const [paymentMethod, setPaymentMethod] = useState<'vnpay' | 'wallet'>(() =>
+    searchParams.get('payment') === 'wallet' ? 'wallet' : 'vnpay'
+  );
+  const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
+  const [walletPin, setWalletPin] = useState('');
+
+  useEffect(() => {
+    fetchWallet();
+  }, [fetchWallet]);
+
+  const hasSufficientBalance = (wallet?.balance ?? 0) >= fees.totalFee;
+  const missingAmount = Math.max(0, fees.totalFee - (wallet?.balance ?? 0));
+  const requiresWalletPin = Boolean(
+    wallet && wallet.limits.perTransaction > 0 && fees.totalFee > wallet.limits.perTransaction
+  );
+
+  // Submit booking & open Payment Modal (or pay directly with SPACEIN Wallet)
   const handleProceedToPayment = async () => {
     if (isRegularVehicleOnEvZone) {
       toast.error('Ô đỗ này dành riêng cho xe điện (EV). Vui lòng chọn xe điện hoặc đổi sang ô đỗ tiêu chuẩn.');
@@ -378,6 +400,17 @@ export const BookingPage: React.FC = () => {
     if (!canAccessStep3 || !selectedVehicle) {
       toast.error('Vui lòng chọn xe và kiểm tra lại thời gian đặt.');
       return;
+    }
+
+    if (paymentMethod === 'wallet') {
+      if (!hasSufficientBalance) {
+        setIsTopupModalOpen(true);
+        return;
+      }
+      if (requiresWalletPin && walletPin.trim().length !== 6) {
+        toast.error('Giao dịch vượt hạn mức thanh toán nhanh. Vui lòng nhập mã PIN 6 chữ số của Ví SPACEIN.');
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -402,6 +435,34 @@ export const BookingPage: React.FC = () => {
         },
         fullName || userName || 'Khách hàng'
       );
+
+      if (paymentMethod === 'wallet') {
+        const payRes = await pay({
+          amount: newBooking.totalFee,
+          orderReferenceId: newBooking.id,
+          title: 'Đặt trước chỗ đỗ xe',
+          description: `Thanh toán giữ chỗ ${newBooking.slotCode} tại ${lotName}`,
+          lotName,
+          plateNumber: selectedVehicle.licensePlate,
+          pin: walletPin.trim() || undefined,
+        });
+
+        if (payRes.success) {
+          const isGuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(newBooking.id);
+          if (!isGuid) {
+            await bookingService.confirmPayment(newBooking.id).catch(() => {});
+          }
+          setWalletPin('');
+          toast.success(`Thanh toán thành công ${newBooking.totalFee.toLocaleString('vi-VN')} đ bằng Ví SPACEIN!`);
+          loadVehicles();
+          setActiveTab('history');
+          return;
+        }
+
+        toast.error(payRes.error?.message || 'Thanh toán Ví SPACEIN thất bại. Đơn đặt chỗ đang được giữ 15 phút để bạn thử lại.');
+        setActivePaymentBooking(newBooking);
+        return;
+      }
 
       toast.success(`Tạo đơn đặt chỗ ${newBooking.bookingCode} thành công!`);
       setActivePaymentBooking(newBooking);
@@ -1290,7 +1351,109 @@ export const BookingPage: React.FC = () => {
                           Phương thức thanh toán
                         </div>
 
-                        <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-[var(--primary)] bg-[var(--primary)]/5 flex items-center justify-between shadow-xs">
+                        {/* Option 1: SPACEIN PAY (1-Click Wallet) */}
+                        <div
+                          onClick={() => setPaymentMethod('wallet')}
+                          data-testid="payment-option-wallet"
+                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                            paymentMethod === 'wallet'
+                              ? 'border-[var(--primary)] bg-[var(--primary)]/5 shadow-xs'
+                              : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 text-[var(--primary)] flex items-center justify-center font-bold shrink-0">
+                                <Wallet className="size-5" />
+                              </div>
+                              <div>
+                                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                                  <span>SPACEIN PAY</span>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs">
+                                    Khuyên dùng • 1 Chạm
+                                  </span>
+                                </div>
+                                <div className="text-xs text-[var(--text-muted)] mt-0.5 flex items-center gap-2 flex-wrap">
+                                  <span>Số dư ví:</span>
+                                  <span className="font-bold text-[var(--text-main)] tabular-nums">
+                                    {wallet ? `${wallet.balance.toLocaleString('vi-VN')} ₫` : '...'}
+                                  </span>
+                                  {hasSufficientBalance ? (
+                                    <span className="text-[10px] font-semibold text-emerald-500">
+                                      (Đủ số dư)
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-semibold text-rose-500">
+                                      (Thiếu {missingAmount.toLocaleString('vi-VN')} ₫)
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            <div
+                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                paymentMethod === 'wallet'
+                                  ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                                  : 'border-[var(--border-main)]'
+                              }`}
+                            >
+                              {paymentMethod === 'wallet' && <Check className="size-3" />}
+                            </div>
+                          </div>
+
+                          {paymentMethod === 'wallet' && !hasSufficientBalance && (
+                            <div className="mt-3 pt-3 border-t border-[var(--border-main)] flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 text-xs text-amber-500">
+                                <AlertTriangle className="size-3.5 shrink-0" />
+                                <span>Số dư ví chưa đủ cho đơn đặt chỗ này</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setIsTopupModalOpen(true);
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1 shadow-xs hover:opacity-95 transition-all cursor-pointer"
+                              >
+                                <PlusCircle className="size-3.5" />
+                                <span>Nạp thêm {missingAmount.toLocaleString('vi-VN')} ₫</span>
+                              </button>
+                            </div>
+                          )}
+
+                          {paymentMethod === 'wallet' && hasSufficientBalance && requiresWalletPin && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="mt-3 pt-3 border-t border-[var(--border-main)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                            >
+                              <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                                <Lock className="size-3.5 text-[var(--primary)] shrink-0" />
+                                <span>Giao dịch trên {wallet?.limits.perTransaction.toLocaleString('vi-VN')} ₫ cần nhập mã PIN ví:</span>
+                              </div>
+                              <input
+                                type="password"
+                                inputMode="numeric"
+                                maxLength={6}
+                                value={walletPin}
+                                onChange={(e) => setWalletPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                placeholder="Nhập PIN 6 số"
+                                aria-label="Mã PIN Ví SPACEIN"
+                                className="w-full sm:w-36 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs font-bold tracking-widest text-center focus:outline-none focus:border-[var(--primary)]"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Option 2: VNPay / VietQR */}
+                        <div
+                          onClick={() => setPaymentMethod('vnpay')}
+                          data-testid="payment-option-vnpay"
+                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between ${
+                            paymentMethod === 'vnpay'
+                              ? 'border-[var(--primary)] bg-[var(--primary)]/5 shadow-xs'
+                              : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
+                          }`}
+                        >
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center font-bold shrink-0">
                               <CreditCard className="size-5" />
@@ -1299,7 +1462,7 @@ export const BookingPage: React.FC = () => {
                               <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                 <span>Cổng thanh toán VNPay</span>
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/25">
-                                  Khuyên dùng
+                                  VietQR / Thẻ
                                 </span>
                               </div>
                               <div className="text-xs text-[var(--text-muted)] mt-0.5">
@@ -1307,23 +1470,56 @@ export const BookingPage: React.FC = () => {
                               </div>
                             </div>
                           </div>
-                          <div className="w-5 h-5 rounded-full border-2 border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0">
-                            <Check className="size-3" />
+                          <div
+                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              paymentMethod === 'vnpay'
+                                ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                                : 'border-[var(--border-main)]'
+                            }`}
+                          >
+                            {paymentMethod === 'vnpay' && <Check className="size-3" />}
                           </div>
                         </div>
                       </div>
 
                       {/* Action Buttons in left card below billing summary & payment method */}
                       <div className="pt-2 space-y-3">
-                        <button
-                          type="button"
-                          disabled={isSubmitting || !selectedVehicle}
-                          onClick={handleProceedToPayment}
-                          className="w-full py-4 px-6 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-base shadow-md shadow-[var(--primary-glow)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
-                        >
-                          <CreditCard className="size-5" />
-                          <span>{isSubmitting ? 'Đang tạo đơn đặt chỗ...' : 'Tạo đặt chỗ & Thanh toán qua VNPay'}</span>
-                        </button>
+                        {paymentMethod === 'wallet' ? (
+                          hasSufficientBalance ? (
+                            <button
+                              type="button"
+                              disabled={isSubmitting || isActionLoading || !selectedVehicle}
+                              onClick={handleProceedToPayment}
+                              className="w-full py-4 px-6 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-base shadow-md shadow-[var(--primary-glow)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                            >
+                              <Wallet className="size-5" />
+                              <span>
+                                {isSubmitting || isActionLoading
+                                  ? 'Đang xử lý thanh toán ví...'
+                                  : `Thanh toán ${fees.totalFee.toLocaleString('vi-VN')} đ bằng Ví SPACEIN`}
+                              </span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setIsTopupModalOpen(true)}
+                              className="w-full py-4 px-6 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-base shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                            >
+                              <PlusCircle className="size-5" />
+                              <span>Nạp thêm {missingAmount.toLocaleString('vi-VN')} đ vào ví</span>
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isSubmitting || !selectedVehicle}
+                            onClick={handleProceedToPayment}
+                            className="w-full py-4 px-6 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-base shadow-md shadow-[var(--primary-glow)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                          >
+                            <CreditCard className="size-5" />
+                            <span>{isSubmitting ? 'Đang tạo đơn đặt chỗ...' : 'Tạo đặt chỗ & Thanh toán qua VNPay'}</span>
+                          </button>
+                        )}
 
                         <div className="flex items-center justify-between">
                           <button
@@ -1537,6 +1733,16 @@ export const BookingPage: React.FC = () => {
           }}
         />
       )}
+
+      {/* Modal nạp tiền trực tiếp tại trang Đặt chỗ */}
+      <TopupModal
+        isOpen={isTopupModalOpen}
+        onClose={() => {
+          setIsTopupModalOpen(false);
+          fetchWallet();
+        }}
+        defaultAmount={Math.max(50000, missingAmount)}
+      />
     </div>
   );
 };

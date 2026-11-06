@@ -60,7 +60,7 @@ export const StaffVehicleLookupView: React.FC = () => {
             placeholder="Nhập biển số xe cần tra cứu..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] font-mono font-bold focus:outline-none focus:border-[var(--primary)]"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] font-bold focus:outline-none focus:border-[var(--primary)]"
           />
         </div>
 
@@ -95,7 +95,7 @@ export const StaffVehicleLookupView: React.FC = () => {
                     <Car size={18} />
                   </div>
                   <div>
-                    <span className="font-mono font-extrabold text-base text-[var(--text-main)] tracking-wider">
+                    <span className="font-extrabold text-base text-[var(--text-main)] tracking-wider">
                       {v.licensePlate}
                     </span>
                     <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5">
@@ -121,7 +121,7 @@ export const StaffVehicleLookupView: React.FC = () => {
               <div className="grid grid-cols-3 gap-2 py-2 px-3 rounded-xl bg-[var(--bg-surface-2)] text-xs border border-[var(--border-main)]">
                 <div>
                   <span className="text-[10px] text-[var(--text-muted)] block">Vị trí đỗ</span>
-                  <strong className="text-[var(--text-main)] font-mono">{v.spotCode}</strong>
+                  <strong className="text-[var(--text-main)] font-bold">{v.spotCode}</strong>
                 </div>
                 <div>
                   <span className="text-[10px] text-[var(--text-muted)] block">Thời gian vào</span>
