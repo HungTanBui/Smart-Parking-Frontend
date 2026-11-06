@@ -1,0 +1,78 @@
+import * as signalR from '@microsoft/signalr';
+import { notificationService, type NotificationDto } from '../api/notification.service';
+
+const HUB_URL = import.meta.env.VITE_NOTIFICATION_HUB_URL || 'http://localhost:8080/hubs/notifications';
+const ACCESS_TOKEN_KEY = 'spacein_access_token';
+const RESTART_DELAY_MS = 5000;
+
+export interface NotificationHubHandlers {
+  onReceived: (notification: NotificationDto) => void;
+  /** Called after a reconnect: events sent while offline were missed, so the caller re-reads the count. */
+  onResync: () => void;
+}
+
+let connection: signalR.HubConnection | null = null;
+let wanted = false;
+let restartTimer: ReturnType<typeof setTimeout> | null = null;
+
+export const isTokenExpired = (token: string, now = Date.now()): boolean => {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.exp === 'number' && payload.exp * 1000 <= now;
+  } catch {
+    return false;
+  }
+};
+
+async function currentAccessToken(): Promise<string> {
+  const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+  if (token && isTokenExpired(token)) {
+    // apiClient refreshes the token pair on a 401 and stores it; any authenticated call triggers that once
+    await notificationService.getUnreadCount().catch(() => undefined);
+  }
+  return localStorage.getItem(ACCESS_TOKEN_KEY) ?? '';
+}
+
+async function connect(): Promise<void> {
+  if (!connection || connection.state !== signalR.HubConnectionState.Disconnected) return;
+  try {
+    await connection.start();
+  } catch (err) {
+    console.warn('[NotificationHub] Could not connect:', err);
+    scheduleRestart();
+  }
+}
+
+function scheduleRestart() {
+  if (!wanted || restartTimer) return;
+  restartTimer = setTimeout(() => {
+    restartTimer = null;
+    void connect();
+  }, RESTART_DELAY_MS);
+}
+
+/** Opens the user's notification connection (one per signed-in session). */
+export async function startNotificationHub(handlers: NotificationHubHandlers): Promise<void> {
+  wanted = true;
+  if (!connection) {
+    connection = new signalR.HubConnectionBuilder()
+      .withUrl(HUB_URL, { accessTokenFactory: currentAccessToken })
+      .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+      .configureLogging(signalR.LogLevel.Warning)
+      .build();
+    connection.on('NotificationReceived', handlers.onReceived);
+    connection.onreconnected(() => handlers.onResync());
+    // The server closes the connection when the token expires; reconnecting asks the factory for a fresh one
+    connection.onclose(() => scheduleRestart());
+  }
+  await connect();
+}
+
+export async function stopNotificationHub(): Promise<void> {
+  wanted = false;
+  if (restartTimer) clearTimeout(restartTimer);
+  restartTimer = null;
+  const closing = connection;
+  connection = null;
+  await closing?.stop().catch(() => undefined);
+}

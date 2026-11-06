@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Sun, Moon, Bell, ChevronDown, LogOut, UserCheck, Shield, Building2 } from 'lucide-react';
+import { User, Sun, Moon, ChevronDown, LogOut, UserCheck, Shield, Building2 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map';
 
@@ -229,13 +230,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         </button>
 
         {/* Notification Bell */}
-        <button
-          className="relative p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-          title="Thông báo"
-        >
-          <Bell size={18} />
-          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--primary)] ring-2 ring-[var(--bg-surface)]" />
-        </button>
+        {!isGuest && <NotificationBell />}
 
         {/* Guest Login Quick Action Button */}
         {isGuest && (

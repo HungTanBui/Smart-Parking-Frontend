@@ -29,6 +29,7 @@ import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useU
 import { Toaster } from 'sonner';
 import NaviChatbot from './components/landing/NaviChatbot';
 import BottomNavigationBar from './components/common/BottomNavigationBar';
+import NotificationListener from './components/notifications/NotificationListener';
 
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
 
@@ -313,6 +314,7 @@ function App() {
   return (
     <BrowserRouter>
       <Toaster richColors position="top-right" closeButton />
+      <NotificationListener />
       <Suspense fallback={
         <div className="w-screen h-screen flex items-center justify-center bg-[var(--bg-page)] text-[var(--text-muted)]">
           <div className="flex flex-col items-center gap-3">
