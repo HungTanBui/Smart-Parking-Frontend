@@ -187,9 +187,10 @@ describe('NotificationBell', () => {
     const toggle = within(panel).getByRole('button', { name: 'Phóng to danh sách thông báo' });
     const list = document.getElementById(toggle.getAttribute('aria-controls') as string)!;
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(list).toHaveClass('max-h-72', 'flex-1', 'min-h-0', 'overflow-y-auto');
+    // the list never collapses to 0px; on very short viewports the whole panel scrolls instead
+    expect(list).toHaveClass('max-h-72', 'flex-1', 'min-h-16', 'overflow-y-auto');
     // panel fits short/landscape viewports and keeps the footer link outside the scrolling list
-    expect(panel).toHaveClass('flex', 'flex-col', 'md:max-h-[calc(100dvh_-_5rem)]');
+    expect(panel).toHaveClass('flex', 'flex-col', 'overflow-y-auto', 'md:max-h-[calc(100dvh_-_5rem)]');
     expect(list).not.toContainElement(within(panel).getByRole('link', { name: 'Xem tất cả thông báo' }));
 
     fireEvent.click(toggle);
@@ -266,9 +267,16 @@ describe('NotificationBell', () => {
     fireEvent.click(more);
     expect(svc.list).toHaveBeenCalledTimes(2);
 
+    // focus must leave the button straight for the new item while it is still mounted, never via <body>
+    const onFocusOut = vi.fn((e: FocusEvent) => e.relatedTarget);
+    panel.addEventListener('focusout', onFocusOut);
     await act(async () => resolveNext(page([make('b'), make('c', { isRead: true })], 3)));
 
-    expect(within(panel).getByRole('button', { name: /Tiêu đề b/ })).toHaveFocus();
+    const first = within(panel).getByRole('button', { name: /Tiêu đề b/ });
+    expect(first).toHaveFocus();
+    expect(onFocusOut).toHaveBeenCalledTimes(1);
+    expect(onFocusOut.mock.results[0].value).toBe(first);
+    expect(more).not.toBeInTheDocument();
     expect(status).toHaveTextContent('Đã hết thông báo');
   });
 
@@ -290,9 +298,15 @@ describe('NotificationBell', () => {
     const more = await within(panel).findByRole('button', { name: 'Tải thêm' });
     more.focus();
 
+    const onFocusOut = vi.fn((e: FocusEvent) => e.relatedTarget);
+    panel.addEventListener('focusout', onFocusOut);
+
     fireEvent.click(more);
 
     await waitFor(() => expect(within(panel).getByText('Đã hết thông báo', { selector: 'span' })).toHaveFocus());
+    expect(onFocusOut).toHaveBeenCalledTimes(1);
+    expect(onFocusOut.mock.results[0].value).toBe(within(panel).getByText('Đã hết thông báo', { selector: 'span' }));
+    expect(more).not.toBeInTheDocument();
   });
 
   it('markAll_ShouldClearUnread_AndBeUnavailableWhenNothingUnread', async () => {

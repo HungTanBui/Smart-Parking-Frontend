@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Bell, Maximize2, Minimize2 } from 'lucide-react';
@@ -37,7 +37,7 @@ export const NotificationBell: React.FC = () => {
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const endRef = useRef<HTMLSpanElement>(null);
   // id of the first newly loaded item, or 'end'; set only when the "load more" button held focus
-  const pendingFocusRef = useRef<string | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<string | null>(null);
   const [moreAnnouncement, setMoreAnnouncement] = useState('');
 
   const hasMore = items.length < totalCount;
@@ -78,7 +78,7 @@ export const NotificationBell: React.FC = () => {
       setPage(page + 1);
       const more = items.length + fresh.length < next.totalCount;
       setMoreAnnouncement(more ? `Đã tải thêm ${fresh.length} thông báo` : 'Đã hết thông báo');
-      if (hadFocus) pendingFocusRef.current = fresh[0]?.id ?? (more ? null : 'end');
+      if (hadFocus) setPendingFocus(fresh[0]?.id ?? (more ? null : 'end'));
     } catch {
       toast.error('Không tải thêm được thông báo.');
     } finally {
@@ -92,15 +92,14 @@ export const NotificationBell: React.FC = () => {
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - LOAD_MORE_THRESHOLD_PX) void loadMore();
   };
 
-  // The button may unmount when the last page arrives; move focus on so it never falls to <body>
-  useEffect(() => {
-    const target = pendingFocusRef.current;
-    if (!target || isLoadingMore) return;
-    pendingFocusRef.current = null;
-    if (target === 'end') return endRef.current?.focus();
-    const index = items.findIndex((n) => n.id === target);
+  // The button stays mounted until focus has moved on (before paint; its onBlur clears pendingFocus),
+  // so focus never falls to <body>
+  useLayoutEffect(() => {
+    if (!pendingFocus || isLoadingMore) return;
+    if (pendingFocus === 'end') return endRef.current?.focus();
+    const index = items.findIndex((n) => n.id === pendingFocus);
     listRef.current?.children[index]?.querySelector<HTMLElement>('a, button')?.focus();
-  }, [items, isLoadingMore]);
+  }, [items, isLoadingMore, pendingFocus]);
 
   const toggle = () => {
     if (isOpen) return close(false);
@@ -204,8 +203,9 @@ export const NotificationBell: React.FC = () => {
           id={panelId}
           role="dialog"
           aria-labelledby={`${panelId}-title`}
-          // capped to the viewport (below md also above the fixed bottom tab bar) so the footer link stays reachable
-          className={`fixed left-2 right-2 top-16 z-50 flex flex-col max-h-[calc(100dvh_-_9rem_-_env(safe-area-inset-bottom))] md:max-h-[calc(100dvh_-_5rem)] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 ${
+          // capped to the viewport (below md also above the fixed bottom tab bar) so the footer link stays reachable;
+          // the panel itself scrolls when the viewport is shorter than header + minimum list + footer
+          className={`fixed left-2 right-2 top-16 z-50 flex flex-col overflow-y-auto overscroll-contain max-h-[calc(100dvh_-_9rem_-_env(safe-area-inset-bottom))] md:max-h-[calc(100dvh_-_5rem)] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 ${
             isExpanded ? 'sm:w-[36rem]' : 'sm:w-96'
           } rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150 text-left`}
         >
@@ -240,8 +240,9 @@ export const NotificationBell: React.FC = () => {
             id={listId}
             data-lenis-prevent
             onScroll={onListScroll}
-            // collapsed shows about three rows (~90px each); expanded uses most of the viewport
-            className={`${isExpanded ? 'max-h-[70vh]' : 'max-h-72'} flex-1 min-h-0 overflow-y-auto overscroll-contain`}
+            // collapsed shows about three rows (~90px each); expanded uses most of the viewport;
+            // min-h-16 keeps a focused row visible on very short viewports (fits 568x320 without panel scroll)
+            className={`${isExpanded ? 'max-h-[70vh]' : 'max-h-72'} flex-1 min-h-16 overflow-y-auto overscroll-contain`}
           >
             {status === 'loading' && (
               <div role="status" className="flex items-center justify-center gap-3 p-8 text-sm text-[var(--text-muted)]">
@@ -280,20 +281,22 @@ export const NotificationBell: React.FC = () => {
                   ))}
                 </ul>
                 <div className="px-4 py-2 border-t border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
-                  {hasMore || isLoadingMore ? (
+                  {(hasMore || isLoadingMore || pendingFocus) && (
                     // also the keyboard path, and the fallback when the list is too short to scroll;
                     // stays mounted while loading (aria-disabled) so focus is not lost
                     <button
                       ref={moreButtonRef}
                       type="button"
                       onClick={loadMore}
+                      onBlur={() => setPendingFocus(null)}
                       aria-disabled={isLoadingMore || undefined}
                       aria-busy={isLoadingMore || undefined}
                       className={`min-h-6 px-2 rounded-lg font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] aria-busy:cursor-wait ${focusRing}`}
                     >
                       {isLoadingMore ? 'Đang tải thêm…' : 'Tải thêm'}
                     </button>
-                  ) : (
+                  )}
+                  {!hasMore && !isLoadingMore && (
                     <span ref={endRef} tabIndex={-1} className="focus:outline-none">
                       Đã hết thông báo
                     </span>
