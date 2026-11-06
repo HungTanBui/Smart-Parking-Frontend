@@ -184,14 +184,18 @@ describe('NotificationBell', () => {
   it('expandToggle_ShouldSwitchBetweenCompactAndLargeList', async () => {
     renderBell();
     const panel = await openPanel();
-    const toggle = within(panel).getByRole('button', { name: 'Phóng to' });
+    const toggle = within(panel).getByRole('button', { name: 'Phóng to danh sách thông báo' });
     const list = document.getElementById(toggle.getAttribute('aria-controls') as string)!;
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(list).toHaveClass('max-h-60');
+    expect(list).toHaveClass('max-h-72', 'flex-1', 'min-h-0', 'overflow-y-auto');
+    // panel fits short/landscape viewports and keeps the footer link outside the scrolling list
+    expect(panel).toHaveClass('flex', 'flex-col', 'md:max-h-[calc(100dvh_-_5rem)]');
+    expect(list).not.toContainElement(within(panel).getByRole('link', { name: 'Xem tất cả thông báo' }));
 
     fireEvent.click(toggle);
 
-    expect(toggle).toHaveAccessibleName('Thu nhỏ');
+    // the name stays fixed; only the state flips
+    expect(toggle).toHaveAccessibleName('Phóng to danh sách thông báo');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(list).toHaveClass('max-h-[70vh]');
     expect(list).toHaveAttribute('data-lenis-prevent');
@@ -206,7 +210,9 @@ describe('NotificationBell', () => {
     renderBell();
     const panel = await openPanel();
     await within(panel).findAllByRole('listitem');
-    const list = document.getElementById(within(panel).getByRole('button', { name: 'Phóng to' }).getAttribute('aria-controls') as string)!;
+    const list = document.getElementById(
+      within(panel).getByRole('button', { name: 'Phóng to danh sách thông báo' }).getAttribute('aria-controls') as string
+    )!;
 
     // not near the bottom yet: nothing loads
     Object.defineProperties(list, {
@@ -220,9 +226,10 @@ describe('NotificationBell', () => {
     list.scrollTop = 740;
     fireEvent.scroll(list);
     fireEvent.scroll(list);
-    expect(within(panel).getByRole('status')).toHaveTextContent('Đang tải thêm…');
+    expect(within(panel).getByRole('button', { name: 'Đang tải thêm…' })).toHaveAttribute('aria-busy', 'true');
 
-    expect(await within(panel).findByText('Đã hết thông báo')).toBeInTheDocument();
+    await waitFor(() => expect(within(panel).getByRole('status')).toHaveTextContent('Đã hết thông báo'));
+    expect(within(panel).getByText('Đã hết thông báo', { selector: 'span' })).toBeInTheDocument();
     expect(svc.list).toHaveBeenCalledTimes(2);
     expect(svc.list).toHaveBeenLastCalledWith({ page: 2, pageSize: 10 });
     expect(within(panel).getAllByRole('listitem')).toHaveLength(12);
@@ -237,6 +244,55 @@ describe('NotificationBell', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Không tải thêm được thông báo.'));
     expect(within(panel).getByRole('button', { name: 'Tải thêm' })).toBeInTheDocument();
+  });
+
+  it('loadMoreButton_ShouldStayFocusable_ThenFocusFirstNewItem_AndAnnounce', async () => {
+    let resolveNext: (v: ReturnType<typeof page>) => void = () => {};
+    svc.list
+      .mockResolvedValueOnce(page([make('a', { isRead: true })], 3))
+      .mockReturnValueOnce(new Promise((res) => (resolveNext = res)));
+    renderBell();
+    const panel = await openPanel();
+    const more = await within(panel).findByRole('button', { name: 'Tải thêm' });
+    const status = within(panel).getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    more.focus();
+
+    fireEvent.click(more);
+
+    expect(more).toHaveTextContent('Đang tải thêm…');
+    expect(more).toHaveAttribute('aria-disabled', 'true');
+    expect(more).toHaveFocus();
+    fireEvent.click(more);
+    expect(svc.list).toHaveBeenCalledTimes(2);
+
+    await act(async () => resolveNext(page([make('b'), make('c', { isRead: true })], 3)));
+
+    expect(within(panel).getByRole('button', { name: /Tiêu đề b/ })).toHaveFocus();
+    expect(status).toHaveTextContent('Đã hết thông báo');
+  });
+
+  it('loadMore_WhenMoreRemain_ShouldAnnounceCount', async () => {
+    svc.list.mockResolvedValueOnce(page([make('a')], 5)).mockResolvedValueOnce(page([make('b'), make('c')], 5));
+    renderBell();
+    const panel = await openPanel();
+
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Tải thêm' }));
+
+    await waitFor(() => expect(within(panel).getByRole('status')).toHaveTextContent('Đã tải thêm 2 thông báo'));
+    expect(within(panel).getByRole('button', { name: 'Tải thêm' })).toBeInTheDocument();
+  });
+
+  it('loadMore_WhenOnlyDuplicatesArrive_ShouldFocusEndText', async () => {
+    svc.list.mockResolvedValueOnce(page([make('a')], 2)).mockResolvedValueOnce(page([make('a')], 1));
+    renderBell();
+    const panel = await openPanel();
+    const more = await within(panel).findByRole('button', { name: 'Tải thêm' });
+    more.focus();
+
+    fireEvent.click(more);
+
+    await waitFor(() => expect(within(panel).getByText('Đã hết thông báo', { selector: 'span' })).toHaveFocus());
   });
 
   it('markAll_ShouldClearUnread_AndBeUnavailableWhenNothingUnread', async () => {
@@ -272,6 +328,7 @@ describe('NotificationBell', () => {
     renderBell();
     const panel = await openPanel();
     expect(await within(panel).findByText('Bạn chưa có thông báo nào')).toBeInTheDocument();
+    expect(within(panel).getByText('Thông báo về đặt chỗ và xe ra vào sẽ hiện ở đây.')).toBeInTheDocument();
     fireEvent.click(bell(0));
 
     svc.list.mockRejectedValueOnce(new Error('down'));

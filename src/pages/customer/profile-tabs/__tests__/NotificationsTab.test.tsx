@@ -60,6 +60,7 @@ describe('NotificationsTab', () => {
 
     expect(screen.getByText('Đang tải thông báo…')).toHaveAttribute('role', 'status');
     expect(await screen.findByText('Bạn chưa có thông báo nào.')).toBeInTheDocument();
+    expect(screen.getByText('Thông báo về đặt chỗ và xe ra vào sẽ hiện ở đây.')).toBeInTheDocument();
     const markAll = screen.getByRole('button', { name: 'Đánh dấu đã đọc tất cả' });
     expect(markAll).toHaveAttribute('aria-disabled', 'true');
     expect(markAll).toHaveAccessibleDescription('Không có thông báo chưa đọc');
@@ -189,11 +190,37 @@ describe('NotificationsTab', () => {
       .mockResolvedValueOnce({ items: [make('1'), make('2')], page: 2, pageSize: 20, totalCount: 2 });
     renderTab();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Tải thêm' }));
+    const more = await screen.findByRole('button', { name: 'Tải thêm' });
+    more.focus();
+    fireEvent.click(more);
 
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
     expect(svc.list).toHaveBeenLastCalledWith({ page: 2, pageSize: 20 });
     expect(screen.queryByRole('button', { name: 'Tải thêm' })).not.toBeInTheDocument();
+    // focus moves to the first new item instead of dropping to <body>
+    expect(screen.getByRole('button', { name: /Tiêu đề 2/ })).toHaveFocus();
+    expect(screen.getAllByRole('status').some((s) => s.textContent === 'Đã hết thông báo')).toBe(true);
+  });
+
+  it('loadMore_WhileLoading_ShouldStayFocusedAndBusy_ThenAnnounceCount', async () => {
+    let resolveNext: (v: ReturnType<typeof page>) => void = () => {};
+    svc.list.mockResolvedValueOnce(page([make('1')], 5)).mockReturnValueOnce(new Promise((res) => (resolveNext = res)));
+    renderTab();
+    const more = await screen.findByRole('button', { name: 'Tải thêm' });
+    more.focus();
+
+    fireEvent.click(more);
+
+    expect(more).toHaveTextContent('Đang tải thêm…');
+    expect(more).toHaveAttribute('aria-busy', 'true');
+    expect(more).toHaveAttribute('aria-disabled', 'true');
+    expect(more).toHaveFocus();
+    fireEvent.click(more);
+    expect(svc.list).toHaveBeenCalledTimes(2);
+
+    await act(async () => resolveNext(page([make('2'), make('3')], 5)));
+    expect(screen.getAllByRole('status').some((s) => s.textContent === 'Đã tải thêm 2 thông báo')).toBe(true);
+    expect(screen.getByRole('button', { name: /Tiêu đề 2/ })).toHaveFocus();
   });
 
   it('loadMoreFailure_ShouldToastError', async () => {
@@ -203,7 +230,7 @@ describe('NotificationsTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tải thêm' }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('x'));
-    expect(screen.getByRole('button', { name: 'Tải thêm' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Tải thêm' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('hubPush_ShouldPrependNewNotificationOnce', async () => {
@@ -228,6 +255,7 @@ describe('NotificationsTab', () => {
       const toggle = within(group).getByRole('switch', { name: 'Email' });
       await waitFor(() => expect(toggle).toBeEnabled());
       expect(toggle).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByText('Đang bật')).toBeVisible();
       expect(toggle).toHaveAccessibleDescription(/email của bạn/);
       // A native <button> gets Enter/Space activation and tab focus from the browser
       expect(toggle.tagName).toBe('BUTTON');
@@ -237,6 +265,7 @@ describe('NotificationsTab', () => {
       fireEvent.click(toggle);
 
       await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+      expect(screen.getByText('Đang tắt')).toBeVisible();
       expect(svc.updatePreferences).toHaveBeenCalledWith({ emailEnabled: false });
       expect(within(group).getByRole('status')).toHaveTextContent('Đã lưu: tắt thông báo qua email.');
       expect(screen.queryByText(/Khuyến mãi/)).not.toBeInTheDocument();

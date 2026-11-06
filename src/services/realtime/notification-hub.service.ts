@@ -34,10 +34,13 @@ async function currentAccessToken(): Promise<string> {
 }
 
 async function connect(): Promise<void> {
-  if (!connection || connection.state !== signalR.HubConnectionState.Disconnected) return;
+  const c = connection;
+  if (!c || c.state !== signalR.HubConnectionState.Disconnected) return;
   try {
-    await connection.start();
+    await c.start();
   } catch (err) {
+    // A stop() during start (StrictMode double mount, logout) rejects this start; that connection is gone, so stay quiet
+    if (c !== connection) return;
     console.warn('[NotificationHub] Could not connect:', err);
     scheduleRestart();
   }

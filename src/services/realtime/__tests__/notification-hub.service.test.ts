@@ -160,6 +160,23 @@ describe('notification-hub.service', () => {
     expect(hub.connection.stop).toHaveBeenCalled();
   });
 
+  it('start_WhenStoppedBeforeStartRejects_ShouldNotWarnOrRestart', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let rejectStart: (err: Error) => void = () => {};
+    hub.connection.start.mockImplementationOnce(() => new Promise((_, rej) => (rejectStart = rej)));
+
+    // StrictMode: mount starts, unmount stops before the negotiation settles
+    const starting = startNotificationHub(handlers);
+    await stopNotificationHub();
+    rejectStart(new Error('stopped during negotiation'));
+    await starting;
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(hub.connection.start).toHaveBeenCalledTimes(1);
+  });
+
   it('stop_ShouldCancelPendingRestartAndIgnoreStopErrors', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'warn').mockImplementation(() => {});

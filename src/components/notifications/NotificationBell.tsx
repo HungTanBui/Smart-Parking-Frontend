@@ -33,6 +33,12 @@ export const NotificationBell: React.FC = () => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const requestRef = useRef(0);
   const loadingMoreRef = useRef(false);
+  const listRef = useRef<HTMLUListElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const endRef = useRef<HTMLSpanElement>(null);
+  // id of the first newly loaded item, or 'end'; set only when the "load more" button held focus
+  const pendingFocusRef = useRef<string | null>(null);
+  const [moreAnnouncement, setMoreAnnouncement] = useState('');
 
   const hasMore = items.length < totalCount;
 
@@ -61,13 +67,18 @@ export const NotificationBell: React.FC = () => {
     loadingMoreRef.current = true;
     setIsLoadingMore(true);
     const request = requestRef.current;
+    const hadFocus = document.activeElement === moreButtonRef.current;
     try {
       const next = await notificationService.list({ page: page + 1, pageSize: PAGE_SIZE });
       if (request !== requestRef.current) return;
       // A live prepend shifts the server pages by one, so drop what is already shown
-      setItems((prev) => [...prev, ...next.items.filter((n) => !prev.some((p) => p.id === n.id))]);
+      const fresh = next.items.filter((n) => !items.some((p) => p.id === n.id));
+      setItems((prev) => [...prev, ...fresh.filter((n) => !prev.some((p) => p.id === n.id))]);
       setTotalCount(next.totalCount);
       setPage(page + 1);
+      const more = items.length + fresh.length < next.totalCount;
+      setMoreAnnouncement(more ? `Đã tải thêm ${fresh.length} thông báo` : 'Đã hết thông báo');
+      if (hadFocus) pendingFocusRef.current = fresh[0]?.id ?? (more ? null : 'end');
     } catch {
       toast.error('Không tải thêm được thông báo.');
     } finally {
@@ -81,9 +92,20 @@ export const NotificationBell: React.FC = () => {
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - LOAD_MORE_THRESHOLD_PX) void loadMore();
   };
 
+  // The button may unmount when the last page arrives; move focus on so it never falls to <body>
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (!target || isLoadingMore) return;
+    pendingFocusRef.current = null;
+    if (target === 'end') return endRef.current?.focus();
+    const index = items.findIndex((n) => n.id === target);
+    listRef.current?.children[index]?.querySelector<HTMLElement>('a, button')?.focus();
+  }, [items, isLoadingMore]);
+
   const toggle = () => {
     if (isOpen) return close(false);
     setIsOpen(true);
+    setMoreAnnouncement('');
     void load();
   };
 
@@ -150,7 +172,6 @@ export const NotificationBell: React.FC = () => {
     }
   };
 
-  const sizeLabel = isExpanded ? 'Thu nhỏ' : 'Phóng to';
 
   return (
     <div className="relative" ref={rootRef}>
@@ -183,11 +204,12 @@ export const NotificationBell: React.FC = () => {
           id={panelId}
           role="dialog"
           aria-labelledby={`${panelId}-title`}
-          className={`fixed left-2 right-2 top-16 z-50 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 ${
+          // capped to the viewport (below md also above the fixed bottom tab bar) so the footer link stays reachable
+          className={`fixed left-2 right-2 top-16 z-50 flex flex-col max-h-[calc(100dvh_-_9rem_-_env(safe-area-inset-bottom))] md:max-h-[calc(100dvh_-_5rem)] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 ${
             isExpanded ? 'sm:w-[36rem]' : 'sm:w-96'
           } rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150 text-left`}
         >
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-[var(--border-main)]">
+          <div className="flex shrink-0 items-center gap-2 px-4 py-3 border-b border-[var(--border-main)]">
             <h2 id={`${panelId}-title`} className="text-sm font-bold text-[var(--text-main)] mr-auto">
               Thông báo
             </h2>
@@ -205,8 +227,9 @@ export const NotificationBell: React.FC = () => {
               onClick={() => setIsExpanded(!isExpanded)}
               aria-expanded={isExpanded}
               aria-controls={listId}
-              aria-label={sizeLabel}
-              title={sizeLabel}
+              // fixed name, the state is in aria-expanded; a changing name would be announced twice
+              aria-label="Phóng to danh sách thông báo"
+              title={isExpanded ? 'Thu nhỏ' : 'Phóng to'}
               className={`flex items-center justify-center min-w-7 min-h-7 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] ${focusRing}`}
             >
               {isExpanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
@@ -217,8 +240,8 @@ export const NotificationBell: React.FC = () => {
             id={listId}
             data-lenis-prevent
             onScroll={onListScroll}
-            // collapsed shows about three rows; expanded uses most of the viewport
-            className={`${isExpanded ? 'max-h-[70vh]' : 'max-h-60'} overflow-y-auto overscroll-contain`}
+            // collapsed shows about three rows (~90px each); expanded uses most of the viewport
+            className={`${isExpanded ? 'max-h-[70vh]' : 'max-h-72'} flex-1 min-h-0 overflow-y-auto overscroll-contain`}
           >
             {status === 'loading' && (
               <div role="status" className="flex items-center justify-center gap-3 p-8 text-sm text-[var(--text-muted)]">
@@ -241,12 +264,15 @@ export const NotificationBell: React.FC = () => {
             )}
 
             {status === 'ready' && items.length === 0 && (
-              <p className="p-8 text-center text-sm text-[var(--text-muted)]">Bạn chưa có thông báo nào</p>
+              <div className="p-8 text-center text-sm">
+                <p className="text-[var(--text-main)]">Bạn chưa có thông báo nào</p>
+                <p className="mt-1 text-[var(--text-muted)]">Thông báo về đặt chỗ và xe ra vào sẽ hiện ở đây.</p>
+              </div>
             )}
 
             {status === 'ready' && items.length > 0 && (
               <>
-                <ul aria-label="Thông báo mới nhất" className="divide-y divide-[var(--border-main)]">
+                <ul ref={listRef} aria-label="Thông báo mới nhất" className="divide-y divide-[var(--border-main)]">
                   {items.map((n) => (
                     <li key={n.id}>
                       <NotificationItem notification={n} onActivate={activate} />
@@ -254,26 +280,34 @@ export const NotificationBell: React.FC = () => {
                   ))}
                 </ul>
                 <div className="px-4 py-2 border-t border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
-                  {isLoadingMore ? (
-                    <span role="status">Đang tải thêm…</span>
-                  ) : hasMore ? (
-                    // also the keyboard path, and the fallback when the list is too short to scroll
+                  {hasMore || isLoadingMore ? (
+                    // also the keyboard path, and the fallback when the list is too short to scroll;
+                    // stays mounted while loading (aria-disabled) so focus is not lost
                     <button
+                      ref={moreButtonRef}
                       type="button"
                       onClick={loadMore}
-                      className={`min-h-6 px-2 rounded-lg font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] ${focusRing}`}
+                      aria-disabled={isLoadingMore || undefined}
+                      aria-busy={isLoadingMore || undefined}
+                      className={`min-h-6 px-2 rounded-lg font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] aria-busy:cursor-wait ${focusRing}`}
                     >
-                      Tải thêm
+                      {isLoadingMore ? 'Đang tải thêm…' : 'Tải thêm'}
                     </button>
                   ) : (
-                    <span>Đã hết thông báo</span>
+                    <span ref={endRef} tabIndex={-1} className="focus:outline-none">
+                      Đã hết thông báo
+                    </span>
                   )}
                 </div>
               </>
             )}
           </div>
 
-          <div className="border-t border-[var(--border-main)] p-2">
+          <p role="status" className="sr-only">
+            {moreAnnouncement}
+          </p>
+
+          <div className="shrink-0 border-t border-[var(--border-main)] p-2">
             <Link
               to="/profile?tab=notifications"
               onClick={() => close(false)}

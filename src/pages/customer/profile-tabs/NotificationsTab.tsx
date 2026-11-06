@@ -24,6 +24,12 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
   const [page, setPage] = useState(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const [moreAnnouncement, setMoreAnnouncement] = useState('');
+  const listRef = useRef<HTMLUListElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const endRef = useRef<HTMLParagraphElement>(null);
+  // id of the first newly loaded item, or 'end'; set only when the "load more" button held focus
+  const pendingFocusRef = useRef<string | null>(null);
 
   const [emailEnabled, setEmailEnabled] = useState<boolean | null>(null);
   const [isSavingPrefs, setIsSavingPrefs] = useState(false);
@@ -62,6 +68,16 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
     setTotalCount((count) => count + 1);
   }, [lastReceived, status, items]);
 
+  // The button unmounts when the last page arrives; move focus on so it never falls to <body>
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (!target || isLoadingMore) return;
+    pendingFocusRef.current = null;
+    if (target === 'end') return endRef.current?.focus();
+    const index = items.findIndex((n) => n.id === target);
+    listRef.current?.children[index]?.querySelector<HTMLElement>('a, button')?.focus();
+  }, [items, isLoadingMore]);
+
   if (!isActive) return null;
 
   const hasUnread = items.some((n) => !n.isRead);
@@ -94,13 +110,22 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
     }
   };
 
+  const hasMore = items.length < totalCount;
+
+  // aria-disabled while loading, not disabled, so the focused button keeps focus
   const loadMore = async () => {
+    if (isLoadingMore) return;
     setIsLoadingMore(true);
+    const hadFocus = document.activeElement === moreButtonRef.current;
     try {
       const next = await notificationService.list({ page: page + 1, pageSize: PAGE_SIZE });
-      setItems((prev) => [...prev, ...next.items.filter((n) => !prev.some((p) => p.id === n.id))]);
+      const fresh = next.items.filter((n) => !items.some((p) => p.id === n.id));
+      setItems((prev) => [...prev, ...fresh.filter((n) => !prev.some((p) => p.id === n.id))]);
       setTotalCount(next.totalCount);
       setPage(page + 1);
+      const more = items.length + fresh.length < next.totalCount;
+      setMoreAnnouncement(more ? `Đã tải thêm ${fresh.length} thông báo` : 'Đã hết thông báo');
+      if (hadFocus) pendingFocusRef.current = fresh[0]?.id ?? (more ? null : 'end');
     } catch (err) {
       toast.error(errorMessage(err, 'Không tải thêm được thông báo.'));
     } finally {
@@ -179,32 +204,44 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
         )}
 
         {status === 'ready' && items.length === 0 && (
-          <p className="p-8 text-center text-sm text-[var(--text-muted)]">Bạn chưa có thông báo nào.</p>
+          <div className="p-8 text-center text-sm">
+            <p className="text-[var(--text-main)]">Bạn chưa có thông báo nào.</p>
+            <p className="mt-1 text-[var(--text-muted)]">Thông báo về đặt chỗ và xe ra vào sẽ hiện ở đây.</p>
+          </div>
         )}
 
         {status === 'ready' && items.length > 0 && (
           <>
-            <ul aria-label="Danh sách thông báo" className="divide-y divide-[var(--border-main)]">
+            <ul ref={listRef} aria-label="Danh sách thông báo" className="divide-y divide-[var(--border-main)]">
               {items.map((n) => (
                 <li key={n.id}>
                   <NotificationItem notification={n} onActivate={markRead} />
                 </li>
               ))}
             </ul>
-            {items.length < totalCount && (
+            {hasMore || isLoadingMore ? (
               <div className="p-4 flex justify-center border-t border-[var(--border-main)]">
                 <button
+                  ref={moreButtonRef}
                   type="button"
                   onClick={loadMore}
-                  disabled={isLoadingMore}
-                  className={`px-4 py-2 rounded-xl border border-[var(--border-main)] text-sm font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] disabled:cursor-wait ${focusRing}`}
+                  aria-disabled={isLoadingMore || undefined}
+                  aria-busy={isLoadingMore || undefined}
+                  className={`px-4 py-2 rounded-xl border border-[var(--border-main)] text-sm font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] aria-busy:cursor-wait ${focusRing}`}
                 >
-                  {isLoadingMore ? 'Đang tải…' : 'Tải thêm'}
+                  {isLoadingMore ? 'Đang tải thêm…' : 'Tải thêm'}
                 </button>
               </div>
+            ) : (
+              <p ref={endRef} tabIndex={-1} className="p-4 text-center text-sm text-[var(--text-muted)] border-t border-[var(--border-main)] focus:outline-none">
+                Đã hết thông báo
+              </p>
             )}
           </>
         )}
+        <p role="status" className="sr-only">
+          {moreAnnouncement}
+        </p>
       </div>
 
       <form className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs" onSubmit={(e) => e.preventDefault()}>
@@ -228,27 +265,33 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
                 Gửi thêm bản sao thông báo đặt chỗ, thanh toán và gửi xe tới email của bạn.
               </span>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={emailEnabled === true}
-              aria-labelledby="pref-email-label"
-              aria-describedby="pref-email-desc"
-              disabled={emailEnabled === null}
-              aria-disabled={isSavingPrefs || undefined}
-              aria-busy={isSavingPrefs || undefined}
-              onClick={toggleEmail}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait aria-busy:opacity-60 ${
-                emailEnabled ? 'bg-[var(--primary)] border-[var(--primary)]' : 'bg-[var(--bg-surface-2)] border-[var(--text-muted)]'
-              } ${focusRing}`}
-            >
-              <span
-                aria-hidden="true"
-                className={`inline-block h-4 w-4 rounded-full transition-transform ${
-                  emailEnabled ? 'translate-x-5 bg-[var(--bg-surface)]' : 'translate-x-0.5 bg-[var(--text-muted)]'
-                }`}
-              />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {/* visible state text so the switch does not rely on colour alone; hidden from AT, aria-checked already says it */}
+              <span aria-hidden="true" className="text-sm font-semibold text-[var(--text-main)]">
+                {emailEnabled === null ? '' : emailEnabled ? 'Đang bật' : 'Đang tắt'}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={emailEnabled === true}
+                aria-labelledby="pref-email-label"
+                aria-describedby="pref-email-desc"
+                disabled={emailEnabled === null}
+                aria-disabled={isSavingPrefs || undefined}
+                aria-busy={isSavingPrefs || undefined}
+                onClick={toggleEmail}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait aria-busy:opacity-60 ${
+                  emailEnabled ? 'bg-[var(--primary)] border-[var(--primary)]' : 'bg-[var(--bg-surface-2)] border-[var(--text-muted)]'
+                } ${focusRing}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                    emailEnabled ? 'translate-x-5 bg-[var(--bg-surface)]' : 'translate-x-0.5 bg-[var(--text-muted)]'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
 
           <p
