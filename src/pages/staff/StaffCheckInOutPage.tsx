@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
 import { LogIn, LogOut, ShieldAlert, ChevronDown } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import UploadZone, { UploadZoneHandle } from '@/components/checkin/UploadZone';
@@ -512,8 +512,6 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
   return (
     <div className="min-h-screen lg:h-screen w-full flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors overflow-y-auto lg:overflow-hidden">
-      <Toaster richColors position="top-right" closeButton />
-
       {/* Giữ Header SPACEIN chung của hệ thống */}
       <LotDetailHeader activeTab="home" />
 
