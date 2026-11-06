@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
-import { ShieldAlert, Layers2, Cuboid } from 'lucide-react';
+import { ShieldAlert, Car, X, Layers2, Cuboid } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
@@ -14,6 +14,7 @@ import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import UndergroundParkingSVGMap from '@/components/lot-detail/UndergroundParkingSVGMap';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
+import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
@@ -409,10 +410,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       });
       return;
     }
-    const bookingCode = Math.floor(100000 + Math.random() * 900000);
-    toast.success(`Xác nhận giữ chỗ thành công cho ô: ${spotId}`, {
-      description: `Mã đặt chỗ: PK-${bookingCode}`,
-    });
+    const cleanId = cleanSlotCode(spotId);
+    const floorIndex = currentFloor ?? 0;
+    const floorName = floorList.find((f) => f.index === floorIndex)?.label || `Tầng ${floorIndex}`;
+    const isEV = selectedSpot?.id === cleanId ? (selectedSpot?.zone?.toLowerCase().includes('ev') || selectedSpot?.pricePer90Min === '35.000 đ') : false;
+
+    navigate(
+      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotName=${encodeURIComponent(lotName)}&slotCode=${encodeURIComponent(cleanId)}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=${isEV ? 'ev' : 'standard'}`
+    );
   };
 
   const handleTabChange = (tab: 'overview' | 'pricing') => {
@@ -479,7 +484,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     : null;
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">
+    <div className="w-full h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">
       {/* 1. Header (Navbar chuẩn theo thiết kế SPACEIN) */}
       <LotDetailHeader activeTab={isStaff ? "map" : "find"} />
 
@@ -534,6 +539,58 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                     </option>
                   ))}
                 </select>
+              </div>
+            )}
+
+            {/* Nút đặt chỗ ở góc trên bên trái của khu vực hiển thị mô hình bãi xe */}
+            {!isStaff && (
+              <div className="absolute top-3.5 left-4 md:left-6 z-20 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedSpot) {
+                      handleBookSpot(selectedSpot.id);
+                    } else {
+                      navigate(`/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotName=${encodeURIComponent(lotName)}`);
+                    }
+                  }}
+                  className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xl transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-[0.98] ${
+                    selectedSpot
+                      ? 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-[var(--primary-glow)] ring-2 ring-[var(--primary)]/30'
+                      : 'bg-[var(--bg-surface)]/90 hover:bg-[var(--primary)] hover:text-[var(--on-primary)] backdrop-blur-md border border-[var(--border-main)] text-[var(--text-main)] group'
+                  }`}
+                  title={selectedSpot ? `Đặt chỗ ô ${selectedSpot.id}` : 'Đặt chỗ bãi xe này'}
+                >
+                  <Car className={`size-4 ${selectedSpot ? '' : 'text-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors'}`} />
+                  <span>
+                    {selectedSpot ? (
+                      <>
+                        Đặt chỗ ô <span className="font-mono text-sm sm:text-base font-extrabold">{selectedSpot.id}</span>
+                        {selectedSpot.zone && (
+                          <span className="text-xs font-normal opacity-90 ml-1">({selectedSpot.zone})</span>
+                        )}
+                      </>
+                    ) : (
+                      'Đặt chỗ'
+                    )}
+                  </span>
+                </button>
+
+                {selectedSpot && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSpot(null);
+                      setFocusSlot(null);
+                      bus.emit('slot:clear-selection');
+                    }}
+                    className="p-2.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] shadow-xl transition-all cursor-pointer"
+                    title="Hủy chọn ô"
+                    aria-label="Hủy chọn ô"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
               </div>
             )}
 
@@ -695,9 +752,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
           </div>
 
-          {/* Dòng chú thích, hướng dẫn và thông tin slot được chọn bên dưới */}
+          {/* Dòng chú thích, hướng dẫn bên dưới (đã loại bỏ dòng chọn ô cho khách theo yêu cầu) */}
           <MapLegend
-            selectedSpot={selectedSpot}
+            selectedSpot={isStaff ? selectedSpot : null}
             isStaff={isStaff}
             occupiedPlate={isStaff ? (activeSession?.entryLicensePlate || selectedSpot?.vehicle?.plate) : undefined}
             onOpenSessionDetail={isStaff ? () => setIsDetailModalOpen(true) : undefined}
@@ -709,6 +766,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
           />
         </main>
       </div>
+
+      {/* Customers are warned before driving in while dynamic pricing applies (US-6.2) */}
+      {!isStaff && <DynamicPricingNotice lotId={facilityInfo?.id} />}
 
       {/* Modal xem chi tiết phiên gửi xe giống bên lịch sử khi nhấn Chi tiết */}
       {isDetailModalOpen && sessionForModal && (

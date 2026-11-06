@@ -6,7 +6,7 @@ import { PrivacyTab } from './profile-tabs/PrivacyTab';
 import { SupportTab } from './profile-tabs/SupportTab';
 import { profileService } from '../../services/mock/profileService';
 import { userService, UserProfileData } from '../../services/api/user.service';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { toast } from 'sonner';
@@ -25,10 +25,20 @@ const UserProfilePage: React.FC = () => {
   const [userData, setUserData] = useState(() => profileService.getMockDataSync());
   const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab') || searchParams.get('section');
   const { role: storeRole, accessToken, isLoggedIn, logout } = useUserStore();
   const { wallet, fetchWallet } = useWalletStore();
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
-  const [activeSection, setActiveSection] = useState('personal-info');
+  const [activeSection, setActiveSection] = useState(() => (requestedTab === 'transactions' ? 'personal-info' : requestedTab || 'personal-info'));
+
+  useEffect(() => {
+    if (requestedTab === 'transactions') {
+      navigate('/booking?tab=history', { replace: true });
+    } else if (requestedTab) {
+      setActiveSection(requestedTab);
+    }
+  }, [requestedTab, navigate]);
 
   // Role permissions per user specification:
   // - profile & security: [admin, manager, staff, user]
@@ -47,7 +57,6 @@ const UserProfilePage: React.FC = () => {
   const canViewNotifications = isUser || isManager || isStaff;
   const canViewPrivacy = isUser;
   const canViewSupport = isUser || isManager || isStaff;
-  const canViewDebtCard = isUser; // Only customers have personal parking debts
 
   // Ensure activeSection is allowed for current role
   useEffect(() => {
@@ -162,7 +171,7 @@ const UserProfilePage: React.FC = () => {
                 </div>
 
                 {/* Ví điện tử SPACEIN Card (Visible to customer/user) */}
-                {canViewDebtCard && (
+                {isUser && (
                   <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs relative overflow-hidden">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
@@ -200,38 +209,6 @@ const UserProfilePage: React.FC = () => {
                     </button>
                   </div>
                 )}
-
-                {/* Outstanding Debt Alert Card (Only visible to customer/user) */}
-                {canViewDebtCard && (
-                  <div className="p-4 rounded-2xl border relative overflow-hidden bg-[var(--warning-card-bg)] border-[var(--warning-card-border)] text-[var(--warning-card-text)]">
-                    <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                      UNIMPLEMENTED
-                    </span>
-                    <div className="flex items-start gap-3">
-                      <div className="p-2 rounded-xl bg-amber-500/20 text-amber-500 flex-shrink-0">
-                        <span className="material-symbols-outlined text-[20px]">warning</span>
-                      </div>
-                      <div className="flex flex-col flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-bold text-[var(--warning-card-title)]">Công nợ quá hạn</span>
-                          <span className="font-extrabold text-[var(--warning-card-title)]">{userData.debtAmount.toLocaleString('vi-VN')} ₫</span>
-                        </div>
-                        <p className="text-xs opacity-90 mt-1">
-                          {userData.debtLocation}. Vui lòng tất toán để giữ tính năng mở barie tự động.
-                        </p>
-                        <div className="mt-3 flex items-center gap-2">
-                          <button className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold hover:bg-[var(--primary-hover)] transition-all flex-1 shadow-xs cursor-pointer" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
-                            Thanh toán ngay
-                          </button>
-                          <button className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] text-xs font-medium transition-colors cursor-pointer" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
-                            Chi tiết
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {/* Main Navigation Group Lists */}
                 <div className="bg-[var(--bg-surface)] rounded-2xl p-2.5 border border-[var(--border-main)] shadow-xs flex flex-col gap-3">
                   {/* Group 1: Account & Identity */}
@@ -288,19 +265,19 @@ const UserProfilePage: React.FC = () => {
                     <div>
                       <span className="px-3 text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">Tài chính &amp; Thông báo</span>
                       <div className="mt-1 flex flex-col gap-1">
-                        {/* Transactions: [user] */}
+                        {/* Transactions: [user] - Links to booking history */}
                         {canViewTransactions && (
                           <button
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'transactions' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent"
                             id="nav-transactions"
-                            onClick={() => setActiveSection('transactions')}
+                            onClick={() => navigate('/booking?tab=history')}
                             type="button"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="material-symbols-outlined text-[20px]">receipt_long</span>
-                              <span className="text-xs sm:text-sm">Giao dịch &amp; Hóa đơn</span>
+                              <span className="material-symbols-outlined text-[20px] text-[var(--primary)]">receipt_long</span>
+                              <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">Giao dịch &amp; Hóa đơn</span>
                             </div>
-                            <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 border border-red-500/20 text-[10px] font-bold">{userData.debtCount} nợ</span>
+                            <span className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
                           </button>
                         )}
 

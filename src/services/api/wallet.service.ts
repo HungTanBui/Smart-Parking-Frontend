@@ -1429,6 +1429,7 @@ export class ApiWalletService implements WalletService {
       try {
         const res = await this.apiPayBooking({
           bookingId: input.orderReferenceId,
+          pin: input.pin,
           note: input.description,
         });
 
@@ -1459,8 +1460,11 @@ export class ApiWalletService implements WalletService {
         if (err instanceof ApiError) {
           let code: WalletErrorCode = 'UNKNOWN';
           const msgLower = (err.message || '').toLowerCase();
-          if (msgLower.includes('số dư') || msgLower.includes('không đủ')) code = 'INSUFFICIENT_BALANCE';
+          if (err.code === 'INSUFFICIENT_WALLET_BALANCE' || msgLower.includes('số dư') || msgLower.includes('không đủ')) code = 'INSUFFICIENT_BALANCE';
           else if (err.code === 'WALLET_LOCKED' || msgLower.includes('khóa')) code = 'WALLET_LOCKED';
+          else if (err.code === 'PIN_REQUIRED' || err.code === 'WALLET_PIN_NOT_SET') code = 'PIN_REQUIRED';
+          else if (err.code === 'INVALID_WALLET_PIN') code = 'PIN_INVALID';
+          else if (err.code === 'DAILY_SPENDING_LIMIT_EXCEEDED') code = 'LIMIT_EXCEEDED';
           return { ok: false, error: { code, message: err.message } };
         }
       }

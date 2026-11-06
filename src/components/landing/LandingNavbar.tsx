@@ -24,13 +24,13 @@ export const LandingNavbar: React.FC = () => {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 w-full h-14 sm:h-[58px] flex items-stretch justify-between ${isScrolled
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 w-full h-15 flex items-stretch justify-between ${isScrolled
         ? 'bg-white/95 backdrop-blur-md shadow-sm'
         : 'bg-white'
         }`}
     >
       {/* Left: Brand Logo */}
-      <div className="flex items-center pl-4 sm:pl-6 lg:pl-10 h-full">
+      <div className="flex items-center px-4 md:px-10 h-full">
         <Link to={isLoggedIn ? homePathForRole(role) : '/'} className="flex items-center gap-3 group shrink-0">
           <img
             src="/landing/spacein-logo.png"

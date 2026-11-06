@@ -1,76 +1,217 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { BookingPage } from '../BookingPage';
-import { walletService } from '@/services/api/wallet.service';
 import { useWalletStore } from '@/stores/useWalletStore';
+import { vehicleService } from '@/services/api/vehicle.service';
+import { bookingService } from '@/services/api/booking.service';
+import { useUserStore } from '@/stores/useUserStore';
 
 vi.mock('@/components/lot-detail/LotDetailHeader', () => ({
   default: () => <div data-testid="mock-header">LotDetailHeader</div>,
 }));
 
-vi.mock('@/components/payment/VnpayCheckoutButton', () => ({
-  VnpayCheckoutButton: ({ buttonText }: any) => (
-    <button data-testid="mock-vnpay-button">{buttonText}</button>
-  ),
+vi.mock('@/services/realtime/signalr.service', () => ({
+  SignalRService: {
+    onSlotStatusChanged: vi.fn(() => () => {}),
+    onFloorCapacityChanged: vi.fn(() => () => {}),
+  },
 }));
 
-describe('BookingPage Wallet Payment Option', () => {
-  beforeEach(async () => {
-    await walletService.resetMock();
-    await useWalletStore.getState().fetchWallet();
+vi.mock('@/services/api/parking-spot.service', () => ({
+  ParkingSpotService: {
+    getFacilityInfo: vi.fn().mockResolvedValue(null),
+    getSlots: vi.fn().mockResolvedValue([]),
+  },
+}));
+
+vi.mock('@/services/api/parking-lot.service', () => ({
+  ParkingLotService: {
+    getCurrentPricing: vi.fn().mockResolvedValue({
+      hourlyPrice: 20000,
+      overnightFee: 50000,
+      graceMinutes: 15,
+      monthlyFee: 1600000,
+      overnightStart: '22:00',
+      overnightEnd: '06:00',
+    }),
+  },
+}));
+
+const mockVehicles = [
+  {
+    id: 'veh-wallet-01',
+    vehicleCode: 'veh-01',
+    licensePlate: '51H-888.88',
+    normalizedPlate: '51H88888',
+    provinceCode: '51',
+    provinceName: 'TP. Hồ Chí Minh',
+    vehicleType: 'Car',
+    brand: 'Mercedes-Benz',
+    model: 'C200',
+    nickname: 'Mercedes-Benz C200',
+    color: 'Trắng',
+    type: 'gas/oil',
+    typeLabel: 'Xăng / Dầu',
+    isPrimary: true,
+    isShared: false,
+    accessRole: 'Owner',
+    autoPayment: true,
+  },
+];
+
+describe('BookingPage Wallet Payment Option (3-Step Wizard)', () => {
+  let mockBookings: any[] = [];
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    mockBookings = [];
+
+    vi.spyOn(vehicleService, 'getMyVehicles').mockResolvedValue({
+      status: 200,
+      success: true,
+      vehicles: [...mockVehicles] as any,
+    });
+
+    vi.spyOn(bookingService, 'createBooking').mockImplementation(async (dto: any) => {
+      const booking = {
+        id: '11111111-2222-3333-4444-555555555555',
+        bookingCode: 'BK-WALLET1',
+        lotId: dto.lotId || 'bai-xe-nguyen-hue',
+        lotName: dto.lotName || 'Bãi xe nhiều tầng A',
+        lotAddress: dto.lotAddress || '332 Tô Hiến Thành',
+        floorNumber: dto.floorNumber ?? 0,
+        floorName: dto.floorName || 'Tầng G',
+        slotCode: dto.slotCode || 'A-01',
+        slotType: dto.slotType || 'standard',
+        vehicleId: dto.vehicleId || 'veh-wallet-01',
+        licensePlate: dto.licensePlate || '51H-888.88',
+        vehicleModel: dto.vehicleModel || 'Mercedes-Benz C200',
+        bookingType: dto.bookingType || 'hourly',
+        startDate: dto.date || '2026-11-06',
+        endDate: dto.endDate || '2026-11-06',
+        startTime: dto.startTime || '09:00',
+        endTime: dto.endTime || '12:00',
+        totalFee: 80000,
+        status: 'pending_payment',
+        paymentStatus: 'unpaid',
+        paymentMethod: 'SPACEIN PAY',
+        paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        remainingSeconds: 900,
+        createdAt: new Date().toISOString(),
+      };
+      mockBookings.unshift(booking);
+      return booking as any;
+    });
+
+    vi.spyOn(bookingService, 'getMyBookings').mockImplementation(async () => ({
+      items: [...mockBookings],
+      totalCount: mockBookings.length,
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    }));
+
+    useUserStore.setState({
+      isLoggedIn: true,
+      role: 'user',
+      userName: 'Nguyễn Văn A',
+      fullName: 'Nguyễn Văn A',
+    });
+
+    useWalletStore.setState({
+      wallet: {
+        id: 'wal-01',
+        userId: 'usr-01',
+        balance: 250000,
+        withdrawableBalance: 250000,
+        points: 1200,
+        tier: 'Gold',
+        cardNumber: '8899 •••• •••• 2026',
+        status: 'active',
+        hasPin: true,
+        hideBalance: false,
+        lowBalanceThreshold: 50000,
+        limits: { perTransaction: 500000, perDay: 5000000 },
+        createdAt: new Date().toISOString(),
+      },
+      fetchWallet: vi.fn().mockResolvedValue(undefined),
+    });
   });
 
-  const renderBooking = () => {
-    return render(
-      <MemoryRouter initialEntries={['/booking?spotId=1-A01&lotName=Bãi xe nhiều tầng A']}>
+  const advanceToStep3 = async (initialUrl = '/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01') => {
+    render(
+      <MemoryRouter initialEntries={[initialUrl]}>
         <BookingPage />
       </MemoryRouter>
     );
+
+    // Step 1 -> Step 2
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
+
+    // Step 2 -> Step 3
+    await waitFor(() => {
+      expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: /Tóm tắt đơn đặt chỗ/i })).toBeInTheDocument();
+    });
   };
 
-  it('defaults to SPACEIN PAY as recommended payment method', async () => {
-    renderBooking();
+  it('displays SPACEIN PAY option with balance on Step 3 and allows 1-click wallet checkout', async () => {
+    const paySpy = vi.fn().mockResolvedValue({ success: true });
+    useWalletStore.setState({ pay: paySpy });
+
+    await advanceToStep3();
 
     expect(screen.getByText('SPACEIN PAY')).toBeInTheDocument();
     expect(screen.getByText(/Khuyên dùng • 1 Chạm/)).toBeInTheDocument();
     expect(screen.getByText(/Số dư ví:/)).toBeInTheDocument();
-  });
 
-  it('shows 1-click pay button when balance is sufficient (250k >= 50k)', async () => {
-    renderBooking();
+    fireEvent.click(screen.getByTestId('payment-option-wallet'));
 
-    const payButton = screen.getByRole('button', {
-      name: /Thanh toán 50\.000 đ bằng Ví SPACEIN/,
+    const payBtn = screen.getByRole('button', {
+      name: /Thanh toán .* bằng Ví SPACEIN/i,
     });
-    expect(payButton).toBeInTheDocument();
+    expect(payBtn).toBeInTheDocument();
+
+    fireEvent.click(payBtn);
+
+    await waitFor(() => {
+      expect(paySpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderReferenceId: '11111111-2222-3333-4444-555555555555',
+          amount: 80000,
+        })
+      );
+    });
   });
 
-  it('switches to VNPay when VNPay option is selected', async () => {
-    renderBooking();
+  it('switches between SPACEIN PAY and VNPay on Step 3', async () => {
+    await advanceToStep3('/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01&payment=wallet');
 
-    const vnpayOption = screen.getByText('Cổng thanh toán VNPay');
-    fireEvent.click(vnpayOption);
+    expect(screen.getByRole('button', { name: /bằng Ví SPACEIN/i })).toBeInTheDocument();
 
-    expect(screen.getByTestId('mock-vnpay-button')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('payment-option-vnpay'));
+    expect(screen.getByRole('button', { name: /Tạo đặt chỗ & Thanh toán qua VNPay/i })).toBeInTheDocument();
   });
 
-  it('shows topup prompt when wallet balance is insufficient', async () => {
-    // Manually set balance to 10k (< 50k)
-    await act(async () => {
-      // simulate deduction
-      await walletService.pay({
-        amount: 245000,
-        orderReferenceId: 'ORD-DRAIN',
-        description: 'Rút cạn số dư để test',
-        idempotencyKey: 'drain-01',
-      });
-      await useWalletStore.getState().fetchWallet();
+  it('shows topup prompt when wallet balance is insufficient on Step 3', async () => {
+    useWalletStore.setState({
+      wallet: {
+        ...useWalletStore.getState().wallet!,
+        balance: 10000,
+      },
     });
 
-    renderBooking();
+    await advanceToStep3();
+    fireEvent.click(screen.getByTestId('payment-option-wallet'));
 
     expect(await screen.findByText(/Thiếu/)).toBeInTheDocument();
     const topupButtons = screen.getAllByRole('button', { name: /Nạp thêm/ });

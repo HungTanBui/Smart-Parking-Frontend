@@ -13,7 +13,7 @@ export class SlotBuilder {
       occupied: new THREE.Color('#ef4444'),  // Red
       reserved: new THREE.Color('#f59e0b'),  // Amber
       maintenance: new THREE.Color('#94a3b8'), // Silver/Slate Gray bảo trì rõ nét
-      ev: new THREE.Color('#06b6d4'),        // Cyan
+      ev: new THREE.Color('#3b82f6'),        // Blue (Sạc EV đồng bộ legend)
       hover: new THREE.Color('#ffffff'),     // Bright White
       selected: new THREE.Color('#3b82f6')   // Vivid Blue
     };
@@ -184,7 +184,7 @@ export class SlotBuilder {
       padInstancedMesh.setMatrixAt(idx, dummy.matrix);
 
       // Color based on status
-      const col = slot.isEV && slot.status === 'available' 
+      const col = (slot.isEV || slot.type === 'ev' || slot.slotType === 'ev' || slot.slotType === 3) && slot.status === 'available'
         ? this.colorMap.ev 
         : (this.colorMap[slot.status] || this.colorMap.available);
       padInstancedMesh.setColorAt(idx, col);

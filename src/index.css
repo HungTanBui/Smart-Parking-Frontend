@@ -363,6 +363,10 @@ input[type="submit"]:disabled {
   cursor: not-allowed;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 /* Custom scrollbars matching theme */
 ::-webkit-scrollbar {
   width: 6px;

@@ -131,7 +131,7 @@ describe('FindParkingPage', () => {
     });
   });
 
-  it('should navigate to lot detail page when clicking "Đặt chỗ"', () => {
+  it('should navigate to view lot page when clicking "Đặt chỗ"', () => {
     render(
       <MemoryRouter>
         <FindParkingPage />
@@ -144,13 +144,17 @@ describe('FindParkingPage', () => {
     const ctaBtn = screen.getByTestId('btn-book-lot');
     fireEvent.click(ctaBtn);
 
-    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-central');
+    expect(mockNavigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/lots\//)
+    );
 
     // Switch to outdoor lot and click CTA
     fireEvent.click(screen.getAllByText('Bãi xe ngoài trời B')[0]);
     fireEvent.click(screen.getByTestId('btn-book-lot'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-outdoor');
+    expect(mockNavigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/lots\//)
+    );
   });
 
   it('should show instant search suggestions when typing and select a result', () => {

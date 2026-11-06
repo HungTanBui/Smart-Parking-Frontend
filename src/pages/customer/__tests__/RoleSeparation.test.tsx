@@ -18,7 +18,7 @@ describe('Role Separation for Page Functions', () => {
   });
 
   describe('UserProfilePage Role Permissions', () => {
-    it('shows full customer tabs & debt card for user/customer role', () => {
+    it('shows full customer tabs for user/customer role', () => {
       useUserStore.getState().login({
         userId: 'U-01',
         name: 'Nguyễn Văn A',
@@ -34,7 +34,7 @@ describe('Role Separation for Page Functions', () => {
       expect(screen.getByText(/Trung tâm thông báo/i)).toBeDefined();
       expect(screen.getByText(/Quyền riêng tư & Dữ liệu/i)).toBeDefined();
       expect(screen.getByText(/Hỗ trợ 24\/7/i)).toBeDefined();
-      expect(screen.getByText(/Công nợ quá hạn/i)).toBeDefined();
+      expect(screen.queryByText(/Công nợ quá hạn/i)).toBeNull();
     });
 
     it('hides transactions, privacy, and debt card for manager role', () => {

@@ -40,9 +40,11 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
     if (viewMode === '3d') {
       setShowVehicles(true);
       bus.emit('ui:toggle-vehicles', true);
+      setShowStatusColors(true);
+      bus.emit('ui:toggle-status-colors', true);
     }
   }, [viewMode]);
-  const [showStatusColors, setShowStatusColors] = useState(false);
+  const [showStatusColors, setShowStatusColors] = useState(true);
   const [isExploded, setIsExploded] = useState(false);
   const [isTouring, setIsTouring] = useState(false);
   const [isToolsExpanded, setIsToolsExpanded] = useState(true);
