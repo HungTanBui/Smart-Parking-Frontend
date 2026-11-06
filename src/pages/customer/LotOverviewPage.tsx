@@ -14,6 +14,7 @@ import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import UndergroundParkingSVGMap from '@/components/lot-detail/UndergroundParkingSVGMap';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
+import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
@@ -765,6 +766,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
           />
         </main>
       </div>
+
+      {/* Customers are warned before driving in while dynamic pricing applies (US-6.2) */}
+      {!isStaff && <DynamicPricingNotice lotId={facilityInfo?.id} />}
 
       {/* Modal xem chi tiết phiên gửi xe giống bên lịch sử khi nhấn Chi tiết */}
       {isDetailModalOpen && sessionForModal && (

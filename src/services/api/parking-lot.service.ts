@@ -23,6 +23,7 @@ import {
   UpdateSlotRequest,
 } from '@/domain/entities/parking-spot.entity';
 import {
+  DynamicPricingStatus,
   LotPricingPolicy,
   UpdatePricingRequest,
 } from '@/domain/entities/pricing-policy.entity';
@@ -504,6 +505,19 @@ export class ParkingLotService {
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] getCurrentPricing(${lotId}) error:`, err);
+      return null;
+    }
+  }
+
+  /**
+   * Dynamic pricing in force right now (public). Errors give null so the lot page keeps working without the notice.
+   */
+  static async getDynamicPricing(lotId: string): Promise<DynamicPricingStatus | null> {
+    try {
+      const res = await parkingApiClient.get<DynamicPricingStatus>(`/parking-lots/${lotId}/dynamic-pricing`);
+      return res.data || null;
+    } catch (err) {
+      console.warn(`[ParkingLotService] getDynamicPricing(${lotId}) error:`, err);
       return null;
     }
   }
