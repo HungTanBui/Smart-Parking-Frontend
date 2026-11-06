@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Sun, Moon, ChevronDown, LogOut, UserCheck, Shield, Building2 } from 'lucide-react';
+import { User, Sun, Moon, ChevronDown, LogOut, UserCheck, Shield, Building2, Wallet } from 'lucide-react';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
@@ -30,6 +31,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
   const { userName, role: storeRole, accessToken, avatarUrl, isLoggedIn, fetchProfile, fetchAssignedLots, logout } = useUserStore();
+  const { wallet, fetchWallet } = useWalletStore();
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : 'guest';
   const [activeTab, setActiveTab] = useState<HeaderTab>(
     propActiveTab || 'booking'
@@ -41,11 +43,12 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   useEffect(() => {
     if (isLoggedIn) {
       fetchProfile();
+      fetchWallet();
       if (role === 'staff' || role === 'admin') {
         fetchAssignedLots();
       }
     }
-  }, [isLoggedIn, role, fetchProfile, fetchAssignedLots]);
+  }, [isLoggedIn, role, fetchProfile, fetchAssignedLots, fetchWallet]);
 
   const currentTab = propActiveTab || activeTab;
 
@@ -59,17 +62,17 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 
   const navItems = isStaff
     ? [
-        { id: 'home' as const, label: 'Soát vé', visible: true },
-        { id: 'history' as const, label: 'Lịch sử', visible: true },
-        { id: 'map' as const, label: 'Sơ đồ bãi', visible: true },
-      ]
+      { id: 'home' as const, label: 'Soát vé', visible: true },
+      { id: 'history' as const, label: 'Lịch sử', visible: true },
+      { id: 'map' as const, label: 'Sơ đồ bãi', visible: true },
+    ]
     : [
-        { id: 'home' as const, label: 'Trang chủ', visible: true },
-        { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
-        { id: 'booking' as const, label: 'Đặt chỗ', visible: isUserOrAdmin },
-        { id: 'vehicles' as const, label: 'Xe', visible: isUser },
-        { id: 'profile' as const, label: 'Tôi', visible: true },
-      ].filter((item) => item.visible);
+      { id: 'home' as const, label: 'Trang chủ', visible: true },
+      { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
+      { id: 'booking' as const, label: 'Đặt chỗ', visible: isUserOrAdmin },
+      { id: 'vehicles' as const, label: 'Xe', visible: isUser },
+      { id: 'profile' as const, label: 'Tôi', visible: true },
+    ].filter((item) => item.visible);
 
   const navRef = useRef<HTMLElement>(null);
   const [indicatorStyle, setIndicatorStyle] = useState<{
@@ -215,6 +218,29 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 
       {/* 3. Right: Bell Notification, Profile & Theme Toggle */}
       <div className="flex items-center gap-3 md:gap-4">
+        {/* Wallet Balance Pill */}
+        {isLoggedIn && !isStaff && (
+          <button
+            type="button"
+            onClick={() => navigate('/wallet')}
+            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-all shadow-xs cursor-pointer group"
+            title="SPACEIN PAY"
+          >
+            <div className="w-5 h-5 rounded-lg bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center">
+              <Wallet size={12} />
+            </div>
+            <div className="flex flex-col text-left leading-none">
+              <span className="text-[10px] text-[var(--text-muted)] font-medium">Số dư ví</span>
+              <span className="text-xs font-bold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors tabular-nums">
+                {wallet ? `${wallet.balance.toLocaleString('vi-VN')} ₫` : '...'}
+              </span>
+            </div>
+            {wallet && wallet.balance < wallet.lowBalanceThreshold && (
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Số dư ví thấp" />
+            )}
+          </button>
+        )}
+
         {/* Theme Toggle Button */}
         <button
           id="btn-theme-toggle"
@@ -329,16 +355,35 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
               ) : (
                 <>
                   {!isStaff && (
-                    <button
-                      onClick={() => {
-                        setIsRoleMenuOpen(false);
-                        navigate('/profile');
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
-                    >
-                      <UserCheck size={14} className="text-[var(--primary)]" />
-                      <span>Hồ sơ cá nhân</span>
-                    </button>
+                    <>
+                      <button
+                        onClick={() => {
+                          setIsRoleMenuOpen(false);
+                          navigate('/wallet');
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                      >
+                        <Wallet size={14} className="text-[var(--primary)]" />
+                        <div className="flex-1 flex items-center justify-between">
+                          <span>SPACEIN PAY</span>
+                          {wallet && (
+                            <span className="text-[11px] font-bold text-[var(--status-avail)] tabular-nums">
+                              {wallet.balance.toLocaleString('vi-VN')} ₫
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIsRoleMenuOpen(false);
+                          navigate('/profile');
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                      >
+                        <UserCheck size={14} className="text-[var(--primary)]" />
+                        <span>Hồ sơ cá nhân</span>
+                      </button>
+                    </>
                   )}
 
                   {isAdmin && (

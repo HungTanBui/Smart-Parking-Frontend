@@ -9,6 +9,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { toast } from 'sonner';
+import { Wallet, ArrowRight } from 'lucide-react';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { useUserStore, extractRoleFromJwt, resolveAuthenticatedRole } from '@/stores/useUserStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 
@@ -28,6 +30,7 @@ const UserProfilePage: React.FC = () => {
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const requestedTab = searchParams.get('tab') || searchParams.get('section');
   const { role: storeRole, accessToken, isLoggedIn, logout } = useUserStore();
+  const { wallet, fetchWallet } = useWalletStore();
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
   const [activeSection, setActiveSection] = useState(() => (requestedTab === 'transactions' ? 'personal-info' : requestedTab || 'personal-info'));
 
@@ -89,7 +92,8 @@ const UserProfilePage: React.FC = () => {
 
   useEffect(() => {
     refreshUserData();
-  }, []);
+    fetchWallet();
+  }, [fetchWallet]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
@@ -163,6 +167,45 @@ const UserProfilePage: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Ví điện tử SPACEIN Card (Visible to customer/user) */}
+                {isUser && (
+                  <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs relative overflow-hidden">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center">
+                          <Wallet size={16} />
+                        </div>
+                        <span className="font-bold text-xs text-[var(--text-main)]">SPACEIN PAY</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                        {wallet?.tier || 'Gold'} Member
+                      </span>
+                    </div>
+
+                    <div className="my-2">
+                      <span className="text-[11px] text-[var(--text-muted)] block">Số dư khả dụng</span>
+                      <div className="text-xl font-black text-[var(--text-main)] tabular-nums">
+                        {wallet ? `${wallet.balance.toLocaleString('vi-VN')} ₫` : '...'}
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-[var(--border-main)] flex items-center justify-between text-xs">
+                      <span className="text-[var(--text-muted)]">Điểm thưởng:</span>
+                      <span className="font-bold text-amber-400 tabular-nums">
+                        {wallet?.points.toLocaleString('vi-VN') || 0} pts
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => navigate('/wallet')}
+                      className="mt-3 w-full py-2 px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                    >
+                      <span>Quản lý ví &amp; Nạp tiền</span>
+                      <ArrowRight size={13} />
+                    </button>
+                  </div>
+                )}
                 {/* Main Navigation Group Lists */}
                 <div className="bg-[var(--bg-surface)] rounded-2xl p-2.5 border border-[var(--border-main)] shadow-xs flex flex-col gap-3">
                   {/* Group 1: Account & Identity */}

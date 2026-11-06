@@ -1096,7 +1096,7 @@ export default function FindParkingPage() {
       ">
         <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #e11d48;"></span>
         <span style="color: #64748b; font-weight: 500;">Tọa độ:</span>
-        <span style="font-family: monospace; font-weight: 700; color: #0f172a;">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
+        <span style="font-weight: 700; color: #0f172a;">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
       </div>
     `;
 

@@ -5,9 +5,11 @@ import {
   AlertTriangle,
   Check,
   CreditCard,
+  Wallet,
 } from 'lucide-react';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import { bookingService } from '@/services/api/booking.service';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { toast } from 'sonner';
 
 export interface BookingPaymentModalProps {
@@ -31,6 +33,17 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [walletPin, setWalletPin] = useState('');
+  const [showPinInput, setShowPinInput] = useState(false);
+  const { wallet, fetchWallet, pay, isActionLoading } = useWalletStore();
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchWallet();
+      setWalletPin('');
+      setShowPinInput(false);
+    }
+  }, [isOpen, fetchWallet]);
 
   // Sync state when booking changes
   useEffect(() => {
@@ -104,6 +117,41 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
       toast.error(err?.message || 'Không thể xác nhận thanh toán.');
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handlePayWithWallet = async () => {
+    if (!booking) return;
+    const requiresPin = Boolean(wallet && wallet.limits.perTransaction > 0 && booking.totalFee > wallet.limits.perTransaction);
+    if (requiresPin && walletPin.trim().length !== 6) {
+      setShowPinInput(true);
+      toast.info('Vui lòng nhập mã PIN 6 chữ số để xác nhận thanh toán Ví SPACEIN.');
+      return;
+    }
+
+    const res = await pay({
+      amount: booking.totalFee,
+      orderReferenceId: booking.id,
+      title: 'Đặt trước chỗ đỗ xe',
+      description: `Thanh toán giữ chỗ ${booking.slotCode} tại ${booking.lotName}`,
+      lotName: booking.lotName,
+      plateNumber: booking.licensePlate,
+      pin: walletPin.trim() || undefined,
+    });
+
+    if (res.success) {
+      const isGuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(booking.id);
+      const updated = isGuid
+        ? ({ ...booking, status: 'confirmed', paymentStatus: 'paid', paymentMethod: 'SPACEIN PAY' } as BookingReservation)
+        : await bookingService.confirmPayment(booking.id).catch(() => ({ ...booking, status: 'confirmed', paymentStatus: 'paid' } as BookingReservation));
+      toast.success(`Thanh toán thành công ${booking.totalFee.toLocaleString('vi-VN')} đ bằng Ví SPACEIN!`);
+      onPaymentSuccess?.(updated);
+      onClose();
+    } else {
+      if (res.error?.code === 'PIN_REQUIRED') {
+        setShowPinInput(true);
+      }
+      toast.error(res.error?.message || 'Thanh toán bằng Ví SPACEIN thất bại.');
     }
   };
 
@@ -397,15 +445,42 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               >
                 Để thanh toán sau
               </button>
-              <button
-                type="button"
-                onClick={handleConfirmPayment}
-                disabled={isProcessing}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-emerald-500 hover:bg-emerald-500/10 border border-dashed border-[var(--border-main)] transition-colors cursor-pointer"
-                title="Xác nhận nhanh trong môi trường thử nghiệm"
-              >
-                {isProcessing ? 'Đang xử lý...' : 'Xác nhận Demo (Bỏ qua VNPay)'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {wallet && wallet.balance >= activeBooking.totalFee && (
+                  <>
+                    {showPinInput && (
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={walletPin}
+                        onChange={(e) => setWalletPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="PIN 6 số"
+                        aria-label="Mã PIN Ví SPACEIN"
+                        className="w-24 px-2.5 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs font-bold tracking-widest text-center focus:outline-none focus:border-[var(--primary)]"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={handlePayWithWallet}
+                      disabled={isActionLoading || isProcessing}
+                      className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                    >
+                      <Wallet className="size-3.5" />
+                      <span>{isActionLoading ? 'Đang trừ ví...' : 'Thanh toán bằng Ví SPACEIN'}</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={handleConfirmPayment}
+                  disabled={isProcessing}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-emerald-500 hover:bg-emerald-500/10 border border-dashed border-[var(--border-main)] transition-colors cursor-pointer"
+                  title="Xác nhận nhanh trong môi trường thử nghiệm"
+                >
+                  {isProcessing ? 'Đang xử lý...' : 'Xác nhận Demo (Bỏ qua VNPay)'}
+                </button>
+              </div>
             </>
           )}
         </div>

@@ -1,0 +1,146 @@
+import React from 'react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { WalletPage } from '../WalletPage';
+import { walletService } from '@/services/api/wallet.service';
+
+vi.mock('@/components/lot-detail/LotDetailHeader', () => ({
+  default: () => <div data-testid="mock-header">LotDetailHeader</div>,
+}));
+
+describe('WalletPage Integration', () => {
+  beforeEach(async () => {
+    await walletService.resetMock();
+    await walletService.apiSetPin({ pin: '123456', confirmPin: '123456' });
+  });
+
+  const renderPage = () => {
+    return render(
+      <MemoryRouter>
+        <WalletPage />
+      </MemoryRouter>
+    );
+  };
+
+  it('renders wallet page with virtual card, tools next to it, utilities and history', async () => {
+    renderPage();
+
+    expect(screen.getByTestId('mock-header')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Ví điện tử SPACEIN/ })).toBeInTheDocument();
+
+    // Tools next to card
+    expect(screen.getByRole('button', { name: /Rút tiền.*Về tài khoản ngân hàng/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Chuyển tiền.*Tới SĐT \/ ví bạn bè/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mã QR Ví.*Nhận tiền & thanh toán/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Cài đặt ví.*Hạn mức & bảo mật PIN/ })).toBeInTheDocument();
+
+    // Utilities section (only 4 items)
+    expect(screen.getByText('Tiện ích')).toBeInTheDocument();
+    expect(screen.queryByText(/dịch vụ/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Quét mã QR thanh toán/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Vé tháng/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Đặt chỗ/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Voucher/ })).toBeInTheDocument();
+
+    // Loyalty Point card next to utilities
+    expect(screen.getByText('Thẻ Loyalty Point')).toBeInTheDocument();
+    expect(screen.getByText('Điểm tích lũy khả dụng')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Đổi điểm/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lịch sử/ })).toBeInTheDocument();
+
+    // History section
+    expect(screen.getByText('Lịch sử biến động số dư')).toBeInTheDocument();
+  });
+
+  it('opens RedeemConfirmModal when clicking Đổi điểm and requires confirmation', async () => {
+    renderPage();
+
+    const redeemBtn = await screen.findByRole('button', { name: /Đổi điểm/ });
+    fireEvent.click(redeemBtn);
+
+    expect(await screen.findByText('Đổi ưu đãi điểm thưởng')).toBeInTheDocument();
+    expect(screen.getByText('Voucher giảm 20.000 đ đỗ xe')).toBeInTheDocument();
+
+    // Select reward 200 pts
+    const selectBtn = screen.getByRole('button', { name: /200 pts/ });
+    fireEvent.click(selectBtn);
+
+    // Confirmation step must be visible
+    expect(screen.getByText('Xác nhận đổi ưu đãi')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xác nhận đổi/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hủy bỏ/ })).toBeInTheDocument();
+  });
+
+  it('opens LoyaltyPointHistoryModal when clicking Lịch sử and displays point history', async () => {
+    renderPage();
+
+    const historyBtn = await screen.findByRole('button', { name: /Lịch sử/ });
+    fireEvent.click(historyBtn);
+
+    expect(await screen.findByText('Lịch sử điểm thưởng SPACEIN')).toBeInTheDocument();
+    expect(screen.getByText('Cộng điểm (+)')).toBeInTheDocument();
+    expect(screen.getByText('Trừ điểm (-)')).toBeInTheDocument();
+    expect((await screen.findAllByText('Tích điểm đỗ xe')).length).toBeGreaterThan(0);
+  });
+
+  it('opens TopupModal when clicking Nạp tiền ngay on card', async () => {
+    renderPage();
+
+    const topupBtn = await screen.findByRole('button', { name: /Nạp tiền ngay/ });
+    fireEvent.click(topupBtn);
+
+    expect(await screen.findByText('1. Chọn số tiền nạp')).toBeInTheDocument();
+    expect(screen.getByText('Chuyển khoản VietQR nhanh')).toBeInTheDocument();
+  });
+
+  it('opens TransferModal when clicking Chuyển tiền action', async () => {
+    renderPage();
+
+    const transferBtn = screen.getByRole('button', { name: /Chuyển tiền.*Tới SĐT \/ ví bạn bè/ });
+    fireEvent.click(transferBtn);
+
+    expect(await screen.findByText('Chuyển tiền ví SPACEIN')).toBeInTheDocument();
+    expect(screen.getByText('Số điện thoại người nhận')).toBeInTheDocument();
+  });
+
+  it('opens SettingsModal when clicking Cài đặt ví action', async () => {
+    renderPage();
+
+    const settingsBtn = screen.getByRole('button', { name: /Cài đặt ví.*Hạn mức & bảo mật PIN/ });
+    fireEvent.click(settingsBtn);
+
+    expect(await screen.findByText('Cài đặt & Hạn mức Ví')).toBeInTheDocument();
+    expect(screen.getByText('Ngưỡng cảnh báo số dư thấp')).toBeInTheDocument();
+  });
+
+  it('shows warning banner and intercepts actions with SetWalletPinModal when wallet has no PIN', async () => {
+    await walletService.resetMock();
+    // Mock getWallet to return a wallet with hasPin = false
+    vi.spyOn(walletService, 'getWallet').mockResolvedValueOnce({
+      ok: true,
+      data: {
+        userId: 'test-user',
+        balance: 100000,
+        points: 50,
+        status: 'active',
+        hideBalance: false,
+        lowBalanceThreshold: 50000,
+        noPinLimit: 1000000,
+        dailyLimit: 5000000,
+        limits: { perTransaction: 1000000, perDay: 5000000 },
+        hasPin: false,
+      },
+    } as any);
+
+    renderPage();
+
+    // Security banner should be rendered
+    expect(await screen.findByText('Ví của bạn chưa thiết lập mã PIN bảo mật')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thiết lập mã PIN ngay/ })).toBeInTheDocument();
+
+    // The SetWalletPinModal auto-opens
+    expect(await screen.findByText('Kích hoạt mã PIN ví')).toBeInTheDocument();
+  });
+});

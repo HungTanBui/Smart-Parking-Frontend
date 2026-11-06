@@ -54,7 +54,7 @@ export const BottomNavigationBar: React.FC = () => {
     if (pathname.startsWith('/booking')) return 'booking';
     if (pathname.startsWith('/history')) return 'history';
     if (pathname.startsWith('/vehicles') || pathname.startsWith('/cars')) return 'vehicles';
-    if (pathname.startsWith('/profile')) return 'profile';
+    if (pathname.startsWith('/profile') || pathname.startsWith('/wallet')) return 'profile';
 
     return 'home';
   };
