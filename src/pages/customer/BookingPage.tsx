@@ -208,6 +208,8 @@ export const BookingPage: React.FC = () => {
   const [endDate, setEndDate] = useState<string>(todayStr);
   const [startTime, setStartTime] = useState<string>('09:00');
   const [endTime, setEndTime] = useState<string>('12:00');
+  const [savedHourlyEndDate, setSavedHourlyEndDate] = useState<string>(todayStr);
+  const [savedHourlyEndTime, setSavedHourlyEndTime] = useState<string>('12:00');
 
   // Time validity check
   const startDateTimeObj = useMemo(() => new Date(`${bookingDate}T${startTime}:00`), [bookingDate, startTime]);
@@ -234,6 +236,7 @@ export const BookingPage: React.FC = () => {
     const d = String(startD.getDate()).padStart(2, '0');
     const nextDateStr = `${y}-${m}-${d}`;
     setEndDate(nextDateStr);
+    setSavedHourlyEndDate(nextDateStr);
     toast.success(`Đã tự động chuyển ngày kết thúc sang ${d}/${m}/${y}`);
   };
 
@@ -245,8 +248,12 @@ export const BookingPage: React.FC = () => {
     const d = String(startDt.getDate()).padStart(2, '0');
     const h = String(startDt.getHours()).padStart(2, '0');
     const min = String(startDt.getMinutes()).padStart(2, '0');
-    setEndDate(`${y}-${m}-${d}`);
-    setEndTime(`${h}:${min}`);
+    const resetDate = `${y}-${m}-${d}`;
+    const resetTime = `${h}:${min}`;
+    setEndDate(resetDate);
+    setEndTime(resetTime);
+    setSavedHourlyEndDate(resetDate);
+    setSavedHourlyEndTime(resetTime);
     toast.success(`Đã đặt lại giờ kết thúc: ${h}:${min} (${d}/${m}/${y})`);
   };
 
@@ -835,8 +842,42 @@ export const BookingPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
+                            if (bookingType === 'hourly') return;
                             setBookingType('hourly');
-                            setEndDate(bookingDate);
+
+                            let restoredEndDate = savedHourlyEndDate;
+                            let restoredEndTime = savedHourlyEndTime;
+
+                            // Ensure restored end date is not prior to bookingDate
+                            if (restoredEndDate < bookingDate) {
+                              restoredEndDate = bookingDate;
+                            }
+
+                            // If on the same date and saved hourly end time is <= startTime, advance it sensibly (+2h)
+                            if (restoredEndDate === bookingDate) {
+                              const [sH, sM] = startTime.split(':').map(Number);
+                              const [eH, eM] = restoredEndTime.split(':').map(Number);
+                              const startTotalMin = sH * 60 + sM;
+                              const endTotalMin = eH * 60 + eM;
+                              if (endTotalMin <= startTotalMin) {
+                                const nextTotalMin = startTotalMin + 120;
+                                if (nextTotalMin < 24 * 60) {
+                                  const nextH = String(Math.floor(nextTotalMin / 60)).padStart(2, '0');
+                                  const nextM = String(nextTotalMin % 60).padStart(2, '0');
+                                  restoredEndTime = `${nextH}:${nextM}`;
+                                } else {
+                                  const nextD = new Date(bookingDate);
+                                  nextD.setDate(nextD.getDate() + 1);
+                                  restoredEndDate = nextD.toISOString().split('T')[0];
+                                  const nextH = String(Math.floor((nextTotalMin - 24 * 60) / 60)).padStart(2, '0');
+                                  const nextM = String(nextTotalMin % 60).padStart(2, '0');
+                                  restoredEndTime = `${nextH}:${nextM}`;
+                                }
+                              }
+                            }
+
+                            setEndDate(restoredEndDate);
+                            setEndTime(restoredEndTime);
                           }}
                           className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                             bookingType === 'hourly'
@@ -851,6 +892,9 @@ export const BookingPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
+                            if (bookingType === 'monthly') return;
+                            setSavedHourlyEndDate(endDate);
+                            setSavedHourlyEndTime(endTime);
                             setBookingType('monthly');
                             setEndDate(addOneMonth(bookingDate));
                             setEndTime(startTime);
@@ -915,8 +959,14 @@ export const BookingPage: React.FC = () => {
                             dateValue={endDate}
                             timeValue={endTime}
                             minDate={bookingDate}
-                            onDateChange={(d) => setEndDate(d)}
-                            onTimeChange={(t) => setEndTime(t)}
+                            onDateChange={(d) => {
+                              setEndDate(d);
+                              setSavedHourlyEndDate(d);
+                            }}
+                            onTimeChange={(t) => {
+                              setEndTime(t);
+                              setSavedHourlyEndTime(t);
+                            }}
                             error={timeErrorNotice}
                             onAutoAdvanceEndDate={handleAutoAdvanceEndDate}
                             onResetTimePlusOneHour={handleResetTimePlusOneHour}
