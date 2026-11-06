@@ -46,7 +46,7 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
 
   const [emailEnabled, setEmailEnabled] = useState<boolean | null>(null);
   const [isSavingPrefs, setIsSavingPrefs] = useState(false);
-  const [prefsMessage, setPrefsMessage] = useState('');
+  const [prefsMessage, setPrefsMessage] = useState({ text: '', isError: false });
 
   const load = useCallback(async () => {
     setStatus('loading');
@@ -68,7 +68,7 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
     notificationService
       .getPreferences()
       .then((prefs) => setEmailEnabled(prefs.emailEnabled))
-      .catch(() => setPrefsMessage('Không tải được cài đặt kênh thông báo.'));
+      .catch(() => setPrefsMessage({ text: 'Không tải được cài đặt kênh thông báo.', isError: true }));
   }, [isActive, status, load]);
 
   // Prepend what the hub pushes while the list is open; the one already in the store at mount is not new
@@ -84,6 +84,7 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
   if (!isActive) return null;
 
   const hasUnread = items.some((n) => !n.isRead);
+  const markAllUnavailable = !hasUnread || isMarkingAll;
 
   const openNotification = async (notification: NotificationDto) => {
     if (!notification.isRead) {
@@ -98,7 +99,9 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
     if (isInternalLink(notification.linkUrl)) navigate(notification.linkUrl);
   };
 
+  // aria-disabled instead of disabled: a disabled button drops keyboard focus to <body>
   const markAllRead = async () => {
+    if (markAllUnavailable) return;
     setIsMarkingAll(true);
     try {
       await notificationService.markAllRead();
@@ -126,18 +129,21 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
   };
 
   const toggleEmail = async () => {
-    if (emailEnabled === null) return;
+    if (emailEnabled === null || isSavingPrefs) return;
     const next = !emailEnabled;
     setEmailEnabled(next);
     setIsSavingPrefs(true);
-    setPrefsMessage('');
+    setPrefsMessage({ text: '', isError: false });
     try {
       const saved = await notificationService.updatePreferences({ emailEnabled: next });
       setEmailEnabled(saved.emailEnabled);
-      setPrefsMessage(saved.emailEnabled ? 'Đã lưu: bật thông báo qua email.' : 'Đã lưu: tắt thông báo qua email.');
-    } catch (err) {
+      setPrefsMessage({
+        text: saved.emailEnabled ? 'Đã lưu: bật thông báo qua email.' : 'Đã lưu: tắt thông báo qua email.',
+        isError: false,
+      });
+    } catch {
       setEmailEnabled(!next);
-      setPrefsMessage(errorMessage(err, 'Không lưu được cài đặt.'));
+      setPrefsMessage({ text: 'Chưa lưu được cài đặt email. Vui lòng thử lại.', isError: true });
     } finally {
       setIsSavingPrefs(false);
     }
@@ -152,14 +158,23 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
           </h2>
           <p className="text-sm text-[var(--text-muted)] mt-1">Thông báo về đặt chỗ, thanh toán và lượt gửi xe của bạn.</p>
         </div>
-        <button
-          type="button"
-          onClick={markAllRead}
-          disabled={!hasUnread || isMarkingAll}
-          className={`text-sm font-semibold text-[var(--primary)] hover:underline rounded-md px-1 disabled:text-[var(--text-muted)] disabled:no-underline disabled:cursor-not-allowed ${focusRing}`}
-        >
-          Đánh dấu đã đọc tất cả
-        </button>
+        <div className="flex flex-col items-end gap-1">
+          <button
+            type="button"
+            onClick={markAllRead}
+            aria-disabled={markAllUnavailable}
+            aria-busy={isMarkingAll || undefined}
+            aria-describedby={status === 'ready' && !hasUnread ? 'mark-all-hint' : undefined}
+            className={`inline-flex items-center min-h-6 px-3 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-sm font-semibold text-[var(--primary-hover)] dark:text-[var(--primary)] hover:bg-[var(--bg-surface-hover)] aria-disabled:text-[var(--text-muted)] aria-disabled:cursor-not-allowed aria-disabled:hover:bg-[var(--bg-surface-2)] ${focusRing}`}
+          >
+            Đánh dấu đã đọc tất cả
+          </button>
+          {status === 'ready' && !hasUnread && (
+            <span id="mark-all-hint" className="text-xs text-[var(--text-muted)]">
+              Không có thông báo chưa đọc
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-main)] shadow-xs">
@@ -260,9 +275,11 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
               aria-checked={emailEnabled === true}
               aria-labelledby="pref-email-label"
               aria-describedby="pref-email-desc"
-              disabled={emailEnabled === null || isSavingPrefs}
+              disabled={emailEnabled === null}
+              aria-disabled={isSavingPrefs || undefined}
+              aria-busy={isSavingPrefs || undefined}
               onClick={toggleEmail}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait aria-busy:opacity-60 ${
                 emailEnabled ? 'bg-[var(--primary)] border-[var(--primary)]' : 'bg-[var(--bg-surface-2)] border-[var(--text-muted)]'
               } ${focusRing}`}
             >
@@ -275,8 +292,18 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
             </button>
           </div>
 
-          <p role="status" className="text-sm text-[var(--text-main)] min-h-5">
-            {prefsMessage}
+          <p
+            role="status"
+            className={`text-sm min-h-5 flex items-center gap-1.5 ${
+              prefsMessage.isError ? 'text-rose-700 dark:text-rose-400 font-semibold' : 'text-[var(--text-main)]'
+            }`}
+          >
+            {prefsMessage.isError && (
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                error
+              </span>
+            )}
+            {prefsMessage.text}
           </p>
         </fieldset>
       </form>

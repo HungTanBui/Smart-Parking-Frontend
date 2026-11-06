@@ -65,7 +65,11 @@ describe('NotificationsTab', () => {
 
     expect(screen.getByText('Đang tải thông báo…')).toHaveAttribute('role', 'status');
     expect(await screen.findByText('Bạn chưa có thông báo nào.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Đánh dấu đã đọc tất cả' })).toBeDisabled();
+    const markAll = screen.getByRole('button', { name: 'Đánh dấu đã đọc tất cả' });
+    expect(markAll).toHaveAttribute('aria-disabled', 'true');
+    expect(markAll).toHaveAccessibleDescription('Không có thông báo chưa đọc');
+    fireEvent.click(markAll);
+    expect(svc.markAllRead).not.toHaveBeenCalled();
     expect(screen.queryByText('UNIMPLEMENTED')).not.toBeInTheDocument();
   });
 
@@ -124,10 +128,19 @@ describe('NotificationsTab', () => {
     renderTab();
     await screen.findByRole('list');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã đọc tất cả' }));
+    const markAll = screen.getByRole('button', { name: 'Đánh dấu đã đọc tất cả' });
+    expect(markAll).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.queryByText('Không có thông báo chưa đọc')).not.toBeInTheDocument();
+    markAll.focus();
+    fireEvent.click(markAll);
+    fireEvent.click(markAll);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Đánh dấu đã đọc tất cả' })).toBeDisabled());
-    expect(svc.markAllRead).toHaveBeenCalled();
+    await waitFor(() => expect(markAll).toHaveAttribute('aria-disabled', 'true'));
+    // Focus must survive completion (WCAG 2.4.3); a native disabled button would drop it to <body>
+    expect(markAll).toHaveFocus();
+    expect(markAll).toBeEnabled();
+    expect(markAll).toHaveAccessibleDescription('Không có thông báo chưa đọc');
+    expect(svc.markAllRead).toHaveBeenCalledTimes(1);
     expect(useNotificationStore.getState().unreadCount).toBe(0);
     expect(screen.getByRole('list')).not.toHaveTextContent('Chưa đọc');
   });
@@ -232,16 +245,41 @@ describe('NotificationsTab', () => {
       expect(toggle).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('saveFailure_ShouldRevert_AndAnnounceError', async () => {
-      svc.updatePreferences.mockRejectedValue(new Error('Lỗi lưu'));
+    it('saveFailure_ShouldRevert_AndAnnounceSpecificError', async () => {
+      svc.updatePreferences.mockRejectedValue(new Error('Lỗi máy chủ (500)'));
       renderTab();
       const toggle = screen.getByRole('switch', { name: 'Email' });
       await waitFor(() => expect(toggle).toBeEnabled());
 
       fireEvent.click(toggle);
 
-      await waitFor(() => expect(screen.getByText('Lỗi lưu')).toBeInTheDocument());
+      const status = within(screen.getByRole('group', { name: 'Kênh nhận thông báo' })).getByRole('status');
+      await waitFor(() => expect(status).toHaveTextContent('Chưa lưu được cài đặt email. Vui lòng thử lại.'));
+      expect(status).toHaveClass('text-rose-700');
+      expect(status.querySelector('[aria-hidden="true"]')).toHaveTextContent('error');
       expect(toggle).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('whileSaving_ShouldKeepFocus_MarkBusy_AndIgnoreRepeatPresses', async () => {
+      let resolveSave: (v: { emailEnabled: boolean }) => void = () => {};
+      svc.updatePreferences.mockReturnValue(new Promise((res) => (resolveSave = res)));
+      renderTab();
+      const toggle = screen.getByRole('switch', { name: 'Email' });
+      await waitFor(() => expect(toggle).toBeEnabled());
+      toggle.focus();
+
+      fireEvent.click(toggle);
+
+      expect(toggle).toHaveAttribute('aria-busy', 'true');
+      expect(toggle).toHaveAttribute('aria-disabled', 'true');
+      expect(toggle).toBeEnabled();
+      expect(toggle).toHaveFocus();
+      fireEvent.click(toggle);
+      expect(svc.updatePreferences).toHaveBeenCalledTimes(1);
+
+      await act(async () => resolveSave({ emailEnabled: false }));
+      expect(toggle).not.toHaveAttribute('aria-busy');
+      expect(toggle).toHaveFocus();
     });
 
     it('loadFailure_ShouldKeepSwitchDisabled_AndExplain', async () => {

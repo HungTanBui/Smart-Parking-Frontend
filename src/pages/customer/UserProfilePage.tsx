@@ -171,7 +171,7 @@ const UserProfilePage: React.FC = () => {
                     <div className="mt-1 flex flex-col gap-1">
                       {/* Profile & Security: [admin, manager, staff, user] */}
                       <button
-                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'personal-info' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'personal-info' ? 'bg-[var(--primary-soft)] text-[var(--primary-hover)] dark:text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
                         id="nav-personal-info"
                         aria-current={activeSection === 'personal-info' ? 'page' : undefined}
                         onClick={() => setActiveSection('personal-info')}
@@ -239,7 +239,7 @@ const UserProfilePage: React.FC = () => {
                         {/* Notifications: [manager, staff, user] */}
                         {canViewNotifications && (
                           <button
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'notifications' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'notifications' ? 'bg-[var(--primary-soft)] text-[var(--primary-hover)] dark:text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
                             id="nav-notifications"
                             aria-current={activeSection === 'notifications' ? 'page' : undefined}
                             onClick={() => setActiveSection('notifications')}
@@ -268,7 +268,7 @@ const UserProfilePage: React.FC = () => {
                         {/* Privacy: [user] */}
                         {canViewPrivacy && (
                           <button
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'privacy' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'privacy' ? 'bg-[var(--primary-soft)] text-[var(--primary-hover)] dark:text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
                             id="nav-privacy"
                             aria-current={activeSection === 'privacy' ? 'page' : undefined}
                             onClick={() => setActiveSection('privacy')}
@@ -285,7 +285,7 @@ const UserProfilePage: React.FC = () => {
                         {/* Support: [manager, staff, user] */}
                         {canViewSupport && (
                           <button
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'support' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'support' ? 'bg-[var(--primary-soft)] text-[var(--primary-hover)] dark:text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
                             id="nav-support"
                             aria-current={activeSection === 'support' ? 'page' : undefined}
                             onClick={() => setActiveSection('support')}
