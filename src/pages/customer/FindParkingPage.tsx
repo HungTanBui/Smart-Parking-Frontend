@@ -32,6 +32,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import DynamicPricingBadge from '@/components/lot-detail/DynamicPricingBadge';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { ParkingSpotService, ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -305,6 +306,8 @@ export default function FindParkingPage() {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   // Current tariff per lot from the Parking service, so the card shows what the exit gate and Navi charge
   const [pricingMap, setPricingMap] = useState<Record<string, LotPricingPolicy>>({});
+  // Card id -> backend lot id (Guid), needed to ask whether the lot is raising its price
+  const [apiLotIds, setApiLotIds] = useState<Record<string, string>>({});
   const [etaMap, setEtaMap] = useState<Record<string, { distanceText: string; durationText: string; distanceMeters: number }>>({});
   const [lotCustomMeta, setLotCustomMeta] = useState<Record<string, { hourlyPrice?: number; hasEV?: boolean }>>({});
 
@@ -400,11 +403,13 @@ export default function FindParkingPage() {
         .then((res) => {
           if (res?.items && res.items.length > 0) {
             const nextMeta: Record<string, { hourlyPrice?: number; hasEV?: boolean }> = {};
+            const nextIds: Record<string, string> = {};
             res.items.forEach((item) => {
               const match = PARKING_LOTS.find(
                 (l) => l.id === item.id || l.routeId === item.code || l.name === item.name
               );
               if (match) {
+                nextIds[match.id] = item.id;
                 nextMeta[match.id] = {
                   hourlyPrice: typeof item.hourlyPrice === 'number' ? item.hourlyPrice : undefined,
                   hasEV: typeof item.hasEvCharging === 'boolean' ? item.hasEvCharging : undefined,
@@ -415,6 +420,7 @@ export default function FindParkingPage() {
               }
             });
             setLotCustomMeta((prev) => ({ ...prev, ...nextMeta }));
+            setApiLotIds((prev) => ({ ...prev, ...nextIds }));
           }
         })
         .catch((err) => {
@@ -2086,6 +2092,7 @@ export default function FindParkingPage() {
                           {/* Các tags đặc trưng bãi xe */}
                           {lot.tags && lot.tags.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1.5">
+                              <DynamicPricingBadge lotId={apiLotIds[lot.id]} />
                               {lot.tags.map((tag) => (
                                 <span
                                   key={tag}
