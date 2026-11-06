@@ -43,6 +43,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
   const [fileError, setFileError] = useState<string | null>(null);
   const [isUploadingCert, setIsUploadingCert] = useState(false);
   const [certSuccessNotice, setCertSuccessNotice] = useState<string | null>(null);
+  const [reviewFields, setReviewFields] = useState<string[]>([]);
 
   // Form submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -78,6 +79,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
 
     setFileError(null);
     setCertSuccessNotice(null);
+    setReviewFields([]);
     setUploadedFile(file);
 
     // Create thumbnail preview
@@ -94,19 +96,30 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
         // Clean and simple error notice without status/error codes
         const cleanMsg = res.error.replace(/\(\d{3}\)[:\s]*/g, '').trim();
         setFileError(cleanMsg || 'Không thể trích xuất thông tin từ ảnh cà-vẹt, vui lòng nhập tay.');
+        setReviewFields([]);
       } else if (res.data) {
         // Automatically update/refresh all the fields with received infos
-        const { licensePlate, vehicleBrand, vehicleModel, vehicleColor } = res.data;
+        const { licensePlate, vehicleBrand, vehicleModel, vehicleColor, needsReview } = res.data;
         if (licensePlate) setPlateInput(formatPlateDisplay(licensePlate));
         if (vehicleBrand) setBrand(vehicleBrand);
         if (vehicleModel) setModel(vehicleModel);
         if (vehicleColor) setColor(vehicleColor);
 
-        setCertSuccessNotice('Đã trích xuất thông tin từ Cà-vẹt thành công.');
+        const flaggedFields = Array.isArray(needsReview) ? needsReview : [];
+        setReviewFields(flaggedFields);
+
+        if (flaggedFields.length > 0) {
+          setCertSuccessNotice(
+            'Đã trích xuất thông tin. Vui lòng đối chiếu và xác nhận lại các trường được đánh dấu cần kiểm tra.'
+          );
+        } else {
+          setCertSuccessNotice('Đã trích xuất thông tin từ Cà-vẹt thành công.');
+        }
       }
     } catch (err: any) {
       const cleanMsg = (err.message || 'Không thể tải lên ảnh Cà-vẹt xe.').replace(/\(\d{3}\)[:\s]*/g, '').trim();
       setFileError(cleanMsg || 'Không thể tải lên ảnh Cà-vẹt xe.');
+      setReviewFields([]);
     } finally {
       setIsUploadingCert(false);
     }
@@ -162,6 +175,9 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
       setAutoPayment(true);
       setUploadedFile(null);
       setFilePreview(null);
+      setCertSuccessNotice(null);
+      setFileError(null);
+      setReviewFields([]);
       onClose();
     } catch (err: any) {
       setFormError(err.message || 'Có lỗi xảy ra khi thêm phương tiện.');
@@ -272,6 +288,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
                       setFilePreview(null);
                       setCertSuccessNotice(null);
                       setFileError(null);
+                      setReviewFields([]);
                     }}
                     className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                     title="Xóa tệp"
@@ -291,8 +308,16 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
             )}
 
             {certSuccessNotice && (
-              <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2 font-medium">
-                <span className="material-symbols-outlined text-[18px] shrink-0">check_circle</span>
+              <div
+                className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 font-medium ${
+                  reviewFields.length > 0
+                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px] shrink-0">
+                  {reviewFields.length > 0 ? 'warning' : 'check_circle'}
+                </span>
                 <span>{certSuccessNotice}</span>
               </div>
             )}
@@ -306,13 +331,24 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
           </div>
 
           {/* 2. License Plate Field - 3-Block Design [Province] - [Series] - [Numbers] */}
-          <LicensePlateBlockInput
-            value={plateInput}
-            onChange={(conducted) => {
-              setPlateInput(conducted);
-              setFormError(null);
-            }}
-          />
+          <div>
+            {reviewFields.includes('licensePlate') && (
+              <div className="flex items-center gap-1.5 text-xs text-amber-400 font-medium mb-1.5 px-0.5">
+                <span className="material-symbols-outlined text-[15px]">warning</span>
+                <span>Biển số nhận diện tự động cần được bạn đối chiếu và xác nhận lại</span>
+              </div>
+            )}
+            <LicensePlateBlockInput
+              value={plateInput}
+              onChange={(conducted) => {
+                setPlateInput(conducted);
+                setFormError(null);
+                if (reviewFields.includes('licensePlate')) {
+                  setReviewFields((prev) => prev.filter((f) => f !== 'licensePlate'));
+                }
+              }}
+            />
+          </div>
 
           {/* 3. Engine Type Selector (Optional, default unspecify, options: gas/oil, hybrid, ev, unspecify) */}
           <div>
@@ -350,16 +386,33 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
           {/* 4. Brand & Model */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
-                Hãng xe <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold text-[var(--text-main)] block">
+                  Hãng xe <span className="text-red-500">*</span>
+                </label>
+                {reviewFields.includes('vehicleBrand') && (
+                  <span className="text-[10px] font-semibold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 flex items-center gap-0.5">
+                    <span className="material-symbols-outlined text-[12px]">warning</span>
+                    Cần kiểm tra
+                  </span>
+                )}
+              </div>
               <div className="relative">
                 <input
                   type="text"
                   value={brand}
-                  onChange={(e) => setBrand(e.target.value)}
+                  onChange={(e) => {
+                    setBrand(e.target.value);
+                    if (reviewFields.includes('vehicleBrand')) {
+                      setReviewFields((prev) => prev.filter((f) => f !== 'vehicleBrand'));
+                    }
+                  }}
                   placeholder="VD: VinFast, Mazda, Toyota..."
-                  className="w-full h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-sm text-[var(--text-main)] border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none"
+                  className={`w-full h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-sm text-[var(--text-main)] border focus:outline-none transition-colors ${
+                    reviewFields.includes('vehicleBrand')
+                      ? 'border-amber-500/70 focus:border-amber-400'
+                      : 'border-[var(--border-main)] focus:border-[var(--primary)]'
+                  }`}
                   required
                 />
               </div>
@@ -368,7 +421,12 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
                   <button
                     key={b}
                     type="button"
-                    onClick={() => setBrand(b)}
+                    onClick={() => {
+                      setBrand(b);
+                      if (reviewFields.includes('vehicleBrand')) {
+                        setReviewFields((prev) => prev.filter((f) => f !== 'vehicleBrand'));
+                      }
+                    }}
                     className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface-3)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] transition-colors cursor-pointer"
                   >
                     {b}
@@ -378,15 +436,32 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
-                Dòng Xe <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold text-[var(--text-main)] block">
+                  Dòng Xe (Số loại) <span className="text-red-500">*</span>
+                </label>
+                {reviewFields.includes('vehicleModel') && (
+                  <span className="text-[10px] font-semibold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 flex items-center gap-0.5">
+                    <span className="material-symbols-outlined text-[12px]">warning</span>
+                    Cần kiểm tra
+                  </span>
+                )}
+              </div>
               <input
                 type="text"
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
+                onChange={(e) => {
+                  setModel(e.target.value);
+                  if (reviewFields.includes('vehicleModel')) {
+                    setReviewFields((prev) => prev.filter((f) => f !== 'vehicleModel'));
+                  }
+                }}
                 placeholder="VD: VF 8, CX-5, Camry..."
-                className="w-full h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-sm text-[var(--text-main)] border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none"
+                className={`w-full h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-sm text-[var(--text-main)] border focus:outline-none transition-colors ${
+                  reviewFields.includes('vehicleModel')
+                    ? 'border-amber-500/70 focus:border-amber-400'
+                    : 'border-[var(--border-main)] focus:border-[var(--primary)]'
+                }`}
                 required
               />
             </div>
@@ -408,15 +483,32 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
-                Màu sắc xe
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold text-[var(--text-main)] block">
+                  Màu sắc xe
+                </label>
+                {reviewFields.includes('vehicleColor') && (
+                  <span className="text-[10px] font-semibold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 flex items-center gap-0.5">
+                    <span className="material-symbols-outlined text-[12px]">warning</span>
+                    Cần kiểm tra
+                  </span>
+                )}
+              </div>
               <input
                 type="text"
                 value={color}
-                onChange={(e) => setColor(e.target.value)}
+                onChange={(e) => {
+                  setColor(e.target.value);
+                  if (reviewFields.includes('vehicleColor')) {
+                    setReviewFields((prev) => prev.filter((f) => f !== 'vehicleColor'));
+                  }
+                }}
                 placeholder="VD: Đen, Trắng, Đỏ Pha Lê..."
-                className="w-full h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-sm text-[var(--text-main)] border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none"
+                className={`w-full h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-sm text-[var(--text-main)] border focus:outline-none transition-colors ${
+                  reviewFields.includes('vehicleColor')
+                    ? 'border-amber-500/70 focus:border-amber-400'
+                    : 'border-[var(--border-main)] focus:border-[var(--primary)]'
+                }`}
               />
             </div>
           </div>

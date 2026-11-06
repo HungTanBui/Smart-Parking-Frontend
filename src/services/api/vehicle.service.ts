@@ -85,6 +85,7 @@ export interface CertificateOcrResult {
   vehicleBrand?: string;
   vehicleModel?: string;
   vehicleColor?: string;
+  needsReview?: string[];
 }
 
 export interface RegisterVehicleDto extends CreateVehicleRequest {

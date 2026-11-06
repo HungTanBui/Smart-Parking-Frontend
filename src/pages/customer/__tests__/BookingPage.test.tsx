@@ -450,6 +450,44 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
     });
   });
 
+  it('remembers end time when switching back and forth between monthly subscription and hourly booking', async () => {
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    // Agree to Step 1
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
+
+    // In Step 2, initially on hourly booking with start 09:00 and end 12:00
+    await waitFor(() => {
+      expect(screen.getByText('Thời gian kết thúc dự kiến')).toBeInTheDocument();
+    });
+
+    // Verify no error initially
+    expect(screen.queryByText(/không hợp lệ: nhỏ hơn giờ bắt đầu/i)).not.toBeInTheDocument();
+
+    // Switch to monthly subscription
+    fireEvent.click(screen.getByText(/Thuê bao tháng \(1 tháng\)/i));
+    await waitFor(() => {
+      expect(screen.getByText(/Thời gian kết thúc thuê bao \(1 tháng\):/i)).toBeInTheDocument();
+    });
+
+    // Switch back to hourly booking
+    fireEvent.click(screen.getByText(/Theo giờ \/ Rời bãi dự kiến/i));
+    await waitFor(() => {
+      expect(screen.getByText('Thời gian kết thúc dự kiến')).toBeInTheDocument();
+    });
+
+    // Verify end time was remembered (12:00) and did not match start time (09:00), causing no validation error
+    expect(screen.queryByText(/không hợp lệ: nhỏ hơn giờ bắt đầu/i)).not.toBeInTheDocument();
+
+    // Verify estimated duration is still ~3 hours (not 0 min)
+    expect(screen.getAllByText(/3 giờ/i).length).toBeGreaterThanOrEqual(1);
+  });
+
   it('shows cancellation warning on clicking [X] in payment modal and cancels booking upon confirmation', async () => {
     const cancelSpy = vi.spyOn(bookingService, 'cancelBooking');
 
