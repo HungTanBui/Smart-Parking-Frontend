@@ -43,9 +43,9 @@ const CELL_LIMIT = 4;
 
 /** Màu theo loại ca (sáng / chiều / tối) – nhìn là biết ca nào, không trùng màu trạng thái. */
 const TONE_CLASS: Record<ShiftTone, { chip: string; bar: string; label: string }> = {
-  morning: { chip: 'bg-amber-500/10 border-amber-500/30', bar: 'bg-amber-500', label: 'Ca sáng' },
-  afternoon: { chip: 'bg-orange-500/10 border-orange-500/30', bar: 'bg-orange-500', label: 'Ca chiều' },
-  night: { chip: 'bg-indigo-500/10 border-indigo-500/30', bar: 'bg-indigo-500', label: 'Ca tối' },
+  morning: { chip: 'bg-amber-400/30 border-amber-500/70', bar: 'bg-amber-500', label: 'Ca sáng' },
+  afternoon: { chip: 'bg-orange-400/30 border-orange-500/70', bar: 'bg-orange-500', label: 'Ca chiều' },
+  night: { chip: 'bg-indigo-400/30 border-indigo-500/70', bar: 'bg-indigo-500', label: 'Ca tối' },
 };
 
 /** Chấm trạng thái chấm công: xám sắp tới, xanh dương đang làm, xanh lá xong, đỏ vắng, vàng thiếu giờ ra. */
