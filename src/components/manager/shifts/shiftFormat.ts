@@ -157,3 +157,22 @@ export const hoursText = (minutes: number): string => {
   const hours = Math.round((minutes / 60) * 10) / 10;
   return `${hours.toLocaleString('vi-VN')} giờ`;
 };
+
+/** 450 → "7g 30p"; 480 → "8g". */
+export const minutesText = (minutes: number): string => {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h}g ${m}p` : `${h}g`;
+};
+
+/** Lưu file tải từ server về máy. */
+export const saveBlob = (blob: Blob, fileName: string) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+};

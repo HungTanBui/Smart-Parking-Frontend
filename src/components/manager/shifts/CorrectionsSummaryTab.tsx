@@ -4,8 +4,16 @@ import { Notice, PrimaryButton, SecondaryButton, Pagination } from '@/components
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import CorrectionReviewDialog from '@/components/manager/shifts/CorrectionReviewDialog';
 import LockPeriodDialog from '@/components/manager/shifts/LockPeriodDialog';
-import { currentMonthRange, formatDate, formatDateTime, rangeError } from '@/components/manager/shifts/shiftFormat';
-import type { Correction } from '@/domain/entities/shift.entity';
+import {
+  currentMonthRange,
+  formatDate,
+  formatDateTime,
+  minutesText,
+  rangeError,
+  saveBlob,
+} from '@/components/manager/shifts/shiftFormat';
+import LockedPeriodDialog from '@/components/manager/shifts/LockedPeriodDialog';
+import type { AttendanceLock, Correction } from '@/domain/entities/shift.entity';
 import { ShiftService } from '@/services/api/shift.service';
 import { pageOf, useFitRows } from '@/components/manager/shifts/useFitRows';
 
@@ -16,23 +24,7 @@ const fetchPendingCorrections = (lotId: string, page: number) =>
 const fetchSummary = (lotId: string, from: string, to: string) => ShiftService.getSummary(lotId, from, to);
 const fetchLocks = (lotId: string) => ShiftService.getLocks(lotId);
 
-const hoursText = (minutes: number): string => {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m ? `${h}g ${m}p` : `${h}g`;
-};
-
-/** Lưu file CSV tải từ server về máy. */
-const saveBlob = (blob: Blob, fileName: string) => {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-};
+const hoursText = minutesText;
 
 interface CorrectionsSummaryTabProps {
   lotId: string;
@@ -49,6 +41,7 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
   const [error, setError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [correctionPage, setCorrectionPage] = useState(1);
+  const [openLock, setOpenLock] = useState<AttendanceLock | null>(null);
 
   const rangeErr = rangeError(range.from, range.to);
   const reload = () => setLocalVersion((v) => v + 1);
@@ -319,9 +312,9 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
                 <li key={lock.id}>
                   <button
                     type="button"
-                    onClick={() => setRange({ from: lock.from, to: lock.to })}
+                    onClick={() => setOpenLock(lock)}
                     aria-pressed={active}
-                    title="Xem tổng hợp công của kỳ này"
+                    title="Xem tổng hợp công và tải CSV của kỳ này"
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium tabular-nums cursor-pointer transition-colors ${
                       active
                         ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
@@ -338,6 +331,7 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
         )}
       </div>
 
+      {openLock && <LockedPeriodDialog lotId={lotId} lock={openLock} onClose={() => setOpenLock(null)} />}
       {reviewing && (
         <CorrectionReviewDialog
           correction={reviewing}

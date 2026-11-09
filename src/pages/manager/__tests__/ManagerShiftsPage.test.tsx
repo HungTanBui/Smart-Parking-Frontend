@@ -357,16 +357,24 @@ describe('ManagerShiftsPage', () => {
     expect(download.mock.calls[0][1]).toMatch(/^\d{4}-\d{2}-01$/);
   });
 
-  it('opens a locked period from its chip and labels the summary as locked', async () => {
+  it('opens a locked period in a dialog with its summary and a CSV download', async () => {
     setup('/manager/shifts?lotId=lot-a&tab=summary');
-    const chip = await screen.findByRole('button', { name: /01\/10\/2026 – 31\/10\/2026/ });
-    expect(screen.queryByText('Kỳ đã chốt')).not.toBeInTheDocument();
+    const download = vi
+      .spyOn(ShiftService, 'downloadSummaryCsv')
+      .mockResolvedValue({ blob: new Blob(['csv']), fileName: 'ky-10.csv' });
+    Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:mock'), configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
-    fireEvent.click(chip);
+    fireEvent.click(await screen.findByRole('button', { name: /01\/10\/2026 – 31\/10\/2026/ }));
 
+    const dialog = await screen.findByRole('dialog', { name: 'Kỳ công 01/10/2026 – 31/10/2026' });
     await waitFor(() => expect(ShiftService.getSummary).toHaveBeenLastCalledWith('lot-a', '2026-10-01', '2026-10-31'));
-    expect(chip).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Kỳ đã chốt')).toBeInTheDocument();
+    expect(within(dialog).getByText('Kỳ đã chốt')).toBeInTheDocument();
+    expect(await within(dialog).findByRole('region', { name: 'Tổng hợp công của kỳ' })).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Tải CSV/ }));
+    await waitFor(() => expect(download).toHaveBeenCalledWith('lot-a', '2026-10-01', '2026-10-31'));
   });
 
   it('pages the attendance board through the server', async () => {
