@@ -17,7 +17,6 @@ import {
   MapPin,
   Zap,
   XCircle,
-  QrCode,
   Shuffle,
   Building2,
   Layers,
@@ -238,7 +237,6 @@ export const BookingPage: React.FC = () => {
   const [availableSlots, setAvailableSlots] = useState<AvailableSlotItem[]>([]);
   const [isLoadingSlots, setIsLoadingSlots] = useState<boolean>(false);
   const [isLotModalOpen, setIsLotModalOpen] = useState<boolean>(false);
-  const [isSlotModalOpen, setIsSlotModalOpen] = useState<boolean>(false);
 
   // Tải danh sách bãi đỗ xe thực tế từ Backend nếu có
   useEffect(() => {
@@ -377,17 +375,6 @@ export const BookingPage: React.FC = () => {
     const isEv = picked.type === 'ev' || picked.slotType === 3 || picked.slotType === '3' || picked.slotType === 'ev' || code.toUpperCase().includes('EV');
     setSlotType(isEv ? 'ev' : 'standard');
     toast.success(`Đã tự động chọn ngẫu nhiên ô: ${code}`);
-  };
-
-  const handleSelectSpecificSlot = (slot: AvailableSlotItem) => {
-    const code = slot.slotCode || slot.id;
-    setSlotCode(code);
-    if (slot.floorNumber !== undefined) setFloorNumber(slot.floorNumber);
-    if (slot.floorName) setFloorName(slot.floorName);
-    const isEv = slot.type === 'ev' || slot.slotType === 3 || slot.slotType === '3' || slot.slotType === 'ev' || code.toUpperCase().includes('EV');
-    setSlotType(isEv ? 'ev' : 'standard');
-    setIsSlotModalOpen(false);
-    toast.success(`Đã chọn ô đỗ: ${code}`);
   };
 
   // Check if current slot is located in an EV charging zone
@@ -725,15 +712,6 @@ export const BookingPage: React.FC = () => {
           <MapPin className="size-4 text-[var(--primary)]" />
           <span>Vị trí ô đỗ & Bãi xe đã chọn</span>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate(`/lots/${lotId}`)}
-          className="px-2.5 py-1 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-bold text-[var(--primary)] transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
-          title="Quay lại sơ đồ để chọn ô đỗ hoặc bãi xe khác"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>Đổi ô đỗ / Bãi khác</span>
-        </button>
       </div>
 
       {/* Single box with multiple lines */}
@@ -801,9 +779,9 @@ export const BookingPage: React.FC = () => {
             {!isGuest && (
               <button
                 type="button"
-                onClick={() => setIsSlotModalOpen(true)}
+                onClick={() => navigate(`/lots/${lotId}`)}
                 className="py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer shadow-xs"
-                title="Chọn đích danh ô đỗ mong muốn từ danh sách"
+                title="Quay lại sơ đồ để chọn ô đỗ hoặc bãi xe khác"
               >
                 <Layers className="size-3.5" />
                 <span>Chọn ô khác</span>
@@ -1634,47 +1612,34 @@ export const BookingPage: React.FC = () => {
                             </div>
                           </div>
 
-                          {/* 2. PayOS / VietQR Gateway (NEW PAYMENT METHOD) */}
+                          {/* 2. PayOS / VietQR Gateway (Temporarily Disabled / Sắp có) */}
                           <div
-                            onClick={() => setSelectedPaymentMethod('payos')}
-                            className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${
-                              selectedPaymentMethod === 'payos'
-                                ? 'border-emerald-500 bg-emerald-500/5 ring-1 ring-emerald-500/30'
-                                : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
-                            }`}
+                            className="p-3.5 sm:p-4 rounded-2xl border-2 border-[var(--border-main)] bg-[var(--bg-surface-2)]/20 opacity-60 flex items-center justify-between shadow-xs cursor-not-allowed"
+                            title="Phương thức VietQR 24/7 đang bảo trì. Vui lòng sử dụng cổng thanh toán VNPay Sandbox."
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <div
-                                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${
-                                  selectedPaymentMethod === 'payos'
-                                    ? 'bg-white border-2 border-emerald-500 p-0.5 shadow-xs'
-                                    : 'bg-white border border-[var(--border-main)] p-0.5 opacity-80'
-                                }`}
-                              >
+                              <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-white border border-[var(--border-main)] p-0.5 opacity-60">
                                 <img
                                   src="/payments/payos-logo.png"
                                   alt="PayOS"
-                                  className="w-full h-full object-contain rounded-lg"
+                                  className="w-full h-full object-contain rounded-lg grayscale"
                                 />
                               </div>
                               <div className="min-w-0">
-                                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                                  PayOS (VietQR)
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                    PayOS (VietQR)
+                                  </span>
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-500/15 text-slate-500 border border-slate-500/25">
+                                    Sắp có
+                                  </span>
                                 </div>
                                 <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
-                                  Quét mã VietQR
+                                  Tạm bảo trì
                                 </div>
                               </div>
                             </div>
-                            <div
-                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
-                                selectedPaymentMethod === 'payos'
-                                  ? 'border-emerald-500 bg-emerald-500 text-white'
-                                  : 'border-[var(--border-main)] bg-transparent'
-                              }`}
-                            >
-                              {selectedPaymentMethod === 'payos' && <Check className="size-3" />}
-                            </div>
+                            <div className="w-5 h-5 rounded-full border-2 border-[var(--border-main)] bg-transparent flex items-center justify-center shrink-0 ml-2" />
                           </div>
                         </div>
                       </div>
@@ -1687,12 +1652,10 @@ export const BookingPage: React.FC = () => {
                           onClick={handleProceedToPayment}
                           className="w-full py-4 px-6 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-base shadow-md shadow-[var(--primary-glow)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
                         >
-                          {selectedPaymentMethod === 'payos' ? <QrCode className="size-5" /> : <CreditCard className="size-5" />}
+                          <CreditCard className="size-5" />
                           <span>
                             {isSubmitting
                               ? 'Đang tạo đơn đặt chỗ...'
-                              : selectedPaymentMethod === 'payos'
-                              ? 'Tạo đặt chỗ & Mở mã VietQR (PayOS)'
                               : 'Tạo đặt chỗ & Thanh toán qua VNPay'}
                           </span>
                         </button>
@@ -1988,78 +1951,6 @@ export const BookingPage: React.FC = () => {
                 type="button"
                 onClick={() => setIsLotModalOpen(false)}
                 className="px-4 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Specific Slot Picker Modal for Logged-In Users */}
-      {isSlotModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
-          onClick={() => setIsSlotModalOpen(false)}
-        >
-          <div
-            className="relative max-w-lg w-full rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
-              <div>
-                <h3 className="text-base font-bold text-[var(--text-main)] flex items-center gap-2">
-                  <Layers className="size-4 text-[var(--primary)]" />
-                  <span>Chọn vị trí ô đỗ chỉ định</span>
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                  Danh sách ô trống tại {lotName}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSlotModalOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
-                title="Đóng modal"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-72 overflow-y-auto p-1">
-              {(availableSlots.length > 0 ? availableSlots : getFallbackAvailableSlots(lotId)).map((slot: any) => {
-                const code = slot.slotCode || slot.id;
-                const isSelected = code === slotCode;
-                const isEv = slot.type === 'ev' || slot.slotType === 'ev' || code.toUpperCase().includes('EV');
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => handleSelectSpecificSlot(slot)}
-                    className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)] ring-2 ring-[var(--primary)]/30 font-bold'
-                        : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/60 hover:border-[var(--primary)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)]'
-                    }`}
-                  >
-                    <span className="font-mono text-sm font-black">{code}</span>
-                    <span className="text-[10px] text-[var(--text-muted)]">{slot.floorName || 'Tầng G'}</span>
-                    {isEv && (
-                      <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-500 font-bold">
-                        EV
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-[var(--border-main)] text-xs text-[var(--text-muted)]">
-              <span>Nhấn vào ô mong muốn để xác nhận chọn</span>
-              <button
-                type="button"
-                onClick={() => setIsSlotModalOpen(false)}
-                className="px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] font-semibold cursor-pointer"
               >
                 Đóng
               </button>

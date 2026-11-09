@@ -1,4 +1,4 @@
-import { bookingApiClient } from './apiClient';
+import { parkingApiClient as apiClient } from './apiClient';
 import {
   BookingReservation,
   BookingStatus,
@@ -7,6 +7,100 @@ import {
   PagedBookingResult,
 } from '@/domain/entities/booking.entity';
 import { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+
+/**
+ * Backend DTO structure returned by SmartParking.Parking.API /api/v1/reservations
+ */
+export interface BackendReservationDto {
+  id: string;
+  reservationCode: string;
+  parkingLotId: string;
+  parkingLotName?: string | null;
+  slotId: string;
+  slotCode: string;
+  plateNumber: string;
+  vehicleType?: string | null;
+  startTime: string; // ISO 8601 UTC string
+  endTime: string; // ISO 8601 UTC string
+  holdExpiresAt?: string | null;
+  remainingHoldSeconds?: number;
+  status: string; // "Pending" | "Confirmed" | "Cancelled" | "Expired" | "Completed"
+  totalAmount: number;
+  confirmedAt?: string | null;
+  cancelledAt?: string | null;
+  bookingType?: string; // "Hourly" | "Monthly"
+}
+
+/**
+ * Splits an ISO 8601 UTC string into local date (YYYY-MM-DD) and local time (HH:mm)
+ */
+export function formatLocalDateTime(isoStr?: string | null): { date: string; time: string } {
+  if (!isoStr) return { date: '', time: '' };
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return { date: '', time: '' };
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const h = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return { date: `${y}-${m}-${day}`, time: `${h}:${min}` };
+  } catch {
+    return { date: '', time: '' };
+  }
+}
+
+/**
+ * Maps Backend ReservationDto to Frontend BookingReservation model
+ */
+export function toBooking(dto: BackendReservationDto): BookingReservation {
+  const start = formatLocalDateTime(dto.startTime);
+  const end = formatLocalDateTime(dto.endTime);
+
+  const rawStatus = (dto.status || '').toLowerCase();
+  let status: BookingStatus = 'pending_payment';
+  let paymentStatus: 'unpaid' | 'paid' | 'refunded' = 'unpaid';
+
+  if (rawStatus === 'pending') {
+    status = 'pending_payment';
+    paymentStatus = 'unpaid';
+  } else if (rawStatus === 'confirmed') {
+    status = 'confirmed';
+    paymentStatus = 'paid';
+  } else if (rawStatus === 'cancelled' || rawStatus === 'canceled') {
+    status = 'canceled';
+    paymentStatus = 'unpaid';
+  } else if (rawStatus === 'expired') {
+    status = 'expired';
+    paymentStatus = 'unpaid';
+  } else if (rawStatus === 'completed') {
+    status = 'confirmed';
+    paymentStatus = 'paid';
+  }
+
+  const isMonthly = (dto.bookingType || '').toLowerCase() === 'monthly';
+
+  return {
+    id: dto.id,
+    bookingCode: dto.reservationCode,
+    lotId: dto.parkingLotId,
+    lotName: dto.parkingLotName || undefined,
+    slotCode: dto.slotCode,
+    licensePlate: dto.plateNumber,
+    startDate: start.date,
+    startTime: start.time,
+    endDate: end.date,
+    endTime: end.time,
+    paymentExpiresAt: dto.holdExpiresAt || undefined,
+    remainingSeconds: dto.remainingHoldSeconds ?? 0,
+    status,
+    paymentStatus,
+    totalFee: dto.totalAmount,
+    bookingType: isMonthly ? 'monthly' : 'hourly',
+    confirmedAt: dto.confirmedAt || undefined,
+    cancelledAt: dto.cancelledAt || undefined,
+  };
+}
 
 /**
  * Checks if a booking time interval intersects the overnight window (default 22:00 - 06:00)
@@ -242,50 +336,105 @@ export const bookingService = {
   },
 
   /**
-   * 2.1 Tạo đơn đặt chỗ mới (POST /api/v1/bookings)
+   * 2.1 Tạo đơn đặt chỗ mới (POST /api/v1/reservations/pending)
+   * Kiểm tra availability để lấy slotId và báo lỗi nếu ô đã bị người khác giữ
    */
   async createBooking(dto: CreateBookingDto, _userName?: string): Promise<BookingReservation> {
+    const startDateStr = dto.startDate || dto.date;
+    const startTimeStr = dto.startTime || '09:00';
+    const rawEndDateStr = dto.endDate || startDateStr;
+    const endTimeStr = dto.endTime || '12:00';
+
+    const startLocal = new Date(`${startDateStr}T${startTimeStr}:00`);
+    if (isNaN(startLocal.getTime())) {
+      throw new Error('Thời gian bắt đầu đặt chỗ không hợp lệ.');
+    }
+
+    let endLocal = new Date(`${rawEndDateStr}T${endTimeStr}:00`);
+    if (isNaN(endLocal.getTime()) || endLocal <= startLocal) {
+      // Overnight or cross midnight booking: add 1 day
+      endLocal = new Date(`${rawEndDateStr}T${endTimeStr}:00`);
+      endLocal.setDate(endLocal.getDate() + 1);
+    }
+
+    const startTimeUtc = startLocal.toISOString();
+    const endTimeUtc = endLocal.toISOString();
+
+    // Resolve slotId via availability endpoint if not provided as Guid
+    let resolvedSlotId: string | null = (dto as any).slotId || null;
+
+    if (!resolvedSlotId && dto.slotCode && dto.lotId) {
+      const availRes = await apiClient.get<Array<{ id: string; slotCode: string }>>(
+        `/reservations/availability?lotId=${encodeURIComponent(dto.lotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`
+      );
+      const freeSlots = availRes.data || [];
+      const matched = freeSlots.find(
+        (s) => s.slotCode.trim().toUpperCase() === dto.slotCode.trim().toUpperCase()
+      );
+      if (!matched) {
+        throw new Error('Ô này đã có người đặt trong khung giờ bạn chọn. Vui lòng chọn ô khác.');
+      }
+      resolvedSlotId = matched.id;
+    }
+
+    if (!resolvedSlotId) {
+      throw new Error('Không tìm thấy thông tin ô đỗ xe hợp lệ.');
+    }
+
     const isMonthly = dto.bookingType === 'monthly';
-    const computedEndDate = isMonthly
-      ? dto.endDate || addOneMonth(dto.date || dto.startDate || '')
-      : dto.endDate || dto.date || dto.startDate;
 
     const requestBody = {
-      lotId: dto.lotId,
-      slotCode: dto.slotCode,
-      vehicleId: dto.vehicleId,
-      licensePlate: dto.licensePlate,
-      bookingType: dto.bookingType || 'hourly',
-      startDate: dto.startDate || dto.date,
-      endDate: computedEndDate,
-      startTime: dto.startTime,
-      endTime: dto.endTime,
+      parkingLotId: dto.lotId,
+      slotId: resolvedSlotId,
+      plateNumber: dto.licensePlate.trim().toUpperCase(),
+      vehicleType: null,
+      startTime: startTimeUtc,
+      endTime: endTimeUtc,
+      bookingType: isMonthly ? 'Monthly' : 'Hourly',
     };
 
-    const res = await bookingApiClient.post<BookingReservation>('/bookings', requestBody);
+    const res = await apiClient.post<BackendReservationDto>('/reservations/pending', requestBody);
     if (!res.data) {
       throw new Error(res.message || 'Không thể tạo đơn đặt chỗ.');
     }
-    return res.data;
+    return toBooking(res.data);
   },
 
   /**
-   * 2.2 Lấy lịch sử đặt chỗ của tôi (GET /api/v1/bookings/my-bookings)
+   * 2.2 Lấy lịch sử đặt chỗ của tôi (GET /api/v1/reservations/mine)
    */
   async getMyBookings(filter: BookingHistoryFilter = {}): Promise<PagedBookingResult> {
     const query = new URLSearchParams();
     if (filter.page) query.set('page', String(filter.page));
     if (filter.pageSize) query.set('pageSize', String(filter.pageSize));
+
+    // Status filter mapping for BE enum: Pending, Confirmed, Cancelled, Expired, Completed
     if (filter.status && filter.status !== 'all') {
-      const normalizedStatus = filter.status === 'cancelled' ? 'canceled' : filter.status;
-      query.set('status', normalizedStatus);
+      const s = filter.status.toLowerCase();
+      let beStatus: string | undefined;
+      if (s === 'pending_payment' || s === 'pending') beStatus = 'Pending';
+      else if (s === 'confirmed') beStatus = 'Confirmed';
+      else if (s === 'canceled' || s === 'cancelled') beStatus = 'Cancelled';
+      else if (s === 'expired') beStatus = 'Expired';
+      else if (s === 'completed') beStatus = 'Completed';
+      else if (s === 'active') beStatus = 'Confirmed';
+
+      if (beStatus) {
+        query.set('status', beStatus);
+      }
     }
     if (filter.search && filter.search.trim()) {
       query.set('search', filter.search.trim());
     }
 
-    const endpoint = `/bookings/my-bookings${query.toString() ? `?${query.toString()}` : ''}`;
-    const res = await bookingApiClient.get<PagedBookingResult>(endpoint);
+    const endpoint = `/reservations/mine${query.toString() ? `?${query.toString()}` : ''}`;
+    const res = await apiClient.get<{
+      items: BackendReservationDto[];
+      page: number;
+      pageSize: number;
+      totalCount: number;
+    }>(endpoint);
+
     if (!res.data) {
       return {
         items: [],
@@ -295,18 +444,32 @@ export const bookingService = {
         totalPages: 0,
       };
     }
-    return res.data;
+
+    const rawItems = res.data.items || [];
+    const items = rawItems.map(toBooking);
+    const totalCount = res.data.totalCount ?? 0;
+    const page = res.data.page ?? filter.page ?? 1;
+    const pageSize = res.data.pageSize ?? filter.pageSize ?? 10;
+    const totalPages = Math.ceil(totalCount / pageSize);
+
+    return {
+      items,
+      totalCount,
+      page,
+      pageSize,
+      totalPages,
+    };
   },
 
   /**
-   * 2.3 Xem chi tiết đơn đặt chỗ (GET /api/v1/bookings/{id})
+   * 2.3 Xem chi tiết đơn đặt chỗ (GET /api/v1/reservations/{id})
    */
   async getBookingById(id: string): Promise<BookingReservation | null> {
     try {
-      const res = await bookingApiClient.get<BookingReservation>(
-        `/bookings/${encodeURIComponent(id)}`
+      const res = await apiClient.get<BackendReservationDto>(
+        `/reservations/${encodeURIComponent(id)}`
       );
-      return res.data ?? null;
+      return res.data ? toBooking(res.data) : null;
     } catch (err: any) {
       if (err?.status === 404) return null;
       throw err;
@@ -314,37 +477,47 @@ export const bookingService = {
   },
 
   /**
-   * 2.4 Xác nhận thanh toán đặt chỗ (POST /api/v1/bookings/{id}/confirm)
+   * 2.4 Xác nhận thanh toán đặt chỗ (POST /api/v1/reservations/{id}/confirm-payment)
+   * Không gửi body; Backend sẽ đối soát trực tiếp với Payment Service trước khi Confirm
    */
-  async confirmPayment(
-    bookingId: string,
-    paymentMethod = 'VietQR',
-    transactionRef?: string
-  ): Promise<BookingReservation> {
-    const res = await bookingApiClient.post<BookingReservation>(
-      `/bookings/${encodeURIComponent(bookingId)}/confirm`,
-      {
-        paymentMethod,
-        transactionRef: transactionRef || `MB-${Date.now().toString().slice(-6)}`,
-      }
+  async confirmPayment(bookingId: string): Promise<BookingReservation> {
+    const res = await apiClient.post<BackendReservationDto>(
+      `/reservations/${encodeURIComponent(bookingId)}/confirm-payment`
     );
     if (!res.data) {
       throw new Error(res.message || 'Không thể xác nhận thanh toán.');
     }
-    return res.data;
+    return toBooking(res.data);
   },
 
   /**
-   * 2.5 Hủy đơn đặt chỗ (POST /api/v1/bookings/{id}/cancel)
+   * 2.5 Hủy đơn đặt chỗ (PATCH /api/v1/reservations/{id}/cancel)
    */
   async cancelBooking(bookingId: string): Promise<BookingReservation> {
-    const res = await bookingApiClient.post<BookingReservation>(
-      `/bookings/${encodeURIComponent(bookingId)}/cancel`
+    const res = await apiClient.patch<BackendReservationDto>(
+      `/reservations/${encodeURIComponent(bookingId)}/cancel`
     );
     if (!res.data) {
       throw new Error(res.message || 'Không thể hủy đơn đặt chỗ.');
     }
-    return res.data;
+    return toBooking(res.data);
+  },
+
+  /**
+   * 2.6 Kiểm tra danh sách ô trống khả dụng theo khung giờ (GET /api/v1/reservations/availability)
+   */
+  async getAvailability(
+    lotId: string,
+    startTimeUtc: string,
+    endTimeUtc: string,
+    floorNumber?: number
+  ): Promise<Array<{ id: string; slotCode: string; floorId?: string }>> {
+    let url = `/reservations/availability?lotId=${encodeURIComponent(lotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`;
+    if (floorNumber !== undefined) {
+      url += `&floor=${floorNumber}`;
+    }
+    const res = await apiClient.get<Array<{ id: string; slotCode: string; floorId?: string }>>(url);
+    return res.data || [];
   },
 
   /**

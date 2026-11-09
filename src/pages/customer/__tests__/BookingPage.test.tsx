@@ -211,7 +211,7 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
     expect(screen.getByText(/332 Tô Hiến Thành/i)).toBeInTheDocument();
     expect(screen.getAllByText('A-05').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Tầng 1').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('button', { name: /Đổi ô đỗ \/ Bãi khác/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đổi ô đỗ \/ Bãi khác/i })).not.toBeInTheDocument();
 
     // Step 1 Header & Regulations
     expect(screen.getByRole('heading', { level: 2, name: /Quy định bãi đỗ xe/i })).toBeInTheDocument();
@@ -317,7 +317,7 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
   });
 
   it('completes the full 3-step booking flow, verifies payment option moved under summary on Step 3, card info removed from right sidebar, and opens modal', async () => {
-    const createSpy = vi.spyOn(bookingService, 'createBooking');
+    const createSpy = vi.mocked(bookingService.createBooking);
 
     render(
       <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
@@ -356,27 +356,19 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
       expect(createSpy).toHaveBeenCalled();
     });
 
-    // Payment modal opens: redesigned VietQR PayOS lookalike with card info & QR
+    // Payment modal opens with VNPay Sandbox card
     await waitFor(() => {
       expect(screen.getByText(/Thanh toán giữ chỗ qua cổng VNPay/i)).toBeInTheDocument();
-      // QR code for payment
-      expect(screen.getAllByText(/quét mã VietQR/i).length).toBeGreaterThanOrEqual(1);
-      // Total payment / Transfer amount
-      expect(screen.getByText(/Số tiền:/i)).toBeInTheDocument();
-      // Bank transfer info in modal (VietQR lookalike)
-      expect(screen.getByText('090912345678')).toBeInTheDocument();
-      expect(screen.getByText('SPACEIN PARKING SYSTEM')).toBeInTheDocument();
-      // Sandbox test card info removed from modal
-      expect(screen.queryByText(/Thông tin Thẻ Test VNPay Sandbox/i)).not.toBeInTheDocument();
+      expect(screen.getAllByText(/Cổng thanh toán VNPay Sandbox/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('button', { name: /Chuyển tới cổng thanh toán VNPay Sandbox/i })).toBeInTheDocument();
     });
 
-    // Confirm demo payment closes modal directly and completes booking
-    const confirmPaymentBtn = screen.getByRole('button', { name: /Xác nhận Demo \(Bỏ qua VNPay\)/i });
-    fireEvent.click(confirmPaymentBtn);
+    // Close modal via "Để thanh toán sau"
+    const payLaterBtn = screen.getByRole('button', { name: /Để thanh toán sau/i });
+    fireEvent.click(payLaterBtn);
 
     await waitFor(() => {
       expect(screen.queryByText(/Thanh toán giữ chỗ qua cổng VNPay/i)).not.toBeInTheDocument();
-      expect(screen.getByText(/Đã xác nhận/i)).toBeInTheDocument();
     });
   });
 
@@ -589,7 +581,7 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
       </MemoryRouter>
     );
 
-    // User has [Chọn ô khác] button to choose specific slot
+    // User has [Chọn ô khác] button to navigate to lot map
     const chooseSpecificSlotBtn = await screen.findByRole('button', { name: /Chọn ô khác/i });
     expect(chooseSpecificSlotBtn).toBeInTheDocument();
 
@@ -597,18 +589,9 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
     const randomSlotBtn = screen.getByRole('button', { name: /Chọn ô ngẫu nhiên/i });
     expect(randomSlotBtn).toBeInTheDocument();
 
-    // Click [Chọn ô khác] opens specific slot modal
+    // Click [Chọn ô khác] navigates to lot map to pick another slot
     fireEvent.click(chooseSpecificSlotBtn);
-    expect(await screen.findByText(/Chọn vị trí ô đỗ chỉ định/i)).toBeInTheDocument();
-
-    // Click a specific slot inside the modal
-    const slotA03 = screen.getByRole('button', { name: /A-03/i });
-    fireEvent.click(slotA03);
-
-    // Verify slot is updated
-    await waitFor(() => {
-      expect(screen.getAllByText('A-03').length).toBeGreaterThanOrEqual(1);
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('/lots/bai-xe-nguyen-hue');
 
     // User can also click [Chọn ô ngẫu nhiên]
     fireEvent.click(randomSlotBtn);

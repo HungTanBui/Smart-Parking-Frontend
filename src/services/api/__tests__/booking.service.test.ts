@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { bookingService, getEffectiveBookingStatus, addOneMonth, checkIsOvernightWindow } from '../booking.service';
-import { bookingApiClient } from '../apiClient';
+import {
+  bookingService,
+  getEffectiveBookingStatus,
+  addOneMonth,
+  checkIsOvernightWindow,
+  BackendReservationDto,
+  toBooking,
+} from '../booking.service';
+import { parkingApiClient } from '../apiClient';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 
   describe('bookingService (Backend API Client & Domain Utilities)', () => {
@@ -155,153 +162,196 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
       });
   });
 
-    describe('Backend API Endpoints Integration (APIDESIGN.md)', () => {
-      it('creates booking via POST /bookings with APIDESIGN payload', async () => {
-        const mockBooking: BookingReservation = {
-          id: 'c1f7b8a2-39d1-419b-bc82-95a3df1092ef',
-          bookingCode: 'BK-306608',
-          lotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
-          lotName: 'Bãi xe nhiều tầng A',
+    describe('Reservation API Operations', () => {
+      it('creates a pending reservation via POST /reservations/pending with availability resolution', async () => {
+        const mockSlotId = '9e504c54-ee0d-4ea3-8cbe-ec3583ca893b';
+        const mockBackendDto: BackendReservationDto = {
+          id: 'c1f7b882-9cb4-486a-bdf3-8d05fc13b412',
+          reservationCode: 'RES-20261109-123456',
+          parkingLotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
+          parkingLotName: 'Bãi xe trung tâm',
+          slotId: mockSlotId,
           slotCode: 'A-01',
-          licensePlate: '23B-234.56',
-          bookingType: 'hourly',
-          startDate: '2026-11-05',
-          endDate: '2026-11-05',
-          startTime: '09:00',
-          endTime: '12:00',
-          totalFee: 75000,
-          status: 'pending_payment',
-          paymentExpiresAt: '2026-11-05T09:30:00Z',
-          remainingSeconds: 900,
-          payment: {
-            bankName: 'Ngân hàng TMCP Quân đội (MB)',
-            accountName: 'SPACEIN PARKING SYSTEM',
-            accountNumber: '090912345678',
-            amount: 75000,
-            transferContent: 'SPACEIN BK-306608',
-            qrUrl: 'https://img.vietqr.io/image/MBBANK-090912345678-compact2.png',
-          },
+          plateNumber: '23B-234.56',
+          startTime: '2026-11-09T02:00:00.000Z',
+          endTime: '2026-11-09T05:00:00.000Z',
+          holdExpiresAt: '2026-11-09T02:15:00.000Z',
+          remainingHoldSeconds: 900,
+          status: 'Pending',
+          totalAmount: 75000,
+          bookingType: 'Hourly',
         };
 
-        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+        const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
           success: true,
-          message: 'Created',
-          data: mockBooking,
+          message: 'OK',
+          data: [{ id: mockSlotId, slotCode: 'A-01' }],
         });
 
-      const res = await bookingService.createBooking({
-        lotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
-        slotCode: 'A-01',
-        vehicleId: '5d420a35-ba00-4c42-bd93-4317dcd4571c',
-        licensePlate: '23B-234.56',
-        bookingType: 'hourly',
-        date: '2026-11-05',
-        startDate: '2026-11-05',
-        endDate: '2026-11-05',
-        startTime: '09:00',
-        endTime: '12:00',
+        const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: mockBackendDto,
+        });
+
+        const res = await bookingService.createBooking({
+          lotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
+          slotCode: 'A-01',
+          vehicleId: '5d420a35-ba00-4c42-bd93-4317dcd4571c',
+          licensePlate: '23B-234.56',
+          bookingType: 'hourly',
+          date: '2026-11-09',
+          startDate: '2026-11-09',
+          endDate: '2026-11-09',
+          startTime: '09:00',
+          endTime: '12:00',
+        });
+
+        expect(getSpy).toHaveBeenCalledWith(
+          expect.stringContaining('/reservations/availability?lotId=7ff6456d-4d25-4e80-84a0-5b4a4bf11659')
+        );
+        expect(postSpy).toHaveBeenCalledWith('/reservations/pending', expect.objectContaining({
+          parkingLotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
+          slotId: mockSlotId,
+          plateNumber: '23B-234.56',
+          bookingType: 'Hourly',
+        }));
+        expect(res.bookingCode).toBe('RES-20261109-123456');
+        expect(res.remainingSeconds).toBe(900);
+        expect(res.status).toBe('pending_payment');
+        expect(res.totalFee).toBe(75000);
       });
 
-          expect(postSpy).toHaveBeenCalledWith('/bookings', {
+      it('throws error when slot is not available in requested timeframe', async () => {
+        vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [{ id: 'other-id', slotCode: 'B-02' }],
+        });
+
+        await expect(
+          bookingService.createBooking({
             lotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
             slotCode: 'A-01',
             vehicleId: '5d420a35-ba00-4c42-bd93-4317dcd4571c',
             licensePlate: '23B-234.56',
-            bookingType: 'hourly',
-            startDate: '2026-11-05',
-            endDate: '2026-11-05',
+            date: '2026-11-09',
             startTime: '09:00',
             endTime: '12:00',
-          });
-          expect(res.bookingCode).toBe('BK-306608');
-        expect(res.remainingSeconds).toBe(900);
-        expect(res.payment?.qrUrl).toBeDefined();
+          })
+        ).rejects.toThrow('Ô này đã có người đặt trong khung giờ bạn chọn. Vui lòng chọn ô khác.');
       });
 
-      it('retrieves my bookings via GET /bookings/my-bookings with query parameters', async () => {
-        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+      it('retrieves my bookings via GET /reservations/mine with mapped status enum', async () => {
+        const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
           success: true,
           message: 'OK',
           data: {
-            items: [],
-            totalCount: 0,
+            items: [
+              {
+                id: 'c1f7b882-9cb4-486a-bdf3-8d05fc13b412',
+                reservationCode: 'RES-20261109-123456',
+                parkingLotId: 'lot-1',
+                slotId: 'slot-1',
+                slotCode: 'A-01',
+                plateNumber: '51H-123.45',
+                startTime: '2026-11-09T02:00:00Z',
+                endTime: '2026-11-09T05:00:00Z',
+                status: 'Confirmed',
+                totalAmount: 75000,
+              } as any,
+            ],
+            totalCount: 1,
             page: 1,
             pageSize: 7,
-            totalPages: 1,
           },
         });
 
-      const res = await bookingService.getMyBookings({
-        page: 1,
-        pageSize: 7,
-        status: 'confirmed',
-        search: 'BK-123',
-      });
+        const res = await bookingService.getMyBookings({
+          page: 1,
+          pageSize: 7,
+          status: 'confirmed',
+          search: 'RES-123',
+        });
 
         expect(getSpy).toHaveBeenCalledWith(
-          '/bookings/my-bookings?page=1&pageSize=7&status=confirmed&search=BK-123'
+          '/reservations/mine?page=1&pageSize=7&status=Confirmed&search=RES-123'
         );
         expect(res.page).toBe(1);
         expect(res.pageSize).toBe(7);
+        expect(res.totalPages).toBe(1);
+        expect(res.items[0].status).toBe('confirmed');
       });
 
-      it('retrieves single booking detail via GET /bookings/{id}', async () => {
-        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+      it('retrieves single reservation detail via GET /reservations/{id}', async () => {
+        const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
           success: true,
           message: 'OK',
           data: {
-            id: 'bk-123',
-            bookingCode: 'BK-123456',
-            lotId: 'lot-1',
+            id: 'res-123',
+            reservationCode: 'RES-123456',
+            parkingLotId: 'lot-1',
+            slotId: 'slot-1',
             slotCode: 'A-01',
-            licensePlate: '51H-123.45',
-            startDate: '2026-11-05',
-            startTime: '09:00',
-            endTime: '12:00',
-            totalFee: 75000,
-            status: 'confirmed',
+            plateNumber: '51H-123.45',
+            startTime: '2026-11-09T02:00:00Z',
+            endTime: '2026-11-09T05:00:00Z',
+            totalAmount: 75000,
+            status: 'Confirmed',
           } as any,
         });
 
-        const res = await bookingService.getBookingById('bk-123');
-        expect(getSpy).toHaveBeenCalledWith('/bookings/bk-123');
-        expect(res?.bookingCode).toBe('BK-123456');
+        const res = await bookingService.getBookingById('res-123');
+        expect(getSpy).toHaveBeenCalledWith('/reservations/res-123');
+        expect(res?.bookingCode).toBe('RES-123456');
+        expect(res?.status).toBe('confirmed');
       });
 
-      it('confirms payment via POST /bookings/{id}/confirm', async () => {
-        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+      it('confirms payment via POST /reservations/{id}/confirm-payment with no body', async () => {
+        const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce({
           success: true,
           message: 'Confirmed',
           data: {
-            id: 'bk-123',
-            bookingCode: 'BK-123456',
-            status: 'confirmed',
-            confirmedAt: '2026-11-05T09:03:00Z',
+            id: 'res-123',
+            reservationCode: 'RES-123456',
+            parkingLotId: 'lot-1',
+            slotId: 'slot-1',
+            slotCode: 'A-01',
+            plateNumber: '51H-123.45',
+            startTime: '2026-11-09T02:00:00Z',
+            endTime: '2026-11-09T05:00:00Z',
+            status: 'Confirmed',
+            totalAmount: 75000,
+            confirmedAt: '2026-11-09T02:03:00Z',
           } as any,
         });
 
-        const res = await bookingService.confirmPayment('bk-123', 'VietQR', 'MB-123456');
-        expect(postSpy).toHaveBeenCalledWith('/bookings/bk-123/confirm', {
-          paymentMethod: 'VietQR',
-          transactionRef: 'MB-123456',
-        });
+        const res = await bookingService.confirmPayment('res-123');
+        expect(postSpy).toHaveBeenCalledWith('/reservations/res-123/confirm-payment');
         expect(res.status).toBe('confirmed');
       });
 
-      it('cancels booking via POST /bookings/{id}/cancel', async () => {
-        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+      it('cancels reservation via PATCH /reservations/{id}/cancel', async () => {
+        const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValueOnce({
           success: true,
           message: 'Cancelled',
           data: {
-            id: 'bk-123',
-            bookingCode: 'BK-123456',
-            status: 'canceled',
-            cancelledAt: '2026-11-05T09:08:00Z',
+            id: 'res-123',
+            reservationCode: 'RES-123456',
+            parkingLotId: 'lot-1',
+            slotId: 'slot-1',
+            slotCode: 'A-01',
+            plateNumber: '51H-123.45',
+            startTime: '2026-11-09T02:00:00Z',
+            endTime: '2026-11-09T05:00:00Z',
+            status: 'Cancelled',
+            totalAmount: 75000,
+            cancelledAt: '2026-11-09T02:08:00Z',
           } as any,
         });
 
-        const res = await bookingService.cancelBooking('bk-123');
-        expect(postSpy).toHaveBeenCalledWith('/bookings/bk-123/cancel');
+        const res = await bookingService.cancelBooking('res-123');
+        expect(patchSpy).toHaveBeenCalledWith('/reservations/res-123/cancel');
         expect(res.status).toBe('canceled');
       });
     });
