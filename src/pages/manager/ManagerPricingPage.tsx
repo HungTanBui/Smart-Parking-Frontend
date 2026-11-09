@@ -65,7 +65,7 @@ export const ManagerPricingPage: React.FC = () => {
                       >
                         <span className="min-w-0">
                           <span className={`block text-sm font-semibold truncate ${selected ? 'text-[var(--primary)]' : ''}`}>{lot.name}</span>
-                          <span className="block text-xs text-[var(--text-muted)] font-mono truncate">
+                          <span className="block text-xs text-[var(--text-muted)] truncate">
                             {lot.code}
                             {lot.isActive ? '' : ' · ngừng hoạt động'}
                           </span>
