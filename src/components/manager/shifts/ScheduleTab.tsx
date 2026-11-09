@@ -38,7 +38,7 @@ const fetchPositions = (lotId: string) => ShiftService.getPositions(lotId, false
 
 type ViewMode = 'shift' | 'staff';
 
-/** Ô có nhiều người hơn số này thì gọn lại thành "+N người khác" để bảng không dài ra. */
+/** Ô hiện tối đa ngần này người rồi cuộn bên trong, để bảng không dài ra. */
 const CELL_LIMIT = 4;
 // Kích thước ước lượng (px) để tính số người vừa một ô: tiêu đề bảng, dòng "Số người trực", một thẻ người, phần đệm + nút thêm.
 const HEADER_PX = 52;
@@ -116,7 +116,6 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
   const [highlight, setHighlight] = useState('');
   // Bảng cuộn bên trong, chừa chỗ cho chú thích và dòng tổng giờ bên dưới.
   const gridBox = useAvailableHeight(view === 'shift' ? 130 : 80);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [selected, setSelected] = useState<SelectedChip | null>(null);
 
@@ -172,8 +171,8 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
   }, [shifts, assignments]);
 
   /**
-   * Số người tối đa mỗi ô để mọi dòng ca vừa khung, không phải cuộn: chia chiều cao còn lại cho số ca.
-   * Ô đông hơn thì gọn thành "+N người khác".
+   * Số người thấy được trong một ô để mọi dòng ca vừa khung: chia chiều cao còn lại cho số ca.
+   * Ô đông hơn thì cuộn bên trong ô.
    */
   const cellLimit = useMemo(() => {
     if (!gridBox.height || shiftRows.length === 0) return CELL_LIMIT;
@@ -251,15 +250,19 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
               </div>
             </th>
             {dates.map((date) => {
-              const cellKey = `${row.id}|${date}`;
-              const all = byShiftAndDate.get(cellKey) ?? [];
-              const open = expanded.has(cellKey);
-              const cell = open || all.length <= cellLimit ? all : all.slice(0, Math.max(1, cellLimit - 1));
-              const hidden = all.length - cell.length;
+              const all = byShiftAndDate.get(`${row.id}|${date}`) ?? [];
               return (
                 <td key={date} className={`group ${dayCellClass(date)}`}>
                   <div className="flex flex-col gap-1 min-h-14">
-                    {cell.map((a) => (
+                    {/* Ô cao cố định vừa màn hình; đông người thì cuộn trong ô. */}
+                    {all.length > 0 && (
+                    <div
+                      className="flex flex-col gap-1 overflow-y-auto pr-0.5"
+                      style={{ maxHeight: cellLimit * CHIP_PX }}
+                      tabIndex={all.length > cellLimit ? 0 : undefined}
+                      aria-label={all.length > cellLimit ? `${all.length} người trong ${row.name} ngày ${formatDate(date)}` : undefined}
+                    >
+                    {all.map((a) => (
                       <button
                         key={a.id}
                         type="button"
@@ -274,14 +277,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                         <span className="block pl-3.5 text-[10px] text-[var(--text-muted)] truncate">{a.position}</span>
                       </button>
                     ))}
-                    {hidden > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setExpanded((prev) => new Set(prev).add(cellKey))}
-                        className="w-full px-2 py-1 rounded-lg text-[10px] font-bold text-[var(--primary)] hover:bg-[var(--primary-soft)] cursor-pointer text-left"
-                      >
-                        +{hidden} người khác
-                      </button>
+                    </div>
                     )}
                     {all.length === 0 && !row.inactive && (
                       <span className="text-[10px] text-[var(--text-muted)] italic px-1 group-hover:hidden">Chưa có ai</span>
