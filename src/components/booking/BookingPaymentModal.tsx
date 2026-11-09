@@ -30,7 +30,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   isOpen,
   paymentMethod: _paymentMethod = 'vnpay',
   onClose,
-  onPaymentSuccess: _onPaymentSuccess,
+  onPaymentSuccess,
   onBookingCancelled,
 }) => {
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(0);
