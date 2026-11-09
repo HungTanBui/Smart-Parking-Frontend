@@ -2,7 +2,6 @@
 // Khớp DTO backend (camelCase): giờ ca là "HH:mm" giờ Việt Nam, thời điểm là ISO UTC (có "Z"),
 // ngày làm việc là "yyyy-MM-dd", enum trả về dạng CHUỖI.
 
-export type ShiftPosition = 'EntryLane' | 'ExitLane' | 'Patrol' | 'Counter';
 export type AttendancePhase = 'Upcoming' | 'Open' | 'Working' | 'Finished' | 'Absent' | 'MissingClockOut';
 export type FaceCheck = 'NotChecked' | 'Matched' | 'Mismatch' | 'LivenessFailed' | 'NotEnrolled' | 'Unavailable';
 export type AttendanceReviewStatus = 'AutoApproved' | 'PendingReview' | 'Approved';
@@ -28,6 +27,10 @@ export interface Shift {
   /** "HH:mm" giờ Việt Nam; endTime <= startTime là ca qua đêm */
   endTime: string;
   breakMinutes: number;
+  /** "HH:mm" giờ VN bắt đầu nghỉ; null khi ca không có nghỉ */
+  breakStartTime: string | null;
+  /** "HH:mm" giờ VN hết nghỉ; null khi ca không có nghỉ */
+  breakEndTime: string | null;
   isOvernight: boolean;
   /** Thời lượng ca trừ giờ nghỉ */
   paidMinutes: number;
@@ -39,6 +42,22 @@ export interface ShiftFormValues {
   startTime: string;
   endTime: string;
   breakMinutes: number;
+  /** "HH:mm" giờ VN bắt đầu nghỉ (bắt buộc khi có nghỉ) */
+  breakStartTime: string | null;
+}
+
+/** Vị trí làm việc của một bãi (Cổng vào, Khu sạc EV…) – quản lý tự thêm / sửa. */
+export interface LotPosition {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface LotPositionFormValues {
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
 }
 
 /** Tóm tắt chấm công của một phân công (null khi chưa chấm công). */
@@ -62,12 +81,17 @@ export interface ShiftAssignment {
   staffUserId: string;
   /** "yyyy-MM-dd" – ngày làm việc bắt đầu ca (giờ VN) */
   workDate: string;
-  position: ShiftPosition;
+  positionId: string;
+  /** Tên vị trí (chụp lại lúc phân công) */
+  position: string;
   note: string | null;
   startsAt: string;
   endsAt: string;
   /** Phút nghỉ giữa ca (chụp lại lúc phân công) */
   breakMinutes: number;
+  /** Giờ nghỉ cố định (ISO UTC); null khi ca không có nghỉ */
+  breakStartsAt: string | null;
+  breakEndsAt: string | null;
   lotId: string;
   /** Chỉ có ở API của nhân viên */
   lotName: string | null;
@@ -98,7 +122,7 @@ export interface AssignShiftsRequest {
   staffUserId: string;
   /** Các ngày "yyyy-MM-dd" (1–31 ngày) */
   dates: string[];
-  position: ShiftPosition;
+  positionId: string;
   note?: string;
 }
 
@@ -242,13 +266,6 @@ export interface FaceEnrollmentInfo {
 }
 
 // ── Nhãn tiếng Việt ─────────────────────────────────────────────────────
-
-export const SHIFT_POSITION_LABELS: Record<ShiftPosition, string> = {
-  EntryLane: 'Làn vào',
-  ExitLane: 'Làn ra',
-  Patrol: 'Tuần tra',
-  Counter: 'Trực quầy',
-};
 
 export const ATTENDANCE_PHASE_LABELS: Record<AttendancePhase, string> = {
   Upcoming: 'Sắp tới',

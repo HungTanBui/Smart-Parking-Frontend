@@ -8,6 +8,8 @@ import AssignmentDetailDialog from '@/components/manager/shifts/AssignmentDetail
 import { PhaseBadge } from '@/components/manager/shifts/ShiftBadges';
 import {
   addDays,
+  assignmentBreakLabel,
+  assignmentHoursLabel,
   currentMonday,
   formatDate,
   todayVn,
@@ -15,7 +17,6 @@ import {
   weekDates,
 } from '@/components/manager/shifts/shiftFormat';
 import {
-  SHIFT_POSITION_LABELS,
   type AssignShiftsRequest,
   type ScheduleStaff,
   type ShiftAssignment,
@@ -24,6 +25,7 @@ import { ShiftService } from '@/services/api/shift.service';
 
 const fetchSchedule = (lotId: string, from: string, to: string) => ShiftService.getSchedule(lotId, from, to);
 const fetchShifts = (lotId: string) => ShiftService.getShifts(lotId, false);
+const fetchPositions = (lotId: string) => ShiftService.getPositions(lotId, false);
 
 /** Màu chip theo pha: phân công sắp tới trung tính, đang làm xanh, vắng đỏ, thiếu giờ ra vàng. */
 const CHIP_CLASS: Record<string, string> = {
@@ -58,10 +60,12 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
 
   const scheduleQuery = useApiQuery([lotId, from, to], fetchSchedule, version + localVersion, 'Không tải được lịch phân công.');
   const shiftsQuery = useApiQuery([lotId], fetchShifts, version + localVersion, 'Không tải được danh sách ca.');
+  const positionsQuery = useApiQuery([lotId], fetchPositions, version + localVersion, 'Không tải được danh sách vị trí.');
 
   const staff: ScheduleStaff[] = useMemo(() => scheduleQuery.data?.staff ?? [], [scheduleQuery.data]);
   const assignments = useMemo(() => scheduleQuery.data?.assignments ?? [], [scheduleQuery.data]);
   const shifts = shiftsQuery.data ?? [];
+  const positions = positionsQuery.data ?? [];
 
   const staffName = (staffUserId: string) => {
     const person = staff.find((s) => s.staffUserId === staffUserId);
@@ -195,11 +199,19 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                                 type="button"
                                 onClick={() => setSelected({ assignment: a, staffName: staffName(a.staffUserId) })}
                                 className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] font-semibold leading-tight cursor-pointer transition-colors ${CHIP_CLASS[a.phase] ?? CHIP_CLASS.Upcoming}`}
-                                aria-label={`${a.shiftName} ${SHIFT_POSITION_LABELS[a.position] ?? a.position} ngày ${formatDate(date)} của ${staffName(a.staffUserId)}`}
+                                aria-label={`${a.shiftName} ${assignmentHoursLabel(a)} ${a.position} ngày ${formatDate(date)} của ${staffName(a.staffUserId)}`}
                               >
                                 <span className="block truncate">{a.shiftName}</span>
+                                <span className="block text-[10px] font-semibold tabular-nums text-[var(--text-main)]">
+                                  {assignmentHoursLabel(a)}
+                                </span>
+                                {assignmentBreakLabel(a) && (
+                                  <span className="block text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
+                                    {assignmentBreakLabel(a)}
+                                  </span>
+                                )}
                                 <span className="block text-[10px] font-medium text-[var(--text-muted)] truncate">
-                                  {SHIFT_POSITION_LABELS[a.position] ?? a.position}
+                                  {a.position}
                                 </span>
                                 <span className="mt-0.5 inline-flex">
                                   <PhaseBadge phase={a.phase} />
@@ -232,6 +244,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
           weekDates={dates}
           shifts={shifts}
           staff={staff}
+          positions={positions}
           defaultStaffUserId={assignTarget.staffUserId}
           defaultDate={assignTarget.date}
           onSubmit={assign}

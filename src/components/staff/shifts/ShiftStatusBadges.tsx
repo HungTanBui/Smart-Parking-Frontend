@@ -4,11 +4,9 @@ import {
   ATTENDANCE_PHASE_LABELS,
   ATTENDANCE_REVIEW_STATUS_LABELS,
   FACE_CHECK_LABELS,
-  SHIFT_POSITION_LABELS,
   type AttendancePhase,
   type AttendanceReviewStatus,
   type FaceCheck,
-  type ShiftPosition,
 } from '@/domain/entities/shift.entity';
 import { phaseBadgeClass, reviewBadgeClass } from './shiftFormat';
 
@@ -32,9 +30,9 @@ export const ReviewBadge: React.FC<{ status: AttendanceReviewStatus }> = ({ stat
 );
 
 /** Nhãn vị trí trực. */
-export const PositionBadge: React.FC<{ position: ShiftPosition }> = ({ position }) => (
+export const PositionBadge: React.FC<{ position: string }> = ({ position }) => (
   <span className="inline-flex items-center rounded-md border border-[var(--border-main)] bg-[var(--bg-surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] whitespace-nowrap">
-    {SHIFT_POSITION_LABELS[position]}
+    {position}
   </span>
 );
 

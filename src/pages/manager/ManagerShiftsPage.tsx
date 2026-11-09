@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { Building2, CalendarClock, ClipboardCheck, FileBarChart2, ScanFace, Timer } from 'lucide-react';
+import { Building2, CalendarClock, ClipboardCheck, FileBarChart2, MapPinned, ScanFace, Timer } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Notice, Spinner } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import AttendanceTab from '@/components/manager/shifts/AttendanceTab';
 import CorrectionsSummaryTab from '@/components/manager/shifts/CorrectionsSummaryTab';
 import FaceEnrollmentTab from '@/components/manager/shifts/FaceEnrollmentTab';
+import PositionsTab from '@/components/manager/shifts/PositionsTab';
 import ScheduleTab from '@/components/manager/shifts/ScheduleTab';
 import ShiftListTab from '@/components/manager/shifts/ShiftListTab';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -14,10 +15,11 @@ import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useU
 
 const fetchMyLots = () => ParkingLotService.getMyLots();
 
-type ShiftTab = 'shifts' | 'schedule' | 'attendance' | 'summary' | 'face';
+type ShiftTab = 'shifts' | 'positions' | 'schedule' | 'attendance' | 'summary' | 'face';
 
 const TABS: { id: ShiftTab; label: string; icon: React.ReactNode }[] = [
   { id: 'shifts', label: 'Ca làm', icon: <Timer size={15} /> },
+  { id: 'positions', label: 'Vị trí', icon: <MapPinned size={15} /> },
   { id: 'schedule', label: 'Lịch phân công', icon: <CalendarClock size={15} /> },
   { id: 'attendance', label: 'Chấm công', icon: <ClipboardCheck size={15} /> },
   { id: 'summary', label: 'Giải trình & Tổng hợp', icon: <FileBarChart2 size={15} /> },
@@ -27,7 +29,7 @@ const TABS: { id: ShiftTab; label: string; icon: React.ReactNode }[] = [
 const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
 /**
- * Ca & chấm công của chủ bãi: chọn bãi, rồi 5 tab – ca làm, lịch phân công tuần, bảng chấm công,
+ * Ca & chấm công của chủ bãi: chọn bãi, rồi 6 tab – ca làm, vị trí, lịch phân công tuần, bảng chấm công,
  * giải trình & tổng hợp công, duyệt đăng ký khuôn mặt.
  */
 export const ManagerShiftsPage: React.FC = () => {
@@ -159,6 +161,7 @@ export const ManagerShiftsPage: React.FC = () => {
                 className="flex flex-col gap-4"
               >
                 {tab === 'shifts' && <ShiftListTab lotId={lotId} version={version} onChanged={changed} />}
+                {tab === 'positions' && <PositionsTab lotId={lotId} version={version} onChanged={changed} />}
                 {tab === 'schedule' && <ScheduleTab lotId={lotId} version={version} onChanged={changed} />}
                 {tab === 'attendance' && <AttendanceTab lotId={lotId} version={version} onChanged={changed} />}
                 {tab === 'summary' && <CorrectionsSummaryTab lotId={lotId} version={version} onChanged={changed} />}

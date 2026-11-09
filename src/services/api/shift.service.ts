@@ -12,6 +12,8 @@ import type {
   FaceEnrollmentInfo,
   FaceEnrollmentStatus,
   FacePoseCheck,
+  LotPosition,
+  LotPositionFormValues,
   LotSchedule,
   Shift,
   ShiftAssignment,
@@ -136,6 +138,34 @@ export class ShiftService {
       values
     );
     return res.data ?? null;
+  }
+
+  /** Vị trí làm việc của bãi theo thứ tự hiển thị; gồm cả vị trí đã ngừng khi includeInactive = true. */
+  static async getPositions(lotId: string, includeInactive = false): Promise<LotPosition[]> {
+    const res = await parkingApiClient.get<LotPosition[]>(
+      `${lotUrl(lotId)}/positions?includeInactive=${includeInactive}`
+    );
+    return res.data ?? [];
+  }
+
+  /** Thêm vị trí làm việc (tên không trùng trong bãi). */
+  static async createPosition(lotId: string, values: Omit<LotPositionFormValues, 'isActive'>): Promise<LotPosition | null> {
+    const res = await parkingApiClient.post<LotPosition>(`${lotUrl(lotId)}/positions`, values);
+    return res.data ?? null;
+  }
+
+  /** Đổi tên / thứ tự, ngừng dùng hoặc dùng lại vị trí; phân công cũ giữ tên cũ. */
+  static async updatePosition(lotId: string, positionId: string, values: LotPositionFormValues): Promise<LotPosition | null> {
+    const res = await parkingApiClient.put<LotPosition>(
+      `${lotUrl(lotId)}/positions/${encodeURIComponent(positionId)}`,
+      values
+    );
+    return res.data ?? null;
+  }
+
+  /** Ngừng dùng vị trí (không xoá, để giữ lịch sử phân công). */
+  static async deactivatePosition(lotId: string, positionId: string): Promise<void> {
+    await parkingApiClient.delete(`${lotUrl(lotId)}/positions/${encodeURIComponent(positionId)}`);
   }
 
   /** Ngưng hoạt động ca (không xóa); ca đã ngưng không phân công được nữa. */

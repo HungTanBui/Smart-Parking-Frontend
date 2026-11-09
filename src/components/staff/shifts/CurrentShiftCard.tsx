@@ -21,6 +21,13 @@ const WorkedLabel: React.FC<{ shift: ShiftAssignment }> = ({ shift }) => {
   if (attendance?.clockInAt && attendance.clockOutAt) {
     return <span>{formatMinutes(attendance.workedMinutes)} đã làm</span>;
   }
+  if (shift.breakStartsAt && shift.breakEndsAt) {
+    return (
+      <span>
+        Nghỉ {formatTime(shift.breakStartsAt)}–{formatTime(shift.breakEndsAt)}
+      </span>
+    );
+  }
   return <span>Ca {formatMinutes(shift.breakMinutes)} nghỉ</span>;
 };
 

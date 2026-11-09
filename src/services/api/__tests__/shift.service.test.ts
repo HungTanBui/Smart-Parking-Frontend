@@ -12,11 +12,14 @@ const assignment: ShiftAssignment = {
   shiftName: 'Ca sáng',
   staffUserId: 'staff-1',
   workDate: '2026-11-02',
-  position: 'EntryLane',
+  positionId: 'pos-1',
+  position: 'Cổng vào',
   note: null,
   startsAt: '2026-11-02T01:00:00Z',
   endsAt: '2026-11-02T09:00:00Z',
   breakMinutes: 30,
+  breakStartsAt: null,
+  breakEndsAt: null,
   lotId: 'lot-1',
   lotName: null,
   attendance: null,
@@ -48,7 +51,7 @@ describe('ShiftService', () => {
 
     it('createShift posts to /shifts and returns null when data is missing', async () => {
       const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'shift-1' }) as any);
-      const values = { name: 'Ca sáng', startTime: '06:00', endTime: '14:00', breakMinutes: 30 };
+      const values = { name: 'Ca sáng', startTime: '06:00', endTime: '14:00', breakMinutes: 30, breakStartTime: '09:45' };
 
       const created = await ShiftService.createShift('lot-1', values);
       expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/shifts', values);
@@ -60,7 +63,7 @@ describe('ShiftService', () => {
 
     it('updateShift puts to /shifts/{shiftId} (encoded) and returns null when data is missing', async () => {
       const putSpy = vi.spyOn(parkingApiClient, 'put').mockResolvedValueOnce(ok({ id: 'shift/1' }) as any);
-      const values = { name: 'Ca chiều', startTime: '14:00', endTime: '22:00', breakMinutes: 0 };
+      const values = { name: 'Ca chiều', startTime: '14:00', endTime: '22:00', breakMinutes: 0, breakStartTime: null };
 
       const updated = await ShiftService.updateShift('lot-1', 'shift/1', values);
       expect(putSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/shifts/shift%2F1', values);
@@ -104,7 +107,7 @@ describe('ShiftService', () => {
         shiftId: 'shift-1',
         staffUserId: 'staff-1',
         dates: ['2026-11-02', '2026-11-03'],
-        position: 'EntryLane' as const,
+        positionId: 'pos-1',
         note: 'Ca sáng',
       };
 

@@ -39,6 +39,19 @@ export const formatTime = (iso: string | null | undefined): string => {
   return `${parts.hour}:${parts.minute}`;
 };
 
+/** Giờ làm của một phân công theo giờ VN, ví dụ "06:00–14:00" hoặc "22:00–06:00 (+1)" cho ca qua đêm. */
+export const assignmentHoursLabel = (a: { startsAt: string; endsAt: string }): string => {
+  const overnight = vnDateOf(a.endsAt) > vnDateOf(a.startsAt);
+  return `${formatTime(a.startsAt)}–${formatTime(a.endsAt)}${overnight ? ' (+1)' : ''}`;
+};
+
+/** Giờ nghỉ cố định của một phân công, ví dụ "nghỉ 10:00–10:30"; null khi không có nghỉ. */
+export const assignmentBreakLabel = (a: { breakStartsAt?: string | null; breakEndsAt?: string | null }): string | null =>
+  a.breakStartsAt && a.breakEndsAt ? `nghỉ ${formatTime(a.breakStartsAt)}–${formatTime(a.breakEndsAt)}` : null;
+
+/** Ngày "yyyy-MM-dd" theo giờ VN của một thời điểm ISO UTC. */
+const vnDateOf = (iso: string): string => new Date(new Date(iso).getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+
 /** ISO UTC → "dd/MM/yyyy HH:mm" (giờ VN). */
 export const formatDateTime = (iso: string): string => {
   const p = partsOf(dateTimeFormat, iso);

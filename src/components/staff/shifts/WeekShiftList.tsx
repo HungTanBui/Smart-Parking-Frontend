@@ -52,6 +52,11 @@ export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading })
                   <span className="truncate text-sm font-semibold text-[var(--text-main)]">
                     {shift.shiftName} · {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}
                   </span>
+                  {shift.breakStartsAt && shift.breakEndsAt && (
+                    <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                      Nghỉ {formatTime(shift.breakStartsAt)}–{formatTime(shift.breakEndsAt)}
+                    </span>
+                  )}
                   {shift.lotName && (
                     <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
                       <MapPin className="size-3" aria-hidden="true" />

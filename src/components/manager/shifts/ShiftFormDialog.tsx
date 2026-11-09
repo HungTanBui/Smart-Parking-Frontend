@@ -16,6 +16,25 @@ const MIN_SHIFT_MINUTES = 60;
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+const toMinutes = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const toTime = (minutes: number): string => {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+/** Phút từ giờ bắt đầu ca tới một giờ trong ca (qua nửa đêm thì cộng 24 giờ). */
+const offsetFromStart = (start: string, time: string): number => (toMinutes(time) - toMinutes(start) + 1440) % 1440;
+
+/** Giờ nghỉ mặc định: giữa ca, làm tròn xuống 15 phút (giống backend khi không gửi giờ nghỉ). */
+export const defaultBreakStart = (start: string, end: string, breakMinutes: number): string | null => {
+  if (!breakMinutes || !TIME_PATTERN.test(start) || !TIME_PATTERN.test(end)) return null;
+  const free = shiftLengthMinutes(start, end) - breakMinutes;
+  return toTime(toMinutes(start) + (free > 0 ? Math.floor(free / 2 / 15) * 15 : 0));
+};
+
+/** Giờ hết nghỉ "HH:mm" (qua nửa đêm vẫn đúng). */
+export const breakEndTime = (breakStart: string, breakMinutes: number): string => toTime(toMinutes(breakStart) + breakMinutes);
+
 /** Kiểm tra biểu mẫu ca; trả lỗi theo từng trường. */
 const validate = (values: ShiftFormValues): Partial<Record<keyof ShiftFormValues | 'form', string>> => {
   const errors: Partial<Record<keyof ShiftFormValues | 'form', string>> = {};
@@ -36,6 +55,15 @@ const validate = (values: ShiftFormValues): Partial<Record<keyof ShiftFormValues
     errors.breakMinutes = `Giờ nghỉ phải từ 0 đến ${BREAK_MAX} phút.`;
   } else if (length > 0 && values.breakMinutes >= length) {
     errors.breakMinutes = 'Giờ nghỉ phải ngắn hơn thời lượng ca.';
+  } else if (values.breakMinutes > 0 && !errors.startTime && !errors.endTime) {
+    if (!values.breakStartTime || !TIME_PATTERN.test(values.breakStartTime)) {
+      errors.breakStartTime = 'Vui lòng nhập giờ bắt đầu nghỉ.';
+    } else {
+      const offset = offsetFromStart(values.startTime, values.breakStartTime);
+      if (offset <= 0 || offset + values.breakMinutes > length) {
+        errors.breakStartTime = 'Giờ nghỉ phải nằm trọn trong ca.';
+      }
+    }
   }
   return errors;
 };
@@ -55,6 +83,7 @@ export const ShiftFormDialog: React.FC<ShiftFormDialogProps> = ({ shift, onSubmi
     startTime: shift?.startTime ?? '06:00',
     endTime: shift?.endTime ?? '14:00',
     breakMinutes: shift?.breakMinutes ?? 30,
+    breakStartTime: shift ? shift.breakStartTime : defaultBreakStart('06:00', '14:00', 30),
   });
   const [breakInput, setBreakInput] = useState(String(shift?.breakMinutes ?? 30));
   const [errors, setErrors] = useState<Partial<Record<keyof ShiftFormValues | 'form', string>>>({});
@@ -64,6 +93,16 @@ export const ShiftFormDialog: React.FC<ShiftFormDialogProps> = ({ shift, onSubmi
   const set = <K extends keyof ShiftFormValues>(key: K, value: ShiftFormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => ({ ...prev, [key]: undefined, form: undefined }));
+  };
+
+  /** Đổi giờ ca thì đặt lại giờ nghỉ vào giữa ca (quản lý chỉnh lại nếu muốn). */
+  const setShiftTime = (key: 'startTime' | 'endTime', value: string) => {
+    setValues((prev) => {
+      const next = { ...prev, [key]: value };
+      const breakStart = defaultBreakStart(next.startTime, next.endTime, next.breakMinutes);
+      return breakStart ? { ...next, breakStartTime: breakStart } : next;
+    });
+    setErrors((prev) => ({ ...prev, [key]: undefined, breakStartTime: undefined, form: undefined }));
   };
 
   const length = shiftLengthMinutes(values.startTime, values.endTime);
@@ -78,7 +117,11 @@ export const ShiftFormDialog: React.FC<ShiftFormDialogProps> = ({ shift, onSubmi
     setBusy(true);
     setError(null);
     try {
-      await onSubmit({ ...values, name: values.name.trim() });
+      await onSubmit({
+        ...values,
+        name: values.name.trim(),
+        breakStartTime: values.breakMinutes > 0 ? values.breakStartTime : null,
+      });
       onSaved(shift ? 'Đã cập nhật ca làm việc.' : 'Đã tạo ca làm việc.');
     } catch (err) {
       setError(errorText(err, 'Không lưu được ca làm việc. Vui lòng thử lại.'));
@@ -124,7 +167,7 @@ export const ShiftFormDialog: React.FC<ShiftFormDialogProps> = ({ shift, onSubmi
               id="shift-start"
               type="time"
               value={values.startTime}
-              onChange={(e) => set('startTime', e.target.value)}
+              onChange={(e) => setShiftTime('startTime', e.target.value)}
               disabled={busy}
               invalid={Boolean(errors.startTime)}
             />
@@ -134,7 +177,7 @@ export const ShiftFormDialog: React.FC<ShiftFormDialogProps> = ({ shift, onSubmi
               id="shift-end"
               type="time"
               value={values.endTime}
-              onChange={(e) => set('endTime', e.target.value)}
+              onChange={(e) => setShiftTime('endTime', e.target.value)}
               disabled={busy}
               invalid={Boolean(errors.endTime)}
             />
@@ -148,27 +191,58 @@ export const ShiftFormDialog: React.FC<ShiftFormDialogProps> = ({ shift, onSubmi
           </p>
         )}
 
-        <Field
-          label="Giờ nghỉ (phút)"
-          htmlFor="shift-break"
-          error={errors.breakMinutes}
-          hint={length > 0 ? `Thời lượng ${Math.floor(length / 60)}g${length % 60 ? ` ${length % 60}p` : ''} · có lương ${Math.max(0, paidMinutes)} phút` : undefined}
-        >
-          <TextInput
-            id="shift-break"
-            type="number"
-            min={0}
-            max={BREAK_MAX}
-            step={5}
-            value={breakInput}
-            onChange={(e) => {
-              setBreakInput(e.target.value);
-              set('breakMinutes', e.target.value === '' ? Number.NaN : Number(e.target.value));
-            }}
-            disabled={busy}
-            invalid={Boolean(errors.breakMinutes)}
-          />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label="Nghỉ (phút)"
+            htmlFor="shift-break"
+            error={errors.breakMinutes}
+            hint="0 = không nghỉ"
+          >
+            <TextInput
+              id="shift-break"
+              type="number"
+              min={0}
+              max={BREAK_MAX}
+              step={5}
+              value={breakInput}
+              onChange={(e) => {
+                setBreakInput(e.target.value);
+                const minutes = e.target.value === '' ? Number.NaN : Number(e.target.value);
+                set('breakMinutes', minutes);
+                if (minutes > 0 && !values.breakStartTime) {
+                  set('breakStartTime', defaultBreakStart(values.startTime, values.endTime, minutes));
+                }
+              }}
+              disabled={busy}
+              invalid={Boolean(errors.breakMinutes)}
+            />
+          </Field>
+          <Field
+            label="Bắt đầu nghỉ"
+            htmlFor="shift-break-start"
+            required={values.breakMinutes > 0}
+            error={errors.breakStartTime}
+            hint={
+              values.breakMinutes > 0 && values.breakStartTime && TIME_PATTERN.test(values.breakStartTime)
+                ? `Nghỉ ${values.breakStartTime}–${breakEndTime(values.breakStartTime, values.breakMinutes)}`
+                : undefined
+            }
+          >
+            <TextInput
+              id="shift-break-start"
+              type="time"
+              value={values.breakMinutes > 0 ? values.breakStartTime ?? '' : ''}
+              onChange={(e) => set('breakStartTime', e.target.value)}
+              disabled={busy || !(values.breakMinutes > 0)}
+              invalid={Boolean(errors.breakStartTime)}
+            />
+          </Field>
+        </div>
+        {length > 0 && (
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Thời lượng {Math.floor(length / 60)}g{length % 60 ? ` ${length % 60}p` : ''} · tính công {Math.max(0, paidMinutes)} phút
+          </p>
+        )}
       </form>
     </ManagerDialog>
   );

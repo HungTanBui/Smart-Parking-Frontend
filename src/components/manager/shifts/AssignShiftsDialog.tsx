@@ -4,10 +4,8 @@ import { Field, Notice, PrimaryButton, SecondaryButton, SelectInput, TextArea } 
 import ManagerDialog from '@/components/manager/ManagerDialog';
 import { errorText, NOTE_MAX } from '@/components/manager/staffFormat';
 import { formatDate, todayVn, weekdayDateLabel } from '@/components/manager/shifts/shiftFormat';
-import { SHIFT_POSITION_LABELS, type ScheduleStaff, type Shift, type ShiftPosition } from '@/domain/entities/shift.entity';
+import type { LotPosition, ScheduleStaff, Shift } from '@/domain/entities/shift.entity';
 import { ApiError } from '@/services/api/apiClient';
-
-const POSITIONS: ShiftPosition[] = ['EntryLane', 'ExitLane', 'Patrol', 'Counter'];
 
 interface AssignShiftsDialogProps {
   /** Các ngày của tuần đang xem ("yyyy-MM-dd", T2 → CN). */
@@ -16,6 +14,8 @@ interface AssignShiftsDialogProps {
   shifts: Shift[];
   /** Nhân viên đang trực tại bãi. */
   staff: ScheduleStaff[];
+  /** Vị trí làm việc đang dùng của bãi. */
+  positions: LotPosition[];
   defaultStaffUserId?: string;
   /** Ngày của ô được bấm (nếu có). */
   defaultDate?: string;
@@ -23,7 +23,7 @@ interface AssignShiftsDialogProps {
     shiftId: string;
     staffUserId: string;
     dates: string[];
-    position: ShiftPosition;
+    positionId: string;
     note?: string;
   }) => Promise<number>;
   onAssigned: (count: number) => void;
@@ -38,6 +38,7 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
   weekDates,
   shifts,
   staff,
+  positions,
   defaultStaffUserId,
   defaultDate,
   onSubmit,
@@ -47,7 +48,8 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
   const activeShifts = useMemo(() => shifts.filter((s) => s.isActive), [shifts]);
   const [shiftId, setShiftId] = useState(activeShifts[0]?.id ?? '');
   const [staffUserId, setStaffUserId] = useState(defaultStaffUserId ?? staff[0]?.staffUserId ?? '');
-  const [position, setPosition] = useState<ShiftPosition>('EntryLane');
+  const activePositions = useMemo(() => positions.filter((p) => p.isActive), [positions]);
+  const [positionId, setPositionId] = useState(activePositions[0]?.id ?? '');
   const [note, setNote] = useState('');
   const [dates, setDates] = useState<string[]>(defaultDate ? [defaultDate] : weekDates.slice(0, 1));
   const [busy, setBusy] = useState(false);
@@ -66,6 +68,10 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
       setError('Vui lòng chọn nhân viên.');
       return;
     }
+    if (!positionId) {
+      setError('Vui lòng chọn vị trí làm việc.');
+      return;
+    }
     if (dates.length === 0) {
       setError('Chọn ít nhất một ngày áp dụng.');
       return;
@@ -77,7 +83,7 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
         shiftId,
         staffUserId,
         dates,
-        position,
+        positionId,
         note: note.trim() ? note.trim() : undefined,
       });
       onAssigned(created);
@@ -138,7 +144,8 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
           >
             {activeShifts.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ({s.startTime}–{s.endTime})
+                {s.name} ({s.startTime}–{s.endTime}
+                {s.breakStartTime ? ` · nghỉ ${s.breakStartTime}–${s.breakEndTime}` : ''})
               </option>
             ))}
           </SelectInput>
@@ -163,13 +170,14 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
         <Field label="Vị trí" htmlFor="assign-position" required>
           <SelectInput
             id="assign-position"
-            value={position}
-            onChange={(e) => setPosition(e.target.value as ShiftPosition)}
+            value={positionId}
+            onChange={(e) => setPositionId(e.target.value)}
             disabled={busy}
           >
-            {POSITIONS.map((p) => (
-              <option key={p} value={p}>
-                {SHIFT_POSITION_LABELS[p]}
+            {activePositions.length === 0 && <option value="">Bãi chưa có vị trí – thêm ở tab "Vị trí"</option>}
+            {activePositions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
           </SelectInput>

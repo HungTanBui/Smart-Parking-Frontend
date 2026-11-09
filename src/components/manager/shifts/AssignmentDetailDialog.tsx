@@ -5,7 +5,7 @@ import ManagerDialog from '@/components/manager/ManagerDialog';
 import { errorText } from '@/components/manager/staffFormat';
 import { PhaseBadge, SoftBadge, WarnBadge } from '@/components/manager/shifts/ShiftBadges';
 import { formatDate, formatTime } from '@/components/manager/shifts/shiftFormat';
-import { SHIFT_POSITION_LABELS, type ShiftAssignment } from '@/domain/entities/shift.entity';
+import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { ApiError } from '@/services/api/apiClient';
 
 interface AssignmentDetailDialogProps {
@@ -95,12 +95,18 @@ export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
         <dt className="text-[var(--text-muted)]">Thời gian</dt>
         <dd className="font-medium tabular-nums">
           {formatTime(assignment.startsAt)}–{formatTime(assignment.endsAt)}
-          {assignment.breakMinutes > 0 && <span className="text-[var(--text-muted)]"> · nghỉ {assignment.breakMinutes} phút</span>}
+          {assignment.breakStartsAt && assignment.breakEndsAt ? (
+            <span className="text-[var(--text-muted)]">
+              {' '}· nghỉ {formatTime(assignment.breakStartsAt)}–{formatTime(assignment.breakEndsAt)}
+            </span>
+          ) : assignment.breakMinutes > 0 ? (
+            <span className="text-[var(--text-muted)]"> · nghỉ {assignment.breakMinutes} phút</span>
+          ) : null}
         </dd>
         <dt className="text-[var(--text-muted)]">Vị trí</dt>
         <dd className="font-medium inline-flex items-center gap-1.5">
           <MapPin size={13} className="text-[var(--text-muted)]" aria-hidden="true" />
-          {SHIFT_POSITION_LABELS[assignment.position] ?? assignment.position}
+          {assignment.position}
         </dd>
         <dt className="text-[var(--text-muted)]">Trạng thái</dt>
         <dd className="flex flex-wrap items-center gap-1.5">

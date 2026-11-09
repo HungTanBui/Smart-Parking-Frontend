@@ -112,7 +112,18 @@ export const ShiftListTab: React.FC<ShiftListTabProps> = ({ lotId, version, onCh
                       {shift.startTime}–{shift.endTime}
                       <span className="ml-2 text-[var(--text-muted)] font-['Be_Vietnam_Pro',sans-serif]">{durationText(shift)}</span>
                     </td>
-                    <td className="py-4 px-5 tabular-nums">{shift.breakMinutes} phút</td>
+                    <td className="py-4 px-5 tabular-nums">
+                      {shift.breakMinutes > 0 && shift.breakStartTime ? (
+                        <>
+                          {shift.breakStartTime}–{shift.breakEndTime}
+                          <span className="ml-1.5 text-[var(--text-muted)]">({shift.breakMinutes} phút)</span>
+                        </>
+                      ) : shift.breakMinutes > 0 ? (
+                        `${shift.breakMinutes} phút`
+                      ) : (
+                        <span className="text-[var(--text-muted)]">Không nghỉ</span>
+                      )}
+                    </td>
                     <td className="py-4 px-5 tabular-nums">{paidText(shift.paidMinutes)}</td>
                     <td className="py-4 px-5">
                       {shift.isActive ? (

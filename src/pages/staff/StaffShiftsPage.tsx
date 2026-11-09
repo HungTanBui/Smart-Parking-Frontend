@@ -119,7 +119,7 @@ const StaffShiftsPage: React.FC = () => {
   return (
     <div className="flex min-h-screen w-full flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
       {/* Header dùng chung; không tab nào của staff ứng với /staff/shifts nên không đánh dấu tab. */}
-      <LotDetailHeader />
+      <LotDetailHeader activeTab="shifts" />
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
