@@ -432,6 +432,24 @@ describe('ManagerShiftsPage', () => {
     expect(within(dialog).getByRole('checkbox', { name: 'Ngày 03/11/2026' })).toBeChecked();
   });
 
+  it('sums up a busy cell and lists everyone on that shift when opened', async () => {
+    setup('/manager/shifts?lotId=lot-a&tab=schedule');
+    await screen.findByRole('columnheader', { name: 'Ca' });
+    vi.mocked(ShiftService.getSchedule).mockResolvedValue({
+      ...schedule(),
+      assignments: [assignment(), assignment({ id: 'asg-2', staffUserId: 's2' })],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
+
+    const cell = await screen.findByRole('button', { name: 'Ca sáng ngày 02/11/2026: 2 người' });
+    expect(within(cell).getByText('+1 người khác')).toBeInTheDocument();
+
+    fireEvent.click(cell);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Nguyễn An')).toBeInTheDocument();
+    expect(within(dialog).getByText('Trần Bình')).toBeInTheDocument();
+  });
+
   it('shows the server message for SHIFT_OVERLAP when assigning', async () => {
     setup('/manager/shifts?lotId=lot-a&tab=schedule');
     vi.spyOn(ShiftService, 'assignShifts').mockRejectedValue(

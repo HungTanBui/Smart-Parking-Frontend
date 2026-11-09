@@ -5,6 +5,7 @@ import { useApiQuery } from '@/components/admin/adminHelpers';
 import { staffInitials } from '@/components/manager/staffFormat';
 import AssignShiftsDialog from '@/components/manager/shifts/AssignShiftsDialog';
 import AssignmentDetailDialog from '@/components/manager/shifts/AssignmentDetailDialog';
+import ManagerDialog from '@/components/manager/ManagerDialog';
 import {
   addDays,
   assignmentBreakLabel,
@@ -38,13 +39,7 @@ const fetchPositions = (lotId: string) => ShiftService.getPositions(lotId, false
 
 type ViewMode = 'shift' | 'staff';
 
-/** Ô hiện tối đa ngần này người rồi cuộn bên trong, để bảng không dài ra. */
-const CELL_LIMIT = 4;
-// Kích thước ước lượng (px) để tính số người vừa một ô: tiêu đề bảng, dòng "Số người trực", một thẻ người, phần đệm + nút thêm.
-const HEADER_PX = 52;
-const FOOTER_PX = 36;
-const CHIP_PX = 30;
-const CELL_EXTRA_PX = 36;
+
 
 /** Màu theo loại ca (sáng / chiều / tối) – nhìn là biết ca nào, không trùng màu trạng thái. */
 const TONE_CLASS: Record<ShiftTone, { chip: string; bar: string; label: string }> = {
@@ -118,6 +113,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
   const gridBox = useAvailableHeight(view === 'shift' ? 130 : 80);
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [selected, setSelected] = useState<SelectedChip | null>(null);
+  const [openCell, setOpenCell] = useState<{ row: ShiftRow; date: string } | null>(null);
 
   const dates = useMemo(() => weekDates(monday), [monday]);
   const from = dates[0];
@@ -169,16 +165,6 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
     });
     return rows;
   }, [shifts, assignments]);
-
-  /**
-   * Số người thấy được trong một ô để mọi dòng ca vừa khung: chia chiều cao còn lại cho số ca.
-   * Ô đông hơn thì cuộn bên trong ô.
-   */
-  const cellLimit = useMemo(() => {
-    if (!gridBox.height || shiftRows.length === 0) return CELL_LIMIT;
-    const perRow = (gridBox.height - HEADER_PX - FOOTER_PX) / shiftRows.length;
-    return Math.max(1, Math.min(CELL_LIMIT, Math.floor((perRow - CELL_EXTRA_PX) / CHIP_PX)));
-  }, [gridBox.height, shiftRows.length]);
 
   const weeklyMinutes = useMemo(() => {
     const map = new Map<string, number>();
@@ -254,31 +240,41 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
               return (
                 <td key={date} className={`group ${dayCellClass(date)}`}>
                   <div className="flex flex-col gap-1 min-h-14">
-                    {/* Ô cao cố định vừa màn hình; đông người thì cuộn trong ô. */}
-                    {all.length > 0 && (
-                    <div
-                      className="flex flex-col gap-1 overflow-y-auto pr-0.5"
-                      style={{ maxHeight: cellLimit * CHIP_PX }}
-                      tabIndex={all.length > cellLimit ? 0 : undefined}
-                      aria-label={all.length > cellLimit ? `${all.length} người trong ${row.name} ngày ${formatDate(date)}` : undefined}
-                    >
-                    {all.map((a) => (
+                    {all.length === 1 && (
                       <button
-                        key={a.id}
                         type="button"
-                        onClick={() => setSelected({ assignment: a, staffName: staffName(a.staffUserId) })}
-                        className={`w-full text-left px-2 py-1 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[row.tone].chip} ${dimmed(a)}`}
-                        title={`${staffName(a.staffUserId)} · ${a.position}`}
-                        aria-label={chipLabel(a)}
+                        onClick={() => setSelected({ assignment: all[0], staffName: staffName(all[0].staffUserId) })}
+                        className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[row.tone].chip} ${dimmed(all[0])}`}
+                        aria-label={chipLabel(all[0])}
                       >
                         <span className="flex items-center gap-1.5 font-semibold">
-                          <PhaseDot phase={a.phase} />
-                          <span className="truncate">{staffName(a.staffUserId)}</span>
+                          <PhaseDot phase={all[0].phase} />
+                          <span className="truncate">{staffName(all[0].staffUserId)}</span>
                         </span>
+                        <span className="block pl-3.5 text-[10px] text-[var(--text-muted)] truncate">{all[0].position}</span>
                       </button>
-                    ))}
-                    </div>
                     )}
+                    {all.length > 1 && (() => {
+                      // Người đang được tô sáng đứng đầu, còn lại gom thành "+N người khác".
+                      const first = all.find((a) => a.staffUserId === highlight) ?? all[0];
+                      const dim = highlight && !all.some((a) => a.staffUserId === highlight) ? 'opacity-30' : '';
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setOpenCell({ row, date })}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[row.tone].chip} ${dim}`}
+                          aria-label={`${row.name} ngày ${formatDate(date)}: ${all.length} người`}
+                        >
+                          <span className="flex items-center gap-1.5 font-semibold">
+                            <PhaseDot phase={first.phase} />
+                            <span className="truncate">{staffName(first.staffUserId)}</span>
+                          </span>
+                          <span className="block pl-3.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                            +{all.length - 1} người khác
+                          </span>
+                        </button>
+                      );
+                    })()}
                     {all.length === 0 && !row.inactive && (
                       <span className="text-[10px] text-[var(--text-muted)] italic px-1 group-hover:hidden">Chưa có ai</span>
                     )}
@@ -524,6 +520,66 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
           onClose={() => setAssignTarget(null)}
         />
       )}
+      {openCell && (() => {
+        const people = byShiftAndDate.get(`${openCell.row.id}|${openCell.date}`) ?? [];
+        return (
+          <ManagerDialog
+            title={`${openCell.row.name} · ${weekdayDateLabel(openCell.date)}`}
+            onClose={() => setOpenCell(null)}
+            footer={
+              <>
+                <SecondaryButton onClick={() => setOpenCell(null)}>Đóng</SecondaryButton>
+                {!openCell.row.inactive && (
+                  <PrimaryButton
+                    onClick={() => {
+                      setAssignTarget({ shiftId: openCell.row.id, date: openCell.date });
+                      setOpenCell(null);
+                    }}
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                    Phân công thêm
+                  </PrimaryButton>
+                )}
+              </>
+            }
+          >
+            <p className="text-xs text-[var(--text-muted)] tabular-nums mb-3">
+              {openCell.row.hours}
+              {openCell.row.breakLabel ? ` · ${openCell.row.breakLabel}` : ''} · {people.length} người
+            </p>
+            <ul className="flex flex-col divide-y divide-[var(--border-main)] rounded-xl border border-[var(--border-main)]">
+              {people.map((a) => (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenCell(null);
+                      setSelected({ assignment: a, staffName: staffName(a.staffUserId) });
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                    aria-label={chipLabel(a)}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-8 h-8 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-[11px] shrink-0"
+                    >
+                      {staffInitials(staffName(a.staffUserId))}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold truncate">{staffName(a.staffUserId)}</span>
+                      <span className="block text-[11px] text-[var(--text-muted)] truncate">{a.position}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] shrink-0">
+                      <PhaseDot phase={a.phase} />
+                      {ATTENDANCE_PHASE_LABELS[a.phase] ?? a.phase}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </ManagerDialog>
+        );
+      })()}
       {selected && (
         <AssignmentDetailDialog
           assignment={selected.assignment}
