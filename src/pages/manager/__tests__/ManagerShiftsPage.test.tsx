@@ -371,7 +371,7 @@ describe('ManagerShiftsPage', () => {
   it('shows the hours and the fixed break on each schedule chip', async () => {
     setup('/manager/shifts?lotId=lot-a&tab=schedule');
     await screen.findByRole('columnheader', { name: 'Ca' });
-    fireEvent.click(screen.getByRole('button', { name: /Theo nhân viên/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Cách xem lịch' }), { target: { value: 'staff' } });
     await screen.findByRole('columnheader', { name: 'Nhân viên' });
     vi.mocked(ShiftService.getSchedule).mockResolvedValue({
       ...schedule(),
@@ -388,7 +388,7 @@ describe('ManagerShiftsPage', () => {
   it('lists shifts as rows by default, flags empty days and preselects the shift when adding', async () => {
     setup('/manager/shifts?lotId=lot-a&tab=schedule');
     expect(await screen.findByRole('columnheader', { name: 'Ca' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Theo ca/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('combobox', { name: 'Cách xem lịch' })).toHaveValue('shift');
     expect(screen.getAllByText('Chưa có ai').length).toBeGreaterThan(0);
     expect(screen.getByRole('row', { name: /Số người trực/ })).toHaveTextContent('1');
     expect(screen.getByText(/Tổng giờ tuần/)).toBeInTheDocument();

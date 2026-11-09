@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarClock, ChevronLeft, ChevronRight, Plus, RefreshCw, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, Users } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import { staffInitials } from '@/components/manager/staffFormat';
@@ -36,6 +36,9 @@ const fetchShifts = (lotId: string) => ShiftService.getShifts(lotId, false);
 const fetchPositions = (lotId: string) => ShiftService.getPositions(lotId, false);
 
 type ViewMode = 'shift' | 'staff';
+
+/** Ô có nhiều người hơn số này thì gọn lại thành "+N người khác" để bảng không dài ra. */
+const CELL_LIMIT = 4;
 
 /** Màu theo loại ca (sáng / chiều / tối) – nhìn là biết ca nào, không trùng màu trạng thái. */
 const TONE_CLASS: Record<ShiftTone, { chip: string; bar: string; label: string }> = {
@@ -89,6 +92,8 @@ interface ScheduleTabProps {
 type SelectedChip = { assignment: ShiftAssignment; staffName: string };
 type AssignTarget = { staffUserId?: string; shiftId?: string; date?: string };
 
+const selectClass =
+  'px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-main)] text-xs font-semibold cursor-pointer hover:border-[var(--primary)]/50';
 const navButtonClass =
   'p-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] cursor-pointer';
 const addButtonClass =
@@ -103,6 +108,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
   const [localVersion, setLocalVersion] = useState(0);
   const [view, setView] = useState<ViewMode>('shift');
   const [highlight, setHighlight] = useState('');
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [selected, setSelected] = useState<SelectedChip | null>(null);
 
@@ -202,7 +208,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
     <table className="w-full min-w-[900px] table-fixed text-left border-collapse text-xs">
       <caption className="sr-only">Lịch phân công theo ca và ngày</caption>
       {colgroup}
-      <thead>
+      <thead className="sticky top-0 z-10">
         <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
           <th scope="col" className="py-3 px-4 sticky left-0 bg-[var(--bg-surface-2)]">Ca</th>
           {dayHeaders}
@@ -227,7 +233,11 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
               </div>
             </th>
             {dates.map((date) => {
-              const cell = byShiftAndDate.get(`${row.id}|${date}`) ?? [];
+              const cellKey = `${row.id}|${date}`;
+              const all = byShiftAndDate.get(cellKey) ?? [];
+              const open = expanded.has(cellKey);
+              const cell = open || all.length <= CELL_LIMIT ? all : all.slice(0, CELL_LIMIT - 1);
+              const hidden = all.length - cell.length;
               return (
                 <td key={date} className={`group ${dayCellClass(date)}`}>
                   <div className="flex flex-col gap-1 min-h-14">
@@ -246,7 +256,16 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                         <span className="block pl-3.5 text-[10px] text-[var(--text-muted)] truncate">{a.position}</span>
                       </button>
                     ))}
-                    {cell.length === 0 && !row.inactive && (
+                    {hidden > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setExpanded((prev) => new Set(prev).add(cellKey))}
+                        className="w-full px-2 py-1 rounded-lg text-[10px] font-bold text-[var(--primary)] hover:bg-[var(--primary-soft)] cursor-pointer text-left"
+                      >
+                        +{hidden} người khác
+                      </button>
+                    )}
+                    {all.length === 0 && !row.inactive && (
                       <span className="text-[10px] text-[var(--text-muted)] italic px-1 group-hover:hidden">Chưa có ai</span>
                     )}
                     {!row.inactive && (
@@ -284,7 +303,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
     <table className="w-full min-w-[900px] table-fixed text-left border-collapse text-xs">
       <caption className="sr-only">Lịch phân công ca theo nhân viên và ngày</caption>
       {colgroup}
-      <thead>
+      <thead className="sticky top-0 z-10">
         <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
           <th scope="col" className="py-3 px-4 sticky left-0 bg-[var(--bg-surface-2)]">Nhân viên</th>
           {dayHeaders}
@@ -357,20 +376,6 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
     </table>
   );
 
-  const viewButton = (mode: ViewMode, label: string, icon: React.ReactNode) => (
-    <button
-      type="button"
-      onClick={() => setView(mode)}
-      aria-pressed={view === mode}
-      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-        view === mode ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-      }`}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-
   return (
     <section className="flex flex-col gap-4" aria-label="Lịch phân công">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -387,10 +392,6 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
           <SecondaryButton onClick={() => setMonday(currentMonday())} className="!px-2.5 !py-1.5 !text-xs">
             Tuần này
           </SecondaryButton>
-          <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]" role="group" aria-label="Cách xem">
-            {viewButton('shift', 'Theo ca', <CalendarClock size={14} aria-hidden="true" />)}
-            {viewButton('staff', 'Theo nhân viên', <Users size={14} aria-hidden="true" />)}
-          </div>
         </div>
         <div className="flex gap-2">
           <SecondaryButton onClick={reload} disabled={scheduleQuery.loading}>
@@ -441,27 +442,36 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                 </span>
               ))}
             </div>
-            {view === 'shift' && (
-              <label className="inline-flex items-center gap-2">
-                <span>Tô sáng nhân viên</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={view}
+                onChange={(e) => setView(e.target.value as ViewMode)}
+                aria-label="Cách xem lịch"
+                className={selectClass}
+              >
+                <option value="shift">Xem theo ca</option>
+                <option value="staff">Xem theo nhân viên</option>
+              </select>
+              {view === 'shift' && (
                 <select
                   value={highlight}
                   onChange={(e) => setHighlight(e.target.value)}
-                  className="px-2 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-main)] text-xs"
+                  aria-label="Làm nổi bật ca của một nhân viên"
+                  className={selectClass}
                 >
-                  <option value="">Tất cả</option>
+                  <option value="">Tất cả nhân viên</option>
                   {staff.map((s) => (
                     <option key={s.staffUserId} value={s.staffUserId}>
                       {staffName(s.staffUserId)}
                     </option>
                   ))}
                 </select>
-              </label>
-            )}
+              )}
+            </div>
           </div>
 
           <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Lưới lịch phân công">
+            <div className="overflow-auto max-h-[70vh]" tabIndex={0} role="region" aria-label="Lưới lịch phân công">
               {view === 'shift' ? shiftView : staffView}
             </div>
           </div>

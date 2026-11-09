@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Moon, Pencil, Plus, Power, RefreshCw, Timer } from 'lucide-react';
+import { Pencil, Plus, Power, RefreshCw, Timer } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import ManagerDialog from '@/components/manager/ManagerDialog';
@@ -50,10 +50,7 @@ export const ShiftListTab: React.FC<ShiftListTabProps> = ({ lotId, version, onCh
 
   return (
     <section className="flex flex-col gap-4" aria-label="Ca làm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[var(--text-muted)]">
-          Ca đang hoạt động mới phân công được. Ca đã ngừng vẫn giữ lịch sử chấm công.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex gap-2">
           <SecondaryButton onClick={reload} disabled={query.loading}>
             <RefreshCw size={15} className={query.loading ? 'animate-spin' : ''} aria-hidden="true" />
@@ -105,7 +102,6 @@ export const ShiftListTab: React.FC<ShiftListTabProps> = ({ lotId, version, onCh
                     <th scope="row" className="py-4 px-5 font-semibold text-sm">
                       <span className="inline-flex items-center gap-1.5">
                         {shift.name}
-                        {shift.isOvernight && <Moon size={13} className="text-[var(--status-res)]" aria-label="Ca qua đêm" />}
                       </span>
                     </th>
                     <td className="py-4 px-5 font-medium font-['JetBrains_Mono',monospace] tabular-nums">

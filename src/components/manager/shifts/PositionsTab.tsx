@@ -60,10 +60,7 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
 
   return (
     <section className="flex flex-col gap-4" aria-label="Vị trí làm việc">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[var(--text-muted)]">
-          Vị trí đang dùng mới chọn được khi phân công. Ngừng dùng không làm mất lịch sử.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex gap-2">
           <SecondaryButton onClick={reload} disabled={query.loading}>
             <RefreshCw size={15} className={query.loading ? 'animate-spin' : ''} aria-hidden="true" />
