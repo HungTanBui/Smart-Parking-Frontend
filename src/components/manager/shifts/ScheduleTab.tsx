@@ -43,7 +43,7 @@ const CELL_LIMIT = 4;
 // Kích thước ước lượng (px) để tính số người vừa một ô: tiêu đề bảng, dòng "Số người trực", một thẻ người, phần đệm + nút thêm.
 const HEADER_PX = 52;
 const FOOTER_PX = 36;
-const CHIP_PX = 42;
+const CHIP_PX = 30;
 const CELL_EXTRA_PX = 36;
 
 /** Màu theo loại ca (sáng / chiều / tối) – nhìn là biết ca nào, không trùng màu trạng thái. */
@@ -267,14 +267,14 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                         key={a.id}
                         type="button"
                         onClick={() => setSelected({ assignment: a, staffName: staffName(a.staffUserId) })}
-                        className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[row.tone].chip} ${dimmed(a)}`}
+                        className={`w-full text-left px-2 py-1 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[row.tone].chip} ${dimmed(a)}`}
+                        title={`${staffName(a.staffUserId)} · ${a.position}`}
                         aria-label={chipLabel(a)}
                       >
                         <span className="flex items-center gap-1.5 font-semibold">
                           <PhaseDot phase={a.phase} />
                           <span className="truncate">{staffName(a.staffUserId)}</span>
                         </span>
-                        <span className="block pl-3.5 text-[10px] text-[var(--text-muted)] truncate">{a.position}</span>
                       </button>
                     ))}
                     </div>
