@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { Check, RefreshCw, ScanFace, X } from 'lucide-react';
-import { Field, Notice, PrimaryButton, SecondaryButton, TextArea } from '@/components/admin/AdminUi';
+import { Field, Notice, Pagination, PrimaryButton, SecondaryButton, TextArea } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import ManagerDialog from '@/components/manager/ManagerDialog';
 import { errorText, NOTE_MAX } from '@/components/manager/staffFormat';
 import { formatDateTime } from '@/components/manager/shifts/shiftFormat';
 import type { FaceEnrollmentInfo } from '@/domain/entities/shift.entity';
-import { ShiftService } from '@/services/api/shift.service';
+import { SHIFT_PAGE_SIZE, ShiftService } from '@/services/api/shift.service';
 
-const fetchEnrollments = (lotId: string) => ShiftService.getFaceEnrollments(lotId, 'PendingApproval');
+const fetchEnrollments = (lotId: string, page: number) =>
+  ShiftService.getFaceEnrollments(lotId, 'PendingApproval', page);
 
 type RejectTarget = FaceEnrollmentInfo;
 
@@ -24,8 +25,9 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<RejectTarget | null>(null);
-  const query = useApiQuery([lotId], fetchEnrollments, version + localVersion, 'Không tải được danh sách đăng ký khuôn mặt.');
-  const enrollments = query.data ?? [];
+  const [page, setPage] = useState(1);
+  const query = useApiQuery([lotId, page], fetchEnrollments, version + localVersion, 'Không tải được danh sách đăng ký khuôn mặt.');
+  const enrollments = query.data?.items ?? [];
   const reload = () => setLocalVersion((v) => v + 1);
 
   const approve = async (enrollment: FaceEnrollmentInfo) => {
@@ -133,6 +135,19 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
             );
           })}
         </ul>
+      )}
+      {(query.data?.totalPages ?? 0) > 1 && (
+        <div className="rounded-2xl border border-[var(--border-main)] overflow-hidden">
+          <Pagination
+            page={page}
+            totalPages={query.data?.totalPages ?? 1}
+            totalCount={query.data?.totalCount ?? 0}
+            pageSize={SHIFT_PAGE_SIZE}
+            unitLabel="hồ sơ"
+            disabled={query.loading}
+            onChange={setPage}
+          />
+        </div>
       )}
 
       {rejecting && (

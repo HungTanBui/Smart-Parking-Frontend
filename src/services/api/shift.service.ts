@@ -1,4 +1,17 @@
 import { parkingApiClient, ApiError, PARKING_API_URL } from './apiClient';
+import type { PagedResult } from '@/domain/entities/parking-lot-management.entity';
+
+/** Số dòng mỗi trang của các bảng quản lý ca. */
+export const SHIFT_PAGE_SIZE = 20;
+
+const emptyPage = <T,>(page: number): PagedResult<T> => ({
+  items: [],
+  page,
+  pageSize: SHIFT_PAGE_SIZE,
+  totalCount: 0,
+  totalPages: 0,
+});
+const pageParams = (page: number) => ({ page: String(page), pageSize: String(SHIFT_PAGE_SIZE) });
 import type {
   AssignShiftsRequest,
   AttendanceChange,
@@ -255,11 +268,11 @@ export class ShiftService {
   // ==========================================
 
   /** Bảng chấm công của bãi theo khoảng ngày (≤ 31 ngày) và bộ lọc trạng thái. */
-  static async getAttendance(lotId: string, query: AttendanceQuery = {}): Promise<AttendanceRow[]> {
-    const res = await parkingApiClient.get<AttendanceRow[]>(
-      `${attendanceUrl(lotId)}${buildQuery({ from: query.from, to: query.to, status: query.status })}`
+  static async getAttendance(lotId: string, query: AttendanceQuery = {}, page = 1): Promise<PagedResult<AttendanceRow>> {
+    const res = await parkingApiClient.get<PagedResult<AttendanceRow>>(
+      `${attendanceUrl(lotId)}${buildQuery({ from: query.from, to: query.to, status: query.status, ...pageParams(page) })}`
     );
-    return res.data ?? [];
+    return res.data ?? emptyPage(page);
   }
 
   /** Quản lý sửa giờ chấm công (tạo dòng chấm công nếu chưa có) kèm lý do bắt buộc. */
@@ -299,12 +312,13 @@ export class ShiftService {
   /** Danh sách giải trình của bãi (mặc định chỉ các giải trình đang chờ). */
   static async getCorrections(
     lotId: string,
-    status: CorrectionStatus = 'Pending'
-  ): Promise<Correction[]> {
-    const res = await parkingApiClient.get<Correction[]>(
-      `${attendanceUrl(lotId)}/corrections${buildQuery({ status })}`
+    status: CorrectionStatus = 'Pending',
+    page = 1
+  ): Promise<PagedResult<Correction>> {
+    const res = await parkingApiClient.get<PagedResult<Correction>>(
+      `${attendanceUrl(lotId)}/corrections${buildQuery({ status, ...pageParams(page) })}`
     );
-    return res.data ?? [];
+    return res.data ?? emptyPage(page);
   }
 
   /** Duyệt giải trình: áp giờ yêu cầu, ghi lịch sử sửa và đặt chấm công thành Đã duyệt. */
@@ -412,12 +426,13 @@ export class ShiftService {
   /** Danh sách đăng ký khuôn mặt của nhân viên trực bãi (mặc định chỉ các hồ sơ chờ duyệt). */
   static async getFaceEnrollments(
     lotId: string,
-    status: FaceEnrollmentStatus = 'PendingApproval'
-  ): Promise<FaceEnrollmentInfo[]> {
-    const res = await parkingApiClient.get<FaceEnrollmentInfo[]>(
-      `${enrollmentUrl(lotId)}${buildQuery({ status })}`
+    status: FaceEnrollmentStatus = 'PendingApproval',
+    page = 1
+  ): Promise<PagedResult<FaceEnrollmentInfo>> {
+    const res = await parkingApiClient.get<PagedResult<FaceEnrollmentInfo>>(
+      `${enrollmentUrl(lotId)}${buildQuery({ status, ...pageParams(page) })}`
     );
-    return res.data ?? [];
+    return res.data ?? emptyPage(page);
   }
 
   /** Duyệt đăng ký khuôn mặt của nhân viên. */

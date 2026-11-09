@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarCheck2, Download, FileText, Lock, RefreshCw } from 'lucide-react';
-import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
+import { Notice, PrimaryButton, SecondaryButton, Pagination } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import CorrectionReviewDialog from '@/components/manager/shifts/CorrectionReviewDialog';
 import LockPeriodDialog from '@/components/manager/shifts/LockPeriodDialog';
 import { currentMonthRange, formatDate, formatDateTime, rangeError } from '@/components/manager/shifts/shiftFormat';
 import type { Correction } from '@/domain/entities/shift.entity';
-import { ShiftService } from '@/services/api/shift.service';
+import { SHIFT_PAGE_SIZE, ShiftService } from '@/services/api/shift.service';
 
-const fetchPendingCorrections = (lotId: string) => ShiftService.getCorrections(lotId, 'Pending');
+const fetchPendingCorrections = (lotId: string, page: number) => ShiftService.getCorrections(lotId, 'Pending', page);
 const fetchSummary = (lotId: string, from: string, to: string) => ShiftService.getSummary(lotId, from, to);
 const fetchLocks = (lotId: string) => ShiftService.getLocks(lotId);
 
@@ -44,11 +44,12 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
   const [locking, setLocking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
+  const [correctionPage, setCorrectionPage] = useState(1);
 
   const rangeErr = rangeError(range.from, range.to);
   const reload = () => setLocalVersion((v) => v + 1);
 
-  const correctionsQuery = useApiQuery([lotId], fetchPendingCorrections, version + localVersion, 'Không tải được danh sách giải trình.');
+  const correctionsQuery = useApiQuery([lotId, correctionPage], fetchPendingCorrections, version + localVersion, 'Không tải được danh sách giải trình.');
   const summaryQuery = useApiQuery(
     rangeErr ? null : [lotId, range.from, range.to],
     fetchSummary,
@@ -57,9 +58,12 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
   );
   const locksQuery = useApiQuery([lotId], fetchLocks, version + localVersion, 'Không tải được danh sách kỳ công.');
 
-  const corrections = correctionsQuery.data ?? [];
+  const corrections = correctionsQuery.data?.items ?? [];
+  const correctionTotal = correctionsQuery.data?.totalCount ?? corrections.length;
   const summary = useMemo(() => summaryQuery.data ?? [], [summaryQuery.data]);
   const locks = locksQuery.data ?? [];
+  /** Kỳ đã chốt trùng đúng khoảng ngày đang xem (để gắn nhãn "Kỳ đã chốt"). */
+  const viewingLock = locks.find((l) => l.from === range.from && l.to === range.to) ?? null;
 
   const downloadCsv = async () => {
     const invalid = rangeError(range.from, range.to);
@@ -142,7 +146,7 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
         <h2 className="flex items-center gap-2 text-sm font-bold">
           <FileText size={16} className="text-[var(--text-muted)]" aria-hidden="true" />
           Giải trình chờ duyệt
-          <span className="text-xs font-semibold text-[var(--text-muted)]">({corrections.length})</span>
+          <span className="text-xs font-semibold text-[var(--text-muted)]">({correctionTotal})</span>
         </h2>
         {correctionsQuery.error ? (
           <Notice type="error" text={correctionsQuery.error} />
@@ -191,6 +195,17 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
                 </tbody>
               </table>
             </div>
+            {(correctionsQuery.data?.totalPages ?? 0) > 1 && (
+              <Pagination
+                page={correctionPage}
+                totalPages={correctionsQuery.data?.totalPages ?? 1}
+                totalCount={correctionTotal}
+                pageSize={SHIFT_PAGE_SIZE}
+                unitLabel="giải trình"
+                disabled={correctionsQuery.loading}
+                onChange={setCorrectionPage}
+              />
+            )}
           </div>
         )}
       </div>
@@ -203,6 +218,12 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
           <span className="text-xs font-semibold text-[var(--text-muted)]">
             {formatDate(range.from)} – {formatDate(range.to)}
           </span>
+          {viewingLock && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30">
+              <Lock size={11} aria-hidden="true" />
+              Kỳ đã chốt
+            </span>
+          )}
         </h2>
         {summaryQuery.error ? (
           <Notice type="error" text={summaryQuery.error} />
@@ -273,15 +294,27 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
           <p className="text-xs text-[var(--text-muted)]">Chưa chốt kỳ công nào.</p>
         ) : (
           <ul className="flex flex-wrap gap-2">
-            {locks.map((lock) => (
-              <li
-                key={lock.id}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs font-medium tabular-nums"
-              >
-                <Lock size={12} className="text-[var(--text-muted)]" aria-hidden="true" />
-                {formatDate(lock.from)} – {formatDate(lock.to)}
-              </li>
-            ))}
+            {locks.map((lock) => {
+              const active = viewingLock?.id === lock.id;
+              return (
+                <li key={lock.id}>
+                  <button
+                    type="button"
+                    onClick={() => setRange({ from: lock.from, to: lock.to })}
+                    aria-pressed={active}
+                    title="Xem tổng hợp công của kỳ này"
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium tabular-nums cursor-pointer transition-colors ${
+                      active
+                        ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                        : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--primary)]/50'
+                    }`}
+                  >
+                    <Lock size={12} aria-hidden="true" />
+                    {formatDate(lock.from)} – {formatDate(lock.to)}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

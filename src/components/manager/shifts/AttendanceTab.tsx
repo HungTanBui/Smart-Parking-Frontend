@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCheck, Pencil, RefreshCw, Search, ShieldCheck } from 'lucide-react';
-import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
+import { Notice, Pagination, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import { normalizeSearch } from '@/components/manager/staffFormat';
 import EditAttendanceDialog from '@/components/manager/shifts/EditAttendanceDialog';
@@ -12,10 +12,10 @@ import {
   rangeError,
 } from '@/components/manager/shifts/shiftFormat';
 import type { AttendanceRow } from '@/domain/entities/shift.entity';
-import { ShiftService, type AttendanceStatusFilter } from '@/services/api/shift.service';
+import { SHIFT_PAGE_SIZE, ShiftService, type AttendanceStatusFilter } from '@/services/api/shift.service';
 
-const fetchAttendance = (lotId: string, from: string, to: string, status: AttendanceStatusFilter) =>
-  ShiftService.getAttendance(lotId, { from, to, status });
+const fetchAttendance = (lotId: string, from: string, to: string, status: AttendanceStatusFilter, page: number) =>
+  ShiftService.getAttendance(lotId, { from, to, status }, page);
 
 const STATUS_OPTIONS: { value: AttendanceStatusFilter; label: string }[] = [
   { value: 'all', label: 'Tất cả' },
@@ -44,15 +44,23 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [localVersion, setLocalVersion] = useState(0);
+  const [page, setPage] = useState(1);
 
   const rangeErr = rangeError(range.from, range.to);
   const query = useApiQuery(
-    rangeErr ? null : [lotId, range.from, range.to, status],
+    rangeErr ? null : [lotId, range.from, range.to, status, page],
     fetchAttendance,
     version + localVersion,
     'Không tải được bảng chấm công.'
   );
-  const rows = useMemo(() => query.data ?? [], [query.data]);
+  const rows = useMemo(() => query.data?.items ?? [], [query.data]);
+  // Đổi khoảng ngày hoặc bộ lọc thì quay về trang 1.
+  const filterKey = `${range.from}|${range.to}|${status}`;
+  const [lastFilterKey, setLastFilterKey] = useState(filterKey);
+  if (lastFilterKey !== filterKey) {
+    setLastFilterKey(filterKey);
+    setPage(1);
+  }
   const reload = () => {
     setSelected([]);
     setLocalVersion((v) => v + 1);
@@ -284,6 +292,20 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
               </tbody>
             </table>
           </div>
+          {(query.data?.totalPages ?? 0) > 1 && (
+            <Pagination
+              page={page}
+              totalPages={query.data?.totalPages ?? 1}
+              totalCount={query.data?.totalCount ?? 0}
+              pageSize={SHIFT_PAGE_SIZE}
+              unitLabel="dòng"
+              disabled={query.loading}
+              onChange={(next) => {
+                setSelected([]);
+                setPage(next);
+              }}
+            />
+          )}
         </div>
       )}
 

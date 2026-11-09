@@ -136,6 +136,15 @@ const summaryRow = (overrides: Partial<AttendanceSummaryRow> = {}): AttendanceSu
   ...overrides,
 });
 
+/** One page of results, like the paged list endpoints return. */
+const paged = <T,>(items: T[], page = 1, totalCount = items.length) => ({
+  items,
+  page,
+  pageSize: 20,
+  totalCount,
+  totalPages: Math.max(1, Math.ceil(totalCount / 20)),
+});
+
 const lock = (overrides: Partial<AttendanceLock> = {}): AttendanceLock => ({
   id: 'lock-1',
   lotId: 'lot-a',
@@ -176,12 +185,12 @@ const setup = (url = '/manager/shifts') => {
     { id: 'pos-1', name: 'Cổng vào', sortOrder: 10, isActive: true },
     { id: 'pos-2', name: 'Trực quầy', sortOrder: 20, isActive: true },
   ]);
-  vi.spyOn(ShiftService, 'getAttendance').mockResolvedValue([attendanceRow()]);
+  vi.spyOn(ShiftService, 'getAttendance').mockResolvedValue(paged([attendanceRow()]));
   vi.spyOn(ShiftService, 'getAttendanceHistory').mockResolvedValue([]);
-  vi.spyOn(ShiftService, 'getCorrections').mockResolvedValue([correction()]);
+  vi.spyOn(ShiftService, 'getCorrections').mockResolvedValue(paged([correction()]));
   vi.spyOn(ShiftService, 'getSummary').mockResolvedValue([summaryRow()]);
   vi.spyOn(ShiftService, 'getLocks').mockResolvedValue([lock()]);
-  vi.spyOn(ShiftService, 'getFaceEnrollments').mockResolvedValue([enrollment()]);
+  vi.spyOn(ShiftService, 'getFaceEnrollments').mockResolvedValue(paged([enrollment()]));
   renderPage(url);
 };
 
@@ -236,7 +245,7 @@ describe('ManagerShiftsPage', () => {
 
     fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'late' } });
     await waitFor(() =>
-      expect(ShiftService.getAttendance).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ status: 'late' }))
+      expect(ShiftService.getAttendance).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ status: 'late' }), 1)
     );
   });
 
@@ -346,6 +355,31 @@ describe('ManagerShiftsPage', () => {
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
     expect(download.mock.calls[0][0]).toBe('lot-a');
     expect(download.mock.calls[0][1]).toMatch(/^\d{4}-\d{2}-01$/);
+  });
+
+  it('opens a locked period from its chip and labels the summary as locked', async () => {
+    setup('/manager/shifts?lotId=lot-a&tab=summary');
+    const chip = await screen.findByRole('button', { name: /01\/10\/2026 – 31\/10\/2026/ });
+    expect(screen.queryByText('Kỳ đã chốt')).not.toBeInTheDocument();
+
+    fireEvent.click(chip);
+
+    await waitFor(() => expect(ShiftService.getSummary).toHaveBeenLastCalledWith('lot-a', '2026-10-01', '2026-10-31'));
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Kỳ đã chốt')).toBeInTheDocument();
+  });
+
+  it('pages the attendance board through the server', async () => {
+    setup('/manager/shifts?lotId=lot-a&tab=attendance');
+    vi.mocked(ShiftService.getAttendance).mockResolvedValue(paged([attendanceRow()], 1, 45));
+    fireEvent.click(await screen.findByRole('button', { name: /Làm mới/ }));
+    expect(await screen.findByText('45')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+
+    await waitFor(() =>
+      expect(ShiftService.getAttendance).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ status: 'all' }), 2)
+    );
   });
 
   it('lists the lot positions and adds a new one', async () => {
