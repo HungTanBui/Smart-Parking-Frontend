@@ -164,7 +164,7 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
         ) : (
           <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng giải trình chờ duyệt">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-center border-collapse text-xs">
                 <caption className="sr-only">Giải trình chấm công đang chờ duyệt</caption>
                 <thead>
                   <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
@@ -172,7 +172,7 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
                     <th scope="col" className="py-3 px-4">Giờ đề nghị</th>
                     <th scope="col" className="py-3 px-4">Lý do</th>
                     <th scope="col" className="py-3 px-4">Gửi lúc</th>
-                    <th scope="col" className="py-3 px-4 text-right">Thao tác</th>
+                    <th scope="col" className="py-3 px-4 text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-main)]">
@@ -187,7 +187,7 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
                       </td>
                       <td className="py-3 px-4 max-w-[280px]">{c.reason}</td>
                       <td className="py-3 px-4 tabular-nums whitespace-nowrap">{formatDateTime(c.createdAt)}</td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-center">
                         <SecondaryButton onClick={() => setReviewing(c)} className="!px-3 !py-1.5 !text-xs">
                           Xem & xử lý
                         </SecondaryButton>
@@ -241,19 +241,19 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
         ) : (
           <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
             <div ref={summaryFit.ref} className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng tổng hợp công">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-center border-collapse text-xs">
                 <caption className="sr-only">Tổng hợp công theo nhân viên</caption>
                 <thead>
                   <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
                     <th scope="col" className="py-3 px-4">Nhân viên</th>
-                    <th scope="col" className="py-3 px-4 text-right">Số ca</th>
-                    <th scope="col" className="py-3 px-4 text-right">Giờ làm</th>
-                    <th scope="col" className="py-3 px-4 text-right">Ban đêm</th>
-                    <th scope="col" className="py-3 px-4 text-right">Trễ</th>
-                    <th scope="col" className="py-3 px-4 text-right">Về sớm</th>
-                    <th scope="col" className="py-3 px-4 text-right">Vắng</th>
-                    <th scope="col" className="py-3 px-4 text-right">Thiếu giờ ra</th>
-                    <th scope="col" className="py-3 px-4 text-right">Chờ duyệt</th>
+                    <th scope="col" className="py-3 px-4 text-center">Số ca</th>
+                    <th scope="col" className="py-3 px-4 text-center">Giờ làm</th>
+                    <th scope="col" className="py-3 px-4 text-center">Ban đêm</th>
+                    <th scope="col" className="py-3 px-4 text-center">Trễ</th>
+                    <th scope="col" className="py-3 px-4 text-center">Về sớm</th>
+                    <th scope="col" className="py-3 px-4 text-center">Vắng</th>
+                    <th scope="col" className="py-3 px-4 text-center">Thiếu giờ ra</th>
+                    <th scope="col" className="py-3 px-4 text-center">Chờ duyệt</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-main)]">
@@ -262,14 +262,14 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
                       <th scope="row" className="py-3 px-4 font-semibold text-sm">
                         {row.fullName ?? 'Không rõ tên'}
                       </th>
-                      <td className="py-3 px-4 text-right tabular-nums">{row.shifts}</td>
-                      <td className="py-3 px-4 text-right tabular-nums">{hoursText(row.workedMinutes)}</td>
-                      <td className="py-3 px-4 text-right tabular-nums">{hoursText(row.nightMinutes)}</td>
-                      <td className={`py-3 px-4 text-right tabular-nums ${row.lateCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.lateCount}</td>
-                      <td className={`py-3 px-4 text-right tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
-                      <td className={`py-3 px-4 text-right tabular-nums ${row.absentCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.absentCount}</td>
-                      <td className={`py-3 px-4 text-right tabular-nums ${row.missingClockOutCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.missingClockOutCount}</td>
-                      <td className={`py-3 px-4 text-right tabular-nums ${row.pendingCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.pendingCount}</td>
+                      <td className="py-3 px-4 text-center tabular-nums">{row.shifts}</td>
+                      <td className="py-3 px-4 text-center tabular-nums">{hoursText(row.workedMinutes)}</td>
+                      <td className="py-3 px-4 text-center tabular-nums">{hoursText(row.nightMinutes)}</td>
+                      <td className={`py-3 px-4 text-center tabular-nums ${row.lateCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.lateCount}</td>
+                      <td className={`py-3 px-4 text-center tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
+                      <td className={`py-3 px-4 text-center tabular-nums ${row.absentCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.absentCount}</td>
+                      <td className={`py-3 px-4 text-center tabular-nums ${row.missingClockOutCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.missingClockOutCount}</td>
+                      <td className={`py-3 px-4 text-center tabular-nums ${row.pendingCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.pendingCount}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -99,14 +99,14 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
       ) : (
         <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
           <div ref={fit.ref} className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng vị trí làm việc">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-center border-collapse text-xs">
               <caption className="sr-only">Vị trí làm việc của bãi</caption>
               <thead>
                 <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
                   <th scope="col" className="py-3.5 px-5">Tên vị trí</th>
                   <th scope="col" className="py-3.5 px-5">Thứ tự</th>
                   <th scope="col" className="py-3.5 px-5">Trạng thái</th>
-                  <th scope="col" className="py-3.5 px-5 text-right">Thao tác</th>
+                  <th scope="col" className="py-3.5 px-5 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -129,7 +129,7 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
                       )}
                     </td>
                     <td className="py-4 px-5">
-                      <div className="flex justify-end gap-1.5">
+                      <div className="flex justify-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setEditing({ position })}

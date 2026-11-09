@@ -97,29 +97,29 @@ export const LockedPeriodDialog: React.FC<LockedPeriodDialogProps> = ({ lotId, l
               ))}
             </dl>
             <div className="max-h-[55vh] overflow-auto rounded-xl border border-[var(--border-main)]" tabIndex={0} role="region" aria-label="Tổng hợp công của kỳ">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-center border-collapse text-xs">
                 <caption className="sr-only">Tổng hợp công theo nhân viên của kỳ đã chốt</caption>
                 <thead className="sticky top-0">
                   <tr className="bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
                     <th scope="col" className="py-2.5 px-3 whitespace-nowrap">Nhân viên</th>
-                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Số ca</th>
-                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Giờ làm</th>
-                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Ban đêm</th>
-                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Trễ</th>
-                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Về sớm</th>
-                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Vắng</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-center">Số ca</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-center">Giờ làm</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-center">Ban đêm</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-center">Trễ</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-center">Về sớm</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-center">Vắng</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-main)]">
                   {rows.map((row) => (
                     <tr key={row.staffUserId}>
                       <th scope="row" className="py-2.5 px-3 whitespace-nowrap font-semibold">{row.fullName ?? 'Không rõ tên'}</th>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-right tabular-nums">{row.shifts}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-right tabular-nums">{minutesText(row.workedMinutes)}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-right tabular-nums">{minutesText(row.nightMinutes)}</td>
-                      <td className={`py-2.5 px-3 text-right tabular-nums ${row.lateCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.lateCount}</td>
-                      <td className={`py-2.5 px-3 text-right tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
-                      <td className={`py-2.5 px-3 text-right tabular-nums ${row.absentCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.absentCount}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-center tabular-nums">{row.shifts}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-center tabular-nums">{minutesText(row.workedMinutes)}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-center tabular-nums">{minutesText(row.nightMinutes)}</td>
+                      <td className={`py-2.5 px-3 text-center tabular-nums ${row.lateCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.lateCount}</td>
+                      <td className={`py-2.5 px-3 text-center tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
+                      <td className={`py-2.5 px-3 text-center tabular-nums ${row.absentCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.absentCount}</td>
                     </tr>
                   ))}
                 </tbody>

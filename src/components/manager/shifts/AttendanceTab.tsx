@@ -195,7 +195,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
       ) : (
         <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
           <div ref={fit.ref} className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng chấm công">
-            <table className="w-full min-w-[980px] text-left border-collapse text-xs">
+            <table className="w-full min-w-[980px] text-center border-collapse text-xs">
               <caption className="sr-only">Bảng chấm công của bãi</caption>
               <thead>
                 <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
@@ -216,7 +216,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
                   <th scope="col" className="py-3 px-3">Bất thường</th>
                   <th scope="col" className="py-3 px-3">Khuôn mặt</th>
                   <th scope="col" className="py-3 px-3">Duyệt</th>
-                  <th scope="col" className="py-3 px-3 text-right">Thao tác</th>
+                  <th scope="col" className="py-3 px-3 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-main)]">
@@ -257,7 +257,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
                         <PhaseBadge phase={row.phase} />
                       </td>
                       <td className="py-3 px-3">
-                        <div className="flex flex-wrap gap-1 max-w-[190px]">
+                        <div className="flex flex-wrap justify-center gap-1 max-w-[190px] mx-auto">
                           {row.isLate && <WarnBadge text={`Trễ ${row.lateMinutes}p`} />}
                           {row.isEarlyLeave && <WarnBadge text={`Sớm ${row.earlyLeaveMinutes}p`} />}
                           {row.clockInOutsideGeofence && <SoftBadge text="Vào ngoài vùng" />}
@@ -279,7 +279,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
                         <ReviewStatusBadge status={row.reviewStatus} />
                         {row.isLocked && <span className="block mt-0.5 text-[10px] text-[var(--text-muted)]">Đã chốt kỳ</span>}
                       </td>
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-3 px-3 text-center">
                         <button
                           type="button"
                           onClick={() => {
