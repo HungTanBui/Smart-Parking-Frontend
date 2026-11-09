@@ -130,3 +130,30 @@ export const rangeError = (from: string, to: string, maxDays = 31): string | nul
   if (days > maxDays) return `Khoảng ngày tối đa ${maxDays} ngày.`;
   return null;
 };
+
+/** Loại ca theo giờ bắt đầu (giờ VN "HH:mm"): trước 11h là sáng, trước 17h là chiều, còn lại là tối. */
+export type ShiftTone = 'morning' | 'afternoon' | 'night';
+export const shiftTone = (startTime: string): ShiftTone => {
+  const hour = Number(startTime.slice(0, 2));
+  if (hour >= 4 && hour < 11) return 'morning';
+  if (hour >= 11 && hour < 17) return 'afternoon';
+  return 'night';
+};
+
+/** Giờ của một ca theo mẫu, ví dụ "06:00–14:00" hoặc "19:00–02:00 (+1)". */
+export const shiftHoursLabel = (s: { startTime: string; endTime: string }): string =>
+  `${s.startTime}–${s.endTime}${isOvernightShift(s.startTime, s.endTime) ? ' (+1)' : ''}`;
+
+/** Giờ nghỉ của một ca theo mẫu, ví dụ "nghỉ 09:45–10:15"; null khi không có nghỉ. */
+export const shiftBreakLabel = (s: { breakStartTime?: string | null; breakEndTime?: string | null }): string | null =>
+  s.breakStartTime && s.breakEndTime ? `nghỉ ${s.breakStartTime}–${s.breakEndTime}` : null;
+
+/** Phút làm của một phân công (trừ giờ nghỉ). */
+export const assignmentPaidMinutes = (a: { startsAt: string; endsAt: string; breakMinutes: number }): number =>
+  Math.max(0, Math.round((Date.parse(a.endsAt) - Date.parse(a.startsAt)) / 60_000) - a.breakMinutes);
+
+/** 450 → "7,5 giờ"; 480 → "8 giờ". */
+export const hoursText = (minutes: number): string => {
+  const hours = Math.round((minutes / 60) * 10) / 10;
+  return `${hours.toLocaleString('vi-VN')} giờ`;
+};

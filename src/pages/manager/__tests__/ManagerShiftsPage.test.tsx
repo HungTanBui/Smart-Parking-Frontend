@@ -220,8 +220,8 @@ describe('ManagerShiftsPage', () => {
     expect(ShiftService.getShifts).toHaveBeenCalledWith('lot-a', true);
 
     await openTab(/Lịch phân công/);
-    expect(await screen.findByRole('columnheader', { name: 'Nhân viên' })).toBeInTheDocument();
-    expect(screen.getByText('Nguyễn An')).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Ca' })).toBeInTheDocument();
+    expect(screen.getAllByText('Nguyễn An').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Ca sáng .*Cổng vào ngày 02\/11\/2026 của Nguyễn An/ })).toBeInTheDocument();
   });
 
@@ -271,7 +271,7 @@ describe('ManagerShiftsPage', () => {
     setup('/manager/shifts?lotId=lot-a&tab=schedule');
     const assign = vi.spyOn(ShiftService, 'assignShifts').mockResolvedValue([assignment(), assignment({ id: 'asg-2' })]);
 
-    await screen.findByRole('columnheader', { name: 'Nhân viên' });
+    await screen.findByRole('columnheader', { name: 'Ca' });
     fireEvent.click(screen.getByRole('button', { name: 'Phân công' }));
     const dialog = screen.getByRole('dialog', { name: 'Phân công ca' });
 
@@ -370,6 +370,8 @@ describe('ManagerShiftsPage', () => {
 
   it('shows the hours and the fixed break on each schedule chip', async () => {
     setup('/manager/shifts?lotId=lot-a&tab=schedule');
+    await screen.findByRole('columnheader', { name: 'Ca' });
+    fireEvent.click(screen.getByRole('button', { name: /Theo nhân viên/ }));
     await screen.findByRole('columnheader', { name: 'Nhân viên' });
     vi.mocked(ShiftService.getSchedule).mockResolvedValue({
       ...schedule(),
@@ -383,13 +385,26 @@ describe('ManagerShiftsPage', () => {
     expect(within(chip).getByText('06:00–14:00')).toBeInTheDocument();
   });
 
+  it('lists shifts as rows by default, flags empty days and preselects the shift when adding', async () => {
+    setup('/manager/shifts?lotId=lot-a&tab=schedule');
+    expect(await screen.findByRole('columnheader', { name: 'Ca' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Theo ca/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByText('Chưa có ai').length).toBeGreaterThan(0);
+    expect(screen.getByRole('row', { name: /Số người trực/ })).toHaveTextContent('1');
+    expect(screen.getByText(/Tổng giờ tuần/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phân công Ca sáng ngày 03/11/2026' }));
+    const dialog = screen.getByRole('dialog', { name: 'Phân công ca' });
+    expect(within(dialog).getByRole('checkbox', { name: 'Ngày 03/11/2026' })).toBeChecked();
+  });
+
   it('shows the server message for SHIFT_OVERLAP when assigning', async () => {
     setup('/manager/shifts?lotId=lot-a&tab=schedule');
     vi.spyOn(ShiftService, 'assignShifts').mockRejectedValue(
       new ApiError('Nhân viên đã có ca làm việc trùng thời gian. (2026-11-03)', 400, undefined, 'SHIFT_OVERLAP')
     );
 
-    await screen.findByRole('columnheader', { name: 'Nhân viên' });
+    await screen.findByRole('columnheader', { name: 'Ca' });
     fireEvent.click(screen.getByRole('button', { name: 'Phân công' }));
     const dialog = screen.getByRole('dialog', { name: 'Phân công ca' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Phân công' }));

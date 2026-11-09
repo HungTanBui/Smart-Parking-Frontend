@@ -17,6 +17,8 @@ interface AssignShiftsDialogProps {
   /** Vị trí làm việc đang dùng của bãi. */
   positions: LotPosition[];
   defaultStaffUserId?: string;
+  /** Ca của ô được bấm (nếu có). */
+  defaultShiftId?: string;
   /** Ngày của ô được bấm (nếu có). */
   defaultDate?: string;
   onSubmit: (request: {
@@ -40,13 +42,16 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
   staff,
   positions,
   defaultStaffUserId,
+  defaultShiftId,
   defaultDate,
   onSubmit,
   onAssigned,
   onClose,
 }) => {
   const activeShifts = useMemo(() => shifts.filter((s) => s.isActive), [shifts]);
-  const [shiftId, setShiftId] = useState(activeShifts[0]?.id ?? '');
+  const [shiftId, setShiftId] = useState(
+    activeShifts.some((x) => x.id === defaultShiftId) ? (defaultShiftId as string) : (activeShifts[0]?.id ?? '')
+  );
   const [staffUserId, setStaffUserId] = useState(defaultStaffUserId ?? staff[0]?.staffUserId ?? '');
   const activePositions = useMemo(() => positions.filter((p) => p.isActive), [positions]);
   const [positionId, setPositionId] = useState(activePositions[0]?.id ?? '');

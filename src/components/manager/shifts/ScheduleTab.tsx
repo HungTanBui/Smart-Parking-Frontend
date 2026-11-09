@@ -1,23 +1,31 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, RefreshCw, Users } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, Plus, RefreshCw, Users } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import { staffInitials } from '@/components/manager/staffFormat';
 import AssignShiftsDialog from '@/components/manager/shifts/AssignShiftsDialog';
 import AssignmentDetailDialog from '@/components/manager/shifts/AssignmentDetailDialog';
-import { PhaseBadge } from '@/components/manager/shifts/ShiftBadges';
 import {
   addDays,
   assignmentBreakLabel,
   assignmentHoursLabel,
+  assignmentPaidMinutes,
   currentMonday,
   formatDate,
+  formatTime,
+  hoursText,
+  shiftBreakLabel,
+  shiftHoursLabel,
+  shiftTone,
+  type ShiftTone,
   todayVn,
   weekdayDateLabel,
   weekDates,
 } from '@/components/manager/shifts/shiftFormat';
 import {
+  ATTENDANCE_PHASE_LABELS,
   type AssignShiftsRequest,
+  type AttendancePhase,
   type ScheduleStaff,
   type ShiftAssignment,
 } from '@/domain/entities/shift.entity';
@@ -27,15 +35,50 @@ const fetchSchedule = (lotId: string, from: string, to: string) => ShiftService.
 const fetchShifts = (lotId: string) => ShiftService.getShifts(lotId, false);
 const fetchPositions = (lotId: string) => ShiftService.getPositions(lotId, false);
 
-/** Màu chip theo pha: phân công sắp tới trung tính, đang làm xanh, vắng đỏ, thiếu giờ ra vàng. */
-const CHIP_CLASS: Record<string, string> = {
-  Upcoming: 'bg-[var(--bg-surface-2)] border-[var(--border-main)] text-[var(--text-main)] hover:border-[var(--primary)]/50',
-  Open: 'bg-[var(--primary-soft)] border-[var(--primary)]/40 text-[var(--text-main)]',
-  Working: 'bg-[var(--primary-soft)] border-[var(--primary)]/40 text-[var(--text-main)]',
-  Finished: 'bg-[var(--status-avail)]/10 border-[var(--status-avail)]/30 text-[var(--text-main)]',
-  Absent: 'bg-[var(--status-occ)]/10 border-[var(--status-occ)]/30 text-[var(--text-main)]',
-  MissingClockOut: 'bg-[var(--status-res)]/10 border-[var(--status-res)]/35 text-[var(--text-main)]',
+type ViewMode = 'shift' | 'staff';
+
+/** Màu theo loại ca (sáng / chiều / tối) – nhìn là biết ca nào, không trùng màu trạng thái. */
+const TONE_CLASS: Record<ShiftTone, { chip: string; bar: string; label: string }> = {
+  morning: { chip: 'bg-amber-500/10 border-amber-500/30', bar: 'bg-amber-500', label: 'Ca sáng' },
+  afternoon: { chip: 'bg-orange-500/10 border-orange-500/30', bar: 'bg-orange-500', label: 'Ca chiều' },
+  night: { chip: 'bg-indigo-500/10 border-indigo-500/30', bar: 'bg-indigo-500', label: 'Ca tối' },
 };
+
+/** Chấm trạng thái chấm công: xám sắp tới, xanh dương đang làm, xanh lá xong, đỏ vắng, vàng thiếu giờ ra. */
+const PHASE_DOT: Record<AttendancePhase, string> = {
+  Upcoming: 'bg-slate-400',
+  Open: 'bg-sky-500',
+  Working: 'bg-sky-500',
+  Finished: 'bg-[var(--status-avail)]',
+  Absent: 'bg-[var(--status-occ)]',
+  MissingClockOut: 'bg-[var(--status-res)]',
+};
+
+const LEGEND: { phase: AttendancePhase; label: string }[] = [
+  { phase: 'Upcoming', label: 'Sắp tới' },
+  { phase: 'Working', label: 'Đang mở / đang làm' },
+  { phase: 'Finished', label: 'Đã xong' },
+  { phase: 'Absent', label: 'Vắng' },
+  { phase: 'MissingClockOut', label: 'Thiếu giờ ra' },
+];
+
+const PhaseDot: React.FC<{ phase: AttendancePhase }> = ({ phase }) => (
+  <span
+    className={`w-2 h-2 rounded-full shrink-0 ${PHASE_DOT[phase] ?? PHASE_DOT.Upcoming}`}
+    title={ATTENDANCE_PHASE_LABELS[phase] ?? phase}
+    aria-hidden="true"
+  />
+);
+
+/** Một dòng ca trong chế độ "Theo ca": lấy từ danh sách ca, hoặc từ phân công khi ca đã ngưng. */
+interface ShiftRow {
+  id: string;
+  name: string;
+  hours: string;
+  breakLabel: string | null;
+  tone: ShiftTone;
+  inactive: boolean;
+}
 
 interface ScheduleTabProps {
   lotId: string;
@@ -44,12 +87,22 @@ interface ScheduleTabProps {
 }
 
 type SelectedChip = { assignment: ShiftAssignment; staffName: string };
-type AssignTarget = { staffUserId?: string; date?: string };
+type AssignTarget = { staffUserId?: string; shiftId?: string; date?: string };
 
-/** Tab "Lịch phân công": lưới nhân viên × ngày trong tuần, mỗi ô là chip các ca đã phân. */
+const navButtonClass =
+  'p-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] cursor-pointer';
+const addButtonClass =
+  'w-full py-1 rounded-lg border border-dashed border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)]/50 cursor-pointer flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity';
+
+/**
+ * Tab "Lịch phân công". Mặc định "Theo ca": dòng là ca, ô là người trực – thấy ngay ca nào thiếu người.
+ * "Theo nhân viên": dòng là người – xem lịch tuần của từng người.
+ */
 export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChanged }) => {
   const [monday, setMonday] = useState(() => currentMonday());
   const [localVersion, setLocalVersion] = useState(0);
+  const [view, setView] = useState<ViewMode>('shift');
+  const [highlight, setHighlight] = useState('');
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [selected, setSelected] = useState<SelectedChip | null>(null);
 
@@ -64,23 +117,53 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
 
   const staff: ScheduleStaff[] = useMemo(() => scheduleQuery.data?.staff ?? [], [scheduleQuery.data]);
   const assignments = useMemo(() => scheduleQuery.data?.assignments ?? [], [scheduleQuery.data]);
-  const shifts = shiftsQuery.data ?? [];
+  const shifts = useMemo(() => shiftsQuery.data ?? [], [shiftsQuery.data]);
   const positions = positionsQuery.data ?? [];
 
-  const staffName = (staffUserId: string) => {
-    const person = staff.find((s) => s.staffUserId === staffUserId);
-    return person?.fullName ?? 'Không rõ tên';
-  };
+  const staffName = (staffUserId: string) =>
+    staff.find((s) => s.staffUserId === staffUserId)?.fullName ?? 'Không rõ tên';
 
-  /** manifest staff → date → assignments (a person may work several shifts a day). */
-  const byStaffAndDate = useMemo(() => {
+  const group = (keyOf: (a: ShiftAssignment) => string) => {
     const map = new Map<string, ShiftAssignment[]>();
+    assignments.forEach((a) => map.set(keyOf(a), [...(map.get(keyOf(a)) ?? []), a]));
+    return map;
+  };
+  const byStaffAndDate = useMemo(() => group((a) => `${a.staffUserId}|${a.workDate}`), [assignments]); // eslint-disable-line react-hooks/exhaustive-deps
+  const byShiftAndDate = useMemo(() => group((a) => `${a.shiftId}|${a.workDate}`), [assignments]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Ca đang dùng theo giờ bắt đầu, cộng ca đã ngưng nhưng vẫn còn phân công trong tuần. */
+  const shiftRows: ShiftRow[] = useMemo(() => {
+    const rows: ShiftRow[] = [...shifts]
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        hours: shiftHoursLabel(s),
+        breakLabel: shiftBreakLabel(s),
+        tone: shiftTone(s.startTime),
+        inactive: false,
+      }));
     assignments.forEach((a) => {
-      const key = `${a.staffUserId}|${a.workDate}`;
-      map.set(key, [...(map.get(key) ?? []), a]);
+      if (rows.some((r) => r.id === a.shiftId)) return;
+      rows.push({
+        id: a.shiftId,
+        name: a.shiftName,
+        hours: assignmentHoursLabel(a),
+        breakLabel: assignmentBreakLabel(a),
+        tone: shiftTone(formatTime(a.startsAt)),
+        inactive: true,
+      });
     });
+    return rows;
+  }, [shifts, assignments]);
+
+  const weeklyMinutes = useMemo(() => {
+    const map = new Map<string, number>();
+    assignments.forEach((a) => map.set(a.staffUserId, (map.get(a.staffUserId) ?? 0) + assignmentPaidMinutes(a)));
     return map;
   }, [assignments]);
+
+  const peopleOn = (date: string) => new Set(assignments.filter((a) => a.workDate === date).map((a) => a.staffUserId)).size;
 
   const assign = async (request: AssignShiftsRequest): Promise<number> => {
     const created = await ShiftService.assignShifts(lotId, request);
@@ -92,33 +175,222 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
   };
 
   const today = todayVn();
+  const chipLabel = (a: ShiftAssignment) =>
+    `${a.shiftName} ${assignmentHoursLabel(a)} ${a.position} ngày ${formatDate(a.workDate)} của ${staffName(a.staffUserId)}`;
+  const dimmed = (a: ShiftAssignment) => (highlight && a.staffUserId !== highlight ? 'opacity-30' : '');
+  const dayHeaderClass = (date: string) =>
+    `py-3 px-2 text-center font-bold ${date === today ? 'text-[var(--primary)] bg-[var(--primary-soft)]' : ''}`;
+  const dayCellClass = (date: string) => `p-1.5 align-top ${date === today ? 'bg-[var(--primary-soft)]/40' : ''}`;
+
+  const dayHeaders = dates.map((date) => (
+    <th key={date} scope="col" className={dayHeaderClass(date)} aria-current={date === today ? 'date' : undefined}>
+      {weekdayDateLabel(date)}
+      {date === today && <span className="block text-[10px] font-semibold normal-case">Hôm nay</span>}
+    </th>
+  ));
+
+  const colgroup = (
+    <colgroup>
+      <col className="w-48" />
+      {dates.map((d) => (
+        <col key={d} />
+      ))}
+    </colgroup>
+  );
+
+  const shiftView = (
+    <table className="w-full min-w-[900px] table-fixed text-left border-collapse text-xs">
+      <caption className="sr-only">Lịch phân công theo ca và ngày</caption>
+      {colgroup}
+      <thead>
+        <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
+          <th scope="col" className="py-3 px-4 sticky left-0 bg-[var(--bg-surface-2)]">Ca</th>
+          {dayHeaders}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-[var(--border-main)]">
+        {shiftRows.map((row) => (
+          <tr key={row.id} className="align-top">
+            <th scope="row" className="py-3 px-4 font-normal sticky left-0 bg-[var(--bg-surface)]">
+              <div className="flex gap-2.5">
+                <span className={`w-1 self-stretch rounded-full ${TONE_CLASS[row.tone].bar}`} aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold truncate">
+                    {row.name}
+                    {row.inactive && <span className="ml-1 text-[10px] font-semibold text-[var(--text-muted)]">(đã ngưng)</span>}
+                  </div>
+                  <div className="text-[11px] font-semibold tabular-nums">{row.hours}</div>
+                  {row.breakLabel && (
+                    <div className="text-[10px] font-medium tabular-nums text-[var(--text-muted)]">{row.breakLabel}</div>
+                  )}
+                </div>
+              </div>
+            </th>
+            {dates.map((date) => {
+              const cell = byShiftAndDate.get(`${row.id}|${date}`) ?? [];
+              return (
+                <td key={date} className={`group ${dayCellClass(date)}`}>
+                  <div className="flex flex-col gap-1 min-h-14">
+                    {cell.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => setSelected({ assignment: a, staffName: staffName(a.staffUserId) })}
+                        className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[row.tone].chip} ${dimmed(a)}`}
+                        aria-label={chipLabel(a)}
+                      >
+                        <span className="flex items-center gap-1.5 font-semibold">
+                          <PhaseDot phase={a.phase} />
+                          <span className="truncate">{staffName(a.staffUserId)}</span>
+                        </span>
+                        <span className="block pl-3.5 text-[10px] text-[var(--text-muted)] truncate">{a.position}</span>
+                      </button>
+                    ))}
+                    {cell.length === 0 && !row.inactive && (
+                      <span className="text-[10px] text-[var(--text-muted)] italic px-1 group-hover:hidden">Chưa có ai</span>
+                    )}
+                    {!row.inactive && (
+                      <button
+                        type="button"
+                        onClick={() => setAssignTarget({ shiftId: row.id, date, staffUserId: highlight || undefined })}
+                        className={addButtonClass}
+                        aria-label={`Phân công ${row.name} ngày ${formatDate(date)}`}
+                        title="Phân công ca"
+                      >
+                        <Plus size={12} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr className="border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[11px] text-[var(--text-muted)]">
+          <th scope="row" className="py-2 px-4 font-bold sticky left-0 bg-[var(--bg-surface-2)]">Số người trực</th>
+          {dates.map((date) => (
+            <td key={date} className="py-2 px-2 text-center font-semibold tabular-nums">
+              {peopleOn(date)}
+            </td>
+          ))}
+        </tr>
+      </tfoot>
+    </table>
+  );
+
+  const staffView = (
+    <table className="w-full min-w-[900px] table-fixed text-left border-collapse text-xs">
+      <caption className="sr-only">Lịch phân công ca theo nhân viên và ngày</caption>
+      {colgroup}
+      <thead>
+        <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
+          <th scope="col" className="py-3 px-4 sticky left-0 bg-[var(--bg-surface-2)]">Nhân viên</th>
+          {dayHeaders}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-[var(--border-main)]">
+        {staff.map((person) => (
+          <tr key={person.staffUserId} className="align-top">
+            <th scope="row" className="py-3 px-4 font-normal sticky left-0 bg-[var(--bg-surface)]">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-[11px] shrink-0 border border-[var(--border-main)]"
+                >
+                  {staffInitials(person.fullName)}
+                </span>
+                <div className="min-w-0">
+                  <div className={`text-sm font-semibold truncate ${person.fullName ? '' : 'text-[var(--text-muted)] italic'}`}>
+                    {staffName(person.staffUserId)}
+                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)] tabular-nums">
+                    {hoursText(weeklyMinutes.get(person.staffUserId) ?? 0)} / tuần
+                  </div>
+                </div>
+              </div>
+            </th>
+            {dates.map((date) => {
+              const cell = byStaffAndDate.get(`${person.staffUserId}|${date}`) ?? [];
+              return (
+                <td key={date} className={`group ${dayCellClass(date)}`}>
+                  <div className="flex flex-col gap-1 min-h-14">
+                    {cell.map((a) => {
+                      const breakLabel = assignmentBreakLabel(a);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => setSelected({ assignment: a, staffName: staffName(a.staffUserId) })}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[shiftTone(formatTime(a.startsAt))].chip}`}
+                          aria-label={chipLabel(a)}
+                        >
+                          <span className="flex items-center gap-1.5 font-semibold">
+                            <PhaseDot phase={a.phase} />
+                            <span className="truncate">{a.shiftName}</span>
+                          </span>
+                          <span className="block text-[10px] font-semibold tabular-nums">{assignmentHoursLabel(a)}</span>
+                          {breakLabel && (
+                            <span className="block text-[10px] tabular-nums text-[var(--text-muted)]">{breakLabel}</span>
+                          )}
+                          <span className="block text-[10px] text-[var(--text-muted)] truncate">{a.position}</span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setAssignTarget({ staffUserId: person.staffUserId, date })}
+                      className={addButtonClass}
+                      aria-label={`Phân công cho ${staffName(person.staffUserId)} ngày ${formatDate(date)}`}
+                      title="Phân công ca"
+                    >
+                      <Plus size={12} aria-hidden="true" />
+                    </button>
+                  </div>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
+  const viewButton = (mode: ViewMode, label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      onClick={() => setView(mode)}
+      aria-pressed={view === mode}
+      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+        view === mode ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
 
   return (
     <section className="flex flex-col gap-4" aria-label="Lịch phân công">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMonday(addDays(monday, -7))}
-            className="p-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-            aria-label="Tuần trước"
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setMonday(addDays(monday, -7))} className={navButtonClass} aria-label="Tuần trước">
             <ChevronLeft size={16} aria-hidden="true" />
           </button>
           <div className="text-sm font-bold tabular-nums min-w-[190px] text-center" aria-live="polite">
             {formatDate(from)} – {formatDate(to)}
           </div>
-          <button
-            type="button"
-            onClick={() => setMonday(addDays(monday, 7))}
-            className="p-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-            aria-label="Tuần sau"
-          >
+          <button type="button" onClick={() => setMonday(addDays(monday, 7))} className={navButtonClass} aria-label="Tuần sau">
             <ChevronRight size={16} aria-hidden="true" />
           </button>
           <SecondaryButton onClick={() => setMonday(currentMonday())} className="!px-2.5 !py-1.5 !text-xs">
             Tuần này
           </SecondaryButton>
+          <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]" role="group" aria-label="Cách xem">
+            {viewButton('shift', 'Theo ca', <CalendarClock size={14} aria-hidden="true" />)}
+            {viewButton('staff', 'Theo nhân viên', <Users size={14} aria-hidden="true" />)}
+          </div>
         </div>
         <div className="flex gap-2">
           <SecondaryButton onClick={reload} disabled={scheduleQuery.loading}>
@@ -152,91 +424,62 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
           <span className="text-xs">Phân công nhân viên vào bãi ở trang Nhân viên trước khi xếp ca.</span>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Lưới lịch phân công">
-            <table className="w-full min-w-[900px] text-left border-collapse text-xs">
-              <caption className="sr-only">Lịch phân công ca theo nhân viên và ngày</caption>
-              <thead>
-                <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
-                  <th scope="col" className="py-3 px-4 w-48 sticky left-0 bg-[var(--bg-surface-2)]">Nhân viên</th>
-                  {dates.map((date) => (
-                    <th
-                      key={date}
-                      scope="col"
-                      className={`py-3 px-2 text-center font-bold ${date === today ? 'text-[var(--primary)]' : ''}`}
-                      aria-current={date === today ? 'date' : undefined}
-                    >
-                      {weekdayDateLabel(date)}
-                      {date === today && <span className="block text-[10px] font-semibold normal-case">Hôm nay</span>}
-                    </th>
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[var(--text-muted)]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Chú thích">
+              {(['morning', 'afternoon', 'night'] as ShiftTone[]).map((tone) => (
+                <span key={tone} className="inline-flex items-center gap-1.5">
+                  <span className={`w-3 h-3 rounded border ${TONE_CLASS[tone].chip}`} aria-hidden="true" />
+                  {TONE_CLASS[tone].label}
+                </span>
+              ))}
+              <span className="w-px h-3 bg-[var(--border-main)]" aria-hidden="true" />
+              {LEGEND.map((item) => (
+                <span key={item.phase} className="inline-flex items-center gap-1.5">
+                  <PhaseDot phase={item.phase} />
+                  {item.label}
+                </span>
+              ))}
+            </div>
+            {view === 'shift' && (
+              <label className="inline-flex items-center gap-2">
+                <span>Tô sáng nhân viên</span>
+                <select
+                  value={highlight}
+                  onChange={(e) => setHighlight(e.target.value)}
+                  className="px-2 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-main)] text-xs"
+                >
+                  <option value="">Tất cả</option>
+                  {staff.map((s) => (
+                    <option key={s.staffUserId} value={s.staffUserId}>
+                      {staffName(s.staffUserId)}
+                    </option>
                   ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-main)]">
-                {staff.map((person) => (
-                  <tr key={person.staffUserId} className="align-top">
-                    <th scope="row" className="py-3 px-4 font-normal sticky left-0 bg-[var(--bg-surface)]">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="w-8 h-8 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-[11px] shrink-0 border border-[var(--border-main)]"
-                        >
-                          {staffInitials(person.fullName)}
-                        </span>
-                        <span className={`text-sm font-semibold truncate ${person.fullName ? '' : 'text-[var(--text-muted)] italic'}`}>
-                          {staffName(person.staffUserId)}
-                        </span>
-                      </div>
-                    </th>
-                    {dates.map((date) => {
-                      const cellAssignments = byStaffAndDate.get(`${person.staffUserId}|${date}`) ?? [];
-                      return (
-                        <td key={date} className="p-1.5 align-top">
-                          <div className="flex flex-col gap-1 min-h-14">
-                            {cellAssignments.map((a) => (
-                              <button
-                                key={a.id}
-                                type="button"
-                                onClick={() => setSelected({ assignment: a, staffName: staffName(a.staffUserId) })}
-                                className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] font-semibold leading-tight cursor-pointer transition-colors ${CHIP_CLASS[a.phase] ?? CHIP_CLASS.Upcoming}`}
-                                aria-label={`${a.shiftName} ${assignmentHoursLabel(a)} ${a.position} ngày ${formatDate(date)} của ${staffName(a.staffUserId)}`}
-                              >
-                                <span className="block truncate">{a.shiftName}</span>
-                                <span className="block text-[10px] font-semibold tabular-nums text-[var(--text-main)]">
-                                  {assignmentHoursLabel(a)}
-                                </span>
-                                {assignmentBreakLabel(a) && (
-                                  <span className="block text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
-                                    {assignmentBreakLabel(a)}
-                                  </span>
-                                )}
-                                <span className="block text-[10px] font-medium text-[var(--text-muted)] truncate">
-                                  {a.position}
-                                </span>
-                                <span className="mt-0.5 inline-flex">
-                                  <PhaseBadge phase={a.phase} />
-                                </span>
-                              </button>
-                            ))}
-                            <button
-                              type="button"
-                              onClick={() => setAssignTarget({ staffUserId: person.staffUserId, date })}
-                              className="w-full py-1 rounded-lg border border-dashed border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)]/50 cursor-pointer flex items-center justify-center"
-                              aria-label={`Phân công cho ${staffName(person.staffUserId)} ngày ${formatDate(date)}`}
-                              title="Phân công ca"
-                            >
-                              <Plus size={12} aria-hidden="true" />
-                            </button>
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </select>
+              </label>
+            )}
           </div>
-        </div>
+
+          <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Lưới lịch phân công">
+              {view === 'shift' ? shiftView : staffView}
+            </div>
+          </div>
+
+          {view === 'shift' && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px]" aria-label="Tổng giờ trong tuần">
+              <span className="font-bold text-[var(--text-muted)] uppercase tracking-wider">Tổng giờ tuần</span>
+              {staff.map((s) => (
+                <span
+                  key={s.staffUserId}
+                  className="px-2 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] tabular-nums"
+                >
+                  {staffName(s.staffUserId)}: <b>{hoursText(weeklyMinutes.get(s.staffUserId) ?? 0)}</b>
+                </span>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {assignTarget && (
@@ -246,6 +489,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
           staff={staff}
           positions={positions}
           defaultStaffUserId={assignTarget.staffUserId}
+          defaultShiftId={assignTarget.shiftId}
           defaultDate={assignTarget.date}
           onSubmit={assign}
           onAssigned={(count) => {
