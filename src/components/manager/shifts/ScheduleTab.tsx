@@ -426,22 +426,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[var(--text-muted)]">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Chú thích">
-              {(['morning', 'afternoon', 'night'] as ShiftTone[]).map((tone) => (
-                <span key={tone} className="inline-flex items-center gap-1.5">
-                  <span className={`w-3 h-3 rounded border ${TONE_CLASS[tone].chip}`} aria-hidden="true" />
-                  {TONE_CLASS[tone].label}
-                </span>
-              ))}
-              <span className="w-px h-3 bg-[var(--border-main)]" aria-hidden="true" />
-              {LEGEND.map((item) => (
-                <span key={item.phase} className="inline-flex items-center gap-1.5">
-                  <PhaseDot phase={item.phase} />
-                  {item.label}
-                </span>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center justify-end gap-3 text-[11px] text-[var(--text-muted)]">
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={view}
@@ -474,6 +459,21 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
             <div className="overflow-auto max-h-[70vh]" tabIndex={0} role="region" aria-label="Lưới lịch phân công">
               {view === 'shift' ? shiftView : staffView}
             </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2.5 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[11px] text-[var(--text-muted)]" aria-label="Chú thích">
+            {(['morning', 'afternoon', 'night'] as ShiftTone[]).map((tone) => (
+              <span key={tone} className="inline-flex items-center gap-1.5">
+                <span className={`w-3 h-3 rounded border ${TONE_CLASS[tone].chip}`} aria-hidden="true" />
+                {TONE_CLASS[tone].label}
+              </span>
+            ))}
+            <span className="w-px h-3 bg-[var(--border-main)]" aria-hidden="true" />
+            {LEGEND.map((item) => (
+              <span key={item.phase} className="inline-flex items-center gap-1.5">
+                <PhaseDot phase={item.phase} />
+                {item.label}
+              </span>
+            ))}
+          </div>
           </div>
 
           {view === 'shift' && (
