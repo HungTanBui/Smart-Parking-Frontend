@@ -9,6 +9,12 @@ export interface LocationResult {
 const GEOLOCATION_TIMEOUT_MS = 10_000;
 
 /**
+ * Có xét vị trí khi chấm công không (VITE_ATTENDANCE_GEOFENCE_ENABLED=true, phải khớp ATTENDANCE_GEOFENCE_ENABLED
+ * của backend). Mặc định tắt: chưa có bãi thật và PC chỉ định vị theo IP → không hỏi quyền vị trí.
+ */
+export const isGeofenceEnabled = (): boolean => import.meta.env.VITE_ATTENDANCE_GEOFENCE_ENABLED === 'true';
+
+/**
  * Hỏi vị trí hiện tại tối đa 10 giây. Người dùng từ chối / hết giờ / thiết bị không hỗ trợ →
  * trả về object rỗng kèm `notice`; chấm công vẫn tiếp tục (server sẽ đánh dấu ngoài phạm vi và chờ duyệt).
  */

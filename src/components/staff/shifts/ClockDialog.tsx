@@ -3,7 +3,7 @@ import { AlertTriangle, Camera, Loader2, MapPin, X } from 'lucide-react';
 import GuidedFaceCapture from '@/components/staff/GuidedFaceCapture';
 import { ShiftService } from '@/services/api/shift.service';
 import type { FaceChallenge, ShiftAssignment } from '@/domain/entities/shift.entity';
-import { requestLocation, type LocationResult } from './geolocation';
+import { isGeofenceEnabled, requestLocation, type LocationResult } from './geolocation';
 import type { ClockAction } from './CurrentShiftCard';
 import { describeShiftError, isTerminalShiftError, type ShiftError } from './shiftFormat';
 
@@ -18,7 +18,7 @@ export interface ClockDialogProps {
 }
 
 /**
- * Luồng chấm công: hỏi vị trí (10 giây) → lấy thử thách quay đầu → chụp khuôn mặt có hướng dẫn → gửi vào / ra ca.
+ * Luồng chấm công: hỏi vị trí (10 giây, chỉ khi bật geofence) → lấy thử thách quay đầu → chụp khuôn mặt có hướng dẫn → gửi vào / ra ca.
  * Từ chối vị trí vẫn chấm công được (kèm cảnh báo), ảnh và toạ độ chỉ gửi cho máy chủ Parking.
  */
 export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, onClose, onDone }) => {
@@ -31,13 +31,14 @@ export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, on
   const runIdRef = useRef(0);
 
   const title = action === 'clockIn' ? 'Vào ca' : 'Kết thúc ca';
+  const geofence = isGeofenceEnabled();
 
   const prepare = async (): Promise<void> => {
     const runId = ++runIdRef.current;
     setStage('preparing');
     setErrorState(null);
     try {
-      const position = await requestLocation();
+      const position = geofence ? await requestLocation() : {};
       const nextChallenge = await ShiftService.getFaceChallenge();
       if (runIdRef.current !== runId) return;
       setLocation(position);
@@ -130,12 +131,14 @@ export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, on
         </div>
 
         <div className="flex flex-col gap-3 overflow-y-auto px-5 py-4">
-          <p className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <MapPin className="size-3.5" aria-hidden="true" />
-            {location.latitude != null
-              ? `Đã lấy vị trí (${location.latitude.toFixed(5)}, ${location.longitude?.toFixed(5)}).`
-              : 'Đang hỏi vị trí…'}
-          </p>
+          {geofence && (
+            <p className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <MapPin className="size-3.5" aria-hidden="true" />
+              {location.latitude != null
+                ? `Đã lấy vị trí (${location.latitude.toFixed(5)}, ${location.longitude?.toFixed(5)}).`
+                : 'Đang hỏi vị trí…'}
+            </p>
+          )}
           {location.notice && (
             <p role="status" className="inline-flex items-start gap-1.5 rounded-lg bg-[var(--bg-surface-2)] px-3 py-2 text-xs text-[var(--status-res)]">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />

@@ -85,6 +85,7 @@ const stopTrack = vi.fn();
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   useUserStore.setState({ isLoggedIn: false, role: 'staff' });
 
   Object.defineProperty(navigator, 'mediaDevices', {
@@ -172,6 +173,7 @@ describe('StaffShiftsPage', () => {
     // Sau khi vào ca, lần tải lại thấy ca đang làm.
     vi.spyOn(ShiftService, 'getCurrentShift').mockResolvedValueOnce(openShift()).mockResolvedValue(result);
 
+    vi.stubEnv('VITE_ATTENDANCE_GEOFENCE_ENABLED', 'true');
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /Vào ca/ }));
 
@@ -192,6 +194,22 @@ describe('StaffShiftsPage', () => {
     expect(await screen.findByText(/Chờ quản lý duyệt/)).toBeInTheDocument();
     expect(screen.getByText(/Lý do chờ duyệt: vị trí vào ca ngoài phạm vi bãi/)).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /Kết thúc ca/ })).toBeInTheDocument();
+  });
+
+  it('does not ask for the location when the geofence is off (default)', async () => {
+    const clockIn = vi.spyOn(ShiftService, 'clockIn').mockResolvedValue({ ...openShift(), phase: 'Working' });
+    const getPosition = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: getPosition } });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Vào ca/ }));
+    const dialog = await screen.findByRole('dialog');
+
+    await waitForCaptureDone(() => expect(clockIn).toHaveBeenCalledTimes(1));
+    expect(getPosition).not.toHaveBeenCalled();
+    expect(within(dialog).queryByText(/vị trí/i)).not.toBeInTheDocument();
+    expect(clockIn.mock.calls[0][1]?.latitude).toBeUndefined();
+    Reflect.deleteProperty(navigator, 'geolocation');
   });
 
   it('shows the server message when clock-out fails', async () => {
