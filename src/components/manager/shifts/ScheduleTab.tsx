@@ -40,6 +40,11 @@ type ViewMode = 'shift' | 'staff';
 
 /** Ô có nhiều người hơn số này thì gọn lại thành "+N người khác" để bảng không dài ra. */
 const CELL_LIMIT = 4;
+// Kích thước ước lượng (px) để tính số người vừa một ô: tiêu đề bảng, dòng "Số người trực", một thẻ người, phần đệm + nút thêm.
+const HEADER_PX = 52;
+const FOOTER_PX = 36;
+const CHIP_PX = 42;
+const CELL_EXTRA_PX = 36;
 
 /** Màu theo loại ca (sáng / chiều / tối) – nhìn là biết ca nào, không trùng màu trạng thái. */
 const TONE_CLASS: Record<ShiftTone, { chip: string; bar: string; label: string }> = {
@@ -166,6 +171,16 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
     return rows;
   }, [shifts, assignments]);
 
+  /**
+   * Số người tối đa mỗi ô để mọi dòng ca vừa khung, không phải cuộn: chia chiều cao còn lại cho số ca.
+   * Ô đông hơn thì gọn thành "+N người khác".
+   */
+  const cellLimit = useMemo(() => {
+    if (!gridBox.height || shiftRows.length === 0) return CELL_LIMIT;
+    const perRow = (gridBox.height - HEADER_PX - FOOTER_PX) / shiftRows.length;
+    return Math.max(1, Math.min(CELL_LIMIT, Math.floor((perRow - CELL_EXTRA_PX) / CHIP_PX)));
+  }, [gridBox.height, shiftRows.length]);
+
   const weeklyMinutes = useMemo(() => {
     const map = new Map<string, number>();
     assignments.forEach((a) => map.set(a.staffUserId, (map.get(a.staffUserId) ?? 0) + assignmentPaidMinutes(a)));
@@ -239,7 +254,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
               const cellKey = `${row.id}|${date}`;
               const all = byShiftAndDate.get(cellKey) ?? [];
               const open = expanded.has(cellKey);
-              const cell = open || all.length <= CELL_LIMIT ? all : all.slice(0, CELL_LIMIT - 1);
+              const cell = open || all.length <= cellLimit ? all : all.slice(0, Math.max(1, cellLimit - 1));
               const hidden = all.length - cell.length;
               return (
                 <td key={date} className={`group ${dayCellClass(date)}`}>
