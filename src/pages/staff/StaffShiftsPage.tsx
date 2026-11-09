@@ -121,7 +121,7 @@ const StaffShiftsPage: React.FC = () => {
       {/* Header dùng chung; không tab nào của staff ứng với /staff/shifts nên không đánh dấu tab. */}
       <LotDetailHeader activeTab="shifts" />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-6">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 pb-24 sm:px-6 sm:py-5 md:pb-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <CalendarClock className="size-5 text-[var(--primary)]" aria-hidden="true" />
@@ -130,7 +130,7 @@ const StaffShiftsPage: React.FC = () => {
                 Ca làm của tôi
               </h1>
               <p className="text-xs text-[var(--text-muted)]">
-                Chấm công bằng vị trí và khuôn mặt; giờ hiển thị theo giờ Việt Nam.
+                Chấm công bằng khuôn mặt; giờ hiển thị theo giờ Việt Nam.
               </p>
             </div>
           </div>
@@ -183,13 +183,15 @@ const StaffShiftsPage: React.FC = () => {
           </div>
         )}
 
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
         <CurrentShiftCard
           shift={current}
           nextShift={nextShift}
           busy={loading || clocking !== null}
           notice={
             !current && nextShift
-              ? `Ca ${nextShift.shiftName} mở chấm công từ ${formatTime(
+              ? `${nextShift.shiftName} mở chấm công từ ${formatTime(
                   new Date(Date.parse(nextShift.startsAt) - 15 * 60_000).toISOString()
                 )}.`
               : null
@@ -202,6 +204,10 @@ const StaffShiftsPage: React.FC = () => {
           }}
         />
 
+        </div>
+        <FaceEnrollmentSection />
+        </div>
+
         <WeekShiftList shifts={weekShifts} loading={loading} />
         <AttendanceHistory
           items={history}
@@ -209,7 +215,6 @@ const StaffShiftsPage: React.FC = () => {
           error={historyError}
           onCorrection={setCorrecting}
         />
-        <FaceEnrollmentSection />
 
         <p className="text-center text-[11px] text-[var(--text-muted)]">
           Dữ liệu khuôn mặt chỉ dùng để chấm công, không lưu ảnh của bạn trong trình duyệt.

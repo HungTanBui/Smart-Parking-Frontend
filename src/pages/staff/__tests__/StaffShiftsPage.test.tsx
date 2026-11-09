@@ -135,6 +135,9 @@ const waitForCaptureDone = async (callback: () => void) => {
 
 describe('StaffShiftsPage', () => {
   it('renders the current shift, the week list, the history and the face section', async () => {
+    // The week strip shows the 7 days around "today": pin it to the fixtures' week.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-04T03:00:00Z'));
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Ca làm của tôi' })).toBeInTheDocument();
@@ -151,6 +154,7 @@ describe('StaffShiftsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Khuôn mặt của tôi' })).toBeInTheDocument();
     expect(await screen.findByText('Chưa đăng ký khuôn mặt')).toBeInTheDocument();
     expect(ShiftService.getMyShifts).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('clock-in goes through the guided capture and explains the pending-review reasons', async () => {

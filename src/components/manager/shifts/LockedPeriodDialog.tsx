@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Lock, RefreshCw } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
-import ManagerDialog from '@/components/manager/ManagerDialog';
+import ShiftDialog from '@/components/manager/shifts/ShiftDialog';
 import { errorText } from '@/components/manager/staffFormat';
 import { formatDate, formatDateTime, minutesText, saveBlob } from '@/components/manager/shifts/shiftFormat';
 import type { AttendanceLock, AttendanceSummaryRow } from '@/domain/entities/shift.entity';
@@ -46,10 +46,11 @@ export const LockedPeriodDialog: React.FC<LockedPeriodDialogProps> = ({ lotId, l
   };
 
   return (
-    <ManagerDialog
+    <ShiftDialog
       title={`Kỳ công ${formatDate(lock.from)} – ${formatDate(lock.to)}`}
       onClose={onClose}
       busy={downloading}
+      size="lg"
       footer={
         <>
           <SecondaryButton onClick={onClose} disabled={downloading}>
@@ -95,27 +96,27 @@ export const LockedPeriodDialog: React.FC<LockedPeriodDialogProps> = ({ lotId, l
                 </div>
               ))}
             </dl>
-            <div className="max-h-[45vh] overflow-auto rounded-xl border border-[var(--border-main)]" tabIndex={0} role="region" aria-label="Tổng hợp công của kỳ">
+            <div className="max-h-[55vh] overflow-auto rounded-xl border border-[var(--border-main)]" tabIndex={0} role="region" aria-label="Tổng hợp công của kỳ">
               <table className="w-full text-left border-collapse text-xs">
                 <caption className="sr-only">Tổng hợp công theo nhân viên của kỳ đã chốt</caption>
                 <thead className="sticky top-0">
                   <tr className="bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
-                    <th scope="col" className="py-2.5 px-3">Nhân viên</th>
-                    <th scope="col" className="py-2.5 px-3 text-right">Số ca</th>
-                    <th scope="col" className="py-2.5 px-3 text-right">Giờ làm</th>
-                    <th scope="col" className="py-2.5 px-3 text-right">Ban đêm</th>
-                    <th scope="col" className="py-2.5 px-3 text-right">Trễ</th>
-                    <th scope="col" className="py-2.5 px-3 text-right">Về sớm</th>
-                    <th scope="col" className="py-2.5 px-3 text-right">Vắng</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap">Nhân viên</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Số ca</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Giờ làm</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Ban đêm</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Trễ</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Về sớm</th>
+                    <th scope="col" className="py-2.5 px-3 whitespace-nowrap text-right">Vắng</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-main)]">
                   {rows.map((row) => (
                     <tr key={row.staffUserId}>
-                      <th scope="row" className="py-2.5 px-3 font-semibold">{row.fullName ?? 'Không rõ tên'}</th>
-                      <td className="py-2.5 px-3 text-right tabular-nums">{row.shifts}</td>
-                      <td className="py-2.5 px-3 text-right tabular-nums">{minutesText(row.workedMinutes)}</td>
-                      <td className="py-2.5 px-3 text-right tabular-nums">{minutesText(row.nightMinutes)}</td>
+                      <th scope="row" className="py-2.5 px-3 whitespace-nowrap font-semibold">{row.fullName ?? 'Không rõ tên'}</th>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-right tabular-nums">{row.shifts}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-right tabular-nums">{minutesText(row.workedMinutes)}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-right tabular-nums">{minutesText(row.nightMinutes)}</td>
                       <td className={`py-2.5 px-3 text-right tabular-nums ${row.lateCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.lateCount}</td>
                       <td className={`py-2.5 px-3 text-right tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
                       <td className={`py-2.5 px-3 text-right tabular-nums ${row.absentCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.absentCount}</td>
@@ -127,7 +128,7 @@ export const LockedPeriodDialog: React.FC<LockedPeriodDialogProps> = ({ lotId, l
           </>
         ) : null}
       </div>
-    </ManagerDialog>
+    </ShiftDialog>
   );
 };
 

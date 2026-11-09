@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { FileClock, History } from 'lucide-react';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { formatMinutes, formatTime, formatWorkDate } from './shiftFormat';
@@ -9,6 +9,8 @@ import {
   ReviewBadge,
   WorkedMinutes,
 } from './ShiftStatusBadges';
+import { Pagination } from '@/components/admin/AdminUi';
+import { pageOf, useFitRows } from '@/components/manager/shifts/useFitRows';
 
 export interface AttendanceHistoryProps {
   items: ShiftAssignment[];
@@ -25,6 +27,10 @@ export const AttendanceHistory: React.FC<AttendanceHistoryProps> = ({
   onCorrection,
 }) => {
   const empty = !loading && !error && items.length === 0;
+  // Số ca mỗi trang vừa phần màn hình còn lại, để trang không phải cuộn dọc.
+  const fit = useFitRows<HTMLUListElement>({ rowSelector: 'li', fallbackRow: 150, reserve: 90, min: 1 });
+  const [page, setPage] = useState(1);
+  const paged = pageOf(items, page, fit.count);
 
   return (
     <section
@@ -52,8 +58,8 @@ export const AttendanceHistory: React.FC<AttendanceHistoryProps> = ({
           Chưa có ca nào kết thúc trong 30 ngày gần nhất.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-[var(--border-main)]">
-          {items.map((shift) => {
+        <ul ref={fit.ref} className="flex flex-col divide-y divide-[var(--border-main)]">
+          {paged.items.map((shift) => {
             const attendance = shift.attendance;
             // Chỉ giải trình ca đã/đang diễn ra; bỏ qua ca đã bị huỷ phân công.
             const canCorrect =
@@ -136,6 +142,18 @@ export const AttendanceHistory: React.FC<AttendanceHistoryProps> = ({
             );
           })}
         </ul>
+      )}
+      {!loading && !error && paged.totalPages > 1 && (
+        <div className="-mx-4 -mb-4 overflow-hidden rounded-b-2xl sm:-mx-5 sm:-mb-5">
+          <Pagination
+            page={paged.page}
+            totalPages={paged.totalPages}
+            totalCount={paged.totalCount}
+            pageSize={fit.count}
+            unitLabel="ca"
+            onChange={setPage}
+          />
+        </div>
       )}
     </section>
   );
