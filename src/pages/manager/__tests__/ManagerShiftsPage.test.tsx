@@ -245,7 +245,7 @@ describe('ManagerShiftsPage', () => {
 
     fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'late' } });
     await waitFor(() =>
-      expect(ShiftService.getAttendance).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ status: 'late' }), 1)
+      expect(ShiftService.getAttendance).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ status: 'late' }), 1, expect.any(Number))
     );
   });
 
@@ -378,7 +378,7 @@ describe('ManagerShiftsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '2' }));
 
     await waitFor(() =>
-      expect(ShiftService.getAttendance).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ status: 'all' }), 2)
+      expect(ShiftService.getAttendance).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ status: 'all' }), 2, expect.any(Number))
     );
   });
 

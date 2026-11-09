@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pencil, Plus, Power, RefreshCw, Timer } from 'lucide-react';
-import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
+import { Notice, PrimaryButton, SecondaryButton, Pagination } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import ManagerDialog from '@/components/manager/ManagerDialog';
 import { errorText } from '@/components/manager/staffFormat';
@@ -8,6 +8,7 @@ import ShiftFormDialog from '@/components/manager/shifts/ShiftFormDialog';
 import { shiftLengthMinutes } from '@/components/manager/shifts/shiftFormat';
 import type { Shift, ShiftFormValues } from '@/domain/entities/shift.entity';
 import { ShiftService } from '@/services/api/shift.service';
+import { pageOf, useFitRows } from '@/components/manager/shifts/useFitRows';
 
 const fetchShifts = (lotId: string) => ShiftService.getShifts(lotId, true);
 
@@ -39,7 +40,11 @@ export const ShiftListTab: React.FC<ShiftListTabProps> = ({ lotId, version, onCh
   const [localVersion, setLocalVersion] = useState(0);
   const [dialog, setDialog] = useState<{ kind: 'form'; shift: Shift | null } | { kind: 'deactivate'; shift: Shift } | null>(null);
   const query = useApiQuery([lotId], fetchShifts, version + localVersion, 'Không tải được danh sách ca làm việc.');
-  const shifts = query.data ?? [];
+  const allShifts = query.data ?? [];
+  const fit = useFitRows({ reserve: 96 });
+  const [page, setPage] = useState(1);
+  const paged = pageOf(allShifts, page, fit.count);
+  const shifts = paged.items;
   const reload = () => setLocalVersion((v) => v + 1);
 
   const saveShift = async (values: ShiftFormValues) => {
@@ -75,7 +80,7 @@ export const ShiftListTab: React.FC<ShiftListTabProps> = ({ lotId, version, onCh
           <RefreshCw size={22} className="animate-spin text-[var(--primary)]" aria-hidden="true" />
           <span className="text-xs text-[var(--text-muted)]">Đang tải danh sách ca...</span>
         </div>
-      ) : shifts.length === 0 ? (
+      ) : allShifts.length === 0 ? (
         <div className="p-12 rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center gap-2 text-[var(--text-muted)]">
           <Timer size={30} className="opacity-40" aria-hidden="true" />
           <span className="text-sm font-semibold">Bãi chưa có ca làm việc nào.</span>
@@ -83,7 +88,7 @@ export const ShiftListTab: React.FC<ShiftListTabProps> = ({ lotId, version, onCh
         </div>
       ) : (
         <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng ca làm việc">
+          <div ref={fit.ref} className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng ca làm việc">
             <table className="w-full text-left border-collapse text-xs">
               <caption className="sr-only">Ca làm việc của bãi</caption>
               <thead>
@@ -161,6 +166,16 @@ export const ShiftListTab: React.FC<ShiftListTabProps> = ({ lotId, version, onCh
               </tbody>
             </table>
           </div>
+          {paged.totalPages > 1 && (
+            <Pagination
+              page={paged.page}
+              totalPages={paged.totalPages}
+              totalCount={paged.totalCount}
+              pageSize={fit.count}
+              unitLabel="ca"
+              onChange={setPage}
+            />
+          )}
         </div>
       )}
 

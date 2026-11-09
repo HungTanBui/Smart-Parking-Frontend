@@ -6,10 +6,11 @@ import ManagerDialog from '@/components/manager/ManagerDialog';
 import { errorText, NOTE_MAX } from '@/components/manager/staffFormat';
 import { formatDateTime } from '@/components/manager/shifts/shiftFormat';
 import type { FaceEnrollmentInfo } from '@/domain/entities/shift.entity';
-import { SHIFT_PAGE_SIZE, ShiftService } from '@/services/api/shift.service';
+import { ShiftService } from '@/services/api/shift.service';
+import { useFitRows } from '@/components/manager/shifts/useFitRows';
 
-const fetchEnrollments = (lotId: string, page: number) =>
-  ShiftService.getFaceEnrollments(lotId, 'PendingApproval', page);
+const fetchEnrollments = (lotId: string, page: number, pageSize: number) =>
+  ShiftService.getFaceEnrollments(lotId, 'PendingApproval', page, pageSize);
 
 type RejectTarget = FaceEnrollmentInfo;
 
@@ -26,7 +27,9 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<RejectTarget | null>(null);
   const [page, setPage] = useState(1);
-  const query = useApiQuery([lotId, page], fetchEnrollments, version + localVersion, 'Không tải được danh sách đăng ký khuôn mặt.');
+  const columns = typeof window !== 'undefined' && window.innerWidth >= 1024 ? 2 : 1;
+  const fit = useFitRows<HTMLUListElement>({ rowSelector: 'li', fallbackRow: 220, reserve: 110, min: 1, perRow: columns });
+  const query = useApiQuery([lotId, page, fit.count], fetchEnrollments, version + localVersion, 'Không tải được danh sách đăng ký khuôn mặt.');
   const enrollments = query.data?.items ?? [];
   const reload = () => setLocalVersion((v) => v + 1);
 
@@ -77,7 +80,7 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
           <span className="text-xs">Nhân viên gửi đăng ký ở trang Ca của tôi để hồ sơ xuất hiện tại đây.</span>
         </div>
       ) : (
-        <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3" aria-label="Hồ sơ khuôn mặt chờ duyệt">
+        <ul ref={fit.ref} className="grid grid-cols-1 lg:grid-cols-2 gap-3" aria-label="Hồ sơ khuôn mặt chờ duyệt">
           {enrollments.map((enrollment) => {
             const name = enrollment.staffName ?? 'Không rõ tên';
             const photos = enrollment.photos ?? [];
@@ -142,7 +145,7 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
             page={page}
             totalPages={query.data?.totalPages ?? 1}
             totalCount={query.data?.totalCount ?? 0}
-            pageSize={SHIFT_PAGE_SIZE}
+            pageSize={fit.count}
             unitLabel="hồ sơ"
             disabled={query.loading}
             onChange={setPage}

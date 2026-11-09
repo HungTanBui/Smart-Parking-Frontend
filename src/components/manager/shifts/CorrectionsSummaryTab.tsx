@@ -6,9 +6,13 @@ import CorrectionReviewDialog from '@/components/manager/shifts/CorrectionReview
 import LockPeriodDialog from '@/components/manager/shifts/LockPeriodDialog';
 import { currentMonthRange, formatDate, formatDateTime, rangeError } from '@/components/manager/shifts/shiftFormat';
 import type { Correction } from '@/domain/entities/shift.entity';
-import { SHIFT_PAGE_SIZE, ShiftService } from '@/services/api/shift.service';
+import { ShiftService } from '@/services/api/shift.service';
+import { pageOf, useFitRows } from '@/components/manager/shifts/useFitRows';
 
-const fetchPendingCorrections = (lotId: string, page: number) => ShiftService.getCorrections(lotId, 'Pending', page);
+/** Giải trình chờ duyệt nằm trên bảng tổng hợp: giữ ít dòng mỗi trang để cả trang vừa màn hình. */
+const CORRECTION_PAGE_SIZE = 5;
+const fetchPendingCorrections = (lotId: string, page: number) =>
+  ShiftService.getCorrections(lotId, 'Pending', page, CORRECTION_PAGE_SIZE);
 const fetchSummary = (lotId: string, from: string, to: string) => ShiftService.getSummary(lotId, from, to);
 const fetchLocks = (lotId: string) => ShiftService.getLocks(lotId);
 
@@ -60,7 +64,12 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
 
   const corrections = correctionsQuery.data?.items ?? [];
   const correctionTotal = correctionsQuery.data?.totalCount ?? corrections.length;
-  const summary = useMemo(() => summaryQuery.data ?? [], [summaryQuery.data]);
+  const allSummary = useMemo(() => summaryQuery.data ?? [], [summaryQuery.data]);
+  // Chừa chỗ cho thanh phân trang và mục "Kỳ công đã chốt" bên dưới.
+  const summaryFit = useFitRows({ reserve: 190 });
+  const [summaryPage, setSummaryPage] = useState(1);
+  const summaryPaged = pageOf(allSummary, summaryPage, summaryFit.count);
+  const summary = summaryPaged.items;
   const locks = locksQuery.data ?? [];
   /** Kỳ đã chốt trùng đúng khoảng ngày đang xem (để gắn nhãn "Kỳ đã chốt"). */
   const viewingLock = locks.find((l) => l.from === range.from && l.to === range.to) ?? null;
@@ -200,7 +209,7 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
                 page={correctionPage}
                 totalPages={correctionsQuery.data?.totalPages ?? 1}
                 totalCount={correctionTotal}
-                pageSize={SHIFT_PAGE_SIZE}
+                pageSize={CORRECTION_PAGE_SIZE}
                 unitLabel="giải trình"
                 disabled={correctionsQuery.loading}
                 onChange={setCorrectionPage}
@@ -232,13 +241,13 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
             <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
             Đang tải tổng hợp...
           </div>
-        ) : summary.length === 0 ? (
+        ) : allSummary.length === 0 ? (
           <p className="p-6 rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-surface)] text-center text-xs text-[var(--text-muted)]">
             Chưa có dữ liệu công trong khoảng ngày này.
           </p>
         ) : (
           <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng tổng hợp công">
+            <div ref={summaryFit.ref} className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng tổng hợp công">
               <table className="w-full text-left border-collapse text-xs">
                 <caption className="sr-only">Tổng hợp công theo nhân viên</caption>
                 <thead>
@@ -273,6 +282,16 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
                 </tbody>
               </table>
             </div>
+            {summaryPaged.totalPages > 1 && (
+              <Pagination
+                page={summaryPaged.page}
+                totalPages={summaryPaged.totalPages}
+                totalCount={summaryPaged.totalCount}
+                pageSize={summaryFit.count}
+                unitLabel="nhân viên"
+                onChange={setSummaryPage}
+              />
+            )}
           </div>
         )}
       </div>

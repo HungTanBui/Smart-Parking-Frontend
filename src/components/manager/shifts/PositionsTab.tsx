@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { MapPinned, Pencil, Plus, Power, RefreshCw, RotateCcw } from 'lucide-react';
-import { Field, Notice, PrimaryButton, SecondaryButton, TextInput } from '@/components/admin/AdminUi';
+import { Field, Notice, PrimaryButton, SecondaryButton, TextInput, Pagination } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import ManagerDialog from '@/components/manager/ManagerDialog';
 import { errorText } from '@/components/manager/staffFormat';
 import type { LotPosition } from '@/domain/entities/shift.entity';
 import { ShiftService } from '@/services/api/shift.service';
+import { pageOf, useFitRows } from '@/components/manager/shifts/useFitRows';
 
 const NAME_MAX = 50;
 
@@ -31,9 +32,13 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const query = useApiQuery([lotId], fetchPositions, version + localVersion, 'Không tải được danh sách vị trí.');
-  const positions = query.data ?? [];
+  const allPositions = query.data ?? [];
+  const fit = useFitRows({ reserve: 96 });
+  const [page, setPage] = useState(1);
+  const paged = pageOf(allPositions, page, fit.count);
+  const positions = paged.items;
   const reload = () => setLocalVersion((v) => v + 1);
-  const nextSortOrder = positions.reduce((max, p) => Math.max(max, p.sortOrder), 0) + 10;
+  const nextSortOrder = allPositions.reduce((max, p) => Math.max(max, p.sortOrder), 0) + 10;
 
   const toggleActive = async (position: LotPosition) => {
     setBusyId(position.id);
@@ -85,7 +90,7 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
           <RefreshCw size={22} className="animate-spin text-[var(--primary)]" aria-hidden="true" />
           <span className="text-xs text-[var(--text-muted)]">Đang tải danh sách vị trí...</span>
         </div>
-      ) : positions.length === 0 ? (
+      ) : allPositions.length === 0 ? (
         <div className="p-12 rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center gap-2 text-[var(--text-muted)]">
           <MapPinned size={30} className="opacity-40" aria-hidden="true" />
           <span className="text-sm font-semibold">Bãi chưa có vị trí làm việc nào.</span>
@@ -93,7 +98,7 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
         </div>
       ) : (
         <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng vị trí làm việc">
+          <div ref={fit.ref} className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng vị trí làm việc">
             <table className="w-full text-left border-collapse text-xs">
               <caption className="sr-only">Vị trí làm việc của bãi</caption>
               <thead>
@@ -151,6 +156,16 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
               </tbody>
             </table>
           </div>
+          {paged.totalPages > 1 && (
+            <Pagination
+              page={paged.page}
+              totalPages={paged.totalPages}
+              totalCount={paged.totalCount}
+              pageSize={fit.count}
+              unitLabel="vị trí"
+              onChange={setPage}
+            />
+          )}
         </div>
       )}
 

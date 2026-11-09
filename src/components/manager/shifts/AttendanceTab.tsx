@@ -12,10 +12,17 @@ import {
   rangeError,
 } from '@/components/manager/shifts/shiftFormat';
 import type { AttendanceRow } from '@/domain/entities/shift.entity';
-import { SHIFT_PAGE_SIZE, ShiftService, type AttendanceStatusFilter } from '@/services/api/shift.service';
+import { ShiftService, type AttendanceStatusFilter } from '@/services/api/shift.service';
+import { useFitRows } from '@/components/manager/shifts/useFitRows';
 
-const fetchAttendance = (lotId: string, from: string, to: string, status: AttendanceStatusFilter, page: number) =>
-  ShiftService.getAttendance(lotId, { from, to, status }, page);
+const fetchAttendance = (
+  lotId: string,
+  from: string,
+  to: string,
+  status: AttendanceStatusFilter,
+  page: number,
+  pageSize: number
+) => ShiftService.getAttendance(lotId, { from, to, status }, page, pageSize);
 
 const STATUS_OPTIONS: { value: AttendanceStatusFilter; label: string }[] = [
   { value: 'all', label: 'Tất cả' },
@@ -45,17 +52,18 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
   const [busy, setBusy] = useState(false);
   const [localVersion, setLocalVersion] = useState(0);
   const [page, setPage] = useState(1);
+  const fit = useFitRows();
 
   const rangeErr = rangeError(range.from, range.to);
   const query = useApiQuery(
-    rangeErr ? null : [lotId, range.from, range.to, status, page],
+    rangeErr ? null : [lotId, range.from, range.to, status, page, fit.count],
     fetchAttendance,
     version + localVersion,
     'Không tải được bảng chấm công.'
   );
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
   // Đổi khoảng ngày hoặc bộ lọc thì quay về trang 1.
-  const filterKey = `${range.from}|${range.to}|${status}`;
+  const filterKey = `${range.from}|${range.to}|${status}|${fit.count}`;
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
   if (lastFilterKey !== filterKey) {
     setLastFilterKey(filterKey);
@@ -186,7 +194,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
         </div>
       ) : (
         <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng chấm công">
+          <div ref={fit.ref} className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng chấm công">
             <table className="w-full min-w-[980px] text-left border-collapse text-xs">
               <caption className="sr-only">Bảng chấm công của bãi</caption>
               <thead>
@@ -297,7 +305,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
               page={page}
               totalPages={query.data?.totalPages ?? 1}
               totalCount={query.data?.totalCount ?? 0}
-              pageSize={SHIFT_PAGE_SIZE}
+              pageSize={fit.count}
               unitLabel="dòng"
               disabled={query.loading}
               onChange={(next) => {

@@ -11,7 +11,7 @@ const emptyPage = <T,>(page: number): PagedResult<T> => ({
   totalCount: 0,
   totalPages: 0,
 });
-const pageParams = (page: number) => ({ page: String(page), pageSize: String(SHIFT_PAGE_SIZE) });
+const pageParams = (page: number, pageSize = SHIFT_PAGE_SIZE) => ({ page: String(page), pageSize: String(pageSize) });
 import type {
   AssignShiftsRequest,
   AttendanceChange,
@@ -268,9 +268,9 @@ export class ShiftService {
   // ==========================================
 
   /** Bảng chấm công của bãi theo khoảng ngày (≤ 31 ngày) và bộ lọc trạng thái. */
-  static async getAttendance(lotId: string, query: AttendanceQuery = {}, page = 1): Promise<PagedResult<AttendanceRow>> {
+  static async getAttendance(lotId: string, query: AttendanceQuery = {}, page = 1, pageSize = SHIFT_PAGE_SIZE): Promise<PagedResult<AttendanceRow>> {
     const res = await parkingApiClient.get<PagedResult<AttendanceRow>>(
-      `${attendanceUrl(lotId)}${buildQuery({ from: query.from, to: query.to, status: query.status, ...pageParams(page) })}`
+      `${attendanceUrl(lotId)}${buildQuery({ from: query.from, to: query.to, status: query.status, ...pageParams(page, pageSize) })}`
     );
     return res.data ?? emptyPage(page);
   }
@@ -313,10 +313,11 @@ export class ShiftService {
   static async getCorrections(
     lotId: string,
     status: CorrectionStatus = 'Pending',
-    page = 1
+    page = 1,
+    pageSize = SHIFT_PAGE_SIZE
   ): Promise<PagedResult<Correction>> {
     const res = await parkingApiClient.get<PagedResult<Correction>>(
-      `${attendanceUrl(lotId)}/corrections${buildQuery({ status, ...pageParams(page) })}`
+      `${attendanceUrl(lotId)}/corrections${buildQuery({ status, ...pageParams(page, pageSize) })}`
     );
     return res.data ?? emptyPage(page);
   }
@@ -427,10 +428,11 @@ export class ShiftService {
   static async getFaceEnrollments(
     lotId: string,
     status: FaceEnrollmentStatus = 'PendingApproval',
-    page = 1
+    page = 1,
+    pageSize = SHIFT_PAGE_SIZE
   ): Promise<PagedResult<FaceEnrollmentInfo>> {
     const res = await parkingApiClient.get<PagedResult<FaceEnrollmentInfo>>(
-      `${enrollmentUrl(lotId)}${buildQuery({ status, ...pageParams(page) })}`
+      `${enrollmentUrl(lotId)}${buildQuery({ status, ...pageParams(page, pageSize) })}`
     );
     return res.data ?? emptyPage(page);
   }

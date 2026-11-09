@@ -30,6 +30,7 @@ import {
   type ShiftAssignment,
 } from '@/domain/entities/shift.entity';
 import { ShiftService } from '@/services/api/shift.service';
+import { useAvailableHeight } from '@/components/manager/shifts/useFitRows';
 
 const fetchSchedule = (lotId: string, from: string, to: string) => ShiftService.getSchedule(lotId, from, to);
 const fetchShifts = (lotId: string) => ShiftService.getShifts(lotId, false);
@@ -108,6 +109,8 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
   const [localVersion, setLocalVersion] = useState(0);
   const [view, setView] = useState<ViewMode>('shift');
   const [highlight, setHighlight] = useState('');
+  // Bảng cuộn bên trong, chừa chỗ cho chú thích và dòng tổng giờ bên dưới.
+  const gridBox = useAvailableHeight(view === 'shift' ? 130 : 80);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [selected, setSelected] = useState<SelectedChip | null>(null);
@@ -456,7 +459,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
           </div>
 
           <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
-            <div className="overflow-auto max-h-[70vh]" tabIndex={0} role="region" aria-label="Lưới lịch phân công">
+            <div ref={gridBox.ref} style={{ maxHeight: gridBox.height }} className="overflow-auto" tabIndex={0} role="region" aria-label="Lưới lịch phân công">
               {view === 'shift' ? shiftView : staffView}
             </div>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2.5 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[11px] text-[var(--text-muted)]" aria-label="Chú thích">
