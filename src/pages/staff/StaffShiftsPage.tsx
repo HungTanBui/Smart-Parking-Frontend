@@ -184,7 +184,7 @@ const StaffShiftsPage: React.FC = () => {
         )}
 
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="flex flex-col gap-4 lg:col-span-2">
         <CurrentShiftCard
           shift={current}
           nextShift={nextShift}
@@ -204,17 +204,19 @@ const StaffShiftsPage: React.FC = () => {
           }}
         />
 
-        </div>
-        <FaceEnrollmentSection />
-        </div>
-
         <WeekShiftList shifts={weekShifts} loading={loading} />
+        </div>
+        {/* Cột phải: khuôn mặt + lịch sử chấm công (tự phân trang vừa chiều cao còn lại). */}
+        <div className="flex flex-col gap-4">
+        <FaceEnrollmentSection />
         <AttendanceHistory
           items={history}
           loading={historyLoading}
           error={historyError}
           onCorrection={setCorrecting}
         />
+        </div>
+        </div>
 
         <p className="text-center text-[11px] text-[var(--text-muted)]">
           Dữ liệu khuôn mặt chỉ dùng để chấm công, không lưu ảnh của bạn trong trình duyệt.

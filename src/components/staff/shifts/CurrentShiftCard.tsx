@@ -3,6 +3,7 @@ import { CalendarClock, LogIn, LogOut, MapPin, MapPinOff } from 'lucide-react';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { formatMinutes, formatTime, formatWorkDate } from './shiftFormat';
 import { PhaseBadge, PositionBadge, ReviewBadge } from './ShiftStatusBadges';
+import { isGeofenceEnabled } from './geolocation';
 
 export type ClockAction = 'clockIn' | 'clockOut';
 
@@ -83,7 +84,7 @@ export const CurrentShiftCard: React.FC<CurrentShiftCardProps> = ({
   return (
     <section
       aria-labelledby="current-shift-title"
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 shadow-xs sm:p-5"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 shadow-xs sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -98,47 +99,69 @@ export const CurrentShiftCard: React.FC<CurrentShiftCardProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <p className="text-lg font-bold text-[var(--text-main)]">{shift.shiftName}</p>
-        <p className="text-sm text-[var(--text-muted)]">
-          {formatWorkDate(shift.workDate)} · {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}
-          {shift.lotName ? ` · ${shift.lotName}` : ''}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <PositionBadge position={shift.position} />
-          <WorkedLabel shift={shift} />
+      {/* Thông tin ca | giờ vào/ra | nút chấm công trên một hàng để trang không phải cuộn. */}
+      <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-[1.4fr_1fr_auto]">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-lg font-bold leading-tight text-[var(--text-main)]">{shift.shiftName}</p>
+          <p className="text-sm text-[var(--text-muted)]">
+            {formatWorkDate(shift.workDate)} · {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}
+            {shift.lotName ? ` · ${shift.lotName}` : ''}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <PositionBadge position={shift.position} />
+            <WorkedLabel shift={shift} />
+          </div>
+          {shift.isLate && (
+            <p className="text-xs text-[var(--status-res)]">Vào ca muộn {shift.lateMinutes} phút.</p>
+          )}
         </div>
-        {shift.isLate && (
-          <p className="text-xs text-[var(--status-res)]">Vào ca muộn {shift.lateMinutes} phút.</p>
-        )}
-      </div>
 
-      {attendance && (
         <dl className="grid grid-cols-2 gap-2 rounded-xl bg-[var(--bg-surface-2)] px-3 py-2 text-xs">
           <div>
             <dt className="text-[var(--text-muted)]">Giờ vào</dt>
-            <dd className="font-semibold text-[var(--text-main)]">{formatTime(attendance.clockInAt)}</dd>
+            <dd className="font-semibold text-[var(--text-main)]">{formatTime(attendance?.clockInAt)}</dd>
           </div>
           <div>
             <dt className="text-[var(--text-muted)]">Giờ ra</dt>
-            <dd className="font-semibold text-[var(--text-main)]">{formatTime(attendance.clockOutAt)}</dd>
+            <dd className="font-semibold text-[var(--text-main)]">{formatTime(attendance?.clockOutAt)}</dd>
           </div>
-          <div className="col-span-2 flex flex-wrap items-center gap-3">
-            {attendance.clockInOutsideGeofence && (
-              <span className="inline-flex items-center gap-1 text-[var(--status-res)]">
-                <MapPinOff className="size-3.5" aria-hidden="true" />
-                Vào ca ngoài phạm vi
-              </span>
-            )}
-            {attendance.clockOutOutsideGeofence && (
-              <span className="inline-flex items-center gap-1 text-[var(--status-res)]">
-                <MapPinOff className="size-3.5" aria-hidden="true" />
-                Ra ca ngoài phạm vi
-              </span>
-            )}
-          </div>
+          {(attendance?.clockInOutsideGeofence || attendance?.clockOutOutsideGeofence) && (
+            <div className="col-span-2 flex flex-wrap items-center gap-3">
+              {attendance?.clockInOutsideGeofence && (
+                <span className="inline-flex items-center gap-1 text-[var(--status-res)]">
+                  <MapPinOff className="size-3.5" aria-hidden="true" />
+                  Vào ca ngoài phạm vi
+                </span>
+              )}
+              {attendance?.clockOutOutsideGeofence && (
+                <span className="inline-flex items-center gap-1 text-[var(--status-res)]">
+                  <MapPinOff className="size-3.5" aria-hidden="true" />
+                  Ra ca ngoài phạm vi
+                </span>
+              )}
+            </div>
+          )}
         </dl>
-      )}
+
+        <button
+          type="button"
+          onClick={() => onClock(action)}
+          disabled={busy || !canClock}
+          className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 py-3 text-sm font-bold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {working ? (
+            <>
+              <LogOut className="size-4" aria-hidden="true" />
+              Kết thúc ca
+            </>
+          ) : (
+            <>
+              <LogIn className="size-4" aria-hidden="true" />
+              Vào ca
+            </>
+          )}
+        </button>
+      </div>
 
       {notice && (
         <p role="status" className="rounded-xl bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-main)]">
@@ -146,27 +169,11 @@ export const CurrentShiftCard: React.FC<CurrentShiftCardProps> = ({
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={() => onClock(action)}
-        disabled={busy || !canClock}
-        className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {working ? (
-          <>
-            <LogOut className="size-4" aria-hidden="true" />
-            Kết thúc ca
-          </>
-        ) : (
-          <>
-            <LogIn className="size-4" aria-hidden="true" />
-            Vào ca
-          </>
-        )}
-      </button>
       <p className="inline-flex items-center justify-center gap-1 text-center text-xs text-[var(--text-muted)]">
         <MapPin className="size-3.5" aria-hidden="true" />
-        Cần quyền vị trí và camera khuôn mặt để chấm công.
+        {isGeofenceEnabled()
+          ? 'Cần quyền vị trí và camera khuôn mặt để chấm công.'
+          : 'Cần quyền camera để quét khuôn mặt khi chấm công.'}
       </p>
     </section>
   );
