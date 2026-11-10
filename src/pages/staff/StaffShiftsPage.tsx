@@ -129,9 +129,6 @@ const StaffShiftsPage: React.FC = () => {
               <h1 className="text-lg font-semibold tracking-tight text-[var(--text-main)] sm:text-xl">
                 Ca làm của tôi
               </h1>
-              <p className="text-xs text-[var(--text-muted)]">
-                Chấm công bằng khuôn mặt; giờ hiển thị theo giờ Việt Nam.
-              </p>
             </div>
           </div>
           <button
@@ -183,7 +180,7 @@ const StaffShiftsPage: React.FC = () => {
           </div>
         )}
 
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
         <CurrentShiftCard
           shift={current}
@@ -204,7 +201,7 @@ const StaffShiftsPage: React.FC = () => {
           }}
         />
 
-        <WeekShiftList shifts={weekShifts} loading={loading} />
+        <WeekShiftList shifts={weekShifts} loading={loading} className="flex-1" />
         </div>
         {/* Cột phải: khuôn mặt + lịch sử chấm công (tự phân trang vừa chiều cao còn lại). */}
         <div className="flex flex-col gap-4">

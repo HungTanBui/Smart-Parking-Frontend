@@ -9,6 +9,7 @@ export interface WeekShiftListProps {
   /** Ca của tuần hiện tại (trang đã tải sẵn). */
   shifts: ShiftAssignment[];
   loading?: boolean;
+  className?: string;
 }
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -51,7 +52,7 @@ const Dot: React.FC<{ phase: AttendancePhase }> = ({ phase }) => (
 );
 
 /** Lịch ca của tôi theo tuần: dòng là ca, cột là ngày (giống lịch phân công của quản lý). */
-export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading }) => {
+export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading, className = '' }) => {
   const today = vnToday();
   const thisMonday = mondayOf(today);
   const [monday, setMonday] = useState(thisMonday);
@@ -99,7 +100,7 @@ export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading })
   return (
     <section
       aria-labelledby="week-shifts-title"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 shadow-xs sm:p-5"
+      className={`flex flex-col gap-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 shadow-xs sm:p-5 ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -146,12 +147,12 @@ export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading })
       ) : rows.length === 0 ? (
         <p className="py-6 text-center text-sm text-[var(--text-muted)]">Tuần này bạn chưa được phân ca nào.</p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-main)]">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] table-fixed border-collapse text-left text-xs">
+        <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-main)]">
+          <div className="flex-1 overflow-x-auto">
+            <table className="h-full w-full min-w-[680px] table-fixed border-collapse text-left text-xs">
               <caption className="sr-only">Lịch ca của tôi theo ca và ngày</caption>
               <colgroup>
-                <col className="w-44" />
+                <col className="w-32" />
                 {days.map((d) => (
                   <col key={d} />
                 ))}
@@ -199,9 +200,9 @@ export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading })
                                 className={`rounded-lg border px-2 py-1.5 text-[11px] leading-tight ${tone.chip}`}
                                 title={`${s.shiftName} ${ddmm(date)} · ${s.position} · ${ATTENDANCE_PHASE_LABELS[s.phase] ?? s.phase}`}
                               >
-                                <span className="flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
-                                  <Dot phase={s.phase} />
-                                  <span className="truncate">{s.position}</span>
+                                <span className="flex items-start gap-1.5 font-semibold text-[var(--text-main)]">
+                                  <span className="mt-1"><Dot phase={s.phase} /></span>
+                                  <span className="break-words">{s.position}</span>
                                 </span>
                                 <span className="block pl-3.5 text-[10px] text-[var(--text-muted)]">
                                   {ATTENDANCE_PHASE_LABELS[s.phase] ?? s.phase}

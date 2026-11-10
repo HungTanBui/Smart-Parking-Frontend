@@ -3,7 +3,6 @@ import { CalendarClock, LogIn, LogOut, MapPin, MapPinOff } from 'lucide-react';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { formatMinutes, formatTime, formatWorkDate } from './shiftFormat';
 import { PhaseBadge, PositionBadge, ReviewBadge } from './ShiftStatusBadges';
-import { isGeofenceEnabled } from './geolocation';
 
 export type ClockAction = 'clockIn' | 'clockOut';
 
@@ -169,12 +168,6 @@ export const CurrentShiftCard: React.FC<CurrentShiftCardProps> = ({
         </p>
       )}
 
-      <p className="inline-flex items-center justify-center gap-1 text-center text-xs text-[var(--text-muted)]">
-        <MapPin className="size-3.5" aria-hidden="true" />
-        {isGeofenceEnabled()
-          ? 'Cần quyền vị trí và camera khuôn mặt để chấm công.'
-          : 'Cần quyền camera để quét khuôn mặt khi chấm công.'}
-      </p>
     </section>
   );
 };
