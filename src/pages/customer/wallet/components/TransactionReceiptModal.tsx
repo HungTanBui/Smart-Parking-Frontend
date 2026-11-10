@@ -1,7 +1,9 @@
 import React from 'react';
-import { X, Printer, Copy, Check, Download, ShieldCheck, Car, Calendar, Receipt } from 'lucide-react';
+import { X, Printer, Copy, Check, Download, ShieldCheck, Car, Calendar, Receipt, Building2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { WalletTransaction } from '@/domain/entities/wallet.entity';
+import { paymentService } from '@/services/api/payment.service';
+import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
 
 interface TransactionReceiptModalProps {
   transaction: WalletTransaction | null;
@@ -13,6 +15,8 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
   onClose,
 }) => {
   const [copied, setCopied] = React.useState(false);
+  const [isVatModalOpen, setIsVatModalOpen] = React.useState(false);
+  const [isPrinting, setIsPrinting] = React.useState(false);
 
   if (!transaction) return null;
 
@@ -23,8 +27,31 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handlePrint = async () => {
+    setIsPrinting(true);
+    try {
+      const targetId = transaction.referenceCode || transaction.id;
+      const res = await paymentService.getReceiptHtml(targetId).catch(() => null);
+      if (res && res.success && res.data) {
+        const printWindow = window.open('', '_blank');
+        if (printWindow) {
+          printWindow.document.write(res.data);
+          printWindow.document.close();
+          printWindow.focus();
+          setTimeout(() => {
+            printWindow.print();
+          }, 300);
+        } else {
+          window.print();
+        }
+      } else {
+        window.print();
+      }
+    } catch {
+      window.print();
+    } finally {
+      setIsPrinting(false);
+    }
   };
 
   const formattedDate = new Date(transaction.timestamp).toLocaleString('vi-VN', {
@@ -178,29 +205,47 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
           )}
 
           {/* Action buttons */}
-          <div className="flex items-center gap-2 pt-2 print:hidden">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="flex-1 py-2.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Printer size={15} />
-              <span>In biên lai</span>
-            </button>
+          <div className="space-y-2 pt-2 print:hidden">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePrint}
+                disabled={isPrinting}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isPrinting ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />}
+                <span>{isPrinting ? 'Đang chuẩn bị in...' : 'In biên lai'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
+              >
+                <Download size={15} />
+                <span>Xem bản in</span>
+              </button>
+            </div>
 
             <button
               type="button"
-              onClick={() => {
-                toast.success('Đã tải tệp biên lai điện tử PDF thành công!');
-              }}
-              className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
+              onClick={() => setIsVatModalOpen(true)}
+              className="w-full py-2.5 rounded-xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Download size={15} />
-              <span>Tải PDF</span>
+              <Building2 size={15} />
+              <span>{transaction.vat ? 'Xem hóa đơn GTGT (VAT)' : 'Xuất hóa đơn điện tử VAT'}</span>
             </button>
           </div>
         </div>
       </div>
+
+      {isVatModalOpen && (
+        <VatInvoiceModal
+          paymentId={transaction.referenceCode || transaction.id}
+          isOpen={isVatModalOpen}
+          onClose={() => setIsVatModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

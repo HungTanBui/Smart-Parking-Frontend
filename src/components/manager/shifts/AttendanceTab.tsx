@@ -63,7 +63,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
   );
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
   // Đổi khoảng ngày hoặc bộ lọc thì quay về trang 1.
-  const filterKey = `${range.from}|${range.to}|${status}|${fit.count}`;
+  const filterKey = `${range.from}|${range.to}|${status}`;
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
   if (lastFilterKey !== filterKey) {
     setLastFilterKey(filterKey);

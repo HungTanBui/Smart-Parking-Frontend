@@ -608,9 +608,12 @@ export const BookingPage: React.FC = () => {
   const canAccessStep3 = isTermsAgreed && !timeErrorNotice && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone;
 
   const { wallet, fetchWallet, pay, isActionLoading } = useWalletStore();
-  const [paymentMethod, setPaymentMethod] = useState<'vnpay' | 'wallet'>(() =>
-    searchParams.get('payment') === 'wallet' ? 'wallet' : 'vnpay'
-  );
+  const [paymentMethod, setPaymentMethod] = useState<'vnpay' | 'payos' | 'wallet'>(() => {
+    const p = searchParams.get('payment');
+    if (p === 'wallet') return 'wallet';
+    if (p === 'payos') return 'payos';
+    return 'vnpay';
+  });
   const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
   const [walletPin, setWalletPin] = useState('');
 
@@ -1816,17 +1819,28 @@ export const BookingPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Option 3: PayOS / VietQR Gateway (Temporarily Disabled / Sắp có) */}
+                        {/* Option 3: PayOS / VietQR Gateway */}
                         <div
-                          className="p-3.5 sm:p-4 rounded-2xl border-2 border-[var(--border-main)] bg-[var(--bg-surface-2)]/20 opacity-60 flex items-center justify-between shadow-xs cursor-not-allowed"
-                          title="Phương thức VietQR 24/7 đang bảo trì. Vui lòng sử dụng cổng thanh toán VNPay Sandbox."
+                          onClick={() => setPaymentMethod('payos')}
+                          data-testid="payment-option-payos"
+                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${
+                            paymentMethod === 'payos'
+                              ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/20'
+                              : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
+                          }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-white border border-[var(--border-main)] p-0.5 opacity-60">
+                            <div
+                              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${
+                                paymentMethod === 'payos'
+                                  ? 'bg-white border-2 border-[var(--primary)] p-0.5 shadow-xs'
+                                  : 'bg-white border border-[var(--border-main)] p-0.5 opacity-85'
+                              }`}
+                            >
                               <img
                                 src="/payments/payos-logo.png"
                                 alt="PayOS"
-                                className="w-full h-full object-contain rounded-lg grayscale"
+                                className="w-full h-full object-contain rounded-lg"
                               />
                             </div>
                             <div className="min-w-0">
@@ -1834,16 +1848,24 @@ export const BookingPage: React.FC = () => {
                                 <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
                                   PayOS (VietQR)
                                 </span>
-                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-500/15 text-slate-500 border border-slate-500/25">
-                                  Sắp có
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                                  Chuyển khoản 24/7
                                 </span>
                               </div>
                               <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
-                                Tạm bảo trì
+                                Quét mã VietQR ngân hàng tự động xác nhận tức thì
                               </div>
                             </div>
                           </div>
-                          <div className="w-5 h-5 rounded-full border-2 border-[var(--border-main)] bg-transparent flex items-center justify-center shrink-0 ml-2" />
+                          <div
+                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
+                              paymentMethod === 'payos'
+                                ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                                : 'border-[var(--border-main)] bg-transparent'
+                            }`}
+                          >
+                            {paymentMethod === 'payos' && <Check className="size-3" />}
+                          </div>
                         </div>
                       </div>
 
@@ -1882,7 +1904,13 @@ export const BookingPage: React.FC = () => {
                             className="w-full py-4 px-6 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-base shadow-md shadow-[var(--primary-glow)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
                           >
                             <CreditCard className="size-5" />
-                            <span>{isSubmitting ? 'Đang tạo đơn đặt chỗ...' : 'Tạo đặt chỗ & Thanh toán qua VNPay'}</span>
+                            <span>
+                              {isSubmitting
+                                ? 'Đang tạo đơn đặt chỗ...'
+                                : paymentMethod === 'payos'
+                                ? 'Tạo đặt chỗ & Thanh toán qua PayOS (VietQR)'
+                                : 'Tạo đặt chỗ & Thanh toán qua VNPay'}
+                            </span>
                           </button>
                         )}
 
@@ -1897,7 +1925,11 @@ export const BookingPage: React.FC = () => {
 
                           <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
                             <ShieldCheck size={14} className="text-emerald-500" />
-                            <span>Bảo mật giao dịch HMAC-SHA512 VNPay Sandbox</span>
+                            <span>
+                              {paymentMethod === 'payos'
+                                ? 'Bảo mật giao dịch chuẩn VietQR Napas 247 (PayOS)'
+                                : 'Bảo mật giao dịch HMAC-SHA512 VNPay Sandbox'}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -2067,7 +2099,7 @@ export const BookingPage: React.FC = () => {
         <BookingPaymentModal
           booking={activePaymentBooking}
           isOpen={true}
-          paymentMethod={selectedPaymentMethod}
+          paymentMethod={paymentMethod === 'payos' ? 'payos' : selectedPaymentMethod}
           onClose={() => {
             setActivePaymentBooking(null);
             setActiveTab('history');

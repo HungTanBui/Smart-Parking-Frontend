@@ -1,4 +1,5 @@
 import { parkingApiClient as apiClient } from './apiClient';
+import { ParkingLotService } from './parking-lot.service';
 import {
   BookingReservation,
   BookingStatus,
@@ -360,12 +361,14 @@ export const bookingService = {
     const startTimeUtc = startLocal.toISOString();
     const endTimeUtc = endLocal.toISOString();
 
+    const resolvedLotId = await ParkingLotService.resolveLotId(dto.lotId);
+
     // Resolve slotId via availability endpoint if not provided as Guid
     let resolvedSlotId: string | null = (dto as any).slotId || null;
 
-    if (!resolvedSlotId && dto.slotCode && dto.lotId) {
+    if (!resolvedSlotId && dto.slotCode && resolvedLotId) {
       const availRes = await apiClient.get<Array<{ id: string; slotCode: string }>>(
-        `/reservations/availability?lotId=${encodeURIComponent(dto.lotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`
+        `/reservations/availability?lotId=${encodeURIComponent(resolvedLotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`
       );
       const freeSlots = availRes.data || [];
       const matched = freeSlots.find(
@@ -384,7 +387,7 @@ export const bookingService = {
     const isMonthly = dto.bookingType === 'monthly';
 
     const requestBody = {
-      parkingLotId: dto.lotId,
+      parkingLotId: resolvedLotId,
       slotId: resolvedSlotId,
       plateNumber: dto.licensePlate.trim().toUpperCase(),
       vehicleType: null,
@@ -512,7 +515,8 @@ export const bookingService = {
     endTimeUtc: string,
     floorNumber?: number
   ): Promise<Array<{ id: string; slotCode: string; floorId?: string }>> {
-    let url = `/reservations/availability?lotId=${encodeURIComponent(lotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`;
+    const resolvedLotId = await ParkingLotService.resolveLotId(lotId);
+    let url = `/reservations/availability?lotId=${encodeURIComponent(resolvedLotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`;
     if (floorNumber !== undefined) {
       url += `&floor=${floorNumber}`;
     }

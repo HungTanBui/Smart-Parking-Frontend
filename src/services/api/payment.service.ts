@@ -170,6 +170,138 @@ export function getVnpayResponseDescription(code?: string | null): string {
 }
 
 /**
+ * Trạng thái biên nhận thanh toán
+ */
+export type ReceiptStatus = 'Issued' | 'Cancelled' | 'Expired';
+
+/**
+ * Biên nhận thanh toán điện tử (Payment Receipt DTO)
+ */
+export interface PaymentReceiptDto {
+  id: string;
+  receiptNumber: string;
+  paymentId: string;
+  transactionReference: string;
+  amount: number;
+  payerName?: string | null;
+  licensePlate?: string | null;
+  parkingLotName?: string | null;
+  issuedAt: string;
+  status: ReceiptStatus;
+  cancellationReason?: string | null;
+  cancelledAt?: string | null;
+  notes?: string | null;
+}
+
+/**
+ * Yêu cầu phát hành biên nhận thanh toán
+ */
+export interface CreateReceiptRequest {
+  payerName?: string;
+  licensePlate?: string;
+  parkingLotName?: string;
+  notes?: string;
+}
+
+/**
+ * Yêu cầu hủy biên nhận thanh toán
+ */
+export interface CancelReceiptRequest {
+  cancellationReason: string;
+}
+
+/**
+ * Trạng thái hóa đơn điện tử GTGT (VAT Invoice)
+ */
+export type VatInvoiceStatus = 'Issued' | 'Adjusted' | 'Replaced' | 'Cancelled';
+
+/**
+ * Chi tiết hóa đơn điện tử GTGT chuẩn Nghị định 123 / Thông tư 78
+ */
+export interface VatInvoiceDto {
+  id: string;
+  invoiceNumber: string;
+  invoiceSerial: string;
+  paymentId: string;
+  transactionReference: string;
+  sellerName: string;
+  sellerTaxCode: string;
+  sellerAddress: string;
+  sellerPhone?: string | null;
+  buyerCompanyName: string;
+  buyerTaxCode: string;
+  buyerAddress: string;
+  buyerEmail: string;
+  buyerName?: string | null;
+  amountBeforeTax: number;
+  vatRate: number;
+  vatAmount: number;
+  totalAmount: number;
+  amountInWords: string;
+  status: VatInvoiceStatus;
+  issuedAt: string;
+}
+
+/**
+ * Yêu cầu xuất hóa đơn điện tử GTGT
+ */
+export interface CreateVatInvoiceRequest {
+  buyerCompanyName: string;
+  buyerTaxCode: string;
+  buyerAddress: string;
+  buyerEmail: string;
+  buyerName?: string;
+  vatRate?: number;
+}
+
+/**
+ * Hành động kiểm toán hóa đơn/chứng từ
+ */
+export enum InvoiceAuditAction {
+  Issue = 1,
+  Adjust = 2,
+  Replace = 3,
+  Cancel = 4,
+  View = 5,
+  Print = 6,
+  CancelReceipt = 7
+}
+
+/**
+ * Nhật ký kiểm toán hóa đơn / biên nhận
+ */
+export interface InvoiceAuditLogDto {
+  id: string;
+  vatInvoiceId?: string | null;
+  paymentReceiptId?: string | null;
+  action: InvoiceAuditAction;
+  actionName: string;
+  timestamp: string;
+  actorEmail?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  details: string;
+}
+
+export interface InvoiceAuditLogParams {
+  vatInvoiceId?: string;
+  paymentReceiptId?: string;
+  action?: InvoiceAuditAction;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface RecordInvoiceAuditRequest {
+  action: InvoiceAuditAction;
+  paymentId: string;
+  invoiceId?: string;
+  details: string;
+  actorEmail?: string;
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+/**
  * Payment API client communicating with Backend SmartParking.Payment.API service.
  */
 export const paymentService = {
@@ -258,5 +390,75 @@ export const paymentService = {
       res.data.pageNumber = res.data.page || res.data.pageNumber || page;
     }
     return res as ApiResponse<PaginatedResult<PaymentTransactionResult>>;
+  },
+
+  /**
+   * Phát hành biên nhận thanh toán cho giao dịch đã hoàn tất (Idempotent)
+   */
+  async createReceipt(paymentId: string, data?: CreateReceiptRequest): Promise<ApiResponse<PaymentReceiptDto>> {
+    return paymentApiClient.post<PaymentReceiptDto>(`/payments/${paymentId}/receipt`, data || {});
+  },
+
+  /**
+   * Hủy bỏ biên lai thanh toán với lý do bắt buộc
+   */
+  async cancelReceipt(paymentId: string, cancellationReason: string): Promise<ApiResponse<PaymentReceiptDto>> {
+    return paymentApiClient.post<PaymentReceiptDto>(`/payments/${paymentId}/receipt/cancel`, { cancellationReason });
+  },
+
+  /**
+   * Lấy thông tin JSON của biên nhận thanh toán (Pure Read-Only)
+   */
+  async getReceipt(paymentId: string): Promise<ApiResponse<PaymentReceiptDto>> {
+    return paymentApiClient.get<PaymentReceiptDto>(`/payments/${paymentId}/receipt`);
+  },
+
+  /**
+   * Lấy mã HTML in nhiệt khổ 80mm của biên lai thanh toán
+   */
+  async getReceiptHtml(paymentId: string): Promise<ApiResponse<string>> {
+    return paymentApiClient.get<string>(`/payments/${paymentId}/receipt/html`);
+  },
+
+  /**
+   * Yêu cầu xuất hóa đơn điện tử GTGT chuẩn Nghị định 123 / Thông tư 78
+   */
+  async createVatInvoice(paymentId: string, data: CreateVatInvoiceRequest): Promise<ApiResponse<VatInvoiceDto>> {
+    return paymentApiClient.post<VatInvoiceDto>(`/payments/${paymentId}/vat-invoice`, data);
+  },
+
+  /**
+   * Lấy thông tin JSON chi tiết của hóa đơn điện tử GTGT
+   */
+  async getVatInvoice(paymentId: string): Promise<ApiResponse<VatInvoiceDto>> {
+    return paymentApiClient.get<VatInvoiceDto>(`/payments/${paymentId}/vat-invoice`);
+  },
+
+  /**
+   * Lấy mã HTML chuẩn hóa đơn điện tử GTGT (khổ A4)
+   */
+  async getVatInvoiceHtml(paymentId: string): Promise<ApiResponse<string>> {
+    return paymentApiClient.get<string>(`/payments/${paymentId}/vat-invoice/html`);
+  },
+
+  /**
+   * Tra cứu nhật ký kiểm toán hóa đơn / biên nhận phân trang
+   */
+  async getInvoiceAuditLogs(params?: InvoiceAuditLogParams): Promise<ApiResponse<PaginatedResult<InvoiceAuditLogDto>>> {
+    const q = new URLSearchParams();
+    if (params?.vatInvoiceId) q.set('vatInvoiceId', params.vatInvoiceId);
+    if (params?.paymentReceiptId) q.set('paymentReceiptId', params.paymentReceiptId);
+    if (params?.action !== undefined) q.set('action', String(params.action));
+    if (params?.page) q.set('page', String(params.page));
+    if (params?.pageSize) q.set('pageSize', String(params.pageSize));
+    const qs = q.toString() ? `?${q.toString()}` : '';
+    return paymentApiClient.get<PaginatedResult<InvoiceAuditLogDto>>(`/payments/invoices/audit-logs${qs}`);
+  },
+
+  /**
+   * Ghi nhận sự kiện kiểm toán hóa đơn / biên nhận thủ công
+   */
+  async recordInvoiceAudit(data: RecordInvoiceAuditRequest): Promise<ApiResponse<InvoiceAuditLogDto>> {
+    return paymentApiClient.post<InvoiceAuditLogDto>('/payments/invoices/audit-logs', data);
   }
 };

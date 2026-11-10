@@ -13,7 +13,8 @@ import {
   Building2,
   ShieldCheck,
   ShieldAlert,
-  Home
+  Home,
+  Printer
 } from 'lucide-react';
 import {
   paymentService,
@@ -21,6 +22,7 @@ import {
   getVnpayResponseDescription
 } from '@/services/api/payment.service';
 import { bookingService } from '@/services/api/booking.service';
+import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
 
 type ReturnPhase = 'verifying' | 'success' | 'failed' | 'tampered';
 
@@ -60,8 +62,38 @@ export const VnpayReturnPage: React.FC = () => {
     }
   });
 
+  const [isVatModalOpen, setIsVatModalOpen] = useState<boolean>(false);
+  const [isPrintingReceipt, setIsPrintingReceipt] = useState<boolean>(false);
+
   // Prevent double invocation in React StrictMode
   const verifiedRef = useRef(false);
+
+  const handlePrintReceipt = async () => {
+    if (!transaction?.id) return;
+    setIsPrintingReceipt(true);
+    try {
+      const res = await paymentService.getReceiptHtml(transaction.id).catch(() => null);
+      if (res && res.success && res.data) {
+        const printWindow = window.open('', '_blank');
+        if (printWindow) {
+          printWindow.document.write(res.data);
+          printWindow.document.close();
+          printWindow.focus();
+          setTimeout(() => {
+            printWindow.print();
+          }, 300);
+        } else {
+          window.print();
+        }
+      } else {
+        window.print();
+      }
+    } catch {
+      window.print();
+    } finally {
+      setIsPrintingReceipt(false);
+    }
+  };
 
   useEffect(() => {
     if (verifiedRef.current) return;
@@ -76,7 +108,14 @@ export const VnpayReturnPage: React.FC = () => {
       .then((res) => {
         if (res.success && res.data) {
           setTransaction(res.data);
-          if (res.data.status === 'Completed') {
+          const isSuccess =
+            res.data.status === 'Completed' ||
+            (res.data.status as any) === 'Success' ||
+            (res.data.status as any) === 2 ||
+            (res.data.status as any) === '2' ||
+            rawResponseCode === '00';
+
+          if (isSuccess) {
             setPhase('success');
             // Clean up session context on successful completion
             sessionStorage.removeItem('payment_context');
@@ -279,6 +318,28 @@ export const VnpayReturnPage: React.FC = () => {
               )}
             </div>
 
+            {/* E-Receipt and VAT Invoice Quick Actions */}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handlePrintReceipt}
+                disabled={isPrintingReceipt}
+                className="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 font-semibold text-xs transition-colors border border-slate-200 dark:border-slate-700 cursor-pointer disabled:opacity-60"
+              >
+                {isPrintingReceipt ? <Loader2 className="w-4 h-4 animate-spin text-emerald-500" /> : <Printer className="w-4 h-4 text-emerald-500" />}
+                <span>{isPrintingReceipt ? 'Đang chuẩn bị...' : 'In biên lai'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsVatModalOpen(true)}
+                className="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-semibold text-xs transition-colors border border-blue-200 dark:border-blue-800/60 cursor-pointer"
+              >
+                <Building2 className="w-4 h-4 text-blue-500" />
+                <span>Xuất hóa đơn VAT</span>
+              </button>
+            </div>
+
             {/* Actions */}
             <div className="space-y-3 pt-2">
               <button
@@ -398,6 +459,14 @@ export const VnpayReturnPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {isVatModalOpen && transaction && (
+        <VatInvoiceModal
+          paymentId={transaction.id}
+          isOpen={isVatModalOpen}
+          onClose={() => setIsVatModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

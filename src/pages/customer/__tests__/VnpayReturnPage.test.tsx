@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import React from 'react';
 import { VnpayReturnPage } from '../VnpayReturnPage';
@@ -12,6 +12,8 @@ vi.mock('@/services/api/payment.service', async (importOriginal) => {
     paymentService: {
       ...actual.paymentService,
       processVnpayReturn: vi.fn(),
+      getReceiptHtml: vi.fn(),
+      getVatInvoice: vi.fn(),
     },
   };
 });
@@ -57,6 +59,31 @@ describe('VnpayReturnPage', () => {
     expect(screen.getByText('VN12345678')).toBeInTheDocument();
     expect(screen.getByText('NCB')).toBeInTheDocument();
     expect(screen.getByText('50.000 đ')).toBeInTheDocument();
+
+    // Verify quick action buttons exist
+    const printBtn = screen.getByRole('button', { name: /In biên lai/i });
+    const vatBtn = screen.getByRole('button', { name: /Xuất hóa đơn VAT/i });
+    expect(printBtn).toBeInTheDocument();
+    expect(vatBtn).toBeInTheDocument();
+
+    // Test print action
+    vi.mocked(paymentService.getReceiptHtml).mockResolvedValue({
+      success: true,
+      message: 'OK',
+      data: '<html>Receipt Content</html>',
+    });
+    fireEvent.click(printBtn);
+    expect(paymentService.getReceiptHtml).toHaveBeenCalledWith('pay-1');
+
+    // Test VAT modal action
+    vi.mocked(paymentService.getVatInvoice).mockResolvedValue({
+      success: false,
+      message: 'Not found',
+    } as any);
+    fireEvent.click(vatBtn);
+    await waitFor(() => {
+      expect(screen.getByText(/Yêu cầu xuất hóa đơn điện tử VAT/i)).toBeInTheDocument();
+    });
   });
 
   it('shows cancellation/failure screen when response code is 24 (Customer cancelled)', async () => {
@@ -109,6 +136,38 @@ describe('VnpayReturnPage', () => {
     });
 
     expect(screen.getByText(/Chữ ký kiểm tra tính toàn vẹn/)).toBeInTheDocument();
+  });
+
+  it('renders success receipt when payment status is integer 2 or responseCode is 00', async () => {
+    vi.mocked(paymentService.processVnpayReturn).mockResolvedValue({
+      success: true,
+      message: 'Success',
+      data: {
+        id: 'pay-integer-2',
+        transactionReference: '261110091712_9079',
+        amount: 100000,
+        paymentType: 'BookingDeposit' as any,
+        paymentMethod: 'Vnpay' as any,
+        status: 2 as any, // backend returns integer 2 for PaymentStatus.Completed
+        orderReferenceId: 'session-789',
+        bankCode: 'NCB',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/payment/vnpay-return?vnp_Amount=10000000&vnp_ResponseCode=00&vnp_TxnRef=261110091712_9079']}>
+        <Routes>
+          <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Thanh toán thành công!')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('261110091712_9079')).toBeInTheDocument();
+    expect(screen.getByText('100.000 đ')).toBeInTheDocument();
   });
 
   it('shows failure when no search query parameters are provided', async () => {

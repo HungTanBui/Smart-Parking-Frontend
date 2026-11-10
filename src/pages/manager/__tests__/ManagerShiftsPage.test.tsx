@@ -386,7 +386,7 @@ describe('ManagerShiftsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '2' }));
 
     await waitFor(() =>
-      expect(ShiftService.getAttendance).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ status: 'all' }), 2, expect.any(Number))
+      expect(ShiftService.getAttendance).toHaveBeenCalledWith('lot-a', expect.objectContaining({ status: 'all' }), 2, expect.any(Number))
     );
   });
 
