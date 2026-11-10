@@ -3,7 +3,7 @@ export const VEHICLE_API_URL = import.meta.env.VITE_VEHICLE_API_URL || 'http://l
 export const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
 export const SESSION_API_URL = import.meta.env.VITE_SESSION_API_URL || 'http://localhost:5004/api/v1';
 export const PAYMENT_API_URL = import.meta.env.VITE_PAYMENT_API_URL || 'http://localhost:5007/api/v1';
-export const BOOKING_API_URL = import.meta.env.VITE_BOOKING_API_URL || 'http://localhost:5008/api/v1';
+export const BOOKING_API_URL = import.meta.env.VITE_BOOKING_API_URL || PARKING_API_URL;
 
 const API_BASE_URL = IDENTITY_API_URL;
 
@@ -235,4 +235,4 @@ export const vehicleApiClient = createApiClient(VEHICLE_API_URL);
 export const parkingApiClient = createApiClient(PARKING_API_URL);
 export const sessionApiClient = createApiClient(SESSION_API_URL);
 export const paymentApiClient = createApiClient(PAYMENT_API_URL);
-export const bookingApiClient = createApiClient(BOOKING_API_URL);
+export const bookingApiClient = parkingApiClient;

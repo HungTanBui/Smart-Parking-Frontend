@@ -367,4 +367,25 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.queryByText('Gọi điện')).not.toBeInTheDocument();
     expect(screen.queryByText('Tiếp tục đặt chỗ này')).not.toBeInTheDocument();
   });
+
+  it('renders random booking button and guest restriction notice when isGuest is true', () => {
+    const onBookRandomSpot = vi.fn();
+    render(
+      <LotDetailSidebar
+        selectedSpotId="A-01"
+        facilityInfo={mockFacilityInfo}
+        activeTab="overview"
+        onTabChange={vi.fn()}
+        isGuest={true}
+        onBookRandomSpot={onBookRandomSpot}
+      />
+    );
+
+    expect(screen.getByText(/Khách vãng lai được cấp ô ngẫu nhiên khi đặt chỗ/i)).toBeInTheDocument();
+    expect(screen.queryByText('Tiếp tục đặt chỗ này')).not.toBeInTheDocument();
+    const randomBtn = screen.getByText('Đặt ô ngẫu nhiên tại bãi');
+    expect(randomBtn).toBeInTheDocument();
+    fireEvent.click(randomBtn);
+    expect(onBookRandomSpot).toHaveBeenCalledTimes(1);
+  });
 });

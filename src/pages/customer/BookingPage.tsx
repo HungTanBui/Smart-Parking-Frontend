@@ -17,6 +17,10 @@ import {
   MapPin,
   Zap,
   XCircle,
+  Shuffle,
+  Building2,
+  Layers,
+  X,
   Wallet,
   PlusCircle,
   Lock,
@@ -36,6 +40,7 @@ import { DateTimeCombinedBlockPicker, formatToDdMmYy } from '@/components/bookin
 import { LotFeeSection } from '@/components/booking/LotFeeSection';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { toast } from 'sonner';
 
 /**
@@ -116,10 +121,93 @@ const REGULATIONS_DATA = [
   },
 ];
 
+/**
+ * Danh sách bãi đỗ xe hệ thống phục vụ chọn bãi trực tiếp tại trang Đặt chỗ
+ */
+export interface ParkingLotOption {
+  id: string;
+  name: string;
+  address: string;
+  totalSlots: number;
+  availableSlots: number;
+  type: string;
+}
+
+export interface AvailableSlotItem {
+  id: string;
+  slotCode: string;
+  floorNumber?: number;
+  floorName?: string;
+  slotType?: number | string;
+  type?: string;
+  status?: number | string;
+}
+
+const DEFAULT_LOTS: ParkingLotOption[] = [
+  {
+    id: 'bai-xe-nguyen-hue',
+    name: 'Bãi xe nhiều tầng A',
+    address: '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam',
+    totalSlots: 401,
+    availableSlots: 86,
+    type: 'Nhiều tầng trong nhà',
+  },
+  {
+    id: 'lot-outdoor',
+    name: 'Bãi xe ngoài trời B',
+    address: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam',
+    totalSlots: 200,
+    availableSlots: 68,
+    type: 'Bãi ngoài trời',
+  },
+  {
+    id: 'lot-underground',
+    name: 'Bãi xe ngầm C',
+    address: '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    totalSlots: 272,
+    availableSlots: 185,
+    type: 'Bãi xe hầm ngầm',
+  },
+];
+
+const getFallbackAvailableSlots = (targetLotId: string): AvailableSlotItem[] => {
+  if (targetLotId.includes('outdoor')) {
+    return [
+      { id: 'O-01', slotCode: 'O-01', floorNumber: 0, floorName: 'Ngoài trời', type: 'standard' },
+      { id: 'O-02', slotCode: 'O-02', floorNumber: 0, floorName: 'Ngoài trời', type: 'standard' },
+      { id: 'O-03', slotCode: 'O-03', floorNumber: 0, floorName: 'Ngoài trời', type: 'standard' },
+      { id: 'O-EV-01', slotCode: 'O-EV-01', floorNumber: 0, floorName: 'Ngoài trời', type: 'ev' },
+    ];
+  }
+  if (targetLotId.includes('underground') || targetLotId.includes('lot-c')) {
+    return [
+      { id: 'U-01', slotCode: 'U-01', floorNumber: 0, floorName: 'Tầng B1', type: 'standard' },
+      { id: 'U-02', slotCode: 'U-02', floorNumber: 0, floorName: 'Tầng B1', type: 'standard' },
+      { id: 'U-B2-01', slotCode: 'U-B2-01', floorNumber: 1, floorName: 'Tầng B2', type: 'standard' },
+      { id: 'U-EV-01', slotCode: 'U-EV-01', floorNumber: 0, floorName: 'Tầng B1', type: 'ev' },
+    ];
+  }
+  return [
+    { id: 'A-01', slotCode: 'A-01', floorNumber: 0, floorName: 'Tầng G', type: 'standard' },
+    { id: 'A-02', slotCode: 'A-02', floorNumber: 0, floorName: 'Tầng G', type: 'standard' },
+    { id: 'A-03', slotCode: 'A-03', floorNumber: 0, floorName: 'Tầng G', type: 'standard' },
+    { id: 'A-05', slotCode: 'A-05', floorNumber: 1, floorName: 'Tầng 1', type: 'standard' },
+    { id: 'B-01', slotCode: 'B-01', floorNumber: 1, floorName: 'Tầng 1', type: 'standard' },
+    { id: 'EV-01', slotCode: 'EV-01', floorNumber: 0, floorName: 'Tầng G', type: 'ev' },
+  ];
+};
+
 export const BookingPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { fullName, userName } = useUserStore();
+  const { isLoggedIn, role, fullName, userName } = useUserStore();
+  const isGuest = !isLoggedIn || role === 'guest';
+
+  // Check if lot or slot was explicitly provided in searchParams
+  const rawLotId = searchParams.get('lotId');
+  const rawSlotCode = searchParams.get('slotCode');
+  const hasExplicitLot = Boolean(rawLotId);
+  const hasExplicitSlot = Boolean(rawSlotCode);
 
   // Tab: 'new' (Đặt chỗ mới) or 'history' (Lịch sử đặt chỗ)
   const initialTab = searchParams.get('tab') === 'history' ? 'history' : 'new';
@@ -130,17 +218,18 @@ export const BookingPage: React.FC = () => {
   const [isTermsAgreed, setIsTermsAgreed] = useState<boolean>(false);
 
   // Lot Info
-  const queryLotId = searchParams.get('lotId') || 'bai-xe-nguyen-hue';
+  const queryLotId = rawLotId || 'bai-xe-nguyen-hue';
   const queryLotName = searchParams.get('lotName');
-  const querySlotCode = searchParams.get('slotCode') || 'A-01';
+  const querySlotCode = rawSlotCode || 'A-01';
   const queryFloor = searchParams.get('floor') ? Number(searchParams.get('floor')) : 0;
   const queryFloorName = searchParams.get('floorName');
   const querySlotType = (searchParams.get('slotType') as 'standard' | 'ev') || 'standard';
   const queryLotAddress = searchParams.get('lotAddress');
 
+  const [lotsList, setLotsList] = useState<ParkingLotOption[]>(DEFAULT_LOTS);
   const [lotId, setLotId] = useState<string>(queryLotId);
   const [lotName, setLotName] = useState<string>(
-    queryLotName || (queryLotId.includes('outdoor') ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A')
+    queryLotName || (queryLotId.includes('outdoor') ? 'Bãi xe ngoài trời B' : queryLotId.includes('underground') ? 'Bãi xe ngầm C' : 'Bãi xe nhiều tầng A')
   );
   const [floorNumber, setFloorNumber] = useState<number>(queryFloor);
   const [floorName, setFloorName] = useState<string>(
@@ -149,6 +238,149 @@ export const BookingPage: React.FC = () => {
   const [slotCode, setSlotCode] = useState<string>(querySlotCode);
   const [slotType, setSlotType] = useState<'standard' | 'ev'>(querySlotType);
   const [lotPricing, setLotPricing] = useState<LotPricingPolicy | null>(null);
+
+  const [availableSlots, setAvailableSlots] = useState<AvailableSlotItem[]>([]);
+  const [isLoadingSlots, setIsLoadingSlots] = useState<boolean>(false);
+  const [isLotModalOpen, setIsLotModalOpen] = useState<boolean>(false);
+
+  // Tải danh sách bãi đỗ xe thực tế từ Backend nếu có
+  useEffect(() => {
+    let isMounted = true;
+    if (typeof ParkingLotService?.getParkingLots === 'function') {
+      ParkingLotService.getParkingLots()
+        .then((res) => {
+          if (isMounted && res?.items && res.items.length > 0) {
+            const mapped: ParkingLotOption[] = res.items.map((item) => ({
+              id: item.id || item.code || '',
+              name: item.name || 'Bãi xe',
+              address: item.address || 'Hồ Chí Minh, Việt Nam',
+              totalSlots: item.totalCapacity || 100,
+              availableSlots: (item as any).availableSlots || (item.totalCapacity ? Math.round(item.totalCapacity * 0.4) : 50),
+              type: item.name.includes('ngoài trời')
+                ? 'Bãi ngoài trời'
+                : item.name.includes('ngầm')
+                ? 'Bãi xe hầm ngầm'
+                : 'Nhiều tầng trong nhà',
+            }));
+            setLotsList(mapped);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Fetch available slots for the current lot and auto-assign random available slot if not explicit
+  useEffect(() => {
+    let isMounted = true;
+    const fetchSlots = async () => {
+      setIsLoadingSlots(true);
+      try {
+        const slots = await ParkingSpotService.getSlots(null, lotId);
+        if (isMounted) {
+          const avail = (slots || []).filter((s: any) => {
+            const status = normalizeSlotStatus(s.status);
+            return status === 'available';
+          });
+          const pool: AvailableSlotItem[] = avail.length > 0
+            ? avail.map((s: any) => ({
+                id: s.id,
+                slotCode: s.slotCode || s.id,
+                floorNumber: s.floorNumber,
+                floorName: s.floorName,
+                slotType: s.slotType,
+                type: s.type,
+                status: s.status,
+              }))
+            : getFallbackAvailableSlots(lotId);
+          setAvailableSlots(pool);
+
+          // If no slot was explicitly requested in URL:
+          // Automatically grant a random available slot (prefer matching slotType)
+          if (!rawSlotCode && pool.length > 0) {
+            const matchingPool = querySlotType === 'ev'
+              ? pool.filter((s) => s.type === 'ev' || s.slotType === 3 || s.slotType === '3' || s.slotCode.toUpperCase().includes('EV'))
+              : pool.filter((s) => !(s.type === 'ev' || s.slotType === 3 || s.slotType === '3' || s.slotCode.toUpperCase().includes('EV')));
+            const finalPool = matchingPool.length > 0 ? matchingPool : pool;
+            const randomIndex = Math.floor(Math.random() * finalPool.length);
+            const chosen = finalPool[randomIndex];
+            const code = chosen.slotCode || chosen.id;
+            setSlotCode(code);
+            if (chosen.floorNumber !== undefined) setFloorNumber(chosen.floorNumber);
+            if (chosen.floorName) setFloorName(chosen.floorName);
+            const isEv = chosen.type === 'ev' || chosen.slotType === 3 || chosen.slotType === '3' || chosen.slotType === 'ev' || code.toUpperCase().includes('EV');
+            setSlotType(isEv ? 'ev' : 'standard');
+          }
+        }
+      } catch {
+        if (isMounted) {
+          const fallbackPool = getFallbackAvailableSlots(lotId);
+          setAvailableSlots(fallbackPool);
+          if (!rawSlotCode && fallbackPool.length > 0) {
+            const chosen = fallbackPool[0];
+            setSlotCode(chosen.slotCode || chosen.id);
+            if (chosen.floorNumber !== undefined) setFloorNumber(chosen.floorNumber);
+            if (chosen.floorName) setFloorName(chosen.floorName);
+          }
+        }
+      } finally {
+        if (isMounted) setIsLoadingSlots(false);
+      }
+    };
+
+    fetchSlots();
+    return () => {
+      isMounted = false;
+    };
+  }, [lotId]);
+
+  const handleSelectLot = (newLotId: string) => {
+    const matched = lotsList.find((l) => l.id === newLotId) || DEFAULT_LOTS.find((l) => l.id === newLotId);
+    setLotId(newLotId);
+    if (matched) {
+      setLotName(matched.name);
+    }
+    const pool = getFallbackAvailableSlots(newLotId);
+    if (pool.length > 0) {
+      const matchingPool = slotType === 'ev'
+        ? pool.filter((s) => s.type === 'ev' || s.slotType === 3 || s.slotType === '3' || s.slotCode.toUpperCase().includes('EV'))
+        : pool.filter((s) => !(s.type === 'ev' || s.slotType === 3 || s.slotType === '3' || s.slotCode.toUpperCase().includes('EV')));
+      const finalPool = matchingPool.length > 0 ? matchingPool : pool;
+      const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
+      const code = chosen.slotCode || chosen.id;
+      setSlotCode(code);
+      if (chosen.floorNumber !== undefined) setFloorNumber(chosen.floorNumber);
+      if (chosen.floorName) setFloorName(chosen.floorName);
+      const isEv = chosen.type === 'ev' || chosen.slotType === 3 || chosen.slotType === '3' || chosen.slotType === 'ev' || code.toUpperCase().includes('EV');
+      setSlotType(isEv ? 'ev' : 'standard');
+    }
+    setIsLotModalOpen(false);
+    toast.success(`Đã chọn bãi xe: ${matched?.name || newLotId}`);
+  };
+
+  const handlePickRandomSlot = () => {
+    const pool = availableSlots.length > 0 ? availableSlots : getFallbackAvailableSlots(lotId);
+    if (!pool || pool.length === 0) {
+      toast.info('Hiện tại không tìm thấy ô trống khả dụng trong bãi này.');
+      return;
+    }
+    const matchingPool = slotType === 'ev'
+      ? pool.filter((s) => s.type === 'ev' || s.slotType === 3 || s.slotType === '3' || s.slotCode.toUpperCase().includes('EV'))
+      : pool.filter((s) => !(s.type === 'ev' || s.slotType === 3 || s.slotType === '3' || s.slotCode.toUpperCase().includes('EV')));
+    const finalPool = matchingPool.length > 0 ? matchingPool : pool;
+    const candidates = finalPool.length > 1 ? finalPool.filter((s) => (s.slotCode || s.id) !== slotCode) : finalPool;
+    const targetPool = candidates.length > 0 ? candidates : finalPool;
+    const picked = targetPool[Math.floor(Math.random() * targetPool.length)];
+    const code = picked.slotCode || picked.id;
+    setSlotCode(code);
+    if (picked.floorNumber !== undefined) setFloorNumber(picked.floorNumber);
+    if (picked.floorName) setFloorName(picked.floorName);
+    const isEv = picked.type === 'ev' || picked.slotType === 3 || picked.slotType === '3' || picked.slotType === 'ev' || code.toUpperCase().includes('EV');
+    setSlotType(isEv ? 'ev' : 'standard');
+    toast.success(`Đã tự động chọn ngẫu nhiên ô: ${code}`);
+  };
 
   // Check if current slot is located in an EV charging zone
   const isEvZone = useMemo(() => {
@@ -272,6 +504,7 @@ export const BookingPage: React.FC = () => {
   // Modal & submission states
   const [activePaymentBooking, setActivePaymentBooking] = useState<BookingReservation | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'vnpay' | 'payos'>('vnpay');
 
   // Vehicle category helpers
   const isEvVehicle = (v: Vehicle) =>
@@ -547,22 +780,23 @@ export const BookingPage: React.FC = () => {
           <MapPin className="size-4 text-[var(--primary)]" />
           <span>Vị trí ô đỗ & Bãi xe đã chọn</span>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate(`/lots/${lotId}`)}
-          className="px-2.5 py-1 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-bold text-[var(--primary)] transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
-          title="Quay lại sơ đồ để chọn ô đỗ hoặc bãi xe khác"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>Đổi ô đỗ / Bãi khác</span>
-        </button>
       </div>
 
       {/* Single box with multiple lines */}
       <div className="p-4 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] text-xs sm:text-sm space-y-2.5 font-sans">
-        <div className="flex justify-between py-1 border-b border-[var(--border-main)]/50">
+        <div className="flex justify-between py-1 border-b border-[var(--border-main)]/50 items-center">
           <span className="text-[var(--text-muted)]">Bãi đỗ xe:</span>
-          <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[65%] text-right">{lotName}</span>
+          <div className="flex items-center gap-1.5 max-w-[65%] justify-end">
+            <span className="font-semibold text-slate-900 dark:text-white truncate text-right">{lotName}</span>
+            <button
+              type="button"
+              onClick={() => setIsLotModalOpen(true)}
+              className="text-[11px] text-[var(--primary)] hover:underline font-bold shrink-0 cursor-pointer"
+              title="Đổi sang bãi xe khác"
+            >
+              [Đổi]
+            </button>
+          </div>
         </div>
 
         <div className="flex justify-between py-1 border-b border-[var(--border-main)]/50 gap-2">
@@ -577,18 +811,57 @@ export const BookingPage: React.FC = () => {
           <span className="font-semibold text-slate-900 dark:text-white">{floorName || 'Tầng G'}</span>
         </div>
 
-        <div className="flex justify-between py-1 items-baseline">
-          <span className="text-[var(--text-muted)]">Ô đỗ được chọn:</span>
-          <div className="flex items-center gap-2">
-            {slotType === 'ev' && (
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-bold">
-                Sạc EV
+        <div className="py-2 space-y-2">
+          <div className="flex justify-between items-center">
+            <span className="text-[var(--text-muted)] font-medium">Ô đỗ được chọn:</span>
+            <div className="flex items-center gap-2">
+              {slotType === 'ev' && (
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-bold">
+                  Sạc EV
+                </span>
+              )}
+              <span className="font-sans font-bold text-base text-[var(--primary)]">
+                {slotCode || 'A-01'}
               </span>
-            )}
-            <span className="font-sans font-bold text-base text-[var(--primary)]">
-              {slotCode || 'A-01'}
-            </span>
+              {isGuest && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold">
+                  Ô ngẫu nhiên
+                </span>
+              )}
+            </div>
           </div>
+
+          {/* Action Buttons for Slot: [Chọn ô ngẫu nhiên] (Random Slot) & [Chọn ô khác] */}
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handlePickRandomSlot}
+              disabled={isLoadingSlots}
+              className="flex-1 py-1.5 px-2.5 rounded-xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+              title="Tự động chọn ngẫu nhiên một ô trống khả dụng"
+            >
+              <Shuffle className={`size-3.5 ${isLoadingSlots ? 'animate-spin' : ''}`} />
+              <span>Chọn ô ngẫu nhiên</span>
+            </button>
+
+            {!isGuest && (
+              <button
+                type="button"
+                onClick={() => navigate(`/lots/${lotId}`)}
+                className="py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer shadow-xs"
+                title="Quay lại sơ đồ để chọn ô đỗ hoặc bãi xe khác"
+              >
+                <Layers className="size-3.5" />
+                <span>Chọn ô khác</span>
+              </button>
+            )}
+          </div>
+
+          {isGuest && (
+            <p className="text-[11px] text-[var(--text-muted)] italic leading-tight pt-1">
+              * Khách vãng lai được tự động cấp ô ngẫu nhiên còn trống. <button type="button" onClick={() => navigate('/login')} className="text-[var(--primary)] underline font-medium cursor-pointer">Đăng nhập</button> để tự chọn ô chỉ định.
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -774,6 +1047,61 @@ export const BookingPage: React.FC = () => {
                     ───────────────────────────────────────────────────────────── */}
                 {currentStep === 1 && (
                   <div className="space-y-6 animate-in fade-in duration-200">
+                    {/* Lot Selection Section for direct access without lotId in URL */}
+                    {!hasExplicitLot && (
+                      <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4">
+                        <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center">
+                              <Building2 className="size-4" />
+                            </div>
+                            <div>
+                              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                Chọn bãi đỗ xe
+                              </h2>
+                              <p className="text-xs text-[var(--text-muted)]">
+                                Bạn đang truy cập trực tiếp. Vui lòng chọn bãi đỗ xe bạn muốn đặt chỗ.
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                            Bắt buộc chọn bãi
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {lotsList.map((lot) => {
+                            const isSelected = lot.id === lotId;
+                            return (
+                              <button
+                                key={lot.id}
+                                type="button"
+                                onClick={() => handleSelectLot(lot.id)}
+                                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                                  isSelected
+                                    ? 'border-[var(--primary)] bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/30 shadow-xs'
+                                    : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface-hover)]'
+                                }`}
+                              >
+                                <div>
+                                  <div className="text-xs sm:text-sm font-bold text-[var(--text-main)] flex items-center justify-between">
+                                    <span>{lot.name}</span>
+                                    {isSelected && <Check className="size-4 text-[var(--primary)]" />}
+                                  </div>
+                                  <div className="text-[11px] text-[var(--text-muted)] mt-1 line-clamp-2 leading-snug">
+                                    {lot.address}
+                                  </div>
+                                </div>
+                                <div className="text-[11px] font-semibold text-[var(--primary)] mt-3">
+                                  {lot.availableSlots} ô trống khả dụng
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Regulation Card */}
                     <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-6">
                       <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
@@ -1444,41 +1772,78 @@ export const BookingPage: React.FC = () => {
                           )}
                         </div>
 
-                        {/* Option 2: VNPay / VietQR */}
+                        {/* Option 2: VNPay Gateway */}
                         <div
                           onClick={() => setPaymentMethod('vnpay')}
                           data-testid="payment-option-vnpay"
-                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between ${
+                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${
                             paymentMethod === 'vnpay'
-                              ? 'border-[var(--primary)] bg-[var(--primary)]/5 shadow-xs'
+                              ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/20'
                               : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
                           }`}
                         >
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center font-bold shrink-0">
-                              <CreditCard className="size-5" />
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${
+                                paymentMethod === 'vnpay'
+                                  ? 'bg-white border-2 border-[var(--primary)] p-1 shadow-xs'
+                                  : 'bg-white border border-[var(--border-main)] p-1 opacity-80'
+                              }`}
+                            >
+                              <img
+                                src="/payments/vnpay-logo.png"
+                                alt="VNPay"
+                                className="w-full h-full object-contain"
+                              />
                             </div>
-                            <div>
-                              <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <span>Cổng thanh toán VNPay</span>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/25">
-                                  VietQR / Thẻ
-                                </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                VNPay
                               </div>
-                              <div className="text-xs text-[var(--text-muted)] mt-0.5">
-                                Quét mã VietQR, VNPAY-QR, Thẻ ATM nội địa (NCB) và Visa / MasterCard
+                              <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                                Thẻ ATM nội địa (NCB) & Thẻ quốc tế Visa / MasterCard
                               </div>
                             </div>
                           </div>
                           <div
-                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
                               paymentMethod === 'vnpay'
                                 ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
-                                : 'border-[var(--border-main)]'
+                                : 'border-[var(--border-main)] bg-transparent'
                             }`}
                           >
                             {paymentMethod === 'vnpay' && <Check className="size-3" />}
                           </div>
+                        </div>
+
+                        {/* Option 3: PayOS / VietQR Gateway (Temporarily Disabled / Sắp có) */}
+                        <div
+                          className="p-3.5 sm:p-4 rounded-2xl border-2 border-[var(--border-main)] bg-[var(--bg-surface-2)]/20 opacity-60 flex items-center justify-between shadow-xs cursor-not-allowed"
+                          title="Phương thức VietQR 24/7 đang bảo trì. Vui lòng sử dụng cổng thanh toán VNPay Sandbox."
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-white border border-[var(--border-main)] p-0.5 opacity-60">
+                              <img
+                                src="/payments/payos-logo.png"
+                                alt="PayOS"
+                                className="w-full h-full object-contain rounded-lg grayscale"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                  PayOS (VietQR)
+                                </span>
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-500/15 text-slate-500 border border-slate-500/25">
+                                  Sắp có
+                                </span>
+                              </div>
+                              <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                                Tạm bảo trì
+                              </div>
+                            </div>
+                          </div>
+                          <div className="w-5 h-5 rounded-full border-2 border-[var(--border-main)] bg-transparent flex items-center justify-center shrink-0 ml-2" />
                         </div>
                       </div>
 
@@ -1702,6 +2067,7 @@ export const BookingPage: React.FC = () => {
         <BookingPaymentModal
           booking={activePaymentBooking}
           isOpen={true}
+          paymentMethod={selectedPaymentMethod}
           onClose={() => {
             setActivePaymentBooking(null);
             setActiveTab('history');
@@ -1732,6 +2098,91 @@ export const BookingPage: React.FC = () => {
             }
           }}
         />
+      )}
+
+      {/* Lot Picker Modal */}
+      {isLotModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setIsLotModalOpen(false)}
+        >
+          <div
+            className="relative max-w-lg w-full rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
+              <div>
+                <h3 className="text-base font-bold text-[var(--text-main)] flex items-center gap-2">
+                  <Building2 className="size-4 text-[var(--primary)]" />
+                  <span>Chọn bãi đỗ xe</span>
+                </h3>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  Chọn bãi đỗ xe bạn muốn đặt chỗ
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsLotModalOpen(false)}
+                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
+                title="Đóng modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 max-h-80 overflow-y-auto p-1">
+              {lotsList.map((lot) => {
+                const isSelected = lot.id === lotId;
+                return (
+                  <div
+                    key={lot.id}
+                    onClick={() => handleSelectLot(lot.id)}
+                    className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
+                      isSelected
+                        ? 'border-[var(--primary)] bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/25'
+                        : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/50 hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface-hover)]'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-sm font-bold text-[var(--text-main)] flex items-center gap-2">
+                        <span>{lot.name}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)] font-normal">
+                          {lot.type}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1">{lot.address}</div>
+                      <div className="text-[11px] font-semibold text-[var(--primary)] mt-1">
+                        {lot.availableSlots} ô trống khả dụng
+                      </div>
+                    </div>
+                    {isSelected ? (
+                      <div className="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0">
+                        <Check size={14} />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--primary)] cursor-pointer"
+                      >
+                        Chọn
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-[var(--border-main)]">
+              <button
+                type="button"
+                onClick={() => setIsLotModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal nạp tiền trực tiếp tại trang Đặt chỗ */}

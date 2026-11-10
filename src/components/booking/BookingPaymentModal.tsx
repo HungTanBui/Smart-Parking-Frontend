@@ -1,20 +1,25 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
-  Copy,
   AlertTriangle,
-  Check,
   CreditCard,
   Wallet,
+  ExternalLink,
+  Loader2,
 } from 'lucide-react';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import { bookingService } from '@/services/api/booking.service';
+import {
+  paymentService,
+  PaymentType,
+} from '@/services/api/payment.service';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { toast } from 'sonner';
 
 export interface BookingPaymentModalProps {
   booking: BookingReservation | null;
   isOpen: boolean;
+  paymentMethod?: 'vnpay' | 'payos';
   onClose: () => void;
   onPaymentSuccess?: (confirmed: BookingReservation) => void;
   onBookingCancelled?: (cancelled: BookingReservation) => void;
@@ -23,16 +28,16 @@ export interface BookingPaymentModalProps {
 export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   booking,
   isOpen,
+  paymentMethod: _paymentMethod = 'vnpay',
   onClose,
   onPaymentSuccess,
   onBookingCancelled,
 }) => {
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(0);
-  const [isProcessing, setIsProcessing] = useState(false);
   const [isExpired, setIsExpired] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [isRedirectingVnpay, setIsRedirectingVnpay] = useState(false);
   const [walletPin, setWalletPin] = useState('');
   const [showPinInput, setShowPinInput] = useState(false);
   const { wallet, fetchWallet, pay, isActionLoading } = useWalletStore();
@@ -96,27 +101,35 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }, [timeLeftSeconds]);
 
-  // Copy helper
-  const handleCopy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedField(label);
-    toast.success(`Đã sao chép ${label}: ${text}`);
-    setTimeout(() => setCopiedField(null), 2000);
-  };
-
-  // Direct confirmation for demo or sandbox test without network
-  const handleConfirmPayment = async () => {
-    if (!booking) return;
-    setIsProcessing(true);
+  // VNPay redirect payment handler
+  const handlePayViaVnpay = async () => {
+    if (!activeBooking) return;
+    setIsRedirectingVnpay(true);
     try {
-      const updated = await bookingService.confirmPayment(booking.id);
-      toast.success('Thanh toán thành công! Vị trí đỗ xe của bạn đã được bảo lưu.');
-      onPaymentSuccess?.(updated);
-      onClose();
+      sessionStorage.setItem(
+        'payment_context',
+        JSON.stringify({
+          orderReferenceId: activeBooking.id,
+          paymentType: PaymentType.BookingDeposit,
+          sourceTitle: `Đặt chỗ ${activeBooking.slotCode}`,
+        })
+      );
+      const res = await paymentService.createVnpayPaymentUrl({
+        amount: activeBooking.totalFee,
+        orderInfo: `Thanh toan dat cho ${activeBooking.bookingCode}`,
+        paymentType: PaymentType.BookingDeposit,
+        orderReferenceId: activeBooking.id,
+        returnUrl: `${window.location.origin}/payment/vnpay-return`,
+      });
+      if (res.success && res.data?.paymentUrl) {
+        window.location.href = res.data.paymentUrl;
+      } else {
+        toast.error('Không thể tạo liên kết thanh toán VNPay.');
+      }
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể xác nhận thanh toán.');
+      toast.error(err?.message || 'Không thể kết nối đến cổng VNPay.');
     } finally {
-      setIsProcessing(false);
+      setIsRedirectingVnpay(false);
     }
   };
 
@@ -183,10 +196,6 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
 
   if (!isOpen || !activeBooking) return null;
 
-  // Transfer details
-  const bankAccountNo = '090912345678';
-  const bankAccountName = 'SPACEIN PARKING SYSTEM';
-  const transferContent = `SPACEIN ${activeBooking.bookingCode}`;
   const totalAmountStr = `${activeBooking.totalFee.toLocaleString('vi-VN')} đ`;
 
   return (
@@ -274,151 +283,83 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                 </div>
               </div>
 
-              {/* Main VietQR Card - Split 2-Column Layout */}
-              <div className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-                  {/* Left Column: QR Code + VietQR Branding (NO cancel button below) */}
-                  <div className="md:col-span-5 flex flex-col items-center justify-center space-y-3">
-                    {/* VietQR Header */}
-                    <div className="flex items-center gap-1.5 font-bold tracking-tight">
-                      <span className="text-rose-500 font-black text-lg">VIET</span>
-                      <span className="text-slate-900 dark:text-white font-black text-lg">QR</span>
-                    </div>
+              {/* Gateway Selection Tabs */}
+              <div className="flex items-center gap-2 border-b border-[var(--border-main)] pb-2.5">
+                <button
+                  type="button"
+                  className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 shadow-xs cursor-default"
+                >
+                  <img src="/payments/vnpay-logo.png" alt="VNPay" className="w-3.5 h-3.5 object-contain rounded-xs" />
+                  <span>Cổng VNPay</span>
+                  <span className="text-[10px] bg-[var(--primary)]/20 text-[var(--primary)] px-1.5 py-0.2 rounded-full font-semibold">Khuyên dùng</span>
+                </button>
+                <div
+                  className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-muted)] opacity-50 cursor-not-allowed border border-transparent"
+                  title="Phương thức VietQR chuyển khoản 24/7 đang bảo trì. Vui lòng sử dụng VNPay Sandbox."
+                >
+                  <img src="/payments/payos-logo.png" alt="PayOS" className="w-3.5 h-3.5 object-contain rounded grayscale opacity-70" />
+                  <span>VietQR (PayOS)</span>
+                  <span className="text-[10px] bg-slate-500/20 text-slate-500 px-1.5 py-0.2 rounded-full font-semibold">Sắp có</span>
+                </div>
+              </div>
 
-                    {/* QR Code Canvas Card */}
-                    <div className="w-48 h-48 sm:w-52 sm:h-52 bg-white rounded-2xl p-2.5 shadow-md border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center">
-                      <img
-                        src={bookingService.getVietQrUrl(activeBooking.bookingCode, activeBooking.totalFee)}
-                        alt={`Mã VietQR ${activeBooking.bookingCode}`}
-                        className="w-full h-full object-contain"
-                        onError={(e) => {
-                          // Fallback to QR server if local image generator is unreachable
-                          (e.target as HTMLImageElement).src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(
-                            `https://spacein.vn/pay/${activeBooking.bookingCode}`
-                          )}`;
-                        }}
-                      />
+              {/* VNPay Sandbox Card */}
+              <div className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4 font-sans">
+                <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]/60">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-1 flex items-center justify-center overflow-hidden shrink-0">
+                      <img src="/payments/vnpay-logo.png" alt="VNPay" className="w-full h-full object-contain" />
                     </div>
-
-                    {/* Sub text under QR */}
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <span className="text-sky-600 font-bold">napas 247</span>
-                      <span className="text-slate-300">|</span>
-                      <span className="text-rose-500 font-bold">★ MB</span>
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">
+                        Cổng thanh toán VNPay Sandbox
+                      </div>
+                      <div className="text-xs text-[var(--text-muted)]">
+                        Hỗ trợ thẻ ATM nội địa (NCB) và thẻ quốc tế Visa / MasterCard
+                      </div>
                     </div>
                   </div>
-
-                  {/* Right Column: Bank Account & Transfer Information */}
-                  <div className="md:col-span-7 space-y-3 font-sans">
-                    {/* Bank Brand Header */}
-                    <div className="flex items-center gap-3 pb-2 border-b border-[var(--border-main)]/60">
-                      <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-black text-sm shrink-0 shadow-sm">
-                        ★
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-[var(--text-muted)] font-medium">Ngân hàng</div>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          Ngân hàng TMCP Quân đội (MB)
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Account Name */}
-                    <div className="space-y-0.5">
-                      <div className="text-xs text-[var(--text-muted)]">Chủ tài khoản:</div>
-                      <div className="font-bold text-sm sm:text-base text-slate-900 dark:text-white tracking-wide">
-                        {bankAccountName}
-                      </div>
-                    </div>
-
-                    {/* Account Number */}
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
-                      <div>
-                        <div className="text-[11px] text-[var(--text-muted)]">Số tài khoản:</div>
-                        <div className="font-sans font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-wider">
-                          {bankAccountNo}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(bankAccountNo, 'Số tài khoản')}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] text-xs font-semibold text-[var(--text-main)] transition-all flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
-                      >
-                        {copiedField === 'Số tài khoản' ? (
-                          <>
-                            <Check size={12} className="text-emerald-500" />
-                            <span className="text-emerald-500">Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={12} />
-                            <span>Sao chép</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* Transfer Amount */}
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
-                      <div>
-                        <div className="text-[11px] text-[var(--text-muted)]">Số tiền:</div>
-                        <div className="font-sans font-black text-lg sm:text-xl text-[var(--primary)]">
-                          {totalAmountStr}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(String(activeBooking.totalFee), 'Số tiền')}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] text-xs font-semibold text-[var(--text-main)] transition-all flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
-                      >
-                        {copiedField === 'Số tiền' ? (
-                          <>
-                            <Check size={12} className="text-emerald-500" />
-                            <span className="text-emerald-500">Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={12} />
-                            <span>Sao chép</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* Transfer Content */}
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
-                      <div>
-                        <div className="text-[11px] text-[var(--text-muted)]">Nội dung:</div>
-                        <div className="font-sans font-bold text-sm sm:text-base text-slate-900 dark:text-white">
-                          {transferContent}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(transferContent, 'Nội dung')}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] text-xs font-semibold text-[var(--text-main)] transition-all flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
-                      >
-                        {copiedField === 'Nội dung' ? (
-                          <>
-                            <Check size={12} className="text-emerald-500" />
-                            <span className="text-emerald-500">Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={12} />
-                            <span>Sao chép</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* Note Box */}
-                    <div className="pt-2 border-t border-[var(--border-main)]/60 text-xs text-[var(--text-muted)]">
-                      Lưu ý : Nhập chính xác số tiền{' '}
-                      <strong className="text-[var(--primary)] font-bold">{totalAmountStr}</strong> khi chuyển khoản.
+                  <div className="text-right">
+                    <div className="text-xs text-[var(--text-muted)]">Số tiền thanh toán:</div>
+                    <div className="font-sans font-black text-lg sm:text-xl text-[var(--primary)]">
+                      {totalAmountStr}
                     </div>
                   </div>
                 </div>
+
+                {/* Test card guidelines */}
+                <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] text-xs space-y-2">
+                  <div className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[16px] text-amber-500">info</span>
+                    <span>Thông tin Thẻ Test VNPay Sandbox (NCB)</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]">
+                    <div>Ngân hàng: <strong className="text-[var(--text-main)]">NCB</strong></div>
+                    <div>Số thẻ: <strong className="text-[var(--text-main)]">9704198526191432198</strong></div>
+                    <div>Tên chủ thẻ: <strong className="text-[var(--text-main)]">NGUYEN VAN A</strong></div>
+                    <div>Ngày phát hành: <strong className="text-[var(--text-main)]">07/15</strong></div>
+                    <div>Mật khẩu OTP: <strong className="text-[var(--text-main)]">123456</strong></div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handlePayViaVnpay}
+                  disabled={isRedirectingVnpay}
+                  className="w-full py-3.5 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {isRedirectingVnpay ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      <span>Đang chuyển hướng tới VNPay...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ExternalLink size={16} />
+                      <span>Chuyển tới cổng thanh toán VNPay Sandbox</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           )}
@@ -437,7 +378,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               </button>
             </div>
           ) : (
-            <>
+            <div className="w-full flex items-center justify-between">
               <button
                 type="button"
                 onClick={onClose}
@@ -463,7 +404,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                     <button
                       type="button"
                       onClick={handlePayWithWallet}
-                      disabled={isActionLoading || isProcessing}
+                      disabled={isActionLoading}
                       className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
                     >
                       <Wallet className="size-3.5" />
@@ -471,17 +412,11 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                     </button>
                   </>
                 )}
-                <button
-                  type="button"
-                  onClick={handleConfirmPayment}
-                  disabled={isProcessing}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-emerald-500 hover:bg-emerald-500/10 border border-dashed border-[var(--border-main)] transition-colors cursor-pointer"
-                  title="Xác nhận nhanh trong môi trường thử nghiệm"
-                >
-                  {isProcessing ? 'Đang xử lý...' : 'Xác nhận Demo (Bỏ qua VNPay)'}
-                </button>
+                <div className="text-xs text-[var(--text-muted)] italic">
+                  Vui lòng hoàn tất thanh toán trong thời gian đếm ngược
+                </div>
               </div>
-            </>
+            </div>
           )}
         </div>
 
