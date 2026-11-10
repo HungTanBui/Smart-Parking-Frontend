@@ -2,9 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   paymentService,
   PaymentType,
+  PaymentMethod,
   getVnpayResponseDescription,
   CreatePaymentUrlRequest,
   CreatePaymentUrlResponse,
+  CreatePayosPaymentRequest,
+  CreatePayosPaymentUrlResponse,
+  CreateDebtPaymentRequest,
+  CreateDebtPaymentUrlResponse,
   PaymentTransactionResult,
   PaginatedResult
 } from '../payment.service';
@@ -42,6 +47,129 @@ describe('paymentService', () => {
       expect(postSpy).toHaveBeenCalledWith('/payments/create-vnpay-url', requestData);
       expect(result.success).toBe(true);
       expect(result.data?.paymentUrl).toBe('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?test=1');
+    });
+  });
+
+  describe('createPayosPaymentUrl', () => {
+    it('should post to /payments/create-payos-url with PayOS data and return QR + checkout link', async () => {
+      const requestData: CreatePayosPaymentRequest = {
+        amount: 30000,
+        orderInfo: 'Thanh toan giu cho BKG-001',
+        paymentType: PaymentType.BookingDeposit,
+        orderReferenceId: 'bkg-123',
+        buyerName: 'Nguyen Van A'
+      };
+
+      const mockResponse: ApiResponse<CreatePayosPaymentUrlResponse> = {
+        success: true,
+        message: 'PayOS URL created',
+        data: {
+          paymentId: 'pay-001',
+          orderCode: 173087654321,
+          transactionReference: '173087654321',
+          paymentUrl: 'https://pay.payos.vn/web/test1234',
+          qrCode: '00020101021238540010A00000072701260006970422011217308765432153037045405300005802VN',
+          amount: 30000,
+          orderInfo: 'Thanh toan giu cho BKG-001',
+          paymentLinkId: 'link-001'
+        }
+      };
+
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockResponse as any);
+
+      const result = await paymentService.createPayosPaymentUrl(requestData);
+
+      expect(postSpy).toHaveBeenCalledWith('/payments/create-payos-url', requestData);
+      expect(result.success).toBe(true);
+      expect(result.data?.orderCode).toBe(173087654321);
+      expect(result.data?.qrCode).toContain('000201010212');
+      expect(result.data?.paymentUrl).toBe('https://pay.payos.vn/web/test1234');
+    });
+  });
+
+  describe('getPayosPaymentStatus', () => {
+    it('should call get /payments/payos/status/:orderCode and return transaction details', async () => {
+      const orderCode = 173087654321;
+      const mockResult: ApiResponse<PaymentTransactionResult> = {
+        success: true,
+        message: 'Success',
+        data: {
+          id: 'pay-001',
+          transactionReference: '173087654321',
+          amount: 30000,
+          paymentType: 'BookingDeposit',
+          paymentMethod: 'PayOs',
+          status: 'Completed',
+          orderReferenceId: 'bkg-123'
+        }
+      };
+
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockResult as any);
+
+      const result = await paymentService.getPayosPaymentStatus(orderCode);
+
+      expect(getSpy).toHaveBeenCalledWith(`/payments/payos/status/${orderCode}`);
+      expect(result.data?.status).toBe('Completed');
+      expect(result.data?.paymentMethod).toBe('PayOs');
+    });
+  });
+
+  describe('createDebtPaymentUrl', () => {
+    it('should post to /payments/pay-debt and return debt payment details', async () => {
+      const requestData: CreateDebtPaymentRequest = {
+        sessionId: 'SES-001',
+        licensePlate: '51H-123.45',
+        amount: 25000,
+        paymentMethod: PaymentMethod.PayOs
+      };
+
+      const mockResponse: ApiResponse<CreateDebtPaymentUrlResponse> = {
+        success: true,
+        message: 'Debt payment url created',
+        data: {
+          paymentId: 'debt-001',
+          transactionReference: 'TXN-DEBT-001',
+          paymentUrl: 'https://pay.payos.vn/web/debt-001',
+          qrCode: '000201010212-DEBT-QR',
+          orderCode: 987654321,
+          amount: 25000,
+          sessionId: 'SES-001',
+          paymentMethod: PaymentMethod.PayOs
+        }
+      };
+
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockResponse as any);
+
+      const result = await paymentService.createDebtPaymentUrl(requestData);
+
+      expect(postSpy).toHaveBeenCalledWith('/payments/pay-debt', requestData);
+      expect(result.data?.sessionId).toBe('SES-001');
+      expect(result.data?.amount).toBe(25000);
+    });
+  });
+
+  describe('getDebtPaymentBySession', () => {
+    it('should get /payments/debt/session/:sessionId and return transaction', async () => {
+      const mockResult: ApiResponse<PaymentTransactionResult> = {
+        success: true,
+        message: 'Success',
+        data: {
+          id: 'debt-001',
+          transactionReference: 'TXN-DEBT-001',
+          amount: 25000,
+          paymentType: 'DebtSettlement',
+          paymentMethod: 'PayOs',
+          status: 'Completed',
+          orderReferenceId: 'SES-001'
+        }
+      };
+
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockResult as any);
+
+      const result = await paymentService.getDebtPaymentBySession('SES-001');
+
+      expect(getSpy).toHaveBeenCalledWith('/payments/debt/session/SES-001');
+      expect(result.data?.orderReferenceId).toBe('SES-001');
     });
   });
 
@@ -125,7 +253,7 @@ describe('paymentService', () => {
   });
 
   describe('getPaymentByReference', () => {
-    it('should get /payments/reference/:ref', async () => {
+    it('should get /payments/by-reference/:ref', async () => {
       const mockResult: ApiResponse<PaymentTransactionResult> = {
         success: true,
         message: 'Found',
@@ -144,31 +272,52 @@ describe('paymentService', () => {
 
       const result = await paymentService.getPaymentByReference('TXN123');
 
-      expect(getSpy).toHaveBeenCalledWith('/payments/reference/TXN123');
+      expect(getSpy).toHaveBeenCalledWith('/payments/by-reference/TXN123');
       expect(result.data?.transactionReference).toBe('TXN123');
     });
   });
 
   describe('getPaymentHistory', () => {
-    it('should get /payments/history with pagination defaults', async () => {
-      const mockResult: ApiResponse<PaginatedResult<PaymentTransactionResult>> = {
+    it('should get /payments/history with pagination defaults and normalize totalPages', async () => {
+      const mockResult: ApiResponse<any> = {
         success: true,
         message: 'History',
         data: {
           items: [],
-          totalCount: 0,
-          pageNumber: 1,
-          pageSize: 10,
-          totalPages: 0
+          totalCount: 25,
+          page: 2,
+          pageSize: 10
         }
       };
 
       const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockResult as any);
 
-      const result = await paymentService.getPaymentHistory(2, 20);
+      const result = await paymentService.getPaymentHistory(2, 10);
 
-      expect(getSpy).toHaveBeenCalledWith('/payments/history?pageNumber=2&pageSize=20');
-      expect(result.data?.pageNumber).toBe(1); // from mock
+      expect(getSpy).toHaveBeenCalledWith('/payments/history?page=2&pageNumber=2&pageSize=10');
+      expect(result.data?.totalPages).toBe(3); // 25 / 10 = 3
+      expect(result.data?.pageNumber).toBe(2);
+    });
+
+    it('should accept object params with status filter', async () => {
+      const mockResult: ApiResponse<any> = {
+        success: true,
+        message: 'History',
+        data: {
+          items: [],
+          totalCount: 5,
+          page: 1,
+          pageSize: 5,
+          totalPages: 1
+        }
+      };
+
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockResult as any);
+
+      const result = await paymentService.getPaymentHistory({ page: 1, pageSize: 5, status: 'Completed' });
+
+      expect(getSpy).toHaveBeenCalledWith('/payments/history?page=1&pageNumber=1&pageSize=5&status=Completed');
+      expect(result.data?.totalPages).toBe(1);
     });
   });
 
@@ -196,4 +345,3 @@ describe('paymentService', () => {
     });
   });
 });
-

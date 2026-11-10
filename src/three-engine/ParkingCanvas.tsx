@@ -5,10 +5,12 @@ import { createBuildingViewer } from './building/createBuildingViewer.js';
 // @ts-ignore
 import { createOutdoorFacility } from './outdoor/createOutdoorFacility.js';
 // @ts-ignore
+import { createUndergroundFacility } from './underground/createUndergroundFacility.js';
+// @ts-ignore
 import { bus } from './building/core/EventBus.js';
 // @ts-ignore
 import { generateBuildingSlots } from './building/data/buildingConfig.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
 
 interface ParkingCanvasProps {
   lotId?: string;
@@ -22,6 +24,8 @@ interface ParkingCanvasProps {
   isOutdoor?: boolean;
   /** A slot to select and fly to once the scene is ready (Navi's suggestion); a new object re-focuses the same slot. */
   focusSlot?: { code: string } | null;
+  /** In reservation mode, show slot status colors (available, occupied, reserved, EV) */
+  showSlotStatusColors?: boolean;
 }
 
 const lotJsonConfigCache: Record<string, any> = {};
@@ -37,6 +41,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   onSlotSelect,
   isOutdoor: isOutdoorProp,
   focusSlot,
+  showSlotStatusColors = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
@@ -54,6 +59,22 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
     });
     return () => {
       unsub?.();
+    };
+  }, []);
+
+  // Prevent mouse wheel inside 3D canvas from scrolling the outer webpage
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
     };
   }, []);
 
@@ -94,6 +115,38 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
         return;
       }
 
+      const isUnderground =
+        lotId === 'lot-underground' ||
+        lotId === 'lot-c' ||
+        lotId === 'parking-facility-underground-tower' ||
+        Boolean(lotId?.toLowerCase().includes('underground'));
+
+      if (isUnderground) {
+        try {
+          if (!containerRef.current) return;
+          // @ts-ignore
+          const viewer = createUndergroundFacility(containerRef.current, {
+            theme,
+            ui,
+            lotId: lotId || 'lot-underground',
+          });
+          viewerRef.current = viewer;
+
+          if (floorId !== undefined && floorId !== null) {
+            bus.emit('ui:isolate-floor', floorId);
+          } else {
+            bus.emit('ui:isolate-floor', null);
+          }
+        } catch (err) {
+          console.error('[ParkingCanvas] Error initializing underground 3D viewer:', err);
+        } finally {
+          if (!isCancelled) {
+            setIsLoading(false);
+          }
+        }
+        return;
+      }
+
       // 1. Tải cấu hình JSON riêng biệt của bãi xe (có bộ đệm cache trong RAM để mở lại 3D tức thì)
       const targetUrl = configUrl || (lotId === 'lot-central' ? '/layouts/lot_nguyen_hue.json' : `/layouts/${lotId || 'lot_nguyen_hue'}.json`);
       if (lotJsonConfigCache[targetUrl]) {
@@ -124,6 +177,8 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             if (apiSlot) {
               const statusStr = normalizeSlotStatus(apiSlot.status);
               slot.status = statusStr;
+              const slotTypeStr = normalizeSlotType(apiSlot.slotType);
+              slot.isEV = slotTypeStr === 'ev' || Boolean((apiSlot as any).isEV);
               if (statusStr === 'occupied') {
                 slot.vehicle = {
                   type: 'sedan',
@@ -204,6 +259,18 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       bus.emit('ui:isolate-floor', floorId);
     }
   }, [floorId, isLoading]);
+
+  // Status colors visibility synchronization: ONLY active in reservation mode
+  useEffect(() => {
+    if (!isLoading) {
+      bus.emit('ui:toggle-status-colors', Boolean(showSlotStatusColors));
+    }
+    return () => {
+      if (showSlotStatusColors) {
+        bus.emit('ui:toggle-status-colors', false);
+      }
+    };
+  }, [showSlotStatusColors, isLoading]);
 
   // Pause/resume 3D render loop when switching between 3D and 2D view
   useEffect(() => {

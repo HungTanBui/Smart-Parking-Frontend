@@ -26,6 +26,14 @@ const policy = (overrides: Partial<LotPricingPolicy> = {}): LotPricingPolicy => 
   overnightEnd: '06:00',
   monthlyFee: 1600000,
   maxDynamicMultiplier: 1.5,
+  peakStart: '07:00',
+  peakEnd: '09:00',
+  secondPeakStart: '17:00',
+  secondPeakEnd: '19:00',
+  peakWeekdaysOnly: true,
+  peakMultiplier: 1.2,
+  occupancyMultiplier: 1.3,
+  occupancyThresholdPercent: 85,
   ...overrides,
 });
 
@@ -50,6 +58,10 @@ describe('LotPricingPanel', () => {
     expect(screen.getByTestId('price-monthlyFee')).toHaveTextContent('1.600.000 ₫');
     expect(screen.getByTestId('price-maxDynamicMultiplier')).toHaveTextContent('×1,5');
     expect(screen.getByText('22:00 – 06:00')).toBeInTheDocument();
+    expect(screen.getByTestId('price-peakWindow')).toHaveTextContent('07:00 – 09:00, 17:00 – 19:00 (T2 – T6)');
+    expect(screen.getByTestId('price-peakMultiplier')).toHaveTextContent('×1,2');
+    expect(screen.getByTestId('price-occupancyMultiplier')).toHaveTextContent('×1,3');
+    expect(screen.getByTestId('price-occupancyThresholdPercent')).toHaveTextContent('85%');
     // 01:00 UTC = 08:00 giờ Việt Nam
     expect(screen.getByTestId('pricing-version-3')).toHaveTextContent('Hẹn giờ');
     expect(screen.getByTestId('pricing-version-3')).toHaveTextContent('08:00');
@@ -68,7 +80,9 @@ describe('LotPricingPanel', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith('L', {
       graceMinutes: 15, roundingMinutes: 15, firstBlockMinutes: 90, firstBlockPrice: 30000, hourlyPrice: 12000,
       extendedBlockMinutes: 720, extendedBlockPrice: 75000, overnightFee: 50000, monthlyFee: 1600000,
-      maxDynamicMultiplier: 1.5, overnightStart: '22:00', overnightEnd: '06:00', effectiveFrom: null,
+      maxDynamicMultiplier: 1.5, peakMultiplier: 1.2, occupancyMultiplier: 1.3, occupancyThresholdPercent: 85,
+      overnightStart: '22:00', overnightEnd: '06:00', peakStart: '07:00', peakEnd: '09:00',
+      secondPeakStart: '17:00', secondPeakEnd: '19:00', peakWeekdaysOnly: true, effectiveFrom: null,
     }));
     expect(await screen.findByText('Đã tạo phiên bản 2, áp dụng ngay.')).toBeInTheDocument();
     expect(onPricingChanged).toHaveBeenCalledWith(expect.objectContaining({ version: 2 }));
@@ -87,6 +101,112 @@ describe('LotPricingPanel', () => {
 
     await waitFor(() => expect(update.mock.calls[0][1].effectiveFrom).toBe('2099-01-02T01:00:00.000Z'));
     expect(await screen.findByText(/Đã tạo phiên bản 2, áp dụng từ .*08:00/)).toBeInTheDocument();
+  });
+
+  it('lets the lot owner set the occupancy threshold and the peak window', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing').mockResolvedValue(policy({ id: 'p2', version: 2 }));
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Ngưỡng lấp đầy/), { target: { value: '75' } });
+    fireEvent.change(screen.getByLabelText(/Cao điểm 1 từ/), { target: { value: '06:30' } });
+    fireEvent.change(screen.getByLabelText(/Cao điểm 1 đến/), { target: { value: '08:30' } });
+    fireEvent.change(screen.getByLabelText(/Hệ số giờ cao điểm/), { target: { value: '1,1' } });
+    fireEvent.change(screen.getByLabelText(/Hệ số khi bãi gần đầy/), { target: { value: '1,4' } });
+    fireEvent.click(screen.getByLabelText(/chỉ áp dụng thứ 2/));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('L', expect.objectContaining({
+      occupancyThresholdPercent: 75, peakStart: '06:30', peakEnd: '08:30', peakMultiplier: 1.1, occupancyMultiplier: 1.4,
+      peakWeekdaysOnly: false,
+    })));
+  });
+
+  it('sends an empty second window to remove it', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing').mockResolvedValue(policy({ id: 'p2', version: 2 }));
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Cao điểm 2 từ/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/Cao điểm 2 đến/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('L', expect.objectContaining({ secondPeakStart: '', secondPeakEnd: '' })));
+  });
+
+  it('shows one peak window and "mọi ngày" when the lot has no second window', async () => {
+    vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValue(
+      policy({ secondPeakStart: null, secondPeakEnd: null, peakWeekdaysOnly: false }),
+    );
+    render(<LotPricingPanel lotId="L" />);
+
+    expect(await screen.findByTestId('price-peakWindow')).toHaveTextContent(/^07:00 – 09:00 \(mọi ngày\)$/);
+  });
+
+  it('rejects a half-filled second window', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing');
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Cao điểm 2 đến/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText('Khung cao điểm 2 cần đủ giờ bắt đầu và giờ kết thúc, hoặc bỏ trống cả hai.')).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a peak multiplier above 1,5', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing');
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Hệ số giờ cao điểm/), { target: { value: '1,6' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText('Hệ số giờ cao điểm phải từ 1,0 đến 1,5.')).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('uses the SRS defaults when an older backend does not send the dynamic pricing fields', async () => {
+    vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValue(
+      policy({
+        occupancyThresholdPercent: undefined, peakStart: undefined, peakEnd: undefined, secondPeakStart: undefined,
+        secondPeakEnd: undefined, peakWeekdaysOnly: undefined, peakMultiplier: undefined, occupancyMultiplier: undefined,
+      }),
+    );
+    render(<LotPricingPanel lotId="L" />);
+
+    expect(await screen.findByTestId('price-occupancyThresholdPercent')).toHaveTextContent('85%');
+    expect(screen.getByTestId('price-peakWindow')).toHaveTextContent('07:00 – 09:00, 17:00 – 19:00 (T2 – T6)');
+    expect(screen.getByTestId('price-peakMultiplier')).toHaveTextContent('×1,2');
+  });
+
+  it.each([
+    ['69', 'Ngưỡng phải là số nguyên từ 70 đến 95.'],
+    ['96', 'Ngưỡng phải là số nguyên từ 70 đến 95.'],
+    ['80,5', 'Vui lòng nhập số hợp lệ.'],
+  ])('rejects occupancy threshold %s', async (value, message) => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing');
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Ngưỡng lấp đầy/), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a peak window that starts and ends at the same time', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing');
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Cao điểm 1 đến/), { target: { value: '07:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText('Giờ bắt đầu và giờ kết thúc cao điểm không được trùng nhau.')).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('validates like the backend before sending', async () => {

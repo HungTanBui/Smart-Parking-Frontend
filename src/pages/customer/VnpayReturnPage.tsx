@@ -20,6 +20,7 @@ import {
   PaymentTransactionResult,
   getVnpayResponseDescription
 } from '@/services/api/payment.service';
+import { bookingService } from '@/services/api/booking.service';
 
 type ReturnPhase = 'verifying' | 'success' | 'failed' | 'tampered';
 
@@ -79,6 +80,11 @@ export const VnpayReturnPage: React.FC = () => {
             setPhase('success');
             // Clean up session context on successful completion
             sessionStorage.removeItem('payment_context');
+            if (res.data.orderReferenceId) {
+              bookingService.confirmPayment(res.data.orderReferenceId).catch(() => {
+                // Ignore if not a local booking (e.g. monthly pass or wallet topup)
+              });
+            }
           } else {
             setPhase('failed');
             setErrorMessage(
@@ -103,12 +109,12 @@ export const VnpayReturnPage: React.FC = () => {
       });
   }, [location.search, rawResponseCode]);
 
-  const formatCurrency = (amount?: number) => {
+  const formatCurrency = (amount?: number | null) => {
     if (typeof amount !== 'number') return '0 đ';
     return `${amount.toLocaleString('vi-VN')} đ`;
   };
 
-  const formatDateTime = (dateStr?: string) => {
+  const formatDateTime = (dateStr?: string | null) => {
     if (!dateStr) return '—';
     try {
       const d = new Date(dateStr);
@@ -129,7 +135,11 @@ export const VnpayReturnPage: React.FC = () => {
     if (savedContext?.redirectAfterSuccess) {
       navigate(savedContext.redirectAfterSuccess, { replace: true });
     } else {
-      navigate('/history', { replace: true });
+      if (transaction?.paymentType === 'WalletTopup') {
+        navigate('/wallet', { replace: true });
+      } else {
+        navigate('/booking?tab=history', { replace: true });
+      }
     }
   };
 
@@ -218,7 +228,7 @@ export const VnpayReturnPage: React.FC = () => {
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Mã giao dịch</span>
-                <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 text-xs sm:text-sm">
+                <span className="font-sans font-semibold text-slate-800 dark:text-slate-200 text-xs sm:text-sm">
                   {transaction?.transactionReference || '—'}
                 </span>
               </div>
@@ -226,7 +236,7 @@ export const VnpayReturnPage: React.FC = () => {
               {transaction?.gatewayTransactionNo && (
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 dark:text-slate-400">Mã GD VNPay</span>
-                  <span className="font-mono text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
+                  <span className="font-sans text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
                     {transaction.gatewayTransactionNo}
                   </span>
                 </div>
@@ -262,7 +272,7 @@ export const VnpayReturnPage: React.FC = () => {
               {transaction?.orderReferenceId && (
                 <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 dark:border-slate-700/60 text-xs">
                   <span className="text-slate-400">Đơn hàng tham chiếu:</span>
-                  <span className="font-mono text-slate-600 dark:text-slate-400">
+                  <span className="font-sans text-slate-600 dark:text-slate-400">
                     {transaction.orderReferenceId}
                   </span>
                 </div>
@@ -279,6 +289,8 @@ export const VnpayReturnPage: React.FC = () => {
                 <span>
                   {savedContext?.sourceTitle
                     ? `Quay lại ${savedContext.sourceTitle}`
+                    : transaction?.paymentType === 'WalletTopup'
+                    ? 'Về ví của tôi'
                     : 'Xem lịch sử / Chi tiết phiên đỗ'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
@@ -323,14 +335,14 @@ export const VnpayReturnPage: React.FC = () => {
             <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/40 p-4 border border-slate-200 dark:border-slate-800 text-xs space-y-2 text-slate-500 dark:text-slate-400">
               <div className="flex items-center justify-between">
                 <span>Mã phản hồi VNPay:</span>
-                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                <span className="font-sans font-bold text-slate-800 dark:text-slate-200">
                   {rawResponseCode || 'N/A'}
                 </span>
               </div>
               {transaction?.transactionReference && (
                 <div className="flex items-center justify-between">
                   <span>Mã tham chiếu:</span>
-                  <span className="font-mono text-slate-700 dark:text-slate-300">
+                  <span className="font-sans text-slate-700 dark:text-slate-300">
                     {transaction.transactionReference}
                   </span>
                 </div>

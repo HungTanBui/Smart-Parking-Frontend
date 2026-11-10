@@ -19,6 +19,8 @@ import {
   Phone,
   CreditCard,
   Layers,
+  Shuffle,
+  AlertCircle,
 } from 'lucide-react';
 import { ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { NavigationService } from '@/services/api/navigation.service';
@@ -27,6 +29,7 @@ import { useUserStore } from '@/stores/useUserStore';
 interface LotDetailSidebarProps {
   selectedSpotId?: string;
   onBookSpot?: (spotId: string) => void;
+  onBookRandomSpot?: () => void;
   activeTab: 'overview' | 'pricing';
   onTabChange: (tab: 'overview' | 'pricing') => void;
   isCollapsed?: boolean;
@@ -34,11 +37,13 @@ interface LotDetailSidebarProps {
   facilityInfo?: ParkingFacilityInfoDto | null;
   onBack?: () => void;
   isStaff?: boolean;
+  isGuest?: boolean;
 }
 
 export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   selectedSpotId = 'Chưa chọn',
   onBookSpot,
+  onBookRandomSpot,
   activeTab,
   onTabChange,
   isCollapsed = false,
@@ -46,22 +51,44 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   facilityInfo,
   onBack,
   isStaff = false,
+  isGuest: isGuestProp,
 }) => {
   const userRole = useUserStore((s) => s.role);
+  const isLoggedIn = useUserStore((s) => s.isLoggedIn);
+  const isGuest = isGuestProp !== undefined ? isGuestProp : (isLoggedIn ? userRole === 'guest' : false);
   const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   // Dữ liệu fallback chuẩn từ database nếu API đang tải
   const lotName = facilityInfo?.name || 'Bãi xe nhiều tầng A';
-  const lotAddress = facilityInfo?.address || (lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor') ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam' : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
-  const totalCapacity = facilityInfo?.totalCapacity || 401;
-  const availableSlots = facilityInfo?.availableSlots ?? 86;
-  const occupiedSlots = facilityInfo?.occupiedSlots ?? 195;
-  const reservedSlots = facilityInfo?.reservedSlots ?? 99;
-  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 21;
-  const totalFloors = facilityInfo?.totalFloors || 4;
-  const width = facilityInfo?.width || 86;
-  const depth = facilityInfo?.depth || 42;
-  const floorHeight = facilityInfo?.floorHeight || 3.8;
-  const lotImage = facilityInfo?.imageUrl || '/parking_cctv.jpg';
+  const isUnderground =
+    lotName.includes('ngầm') ||
+    lotName.endsWith(' C') ||
+    lotName.toLowerCase().includes('underground') ||
+    facilityInfo?.code === 'lot-underground' ||
+    facilityInfo?.code === 'lot-c';
+  const isOutdoor =
+    lotName.includes('ngoài trời') ||
+    lotName.endsWith(' B') ||
+    lotName.toLowerCase().includes('outdoor') ||
+    facilityInfo?.code === 'lot-outdoor';
+  const lotAddress =
+    facilityInfo?.address ||
+    (isOutdoor
+      ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam'
+      : isUnderground
+      ? '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh'
+      : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
+  const totalCapacity = facilityInfo?.totalCapacity || (isUnderground ? 272 : 401);
+  const availableSlots = facilityInfo?.availableSlots ?? (isUnderground ? 185 : 86);
+  const occupiedSlots = facilityInfo?.occupiedSlots ?? (isUnderground ? 65 : 195);
+  const reservedSlots = facilityInfo?.reservedSlots ?? (isUnderground ? 22 : 99);
+  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 0;
+  const totalFloors = facilityInfo?.totalFloors || (isUnderground ? 2 : 4);
+  const width = facilityInfo?.width || (isUnderground ? 88 : 86);
+  const depth = facilityInfo?.depth || (isUnderground ? 49.2 : 42);
+  const floorHeight = facilityInfo?.floorHeight || (isUnderground ? 3.6 : 3.8);
+  const lotImage =
+    facilityInfo?.imageUrl ||
+    (isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
   const rating = facilityInfo?.rating ?? 5.0;
   const reviewCount = facilityInfo?.reviewCount ?? 0;
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
@@ -570,7 +597,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
       </div>
 
       {/* Sticky Bottom Booking Section - Ẩn đối với tài khoản nhân viên (Staff) */}
-      {!isStaff && (
+      {!isEffectiveStaff && (
       <div className="p-4 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] space-y-3 shrink-0">
         <div className="flex items-center justify-between text-xs">
           <div>
@@ -587,15 +614,31 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => onBookSpot?.(selectedSpotId)}
-          className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
-        >
-          <Car size={18} />
-          Tiếp tục đặt chỗ này
-        </button>
+        {isGuest ? (
+          <div className="space-y-2">
+            <div className="text-[11px] text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 font-medium">
+              <AlertCircle size={14} className="shrink-0" />
+              <span>Khách vãng lai được cấp ô ngẫu nhiên khi đặt chỗ. Đăng nhập để chọn ô này.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => (onBookRandomSpot ? onBookRandomSpot() : onBookSpot?.(selectedSpotId))}
+              className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+            >
+              <Shuffle size={18} />
+              Đặt ô ngẫu nhiên tại bãi
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => onBookSpot?.(selectedSpotId)}
+            className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+          >
+            <Car size={18} />
+            Tiếp tục đặt chỗ này
+          </button>
+        )}
       </div>
-
       )}
 
       {/* Lightbox Modal xem ảnh bãi xe phóng to */}

@@ -32,6 +32,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import DynamicPricingBadge from '@/components/lot-detail/DynamicPricingBadge';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { ParkingSpotService, ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -124,6 +125,32 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     isOpen: true,
     status: 'available',
     tags: ['Có sạc EV', 'Có mái che', 'Không gian mở'],
+  },
+  {
+    id: 'lot-underground',
+    name: 'Bãi xe ngầm C (SPACEIN Tower)',
+    distance: '2,2 km',
+    distanceMeters: 2200,
+    availableSpots: 185,
+    totalSpots: 272,
+    priceDisplay: '30.000 đ/90 phút',
+    unitPrice: '30.000 đ',
+    hourlyPrice: 20000,
+    capacityText: '272 ô',
+    openingHours: '24/7',
+    address: '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    rating: 4.9,
+    reviewsCount: 215,
+    thumbnail: '/lot-underground.jpg',
+    routeId: 'lot-underground',
+    lat: 10.7801,
+    lng: 106.6992,
+    hasCanopy: true,
+    isIndoor: true,
+    hasEV: true,
+    isOpen: true,
+    status: 'available',
+    tags: ['Bãi trong nhà', 'Có sạc EV'],
   },
 ];
 
@@ -279,6 +306,8 @@ export default function FindParkingPage() {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   // Current tariff per lot from the Parking service, so the card shows what the exit gate and Navi charge
   const [pricingMap, setPricingMap] = useState<Record<string, LotPricingPolicy>>({});
+  // Card id -> backend lot id (Guid), needed to ask whether the lot is raising its price
+  const [apiLotIds, setApiLotIds] = useState<Record<string, string>>({});
   const [etaMap, setEtaMap] = useState<Record<string, { distanceText: string; durationText: string; distanceMeters: number }>>({});
   const [lotCustomMeta, setLotCustomMeta] = useState<Record<string, { hourlyPrice?: number; hasEV?: boolean }>>({});
 
@@ -357,6 +386,7 @@ export default function FindParkingPage() {
     const lotsToFetch = [
       { id: 'lot-central', code: 'bai-xe-nguyen-hue' },
       { id: 'lot-outdoor', code: 'lot-outdoor' },
+      { id: 'lot-underground', code: 'lot-underground' },
     ];
 
     const fetchAllFacilities = () => {
@@ -373,11 +403,13 @@ export default function FindParkingPage() {
         .then((res) => {
           if (res?.items && res.items.length > 0) {
             const nextMeta: Record<string, { hourlyPrice?: number; hasEV?: boolean }> = {};
+            const nextIds: Record<string, string> = {};
             res.items.forEach((item) => {
               const match = PARKING_LOTS.find(
                 (l) => l.id === item.id || l.routeId === item.code || l.name === item.name
               );
               if (match) {
+                nextIds[match.id] = item.id;
                 nextMeta[match.id] = {
                   hourlyPrice: typeof item.hourlyPrice === 'number' ? item.hourlyPrice : undefined,
                   hasEV: typeof item.hasEvCharging === 'boolean' ? item.hasEvCharging : undefined,
@@ -388,6 +420,7 @@ export default function FindParkingPage() {
               }
             });
             setLotCustomMeta((prev) => ({ ...prev, ...nextMeta }));
+            setApiLotIds((prev) => ({ ...prev, ...nextIds }));
           }
         })
         .catch((err) => {
@@ -465,21 +498,26 @@ export default function FindParkingPage() {
       selectedLot.id?.includes('outdoor') ||
       selectedLot.name.toLowerCase().includes('ngoài trời');
 
+    const isUnderground =
+      selectedLot.id === 'lot-underground' ||
+      selectedLot.id?.includes('underground') ||
+      selectedLot.name.toLowerCase().includes('ngầm');
+
     const dbInfo = facilityInfoMap[selectedLot.id];
 
     const name = dbInfo?.name || selectedLot.name;
     const address = dbInfo?.address || selectedLot.address;
-    const totalCapacity = dbInfo?.totalCapacity || (isOutdoor ? 232 : 401);
+    const totalCapacity = dbInfo?.totalCapacity || (isUnderground ? 272 : isOutdoor ? 232 : 401);
     const availableSlots = dbInfo?.availableSlots ?? selectedLot.availableSpots;
-    const occupiedSlots = dbInfo?.occupiedSlots ?? (isOutdoor ? 108 : 195);
-    const reservedSlots = dbInfo?.reservedSlots ?? (isOutdoor ? 56 : 99);
-    const maintenanceSlots = dbInfo?.maintenanceSlots ?? (isOutdoor ? 0 : 21);
-    const totalFloors = dbInfo?.totalFloors || (isOutdoor ? 1 : 4);
-    const width = dbInfo?.width || (isOutdoor ? 120 : 86);
-    const depth = dbInfo?.depth || (isOutdoor ? 60 : 42);
-    const floorHeight = dbInfo?.floorHeight || (isOutdoor ? 4.0 : 3.8);
+    const occupiedSlots = dbInfo?.occupiedSlots ?? (isUnderground ? 65 : isOutdoor ? 108 : 195);
+    const reservedSlots = dbInfo?.reservedSlots ?? (isUnderground ? 22 : isOutdoor ? 56 : 99);
+    const maintenanceSlots = dbInfo?.maintenanceSlots ?? (isUnderground ? 0 : isOutdoor ? 0 : 21);
+    const totalFloors = dbInfo?.totalFloors || (isUnderground ? 2 : isOutdoor ? 1 : 4);
+    const width = dbInfo?.width || (isUnderground ? 88 : isOutdoor ? 120 : 86);
+    const depth = dbInfo?.depth || (isUnderground ? 49.2 : isOutdoor ? 60 : 42);
+    const floorHeight = dbInfo?.floorHeight || (isUnderground ? 3.6 : isOutdoor ? 4.0 : 3.8);
     const imageUrl =
-      dbInfo?.imageUrl || selectedLot.thumbnail || (isOutdoor ? '/outdoor-parking-hero.jpg' : '/parking_cctv.jpg');
+      dbInfo?.imageUrl || selectedLot.thumbnail || (isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
     const rating = dbInfo?.rating ?? selectedLot.rating ?? (isOutdoor ? 4.8 : 4.9);
     const reviewCount = dbInfo?.reviewCount ?? selectedLot.reviewsCount ?? (isOutdoor ? 342 : 875);
     const pricing = pricingMap[selectedLot.id];
@@ -495,6 +533,11 @@ export default function FindParkingPage() {
     const floors: ParkingFloorSummaryDto[] =
       dbInfo?.floors && dbInfo.floors.length > 0
         ? dbInfo.floors.map((f) => ({ ...f, name: cleanFloor(f.name, f.floorNumber) }))
+        : isUnderground
+          ? [
+            { floorNumber: 0, name: 'Tầng B1', totalSlots: 133, availableSlots: 85 },
+            { floorNumber: 1, name: 'Tầng B2', totalSlots: 139, availableSlots: 100 },
+          ]
         : isOutdoor
           ? [{ floorNumber: 0, name: 'Ngoài trời', totalSlots: totalCapacity, availableSlots }]
           : [
@@ -1053,7 +1096,7 @@ export default function FindParkingPage() {
       ">
         <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #e11d48;"></span>
         <span style="color: #64748b; font-weight: 500;">Tọa độ:</span>
-        <span style="font-family: monospace; font-weight: 700; color: #0f172a;">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
+        <span style="font-weight: 700; color: #0f172a;">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
       </div>
     `;
 
@@ -1232,7 +1275,7 @@ export default function FindParkingPage() {
   };
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors relative">
+    <div className="w-full h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors relative">
       {/* 1. Global Navigation Header */}
       <LotDetailHeader activeTab="find" />
 
@@ -2049,6 +2092,7 @@ export default function FindParkingPage() {
                           {/* Các tags đặc trưng bãi xe */}
                           {lot.tags && lot.tags.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1.5">
+                              <DynamicPricingBadge lotId={apiLotIds[lot.id]} />
                               {lot.tags.map((tag) => (
                                 <span
                                   key={tag}

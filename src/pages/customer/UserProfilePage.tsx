@@ -4,13 +4,15 @@ import { TransactionsTab } from './profile-tabs/TransactionsTab';
 import { NotificationsTab } from './profile-tabs/NotificationsTab';
 import { PrivacyTab } from './profile-tabs/PrivacyTab';
 import { SupportTab } from './profile-tabs/SupportTab';
-import { profileService } from '../../services/mock/profileService';
 import { userService, UserProfileData } from '../../services/api/user.service';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { toast } from 'sonner';
+import { Wallet, ArrowRight } from 'lucide-react';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { useUserStore, extractRoleFromJwt, resolveAuthenticatedRole } from '@/stores/useUserStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 
 const getInitials = (name?: string): string => {
   if (!name || !name.trim()) return '--';
@@ -20,12 +22,25 @@ const getInitials = (name?: string): string => {
 };
 
 const UserProfilePage: React.FC = () => {
-  const [userData, setUserData] = useState(() => profileService.getMockDataSync());
   const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // The header bell links to ?tab=notifications; a repeat click keeps the same search, so key on the navigation itself
+  const { key: locationKey } = useLocation();
+  const unreadCount = useNotificationStore((s) => s.unreadCount);
+  const requestedTab = searchParams.get('tab') || searchParams.get('section');
   const { role: storeRole, accessToken, isLoggedIn, logout } = useUserStore();
+  const { wallet, fetchWallet } = useWalletStore();
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
-  const [activeSection, setActiveSection] = useState('personal-info');
+  const [activeSection, setActiveSection] = useState(() => (requestedTab === 'transactions' ? 'personal-info' : requestedTab || 'personal-info'));
+
+  useEffect(() => {
+    if (requestedTab === 'transactions') {
+      navigate('/booking?tab=history', { replace: true });
+    } else if (requestedTab) {
+      setActiveSection(requestedTab);
+    }
+  }, [requestedTab, navigate, locationKey]);
 
   // Role permissions per user specification:
   // - profile & security: [admin, manager, staff, user]
@@ -44,7 +59,6 @@ const UserProfilePage: React.FC = () => {
   const canViewNotifications = isUser || isManager || isStaff;
   const canViewPrivacy = isUser;
   const canViewSupport = isUser || isManager || isStaff;
-  const canViewDebtCard = isUser; // Only customers have personal parking debts
 
   // Ensure activeSection is allowed for current role
   useEffect(() => {
@@ -74,16 +88,12 @@ const UserProfilePage: React.FC = () => {
         }
       }
     }).catch(() => { });
-
-    // 2. Fetch ancillary data (transactions, debt, etc.)
-    profileService.getSectionData('profile').then(data => {
-      setUserData({ ...data });
-    });
   };
 
   useEffect(() => {
     refreshUserData();
-  }, []);
+    fetchWallet();
+  }, [fetchWallet]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
@@ -151,43 +161,51 @@ const UserProfilePage: React.FC = () => {
                   </div>
                   <div className="mt-4 pt-3 border-t border-[var(--border-main)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                     <span className="flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-[15px] text-[var(--primary)]">phone_iphone</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-[var(--primary)]">phone_iphone</span>
                       <span>SĐT: {userProfile?.phoneNumber || 'Chưa cập nhật'}</span>
                     </span>
                   </div>
                 </div>
 
-                {/* Outstanding Debt Alert Card (Only visible to customer/user) */}
-                {canViewDebtCard && (
-                  <div className="p-4 rounded-2xl border relative overflow-hidden bg-[var(--warning-card-bg)] border-[var(--warning-card-border)] text-[var(--warning-card-text)]">
-                    <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                      UNIMPLEMENTED
-                    </span>
-                    <div className="flex items-start gap-3">
-                      <div className="p-2 rounded-xl bg-amber-500/20 text-amber-500 flex-shrink-0">
-                        <span className="material-symbols-outlined text-[20px]">warning</span>
+                {/* Ví điện tử SPACEIN Card (Visible to customer/user) */}
+                {isUser && (
+                  <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs relative overflow-hidden">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center">
+                          <Wallet size={16} />
+                        </div>
+                        <span className="font-bold text-xs text-[var(--text-main)]">SPACEIN PAY</span>
                       </div>
-                      <div className="flex flex-col flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-bold text-[var(--warning-card-title)]">Công nợ quá hạn</span>
-                          <span className="font-extrabold text-[var(--warning-card-title)]">{userData.debtAmount.toLocaleString('vi-VN')} ₫</span>
-                        </div>
-                        <p className="text-xs opacity-90 mt-1">
-                          {userData.debtLocation}. Vui lòng tất toán để giữ tính năng mở barie tự động.
-                        </p>
-                        <div className="mt-3 flex items-center gap-2">
-                          <button className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold hover:bg-[var(--primary-hover)] transition-all flex-1 shadow-xs cursor-pointer" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
-                            Thanh toán ngay
-                          </button>
-                          <button className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] text-xs font-medium transition-colors cursor-pointer" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
-                            Chi tiết
-                          </button>
-                        </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                        {wallet?.tier || 'Gold'} Member
+                      </span>
+                    </div>
+
+                    <div className="my-2">
+                      <span className="text-[11px] text-[var(--text-muted)] block">Số dư khả dụng</span>
+                      <div className="text-xl font-black text-[var(--text-main)] tabular-nums">
+                        {wallet ? `${wallet.balance.toLocaleString('vi-VN')} ₫` : '...'}
                       </div>
                     </div>
+
+                    <div className="pt-3 border-t border-[var(--border-main)] flex items-center justify-between text-xs">
+                      <span className="text-[var(--text-muted)]">Điểm thưởng:</span>
+                      <span className="font-bold text-amber-400 tabular-nums">
+                        {wallet?.points.toLocaleString('vi-VN') || 0} pts
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => navigate('/wallet')}
+                      className="mt-3 w-full py-2 px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                    >
+                      <span>Quản lý ví &amp; Nạp tiền</span>
+                      <ArrowRight size={13} />
+                    </button>
                   </div>
                 )}
-
                 {/* Main Navigation Group Lists */}
                 <div className="bg-[var(--bg-surface)] rounded-2xl p-2.5 border border-[var(--border-main)] shadow-xs flex flex-col gap-3">
                   {/* Group 1: Account & Identity */}
@@ -196,16 +214,17 @@ const UserProfilePage: React.FC = () => {
                     <div className="mt-1 flex flex-col gap-1">
                       {/* Profile & Security: [admin, manager, staff, user] */}
                       <button
-                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'personal-info' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'personal-info' ? 'bg-[var(--primary-soft)] text-[var(--primary-hover)] dark:text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
                         id="nav-personal-info"
+                        aria-current={activeSection === 'personal-info' ? 'page' : undefined}
                         onClick={() => setActiveSection('personal-info')}
                         type="button"
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="material-symbols-outlined text-[20px]">manage_accounts</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-[20px]">manage_accounts</span>
                           <span className="text-xs sm:text-sm">Thông tin cá nhân &amp; Bảo mật</span>
                         </div>
-                        <span className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
+                        <span aria-hidden="true" className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
                       </button>
 
                       {/* Vehicle Management: Only for user, manager, staff (hidden for admin) */}
@@ -217,7 +236,7 @@ const UserProfilePage: React.FC = () => {
                           type="button"
                         >
                           <div className="flex items-center gap-2.5">
-                            <span className="material-symbols-outlined text-[20px] text-[var(--primary)]">directions_car</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-[var(--primary)]">directions_car</span>
                             <div className="flex flex-col">
                               <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">
                                 {isManager
@@ -233,7 +252,7 @@ const UserProfilePage: React.FC = () => {
                               )}
                             </div>
                           </div>
-                          <span className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
                         </button>
                       )}
                     </div>
@@ -244,35 +263,40 @@ const UserProfilePage: React.FC = () => {
                     <div>
                       <span className="px-3 text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">Tài chính &amp; Thông báo</span>
                       <div className="mt-1 flex flex-col gap-1">
-                        {/* Transactions: [user] */}
+                        {/* Transactions: [user] - Links to booking history */}
                         {canViewTransactions && (
                           <button
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'transactions' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent"
                             id="nav-transactions"
-                            onClick={() => setActiveSection('transactions')}
+                            onClick={() => navigate('/booking?tab=history')}
                             type="button"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="material-symbols-outlined text-[20px]">receipt_long</span>
-                              <span className="text-xs sm:text-sm">Giao dịch &amp; Hóa đơn</span>
+                              <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-[var(--primary)]">receipt_long</span>
+                              <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">Giao dịch &amp; Hóa đơn</span>
                             </div>
-                            <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 border border-red-500/20 text-[10px] font-bold">{userData.debtCount} nợ</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
                           </button>
                         )}
 
                         {/* Notifications: [manager, staff, user] */}
                         {canViewNotifications && (
                           <button
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'notifications' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'notifications' ? 'bg-[var(--primary-soft)] text-[var(--primary-hover)] dark:text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
                             id="nav-notifications"
+                            aria-current={activeSection === 'notifications' ? 'page' : undefined}
                             onClick={() => setActiveSection('notifications')}
                             type="button"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="material-symbols-outlined text-[20px]">notifications_active</span>
+                              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">notifications_active</span>
                               <span className="text-xs sm:text-sm">Trung tâm thông báo</span>
                             </div>
-                            <span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[10px] flex items-center justify-center font-bold">{userData.notificationsCount}</span>
+                            {unreadCount > 0 && (
+                              <span className="min-w-5 h-5 px-1 rounded-full bg-[var(--primary)] text-[var(--bg-surface)] text-[10px] flex items-center justify-center font-bold">
+                                {unreadCount}<span className="sr-only"> chưa đọc</span>
+                              </span>
+                            )}
                           </button>
                         )}
                       </div>
@@ -287,29 +311,31 @@ const UserProfilePage: React.FC = () => {
                         {/* Privacy: [user] */}
                         {canViewPrivacy && (
                           <button
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'privacy' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'privacy' ? 'bg-[var(--primary-soft)] text-[var(--primary-hover)] dark:text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
                             id="nav-privacy"
+                            aria-current={activeSection === 'privacy' ? 'page' : undefined}
                             onClick={() => setActiveSection('privacy')}
                             type="button"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="material-symbols-outlined text-[20px]">lock_person</span>
+                              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">lock_person</span>
                               <span className="text-xs sm:text-sm">Quyền riêng tư &amp; Dữ liệu</span>
                             </div>
-                            <span className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
                           </button>
                         )}
 
                         {/* Support: [manager, staff, user] */}
                         {canViewSupport && (
                           <button
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'support' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${activeSection === 'support' ? 'bg-[var(--primary-soft)] text-[var(--primary-hover)] dark:text-[var(--primary)] font-bold border border-[var(--border-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent'}`}
                             id="nav-support"
+                            aria-current={activeSection === 'support' ? 'page' : undefined}
                             onClick={() => setActiveSection('support')}
                             type="button"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="material-symbols-outlined text-[20px]">support_agent</span>
+                              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">support_agent</span>
                               <span className="text-xs sm:text-sm">Hỗ trợ 24/7</span>
                             </div>
                             <span className="w-2 h-2 rounded-full bg-[var(--secondary)]"></span>
@@ -329,7 +355,7 @@ const UserProfilePage: React.FC = () => {
                       }}
                       type="button"
                     >
-                      <span className="material-symbols-outlined text-[18px]">logout</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-[18px]">logout</span>
                       <span>Đăng xuất</span>
                     </button>
                   </div>
@@ -337,13 +363,13 @@ const UserProfilePage: React.FC = () => {
               </aside>
 
               {/* RIGHT COLUMN: Dynamic Content Area */}
-              <main className="lg:col-span-8 w-full flex flex-col gap-6">
+              <section className="lg:col-span-8 w-full flex flex-col gap-6">
                 <PersonalInfoTab isActive={activeSection === 'personal-info' || activeSection === 'security'} onProfileUpdated={refreshUserData} />
                 {canViewTransactions && <TransactionsTab isActive={activeSection === 'transactions'} />}
                 {canViewNotifications && <NotificationsTab isActive={activeSection === 'notifications'} />}
                 {canViewPrivacy && <PrivacyTab isActive={activeSection === 'privacy'} />}
                 {canViewSupport && <SupportTab isActive={activeSection === 'support'} />}
-              </main>
+              </section>
             </div>
           </div>
         </div>

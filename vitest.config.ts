@@ -40,6 +40,8 @@ export default defineConfig({
         'src/components/lot-detail/LotDetailSidebar.tsx',
         'src/components/common/PBotSticker.tsx',
         'src/components/parking-multi-ui/**',
+        'src/components/notifications/**',
+        'src/pages/customer/profile-tabs/NotificationsTab.tsx',
       ],
       exclude: [
         'src/three-engine/**',
