@@ -214,8 +214,10 @@ describe('ShiftService', () => {
   });
 
   describe('Manager attendance', () => {
-    it('getAttendance sends from/to/status and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok([{ assignmentId: 'asg-1' }]) as any);
+    it('getAttendance sends from/to/status with the page and defaults to an empty page', async () => {
+      const getSpy = vi
+        .spyOn(parkingApiClient, 'get')
+        .mockResolvedValue(ok({ items: [{ assignmentId: 'asg-1' }], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 }) as any);
 
       const rows = await ShiftService.getAttendance('lot-1', {
         from: '2026-11-01',
@@ -223,15 +225,15 @@ describe('ShiftService', () => {
         status: 'late',
       });
       expect(getSpy).toHaveBeenCalledWith(
-        '/manager/parking-lots/lot-1/attendance?from=2026-11-01&to=2026-11-07&status=late'
+        '/manager/parking-lots/lot-1/attendance?from=2026-11-01&to=2026-11-07&status=late&page=1&pageSize=20'
       );
-      expect(rows).toHaveLength(1);
+      expect(rows.items).toHaveLength(1);
 
-      await ShiftService.getAttendance('lot-1');
-      expect(getSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1/attendance');
+      await ShiftService.getAttendance('lot-1', {}, 3, 12);
+      expect(getSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1/attendance?page=3&pageSize=12');
 
       getSpy.mockResolvedValueOnce(empty as any);
-      expect(await ShiftService.getAttendance('lot-1')).toEqual([]);
+      expect(await ShiftService.getAttendance('lot-1')).toEqual({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 });
     });
 
     it('editAttendance patches /attendance/{assignmentId} and returns null when data is missing', async () => {
@@ -278,21 +280,21 @@ describe('ShiftService', () => {
       });
     });
 
-    it('getCorrections filters by status (default Pending) and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok([{ id: 'corr-1' }]) as any);
+    it('getCorrections filters by status (default Pending) with the page and defaults to an empty page', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }) as any);
 
       await ShiftService.getCorrections('lot-1');
       expect(getSpy).toHaveBeenCalledWith(
-        '/manager/parking-lots/lot-1/attendance/corrections?status=Pending'
+        '/manager/parking-lots/lot-1/attendance/corrections?status=Pending&page=1&pageSize=20'
       );
 
       await ShiftService.getCorrections('lot-1', 'Approved');
       expect(getSpy).toHaveBeenLastCalledWith(
-        '/manager/parking-lots/lot-1/attendance/corrections?status=Approved'
+        '/manager/parking-lots/lot-1/attendance/corrections?status=Approved&page=1&pageSize=20'
       );
 
       getSpy.mockResolvedValueOnce(empty as any);
-      expect(await ShiftService.getCorrections('lot-1')).toEqual([]);
+      expect(await ShiftService.getCorrections('lot-1')).toEqual({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 });
     });
 
     it('approveCorrection posts to /corrections/{id}/approve and returns null when data is missing', async () => {
@@ -499,21 +501,21 @@ describe('ShiftService', () => {
       expect(deleteSpy).toHaveBeenCalledWith('/staff/face');
     });
 
-    it('getFaceEnrollments filters by status (default PendingApproval) and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok([{ id: 'enr-1' }]) as any);
+    it('getFaceEnrollments filters by status (default PendingApproval) with the page and defaults to an empty page', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }) as any);
 
       await ShiftService.getFaceEnrollments('lot-1');
       expect(getSpy).toHaveBeenCalledWith(
-        '/manager/parking-lots/lot-1/face-enrollments?status=PendingApproval'
+        '/manager/parking-lots/lot-1/face-enrollments?status=PendingApproval&page=1&pageSize=20'
       );
 
       await ShiftService.getFaceEnrollments('lot-1', 'Approved');
       expect(getSpy).toHaveBeenLastCalledWith(
-        '/manager/parking-lots/lot-1/face-enrollments?status=Approved'
+        '/manager/parking-lots/lot-1/face-enrollments?status=Approved&page=1&pageSize=20'
       );
 
       getSpy.mockResolvedValueOnce(empty as any);
-      expect(await ShiftService.getFaceEnrollments('lot-1')).toEqual([]);
+      expect(await ShiftService.getFaceEnrollments('lot-1')).toEqual({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 });
     });
 
     it('approveFaceEnrollment posts to /face-enrollments/{id}/approve', async () => {
