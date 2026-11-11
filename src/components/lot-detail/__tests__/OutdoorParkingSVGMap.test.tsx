@@ -69,7 +69,7 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
     expect(container.querySelectorAll('[data-parking-slot="true"]')).toHaveLength(232);
 
     // Gate and Zone markers
-    expect(screen.getByText('XE ĐIỆN')).toBeInTheDocument();
+    expect(screen.queryByText('XE ĐIỆN')).not.toBeInTheDocument();
     expect(screen.getAllByText('WC')).toHaveLength(2);
     expect(screen.getByText(/lối vào/i)).toBeInTheDocument();
     expect(screen.getByText(/lối ra/i)).toBeInTheDocument();

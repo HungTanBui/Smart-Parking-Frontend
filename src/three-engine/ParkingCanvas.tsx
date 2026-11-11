@@ -7,6 +7,8 @@ import { createOutdoorFacility } from './outdoor/createOutdoorFacility.js';
 // @ts-ignore
 import { createUndergroundFacility } from './underground/createUndergroundFacility.js';
 // @ts-ignore
+import { createDiagonalFacility } from './diagonal/createDiagonalFacility.js';
+// @ts-ignore
 import { bus } from './building/core/EventBus.js';
 // @ts-ignore
 import { generateBuildingSlots } from './building/data/buildingConfig.js';
@@ -87,13 +89,43 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
     const initViewer = async () => {
       let lotJsonConfig: any = null;
 
+      const isDiagonal =
+        lotId === 'lot-diagonal' ||
+        lotId === 'lot-outdoor-d' ||
+        lotId === 'lot-d' ||
+        lotId === 'parking-facility-outdoor-diagonal-144' ||
+        Boolean(lotId?.toLowerCase().includes('diagonal')) ||
+        Boolean(lotId?.toLowerCase().includes('outdoor-d'));
+
+      if (isDiagonal) {
+        try {
+          if (!containerRef.current) return;
+          // @ts-ignore
+          const viewer = createDiagonalFacility(containerRef.current, {
+            theme,
+            ui,
+            lotId: lotId || 'lot-diagonal',
+          });
+          viewerRef.current = viewer;
+        } catch (err) {
+          console.error('[ParkingCanvas] Error initializing diagonal 3D viewer:', err);
+        } finally {
+          if (!isCancelled) {
+            setIsLoading(false);
+          }
+        }
+        return;
+      }
+
       const isOutdoor =
-        Boolean(isOutdoorProp) ||
-        lotId === 'lot-outdoor' ||
-        lotId === 'lot-b' ||
-        lotId?.toLowerCase() === '173144ff-f269-407c-921c-a38255947946' ||
-        lotId === 'parking-facility-outdoor-aerial-200' ||
-        Boolean(lotId?.toLowerCase().includes('outdoor'));
+        !isDiagonal && (
+          Boolean(isOutdoorProp) ||
+          lotId === 'lot-outdoor' ||
+          lotId === 'lot-b' ||
+          lotId?.toLowerCase() === '173144ff-f269-407c-921c-a38255947946' ||
+          lotId === 'parking-facility-outdoor-aerial-200' ||
+          Boolean(lotId?.toLowerCase().includes('outdoor'))
+        );
 
       if (isOutdoor) {
         try {

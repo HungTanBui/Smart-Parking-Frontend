@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildGuideRoute, buildOutdoorRoute, dist, type Pt } from '../naviRoute';
+import { buildGuideRoute, buildOutdoorRoute, buildUndergroundRoute, dist, type Pt } from '../naviRoute';
 
 const slot = (x: number, z: number, rotationY: number) => ({ position: { x, z }, rotationY });
 
@@ -30,7 +30,7 @@ describe('naviRoute (AAA Pattern)', () => {
       expect(route).toEqual([[-38, 22], [-38, 12.5], [-32.5, 9.4], [0, 9.4], [0, 16]]);
     });
 
-    it('should drive the whole one-way loop when the slot is on the west row of floor G', () => {
+    it('should take the shortest route directly when the slot is on the west row of floor G', () => {
       // Arrange
       const target = slot(-38.5, 0, Math.PI / 2);
 
@@ -40,7 +40,6 @@ describe('naviRoute (AAA Pattern)', () => {
       // Assert
       expect(route).toEqual([
         [-38, 22], [-38, 12.5], [-32.5, 9.4],
-        [32.5, 9.4], [32.5, -10.3], [-32.5, -10.3],
         [-32.5, 0], [-38.5, 0],
       ]);
     });
@@ -88,7 +87,7 @@ describe('naviRoute (AAA Pattern)', () => {
       const route = buildGuideRoute(0, target);
 
       // Assert
-      expect(route).toEqual([[-38, 22], [-38, 12.5], [-32.5, 9.4], [-32.5, 9.4], [-32.5, 16]]);
+      expect(route).toEqual([[-38, 22], [-38, 12.5], [-32.5, 9.4], [-32.5, 16]]);
     });
 
     it('should always end on the slot centre', () => {
@@ -100,6 +99,26 @@ describe('naviRoute (AAA Pattern)', () => {
 
       // Assert
       expect(ends).toEqual([[5, 2.8], [-20, -2.8], [-38.5, 6.8]]);
+    });
+  });
+
+  describe('buildUndergroundRoute (lot C)', () => {
+    it('starts at B1 entrance and routes directly to south row E', () => {
+      const target = { rowCode: 'E', position: { x: -10, z: 5.4 } };
+      const route = buildUndergroundRoute(0, target);
+      expect(route).toEqual([[-24, 21], [-24, 11], [-10, 11], [-10, 5.4]]);
+    });
+
+    it('routes directly to west EV row G via south-west turn', () => {
+      const target = { rowCode: 'G', position: { x: -41.4, z: -10.8 } };
+      const route = buildUndergroundRoute(0, target);
+      expect(route).toEqual([[-24, 21], [-24, 11], [-35.8, 11], [-35.8, -10.8], [-41.4, -10.8]]);
+    });
+
+    it('routes directly to east EV row H via south lane instead of circular loop', () => {
+      const target = { rowCode: 'H', position: { x: 41.4, z: -10.8 } };
+      const route = buildUndergroundRoute(0, target);
+      expect(route).toEqual([[-24, 21], [-24, 11], [35.8, 11], [35.8, -10.8], [41.4, -10.8]]);
     });
   });
 

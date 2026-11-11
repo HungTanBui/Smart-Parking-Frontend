@@ -20,11 +20,17 @@ export interface MapLegendProps {
 export const formatZoneLocation = (floorName?: string, zone?: string): string => {
   const isOutdoor = (floorName && floorName.toLowerCase().includes('ngoài trời')) ||
                     (zone && zone.toLowerCase().includes('ngoài trời'));
+
+  // Làm sạch các phần mô tả mở ngoặc như (Hàng Chéo Khu 1)
+  let sanitizedZone = (zone || '')
+    .replace(/\s*\([^)]*\)/g, '')
+    .trim();
+
   if (isOutdoor) {
-    if (zone && /ngoài trời\s*-\s*zone/i.test(zone)) {
-      return zone.replace(/ngoài trời\s*-\s*zone/gi, 'Ngoài trời - Zone');
+    if (sanitizedZone && /ngoài trời\s*-\s*zone/i.test(sanitizedZone)) {
+      return sanitizedZone.replace(/ngoài trời\s*-\s*zone/gi, 'Ngoài trời - Zone');
     }
-    const cleanZone = (zone || '')
+    const cleanZone = sanitizedZone
       .replace(/^ngoài trời/i, '')
       .replace(/^[\s•\-]+/, '')
       .replace(/^khu\s+/i, '')
@@ -33,6 +39,9 @@ export const formatZoneLocation = (floorName?: string, zone?: string): string =>
     return cleanZone ? `Ngoài trời - Zone ${cleanZone}` : 'Ngoài trời';
   }
 
+  // Bãi trong nhà / nhiều tầng: loại bỏ hậu tố mô tả nếu có
+  sanitizedZone = sanitizedZone.replace(/\s*[-–—].*$/, '').trim();
+
   // Bãi trong nhà / nhiều tầng
   let fName = (floorName || 'Tầng G').trim();
   fName = fName.replace(/\s*\([^)]*\)/g, '').trim();
@@ -40,7 +49,7 @@ export const formatZoneLocation = (floorName?: string, zone?: string): string =>
     fName = 'Tầng G';
   }
 
-  const cleanZone = (zone || '')
+  const cleanZone = sanitizedZone
     .replace(/^khu\s+/i, '')
     .replace(/^zone\s+/i, '')
     .trim();
@@ -88,6 +97,10 @@ export const MapLegend: React.FC<MapLegendProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-maint)]" />
             Bảo trì
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0284c7]/20 border border-[#0284c7]" />
+            Khu vực xe điện
           </span>
         </div>
 

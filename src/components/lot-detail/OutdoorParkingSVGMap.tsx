@@ -121,31 +121,18 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
         </text>
       </g>
 
-      {/* ── Vùng màu xanh biểu thị Khu Sạc Xe Điện ── */}
+      {/* ── Vùng màu xanh biểu thị Khu Sạc Xe Điện (EV01..EV10) căn chỉnh chuẩn xác theo slot ── */}
       <rect
-        x="-46.6"
-        y="3.2"
-        width="5.5"
-        height="27.4"
+        x="-47.3"
+        y="8.72"
+        width="5.6"
+        height="27.56"
         rx="0.8"
         fill="#0284c7"
         fillOpacity="0.14"
         stroke="#0284c7"
         strokeWidth="0.3"
       />
-
-      {/* ── Nhãn Xe Điện (font giống chữ LỐI VÀO bãi Nguyễn Huệ, màu xanh dương) ── */}
-      <text
-        x="-43.85"
-        y="33.0"
-        textAnchor="middle"
-        fontSize="1.5"
-        fontWeight="700"
-        fill="#0284c7"
-        letterSpacing="0.04em"
-      >
-        XE ĐIỆN
-      </text>
 
       {/* ── Cụm cổng kiểm soát Check-in và Check-out ── */}
       {/* Đảo phân cách giữa 2 làn cổng */}
@@ -565,10 +552,15 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
       return;
     }
     const live = liveSlots[slot.id];
+    const effStatus = live?.status || slot.status || 'available';
     onSlotSelect?.({
       ...slot,
-      status: live?.status || slot.status,
-      vehicle: live?.plate ? { ...(slot.vehicle || {}), plate: live.plate } : slot.vehicle,
+      status: effStatus,
+      vehicle: live?.plate
+        ? { ...(slot.vehicle || {}), plate: live.plate }
+        : effStatus === 'available'
+          ? null
+          : slot.vehicle,
     });
   }, [activeSelectedId, liveSlots, onSlotSelect, spots]);
 
