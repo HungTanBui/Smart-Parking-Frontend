@@ -344,4 +344,163 @@ describe('paymentService', () => {
       expect(getVnpayResponseDescription('')).toBe('Không tìm thấy thông tin trạng thái từ cổng thanh toán.');
     });
   });
+
+  describe('Receipts & VAT Invoices (CQRS & TT78)', () => {
+    const paymentId = 'pay-123456';
+
+    it('createReceipt should POST to /payments/:id/receipt', async () => {
+      const mockReceipt: ApiResponse<any> = {
+        success: true,
+        message: 'Receipt created',
+        data: {
+          id: 'rec-1',
+          receiptNumber: 'REC2026111000001',
+          paymentId,
+          amount: 50000,
+          status: 'Issued'
+        }
+      };
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockReceipt as any);
+
+      const result = await paymentService.createReceipt(paymentId, { payerName: 'HauNK' });
+
+      expect(postSpy).toHaveBeenCalledWith(`/payments/${paymentId}/receipt`, { payerName: 'HauNK' });
+      expect(result.data?.receiptNumber).toBe('REC2026111000001');
+    });
+
+    it('cancelReceipt should POST to /payments/:id/receipt/cancel with reason', async () => {
+      const mockCancelled: ApiResponse<any> = {
+        success: true,
+        message: 'Receipt cancelled',
+        data: {
+          id: 'rec-1',
+          receiptNumber: 'REC2026111000001',
+          status: 'Cancelled',
+          cancellationReason: 'Khách hàng hoàn tiền'
+        }
+      };
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockCancelled as any);
+
+      const result = await paymentService.cancelReceipt(paymentId, 'Khách hàng hoàn tiền');
+
+      expect(postSpy).toHaveBeenCalledWith(`/payments/${paymentId}/receipt/cancel`, {
+        cancellationReason: 'Khách hàng hoàn tiền'
+      });
+      expect(result.data?.status).toBe('Cancelled');
+    });
+
+    it('getReceipt should GET /payments/:id/receipt', async () => {
+      const mockRes: ApiResponse<any> = {
+        success: true,
+        message: 'OK',
+        data: { id: 'rec-1', receiptNumber: 'REC2026111000001', amount: 50000 }
+      };
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.getReceipt(paymentId);
+
+      expect(getSpy).toHaveBeenCalledWith(`/payments/${paymentId}/receipt`);
+      expect(result.data?.id).toBe('rec-1');
+    });
+
+    it('getReceiptHtml should GET /payments/:id/receipt/html', async () => {
+      const mockRes: ApiResponse<string> = {
+        success: true,
+        message: 'OK',
+        data: '<html><body>Thermal Receipt 80mm</body></html>'
+      };
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.getReceiptHtml(paymentId);
+
+      expect(getSpy).toHaveBeenCalledWith(`/payments/${paymentId}/receipt/html`);
+      expect(result.data).toContain('Thermal Receipt');
+    });
+
+    it('createVatInvoice should POST /payments/:id/vat-invoice with invoice request', async () => {
+      const requestPayload = {
+        buyerCompanyName: 'FPT Software',
+        buyerTaxCode: '0101248141',
+        buyerAddress: 'Khu CNC Hoa Lac, Ha Noi',
+        buyerEmail: 'acc@fpt.com'
+      };
+      const mockRes: ApiResponse<any> = {
+        success: true,
+        message: 'Invoice created',
+        data: {
+          id: 'inv-1',
+          invoiceNumber: '0000001',
+          invoiceSerial: '1C26TMM',
+          buyerCompanyName: 'FPT Software',
+          status: 'Issued'
+        }
+      };
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.createVatInvoice(paymentId, requestPayload);
+
+      expect(postSpy).toHaveBeenCalledWith(`/payments/${paymentId}/vat-invoice`, requestPayload);
+      expect(result.data?.invoiceSerial).toBe('1C26TMM');
+    });
+
+    it('getVatInvoice should GET /payments/:id/vat-invoice', async () => {
+      const mockRes: ApiResponse<any> = {
+        success: true,
+        message: 'OK',
+        data: { id: 'inv-1', invoiceNumber: '0000001' }
+      };
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.getVatInvoice(paymentId);
+
+      expect(getSpy).toHaveBeenCalledWith(`/payments/${paymentId}/vat-invoice`);
+      expect(result.data?.invoiceNumber).toBe('0000001');
+    });
+
+    it('getVatInvoiceHtml should GET /payments/:id/vat-invoice/html', async () => {
+      const mockRes: ApiResponse<string> = {
+        success: true,
+        message: 'OK',
+        data: '<html><body>VAT Invoice A4</body></html>'
+      };
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.getVatInvoiceHtml(paymentId);
+
+      expect(getSpy).toHaveBeenCalledWith(`/payments/${paymentId}/vat-invoice/html`);
+      expect(result.data).toContain('VAT Invoice A4');
+    });
+
+    it('getInvoiceAuditLogs should GET /payments/invoices/audit-logs with query params', async () => {
+      const mockRes: ApiResponse<any> = {
+        success: true,
+        message: 'OK',
+        data: { items: [], totalCount: 0, pageNumber: 1, pageSize: 10, totalPages: 0 }
+      };
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValue(mockRes as any);
+
+      await paymentService.getInvoiceAuditLogs({ vatInvoiceId: 'inv-1', page: 2, pageSize: 20 });
+
+      expect(getSpy).toHaveBeenCalledWith('/payments/invoices/audit-logs?vatInvoiceId=inv-1&page=2&pageSize=20');
+    });
+
+    it('recordInvoiceAudit should POST /payments/invoices/audit-logs', async () => {
+      const auditPayload = {
+        action: 5,
+        paymentId,
+        details: 'Khách hàng xem biên lai'
+      };
+      const mockRes: ApiResponse<any> = {
+        success: true,
+        message: 'Recorded',
+        data: { id: 'log-1', details: 'Khách hàng xem biên lai' }
+      };
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.recordInvoiceAudit(auditPayload);
+
+      expect(postSpy).toHaveBeenCalledWith('/payments/invoices/audit-logs', auditPayload);
+      expect(result.data?.id).toBe('log-1');
+    });
+  });
 });

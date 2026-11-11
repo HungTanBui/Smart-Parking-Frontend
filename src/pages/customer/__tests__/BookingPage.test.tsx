@@ -17,6 +17,7 @@ import BookingPage from '../BookingPage';
 import BookingHistoryPage from '../BookingHistoryPage';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { bookingService } from '@/services/api/booking.service';
+import { paymentService } from '@/services/api/payment.service';
 import { useUserStore } from '@/stores/useUserStore';
 
 vi.mock('@/services/realtime/signalr.service', () => ({
@@ -369,6 +370,73 @@ describe('BookingPage (3-Step Wizard User Flow - Vietnamese Theme)', () => {
 
     await waitFor(() => {
       expect(screen.queryByText(/Thanh toán giữ chỗ qua cổng VNPay/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it('allows selecting PayOS (VietQR) in Step 3, opens payment modal on PayOS tab, and creates PayOS checkout URL', async () => {
+    const payosSpy = vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
+      success: true,
+      message: 'OK',
+      data: {
+        paymentId: 'pay-payos-01',
+        orderCode: 99887766,
+        transactionReference: '99887766',
+        paymentUrl: 'https://pay.payos.vn/web/99887766',
+        qrCode: '00020101021238570010A000000727',
+        amount: 75000,
+        orderInfo: 'Thanh toan dat cho BK-123456',
+        paymentLinkId: 'plink-01',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=lot-outdoor&slotCode=I07']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    // Step 1 -> Step 2
+    fireEvent.click(screen.getByTestId('agree-regulations-container'));
+    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Step 2 -> Step 3
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('payment-option-payos')).toBeInTheDocument();
+    });
+
+    // Select PayOS (VietQR) option
+    fireEvent.click(screen.getByTestId('payment-option-payos'));
+
+    const proceedPayosBtn = screen.getByRole('button', {
+      name: /Tạo đặt chỗ & Thanh toán qua PayOS \(VietQR\)/i,
+    });
+    fireEvent.click(proceedPayosBtn);
+
+    // Modal opens on PayOS tab
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Cổng thanh toán PayOS \(VietQR 24\/7\)/i)
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('payos-redirect-button')).toBeInTheDocument();
+    });
+
+    // Click PayOS redirect button
+    fireEvent.click(screen.getByTestId('payos-redirect-button'));
+
+    await waitFor(() => {
+      expect(payosSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: 75000,
+          returnUrl: expect.stringContaining('/payment/payos-return'),
+          cancelUrl: expect.stringContaining('/payment/payos-return?status=CANCELLED'),
+        })
+      );
     });
   });
 

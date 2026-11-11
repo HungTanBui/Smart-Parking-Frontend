@@ -1,0 +1,99 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { PayosReturnPage } from '../PayosReturnPage';
+import { paymentService } from '@/services/api/payment.service';
+import { bookingService } from '@/services/api/booking.service';
+
+describe('PayosReturnPage', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+  });
+
+  it('verifies orderCode via getPayosPaymentStatus, confirms booking payment, and renders success receipt', async () => {
+    const statusSpy = vi.spyOn(paymentService, 'getPayosPaymentStatus').mockResolvedValue({
+      success: true,
+      message: 'OK',
+      data: {
+        id: 'pay-tx-001',
+        userId: 'user-01',
+        amount: 645000,
+        currency: 'VND',
+        paymentMethod: 'PayOS',
+        paymentType: 'ParkingFee',
+        status: 'Completed',
+        transactionReference: '99887766',
+        gatewayTransactionNo: 'FT263149988',
+        orderReferenceId: 'res-guid-001',
+        createdAt: '2026-11-10T07:30:00Z',
+        completedAt: '2026-11-10T07:31:00Z',
+      },
+    });
+
+    const confirmSpy = vi.spyOn(bookingService, 'confirmPayment').mockResolvedValue({} as any);
+
+    render(
+      <MemoryRouter initialEntries={['/payment/payos-return?orderCode=99887766&status=PAID&cancel=false&code=00']}>
+        <PayosReturnPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('payos-return-success')).toBeInTheDocument();
+    });
+
+    expect(statusSpy).toHaveBeenCalledWith('99887766');
+    expect(confirmSpy).toHaveBeenCalledWith('res-guid-001');
+    expect(screen.getByText(/645\.000 đ/i)).toBeInTheDocument();
+    expect(screen.getByText('99887766')).toBeInTheDocument();
+    expect(screen.getByText('FT263149988')).toBeInTheDocument();
+  });
+
+  it('renders cancelled state immediately when status=CANCELLED or cancel=true', async () => {
+    vi.spyOn(paymentService, 'getPayosPaymentStatus').mockResolvedValue({
+      success: true,
+      message: 'Cancelled',
+      data: {
+        id: 'pay-tx-002',
+        userId: 'user-01',
+        amount: 645000,
+        currency: 'VND',
+        paymentMethod: 'PayOS',
+        paymentType: 'ParkingFee',
+        status: 'Cancelled',
+        transactionReference: '99887767',
+        createdAt: '2026-11-10T07:30:00Z',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/payment/payos-return?orderCode=99887767&status=CANCELLED&cancel=true']}>
+        <PayosReturnPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('payos-return-failed')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/Đã hủy thanh toán PayOS/i)).toBeInTheDocument();
+    expect(screen.getByText(/Giao dịch bị hủy/i)).toBeInTheDocument();
+  });
+
+  it('renders failed state when orderCode is missing from URL and sessionStorage', async () => {
+    render(
+      <MemoryRouter initialEntries={['/payment/payos-return']}>
+        <PayosReturnPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('payos-return-failed')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Không tìm thấy mã đơn hàng \(orderCode\) phản hồi từ cổng thanh toán PayOS/i)
+    ).toBeInTheDocument();
+  });
+});
+
