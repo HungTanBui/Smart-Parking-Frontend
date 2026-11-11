@@ -174,7 +174,7 @@ export function isBlocked(row, x, floorIndex, z = 0) {
   const { core, outerRamps } = UG_DIMENSIONS;
   if (row.code === 'A' && x + half > core.minX && x - half < core.maxX) return true;
   if (EV_TOTEM_SPOTS.some((s) => s.rowCode === row.code && s.floorIndex === floorIndex && z > s.minZ)) return true;
-  if (row.code === 'F') {
+  if (row.code === 'F' && floorIndex === 0) {
     return [outerRamps.entrance.centerX, outerRamps.exit.centerX]
       .some((cx) => Math.abs(x - cx) < outerRamps.openingHalf + half);
   }
@@ -192,7 +192,6 @@ export function generateUndergroundSlots() {
     '60C-319.45', '72A-443.12', '92B-891.07', '65A-332.90', '47E-124.68',
     '50H-112.34', '30E-998.42', '15A-348.90', '61B-771.22', '36A-434.30'
   ];
-  const occupiedLimits = [64, 50]; // B1 đông nhất, B2 vắng hơn
   let index = 1;
 
   UNDERGROUND_CONFIG.floors.forEach((floor) => {
@@ -202,19 +201,8 @@ export function generateUndergroundSlots() {
         if (isBlocked(row, x, floor.index, z)) return;
         col += 1;
 
-        const hash = (index * 37 + col * 17 + floor.index * 53 + row.code.charCodeAt(0) * 7) % 100;
-        const occupiedLimit = occupiedLimits[floor.index];
-        let status = hash < occupiedLimit ? 'occupied' : (hash < occupiedLimit + 14 ? 'reserved' : 'available');
-        if (hash % 23 === 0) status = 'maintenance';
-
-        const vehicle = status === 'occupied'
-          ? {
-              type: 'sedan',
-              color: '#f5f5f5', // cùng màu xe với bãi nhiều tầng
-              plate: plates[(hash + col) % plates.length],
-              parkedAt: `Today, ${String(7 + (hash % 11)).padStart(2, '0')}:${String((hash * 7) % 60).padStart(2, '0')}`
-            }
-          : null;
+        const status = 'available';
+        const vehicle = null;
 
         const isEV = row.code === 'G' || row.code === 'H';
 
@@ -222,6 +210,10 @@ export function generateUndergroundSlots() {
           ? row.code
           : String.fromCharCode('I'.charCodeAt(0) + (row.code.charCodeAt(0) - 'A'.charCodeAt(0)));
         const slotId = `${zoneCode}${String(col).padStart(2, '0')}`;
+        const rowPart = row.name.includes('–') ? row.name.split('–')[1].trim() : row.name;
+        const localizedRowName = floor.index === 0
+          ? row.name
+          : `Khu ${zoneCode} – ${rowPart}`;
 
         slots.push({
           id: slotId,
@@ -230,9 +222,9 @@ export function generateUndergroundSlots() {
           floorIndex: floor.index,
           floorName: floor.name,
           zoneCode: zoneCode,
-          zoneName: `${floor.shortName} · ${row.name}`,
+          zoneName: `${floor.shortName} · ${localizedRowName}`,
           rowCode: row.code,
-          rowName: row.name,
+          rowName: localizedRowName,
           col,
           position: { x, y: 0.02, z },
           worldY: floor.elevation + 0.02,
@@ -244,8 +236,8 @@ export function generateUndergroundSlots() {
           isVIP: false,
           isEV,
           vehicle,
-          reservedBy: status === 'reserved' ? `User_ID#${9100 + hash}` : null,
-          reservedUntil: status === 'reserved' ? `18:${String((hash * 3) % 60).padStart(2, '0')}` : null,
+          reservedBy: null,
+          reservedUntil: null,
           hourlyRate: isEV ? '25.000đ/giờ (EV)' : '20.000đ/giờ'
         });
       });

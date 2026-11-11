@@ -21,7 +21,21 @@ const PARTNER_LOGOS = [
 export const HeroSection: React.FC = () => {
   const navigate = useNavigate();
   const heroRef = useRef<HTMLDivElement>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+
+  // Đồng bộ ô tìm kiếm với trang tìm bãi đỗ xe qua sessionStorage
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const raw = sessionStorage.getItem('find_parking_state');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return parsed.searchQuery || '';
+      }
+    } catch {
+      // ignore
+    }
+    return '';
+  });
 
   // GSAP Entrance Timeline & Parallax Exit
   useGSAP(() => {
@@ -79,7 +93,17 @@ export const HeroSection: React.FC = () => {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    navigate('/lots/lot-central');
+    const q = searchQuery.trim();
+    if (q) {
+      navigate(`/find?q=${encodeURIComponent(q)}`);
+    } else {
+      navigate('/find');
+    }
+  };
+
+  const handleQuickLocation = (loc: string) => {
+    setSearchQuery(loc);
+    navigate(`/find?q=${encodeURIComponent(loc)}`);
   };
 
   const handleRegisterClick = () => {
@@ -135,7 +159,7 @@ export const HeroSection: React.FC = () => {
             </button>
 
             <button
-              onClick={() => navigate('/lots/lot-central')}
+              onClick={() => navigate('/find')}
               className="btn-landing-sweep-white px-5 sm:px-6 py-3 rounded-[12px] bg-white/15 hover:bg-white/25 border border-white/30 hover:border-white/50 text-white font-semibold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 group shadow-md transition-all"
             >
               <MapPin size={16} className="text-[#4ade80]" />
@@ -172,7 +196,7 @@ export const HeroSection: React.FC = () => {
                 <button
                   key={i}
                   type="button"
-                  onClick={() => navigate('/lots/lot-central')}
+                  onClick={() => handleQuickLocation(loc)}
                   className="text-xs px-3 py-1 rounded-full bg-black/50 border border-white/20 text-gray-200 hover:border-[#10b981] hover:text-white transition-all cursor-pointer"
                 >
                   {loc}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
-import { ShieldAlert, Car, X } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
@@ -13,6 +13,7 @@ import ParkingCanvas from '@/three-engine/ParkingCanvas';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import UndergroundParkingSVGMap from '@/components/lot-detail/UndergroundParkingSVGMap';
+import DiagonalParkingSVGMap from '@/components/lot-detail/DiagonalParkingSVGMap';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
@@ -59,7 +60,17 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(null);
 
-  const isOutdoor =
+  const isDiagonal =
+    lotId === 'lot-diagonal' ||
+    lotId === 'lot-outdoor-d' ||
+    lotId === 'lot-d' ||
+    lotId?.includes('diagonal') ||
+    (staffMatchedLot?.code?.toLowerCase().includes('diagonal') ?? false) ||
+    (staffMatchedLot?.name?.toLowerCase().includes('ngoài trời d') ?? false) ||
+    (facilityInfo?.name?.toLowerCase().includes('ngoài trời d') ?? false) ||
+    (facilityInfo?.name?.toLowerCase().includes('diagonal') ?? false);
+
+  const isOutdoor = !isDiagonal && (
     lotId === 'lot-outdoor' ||
     lotId === 'lot-b' ||
     lotId?.includes('outdoor') ||
@@ -67,7 +78,8 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     staffMatchedLot?.id?.toLowerCase() === '173144ff-f269-407c-921c-a38255947946' ||
     (staffMatchedLot?.code?.toLowerCase().includes('outdoor') ?? false) ||
     (staffMatchedLot?.name?.toLowerCase().includes('ngoài trời') ?? false) ||
-    (facilityInfo?.name?.toLowerCase().includes('ngoài trời') ?? false);
+    (facilityInfo?.name?.toLowerCase().includes('ngoài trời') ?? false)
+  );
 
   const isUnderground =
     lotId === 'lot-underground' ||
@@ -79,10 +91,11 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   // Backend code của bãi xe (truyền cho facility-info và danh sách slot)
   const lotCode = isStaff
-    ? (staffMatchedLot?.code || staffMatchedLot?.id || (isUnderground ? 'lot-underground' : isOutdoor ? 'lot-outdoor' : 'bai-xe-nguyen-hue'))
-    : (isUnderground ? 'lot-underground' : isOutdoor ? 'lot-outdoor' : (lotId === 'lot-central' ? 'bai-xe-nguyen-hue' : lotId));
+    ? (staffMatchedLot?.code || staffMatchedLot?.id || (isDiagonal ? 'lot-diagonal' : isUnderground ? 'lot-underground' : isOutdoor ? 'lot-outdoor' : 'bai-xe-nguyen-hue'))
+    : (isDiagonal ? 'lot-diagonal' : isUnderground ? 'lot-underground' : isOutdoor ? 'lot-outdoor' : (lotId === 'lot-central' ? 'bai-xe-nguyen-hue' : lotId));
 
   const formatFloorName = (name: string, index: number) => {
+    if (isDiagonal) return 'Ngoài trời';
     if (isUnderground) return index === 0 ? 'Tầng B1' : 'Tầng B2';
     if (index === 0) return 'Tầng G';
     if (index > 0) return `Tầng ${index}`;
@@ -152,10 +165,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     return '2d';
   });
 
-  // Mặc định: Nếu ở chế độ 2D -> xem tầng G / Mặt sân (0); Nếu ở 3D -> mặc định xem toàn cảnh (null)
+  // Mặc định: Nếu ở chế độ 2D -> xem tầng G / Tầng B1 (0); Nếu ở 3D -> mặc định xem toàn cảnh (null)
   const [currentFloor, setCurrentFloor] = useState<number | null>(() => {
     if (linkedSlot && !isOutdoor) return linkedFloor;
-    if (isUnderground) return null;
     const initialView = isStaff ? '2d' : (searchParams.get('view') || (location.pathname.endsWith('/map') ? '3d' : '2d'));
     if (initialView === '3d' || initialView === 'sky') {
       return isOutdoor ? 0 : null;
@@ -180,7 +192,32 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
           ...info,
           imageUrl:
             info.imageUrl ||
-            (isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg'),
+            (isDiagonal ? '/lot-outdoor-d.jpg' : isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg'),
+        });
+      } else if (isDiagonal) {
+        setFacilityInfo({
+          id: 'lot-diagonal',
+          code: 'lot-diagonal',
+          name: 'Bãi xe ngoài trời D',
+          address: '1 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
+          totalFloors: 1,
+          totalCapacity: 144,
+          availableSlots: 62,
+          occupiedSlots: 60,
+          reservedSlots: 22,
+          maintenanceSlots: 0,
+          width: 116,
+          depth: 120,
+          floorHeight: 0,
+          imageUrl: '/lot-outdoor-d.jpg',
+          floors: [
+            {
+              floorNumber: 0,
+              name: 'Ngoài trời',
+              totalSlots: 144,
+              availableSlots: 62,
+            },
+          ],
         });
       } else if (isOutdoor) {
         setFacilityInfo({
@@ -238,13 +275,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             },
           ],
         });
-      } else if (!isStaff && params.lotId && !['lot-central', 'lot-a'].includes(params.lotId)) {
+      } else if (!isStaff && params.lotId && !['lot-central', 'lot-a', 'lot-outdoor', 'lot-b', 'lot-underground', 'lot-c', 'lot-diagonal', 'lot-outdoor-d', 'lot-d'].includes(params.lotId)) {
         // An unknown id ("/lots/B/map") used to show lot A silently (team audit 29/10)
         toast.error('Không tìm thấy bãi xe này.');
         navigate('/find', { replace: true });
       }
     });
-  }, [lotCode, isOutdoor, isUnderground, isStaff, params.lotId, navigate]);
+  }, [lotCode, isOutdoor, isUnderground, isDiagonal, isStaff, params.lotId, navigate]);
 
   // Khi hoàn thành chuyển động thu gọn/mở rộng sidebar, cập nhật resize 1 lần để Three.js căn nét tuyệt đối
   useEffect(() => {
@@ -553,57 +590,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               </div>
             )}
 
-            {/* Nút đặt chỗ ở góc trên bên trái của khu vực hiển thị mô hình bãi xe */}
-            {!isStaff && (
-              <div className="absolute top-3.5 left-4 md:left-6 z-20 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedSpot) {
-                      handleBookSpot(selectedSpot.id);
-                    } else {
-                      navigate(`/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotName=${encodeURIComponent(lotName)}`);
-                    }
-                  }}
-                  className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xl transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-[0.98] ${
-                    selectedSpot
-                      ? 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-[var(--primary-glow)] ring-2 ring-[var(--primary)]/30'
-                      : 'bg-[var(--bg-surface)]/90 hover:bg-[var(--primary)] hover:text-[var(--on-primary)] backdrop-blur-md border border-[var(--border-main)] text-[var(--text-main)] group'
-                  }`}
-                  title={selectedSpot ? `Đặt chỗ ô ${selectedSpot.id}` : 'Đặt chỗ bãi xe này'}
-                >
-                  <Car className={`size-4 ${selectedSpot ? '' : 'text-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors'}`} />
-                  <span>
-                    {selectedSpot ? (
-                      <>
-                        Đặt chỗ ô <span className="font-mono text-sm sm:text-base font-extrabold">{selectedSpot.id}</span>
-                        {selectedSpot.zone && (
-                          <span className="text-xs font-normal opacity-90 ml-1">({selectedSpot.zone})</span>
-                        )}
-                      </>
-                    ) : (
-                      'Đặt chỗ'
-                    )}
-                  </span>
-                </button>
 
-                {selectedSpot && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedSpot(null);
-                      setFocusSlot(null);
-                      bus.emit('slot:clear-selection');
-                    }}
-                    className="p-2.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] shadow-xl transition-all cursor-pointer"
-                    title="Hủy chọn ô"
-                    aria-label="Hủy chọn ô"
-                  >
-                    <X className="size-4" />
-                  </button>
-                )}
-              </div>
-            )}
 
             {/* Floating Floor Selector at Top Right */}
             <div className="absolute top-1.5 md:top-2 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
@@ -619,7 +606,8 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                 </button>
               )}
               {floorList.map((fl) => {
-                const isActive = isOutdoor || currentFloor === fl.index;
+                const activeFloorIndex = viewMode === '2d' ? (currentFloor ?? 0) : currentFloor;
+                const isActive = isOutdoor || activeFloorIndex === fl.index;
                 return (
                   <button
                     key={fl.index}
@@ -656,18 +644,21 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                       setCurrentFloor(slot.floorIndex);
                     }
                     const cleanId = cleanSlotCode(slot.id);
-                    const rawFName = isOutdoor
+                    const rawFName = (isDiagonal || isOutdoor)
                       ? 'Ngoài trời'
                       : (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                    const fName = isOutdoor ? 'Ngoài trời' : formatFloorName(rawFName, slot.floorIndex ?? 0);
-                    const rowLabel = isOutdoor
-                      ? (slot.zoneName || slot.rowName || `Ngoài trời - Zone ${slot.zoneCode || ''}`).replace(/ngoài trời - zone/gi, 'Ngoài trời - Zone')
-                      : (slot.rowName || (slot.rowCode ? `Zone ${slot.rowCode}` : 'Zone A')).replace(/^Khu\s+/i, 'Zone ').replace(/^zone\s+/i, 'Zone ');
+                    const fName = (isDiagonal || isOutdoor) ? 'Ngoài trời' : formatFloorName(rawFName, slot.floorIndex ?? 0);
+                    const rawRow = (slot.zoneName || slot.rowName || (slot.zoneCode || slot.rowCode ? `Zone ${slot.zoneCode || slot.rowCode}` : 'Zone A'))
+                      .replace(/\s*\([^)]*\)/g, '')
+                      .replace(/\s*[-–—].*$/, '')
+                      .replace(/^(khu|zone)\s+/i, '')
+                      .trim();
+                    const rowLabel = rawRow ? `Zone ${rawRow}` : 'Zone A';
                     setSelectedSpot({
                       id: cleanId,
                       floorName: fName,
                       zone: rowLabel,
-                      pricePer90Min: '30.000 đ',
+                      pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
                       isNearElevator: slot.col <= 4,
                       status: slot.status,
                       vehicle: slot.vehicle,
@@ -679,7 +670,30 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
             {viewMode === '2d' && (
               <div className="w-full h-full">
-                {isUnderground ? (
+                {isDiagonal ? (
+                  <DiagonalParkingSVGMap
+                    lotId={lotId}
+                    selectedSlotId={selectedSpot?.id}
+                    className="w-full h-full"
+                    isStaff={isStaff}
+                    onSlotSelect={(slot) => {
+                      if (!slot) {
+                        setSelectedSpot(null);
+                        return;
+                      }
+                      const cleanId = cleanSlotCode(slot.id);
+                      setSelectedSpot({
+                        id: cleanId,
+                        floorName: 'Ngoài trời',
+                        zone: slot.zoneName || `Zone ${slot.zoneCode || ''}`,
+                        pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
+                        isNearElevator: false,
+                        status: slot.status,
+                        vehicle: slot.vehicle,
+                      });
+                    }}
+                  />
+                ) : isUnderground ? (
                   <UndergroundParkingSVGMap
                     lotId={lotId}
                     floorId={currentFloor}
@@ -696,13 +710,14 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                       }
                       const cleanId = cleanSlotCode(slot.id);
                       const fName = formatFloorName(slot.floorName || (slot.floorIndex === 0 ? 'Tầng B1' : 'Tầng B2'), slot.floorIndex ?? 0);
-                      const rowLabel = slot.rowName || (slot.rowCode ? `Khu ${slot.rowCode}` : 'Zone A');
+                      const zoneLetter = slot.zoneCode || slot.rowCode || 'A';
+                      const rowLabel = slot.rowName || slot.zoneName || `Khu ${zoneLetter}`;
                       setSelectedSpot({
                         id: cleanId,
                         floorName: fName,
                         zone: rowLabel,
                         pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
-                        isNearElevator: slot.col <= 4 || (slot.rowCode === 'A' && Math.abs(slot.position?.x ?? 0) < 8),
+                        isNearElevator: slot.col <= 4 || ((slot.rowCode === 'A' || slot.zoneCode === 'I') && Math.abs(slot.position?.x ?? 0) < 8),
                         status: slot.status,
                         vehicle: slot.vehicle,
                       });
@@ -719,10 +734,17 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                         setSelectedSpot(null);
                         return;
                       }
+                      const rawZone = (slot.zoneName || slot.rowName || (slot.zoneCode ? `Zone ${slot.zoneCode}` : 'Zone A'))
+                        .replace(/\s*\([^)]*\)/g, '')
+                        .replace(/\s*[-–—].*$/, '')
+                        .replace(/ngoài trời\s*-\s*zone/gi, '')
+                        .replace(/^(khu|zone)\s+/i, '')
+                        .trim();
+                      const cleanZone = rawZone ? `Zone ${rawZone}` : 'Zone A';
                       setSelectedSpot({
                         id: slot.id,
                         floorName: 'Ngoài trời',
-                        zone: (slot.zoneName || slot.rowName || `Ngoài trời - Zone ${slot.zoneCode || ''}`).replace(/ngoài trời - zone/gi, 'Ngoài trời - Zone'),
+                        zone: cleanZone,
                         pricePer90Min: slot.isEV ? '35.000 đ' : '30.000 đ',
                         isNearElevator: false,
                         status: slot.status,
@@ -745,7 +767,12 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                       const cleanId = cleanSlotCode(slot.id);
                       const rawFName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
                       const fName = formatFloorName(rawFName, slot.floorIndex ?? 0);
-                      const rowLabel = (slot.rowName || (slot.rowCode ? `zone ${slot.rowCode}` : 'zone A')).replace(/^Khu\s+/i, 'zone ');
+                      const rawZone = (slot.rowName || (slot.rowCode ? `Zone ${slot.rowCode}` : 'Zone A'))
+                        .replace(/\s*\([^)]*\)/g, '')
+                        .replace(/\s*[-–—].*$/, '')
+                        .replace(/^(khu|zone)\s+/i, '')
+                        .trim();
+                      const rowLabel = rawZone ? `Zone ${rawZone}` : 'Zone A';
                       setSelectedSpot({
                         id: cleanId,
                         floorName: fName,
@@ -763,9 +790,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
           </div>
 
-          {/* Dòng chú thích, hướng dẫn bên dưới (đã loại bỏ dòng chọn ô cho khách theo yêu cầu) */}
+          {/* Dòng chú thích, hướng dẫn bên dưới & thông tin ô đã chọn */}
           <MapLegend
-            selectedSpot={isStaff ? selectedSpot : null}
+            selectedSpot={selectedSpot}
             isStaff={isStaff}
             occupiedPlate={isStaff ? (activeSession?.entryLicensePlate || selectedSpot?.vehicle?.plate) : undefined}
             onOpenSessionDetail={isStaff ? () => setIsDetailModalOpen(true) : undefined}

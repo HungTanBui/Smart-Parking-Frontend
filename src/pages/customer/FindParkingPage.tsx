@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   MapPin,
   Navigation,
@@ -152,6 +152,32 @@ export const PARKING_LOTS: ParkingLotSummary[] = [
     status: 'available',
     tags: ['Bãi trong nhà', 'Có sạc EV'],
   },
+  {
+    id: 'lot-diagonal',
+    name: 'Bãi xe ngoài trời D',
+    distance: '8,5 km',
+    distanceMeters: 8500,
+    availableSpots: 62,
+    totalSpots: 144,
+    priceDisplay: '25.000 đ/90 phút',
+    unitPrice: '25.000 đ',
+    hourlyPrice: 15000,
+    capacityText: '144 ô',
+    openingHours: '24/7',
+    address: '1 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
+    rating: 4.8,
+    reviewsCount: 95,
+    thumbnail: '/lot-outdoor-d.jpg',
+    routeId: 'lot-diagonal',
+    lat: 10.8505,
+    lng: 106.7717,
+    hasCanopy: false,
+    isIndoor: false,
+    hasEV: true,
+    isOpen: true,
+    status: 'available',
+    tags: ['Ngoài trời', 'Có sạc EV', 'Không gian mở'],
+  },
 ];
 
 const LEAFLET_CSS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -187,14 +213,41 @@ const PRICE_MIN = 0;
 const PRICE_MAX = 60000;
 const PRICE_STEP = 5000;
 
+interface SavedFindParkingState {
+  isSidebarOpen?: boolean;
+  searchQuery?: string;
+  activeFilter?: 'all' | 'open' | 'available' | 'canopy' | 'ev' | 'indoor';
+  selectedTags?: string[];
+  selectedLotId?: string | null;
+  isDetailOpen?: boolean;
+}
+
+const getSavedFindState = (): SavedFindParkingState | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem('find_parking_state');
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return null;
+};
+
 export default function FindParkingPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const theme = useThemeStore((state) => state.theme);
 
-  // Search & Filter State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'available' | 'canopy' | 'ev' | 'indoor'>('all');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const urlQuery = searchParams.get('q') || searchParams.get('search') || '';
+  const savedState = useMemo(() => getSavedFindState(), []);
+
+  // Search & Filter State (tự động đồng bộ với ô tìm kiếm ngoài Landing Page và khôi phục khi quay lại)
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (urlQuery) return urlQuery;
+    return savedState?.searchQuery ?? '';
+  });
+  const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'available' | 'canopy' | 'ev' | 'indoor'>(savedState?.activeFilter ?? 'all');
+  const [selectedTags, setSelectedTags] = useState<string[]>(savedState?.selectedTags ?? []);
   const [minPrice, setMinPrice] = useState<number>(PRICE_MIN);
   const [maxPrice, setMaxPrice] = useState<number>(PRICE_MAX);
 
@@ -224,8 +277,8 @@ export default function FindParkingPage() {
 
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
-  const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
-  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(savedState?.selectedLotId ?? null);
+  const [isDetailOpen, setIsDetailOpen] = useState(savedState?.isDetailOpen ?? false);
   const [isDetailExiting, setIsDetailExiting] = useState(false);
   const exitTimeoutRef = useRef<any>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -233,7 +286,19 @@ export default function FindParkingPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    if (urlQuery) return true;
+    return savedState?.isSidebarOpen ?? false;
+  });
+
+  // Khi URL search query thay đổi (từ landing page hoặc navigation ngoài)
+  useEffect(() => {
+    const q = searchParams.get('q') || searchParams.get('search');
+    if (q !== null && q !== undefined) {
+      setSearchQuery(q);
+      setIsSidebarOpen(true);
+    }
+  }, [searchParams]);
   const filterChipBase = 'px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)]';
   const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]';
   const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold shadow-2xs';
@@ -260,6 +325,26 @@ export default function FindParkingPage() {
     if (minPrice > PRICE_MIN || maxPrice < PRICE_MAX) set.add(`price-${minPrice}-${maxPrice}`);
     return set.size;
   }, [selectedTags, activeFilter, selectedRadius, minPrice, maxPrice]);
+
+  // Lưu trạng thái tìm kiếm vào sessionStorage để khi vào bãi đỗ và quay ra vẫn giữ nguyên giao diện
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      sessionStorage.setItem(
+        'find_parking_state',
+        JSON.stringify({
+          isSidebarOpen,
+          searchQuery,
+          activeFilter,
+          selectedTags,
+          selectedLotId,
+          isDetailOpen,
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }, [isSidebarOpen, searchQuery, activeFilter, selectedTags, selectedLotId, isDetailOpen]);
 
   // Helper phân loại 2 trạng thái: Hết chỗ (Đỏ: full) và Còn chỗ (Xanh: available)
   const getLotAvailabilityStatus = useCallback((lot?: ParkingLotSummary | null): 'full' | 'available' => {
@@ -387,6 +472,7 @@ export default function FindParkingPage() {
       { id: 'lot-central', code: 'bai-xe-nguyen-hue' },
       { id: 'lot-outdoor', code: 'lot-outdoor' },
       { id: 'lot-underground', code: 'lot-underground' },
+      { id: 'lot-diagonal', code: 'lot-diagonal' },
     ];
 
     const fetchAllFacilities = () => {
@@ -493,10 +579,17 @@ export default function FindParkingPage() {
   // Tổng hợp thông tin bãi xe chuẩn như tab Đặt chỗ
   const lotDetails = useMemo(() => {
     if (!selectedLot) return null;
-    const isOutdoor =
+    const isDiagonal =
+      selectedLot.id === 'lot-diagonal' ||
+      selectedLot.id === 'lot-outdoor-d' ||
+      selectedLot.id?.includes('diagonal') ||
+      selectedLot.name.toLowerCase().includes('ngoài trời d');
+
+    const isOutdoor = !isDiagonal && (
       selectedLot.id === 'lot-outdoor' ||
       selectedLot.id?.includes('outdoor') ||
-      selectedLot.name.toLowerCase().includes('ngoài trời');
+      selectedLot.name.toLowerCase().includes('ngoài trời')
+    );
 
     const isUnderground =
       selectedLot.id === 'lot-underground' ||
@@ -507,22 +600,24 @@ export default function FindParkingPage() {
 
     const name = dbInfo?.name || selectedLot.name;
     const address = dbInfo?.address || selectedLot.address;
-    const totalCapacity = dbInfo?.totalCapacity || (isUnderground ? 272 : isOutdoor ? 232 : 401);
+    const totalCapacity = dbInfo?.totalCapacity || (isDiagonal ? 144 : isUnderground ? 272 : isOutdoor ? 232 : 401);
     const availableSlots = dbInfo?.availableSlots ?? selectedLot.availableSpots;
-    const occupiedSlots = dbInfo?.occupiedSlots ?? (isUnderground ? 65 : isOutdoor ? 108 : 195);
-    const reservedSlots = dbInfo?.reservedSlots ?? (isUnderground ? 22 : isOutdoor ? 56 : 99);
-    const maintenanceSlots = dbInfo?.maintenanceSlots ?? (isUnderground ? 0 : isOutdoor ? 0 : 21);
-    const totalFloors = dbInfo?.totalFloors || (isUnderground ? 2 : isOutdoor ? 1 : 4);
-    const width = dbInfo?.width || (isUnderground ? 88 : isOutdoor ? 120 : 86);
-    const depth = dbInfo?.depth || (isUnderground ? 49.2 : isOutdoor ? 60 : 42);
-    const floorHeight = dbInfo?.floorHeight || (isUnderground ? 3.6 : isOutdoor ? 4.0 : 3.8);
+    const occupiedSlots = dbInfo?.occupiedSlots ?? (isDiagonal ? 60 : isUnderground ? 65 : isOutdoor ? 108 : 195);
+    const reservedSlots = dbInfo?.reservedSlots ?? (isDiagonal ? 22 : isUnderground ? 22 : isOutdoor ? 56 : 99);
+    const maintenanceSlots = dbInfo?.maintenanceSlots ?? 0;
+    const totalFloors = dbInfo?.totalFloors || (isUnderground ? 2 : (isDiagonal || isOutdoor) ? 1 : 4);
+    const width = dbInfo?.width || (isDiagonal ? 116 : isUnderground ? 88 : isOutdoor ? 120 : 86);
+    const depth = dbInfo?.depth || (isDiagonal ? 120 : isUnderground ? 49.2 : isOutdoor ? 60 : 42);
+    const floorHeight = dbInfo?.floorHeight || (isUnderground ? 3.6 : (isDiagonal || isOutdoor) ? 0 : 3.8);
     const imageUrl =
-      dbInfo?.imageUrl || selectedLot.thumbnail || (isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
+      dbInfo?.imageUrl || selectedLot.thumbnail || (isDiagonal ? '/lot-outdoor-d.jpg' : isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
     const rating = dbInfo?.rating ?? selectedLot.rating ?? (isOutdoor ? 4.8 : 4.9);
     const reviewCount = dbInfo?.reviewCount ?? selectedLot.reviewsCount ?? (isOutdoor ? 342 : 875);
     const pricing = pricingMap[selectedLot.id];
-    const basePrice = pricing ? `${pricing.firstBlockPrice.toLocaleString('vi-VN')} đ` : isOutdoor ? '25.000 đ' : '30.000 đ';
-    const areaSubtext = isOutdoor
+    const basePrice = pricing ? `${pricing.firstBlockPrice.toLocaleString('vi-VN')} đ` : (isDiagonal || isOutdoor) ? '25.000 đ' : '30.000 đ';
+    const areaSubtext = isDiagonal
+      ? 'Linh Chiểu, TP. Thủ Đức • 1 Võ Văn Ngân'
+      : isOutdoor
       ? 'Nhiêu Lộc, TP. Hồ Chí Minh • 550 Cách Mạng Tháng Tám'
       : 'Diên Hồng, TP. Hồ Chí Minh • 332 Tô Hiến Thành';
 
@@ -538,7 +633,7 @@ export default function FindParkingPage() {
             { floorNumber: 0, name: 'Tầng B1', totalSlots: 133, availableSlots: 85 },
             { floorNumber: 1, name: 'Tầng B2', totalSlots: 139, availableSlots: 100 },
           ]
-        : isOutdoor
+        : (isDiagonal || isOutdoor)
           ? [{ floorNumber: 0, name: 'Ngoài trời', totalSlots: totalCapacity, availableSlots }]
           : [
             { floorNumber: 0, name: 'Tầng G', totalSlots: 101, availableSlots: 23 },
@@ -771,6 +866,16 @@ export default function FindParkingPage() {
     }
     flyToLotWithOffset(lot, openDetail);
   }, [flyToLotWithOffset]);
+
+  // Tự động định vị đến bãi đỗ xe phù hợp đầu tiên khi tìm kiếm từ Landing Page sang
+  const hasAutoCenteredUrlQueryRef = useRef(false);
+  useEffect(() => {
+    if (!hasAutoCenteredUrlQueryRef.current && urlQuery && displayedLots.length > 0 && mapInstanceRef.current && isMapReady) {
+      hasAutoCenteredUrlQueryRef.current = true;
+      const first = displayedLots[0];
+      flyToLotWithOffset(first, false);
+    }
+  }, [urlQuery, displayedLots, isMapReady, flyToLotWithOffset]);
 
   // ── Leaflet Dynamic Loader & Real Map Initialization ──────────────────────
   useEffect(() => {
