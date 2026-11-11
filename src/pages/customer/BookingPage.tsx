@@ -168,9 +168,26 @@ const DEFAULT_LOTS: ParkingLotOption[] = [
     availableSlots: 185,
     type: 'Bãi xe hầm ngầm',
   },
+  {
+    id: 'lot-diagonal',
+    name: 'Bãi xe ngoài trời D',
+    address: '1 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
+    totalSlots: 144,
+    availableSlots: 62,
+    type: 'Bãi ngoài trời',
+  },
 ];
 
 const getFallbackAvailableSlots = (targetLotId: string): AvailableSlotItem[] => {
+  if (targetLotId.includes('diagonal') || targetLotId === 'lot-diagonal' || targetLotId === 'lot-outdoor-d') {
+    return [
+      { id: 'A01', slotCode: 'A01', floorNumber: 0, floorName: 'Ngoài trời', type: 'standard' },
+      { id: 'B01', slotCode: 'B01', floorNumber: 0, floorName: 'Ngoài trời', type: 'standard' },
+      { id: 'C01', slotCode: 'C01', floorNumber: 0, floorName: 'Ngoài trời', type: 'standard' },
+      { id: 'D01', slotCode: 'D01', floorNumber: 0, floorName: 'Ngoài trời', type: 'standard' },
+      { id: 'EV01', slotCode: 'EV01', floorNumber: 0, floorName: 'Ngoài trời', type: 'ev' },
+    ];
+  }
   if (targetLotId.includes('outdoor')) {
     return [
       { id: 'O-01', slotCode: 'O-01', floorNumber: 0, floorName: 'Ngoài trời', type: 'standard' },

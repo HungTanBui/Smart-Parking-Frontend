@@ -66,6 +66,7 @@ describe('FindParkingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockOutdoorSlots = 68;
+    sessionStorage.clear();
   });
 
   it('should render search bar, 2 parking lots, and header correctly', () => {
@@ -80,12 +81,13 @@ describe('FindParkingPage', () => {
 
     // Section title
     expect(screen.getByText('Gần bạn')).toBeInTheDocument();
-    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
 
     // Lots in sidebar
     expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Bãi xe ngầm C/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Bãi xe ngoài trời D/).length).toBeGreaterThan(0);
 
     // Check map controls
     expect(screen.getByTitle('Phóng to')).toBeInTheDocument();
@@ -385,15 +387,15 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
-    // Initial state: 3 lots visible
-    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
+    // Initial state: 4 lots visible
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
 
     // Click "Còn chỗ" filter chip
     const availableChip = screen.getByRole('button', { name: 'Còn chỗ' });
     fireEvent.click(availableChip);
 
-    // Filtered to available lots only (3 lots with available spots > 0)
-    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
+    // Filtered to available lots only (4 lots with available spots > 0)
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
 
     // Clear filter button appears
     const clearBtn = screen.getByTitle('Xóa bộ lọc');
@@ -402,7 +404,7 @@ describe('FindParkingPage', () => {
     // Clicking active filter chip again toggles it off (returns to 'all')
     fireEvent.click(availableChip);
     expect(screen.queryByTitle('Xóa bộ lọc')).not.toBeInTheDocument();
-    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
 
     // Open "Bộ lọc" dropdown
     const filterBtn = screen.getByTitle('Các bộ lọc bổ sung');
@@ -413,8 +415,8 @@ describe('FindParkingPage', () => {
     const evOption = screen.getByRole('button', { name: /Có sạc EV/i });
     fireEvent.click(evOption);
 
-    // Both outdoor lot and underground lot have EV
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    // Outdoor lot B, underground lot C, and diagonal lot D have EV (3 lots)
+    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
 
     // Verify feature tags are rendered on outdoor lot
     expect(screen.getAllByText('Có sạc EV').length).toBeGreaterThan(0);
@@ -424,7 +426,7 @@ describe('FindParkingPage', () => {
     // Click "Xóa lọc" to reset
     const resetBtn = screen.getByTitle('Xóa bộ lọc');
     fireEvent.click(resetBtn);
-    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
   });
 
   it('should toggle ascending and descending sort order when clicking sort order button', () => {
@@ -445,10 +447,10 @@ describe('FindParkingPage', () => {
 
     expect(getFirstLotTitle()).toContain('Bãi xe nhiều tầng A');
 
-    // Click to toggle to descending (farthest first: Ngoài trời B 1800m)
+    // Click to toggle to descending (farthest first: Bãi xe ngoài trời D 8,5 km)
     fireEvent.click(sortBtn);
     expect(screen.getByText('Xa → Gần')).toBeInTheDocument();
-    expect(getFirstLotTitle()).toContain('Bãi xe ngầm C');
+    expect(getFirstLotTitle()).toContain('Bãi xe ngoài trời D');
 
     // Click again to toggle back to ascending (closest first: Bãi xe nhiều tầng A 600m)
     fireEvent.click(sortBtn);
@@ -473,7 +475,7 @@ describe('FindParkingPage', () => {
 
     // Click again to toggle off
     fireEvent.click(indoorChip);
-    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
   });
 
   it('should render locate vehicle button on map controls and trigger vehicle location', () => {
@@ -602,20 +604,20 @@ describe('FindParkingPage', () => {
     fireEvent.change(sortSelect, { target: { value: 'price' } });
     expect(sortSelect.value).toBe('price');
 
-    // Default price order is asc ("Rẻ → Đắt"): lot-outdoor (15k) should appear before lot-central (20k)
+    // Default price order is asc ("Rẻ → Đắt"): 15k lots (outdoor, diagonal) appear before 20k lots (central, underground)
     expect(screen.getByText('Rẻ → Đắt')).toBeInTheDocument();
     const cards = screen.getAllByTestId(/^lot-card-/);
     expect(cards[0]).toHaveAttribute('data-testid', 'lot-card-lot-outdoor');
-    expect(cards[1]).toHaveAttribute('data-testid', 'lot-card-lot-central');
+    expect(cards[1]).toHaveAttribute('data-testid', 'lot-card-lot-diagonal');
 
-    // Click sort toggle button to switch to desc ("Đắt → Rẻ"): lot-central (20k) should appear before lot-outdoor (15k)
+    // Click sort toggle button to switch to desc ("Đắt → Rẻ"): 20k lots (central, underground) appear before 15k lots
     const toggleBtn = screen.getByTestId('btn-toggle-sort-order');
     fireEvent.click(toggleBtn);
     expect(screen.getByText('Đắt → Rẻ')).toBeInTheDocument();
 
     const descCards = screen.getAllByTestId(/^lot-card-/);
     expect(descCards[0]).toHaveAttribute('data-testid', 'lot-card-lot-central');
-    expect(descCards[2]).toHaveAttribute('data-testid', 'lot-card-lot-outdoor');
+    expect(descCards[1]).toHaveAttribute('data-testid', 'lot-card-lot-underground');
   });
 
   it('should display EV badge on lot card with EV charging station', () => {

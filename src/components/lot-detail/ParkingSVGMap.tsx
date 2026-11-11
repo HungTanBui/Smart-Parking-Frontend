@@ -67,27 +67,6 @@ const FloorStaticOverlay = React.memo<FloorStaticOverlayProps>(({
         strokeWidth="0.25"
       />
 
-      {/* ── Mũi tên dẫn đường nội bộ (nhỏ và mảnh) ── */}
-      <g className="traffic-arrows-slim" opacity="0.4">
-        {/* Làn Nam (y = 9.4) -> Hướng Đông ➔ */}
-        <line x1="-20" y1="9.4" x2="-14" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-        <line x1="-4" y1="9.4" x2="2" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-        <line x1="12" y1="9.4" x2="18" y2="9.4" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-
-        {/* Làn Đông (x = 32.5) -> Hướng Bắc ⬆ */}
-        <line x1="32.5" y1="6" x2="32.5" y2="0" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-        <line x1="32.5" y1="-3" x2="32.5" y2="-8" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-
-        {/* Làn Bắc (y = -10.3) -> Hướng Tây ⬅ */}
-        <line x1="18" y1="-10.3" x2="12" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-        <line x1="2" y1="-10.3" x2="-4" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-        <line x1="-14" y1="-10.3" x2="-20" y2="-10.3" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-
-        {/* Làn Tây (x = -32.5) -> Hướng Nam ⬇ */}
-        <line x1="-32.5" y1="-6" x2="-32.5" y2="0" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-        <line x1="-32.5" y1="3" x2="-32.5" y2="7" stroke="var(--text-muted)" strokeWidth="0.25" markerEnd="url(#arrow-slim)" />
-      </g>
-
       {/* ── Thang máy & Thang bộ ── */}
       <g transform="translate(-15, -22.5)">
         <rect x="-6.5" y="-1.8" width="13" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
@@ -367,11 +346,16 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
       setSuppressedHoverId(null);
       setInternalSelectedId(cleanId);
       const live = liveSlotsMap[cleanId] || liveSlotsMap[slot.id];
+      const effStatus = live ? live.status : (slot.status || 'available');
       const eff = {
         ...slot,
         id: cleanId,
-        status: live ? live.status : slot.status,
-        vehicle: live?.plate ? { ...(slot.vehicle || {}), plate: live.plate } : slot.vehicle,
+        status: effStatus,
+        vehicle: live?.plate
+          ? { ...(slot.vehicle || {}), plate: live.plate }
+          : effStatus === 'available'
+            ? null
+            : slot.vehicle,
       };
       onSlotSelect?.(eff);
     }

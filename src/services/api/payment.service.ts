@@ -113,6 +113,7 @@ export interface PaymentTransactionResult {
   orderReferenceId?: string | null;
   userId?: string | null;
   amount: number;
+  currency?: string | null;
   paymentMethod: PaymentMethod | string;
   paymentType: PaymentType | string;
   status: PaymentStatus;

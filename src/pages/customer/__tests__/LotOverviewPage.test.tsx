@@ -270,18 +270,22 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       expect(screen.getAllByText('A02').length).toBeGreaterThan(0);
     });
 
-    it('does not render bottom slot selection bar and renders booking button in top-left corner', () => {
+    it('renders bottom slot selection bar with slot info and renders booking button', () => {
       renderWithLotId('lot-outdoor');
       act(() => {
         selectSlotOnPage({ lotCode: 'lot-outdoor', slotCode: 'A02', floorNumber: 0 });
       });
 
-      // Bottom bar "Ô ĐÃ CHỌN:" should NOT be rendered for customer
-      expect(screen.queryByText(/Ô ĐÃ CHỌN:/i)).not.toBeInTheDocument();
+      // Bottom bar "Ô ĐÃ CHỌN:" should be rendered with slot information
+      expect(screen.getByText(/Ô đã chọn:/i)).toBeInTheDocument();
+      expect(screen.getAllByText('A02').length).toBeGreaterThan(0);
 
-      // Top-left booking button should be present
-      const bookingBtn = screen.getByRole('button', { name: /Đặt chỗ ô A02/i });
-      expect(bookingBtn).toBeInTheDocument();
+      // Confirm booking button in bottom bar should be present
+      const confirmBtn = screen.getByRole('button', { name: /Xác nhận đặt/i });
+      expect(confirmBtn).toBeInTheDocument();
+
+      // Top-left floating button has been removed to avoid duplicate action buttons
+      expect(screen.queryByRole('button', { name: /Đặt chỗ ô A02/i })).not.toBeInTheDocument();
     });
   });
 });

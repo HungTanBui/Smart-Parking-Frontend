@@ -65,26 +65,36 @@ describe('UndergroundParkingSVGMap (SPACEIN Tower Bãi xe ngầm C)', () => {
     expect(screen.getByText('Thang bộ')).toBeInTheDocument();
     expect(screen.getByText('LỐI VÀO')).toBeInTheDocument();
     expect(screen.getByText('EXIT')).toBeInTheDocument();
-    expect(screen.getByText('ĐƯỜNG RAMP LÊN CÁC TẦNG')).toBeInTheDocument();
-    expect(screen.getByText('RAMP XUỐNG TẦNG B2')).toBeInTheDocument();
+    expect(screen.getByText('ĐƯỜNG RAMP LÊN MẶT ĐẤT')).toBeInTheDocument();
+    expect(screen.getByText(/RAMP XUỐNG TẦNG B2/)).toBeInTheDocument();
+    expect(screen.queryByText('TẦNG HẦM B1')).not.toBeInTheDocument();
+
+    // Floor B1 has Zone A slots
+    expect(container.querySelector('[data-slot-id="A01"]')).toBeInTheDocument();
 
     await waitFor(() => {
       expect(ParkingSpotService.getSlots).toHaveBeenCalled();
     });
   });
 
-  it('renders Basement B2 (floor 1) matching user drawing with RAMP LÊN TẦNG B1', () => {
+  it('renders Basement B2 (floor 1) with Zone I..P, RAMP LÊN TẦNG B1, and no outdoor portals', () => {
     // Arrange & Act
-    render(<UndergroundParkingSVGMap lotId="lot-underground" floorId={1} />);
+    const { container } = render(<UndergroundParkingSVGMap lotId="lot-underground" floorId={1} />);
 
     // Assert
     expect(screen.getByText('Phòng PCCC')).toBeInTheDocument();
     expect(screen.getByText('Thang máy')).toBeInTheDocument();
     expect(screen.getByText('Thang bộ')).toBeInTheDocument();
-    expect(screen.getByText('RAMP LÊN TẦNG B1')).toBeInTheDocument();
-    expect(screen.getByText('ĐƯỜNG RAMP LÊN TẦNG B1')).toBeInTheDocument();
-    expect(screen.getByText('LỐI VÀO')).toBeInTheDocument();
-    expect(screen.getByText('EXIT')).toBeInTheDocument();
+    expect(screen.getByText(/RAMP LÊN TẦNG B1/)).toBeInTheDocument();
+    expect(screen.queryByText('TẦNG HẦM B2')).not.toBeInTheDocument();
+
+    // B2 does not have outdoor entrance/exit markers
+    expect(screen.queryByText('LỐI VÀO')).not.toBeInTheDocument();
+    expect(screen.queryByText('EXIT')).not.toBeInTheDocument();
+
+    // Floor B2 has Zone I..P slots (e.g. I01, J01, N01, O01)
+    expect(container.querySelector('[data-slot-id="I01"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot-id="N01"]')).toBeInTheDocument();
   });
 
   it('triggers onSlotSelect callback when clicking on an available slot', async () => {
