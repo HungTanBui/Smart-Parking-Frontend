@@ -41,6 +41,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
   const isEmpty = uiState === 'empty';
   const isLowConfidence = uiState === 'low_confidence';
   const isError = uiState === 'error';
+  const showFeeUnavailable = mode === 'checkout' && !isEmpty && !isProcessing && Boolean(data.feeUnavailable);
 
   const isPlateMatched =
     mode === 'checkin'
@@ -422,14 +423,15 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                 type="text"
                 readOnly
                 aria-label={`Giá vé ${mode}`}
+                aria-describedby={showFeeUnavailable ? `fee-unavailable-${mode}` : undefined}
                 disabled={isProcessing || isEmpty}
                 value={hasFee ? `${data.estimatedFee.toLocaleString('vi-VN')} ₫` : ''}
                 placeholder="--"
                 className={`${getInputClass(hasFee, isProcessing || isEmpty)} ${hasFee ? '!text-[var(--primary)] font-semibold' : ''
                   }`}
               />
-              {mode === 'checkout' && !isEmpty && !isProcessing && data.feeUnavailable && (
-                <span className="mt-0.5 block text-[10px] text-[var(--status-maint)]">
+              {showFeeUnavailable && (
+                <span id={`fee-unavailable-${mode}`} role="status" className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
                   Chưa tính được phí tạm tính
                 </span>
               )}

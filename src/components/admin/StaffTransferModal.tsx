@@ -354,17 +354,18 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
 
           {/* 2. Email đăng nhập */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+            <label htmlFor="staff-transfer-email" className="block text-xs font-semibold text-[var(--text-main)] mb-1">
               Email đăng nhập
             </label>
             <input
+              id="staff-transfer-email"
               type="email"
               value={editEmail}
               readOnly
-              disabled
-              className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-muted)] font-medium opacity-70 cursor-not-allowed"
+              aria-describedby="staff-transfer-email-hint"
+              className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-muted)] font-medium cursor-not-allowed"
             />
-            <p className="mt-1 text-[11px] text-[var(--text-muted)]">Nhân viên tự đổi email trong hồ sơ.</p>
+            <p id="staff-transfer-email-hint" className="mt-1 text-[11px] text-[var(--text-muted)]">Nhân viên tự đổi email trong hồ sơ.</p>
           </div>
 
           {/* 3. Số điện thoại */}

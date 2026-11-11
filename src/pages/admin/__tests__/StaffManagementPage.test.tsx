@@ -224,7 +224,9 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
       const emailInput = screen.getByDisplayValue('staff1@gmail.com') as HTMLInputElement;
       // The backend refuses email changes and password resets here: both are staff-only actions
       expect(emailInput.readOnly).toBe(true);
-      expect(emailInput.disabled).toBe(true);
+      // readOnly, not disabled: screen readers must still reach the labelled field
+      expect(emailInput.disabled).toBe(false);
+      expect(screen.getByLabelText('Email đăng nhập')).toBe(emailInput);
       expect(screen.getByText(/Nhân viên tự đổi email trong hồ sơ/i)).toBeDefined();
       expect(screen.queryByDisplayValue('Staff@123456')).toBeNull();
 
