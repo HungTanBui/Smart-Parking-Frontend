@@ -1619,7 +1619,15 @@ export class ApiWalletService implements WalletService {
       if (err instanceof ApiError && err.status) {
         return {
           ok: false,
-          error: { code: err.code === 'INVALID_WALLET_PIN' ? 'PIN_INVALID' : 'UNKNOWN', message: err.message },
+          error: {
+            code:
+              err.code === 'INVALID_WALLET_PIN'
+                ? 'PIN_INVALID'
+                : err.code === 'WALLET_LOCKED_BY_PIN_ATTEMPTS'
+                  ? 'WALLET_LOCKED'
+                  : 'UNKNOWN',
+            message: err.message,
+          },
         };
       }
     }

@@ -13,6 +13,7 @@ import {
   TopupSession,
   WalletLimits,
   WalletError,
+  WalletErrorCode,
   PointTransaction,
 } from '@/domain/entities/wallet.entity';
 import { walletService } from '@/services/api/wallet.service';
@@ -27,6 +28,8 @@ interface WalletState {
   isLoading: boolean;
   isActionLoading: boolean;
   error: string | null;
+  /** Code of the last failed lock/unlock, so the UI can offer forgot-PIN when wrong PINs locked the wallet. */
+  lockErrorCode: WalletErrorCode | null;
   activeTopupSession: TopupSession | null;
 
   // Actions
@@ -101,6 +104,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
     isLoading: false,
     isActionLoading: false,
     error: null,
+    lockErrorCode: null,
     activeTopupSession: null,
 
     fetchWallet: async () => {
@@ -290,13 +294,13 @@ export const useWalletStore = create<WalletState>((set, get) => {
     },
 
     toggleLockWallet: async (locked?: boolean, pin?: string) => {
-      set({ isActionLoading: true, error: null });
+      set({ isActionLoading: true, error: null, lockErrorCode: null });
       const res = await walletService.toggleLock(locked, pin);
       if (res.ok) {
         set({ wallet: res.data, isActionLoading: false });
         return true;
       }
-      set({ isActionLoading: false, error: res.error.message });
+      set({ isActionLoading: false, error: res.error.message, lockErrorCode: res.error.code });
       return false;
     },
 
@@ -402,6 +406,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
         isLoading: false,
         isActionLoading: false,
         error: null,
+        lockErrorCode: null,
         activeTopupSession: null,
       });
     },

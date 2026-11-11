@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { X, SlidersHorizontal, Lock, Unlock, AlertTriangle, ShieldCheck, Check } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { X, SlidersHorizontal, Lock, Unlock, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
+import { ForgotWalletPinForm } from './ForgotWalletPinForm';
 
 interface WalletSettingsModalProps {
   isOpen: boolean;
@@ -15,6 +16,8 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
   const [perTxnLimit, setPerTxnLimit] = useState<number>(wallet?.limits?.perTransaction ?? 1000000);
   const [perDayLimit, setPerDayLimit] = useState<number>(wallet?.limits?.perDay ?? 5000000);
   const [unlockPin, setUnlockPin] = useState('');
+  const [isForgotPinOpen, setIsForgotPinOpen] = useState(false);
+  const forgotPinButtonRef = useRef<HTMLButtonElement>(null);
 
   if (!isOpen || !wallet) return null;
 
@@ -27,6 +30,12 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
     onClose();
   };
 
+  const closeForgotPin = () => {
+    setIsForgotPinOpen(false);
+    // The form unmounts, so put focus back on the button that opened it.
+    setTimeout(() => forgotPinButtonRef.current?.focus());
+  };
+
   const handleToggleLock = async () => {
     // A wallet without a PIN has nothing to guess, so the backend unlocks it without one.
     if (isLocked && wallet.hasPin && !/^\d{6}$/.test(unlockPin)) {
@@ -37,6 +46,10 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
     setUnlockPin('');
     if (ok) {
       toast.info(isLocked ? 'Đã mở khóa SPACEIN PAY.' : 'Đã tạm khóa SPACEIN PAY.');
+    } else if (useWalletStore.getState().lockErrorCode === 'WALLET_LOCKED') {
+      // Too many wrong PINs: only forgot-PIN can reopen the wallet, so take the user straight there.
+      toast.error(useWalletStore.getState().error || 'Ví bị khóa do nhập sai mã PIN quá số lần cho phép.');
+      setIsForgotPinOpen(true);
     } else {
       toast.error(
         useWalletStore.getState().error ||
@@ -118,6 +131,20 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
               {isLocked ? 'Mở khóa' : 'Tạm khóa'}
             </button>
           </div>
+
+          {wallet.hasPin &&
+            (isForgotPinOpen ? (
+              <ForgotWalletPinForm onDone={closeForgotPin} onCancel={closeForgotPin} />
+            ) : (
+              <button
+                ref={forgotPinButtonRef}
+                type="button"
+                onClick={() => setIsForgotPinOpen(true)}
+                className="font-bold text-[var(--primary)] underline underline-offset-2 cursor-pointer"
+              >
+                {isLocked ? 'Quên mã PIN? Đặt lại để mở khóa ví' : 'Quên mã PIN?'}
+              </button>
+            ))}
 
           {/* Ngưỡng cảnh báo số dư thấp */}
           <div>
