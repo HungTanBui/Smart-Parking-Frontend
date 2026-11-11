@@ -52,6 +52,25 @@ describe('apiClient session refresh', () => {
     expect(handlers.onSessionEnded).not.toHaveBeenCalled();
   });
 
+  it('returns a blob for responseType blob, refreshing an expired token first', async () => {
+    // Arrange: protected session image, first try with the expired token
+    const image = new Blob(['img']);
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (isRefreshCall(url)) return refreshed();
+      return authHeader(init) === 'Bearer new-access'
+        ? { ok: true, status: 200, blob: async () => image, json: async (): Promise<unknown> => null }
+        : unauthorized();
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    // Act
+    const result = await request<Blob>('http://h/api/v1/sessions/s1/images/entry-full', { responseType: 'blob' });
+
+    // Assert
+    expect(result.data).toBe(image);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('refreshes only once when several requests fail together', async () => {
     // Arrange: the first refresh rotates the refresh token, a second one would be refused
     let refreshCalls = 0;
