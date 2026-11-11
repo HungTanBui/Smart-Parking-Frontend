@@ -9,6 +9,7 @@ import ActionBar from '@/components/checkin/ActionBar';
 import { ConfirmDialog } from '@/components/admin/AdminUi';
 import {
   checkinService,
+  lotAccessErrorMessage,
   ParkingSessionSummary,
   RecognitionResult,
   RecognitionState,
@@ -259,7 +260,16 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           toast.success(`Đã nhận diện xe vào: ${res.licensePlate}`);
         }
       }
-    } catch {
+    } catch (err) {
+      const lotMessage = lotAccessErrorMessage(err);
+      if (lotMessage) {
+        setCheckInState('empty');
+        setCheckInFile(null);
+        setCheckInRawFile(null);
+        setCheckInData(EMPTY_RESULT);
+        toast.error(lotMessage);
+        return;
+      }
       setCheckInState('error');
       setCheckInData(recognitionFailure(localUrl, 'Không nhận diện được biển số xe vào.'));
       toast.error('Không nhận diện được biển số xe vào. Vui lòng nhập biển số bằng tay hoặc thử lại.');
@@ -332,7 +342,16 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       if (res.licensePlate) {
         void attachSessionAndFee(res.licensePlate.trim());
       }
-    } catch {
+    } catch (err) {
+      const lotMessage = lotAccessErrorMessage(err);
+      if (lotMessage) {
+        setCheckOutState('empty');
+        setCheckOutFile(null);
+        setCheckOutRawFile(null);
+        setCheckOutData(EMPTY_RESULT);
+        toast.error(lotMessage);
+        return;
+      }
       setCheckOutState('error');
       setCheckOutData(recognitionFailure(localUrl, 'Không nhận diện được biển số xe ra.'));
       toast.error('Không nhận diện được biển số xe ra. Vui lòng nhập biển số bằng tay hoặc thử lại.');

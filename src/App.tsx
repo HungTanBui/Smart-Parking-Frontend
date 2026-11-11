@@ -116,7 +116,7 @@ export const AppRoutes: React.FC = () => (
     <Route
       path="/check-in-out"
       element={
-        <ProtectedRoute allowedRoles={['staff', 'manager', 'admin']}>
+        <ProtectedRoute allowedRoles={['staff']}>
           <StaffCheckInOutPage />
         </ProtectedRoute>
       }

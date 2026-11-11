@@ -196,6 +196,19 @@ function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
   };
 }
 
+// Lot-access refusals are not plate-reading or network failures, so the lanes must say what is actually wrong.
+const LOT_ACCESS_MESSAGES: Record<string, string> = {
+  LOT_ID_REQUIRED: 'Chưa chọn bãi đỗ đang trực. Vui lòng chọn bãi trước khi soát vé.',
+  LOT_NOT_MANAGED_BY_USER: 'Bạn không quản lý bãi đỗ này nên không thể soát vé tại đây.',
+};
+
+/** Vietnamese message for a lot-access errorCode, or null when the error is something else. */
+export function lotAccessErrorMessage(err: unknown): string | null {
+  if (!(err instanceof ApiError) || !err.code) return null;
+  if (err.code === 'STAFF_NOT_ASSIGNED_TO_LOT') return err.message;
+  return LOT_ACCESS_MESSAGES[err.code] ?? null;
+}
+
 export const checkinService = {
   /**
    * Gọi API nhận diện biển số [POST /api/v1/sessions/recognize] trên SmartParking.Session.
@@ -357,9 +370,8 @@ export const checkinService = {
       return {
         success: false,
         message:
-          err instanceof ApiError && err.status
-            ? err.message
-            : NETWORK_ERROR_MESSAGE('vào'),
+          lotAccessErrorMessage(err) ??
+          (err instanceof ApiError && err.status ? err.message : NETWORK_ERROR_MESSAGE('vào')),
       };
     }
   },
@@ -422,9 +434,8 @@ export const checkinService = {
       return {
         success: false,
         message:
-          err instanceof ApiError && err.status
-            ? err.message
-            : NETWORK_ERROR_MESSAGE('ra'),
+          lotAccessErrorMessage(err) ??
+          (err instanceof ApiError && err.status ? err.message : NETWORK_ERROR_MESSAGE('ra')),
       };
     }
   },

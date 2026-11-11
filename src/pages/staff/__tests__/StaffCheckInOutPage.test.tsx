@@ -5,6 +5,8 @@ import { BrowserRouter } from 'react-router-dom';
 import StaffCheckInOutPage, { StaffCheckInOutPageProps } from '../StaffCheckInOutPage';
 import { MOCK_SCENARIOS } from '@/test/fixtures/checkinScenarios';
 import { checkinService } from '@/services/api/checkin.service';
+import { ApiError } from '@/services/api/apiClient';
+import { toast } from 'sonner';
 
 const renderPage = (props?: StaffCheckInOutPageProps) =>
   render(
@@ -111,5 +113,21 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
       expect(plate.value).toBe('');
     });
     expect(screen.queryByDisplayValue('51K-882.99')).toBeNull();
+  });
+  it('reports a lot-access refusal instead of a plate-reading error', async () => {
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockRejectedValue(
+      new ApiError('Vui lòng chọn bãi', 400, undefined, 'LOT_ID_REQUIRED')
+    );
+    const toastError = vi.spyOn(toast, 'error');
+    const { container } = renderPage();
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'cam.jpg', { type: 'image/jpeg' })] } });
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith('Chưa chọn bãi đỗ đang trực. Vui lòng chọn bãi trước khi soát vé.')
+    );
+    expect(screen.queryByText('Lỗi đọc biển')).toBeNull();
+    expect(screen.getAllByText('Chờ xe...').length).toBe(2);
   });
 });

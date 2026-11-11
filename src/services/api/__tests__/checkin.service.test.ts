@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { checkinService } from '../checkin.service';
+import { checkinService, lotAccessErrorMessage } from '../checkin.service';
 import { ApiError, sessionApiClient } from '../apiClient';
 
 const sessionDto = {
@@ -81,6 +81,24 @@ describe('checkinService', () => {
       vi.spyOn(sessionApiClient, 'post').mockRejectedValue(new ApiError('Phiên không tồn tại', 404));
       const res = await checkinService.confirmCheckOut(checkoutPayload);
       expect(res).toEqual({ success: false, message: 'Phiên không tồn tại' });
+    });
+  });
+
+  describe('lotAccessErrorMessage', () => {
+    it('maps lot-access errorCodes to their own messages and ignores other errors', () => {
+      expect(lotAccessErrorMessage(new ApiError('x', 400, undefined, 'LOT_ID_REQUIRED'))).toMatch(/Chưa chọn bãi/);
+      expect(lotAccessErrorMessage(new ApiError('x', 403, undefined, 'LOT_NOT_MANAGED_BY_USER'))).toMatch(/không quản lý bãi/);
+      expect(lotAccessErrorMessage(new ApiError('Chưa phân công', 403, undefined, 'STAFF_NOT_ASSIGNED_TO_LOT'))).toBe('Chưa phân công');
+      expect(lotAccessErrorMessage(new ApiError('x', 400, undefined, 'PLATE_MISMATCH'))).toBeNull();
+      expect(lotAccessErrorMessage(new Error('down'))).toBeNull();
+    });
+
+    it('is used for check-in refusals', async () => {
+      vi.spyOn(sessionApiClient, 'post').mockRejectedValue(
+        new ApiError('raw', 403, undefined, 'LOT_NOT_MANAGED_BY_USER')
+      );
+      const res = await checkinService.confirmCheckIn({ licensePlate: 'A', checkInTime: 'x', assignedSlot: 'A-01', confidence: 90 });
+      expect(res).toEqual({ success: false, message: 'Bạn không quản lý bãi đỗ này nên không thể soát vé tại đây.' });
     });
   });
 
