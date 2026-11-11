@@ -111,10 +111,8 @@ export class UserManagementService {
       phoneNumber: dto.phoneNumber?.trim() || null,
       role: dto.role,
       isActive: dto.isActive !== undefined ? dto.isActive : true,
+      password: dto.password.trim(),
     };
-    if (dto.password && dto.password.trim()) {
-      payload.password = dto.password.trim();
-    }
 
     const res = await apiClient.post<ManagedUser>('/admin/users', payload);
     if (!res.data) {

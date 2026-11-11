@@ -8,6 +8,9 @@ import { useWalletStore } from '@/stores/useWalletStore';
 
 describe('LoyaltyPointHistoryModal Component', () => {
   beforeEach(async () => {
+    // These modals run on the local wallet mock: enable it and keep the test offline so a running backend cannot answer.
+    vi.stubEnv('VITE_WALLET_MOCK', 'true');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await walletService.resetMock();
     await useWalletStore.getState().fetchPointHistory();
     await useWalletStore.getState().fetchWallet();

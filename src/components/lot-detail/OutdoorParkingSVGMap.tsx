@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { generateOutdoorSlots, OUTDOOR_LOT_CONFIG } from '@/three-engine/outdoor/data/outdoorLotConfig.js';
 import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { LayoutGridSpot } from '@/domain/entities';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { getSlotVisuals } from '@/utils/slotVisuals';
@@ -527,6 +528,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   // Cập nhật trạng thái ô và biển số xe thời gian thực qua SignalR
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((slot) => {
+      if (!isSlotEventForLot(slot, lotId)) return;
       setLiveSlots((current) => ({
         ...current,
         [slot.slotCode]: {
@@ -538,7 +540,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
     return () => {
       unsub();
     };
-  }, []);
+  }, [lotId]);
 
   const handleSlotClick = useCallback((slot: any) => {
     if (dragDistanceRef.current > 8) return;

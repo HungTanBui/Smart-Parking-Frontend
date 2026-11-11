@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import React from 'react';
 import { VnpayReturnPage } from '../VnpayReturnPage';
 import { paymentService } from '@/services/api/payment.service';
+import { bookingService } from '@/services/api/booking.service';
 
 vi.mock('@/services/api/payment.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/api/payment.service')>();
@@ -138,7 +139,7 @@ describe('VnpayReturnPage', () => {
     expect(screen.getByText(/Chữ ký kiểm tra tính toàn vẹn/)).toBeInTheDocument();
   });
 
-  it('renders success receipt when payment status is integer 2 or responseCode is 00', async () => {
+  it('renders success receipt when payment status is integer 2 (Completed)', async () => {
     vi.mocked(paymentService.processVnpayReturn).mockResolvedValue({
       success: true,
       message: 'Success',
@@ -184,6 +185,63 @@ describe('VnpayReturnPage', () => {
     });
 
     expect(screen.getByText('Không tìm thấy thông tin phản hồi từ cổng thanh toán VNPay.')).toBeInTheDocument();
+  });
+
+  const renderReturn = () =>
+    render(
+      <MemoryRouter initialEntries={['/payment/vnpay-return?vnp_Amount=10000000&vnp_ResponseCode=00&vnp_TxnRef=REF1']}>
+        <Routes>
+          <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it('does not trust vnp_ResponseCode=00 in the URL when the backend status is not Completed', async () => {
+    vi.mocked(paymentService.processVnpayReturn).mockResolvedValue({
+      success: true,
+      message: 'ok',
+      data: {
+        id: 'pay-pending',
+        transactionReference: 'REF1',
+        amount: 100000,
+        paymentType: 'BookingDeposit' as any,
+        paymentMethod: 'Vnpay' as any,
+        status: 'Pending',
+        orderReferenceId: 'booking-1',
+      },
+    });
+    const confirm = vi.spyOn(bookingService, 'confirmPayment').mockResolvedValue({} as any);
+
+    renderReturn();
+
+    await waitFor(() => {
+      expect(screen.getByText('Thanh toán không thành công')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Thanh toán thành công!')).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('warns when the booking could not be confirmed after a successful payment', async () => {
+    vi.mocked(paymentService.processVnpayReturn).mockResolvedValue({
+      success: true,
+      message: 'ok',
+      data: {
+        id: 'pay-ok',
+        transactionReference: 'REF1',
+        amount: 100000,
+        paymentType: 'BookingDeposit' as any,
+        paymentMethod: 'Vnpay' as any,
+        status: 'Completed',
+        orderReferenceId: 'booking-1',
+      },
+    });
+    vi.spyOn(bookingService, 'confirmPayment').mockRejectedValue(new Error('boom'));
+
+    renderReturn();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Đã thanh toán nhưng chưa xác nhận được đặt chỗ. Vui lòng mở Lịch sử đặt chỗ hoặc liên hệ hỗ trợ.'
+    );
   });
 });
 

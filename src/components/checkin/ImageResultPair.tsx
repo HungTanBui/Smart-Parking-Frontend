@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { SessionImage } from './SessionImage';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { CheckInOutMode, RecognitionState } from '@/services/api/checkin.service';
 
@@ -53,7 +54,7 @@ export const ImageResultPair: React.FC<ImageResultPairProps> = ({
             {isProcessing ? (
               <Loader2 className="size-5 text-[var(--primary)] animate-spin" />
             ) : savedFullUrl ? (
-              <img
+              <SessionImage
                 src={savedFullUrl}
                 alt="Xe vào đã lưu"
                 onError={() => setEntryFullError(true)}
@@ -70,7 +71,7 @@ export const ImageResultPair: React.FC<ImageResultPairProps> = ({
             {isProcessing ? (
               <Loader2 className="size-4 text-[var(--primary)] animate-spin" />
             ) : savedCropUrl ? (
-              <img
+              <SessionImage
                 src={savedCropUrl}
                 alt="Biển số xe vào đã cắt"
                 onError={() => setEntryCropError(true)}
@@ -90,7 +91,7 @@ export const ImageResultPair: React.FC<ImageResultPairProps> = ({
             {isProcessing ? (
               <Loader2 className="size-5 text-[var(--primary)] animate-spin" />
             ) : fullImageUrl ? (
-              <img
+              <SessionImage
                 src={fullImageUrl}
                 alt="Xe ra vừa quét"
                 className="absolute inset-0 w-full h-full object-contain"
@@ -102,7 +103,7 @@ export const ImageResultPair: React.FC<ImageResultPairProps> = ({
             {isProcessing ? (
               <Loader2 className="size-4 text-[var(--primary)] animate-spin" />
             ) : activeCropUrl ? (
-              <img
+              <SessionImage
                 src={activeCropUrl}
                 alt="Biển số xe ra đã cắt"
                 className="absolute inset-0 w-full h-full object-contain"
@@ -126,7 +127,7 @@ export const ImageResultPair: React.FC<ImageResultPairProps> = ({
         {isProcessing ? (
           <Loader2 className="size-5 text-[var(--primary)] animate-spin" />
         ) : fullImageUrl ? (
-          <img
+          <SessionImage
             src={fullImageUrl}
             alt="Xe vào"
             className="absolute inset-0 w-full h-full object-contain"
@@ -138,7 +139,7 @@ export const ImageResultPair: React.FC<ImageResultPairProps> = ({
         {isProcessing ? (
           <Loader2 className="size-4 text-[var(--primary)] animate-spin" />
         ) : activeCropUrl ? (
-          <img
+          <SessionImage
             src={activeCropUrl}
             alt="Ảnh cắt biển số vào"
             className="absolute inset-0 w-full h-full object-contain"

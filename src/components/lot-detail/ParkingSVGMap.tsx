@@ -6,6 +6,7 @@ import { generateBuildingSlots, BUILDING_CONFIG } from '@/three-engine/building/
 import { bus } from '@/three-engine/building/core/EventBus.js';
 import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { buildGuideRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { getSlotVisuals } from '@/utils/slotVisuals';
@@ -316,6 +317,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   // 5. Lắng nghe cập nhật Real-time từ SignalR Hub (cập nhật tức thời không cần đổi tầng)
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
+      if (!isSlotEventForLot(updatedSlot, lotId)) return;
       const statusStr = normalizeSlotStatus(updatedSlot.status);
       const clean = updatedSlot.slotCode.includes('-') ? updatedSlot.slotCode.split('-')[1] : updatedSlot.slotCode;
       const info = {
@@ -332,7 +334,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
     return () => {
       unsub();
     };
-  }, []);
+  }, [lotId]);
 
   // Xử lý click chọn slot (tham chiếu hàm ổn định cho React.memo)
     const handleSlotClick = useCallback((slot: any) => {

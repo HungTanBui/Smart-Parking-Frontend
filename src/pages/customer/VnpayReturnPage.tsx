@@ -62,6 +62,9 @@ export const VnpayReturnPage: React.FC = () => {
     }
   });
 
+  // Paid at the gateway but the booking could not be confirmed: must be visible, never swallowed.
+  const [confirmWarning, setConfirmWarning] = useState<string>('');
+
   const [isVatModalOpen, setIsVatModalOpen] = useState<boolean>(false);
   const [isPrintingReceipt, setIsPrintingReceipt] = useState<boolean>(false);
 
@@ -108,20 +111,25 @@ export const VnpayReturnPage: React.FC = () => {
       .then((res) => {
         if (res.success && res.data) {
           setTransaction(res.data);
+          // Only the status the backend verified decides; vnp_ResponseCode in the URL can be edited by anyone.
           const isSuccess =
             res.data.status === 'Completed' ||
-            (res.data.status as any) === 'Success' ||
-            (res.data.status as any) === 2 ||
-            (res.data.status as any) === '2' ||
-            rawResponseCode === '00';
+            // Completed and Success share value 2 in the backend enum, so either name may come back.
+            (res.data.status as unknown) === 'Success' ||
+            (res.data.status as unknown) === 2 ||
+            (res.data.status as unknown) === '2';
 
           if (isSuccess) {
             setPhase('success');
             // Clean up session context on successful completion
             sessionStorage.removeItem('payment_context');
-            if (res.data.orderReferenceId) {
+            const paymentType = res.data.paymentType as unknown;
+            const isBookingPayment = !paymentType || paymentType === 'BookingDeposit' || paymentType === 3;
+            if (res.data.orderReferenceId && isBookingPayment) {
               bookingService.confirmPayment(res.data.orderReferenceId).catch(() => {
-                // Ignore if not a local booking (e.g. monthly pass or wallet topup)
+                setConfirmWarning(
+                  'Đã thanh toán nhưng chưa xác nhận được đặt chỗ. Vui lòng mở Lịch sử đặt chỗ hoặc liên hệ hỗ trợ.'
+                );
               });
             }
           } else {
@@ -243,6 +251,13 @@ export const VnpayReturnPage: React.FC = () => {
                 Giao dịch của bạn đã được ghi nhận trên hệ thống Smart Parking.
               </p>
             </div>
+
+            {confirmWarning && (
+              <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-300">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{confirmWarning}</span>
+              </div>
+            )}
 
             {/* Amount display */}
             <div className="bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl p-5 text-center border border-emerald-100 dark:border-emerald-900/40">

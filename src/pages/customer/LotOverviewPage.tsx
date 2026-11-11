@@ -18,6 +18,7 @@ import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { ParkingSpotService, ParkingFacilityInfoDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { checkinService, ParkingSessionSummary, SessionHistoryItem } from '@/services/api/checkin.service';
 import { toast } from 'sonner';
@@ -365,6 +366,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   // Kết nối SignalR và cập nhật selectedSpot nếu ô đang chọn bị thay đổi trạng thái
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
+      if (!isSlotEventForLot(updatedSlot, lotCode)) return;
       setSelectedSpot((prev) => {
         if (!prev || prev.id !== updatedSlot.slotCode) return prev;
         const newStatus = normalizeSlotStatus(updatedSlot.status);
@@ -672,7 +674,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               <div className="w-full h-full">
                 {isDiagonal ? (
                   <DiagonalParkingSVGMap
-                    lotId={lotId}
+                    lotId={lotCode || lotId}
                     selectedSlotId={selectedSpot?.id}
                     className="w-full h-full"
                     isStaff={isStaff}
@@ -695,7 +697,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   />
                 ) : isUnderground ? (
                   <UndergroundParkingSVGMap
-                    lotId={lotId}
+                    lotId={lotCode || lotId}
                     floorId={currentFloor}
                     selectedSlotId={selectedSpot?.id}
                     className="w-full h-full"
@@ -724,7 +726,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                     }}
                   />) : isOutdoor ? (
                   <OutdoorParkingSVGMap
-                    lotId={lotId}
+                    lotId={lotCode || lotId}
                     floorId={currentFloor}
                     selectedSlotId={selectedSpot?.id}
                     className="w-full h-full"
@@ -754,7 +756,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   />
                 ) : (
                   <ParkingSVGMap
-                    lotId={lotId}
+                    lotId={lotCode || lotId}
                     floorId={currentFloor}
                     selectedSlotId={selectedSpot?.id}
                     className="w-full h-full"

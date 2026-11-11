@@ -61,7 +61,7 @@ interface WalletState {
   }) => Promise<{ success: boolean; transaction?: WalletTransaction; error?: WalletError }>;
   refund: (txId: string, reason: string) => Promise<boolean>;
   toggleHideBalance: () => Promise<void>;
-  toggleLockWallet: (locked?: boolean) => Promise<void>;
+  toggleLockWallet: (locked?: boolean, pin?: string) => Promise<boolean>;
   setLowBalanceThreshold: (threshold: number) => Promise<void>;
   setLimits: (limits: WalletLimits) => Promise<void>;
   redeemPoints: (points: number) => Promise<boolean>;
@@ -70,6 +70,8 @@ interface WalletState {
   adjustPoints: (delta: number) => void;
   setPoints: (points: number) => void;
   resetMock: () => Promise<void>;
+  /** Drop every trace of the previous user (called on logout). */
+  reset: () => void;
 }
 
 export function calculateTierFromPoints(points: number): WalletTier {
@@ -287,14 +289,15 @@ export const useWalletStore = create<WalletState>((set, get) => {
       }
     },
 
-    toggleLockWallet: async (locked?: boolean) => {
-      set({ isActionLoading: true });
-      const res = await walletService.toggleLock(locked);
+    toggleLockWallet: async (locked?: boolean, pin?: string) => {
+      set({ isActionLoading: true, error: null });
+      const res = await walletService.toggleLock(locked, pin);
       if (res.ok) {
         set({ wallet: res.data, isActionLoading: false });
-      } else {
-        set({ isActionLoading: false, error: res.error.message });
+        return true;
       }
+      set({ isActionLoading: false, error: res.error.message });
+      return false;
     },
 
     setLowBalanceThreshold: async (threshold: number) => {
@@ -385,6 +388,22 @@ export const useWalletStore = create<WalletState>((set, get) => {
           localStorage.setItem('spacein_wallet_mock', JSON.stringify(data));
         }
       } catch { }
+    },
+
+    reset: () => {
+      walletService.clearLocalData();
+      set({
+        wallet: null,
+        transactions: [],
+        pointHistory: [],
+        totalTransactionsCount: 0,
+        currentPage: 1,
+        totalPages: 1,
+        isLoading: false,
+        isActionLoading: false,
+        error: null,
+        activeTopupSession: null,
+      });
     },
 
     resetMock: async () => {

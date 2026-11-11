@@ -1,3 +1,5 @@
+import { parkingApiClient } from './apiClient';
+
 export interface ParkingSlotApiDto {
   id: string;
   slotCode: string;
@@ -26,9 +28,10 @@ export interface ParkingSlotApiDto {
   isVip?: boolean;
   isHandicap?: boolean;
   physicalRow?: string | null;
+  /** Only staff routes still return the plate; public slot DTOs and SignalR events omit it. */
   currentPlateNumber?: string | null;
-  reservedByUserId?: string | null;
-  reservedUntil?: string | null;
+  /** Also carried by SignalR SlotStatusChanged, used to ignore events of other lots. */
+  parkingLotId?: string | null;
   lastStatusChangedAt: string;
 }
 
@@ -119,23 +122,22 @@ export interface ParkingFacilityInfoDto {
 export class ParkingSpotService {
   static async getSlots(floorNumber?: number | null, lotId?: string | null): Promise<ParkingSlotApiDto[]> {
     try {
-      let url: string;
+      let endpoint: string;
       if (lotId) {
         const params = new URLSearchParams();
         if (floorNumber !== undefined && floorNumber !== null) {
           params.append('floor', floorNumber.toString());
         }
         params.append('lotId', lotId);
-        url = `${PARKING_API_URL}/slots?${params.toString()}`;
+        endpoint = `/slots?${params.toString()}`;
       } else if (floorNumber !== undefined && floorNumber !== null) {
-        url = `${PARKING_API_URL}/slots/floor-number/${floorNumber}`;
+        endpoint = `/slots/floor-number/${floorNumber}`;
       } else {
-        url = `${PARKING_API_URL}/slots`;
+        endpoint = '/slots';
       }
-      const res = await fetch(url);
-      if (!res.ok) return [];
-      const json = await res.json();
-      return json.data || [];
+      // Goes through the API client so signed-in staff send their token; the backend only returns plate numbers to them.
+      const res = await parkingApiClient.get<ParkingSlotApiDto[]>(endpoint);
+      return res.data || [];
     } catch (err) {
       console.warn('[ParkingSpotService] Lỗi khi tải dữ liệu từ Parking API:', err);
       return [];
@@ -162,25 +164,17 @@ export class ParkingSpotService {
     plateNumber?: string,
     options?: {
       lotId?: string;
-      reservedByUserId?: string | null;
-      reservedUntil?: string | null;
       reason?: string;
     }
   ) {
-    let url = `${PARKING_API_URL}/slots/${slotCode}/status`;
+    let endpoint = `/slots/${slotCode}/status`;
     if (options?.lotId) {
-      url += `?lotId=${encodeURIComponent(options.lotId)}`;
+      endpoint += `?lotId=${encodeURIComponent(options.lotId)}`;
     }
-    const body: Record<string, any> = { status, plateNumber };
-    if (options?.reservedByUserId !== undefined) body.reservedByUserId = options.reservedByUserId;
-    if (options?.reservedUntil !== undefined) body.reservedUntil = options.reservedUntil;
+    const body: Record<string, unknown> = { status, plateNumber };
     if (options?.reason !== undefined) body.reason = options.reason;
 
-    const res = await fetch(url, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return res.json();
+    // Authenticated client (token + refresh); errors propagate so the caller can tell the user.
+    return parkingApiClient.patch<unknown>(endpoint, body);
   }
 }

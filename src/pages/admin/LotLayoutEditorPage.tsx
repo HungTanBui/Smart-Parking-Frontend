@@ -860,6 +860,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
       }
     } catch (err) {
       console.warn('[LotLayoutEditorPage] Failed to sync batch edit to backend:', err);
+      toast.error('Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.');
     }
   };
 
@@ -984,6 +985,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
       }
     } catch (err) {
       console.warn('[LotLayoutEditorPage] Failed to sync spot to backend:', err);
+      toast.error('Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.');
     }
   };
 

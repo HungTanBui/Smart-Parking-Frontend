@@ -6,12 +6,17 @@ import { MemoryRouter } from 'react-router-dom';
 import { WalletPage } from '../WalletPage';
 import { walletService } from '@/services/api/wallet.service';
 
+// The page runs on the local wallet mock, which only exists behind this dev flag.
+vi.stubEnv('VITE_WALLET_MOCK', 'true');
+
 vi.mock('@/components/lot-detail/LotDetailHeader', () => ({
   default: () => <div data-testid="mock-header">LotDetailHeader</div>,
 }));
 
 describe('WalletPage Integration', () => {
   beforeEach(async () => {
+    // Keep the test offline: a backend running on this machine would answer 401 instead of falling back to the mock.
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await walletService.resetMock();
     await walletService.apiSetPin({ pin: '123456', confirmPin: '123456' });
   });

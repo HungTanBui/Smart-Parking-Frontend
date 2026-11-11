@@ -11,8 +11,6 @@ export interface RegisterResponse {
   userId: string;
   email: string;
   fullName: string;
-  role: string;
-  isEmailVerified: boolean;
 }
 
 export interface VerifyEmailRequest {
@@ -61,6 +59,7 @@ export interface UserInfo {
   email: string;
   fullName: string;
   role: string;
+  avatarUrl?: string | null;
 }
 
 export interface LoginResponse {
@@ -72,6 +71,13 @@ export interface LoginResponse {
 }
 
 export const authService = {
+  /**
+   * Revoke the server-side session [POST /auth/logout]. Needs the access token that is still in storage.
+   */
+  async logout(): Promise<ApiResponse<void>> {
+    return apiClient.post<void>('/auth/logout');
+  },
+
   /**
    * Đăng ký tài khoản người dùng mới
    */

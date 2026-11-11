@@ -222,13 +222,11 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
       expect(nameInput.disabled).toBe(false);
 
       const emailInput = screen.getByDisplayValue('staff1@gmail.com') as HTMLInputElement;
-      expect(emailInput.readOnly).toBe(false);
-      expect(emailInput.disabled).toBe(false);
-
-      // Verify password input is displayed and editable
-      const passwordInput = screen.getByDisplayValue('Staff@123456') as HTMLInputElement;
-      expect(passwordInput.readOnly).toBe(false);
-      expect(passwordInput.disabled).toBe(false);
+      // The backend refuses email changes and password resets here: both are staff-only actions
+      expect(emailInput.readOnly).toBe(true);
+      expect(emailInput.disabled).toBe(true);
+      expect(screen.getByText(/Nhân viên tự đổi email trong hồ sơ/i)).toBeDefined();
+      expect(screen.queryByDisplayValue('Staff@123456')).toBeNull();
 
       // Verify work duration and creation date are displayed as clean text without input background
       expect(screen.getByTitle('Thời gian làm việc')).toBeDefined();
@@ -251,6 +249,9 @@ describe('StaffManagementPage (Personnel & Staff Assignment Management)', () => 
     await waitFor(() => {
       expect(toastSpy).toHaveBeenCalledWith('Đã cập nhật thông tin nhân sự!');
     });
+    const sent = vi.mocked(userService.updateStaffUser).mock.calls[0][1];
+    expect(sent).not.toHaveProperty('email');
+    expect(sent).not.toHaveProperty('password');
   });
 
   it('opens create staff modal when clicking "Thêm nhân viên" button', async () => {

@@ -20,6 +20,26 @@ import {
   WalletErrorCode,
 } from '@/domain/entities/wallet.entity';
 import { paymentApiClient, ApiResponse, ApiError } from './apiClient';
+import { getVnpayReturnUrl } from './paymentReturn';
+
+/** The local wallet mock is a dev-only aid: it must never answer for the real backend in a production build. */
+export const walletMockEnabled = (): boolean =>
+  import.meta.env.DEV === true && import.meta.env.VITE_WALLET_MOCK === 'true';
+
+const walletUnavailable = <T>(err?: unknown): WalletResult<T> => ({
+  ok: false,
+  error: {
+    code: 'NETWORK_ERROR',
+    message:
+      err instanceof ApiError && err.message
+        ? err.message
+        : 'Không kết nối được Ví SPACEIN. Vui lòng kiểm tra mạng và thử lại.',
+  },
+});
+
+// Gateway QR data may be an EMV payload string; only render values the browser can show as an image.
+const isImageSource = (value?: string | null): value is string =>
+  Boolean(value && (value.startsWith('data:image/') || value.startsWith('https://')));
 
 // ============================================================================
 // BACKEND API DTOs (SmartParking.Payment.Application.DTOs)
@@ -64,7 +84,7 @@ export interface PagedWalletTransactionsDto {
 
 export interface TopupWalletRequest {
   amount: number;
-  paymentMethod: 'Direct' | 'Vnpay' | 'Payos' | string;
+  paymentMethod: 'Vnpay' | 'Payos';
   description?: string;
   returnUrl?: string;
   cancelUrl?: string;
@@ -76,6 +96,8 @@ export interface TopupWalletResponseDto {
   amount: number;
   currentBalance?: number | null;
   paymentUrl?: string | null;
+  /** Present when the gateway returns a ready-to-show QR image. */
+  qrCode?: string | null;
   status: string;
 }
 
@@ -149,7 +171,6 @@ export interface WalletRecipientDto {
   userId: string;
   fullName: string;
   maskedPhone: string;
-  phoneNumber: string;
   isWalletActive: boolean;
 }
 
@@ -166,6 +187,8 @@ export interface UpdateWalletSettingsRequest {
 export interface ToggleWalletLockRequest {
   lock?: boolean;
   reason?: string;
+  /** Required to unlock; a wallet locked by too many wrong PINs must use forgot-PIN instead. */
+  pin?: string;
 }
 
 export interface SetWalletPinRequest {
@@ -181,7 +204,6 @@ export interface ChangeWalletPinRequest {
 
 export interface ForgotWalletPinRequest {
   channel: string;
-  destination?: string;
 }
 
 export interface ForgotWalletPinResponseDto {
@@ -230,7 +252,7 @@ export interface WalletService {
   refund(txId: string, reason: string): Promise<WalletResult<WalletTransaction>>;
   withdraw(input: WithdrawInput): Promise<WalletResult<WalletTransaction>>;
   transfer(input: TransferInput): Promise<WalletResult<WalletTransaction>>;
-  toggleLock(locked?: boolean): Promise<WalletResult<WalletInfo>>;
+  toggleLock(locked?: boolean, pin?: string): Promise<WalletResult<WalletInfo>>;
   setLimits(limits: WalletLimits): Promise<WalletResult<WalletInfo>>;
   setLowBalanceThreshold(threshold: number): Promise<WalletResult<WalletInfo>>;
   setHideBalance(hide: boolean): Promise<WalletResult<WalletInfo>>;
@@ -242,6 +264,8 @@ export interface WalletService {
   redeemReward(reward: { id: string; title: string; points: number }): Promise<WalletResult<{ voucherCode: string; newPoints: number }>>;
   getTopupPackages(): Promise<TopupPackage[]>;
   resetMock(): Promise<void>;
+  /** Forget everything stored for the signed-in user (called on logout). */
+  clearLocalData(): void;
 }
 
 const STORAGE_KEY = 'spacein_wallet_storage_v4';
@@ -572,7 +596,7 @@ export class MockWalletService implements WalletService {
       message: 'Đã gửi mã OTP xác nhận.',
       data: {
         channel: data.channel,
-        sentTo: data.destination || 'user@example.com',
+        sentTo: 'user@example.com',
         expiresInSeconds: 300,
         devOtp: '123456',
       },
@@ -607,7 +631,6 @@ export class MockWalletService implements WalletService {
         userId: 'usr-recipient-01',
         fullName: 'Nguyễn Văn Nhận',
         maskedPhone: phone.slice(0, 3) + '****' + phone.slice(-3),
-        phoneNumber: phone,
         isWalletActive: true,
       },
     };
@@ -620,7 +643,6 @@ export class MockWalletService implements WalletService {
         userId: 'usr-recipient-qr',
         fullName: 'Chủ Ví Nhận Tiền',
         maskedPhone: '090****888',
-        phoneNumber: '0901234888',
         isWalletActive: true,
       },
     };
@@ -1054,7 +1076,7 @@ export class MockWalletService implements WalletService {
     return { ok: true, data: tx };
   }
 
-  public async toggleLock(locked?: boolean): Promise<WalletResult<WalletInfo>> {
+  public async toggleLock(locked?: boolean, _pin?: string): Promise<WalletResult<WalletInfo>> {
     await delay(50);
     const nextStatus = locked !== undefined ? (locked ? 'locked' : 'active') : this.wallet.status === 'active' ? 'locked' : 'active';
     this.wallet.status = nextStatus;
@@ -1181,6 +1203,18 @@ export class MockWalletService implements WalletService {
     }
     this.saveToStorage();
   }
+
+  public clearLocalData(): void {
+    this.wallet = { ...INITIAL_WALLET };
+    this.transactions = [...INITIAL_TRANSACTIONS];
+    this.idempotencyStore.clear();
+    this.sessions.clear();
+    this.pointHistory = [...INITIAL_POINT_HISTORY];
+    this.mockPin = null;
+    if (typeof window !== 'undefined') {
+      [STORAGE_KEY, IDEMPOTENCY_KEY, 'spacein_wallet_mock'].forEach((k) => localStorage.removeItem(k));
+    }
+  }
 }
 
 /**
@@ -1261,6 +1295,7 @@ export class ApiWalletService implements WalletService {
       if (err instanceof ApiError && err.status) {
         throw err;
       }
+      if (!walletMockEnabled()) throw err;
       return this.mockService.apiSetPin(data);
     }
   }
@@ -1272,6 +1307,7 @@ export class ApiWalletService implements WalletService {
       if (err instanceof ApiError && err.status) {
         throw err;
       }
+      if (!walletMockEnabled()) throw err;
       return this.mockService.apiChangePin(data);
     }
   }
@@ -1283,6 +1319,7 @@ export class ApiWalletService implements WalletService {
       if (err instanceof ApiError && err.status) {
         throw err;
       }
+      if (!walletMockEnabled()) throw err;
       return this.mockService.apiForgotPin(data);
     }
   }
@@ -1294,6 +1331,7 @@ export class ApiWalletService implements WalletService {
       if (err instanceof ApiError && err.status) {
         throw err;
       }
+      if (!walletMockEnabled()) throw err;
       return this.mockService.apiResetPin(data);
     }
   }
@@ -1309,10 +1347,10 @@ export class ApiWalletService implements WalletService {
         const walletInfo = this.mapWalletDtoToInfo(res.data);
         return { ok: true, data: walletInfo };
       }
-    } catch {
-      // Backend not reached or unauthenticated - fall back smoothly
+    } catch (err) {
+      if (!walletMockEnabled()) return walletUnavailable(err);
     }
-    return this.mockService.getWallet();
+    return walletMockEnabled() ? this.mockService.getWallet() : walletUnavailable();
   }
 
   public async getTransactions(query?: TransactionQuery): Promise<WalletResult<Page<WalletTransaction>>> {
@@ -1340,10 +1378,10 @@ export class ApiWalletService implements WalletService {
           },
         };
       }
-    } catch {
-      // Fall back smoothly
+    } catch (err) {
+      if (!walletMockEnabled()) return walletUnavailable(err);
     }
-    return this.mockService.getTransactions(query);
+    return walletMockEnabled() ? this.mockService.getTransactions(query) : walletUnavailable();
   }
 
   public async getTransactionById(id: string): Promise<WalletResult<WalletTransaction>> {
@@ -1352,48 +1390,40 @@ export class ApiWalletService implements WalletService {
 
   public async initiateTopup(input: TopupInput): Promise<WalletResult<TopupSession>> {
     try {
-      let beMethod = 'Direct';
-      if (input.method === 'vnpay') beMethod = 'Vnpay';
-      else if (input.method === 'vietqr') beMethod = 'Payos';
-
+      // Direct (credit without paying) is refused by the backend for users; cards go through the VNPay gateway.
+      const beMethod = input.method === 'vietqr' ? 'Payos' : 'Vnpay';
       const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
-      const returnUrl = `${origin}/payments/vnpay-return`;
-      const cancelUrl = `${origin}/wallet`;
 
       const res = await this.apiTopup({
         amount: input.amount,
         paymentMethod: beMethod,
         description: `Nạp ${input.amount.toLocaleString('vi-VN')} đ vào ví SPACEIN`,
-        returnUrl,
-        cancelUrl,
+        returnUrl: getVnpayReturnUrl(),
+        cancelUrl: `${origin}/wallet`,
       });
 
       if (res.success && res.data) {
         const data = res.data;
         const sessionId = data.transactionId || `topup-sess-${Date.now()}`;
-        const transferCode = `SPACEIN NAP ${sessionId.slice(-6).toUpperCase()}`;
 
+        // Only what the gateway returned: no bank account or QR is invented on the client.
         const session: TopupSession = {
           id: sessionId,
           amount: input.amount,
           bonusAmount: input.bonusAmount || 0,
           method: input.method,
           paymentUrl: data.paymentUrl || undefined,
-          qrUrl: `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=00020101021238580010A00000072701240006970422011003456789010208QRIBFTTA520460115303704540${input.amount}5802VN5914SPACEIN VIETNAM6008TP HCM62280824${encodeURIComponent(transferCode)}6304E8A9`,
-          accountNumber: '9920268888',
-          accountName: 'CONG TY CP CONG NGHE SPACEIN',
-          bankName: 'Ngân hàng Quân Đội (MBBank)',
-          transferContent: transferCode,
+          qrUrl: isImageSource(data.qrCode) ? data.qrCode : undefined,
           expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
           status: 'pending',
         };
 
         this.pendingSessions.set(sessionId, session);
-        this.mockService.sessions.set(sessionId, session);
         return { ok: true, data: session };
       }
-    } catch {
-      // Fallback
+      if (!walletMockEnabled()) return walletUnavailable();
+    } catch (err) {
+      if (!walletMockEnabled()) return walletUnavailable(err);
     }
     return this.mockService.initiateTopup(input);
   }
@@ -1404,23 +1434,39 @@ export class ApiWalletService implements WalletService {
     return this.mockService.getTopup(sessionId);
   }
 
+  /**
+   * Never credits money: it only re-reads the transaction the gateway callback settles on the backend.
+   */
   public async completeTopup(sessionId: string): Promise<WalletResult<WalletTransaction>> {
-    const session = this.pendingSessions.get(sessionId) || this.mockService.sessions.get(sessionId);
-    if (session) {
-      try {
-        const res = await this.apiTopup({
-          amount: session.amount,
-          paymentMethod: 'Direct',
-          description: `Nạp tiền vào ví qua ${session.method === 'vnpay' ? 'VNPay' : session.method === 'vietqr' ? 'VietQR' : 'Thẻ ngân hàng'}`,
-        });
-        if (res.success && res.data) {
-          return this.mockService.completeTopup(sessionId);
-        }
-      } catch {
-        // Fallback
-      }
+    if (walletMockEnabled() && !this.pendingSessions.has(sessionId) && this.mockService.sessions.has(sessionId)) {
+      return this.mockService.completeTopup(sessionId);
     }
-    return this.mockService.completeTopup(sessionId);
+    try {
+      // The topup response carries the gateway PaymentTransaction id, not the wallet ledger row id,
+      // so check the payment first and then find its ledger row by the shared transaction reference.
+      const payment = await paymentApiClient.get<{ status: string | number; transactionReference: string }>(
+        `/payments/${encodeURIComponent(sessionId)}`,
+      );
+      const paymentStatus = String(payment.data?.status ?? '').toLowerCase();
+      const paymentCompleted = paymentStatus === 'completed' || paymentStatus === 'success' || paymentStatus === '2';
+      const res = paymentCompleted ? await this.apiGetTransactions(1, 20, 'Topup') : undefined;
+      const dto = res?.data?.items?.find(
+        (t) => t.id === sessionId || (!!payment.data?.transactionReference && t.referenceId === payment.data.transactionReference),
+      );
+      if (dto && (dto.status || '').toLowerCase() === 'completed') {
+        this.pendingSessions.delete(sessionId);
+        return { ok: true, data: this.mapTransactionDto(dto) };
+      }
+      return {
+        ok: false,
+        error: {
+          code: 'UNKNOWN',
+          message: 'Chưa nhận được tiền nạp. Nếu bạn đã thanh toán, vui lòng đợi ít phút rồi bấm kiểm tra lại.',
+        },
+      };
+    } catch (err) {
+      return walletUnavailable(err);
+    }
   }
 
   public async pay(input: PayInput): Promise<WalletResult<WalletTransaction>> {
@@ -1469,7 +1515,7 @@ export class ApiWalletService implements WalletService {
         }
       }
     }
-    return this.mockService.pay(input);
+    return walletMockEnabled() ? this.mockService.pay(input) : walletUnavailable();
   }
 
   public async refund(txId: string, reason: string): Promise<WalletResult<WalletTransaction>> {
@@ -1517,7 +1563,7 @@ export class ApiWalletService implements WalletService {
         return { ok: false, error: { code, message: err.message } };
       }
     }
-    return this.mockService.withdraw(input);
+    return walletMockEnabled() ? this.mockService.withdraw(input) : walletUnavailable();
   }
 
   public async transfer(input: TransferInput): Promise<WalletResult<WalletTransaction>> {
@@ -1559,22 +1605,25 @@ export class ApiWalletService implements WalletService {
         return { ok: false, error: { code, message: err.message } };
       }
     }
-    return this.mockService.transfer(input);
+    return walletMockEnabled() ? this.mockService.transfer(input) : walletUnavailable();
   }
 
-  public async toggleLock(locked?: boolean): Promise<WalletResult<WalletInfo>> {
+  public async toggleLock(locked?: boolean, pin?: string): Promise<WalletResult<WalletInfo>> {
     try {
-      const res = await this.apiToggleLock({ lock: locked });
+      const res = await this.apiToggleLock({ lock: locked, pin });
       if (res.success && res.data) {
         const updated = this.mapWalletDtoToInfo(res.data);
         return { ok: true, data: updated };
       }
     } catch (err: any) {
       if (err instanceof ApiError && err.status) {
-        return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
+        return {
+          ok: false,
+          error: { code: err.code === 'INVALID_WALLET_PIN' ? 'PIN_INVALID' : 'UNKNOWN', message: err.message },
+        };
       }
     }
-    return this.mockService.toggleLock(locked);
+    return walletMockEnabled() ? this.mockService.toggleLock(locked, pin) : walletUnavailable();
   }
 
   public async setLimits(limits: WalletLimits): Promise<WalletResult<WalletInfo>> {
@@ -1594,7 +1643,7 @@ export class ApiWalletService implements WalletService {
         return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
       }
     }
-    return this.mockService.setLimits(limits);
+    return walletMockEnabled() ? this.mockService.setLimits(limits) : walletUnavailable();
   }
 
   public async setLowBalanceThreshold(threshold: number): Promise<WalletResult<WalletInfo>> {
@@ -1614,7 +1663,7 @@ export class ApiWalletService implements WalletService {
         return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
       }
     }
-    return this.mockService.setLowBalanceThreshold(threshold);
+    return walletMockEnabled() ? this.mockService.setLowBalanceThreshold(threshold) : walletUnavailable();
   }
 
   public async getWalletQr(): Promise<WalletResult<WalletQrDto>> {
@@ -1628,7 +1677,7 @@ export class ApiWalletService implements WalletService {
         return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
       }
     }
-    return this.mockService.getWalletQr();
+    return walletMockEnabled() ? this.mockService.getWalletQr() : walletUnavailable();
   }
 
   public async lookupRecipient(phone: string): Promise<WalletResult<WalletRecipientDto>> {
@@ -1642,7 +1691,7 @@ export class ApiWalletService implements WalletService {
         return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
       }
     }
-    return this.mockService.lookupRecipient(phone);
+    return walletMockEnabled() ? this.mockService.lookupRecipient(phone) : walletUnavailable();
   }
 
   public async resolveQr(qrData: string): Promise<WalletResult<WalletRecipientDto>> {
@@ -1656,7 +1705,7 @@ export class ApiWalletService implements WalletService {
         return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
       }
     }
-    return this.mockService.resolveQr(qrData);
+    return walletMockEnabled() ? this.mockService.resolveQr(qrData) : walletUnavailable();
   }
 
   public async setHideBalance(hide: boolean): Promise<WalletResult<WalletInfo>> {
@@ -1682,6 +1731,11 @@ export class ApiWalletService implements WalletService {
   public async resetMock(): Promise<void> {
     this.pendingSessions.clear();
     await this.mockService.resetMock();
+  }
+
+  public clearLocalData(): void {
+    this.pendingSessions.clear();
+    this.mockService.clearLocalData();
   }
 
   private mapWalletDtoToInfo(dto: WalletDto): WalletInfo {

@@ -98,6 +98,8 @@ export const TopupModal: React.FC<TopupModalProps> = ({
     if (sess) {
       setSession(sess);
       setCountdown(900);
+    } else {
+      toast.error(useWalletStore.getState().error || 'Không tạo được giao dịch nạp tiền. Vui lòng thử lại.');
     }
   };
 
@@ -112,7 +114,10 @@ export const TopupModal: React.FC<TopupModalProps> = ({
       );
       handleClose();
     } else {
-      toast.error('Không thể hoàn tất nạp tiền. Vui lòng thử lại!');
+      toast.error(
+        useWalletStore.getState().error ||
+          'Chưa xác nhận được tiền nạp. Nếu bạn đã thanh toán, vui lòng đợi ít phút rồi thử lại.'
+      );
     }
   };
 
@@ -386,80 +391,84 @@ export const TopupModal: React.FC<TopupModalProps> = ({
               </div>
 
               {/* QR Image Box */}
-              <div className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-900 rounded-3xl border border-[var(--border-main)] shadow-inner">
-                <div className="w-52 h-52 rounded-2xl overflow-hidden bg-white p-2 border border-slate-200 shadow-md">
-                  <img src={session.qrUrl} alt="VietQR" className="w-full h-full object-contain" />
+              {session.qrUrl && (
+                <div className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-900 rounded-3xl border border-[var(--border-main)] shadow-inner">
+                  <div className="w-52 h-52 rounded-2xl overflow-hidden bg-white p-2 border border-slate-200 shadow-md">
+                    <img src={session.qrUrl} alt="VietQR" className="w-full h-full object-contain" />
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-3 text-center">
+                    Mở ứng dụng ngân hàng hoặc ví điện tử để quét mã VietQR trên
+                  </div>
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-3 text-center">
-                  Mở ứng dụng ngân hàng hoặc ví điện tử để quét mã VietQR trên
-                </div>
-              </div>
+              )}
 
               {/* Thông tin chuyển khoản chi tiết */}
-              <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">Ngân hàng thụ hưởng:</span>
-                  <span className="font-bold text-[var(--text-main)]">{session.bankName}</span>
-                </div>
+              {session.accountNumber && (
+                <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Ngân hàng thụ hưởng:</span>
+                    <span className="font-bold text-[var(--text-main)]">{session.bankName}</span>
+                  </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">Chủ tài khoản:</span>
-                  <span className="font-bold text-[var(--text-main)]">{session.accountName}</span>
-                </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Chủ tài khoản:</span>
+                    <span className="font-bold text-[var(--text-main)]">{session.accountName}</span>
+                  </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">Số tài khoản:</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-[var(--text-main)]">
-                      {session.accountNumber}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(session.accountNumber || '', 'Số tài khoản')}
-                      className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--primary)] cursor-pointer"
-                      title="Sao chép số tài khoản"
-                    >
-                      {copiedField === 'Số tài khoản' ? <Check size={14} /> : <Copy size={14} />}
-                    </button>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Số tài khoản:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-[var(--text-main)]">
+                        {session.accountNumber}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(session.accountNumber || '', 'Số tài khoản')}
+                        className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--primary)] cursor-pointer"
+                        title="Sao chép số tài khoản"
+                      >
+                        {copiedField === 'Số tài khoản' ? <Check size={14} /> : <Copy size={14} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Số tiền cần nạp:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-base text-[var(--status-avail)] tabular-nums">
+                        {session.amount.toLocaleString('vi-VN')} ₫
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(session.amount.toString(), 'Số tiền')}
+                        className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--primary)] cursor-pointer"
+                        title="Sao chép số tiền"
+                      >
+                        {copiedField === 'Số tiền' ? <Check size={14} /> : <Copy size={14} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--border-main)]">
+                    <span className="text-[var(--text-muted)]">Nội dung chuyển khoản:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                        {session.transferContent}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(session.transferContent || '', 'Nội dung chuyển khoản')}
+                        className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--primary)] cursor-pointer"
+                        title="Sao chép nội dung chuyển khoản"
+                      >
+                        {copiedField === 'Nội dung chuyển khoản' ? <Check size={14} /> : <Copy size={14} />}
+                      </button>
+                    </div>
                   </div>
                 </div>
+              )}
 
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">Số tiền cần nạp:</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-base text-[var(--status-avail)] tabular-nums">
-                      {session.amount.toLocaleString('vi-VN')} ₫
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(session.amount.toString(), 'Số tiền')}
-                      className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--primary)] cursor-pointer"
-                      title="Sao chép số tiền"
-                    >
-                      {copiedField === 'Số tiền' ? <Check size={14} /> : <Copy size={14} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-main)]">
-                  <span className="text-[var(--text-muted)]">Nội dung chuyển khoản:</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-xs text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                      {session.transferContent}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(session.transferContent || '', 'Nội dung chuyển khoản')}
-                      className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--primary)] cursor-pointer"
-                      title="Sao chép nội dung chuyển khoản"
-                    >
-                      {copiedField === 'Nội dung chuyển khoản' ? <Check size={14} /> : <Copy size={14} />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Nút hoàn tất / xác nhận mock */}
+              {/* Nút mở cổng thanh toán / kiểm tra lại kết quả */}
               <div className="space-y-2 pt-1">
                 {session.paymentUrl && (
                   <a
@@ -469,7 +478,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                     className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all cursor-pointer"
                   >
                     <ExternalLink size={18} />
-                    <span>Mở cổng thanh toán VNPay / PayOS để tiếp tục</span>
+                    <span>Mở cổng thanh toán để tiếp tục</span>
                   </a>
                 )}
                 <button
@@ -483,7 +492,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   ) : (
                     <>
                       <ShieldCheck size={18} />
-                      <span>Xác nhận đã chuyển khoản (Chỉ dùng thử nghiệm)</span>
+                      <span>Tôi đã thanh toán, kiểm tra lại</span>
                     </>
                   )}
                 </button>

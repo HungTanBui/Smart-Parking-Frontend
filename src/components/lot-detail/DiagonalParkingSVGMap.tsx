@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { DIAGONAL_2D_SLOTS, Diagonal2DSlot, RowCfg, ROWS, SLANT, GROUPS, PER_GROUP, STANDARD_PITCH } from './diagonal2dSlots';
 import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { LayoutGridSpot } from '@/domain/entities';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { getSlotVisuals } from '@/utils/slotVisuals';
@@ -541,6 +542,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
   // Cập nhật trạng thái ô và biển số xe thời gian thực qua SignalR
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((slot) => {
+      if (!isSlotEventForLot(slot, lotId)) return;
       setLiveSlots((current) => ({
         ...current,
         [slot.slotCode]: {
@@ -550,7 +552,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
       }));
     });
     return () => unsub();
-  }, []);
+  }, [lotId]);
 
   const handleSlotSelect = useCallback(
     (slot: any) => {

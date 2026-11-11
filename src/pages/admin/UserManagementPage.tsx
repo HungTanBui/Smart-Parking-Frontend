@@ -291,6 +291,10 @@ export const UserManagementPage: React.FC = () => {
       showToast('Vui lòng điền đầy đủ họ tên và email', 'error');
       return;
     }
+    if (formData.password.length < 8) {
+      showToast('Vui lòng nhập mật khẩu khởi tạo (tối thiểu 8 ký tự).', 'error');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -926,7 +930,7 @@ export const UserManagementPage: React.FC = () => {
               {/* Initial Password */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
-                  Mật khẩu khởi tạo
+                  Mật khẩu khởi tạo <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="password"

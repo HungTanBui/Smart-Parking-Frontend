@@ -664,18 +664,13 @@ export class ParkingLotService {
   }
 
   /**
-   * Lưu sơ đồ bố cục bãi xe
-   * @unimplemented Backend chưa cung cấp endpoint lưu sơ đồ nguyên tầng (/floors/{floorId}/layout).
-   * Backend hiện tại quản lý vị trí ô đỗ theo Phân khu (Zones) và Ô đỗ (Slots).
+   * Lưu sơ đồ bố cục bãi xe [POST /floors/{floorId}/layout]
    */
   static async saveLayout(
     lotId: string,
     floorId: string,
     layoutData: any
   ): Promise<{ success: boolean; isImplemented: boolean; message: string }> {
-    console.warn(
-      `[ParkingLotService] saveLayout(${lotId}, ${floorId}) - [UNIMPLEMENTED]: Backend chưa hỗ trợ endpoint lưu toàn bộ tầng.`
-    );
     try {
       await parkingApiClient.post(`${MANAGER_LOTS}/${lotId}/floors/${floorId}/layout`, layoutData);
       return { success: true, isImplemented: true, message: 'Đã lưu sơ đồ thành công.' };

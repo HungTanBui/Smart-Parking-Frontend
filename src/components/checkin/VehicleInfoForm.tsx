@@ -428,6 +428,11 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                 className={`${getInputClass(hasFee, isProcessing || isEmpty)} ${hasFee ? '!text-[var(--primary)] font-semibold' : ''
                   }`}
               />
+              {mode === 'checkout' && !isEmpty && !isProcessing && data.feeUnavailable && (
+                <span className="mt-0.5 block text-[10px] text-[var(--status-maint)]">
+                  Chưa tính được phí tạm tính
+                </span>
+              )}
               {hasFee && (
                 <span className="sr-only">
                   {data.estimatedFee.toLocaleString('vi-VN')} ₫

@@ -1,9 +1,14 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useWalletStore } from '../useWalletStore';
 import { walletService } from '@/services/api/wallet.service';
 
+// These invariants are exercised on the local wallet mock, which only exists behind this dev flag.
+vi.stubEnv('VITE_WALLET_MOCK', 'true');
+
 describe('useWalletStore & Wallet Invariants', () => {
   beforeEach(async () => {
+    // Keep the test offline: a backend running on this machine would answer 401 instead of falling back to the mock.
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await walletService.resetMock();
     await useWalletStore.getState().fetchWallet();
     await useWalletStore.getState().fetchTransactions();

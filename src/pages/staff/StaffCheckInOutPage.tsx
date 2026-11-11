@@ -6,9 +6,10 @@ import UploadZone, { UploadZoneHandle } from '@/components/checkin/UploadZone';
 import ImageResultPair from '@/components/checkin/ImageResultPair';
 import VehicleInfoForm from '@/components/checkin/VehicleInfoForm';
 import ActionBar from '@/components/checkin/ActionBar';
+import { ConfirmDialog } from '@/components/admin/AdminUi';
 import {
   checkinService,
-  MOCK_SCENARIOS,
+  ParkingSessionSummary,
   RecognitionResult,
   RecognitionState,
 } from '@/services/api/checkin.service';
@@ -35,6 +36,17 @@ const EMPTY_RESULT: RecognitionResult = {
   estimatedFee: 0,
   status: 'processing',
 };
+
+// Shown instead of invented sample data when recognition fails: the staff types the plate by hand.
+function recognitionFailure(localUrl: string, errorMessage: string): RecognitionResult {
+  return {
+    ...EMPTY_RESULT,
+    fullImageUrl: localUrl,
+    croppedPlateUrl: localUrl,
+    status: 'needs_review',
+    errorMessage,
+  };
+}
 
 async function urlToFile(url: string, fileName: string): Promise<File | null> {
   if (!url) return null;
@@ -101,6 +113,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [checkOutFile, setCheckOutFile] = useState<string | null>(null);
   const [checkOutRawFile, setCheckOutRawFile] = useState<File | null>(null);
   const [submittingOut, setSubmittingOut] = useState(false);
+  const [plateMismatchPrompt, setPlateMismatchPrompt] = useState(false);
   const lookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Danh sách các xe đang ở trong bãi (để tự động đổi trạng thái thành "Đã ở trong bãi")
@@ -220,14 +233,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     });
 
     try {
-      const res = await checkinService.recognizeVehiclePlate(
-        file,
-        'checkin',
-        undefined,
-        undefined,
-        undefined,
-        effectiveLotId
-      );
+      const res = await checkinService.recognizeVehiclePlate(file, 'checkin', effectiveLotId);
       setCheckInData({
         ...res,
         fullImageUrl: localUrl,
@@ -255,12 +261,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       }
     } catch {
       setCheckInState('error');
-      setCheckInData({
-        ...MOCK_SCENARIOS.error.checkin,
-        fullImageUrl: localUrl,
-        croppedPlateUrl: localUrl,
-      });
-      toast.error('Không nhận diện được biển số xe vào.');
+      setCheckInData(recognitionFailure(localUrl, 'Không nhận diện được biển số xe vào.'));
+      toast.error('Không nhận diện được biển số xe vào. Vui lòng nhập biển số bằng tay hoặc thử lại.');
     }
   };
 
@@ -295,15 +297,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     });
 
     try {
-      const savedEntry = lastConfirmedEntryRef.current;
-      const res = await checkinService.recognizeVehiclePlate(
-        file,
-        'checkout',
-        savedEntry?.plate,
-        savedEntry?.fullImageUrl,
-        savedEntry?.croppedPlateUrl,
-        effectiveLotId
-      );
+      const res = await checkinService.recognizeVehiclePlate(file, 'checkout', effectiveLotId);
 
       setCheckOutData({
         ...res,
@@ -335,17 +329,45 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         setCheckOutState('success');
         toast.success(`Đã đối chiếu khớp biển số xe ra: ${res.licensePlate}`);
       }
+      if (res.licensePlate) {
+        void attachSessionAndFee(res.licensePlate.trim());
+      }
     } catch {
       setCheckOutState('error');
-      setCheckOutData({
-        ...MOCK_SCENARIOS.error.checkout,
-        fullImageUrl: localUrl,
-        croppedPlateUrl: localUrl,
-        entryFullImageUrl: '',
-        entryCroppedPlateUrl: '',
-      });
-      toast.error('Lỗi khi xử lý ảnh làn ra.');
+      setCheckOutData(recognitionFailure(localUrl, 'Không nhận diện được biển số xe ra.'));
+      toast.error('Không nhận diện được biển số xe ra. Vui lòng nhập biển số bằng tay hoặc thử lại.');
     }
+  };
+
+  // The fee shown at check-out is the backend estimate (the backend recomputes it on confirm); on failure we say so instead of showing 0 đ.
+  const applyFoundSession = async (found: ParkingSessionSummary) => {
+    setCheckOutData((curr) => ({
+      ...curr,
+      sessionId: found.id,
+      entryLicensePlate: found.entryLicensePlate,
+      entryFullImageUrl: found.entryFullImageUrl || '',
+      entryCroppedPlateUrl: found.entryCroppedPlateUrl || '',
+      checkInDate: found.checkInDate,
+      checkInTime: found.checkInTime,
+      assignedSlot: found.assignedSlotCode,
+      totalDuration: found.totalDuration,
+      estimatedFee: 0,
+      feeUnavailable: false,
+    }));
+    const fee =
+      effectiveLotId && found.entryTimeUtc
+        ? await checkinService.getFeeEstimate(effectiveLotId, found.entryTimeUtc)
+        : null;
+    setCheckOutData((curr) =>
+      curr.sessionId === found.id
+        ? { ...curr, estimatedFee: fee ?? 0, feeUnavailable: fee === null }
+        : curr
+    );
+  };
+
+  const attachSessionAndFee = async (plate: string) => {
+    const found = await checkinService.lookupActiveSessionByPlate(plate, effectiveLotId);
+    if (found) await applyFoundSession(found);
   };
 
   // Xử lý lại ảnh Làn Ra hiện tại
@@ -380,18 +402,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
             const found =
               await checkinService.lookupActiveSessionByPlate(trimmed, effectiveLotId);
             if (found) {
-              setCheckOutData((curr) => ({
-                ...curr,
-                sessionId: found.id,
-                entryLicensePlate: found.entryLicensePlate,
-                entryFullImageUrl: found.entryFullImageUrl || '',
-                entryCroppedPlateUrl: found.entryCroppedPlateUrl || '',
-                checkInDate: found.checkInDate,
-                checkInTime: found.checkInTime,
-                assignedSlot: found.assignedSlotCode,
-                totalDuration: found.totalDuration,
-                estimatedFee: found.totalFee,
-              }));
+              await applyFoundSession(found);
             } else {
               setCheckOutData((curr) => ({
                 ...curr,
@@ -403,6 +414,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                 assignedSlot: '--',
                 totalDuration: '--',
                 estimatedFee: 0,
+                feeUnavailable: false,
               }));
             }
           }, 350);
@@ -466,8 +478,9 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   };
 
   // Xác nhận Check-out -> [POST /api/v1/sessions/check-out] -> Thông báo Sonner & quay về trạng thái upload ảnh
-  const handleConfirmCheckOut = async () => {
+  const handleConfirmCheckOut = async (confirmPlateMismatch = false) => {
     if (!checkOutData.licensePlate.trim()) return;
+    setPlateMismatchPrompt(false);
     setSubmittingOut(true);
     const { fullName, userName } = useUserStore.getState();
     const staffFullName = fullName || (userName && userName !== 'Khách hàng' && userName !== 'Khách vãng lai' ? userName : undefined);
@@ -481,14 +494,18 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         checkInTime: `${checkOutData.checkInDate} ${checkOutData.checkInTime}`,
         checkOutTime: `${checkOutData.checkOutDate} ${checkOutData.checkOutTime}`,
         assignedSlot: checkOutData.assignedSlot.trim() || undefined,
-        totalFee: checkOutData.estimatedFee,
         confidence: checkOutData.confidence,
         imageUrl: checkOutData.fullImageUrl,
         croppedPlateUrl: checkOutData.croppedPlateUrl,
         fullImageFile: checkOutRawFile,
         staffName: staffFullName,
         lotId: effectiveLotId,
+        confirmPlateMismatch,
       });
+      if (res.plateMismatch) {
+        setPlateMismatchPrompt(true);
+        return;
+      }
       if (res.success) {
         setActivePlatesInLot((prev) => {
           const next = new Set(prev);
@@ -761,7 +778,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     uiState={checkOutState}
                     canConfirm={Boolean(checkOutData.licensePlate.trim())}
                     isSubmitting={submittingOut}
-                    onConfirm={handleConfirmCheckOut}
+                    onConfirm={() => handleConfirmCheckOut()}
                     onCancel={() => {
                       setCheckOutState('empty');
                       setCheckOutFile(null);
@@ -775,6 +792,17 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           </>
         )}
       </main>
+      {plateMismatchPrompt && (
+        <ConfirmDialog
+          title="Biển số không khớp"
+          message="Biển số ra khác biển số vào. Vẫn cho xe ra?"
+          confirmLabel="Vẫn cho xe ra"
+          danger
+          busy={submittingOut}
+          onConfirm={() => handleConfirmCheckOut(true)}
+          onClose={() => setPlateMismatchPrompt(false)}
+        />
+      )}
     </div>
   );
 };
