@@ -328,6 +328,34 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
         }
       });
 
+      listen('slot:realtime-updated', (slotDto) => {
+        if (!slotDto) return;
+        const slotCode = slotDto.slotCode || slotDto.id;
+        const targetSlot = slots.find((s) => s.id === slotCode || s.code === slotCode);
+        if (!targetSlot) return;
+
+        const statusString = normalizeSlotStatus(slotDto.status);
+        targetSlot.status = statusString;
+        slotBuilder.updateSlotColor(targetSlot.padMesh, targetSlot.instanceId, statusString);
+
+        if (statusString === 'occupied') {
+          targetSlot.vehicle = {
+            type: 'sedan',
+            color: '#ffffff',
+            plate: slotDto.currentPlateNumber || '',
+            parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+          };
+          bus.emit('slot:park-vehicle', targetSlot);
+        } else if (statusString === 'available' || statusString === 'maintenance' || statusString === 'reserved') {
+          bus.emit('slot:vacate-vehicle', targetSlot);
+          targetSlot.vehicle = null;
+        }
+
+        if (raycastSystem.selectedSlot && raycastSystem.selectedSlot.id === targetSlot.id) {
+          raycastSystem.selectedSlot.status = statusString;
+        }
+      });
+
       listen('slot:park-vehicle', (slot) => {
         if (setVehicleParked) {
           setVehicleParked(slot.id, true, slot.vehicle);

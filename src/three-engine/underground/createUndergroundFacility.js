@@ -223,6 +223,28 @@ export function createUndergroundFacility(initialContainer = null, initialOption
         if (raycastSystem.selectedSlot?.id === updated.id) raycastSystem.selectedSlot.status = updated.status;
       });
 
+      listen('slot:realtime-updated', (slotDto) => {
+        if (!slotDto) return;
+        const rawCode = slotDto.slotCode || slotDto.id || '';
+        const cleanCode = rawCode.replace(/^(\d+|G|F\d+|B1|B2)-/i, '').trim();
+        const targetSlot = slots.find((s) => s.id === cleanCode || s.id === rawCode || s.code === cleanCode);
+        if (!targetSlot) return;
+
+        const statusString = normalizeSlotStatus(slotDto.status);
+        targetSlot.status = statusString;
+        slotBuilder.updateSlotColor(targetSlot.padMesh, targetSlot.instanceId, statusString, targetSlot);
+
+        if (statusString === 'occupied') {
+          carSets[targetSlot.floorIndex]?.setParked(targetSlot.id, true);
+        } else {
+          carSets[targetSlot.floorIndex]?.setParked(targetSlot.id, false);
+        }
+
+        if (raycastSystem.selectedSlot?.id === targetSlot.id) {
+          raycastSystem.selectedSlot.status = statusString;
+        }
+      });
+
       listen('slot:park-vehicle', (slot) => carSets[slot.floorIndex]?.setParked(slot.id, true));
       listen('slot:vacate-vehicle', (slot) => carSets[slot.floorIndex]?.setParked(slot.id, false));
 

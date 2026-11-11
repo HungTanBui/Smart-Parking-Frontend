@@ -276,13 +276,13 @@ export const BookingPage: React.FC = () => {
               type: item.name.includes('ngoài trời')
                 ? 'Bãi ngoài trời'
                 : item.name.includes('ngầm')
-                ? 'Bãi xe hầm ngầm'
-                : 'Nhiều tầng trong nhà',
+                  ? 'Bãi xe hầm ngầm'
+                  : 'Nhiều tầng trong nhà',
             }));
             setLotsList(mapped);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     return () => {
       isMounted = false;
@@ -303,14 +303,14 @@ export const BookingPage: React.FC = () => {
           });
           const pool: AvailableSlotItem[] = avail.length > 0
             ? avail.map((s: any) => ({
-                id: s.id,
-                slotCode: s.slotCode || s.id,
-                floorNumber: s.floorNumber,
-                floorName: s.floorName,
-                slotType: s.slotType,
-                type: s.type,
-                status: s.status,
-              }))
+              id: s.id,
+              slotCode: s.slotCode || s.id,
+              floorNumber: s.floorNumber,
+              floorName: s.floorName,
+              slotType: s.slotType,
+              type: s.type,
+              status: s.status,
+            }))
             : getFallbackAvailableSlots(lotId);
           setAvailableSlots(pool);
 
@@ -457,13 +457,28 @@ export const BookingPage: React.FC = () => {
 
   // Reservation Schedule State
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const { initialStartTime, initialEndTime } = useMemo(() => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() + 5);
+    const startH = String(d.getHours()).padStart(2, '0');
+    const startM = String(Math.floor(d.getMinutes() / 5) * 5).padStart(2, '0');
+    const st = `${startH}:${startM}`;
+
+    const dEnd = new Date(d);
+    dEnd.setHours(dEnd.getHours() + 2);
+    const endH = String(dEnd.getHours()).padStart(2, '0');
+    const endM = String(Math.floor(dEnd.getMinutes() / 5) * 5).padStart(2, '0');
+    const et = `${endH}:${endM}`;
+    return { initialStartTime: st, initialEndTime: et };
+  }, []);
+
   const [bookingType, setBookingType] = useState<'hourly' | 'monthly'>('hourly');
   const [bookingDate, setBookingDate] = useState<string>(todayStr);
   const [endDate, setEndDate] = useState<string>(todayStr);
-  const [startTime, setStartTime] = useState<string>('09:00');
-  const [endTime, setEndTime] = useState<string>('12:00');
+  const [startTime, setStartTime] = useState<string>(initialStartTime);
+  const [endTime, setEndTime] = useState<string>(initialEndTime);
   const [savedHourlyEndDate, setSavedHourlyEndDate] = useState<string>(todayStr);
-  const [savedHourlyEndTime, setSavedHourlyEndTime] = useState<string>('12:00');
+  const [savedHourlyEndTime, setSavedHourlyEndTime] = useState<string>(initialEndTime);
 
   // Time validity check
   const startDateTimeObj = useMemo(() => new Date(`${bookingDate}T${startTime}:00`), [bookingDate, startTime]);
@@ -703,7 +718,7 @@ export const BookingPage: React.FC = () => {
         if (payRes.success) {
           const isGuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(newBooking.id);
           if (!isGuid) {
-            await bookingService.confirmPayment(newBooking.id).catch(() => {});
+            await bookingService.confirmPayment(newBooking.id).catch(() => { });
           }
           setWalletPin('');
           toast.success(`Thanh toán thành công ${newBooking.totalFee.toLocaleString('vi-VN')} đ bằng Ví SPACEIN!`);
@@ -743,19 +758,17 @@ export const BookingPage: React.FC = () => {
             setSlotType(isEv ? 'ev' : 'standard');
           }
         }}
-        className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
-          isSelected
-            ? 'bg-[var(--primary)]/10 border-[var(--primary)] ring-1 ring-[var(--primary)]/30 shadow-xs'
-            : 'bg-[var(--bg-surface-2)]/30 border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]'
-        }`}
+        className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
+          ? 'bg-[var(--primary)]/10 border-[var(--primary)] ring-1 ring-[var(--primary)]/30 shadow-xs'
+          : 'bg-[var(--bg-surface-2)]/30 border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]'
+          }`}
       >
         <div className="flex items-center gap-3">
           <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold ${
-              isSelected
-                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
-            }`}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold ${isSelected
+              ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+              : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
+              }`}
           >
             {isEv ? <Zap className="size-5 text-blue-500" /> : <Car className="size-5" />}
           </div>
@@ -776,11 +789,10 @@ export const BookingPage: React.FC = () => {
             </span>
           )}
           <div
-            className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-              isSelected
-                ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'border-[var(--border-main)] bg-[var(--bg-surface)]'
-            }`}
+            className={`w-5 h-5 rounded-full flex items-center justify-center border ${isSelected
+              ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+              : 'border-[var(--border-main)] bg-[var(--bg-surface)]'
+              }`}
           >
             {isSelected && <Check className="size-3" />}
           </div>
@@ -935,11 +947,10 @@ export const BookingPage: React.FC = () => {
                   return next;
                 });
               }}
-              className={`px-4 py-2 rounded-lg transition-all cursor-pointer ${
-                activeTab === 'new'
-                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
+              className={`px-4 py-2 rounded-lg transition-all cursor-pointer ${activeTab === 'new'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
             >
               Đặt chỗ mới
             </button>
@@ -953,11 +964,10 @@ export const BookingPage: React.FC = () => {
                   return next;
                 });
               }}
-              className={`px-4 py-2 rounded-lg transition-all cursor-pointer ${
-                activeTab === 'history'
-                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
+              className={`px-4 py-2 rounded-lg transition-all cursor-pointer ${activeTab === 'history'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
             >
               Lịch sử đặt chỗ
             </button>
@@ -973,19 +983,16 @@ export const BookingPage: React.FC = () => {
             <div className="w-full mb-6 p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs">
               <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-2.5">
                 <div
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    currentStep >= 1 ? 'bg-[var(--primary)]' : 'bg-slate-200 dark:bg-slate-700'
-                  }`}
+                  className={`h-2 rounded-full transition-all duration-300 ${currentStep >= 1 ? 'bg-[var(--primary)]' : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
                 />
                 <div
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    currentStep >= 2 ? 'bg-[var(--primary)]' : 'bg-slate-200 dark:bg-slate-700'
-                  }`}
+                  className={`h-2 rounded-full transition-all duration-300 ${currentStep >= 2 ? 'bg-[var(--primary)]' : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
                 />
                 <div
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    currentStep >= 3 ? 'bg-[var(--primary)]' : 'bg-slate-200 dark:bg-slate-700'
-                  }`}
+                  className={`h-2 rounded-full transition-all duration-300 ${currentStep >= 3 ? 'bg-[var(--primary)]' : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
                 />
               </div>
 
@@ -994,14 +1001,12 @@ export const BookingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCurrentStep(1)}
-                  className={`text-left transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    currentStep === 1 ? 'text-[var(--primary)] font-bold' : 'text-[var(--text-muted)]'
-                  }`}
+                  className={`text-left transition-colors cursor-pointer flex items-center gap-1.5 ${currentStep === 1 ? 'text-[var(--primary)] font-bold' : 'text-[var(--text-muted)]'
+                    }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 ${
-                      currentStep >= 1 ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'bg-slate-200 dark:bg-slate-700'
-                    }`}
+                    className={`w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 ${currentStep >= 1 ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
                   >
                     1
                   </span>
@@ -1012,20 +1017,18 @@ export const BookingPage: React.FC = () => {
                   type="button"
                   disabled={!canAccessStep2}
                   onClick={() => canAccessStep2 && setCurrentStep(2)}
-                  className={`text-center transition-colors flex items-center justify-center gap-1.5 ${
-                    currentStep === 2
-                      ? 'text-[var(--primary)] font-bold'
-                      : canAccessStep2
+                  className={`text-center transition-colors flex items-center justify-center gap-1.5 ${currentStep === 2
+                    ? 'text-[var(--primary)] font-bold'
+                    : canAccessStep2
                       ? 'text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer'
                       : 'text-[var(--text-muted)]/40 cursor-not-allowed'
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 ${
-                      currentStep >= 2
-                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                        : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
-                    }`}
+                    className={`w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 ${currentStep >= 2
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                      : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
+                      }`}
                   >
                     2
                   </span>
@@ -1036,20 +1039,18 @@ export const BookingPage: React.FC = () => {
                   type="button"
                   disabled={!canAccessStep3}
                   onClick={() => canAccessStep3 && setCurrentStep(3)}
-                  className={`text-right transition-colors flex items-center justify-end gap-1.5 ${
-                    currentStep === 3
-                      ? 'text-[var(--primary)] font-bold'
-                      : canAccessStep3
+                  className={`text-right transition-colors flex items-center justify-end gap-1.5 ${currentStep === 3
+                    ? 'text-[var(--primary)] font-bold'
+                    : canAccessStep3
                       ? 'text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer'
                       : 'text-[var(--text-muted)]/40 cursor-not-allowed'
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 ${
-                      currentStep >= 3
-                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                        : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
-                    }`}
+                    className={`w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 ${currentStep >= 3
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                      : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
+                      }`}
                   >
                     3
                   </span>
@@ -1097,11 +1098,10 @@ export const BookingPage: React.FC = () => {
                                 key={lot.id}
                                 type="button"
                                 onClick={() => handleSelectLot(lot.id)}
-                                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                                  isSelected
-                                    ? 'border-[var(--primary)] bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/30 shadow-xs'
-                                    : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface-hover)]'
-                                }`}
+                                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${isSelected
+                                  ? 'border-[var(--primary)] bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/30 shadow-xs'
+                                  : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface-hover)]'
+                                  }`}
                               >
                                 <div>
                                   <div className="text-xs sm:text-sm font-bold text-[var(--text-main)] flex items-center justify-between">
@@ -1171,18 +1171,16 @@ export const BookingPage: React.FC = () => {
                       <div
                         onClick={() => setIsTermsAgreed(!isTermsAgreed)}
                         data-testid="agree-regulations-container"
-                        className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3.5 select-none ${
-                          isTermsAgreed
-                            ? 'bg-[var(--primary)]/10 border-[var(--primary)] ring-1 ring-[var(--primary)]/30 shadow-xs'
-                            : 'bg-[var(--bg-surface-2)]/40 border-[var(--border-main)] hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface-hover)]'
-                        }`}
+                        className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3.5 select-none ${isTermsAgreed
+                          ? 'bg-[var(--primary)]/10 border-[var(--primary)] ring-1 ring-[var(--primary)]/30 shadow-xs'
+                          : 'bg-[var(--bg-surface-2)]/40 border-[var(--border-main)] hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface-hover)]'
+                          }`}
                       >
                         <div
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border transition-all ${
-                            isTermsAgreed
-                              ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] shadow-xs scale-105'
-                              : 'border-[var(--border-main)] bg-[var(--bg-surface)] hover:border-[var(--primary)]/60'
-                          }`}
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border transition-all ${isTermsAgreed
+                            ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] shadow-xs scale-105'
+                            : 'border-[var(--border-main)] bg-[var(--bg-surface)] hover:border-[var(--primary)]/60'
+                            }`}
                         >
                           {isTermsAgreed && <Check className="size-4 stroke-[3]" />}
                         </div>
@@ -1288,11 +1286,10 @@ export const BookingPage: React.FC = () => {
                             setEndDate(restoredEndDate);
                             setEndTime(restoredEndTime);
                           }}
-                          className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                            bookingType === 'hourly'
-                              ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                          }`}
+                          className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${bookingType === 'hourly'
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                            }`}
                         >
                           <Clock className="size-3.5" />
                           <span>Theo giờ / Rời bãi dự kiến</span>
@@ -1308,11 +1305,10 @@ export const BookingPage: React.FC = () => {
                             setEndDate(addOneMonth(bookingDate));
                             setEndTime(startTime);
                           }}
-                          className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                            bookingType === 'monthly'
-                              ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                          }`}
+                          className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${bookingType === 'monthly'
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                            }`}
                         >
                           <ShieldCheck className="size-3.5" />
                           <span>Thuê bao tháng (1 tháng)</span>
@@ -1456,22 +1452,20 @@ export const BookingPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setVehicleCategoryFilter('all')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                                  vehicleCategoryFilter === 'all'
-                                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                                    : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                                }`}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${vehicleCategoryFilter === 'all'
+                                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                                  : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                                  }`}
                               >
                                 Tất cả ({vehicles.length})
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setVehicleCategoryFilter('regular')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                                  vehicleCategoryFilter === 'regular'
-                                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                                    : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                                }`}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${vehicleCategoryFilter === 'regular'
+                                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                                  : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                                  }`}
                               >
                                 <Car className="size-3.5" />
                                 <span>Xe tiêu chuẩn ({regularVehicles.length})</span>
@@ -1479,11 +1473,10 @@ export const BookingPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setVehicleCategoryFilter('ev')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                                  vehicleCategoryFilter === 'ev'
-                                    ? 'bg-blue-600 text-white shadow-xs'
-                                    : 'bg-[var(--bg-surface-2)] text-blue-600 dark:text-blue-400 hover:bg-blue-500/10'
-                                }`}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${vehicleCategoryFilter === 'ev'
+                                  ? 'bg-blue-600 text-white shadow-xs'
+                                  : 'bg-[var(--bg-surface-2)] text-blue-600 dark:text-blue-400 hover:bg-blue-500/10'
+                                  }`}
                               >
                                 <Zap className="size-3.5 text-blue-500" />
                                 <span>Xe điện EV ({evVehicles.length})</span>
@@ -1703,11 +1696,10 @@ export const BookingPage: React.FC = () => {
                         <div
                           onClick={() => setPaymentMethod('wallet')}
                           data-testid="payment-option-wallet"
-                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                            paymentMethod === 'wallet'
-                              ? 'border-[var(--primary)] bg-[var(--primary)]/5 shadow-xs'
-                              : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
-                          }`}
+                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer ${paymentMethod === 'wallet'
+                            ? 'border-[var(--primary)] bg-[var(--primary)]/5 shadow-xs'
+                            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
@@ -1739,11 +1731,10 @@ export const BookingPage: React.FC = () => {
                               </div>
                             </div>
                             <div
-                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                paymentMethod === 'wallet'
-                                  ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
-                                  : 'border-[var(--border-main)]'
-                              }`}
+                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${paymentMethod === 'wallet'
+                                ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                                : 'border-[var(--border-main)]'
+                                }`}
                             >
                               {paymentMethod === 'wallet' && <Check className="size-3" />}
                             </div>
@@ -1796,19 +1787,17 @@ export const BookingPage: React.FC = () => {
                         <div
                           onClick={() => setPaymentMethod('vnpay')}
                           data-testid="payment-option-vnpay"
-                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${
-                            paymentMethod === 'vnpay'
-                              ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/20'
-                              : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
-                          }`}
+                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${paymentMethod === 'vnpay'
+                            ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/20'
+                            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
+                            }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
-                              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${
-                                paymentMethod === 'vnpay'
-                                  ? 'bg-white border-2 border-[var(--primary)] p-1 shadow-xs'
-                                  : 'bg-white border border-[var(--border-main)] p-1 opacity-80'
-                              }`}
+                              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${paymentMethod === 'vnpay'
+                                ? 'bg-white border-2 border-[var(--primary)] p-1 shadow-xs'
+                                : 'bg-white border border-[var(--border-main)] p-1 opacity-80'
+                                }`}
                             >
                               <img
                                 src="/payments/vnpay-logo.png"
@@ -1826,11 +1815,10 @@ export const BookingPage: React.FC = () => {
                             </div>
                           </div>
                           <div
-                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
-                              paymentMethod === 'vnpay'
-                                ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
-                                : 'border-[var(--border-main)] bg-transparent'
-                            }`}
+                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${paymentMethod === 'vnpay'
+                              ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                              : 'border-[var(--border-main)] bg-transparent'
+                              }`}
                           >
                             {paymentMethod === 'vnpay' && <Check className="size-3" />}
                           </div>
@@ -1840,19 +1828,17 @@ export const BookingPage: React.FC = () => {
                         <div
                           onClick={() => setPaymentMethod('payos')}
                           data-testid="payment-option-payos"
-                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${
-                            paymentMethod === 'payos'
-                              ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/20'
-                              : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
-                          }`}
+                          className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between shadow-xs ${paymentMethod === 'payos'
+                            ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/20'
+                            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 hover:border-[var(--border-accent)]'
+                            }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
-                              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${
-                                paymentMethod === 'payos'
-                                  ? 'bg-white border-2 border-[var(--primary)] p-0.5 shadow-xs'
-                                  : 'bg-white border border-[var(--border-main)] p-0.5 opacity-85'
-                              }`}
+                              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors overflow-hidden ${paymentMethod === 'payos'
+                                ? 'bg-white border-2 border-[var(--primary)] p-0.5 shadow-xs'
+                                : 'bg-white border border-[var(--border-main)] p-0.5 opacity-85'
+                                }`}
                             >
                               <img
                                 src="/payments/payos-logo.png"
@@ -1875,11 +1861,10 @@ export const BookingPage: React.FC = () => {
                             </div>
                           </div>
                           <div
-                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
-                              paymentMethod === 'payos'
-                                ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
-                                : 'border-[var(--border-main)] bg-transparent'
-                            }`}
+                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${paymentMethod === 'payos'
+                              ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                              : 'border-[var(--border-main)] bg-transparent'
+                              }`}
                           >
                             {paymentMethod === 'payos' && <Check className="size-3" />}
                           </div>
@@ -1925,8 +1910,8 @@ export const BookingPage: React.FC = () => {
                               {isSubmitting
                                 ? 'Đang tạo đơn đặt chỗ...'
                                 : paymentMethod === 'payos'
-                                ? 'Tạo đặt chỗ & Thanh toán qua PayOS (VietQR)'
-                                : 'Tạo đặt chỗ & Thanh toán qua VNPay'}
+                                  ? 'Tạo đặt chỗ & Thanh toán qua PayOS (VietQR)'
+                                  : 'Tạo đặt chỗ & Thanh toán qua VNPay'}
                             </span>
                           </button>
                         )}
@@ -2186,11 +2171,10 @@ export const BookingPage: React.FC = () => {
                   <div
                     key={lot.id}
                     onClick={() => handleSelectLot(lot.id)}
-                    className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
-                      isSelected
-                        ? 'border-[var(--primary)] bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/25'
-                        : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/50 hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface-hover)]'
-                    }`}
+                    className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
+                      ? 'border-[var(--primary)] bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/25'
+                      : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/50 hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface-hover)]'
+                      }`}
                   >
                     <div>
                       <div className="text-sm font-bold text-[var(--text-main)] flex items-center gap-2">

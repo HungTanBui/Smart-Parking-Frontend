@@ -55,36 +55,42 @@ export function getSlotVisuals(
   } else if (typeof spotOrStatus === 'number') {
     rawStatus =
       spotOrStatus === 1
-        ? 'occupied'
+        ? 'reserved'
         : spotOrStatus === 2
-          ? 'reserved'
+          ? 'occupied'
           : spotOrStatus === 3
             ? 'maintenance'
-            : 'available';
+            : spotOrStatus === 4
+              ? 'unavailable'
+              : 'available';
   } else if (spotOrStatus && typeof spotOrStatus === 'object') {
     if (options.liveData?.status !== undefined) {
       const live = options.liveData.status;
       rawStatus =
         typeof live === 'number'
           ? live === 1
-            ? 'occupied'
+            ? 'reserved'
             : live === 2
-              ? 'reserved'
+              ? 'occupied'
               : live === 3
                 ? 'maintenance'
-                : 'available'
+                : live === 4
+                  ? 'unavailable'
+                  : 'available'
           : String(live);
     } else if (spotOrStatus.status !== undefined) {
       const s = spotOrStatus.status;
       rawStatus =
         typeof s === 'number'
           ? s === 1
-            ? 'occupied'
+            ? 'reserved'
             : s === 2
-              ? 'reserved'
+              ? 'occupied'
               : s === 3
                 ? 'maintenance'
-                : 'available'
+                : s === 4
+                  ? 'unavailable'
+                  : 'available'
           : String(s);
     }
   }

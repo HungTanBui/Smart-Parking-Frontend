@@ -1,6 +1,6 @@
 import * as signalR from '@microsoft/signalr';
 import { bus } from '@/three-engine/building/core/EventBus.js';
-import type { ParkingSlotApiDto } from '../api/parking-spot.service';
+import { normalizeSlotStatus, type ParkingSlotApiDto } from '../api/parking-spot.service';
 
 const HUB_URL = import.meta.env.VITE_PARKING_HUB_URL || 'http://localhost:5002/hubs/parking';
 
@@ -62,6 +62,13 @@ export class SignalRService {
 
           // Phát ra EventBus toàn cục để 3D engine và các component nhận được
           bus.emit('slot:realtime-updated', slot);
+          bus.emit('slot:updated', {
+            id: slot.slotCode || slot.id,
+            slotCode: slot.slotCode,
+            status: normalizeSlotStatus(slot.status),
+            plate: slot.currentPlateNumber,
+            rawSlot: slot,
+          });
         });
 
         // Lắng nghe sự kiện thay đổi sức chứa tầng

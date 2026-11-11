@@ -43,7 +43,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   onSlotSelect,
   isOutdoor: isOutdoorProp,
   focusSlot,
-  showSlotStatusColors = false,
+  showSlotStatusColors = true,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);

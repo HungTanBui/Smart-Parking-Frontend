@@ -51,6 +51,8 @@ export interface ParkingLotSummary {
   distanceMeters: number;
   availableSpots: number;
   totalSpots: number;
+  occupiedSpots?: number;
+  reservedSpots?: number;
   priceDisplay: string;
   unitPrice: string;
   hourlyPrice?: number | null;
@@ -433,6 +435,8 @@ export default function FindParkingPage() {
 
       const liveAvailable = dbInfo.availableSlots ?? lot.availableSpots;
       const liveTotal = dbInfo.totalCapacity || lot.totalSpots;
+      const liveOccupied = dbInfo.occupiedSlots ?? 0;
+      const liveReserved = dbInfo.reservedSlots ?? 0;
 
       return {
         ...lot,
@@ -446,6 +450,8 @@ export default function FindParkingPage() {
         haversineText,
         availableSpots: liveAvailable,
         totalSpots: liveTotal,
+        occupiedSpots: liveOccupied,
+        reservedSpots: liveReserved,
         capacityText: `${liveTotal} ô`,
         rating: dbInfo.rating ?? lot.rating,
         reviewsCount: dbInfo.reviewCount ?? lot.reviewsCount,
@@ -2228,6 +2234,16 @@ export default function FindParkingPage() {
                                   ? '0 chỗ trống'
                                   : `${lot.availableSpots} chỗ trống`}
                               </span>
+                              {(lot.reservedSpots ?? 0) > 0 && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
+                                  Đã đặt: {lot.reservedSpots}
+                                </span>
+                              )}
+                              {(lot.occupiedSpots ?? 0) > 0 && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap">
+                                  Đang đỗ: {lot.occupiedSpots}
+                                </span>
+                              )}
                             </div>
 
                             <span className="text-[11px] font-semibold text-[var(--text-main)] shrink-0" data-testid={`lot-price-${lot.id}`}>

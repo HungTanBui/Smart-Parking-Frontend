@@ -368,7 +368,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
       setSelectedSpot((prev) => {
-        if (!prev || prev.id !== updatedSlot.slotCode) return prev;
+        if (!prev) return prev;
+        const cleanPrev = (prev.id || '').replace(/^(\d+|G|F\d+|B1|B2)-/i, '').trim();
+        const cleanUpdated = (updatedSlot.slotCode || updatedSlot.id || '').replace(/^(\d+|G|F\d+|B1|B2)-/i, '').trim();
+        if (cleanPrev !== cleanUpdated && prev.id !== updatedSlot.slotCode && prev.id !== updatedSlot.id) return prev;
         const newStatus = normalizeSlotStatus(updatedSlot.status);
         return {
           ...prev,
@@ -634,6 +637,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   theme={theme}
                   ui="embedded"
                   isActive={true}
+                  showSlotStatusColors={true}
                   className="w-full h-full"
                   onSlotSelect={(slot) => {
                     if (!slot) {
