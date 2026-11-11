@@ -74,23 +74,21 @@ const INITIAL_MESSAGES: Message[] = [
   {
     id: '1',
     sender: 'navi',
-    text: 'Xin chào! Mình là Navi 🤖 — Trợ lý thông minh của SPACEIN. Bạn cần mình tìm bãi đỗ gần bạn, so sánh giá hay chọn giúp chỗ đỗ tốt nhất không?',
+    text: 'Xin chào! Mình là Navi 🤖 — Trợ lý thông minh của SPACEIN. Bạn cần mình tìm bãi đỗ gần bạn, xem bảng giá hay chọn giúp chỗ đỗ tốt nhất không?',
     timestamp: 'Vừa xong',
   },
 ];
 
 // Every Navi feature (Khôi, 22/10); `pending` = the Backend API is not there yet, shown as "Đang cập nhật" and not sendable.
 // Drop `pending` when the API lands (HybridParkingBackendClient stops throwing BackendFeatureUnavailableException for it).
-// shortcut: lot names are typed in, the system has two lots; pick them from the lot API when lots are added often
-const SUGGESTED_QUESTIONS: { label: string; query: string; pending?: boolean }[] = [
+// `lotQuery` asks about the lot on screen; elsewhere `query` names no lot and Navi asks which one (no lot is assumed)
+const SUGGESTED_QUESTIONS: { label: string; query: string; lotQuery?: (lot: string) => string; pending?: boolean }[] = [
   { label: '📍 Bãi gần tôi', query: 'Bãi nào gần đây còn chỗ trống?' },
-  { label: '✨ Chỗ đỗ tối ưu', query: 'Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe nhiều tầng A' },
-  // query filled in from the lot on screen, see priceQuery
-  { label: '💰 Bảng giá', query: 'Bảng giá' },
-  { label: '⚖️ So sánh giá', query: 'So sánh giá gửi xe 2 tiếng ở các bãi' },
-  { label: '🧭 Đường đi', query: 'Đi tới Bãi xe nhiều tầng A mất bao lâu?' },
-  { label: '🏢 Tầng còn nhiều chỗ', query: 'Tầng nào ở Bãi xe nhiều tầng A còn nhiều chỗ nhất?' },
-  { label: '⚡ Ô sạc xe điện', query: 'Bãi xe ngoài trời B có trụ sạc xe điện không?' },
+  { label: '✨ Chỗ đỗ tối ưu', query: 'Gợi ý chỗ đỗ tối ưu cho mình', lotQuery: (lot) => `Gợi ý chỗ đỗ tối ưu cho mình ở ${lot}` },
+  { label: '💰 Bảng giá', query: 'Bảng giá các bãi', lotQuery: (lot) => `Bảng giá ${lot}` },
+  { label: '🧭 Đường đi', query: 'Đi tới bãi gần mình nhất mất bao lâu?', lotQuery: (lot) => `Đi tới ${lot} mất bao lâu?` },
+  { label: '🏢 Tầng còn nhiều chỗ', query: 'Tầng nào còn nhiều chỗ nhất?', lotQuery: (lot) => `Tầng nào ở ${lot} còn nhiều chỗ nhất?` },
+  { label: '⚡ Ô sạc xe điện', query: 'Bãi nào có trụ sạc xe điện?', lotQuery: (lot) => `${lot} có trụ sạc xe điện không?` },
   { label: '🚙 Xe của tôi', query: 'Tôi có những xe nào?' },
   { label: '📅 Đặt chỗ trước', query: 'Đặt chỗ trước giúp mình' },
   { label: '🗑️ Huỷ chỗ đã đặt', query: 'Huỷ chỗ mình đã đặt' },
@@ -269,9 +267,8 @@ const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), input:not([
 
 /** launcherLifted: the page has a bar at the bottom (lot map legend) that the launcher would cover. */
 export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLifted = false }) => {
-  // The price chip asks about the lot the page shows; with none on screen the assistant lists every lot
+  // Lot chips ask about the lot the page shows; with none on screen they name no lot
   const activeLotName = useParkingLotStore((st) => st.activeLotName);
-  const priceQuery = activeLotName ? `Bảng giá ${activeLotName}` : 'Bảng giá các bãi';
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -996,7 +993,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
             {/* Quick suggestions: wrap instead of a horizontal strip a mouse wheel can't scroll; about 3 rows, the rest scrolls */}
             {!isThinking && (
               <div className="px-3 pt-2 pb-1.5 bg-white border-t border-[#e8f7ee] flex flex-wrap gap-1.5 shrink-0 max-h-[88px] overflow-y-auto">
-                {SUGGESTED_QUESTIONS.map((s) => (s.label === '💰 Bảng giá' ? { ...s, query: priceQuery } : s)).map((item) => (
+                {SUGGESTED_QUESTIONS.map((s) => (s.lotQuery && activeLotName ? { ...s, query: s.lotQuery(activeLotName) } : s)).map((item) => (
                   <button
                     key={item.query}
                     disabled={item.pending}

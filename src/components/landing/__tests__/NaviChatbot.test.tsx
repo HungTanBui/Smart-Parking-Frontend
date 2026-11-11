@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NaviChatbot } from '../NaviChatbot';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { assistantService, type ChatReply } from '@/services/api/assistant.service';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 vi.mock('@/services/api/assistant.service', () => ({
   assistantService: { chat: vi.fn(), resolveAction: vi.fn(), endConversation: vi.fn() },
@@ -309,5 +310,32 @@ describe('NaviChatbot suggestions', () => {
     openChat();
 
     expect(screen.getByRole('button', { name: /Vé tháng/ })).toBeDisabled();
+  });
+});
+
+describe('NaviChatbot lot suggestions', () => {
+  const chipQuery = (label: string) => screen.getByRole('button', { name: label }).getAttribute('title');
+
+  beforeEach(() => useParkingLotStore.getState().setActiveLot(null));
+
+  it('asks about the lot on screen', () => {
+    useParkingLotStore.getState().setActiveLot({ id: 'lot-underground', name: 'Bãi xe ngầm C' });
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(chipQuery('✨ Chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe ngầm C');
+    expect(chipQuery('🏢 Tầng còn nhiều chỗ')).toBe('Tầng nào ở Bãi xe ngầm C còn nhiều chỗ nhất?');
+    expect(chipQuery('⚡ Ô sạc xe điện')).toBe('Bãi xe ngầm C có trụ sạc xe điện không?');
+  });
+
+  it('names no lot without one on screen, so Navi asks which lot', () => {
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(chipQuery('✨ Chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình');
+    expect(chipQuery('🏢 Tầng còn nhiều chỗ')).toBe('Tầng nào còn nhiều chỗ nhất?');
+    expect(screen.queryByRole('button', { name: /So sánh giá/ })).toBeNull();
   });
 });

@@ -30,16 +30,17 @@ describe('naviRoute (AAA Pattern)', () => {
       expect(route).toEqual([[-38, 22], [-38, 12.5], [-32.5, 9.4], [0, 9.4], [0, 16]]);
     });
 
-    it('should take the shortest route directly when the slot is on the west row of floor G', () => {
+    it('should drive the whole one-way loop when the slot is on the west row of floor G', () => {
       // Arrange
       const target = slot(-38.5, 0, Math.PI / 2);
 
       // Act
       const route = buildGuideRoute(0, target);
 
-      // Assert
+      // Assert: the west lane runs south, so the slot just north of the entrance is reached the long way round
       expect(route).toEqual([
         [-38, 22], [-38, 12.5], [-32.5, 9.4],
+        [32.5, 9.4], [32.5, -10.3], [-32.5, -10.3],
         [-32.5, 0], [-38.5, 0],
       ]);
     });
@@ -103,10 +104,43 @@ describe('naviRoute (AAA Pattern)', () => {
   });
 
   describe('buildUndergroundRoute (lot C)', () => {
-    it('starts at B1 entrance and routes directly to south row E', () => {
+    it('drives the one-way loop to a south row E slot east of the B1 entrance (the south lane runs west)', () => {
       const target = { rowCode: 'E', position: { x: -10, z: 5.4 } };
       const route = buildUndergroundRoute(0, target);
-      expect(route).toEqual([[-24, 21], [-24, 11], [-10, 11], [-10, 5.4]]);
+      expect(route).toEqual([
+        [-24, 21], [-24, 11], [-35.8, 11], [-35.8, -21.8], [35.8, -21.8], [35.8, 11], [-10, 11], [-10, 5.4],
+      ]);
+    });
+
+    it('goes straight along the south lane to a slot west of the B1 entrance', () => {
+      const target = { rowCode: 'F', position: { x: -30, z: 16.6 } };
+      const route = buildUndergroundRoute(0, target);
+      expect(route).toEqual([[-24, 21], [-24, 11], [-30, 11], [-30, 16.6]]);
+    });
+
+    it('never drives against the lane arrows on B1 or B2', () => {
+      // Lane arrows of the lot C map: north eastward, east southward, south westward, west northward,
+      // middle westward, cross northward
+      const allowed = ([ax, az]: Pt, [bx, bz]: Pt) => {
+        if (az === bz && az === -21.8) return bx > ax;
+        if (ax === bx && ax === 35.8) return bz > az;
+        if (az === bz && az === 11) return bx < ax;
+        if (ax === bx && ax === -35.8) return bz < az;
+        if (az === bz && az === -5.4) return bx < ax;
+        if (ax === bx && ax === 5.8) return bz < az;
+        return true; // ramps and the last step into the slot
+      };
+      const targets = [
+        { rowCode: 'A', position: { x: 10, z: -27.4 } }, { rowCode: 'C', position: { x: 20, z: -10 } },
+        { rowCode: 'E', position: { x: 20, z: 16 } }, { rowCode: 'G', position: { x: -41.4, z: 5 } },
+        { rowCode: 'H', position: { x: 41.4, z: 5 } }, { rowCode: 'K', position: { x: -20, z: -10 } },
+      ];
+      for (const floor of [0, 1]) {
+        for (const t of targets) {
+          const route = buildUndergroundRoute(floor, t);
+          route.slice(1, -1).forEach((p, i) => expect(allowed(route[i], p), `${floor} ${t.rowCode} ${route[i]} -> ${p}`).toBe(true));
+        }
+      }
     });
 
     it('routes directly to west EV row G via south-west turn', () => {
@@ -115,10 +149,10 @@ describe('naviRoute (AAA Pattern)', () => {
       expect(route).toEqual([[-24, 21], [-24, 11], [-35.8, 11], [-35.8, -10.8], [-41.4, -10.8]]);
     });
 
-    it('routes directly to east EV row H via south lane instead of circular loop', () => {
+    it('reaches east EV row H through the north lane, since the south lane runs west', () => {
       const target = { rowCode: 'H', position: { x: 41.4, z: -10.8 } };
       const route = buildUndergroundRoute(0, target);
-      expect(route).toEqual([[-24, 21], [-24, 11], [35.8, 11], [35.8, -10.8], [41.4, -10.8]]);
+      expect(route).toEqual([[-24, 21], [-24, 11], [-35.8, 11], [-35.8, -21.8], [35.8, -21.8], [35.8, -10.8], [41.4, -10.8]]);
     });
   });
 
