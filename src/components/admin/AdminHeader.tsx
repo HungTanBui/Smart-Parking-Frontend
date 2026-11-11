@@ -13,7 +13,7 @@ import { useThemeStore } from '@/stores/useThemeStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
-type AdminTab = 'overview' | 'lots' | 'staff' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'profile';
+type AdminTab = 'overview' | 'lots' | 'staff' | 'shifts' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'profile';
 
 interface AdminHeaderProps {
   activeTab?: AdminTab;
@@ -31,6 +31,7 @@ const MANAGER_NAV = [
   { id: 'overview' as const, label: 'Tổng quan', path: '/manager' },
   { id: 'lots' as const, label: 'Bãi của tôi', path: '/manager/lots' },
   { id: 'staff' as const, label: 'Nhân viên', path: '/manager/staff' },
+  { id: 'shifts' as const, label: 'Ca & chấm công', path: '/manager/shifts' },
   { id: 'layout-editor' as const, label: 'Xem & Chỉnh sửa', path: '/manager/layout-editor' },
   { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing' },
   { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
@@ -74,6 +75,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
             ? 'pricing'
             : location.pathname.includes('/admin/staff') || location.pathname.includes('/manager/staff')
               ? 'staff'
+              : location.pathname.includes('/manager/shifts')
+                ? 'shifts'
               : location.pathname.includes('/admin/users')
                 ? 'users'
                 : location.pathname.includes('/profile')

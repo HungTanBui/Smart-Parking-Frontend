@@ -9,6 +9,7 @@ import LotManagementPage from './pages/admin/LotManagementPage';
 import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
 import ManagerPricingPage from './pages/manager/ManagerPricingPage';
 import ManagerStaffPage from './pages/manager/ManagerStaffPage';
+import ManagerShiftsPage from './pages/manager/ManagerShiftsPage';
 import StaffManagementPage from './pages/admin/StaffManagementPage';
 import LotAdminDetailPage from './pages/admin/LotAdminDetailPage';
 import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
@@ -21,6 +22,7 @@ import BookingHistoryPage from './pages/customer/BookingHistoryPage';
 import StaffCheckInOutPage from './pages/staff/StaffCheckInOutPage';
 import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
 import StaffLotMapPage from './pages/staff/StaffLotMapPage';
+import StaffShiftsPage from './pages/staff/StaffShiftsPage';
 import VneidCallbackPage from './pages/customer/VneidCallbackPage';
 import VnpayReturnPage from './pages/customer/VnpayReturnPage';
 import WalletPage from './pages/customer/wallet/WalletPage';
@@ -130,6 +132,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['staff', 'manager', 'admin']}>
           <StaffLotMapPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/staff/shifts"
+      element={
+        <ProtectedRoute allowedRoles={['staff']}>
+          <StaffShiftsPage />
         </ProtectedRoute>
       }
     />
@@ -281,6 +291,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['manager']}>
           <ManagerStaffPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/manager/shifts"
+      element={
+        <ProtectedRoute allowedRoles={['manager']}>
+          <ManagerShiftsPage />
         </ProtectedRoute>
       }
     />
