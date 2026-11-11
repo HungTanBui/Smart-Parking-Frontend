@@ -6,6 +6,8 @@ import {
   Wallet,
   ExternalLink,
   Loader2,
+  QrCode,
+  Info,
 } from 'lucide-react';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import { bookingService } from '@/services/api/booking.service';
@@ -28,7 +30,7 @@ export interface BookingPaymentModalProps {
 export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   booking,
   isOpen,
-  paymentMethod: _paymentMethod = 'vnpay',
+  paymentMethod = 'vnpay',
   onClose,
   onPaymentSuccess,
   onBookingCancelled,
@@ -38,6 +40,8 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isRedirectingVnpay, setIsRedirectingVnpay] = useState(false);
+  const [isRedirectingPayos, setIsRedirectingPayos] = useState(false);
+  const [activeGateway, setActiveGateway] = useState<'vnpay' | 'payos'>(paymentMethod);
   const [walletPin, setWalletPin] = useState('');
   const [showPinInput, setShowPinInput] = useState(false);
   const { wallet, fetchWallet, pay, isActionLoading } = useWalletStore();
@@ -47,8 +51,9 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
       fetchWallet();
       setWalletPin('');
       setShowPinInput(false);
+      setActiveGateway(paymentMethod);
     }
-  }, [isOpen, fetchWallet]);
+  }, [isOpen, fetchWallet, paymentMethod]);
 
   // Sync state when booking changes
   useEffect(() => {
@@ -130,6 +135,51 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
       toast.error(err?.message || 'Không thể kết nối đến cổng VNPay.');
     } finally {
       setIsRedirectingVnpay(false);
+    }
+  };
+
+  // PayOS (VietQR) redirect payment handler
+  const handlePayViaPayos = async () => {
+    if (!activeBooking) return;
+    setIsRedirectingPayos(true);
+    try {
+      sessionStorage.setItem(
+        'payment_context',
+        JSON.stringify({
+          orderReferenceId: activeBooking.id,
+          paymentType: PaymentType.BookingDeposit,
+          sourceTitle: `Đặt chỗ ${activeBooking.slotCode}`,
+        })
+      );
+      const res = await paymentService.createPayosPaymentUrl({
+        amount: activeBooking.totalFee,
+        orderInfo: `Thanh toan dat cho ${activeBooking.bookingCode}`,
+        paymentType: PaymentType.BookingDeposit,
+        orderReferenceId: activeBooking.id,
+        returnUrl: `${window.location.origin}/payment/payos-return`,
+        cancelUrl: `${window.location.origin}/payment/payos-return?status=CANCELLED`,
+      });
+      const redirectUrl = res.data?.paymentUrl || (res.data as any)?.checkoutUrl;
+      if (res.success && redirectUrl) {
+        if (res.data?.orderCode) {
+          sessionStorage.setItem(
+            'payment_context',
+            JSON.stringify({
+              orderReferenceId: activeBooking.id,
+              paymentType: PaymentType.BookingDeposit,
+              sourceTitle: `Đặt chỗ ${activeBooking.slotCode}`,
+              payosOrderCode: res.data.orderCode,
+            })
+          );
+        }
+        window.location.href = redirectUrl;
+      } else {
+        toast.error('Không thể tạo liên kết thanh toán PayOS (VietQR).');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể kết nối đến cổng thanh toán PayOS.');
+    } finally {
+      setIsRedirectingPayos(false);
     }
   };
 
@@ -287,80 +337,148 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               <div className="flex items-center gap-2 border-b border-[var(--border-main)] pb-2.5">
                 <button
                   type="button"
-                  className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 shadow-xs cursor-default"
+                  onClick={() => setActiveGateway('vnpay')}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    activeGateway === 'vnpay'
+                      ? 'bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] border border-transparent hover:bg-[var(--bg-surface-2)]'
+                  }`}
                 >
                   <img src="/payments/vnpay-logo.png" alt="VNPay" className="w-3.5 h-3.5 object-contain rounded-xs" />
                   <span>Cổng VNPay</span>
                   <span className="text-[10px] bg-[var(--primary)]/20 text-[var(--primary)] px-1.5 py-0.2 rounded-full font-semibold">Khuyên dùng</span>
                 </button>
-                <div
-                  className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-muted)] opacity-50 cursor-not-allowed border border-transparent"
-                  title="Phương thức VietQR chuyển khoản 24/7 đang bảo trì. Vui lòng sử dụng VNPay Sandbox."
-                >
-                  <img src="/payments/payos-logo.png" alt="PayOS" className="w-3.5 h-3.5 object-contain rounded grayscale opacity-70" />
-                  <span>VietQR (PayOS)</span>
-                  <span className="text-[10px] bg-slate-500/20 text-slate-500 px-1.5 py-0.2 rounded-full font-semibold">Sắp có</span>
-                </div>
-              </div>
-
-              {/* VNPay Sandbox Card */}
-              <div className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4 font-sans">
-                <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]/60">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-1 flex items-center justify-center overflow-hidden shrink-0">
-                      <img src="/payments/vnpay-logo.png" alt="VNPay" className="w-full h-full object-contain" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-slate-900 dark:text-white">
-                        Cổng thanh toán VNPay Sandbox
-                      </div>
-                      <div className="text-xs text-[var(--text-muted)]">
-                        Hỗ trợ thẻ ATM nội địa (NCB) và thẻ quốc tế Visa / MasterCard
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-xs text-[var(--text-muted)]">Số tiền thanh toán:</div>
-                    <div className="font-sans font-black text-lg sm:text-xl text-[var(--primary)]">
-                      {totalAmountStr}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Test card guidelines */}
-                <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] text-xs space-y-2">
-                  <div className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[16px] text-amber-500">info</span>
-                    <span>Thông tin Thẻ Test VNPay Sandbox (NCB)</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]">
-                    <div>Ngân hàng: <strong className="text-[var(--text-main)]">NCB</strong></div>
-                    <div>Số thẻ: <strong className="text-[var(--text-main)]">9704198526191432198</strong></div>
-                    <div>Tên chủ thẻ: <strong className="text-[var(--text-main)]">NGUYEN VAN A</strong></div>
-                    <div>Ngày phát hành: <strong className="text-[var(--text-main)]">07/15</strong></div>
-                    <div>Mật khẩu OTP: <strong className="text-[var(--text-main)]">123456</strong></div>
-                  </div>
-                </div>
-
                 <button
                   type="button"
-                  onClick={handlePayViaVnpay}
-                  disabled={isRedirectingVnpay}
-                  className="w-full py-3.5 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  onClick={() => setActiveGateway('payos')}
+                  data-testid="modal-tab-payos"
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    activeGateway === 'payos'
+                      ? 'bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] border border-transparent hover:bg-[var(--bg-surface-2)]'
+                  }`}
                 >
-                  {isRedirectingVnpay ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      <span>Đang chuyển hướng tới VNPay...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ExternalLink size={16} />
-                      <span>Chuyển tới cổng thanh toán VNPay Sandbox</span>
-                    </>
-                  )}
+                  <img src="/payments/payos-logo.png" alt="PayOS" className="w-3.5 h-3.5 object-contain rounded" />
+                  <span>VietQR (PayOS)</span>
+                  <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.2 rounded-full font-semibold">24/7</span>
                 </button>
               </div>
+
+              {activeGateway === 'vnpay' ? (
+                /* VNPay Sandbox Card */
+                <div className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4 font-sans">
+                  <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]/60">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-1 flex items-center justify-center overflow-hidden shrink-0">
+                        <img src="/payments/vnpay-logo.png" alt="VNPay" className="w-full h-full object-contain" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          Cổng thanh toán VNPay Sandbox
+                        </div>
+                        <div className="text-xs text-[var(--text-muted)]">
+                          Hỗ trợ thẻ ATM nội địa (NCB) và thẻ quốc tế Visa / MasterCard
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs text-[var(--text-muted)]">Số tiền thanh toán:</div>
+                      <div className="font-sans font-black text-lg sm:text-xl text-[var(--primary)] tabular-nums">
+                        {totalAmountStr}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Test card guidelines */}
+                  <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] text-xs space-y-2">
+                    <div className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
+                      <Info className="size-4 text-amber-500 shrink-0" />
+                      <span>Thông tin Thẻ Test VNPay Sandbox (NCB)</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]">
+                      <div>Ngân hàng: <strong className="text-[var(--text-main)]">NCB</strong></div>
+                      <div>Số thẻ: <strong className="text-[var(--text-main)] tabular-nums">9704198526191432198</strong></div>
+                      <div>Tên chủ thẻ: <strong className="text-[var(--text-main)]">NGUYEN VAN A</strong></div>
+                      <div>Ngày phát hành: <strong className="text-[var(--text-main)] tabular-nums">07/15</strong></div>
+                      <div>Mật khẩu OTP: <strong className="text-[var(--text-main)] tabular-nums">123456</strong></div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handlePayViaVnpay}
+                    disabled={isRedirectingVnpay}
+                    className="w-full py-3.5 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {isRedirectingVnpay ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        <span>Đang chuyển hướng tới VNPay...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink size={16} />
+                        <span>Chuyển tới cổng thanh toán VNPay Sandbox</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ) : (
+                /* PayOS (VietQR) Card */
+                <div className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4 font-sans">
+                  <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]/60">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-1 flex items-center justify-center overflow-hidden shrink-0">
+                        <img src="/payments/payos-logo.png" alt="PayOS" className="w-full h-full object-contain rounded" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          Cổng thanh toán PayOS (VietQR 24/7)
+                        </div>
+                        <div className="text-xs text-[var(--text-muted)]">
+                          Quét mã QR bằng ứng dụng Ngân hàng / Ví điện tử bất kỳ
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs text-[var(--text-muted)]">Số tiền thanh toán:</div>
+                      <div className="font-sans font-black text-lg sm:text-xl text-[var(--primary)] tabular-nums">
+                        {totalAmountStr}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] text-xs space-y-1.5">
+                    <div className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
+                      <QrCode className="size-4 text-[var(--primary)] shrink-0" />
+                      <span>Hướng dẫn thanh toán VietQR qua PayOS</span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      Hệ thống sẽ tạo mã VietQR động kèm số tiền và nội dung chuyển khoản chính xác. Sau khi quét mã và xác nhận trên ứng dụng ngân hàng, đơn đặt chỗ sẽ được xác nhận tự động.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handlePayViaPayos}
+                    disabled={isRedirectingPayos}
+                    data-testid="payos-redirect-button"
+                    className="w-full py-3.5 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {isRedirectingPayos ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        <span>Đang khởi tạo mã VietQR PayOS...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink size={16} />
+                        <span>Chuyển tới cổng thanh toán PayOS (VietQR)</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

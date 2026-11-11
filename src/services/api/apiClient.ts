@@ -136,6 +136,12 @@ async function send<T>(
       headers,
     });
 
+    const contentType = typeof response?.headers?.get === 'function' ? (response.headers.get('content-type') || '') : '';
+    if (response.ok && (contentType.includes('text/html') || contentType.includes('text/plain'))) {
+      const text = await response.text();
+      return { success: true, message: 'OK', data: text as unknown as T };
+    }
+
     const data = await response.json().catch(() => null);
 
     // Signed-in request refused: refresh the token once and resend, or end the session with the reason

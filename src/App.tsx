@@ -9,6 +9,7 @@ import LotManagementPage from './pages/admin/LotManagementPage';
 import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
 import ManagerPricingPage from './pages/manager/ManagerPricingPage';
 import ManagerStaffPage from './pages/manager/ManagerStaffPage';
+import ManagerShiftsPage from './pages/manager/ManagerShiftsPage';
 import StaffManagementPage from './pages/admin/StaffManagementPage';
 import LotAdminDetailPage from './pages/admin/LotAdminDetailPage';
 import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
@@ -21,8 +22,10 @@ import BookingHistoryPage from './pages/customer/BookingHistoryPage';
 import StaffCheckInOutPage from './pages/staff/StaffCheckInOutPage';
 import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
 import StaffLotMapPage from './pages/staff/StaffLotMapPage';
+import StaffShiftsPage from './pages/staff/StaffShiftsPage';
 import VneidCallbackPage from './pages/customer/VneidCallbackPage';
 import VnpayReturnPage from './pages/customer/VnpayReturnPage';
+import PayosReturnPage from './pages/customer/PayosReturnPage';
 import WalletPage from './pages/customer/wallet/WalletPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
@@ -103,8 +106,9 @@ export const AppRoutes: React.FC = () => (
     <Route path="/auth" element={<Navigate to="/login" replace />} />
     {/* VNeID returns here for sign-in and for linking from the profile (already signed in) */}
     <Route path="/auth/vneid/callback" element={<VneidCallbackPage />} />
-    {/* VNPay Gateway Callback Return URL */}
+    {/* VNPay & PayOS Gateway Callback Return URLs */}
     <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
+    <Route path="/payment/payos-return" element={<PayosReturnPage />} />
     <Route path="/forgot-password" element={<LoginPage initialMode="forgot" />} />
 
     {/* Trang dành cho Staff: Check-in / Check-out & Lịch sử */}
@@ -130,6 +134,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['staff', 'manager', 'admin']}>
           <StaffLotMapPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/staff/shifts"
+      element={
+        <ProtectedRoute allowedRoles={['staff']}>
+          <StaffShiftsPage />
         </ProtectedRoute>
       }
     />
@@ -281,6 +293,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['manager']}>
           <ManagerStaffPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/manager/shifts"
+      element={
+        <ProtectedRoute allowedRoles={['manager']}>
+          <ManagerShiftsPage />
         </ProtectedRoute>
       }
     />

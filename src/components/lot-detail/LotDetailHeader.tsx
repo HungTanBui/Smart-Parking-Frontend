@@ -7,7 +7,7 @@ import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
-export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map';
+export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'shifts';
 
 export interface LotDetailHeaderProps {
   activeTab?: HeaderTab;
@@ -65,6 +65,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       { id: 'home' as const, label: 'Soát vé', visible: true },
       { id: 'history' as const, label: 'Lịch sử', visible: true },
       { id: 'map' as const, label: 'Sơ đồ bãi', visible: true },
+      { id: 'shifts' as const, label: 'Ca làm', visible: true },
     ]
     : [
       { id: 'home' as const, label: 'Trang chủ', visible: true },
@@ -138,6 +139,8 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     }
     if (itemId === 'map') {
       navigate('/staff/map');
+    } else if (itemId === 'shifts') {
+      navigate('/staff/shifts');
     } else if (itemId === 'home') {
       if (isAdminOrManager) {
         navigate(homePathForRole(role));

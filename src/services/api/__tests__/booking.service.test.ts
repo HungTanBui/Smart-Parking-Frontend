@@ -222,6 +222,84 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
         expect(res.totalFee).toBe(75000);
       });
 
+      it('resolves lot code (e.g. lot-outdoor) to GUID before calling availability and pending endpoints', async () => {
+        const outdoorGuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+        const mockSlotId = '9e504c54-ee0d-4ea3-8cbe-ec3583ca893b';
+
+        const getSpy = vi
+          .spyOn(parkingApiClient, 'get')
+          // 1st GET: /parking-lots to resolve 'lot-outdoor' -> outdoorGuid
+          .mockResolvedValueOnce({
+            success: true,
+            message: 'OK',
+            data: [
+              {
+                id: outdoorGuid,
+                code: 'lot-outdoor',
+                name: 'Bãi xe ngoài trời B',
+                address: '159 Đào Duy Anh',
+                status: 'Active',
+                totalSlots: 60,
+                availableSlots: 40,
+              },
+            ],
+          })
+          // 2nd GET: /reservations/availability?lotId=outdoorGuid...
+          .mockResolvedValueOnce({
+            success: true,
+            message: 'OK',
+            data: [{ id: mockSlotId, slotCode: 'I07' }],
+          });
+
+        const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: {
+            id: 'c1f7b882-9cb4-486a-bdf3-8d05fc13b412',
+            reservationCode: 'RES-20261110-888888',
+            parkingLotId: outdoorGuid,
+            parkingLotName: 'Bãi xe ngoài trời B',
+            slotId: mockSlotId,
+            slotCode: 'I07',
+            plateNumber: '51H-888.88',
+            startTime: '2026-11-11T00:00:00.000Z',
+            endTime: '2026-11-12T05:00:00.000Z',
+            holdExpiresAt: '2026-11-10T08:00:00.000Z',
+            remainingHoldSeconds: 900,
+            status: 'Pending',
+            totalAmount: 645000,
+            bookingType: 'Hourly',
+          } satisfies BackendReservationDto,
+        });
+
+        const res = await bookingService.createBooking({
+          lotId: 'lot-outdoor',
+          slotCode: 'I07',
+          vehicleId: '5d420a35-ba00-4c42-bd93-4317dcd4571c',
+          licensePlate: '51H-888.88',
+          bookingType: 'hourly',
+          date: '2026-11-11',
+          startDate: '2026-11-11',
+          endDate: '2026-11-12',
+          startTime: '07:00',
+          endTime: '12:00',
+        });
+
+        expect(getSpy).toHaveBeenNthCalledWith(
+          2,
+          expect.stringContaining(`/reservations/availability?lotId=${outdoorGuid}`)
+        );
+        expect(postSpy).toHaveBeenCalledWith(
+          '/reservations/pending',
+          expect.objectContaining({
+            parkingLotId: outdoorGuid,
+            slotId: mockSlotId,
+            plateNumber: '51H-888.88',
+          })
+        );
+        expect(res.bookingCode).toBe('RES-20261110-888888');
+      });
+
       it('throws error when slot is not available in requested timeframe', async () => {
         vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
           success: true,

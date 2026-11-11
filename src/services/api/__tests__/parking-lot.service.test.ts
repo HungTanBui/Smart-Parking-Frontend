@@ -348,4 +348,94 @@ describe('ParkingLotService', () => {
       expect(result).toBeNull();
     });
   });
+
+  describe('Lot Code to Guid Resolution (resolveLotId)', () => {
+    beforeEach(() => {
+      ParkingLotService.clearLotCodeCache();
+    });
+
+    it('returns valid GUID immediately without querying backend', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get');
+      const guid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+      const resolved = await ParkingLotService.resolveLotId(guid);
+      expect(resolved).toBe(guid);
+      expect(getSpy).not.toHaveBeenCalled();
+    });
+
+    it('resolves lot code (e.g. lot-outdoor) to its backend GUID and caches it', async () => {
+      const outdoorGuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: [
+          {
+            id: outdoorGuid,
+            code: 'lot-outdoor',
+            name: 'Bãi xe ngoài trời B',
+            address: '159 Đào Duy Anh, Phú Nhuận',
+            status: 'Active',
+            totalSlots: 60,
+            availableSlots: 45,
+          },
+        ] as any,
+      });
+
+      const firstResolved = await ParkingLotService.resolveLotId('lot-outdoor');
+      expect(firstResolved).toBe(outdoorGuid);
+      expect(getSpy).toHaveBeenCalledTimes(1);
+
+      // Second call uses in-memory cache without extra network request
+      const secondResolved = await ParkingLotService.resolveLotId('lot-outdoor');
+      expect(secondResolved).toBe(outdoorGuid);
+      expect(getSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('resolves known lot code before calling getCurrentPricing', async () => {
+      const outdoorGuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+      const getSpy = vi
+        .spyOn(parkingApiClient, 'get')
+        .mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [
+            {
+              id: outdoorGuid,
+              code: 'lot-outdoor',
+              name: 'Bãi xe ngoài trời B',
+              address: '159 Đào Duy Anh',
+              status: 'Active',
+              totalSlots: 60,
+              availableSlots: 45,
+            },
+          ] as any,
+        })
+        .mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: {
+            id: 'p-outdoor',
+            parkingLotId: outdoorGuid,
+            version: 1,
+            effectiveFrom: '2026-10-19T08:00:00Z',
+            hourlyPrice: 15000,
+          } as any,
+        });
+
+      const policy = await ParkingLotService.getCurrentPricing('lot-outdoor');
+      expect(policy?.hourlyPrice).toBe(15000);
+      expect(getSpy).toHaveBeenNthCalledWith(2, `/parking-lots/${outdoorGuid}/pricing`);
+    });
+
+    it('throws clear Vietnamese error when lot code cannot be resolved to a GUID', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: [],
+      });
+
+      await expect(ParkingLotService.resolveLotId('lot-unknown-code')).rejects.toThrow(
+        /Không tìm thấy.*bãi đỗ xe/i
+      );
+    });
+  });
 });

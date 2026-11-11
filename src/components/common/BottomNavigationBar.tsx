@@ -9,10 +9,11 @@ import {
   History,
   Map,
   ScanLine,
+  CalendarClock,
 } from 'lucide-react';
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 
-export type BottomNavTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'checkin';
+export type BottomNavTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'checkin' | 'shifts';
 
 export interface BottomNavItem {
   id: BottomNavTab;
@@ -46,6 +47,7 @@ export const BottomNavigationBar: React.FC = () => {
       if (pathname === '/check-in-out' || pathname.startsWith('/staff/check-in')) return 'checkin';
       if (pathname === '/staff/history') return 'history';
       if (pathname === '/staff/map') return 'map';
+      if (pathname === '/staff/shifts') return 'shifts';
       return 'checkin';
     }
 
@@ -66,6 +68,7 @@ export const BottomNavigationBar: React.FC = () => {
         { id: 'checkin', label: 'Soát vé', icon: ScanLine, path: '/check-in-out' },
         { id: 'history', label: 'Lịch sử', icon: History, path: '/staff/history' },
         { id: 'map', label: 'Sơ đồ bãi', icon: Map, path: '/staff/map' },
+        { id: 'shifts', label: 'Ca làm', icon: CalendarClock, path: '/staff/shifts' },
       ]
     : [
         { id: 'home', label: 'Trang chủ', icon: Home, path: '/' },
