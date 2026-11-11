@@ -1,4 +1,4 @@
-import { parkingApiClient as apiClient } from './apiClient';
+import { bookingApiClient as apiClient } from './apiClient';
 import { ParkingLotService } from './parking-lot.service';
 import {
   BookingReservation,

@@ -298,93 +298,113 @@ export class EVChargingStationBuilder {
   }
 
   /**
-   * Creates an architectural illuminated EV Zone Totem Pylon
+   * Creates an architectural illuminated Minimalist EV Zone Totem Pylon
    */
   _createEVZoneTotem() {
     const group = new THREE.Group();
 
-    // Concrete base
-    const baseGeo = new THREE.BoxGeometry(1.4, 0.18, 0.5);
+    // 1. Sleek architectural base
+    const baseW = 1.20;
+    const baseH = 0.14;
+    const baseD = 0.45;
+    const baseGeo = new THREE.BoxGeometry(baseW, baseH, baseD);
     const base = new THREE.Mesh(baseGeo, this.baseMat);
-    base.position.y = 0.09;
+    base.position.y = baseH / 2;
     group.add(base);
 
-    // Dark sleek totem blade (3.6m tall)
-    const bladeGeo = new THREE.BoxGeometry(1.2, 3.5, 0.22);
+    // 2. Dark sleek totem blade (3.4m tall)
+    const bladeH = 3.40;
+    const bladeW = 1.10;
+    const bladeD = 0.20;
+    const bladeGeo = new THREE.BoxGeometry(bladeW, bladeH, bladeD);
     const blade = new THREE.Mesh(bladeGeo, this.accentMat);
-    blade.position.y = 0.18 + 1.75;
+    blade.position.y = baseH + bladeH / 2;
     blade.castShadow = true;
     group.add(blade);
 
-    // Glowing cyan vertical accent borders
-    const borderGeo = new THREE.BoxGeometry(0.06, 3.5, 0.24);
-    [-0.6, 0.6].forEach((bx) => {
-      const border = new THREE.Mesh(borderGeo, this.cyanLedMat);
-      border.position.set(bx, 0.18 + 1.75, 0);
+    // 3. Glowing Emerald / Cyan vertical LED accent borders
+    const borderGeo = new THREE.BoxGeometry(0.04, bladeH, bladeD + 0.02);
+    [-bladeW / 2, bladeW / 2].forEach((bx) => {
+      const border = new THREE.Mesh(borderGeo, this.cyanLedMat || this.greenLedMat);
+      border.position.set(bx, baseH + bladeH / 2, 0);
       group.add(border);
     });
 
-    // Double-sided Totem graphic face (Canvas)
+    // 4. Double-sided Minimalist Graphic Face (Canvas) - Thiết kế tinh gọn, sang trọng
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 1024;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = '#090d16';
+    // Nền đen than mờ sang trọng
+    ctx.fillStyle = '#080c14';
     ctx.fillRect(0, 0, 512, 1024);
 
-    // Green header badge
+    // Viền phát sáng nhẹ quanh mép bảng
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.25)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(16, 16, 480, 992);
+
+    // Dải đèn neon nhấn ở đầu bảng
     ctx.fillStyle = '#10b981';
-    ctx.fillRect(30, 40, 452, 140);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 64px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('⚡ EV ZONE', 256, 135);
+    ctx.fillRect(176, 50, 160, 6);
 
-    // Subtitle
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText('TRẠM SẠC XE ĐIỆN', 256, 260);
-
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '32px sans-serif';
-    ctx.fillText('150 kW DC Fast Charging', 256, 330);
-    ctx.fillText('10 Charging Bays', 256, 385);
-
-    // Plug icon
-    ctx.strokeStyle = '#00e5ff';
-    ctx.lineWidth = 12;
+    // Vòng tròn phát sáng bao quanh biểu tượng ⚡
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.arc(256, 560, 110, 0, Math.PI * 2);
+    ctx.arc(256, 250, 105, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = '#00e5ff';
-    ctx.font = 'bold 84px sans-serif';
-    ctx.fillText('⚡', 256, 590);
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.25)';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(256, 250, 114, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // Rate information
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(40, 750, 432, 180);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 36px sans-serif';
-    ctx.fillText('SPACEIN SMART CHARGE', 256, 810);
-    ctx.fillStyle = '#4ade80';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText('CCS2 • Type 2 Supported', 256, 875);
+    // Biểu tượng tia sét trung tâm sắc nét
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 110px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⚡', 256, 252);
+
+    // Tiêu đề chính: "EV ZONE" nổi bật, rõ ràng
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 76px "Plus Jakarta Sans", "Be Vietnam Pro", sans-serif';
+    ctx.fillText('EV ZONE', 256, 450);
+
+    // Dòng phụ: "TRẠM SẠC XE ĐIỆN" màu xanh ngọc phát sáng
+    ctx.fillStyle = '#34d399';
+    ctx.font = '700 40px "Plus Jakarta Sans", "Be Vietnam Pro", sans-serif';
+    ctx.fillText('TRẠM SẠC XE ĐIỆN', 256, 550);
+
+    // Đường chỉ mảnh phân tách tinh tế
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(140, 660);
+    ctx.lineTo(372, 660);
+    ctx.stroke();
+
+    // Nhãn thương hiệu tối giản ở chân bảng
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 24px "Plus Jakarta Sans", "Be Vietnam Pro", sans-serif';
+    ctx.fillText('SPACEIN SMART PARKING', 256, 760);
 
     const totemTex = new THREE.CanvasTexture(canvas);
     totemTex.colorSpace = THREE.SRGBColorSpace;
     const totemFaceMat = new THREE.MeshBasicMaterial({ map: totemTex });
 
     // Front face
-    const frontFace = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 3.4), totemFaceMat);
-    frontFace.position.set(0, 0.18 + 1.75, 0.115);
+    const frontFace = new THREE.Mesh(new THREE.PlaneGeometry(bladeW - 0.04, bladeH - 0.08), totemFaceMat);
+    frontFace.position.set(0, baseH + bladeH / 2, bladeD / 2 + 0.005);
     group.add(frontFace);
 
     // Rear face
-    const rearFace = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 3.4), totemFaceMat);
+    const rearFace = new THREE.Mesh(new THREE.PlaneGeometry(bladeW - 0.04, bladeH - 0.08), totemFaceMat);
     rearFace.rotation.y = Math.PI;
-    rearFace.position.set(0, 0.18 + 1.75, -0.115);
+    rearFace.position.set(0, baseH + bladeH / 2, -(bladeD / 2 + 0.005));
     group.add(rearFace);
 
     return group;

@@ -158,7 +158,6 @@ export class DiagonalLotBuilder {
     group.add(westBarrier);
 
     // 4. Gờ giảm tốc cao su Vàng-Đen tại Cổng Vào Tây: 2 cái nằm ở 2 đầu bãi cỏ
-    // Bãi cỏ (westIsland) dài 9.6m (Z = 32.2m đến 41.8m), 2 gờ cách nhau 9.2m (hơn 1 thân xe)
     const westBumpRear = this.gateBuilder._createPlazaSpeedBump(6.4);
     westBumpRear.position.set(-45.2, 0.0, 32.4);
     group.add(westBumpRear);
@@ -194,12 +193,11 @@ export class DiagonalLotBuilder {
     const eastIsland = this.gateBuilder._createCentralDividerIsland(40.2, gateZ + 0.5, 9.6, 1.6);
     group.add(eastIsland);
 
-    // 3. Thanh chắn Barie tự động Đỏ-Trắng tại Cổng Ra Đông (User yêu cầu: màu đỏ hết)
+    // 3. Thanh chắn Barie tự động Đỏ-Trắng tại Cổng Ra Đông
     const eastBarrier = this.gateBuilder._createGateBarrier(48.4, gateZ - 0.6, 5.2, '-X', 'red-white');
     group.add(eastBarrier);
 
     // 4. Gờ giảm tốc cao su Vàng-Đen tại Cổng Ra Đông: 2 cái nằm ở 2 đầu bãi cỏ
-    // Bãi cỏ (eastIsland) dài 9.6m (Z = 32.2m đến 41.8m), 2 gờ cách nhau 9.2m (hơn 1 thân xe)
     const eastBumpRear = this.gateBuilder._createPlazaSpeedBump(6.4);
     eastBumpRear.position.set(45.2, 0.0, 32.4);
     group.add(eastBumpRear);
@@ -283,10 +281,10 @@ export class DiagonalLotBuilder {
     group.name = 'diagonal_street_lamps';
 
     const lampPositions = [
-      // 1. Cột đèn đôi trên các Đảo cây hình bình hành giữa dãy (X = -11.85m, +11.85m)
-      { x: -11.85, z: -25.7 }, { x: 11.85, z: -25.7 },
-      { x: -11.85, z: -8.9 },  { x: 11.85, z: -8.9 },
-      { x: -11.85, z: 7.9 },   { x: 11.85, z: 7.9 },
+      // 1. Cột đèn đôi trên các Đảo cây hình bình hành giữa dãy (tâm X = -10.20m, +13.50m)
+      { x: -10.20, z: -25.7 }, { x: 13.50, z: -25.7 },
+      { x: -10.20, z: -8.9 },  { x: 13.50, z: -8.9 },
+      { x: -10.20, z: 7.9 },   { x: 13.50, z: 7.9 },
 
       // 2. Cột đèn trên Đảo mũi tàu bo vỉa đỏ ở hai đầu dãy
       { x: -36.5, z: -25.7 }, { x: 36.5, z: -25.7 },

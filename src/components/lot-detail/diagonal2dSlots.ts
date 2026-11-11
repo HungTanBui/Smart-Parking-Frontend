@@ -28,6 +28,8 @@ export const STANDARD_DOUBLE_HEIGHT = 11.0;
 export const STANDARD_DX = STANDARD_DOUBLE_HEIGHT * SLANT; // 6.05
 export const STANDARD_SPAN = 42.0 - STANDARD_DX - (-42.0); // 77.95
 export const STANDARD_PITCH = (STANDARD_SPAN - (GROUPS - 1) * 2.5) / (GROUPS * PER_GROUP); // ~4.0528
+// Cân chỉnh lùi lề X_SLOT_OFFSET (+1.51) để bù độ vát xương cá, giúp diện tích đảo cỏ 2 bên (Trái & Phải) đối xứng đều tuyệt đối
+export const X_SLOT_OFFSET = 1.51;
 
 // Cấu hình 5 dãy ô đỗ:
 // - Giữ nguyên chiều cao slot chuẩn (5.5m cho hàng đơn D/EV, 11m cho hàng đôi C/B/A)
@@ -70,17 +72,18 @@ export const buildDiagonalSlots = (rows: RowCfg[] = ROWS): Diagonal2DSlot[] => {
       const rowNum = isEV ? 8 : 1;
       for (let col = 0; col < GROUPS * PER_GROUP; col++) {
         const k = Math.floor(col / PER_GROUP);
-        const bx = r.xL + col * pitch + k * r.gap;
+        const bx = r.xL + X_SLOT_OFFSET + col * pitch + k * r.gap;
         const colNum = col + 1;
         const id = `${zoneCode}${String(colNum).padStart(2, '0')}`;
 
-        const p1x = round2(bx + dx + slotGap / 2);
+        // Với hàng EV: vát nghiêng sang trái (ngược hướng với hàng D) để thuận luồng xe đi từ Đông sang Tây
+        const p1x = isEV ? round2(bx + slotGap / 2) : round2(bx + dx + slotGap / 2);
         const p1y = round2(r.yt);
-        const p2x = round2(bx + pitch + dx - slotGap / 2);
+        const p2x = isEV ? round2(bx + pitch - slotGap / 2) : round2(bx + pitch + dx - slotGap / 2);
         const p2y = round2(r.yt);
-        const p3x = round2(bx + pitch - slotGap / 2);
+        const p3x = isEV ? round2(bx + pitch + dx - slotGap / 2) : round2(bx + pitch - slotGap / 2);
         const p3y = round2(r.yb);
-        const p4x = round2(bx + slotGap / 2);
+        const p4x = isEV ? round2(bx + dx + slotGap / 2) : round2(bx + slotGap / 2);
         const p4y = round2(r.yb);
 
         const cx = round2((p1x + p2x + p3x + p4x) / 4);
@@ -119,17 +122,18 @@ export const buildDiagonalSlots = (rows: RowCfg[] = ROWS): Diagonal2DSlot[] => {
         botRowNum = 7;
       }
 
-      // 1. Dãy trên (18 ô, col 1..18): từ r.yt đến yTopBot
+      // 1. Dãy trên (18 ô, col 1..18): từ r.yt đến yTopBot (vát chéo sang trái tạo thế xương cá đối xứng)
       for (let col = 0; col < GROUPS * PER_GROUP; col++) {
         const k = Math.floor(col / PER_GROUP);
-        const bx = r.xL + col * pitch + k * r.gap;
+        const bx = r.xL + X_SLOT_OFFSET + col * pitch + k * r.gap;
         const colNum = col + 1;
         const id = `${zoneCode}${String(colNum).padStart(2, '0')}`;
 
         const bxTop = bx + (r.yb - yTopBot) * SLANT;
-        const p1x = round2(bx + dx + slotGap / 2);
+        const dxTop = (yTopBot - r.yt) * SLANT;
+        const p1x = round2(bxTop - dxTop + slotGap / 2);
         const p1y = round2(r.yt);
-        const p2x = round2(bx + pitch + dx - slotGap / 2);
+        const p2x = round2(bxTop - dxTop + pitch - slotGap / 2);
         const p2y = round2(r.yt);
         const p3x = round2(bxTop + pitch - slotGap / 2);
         const p3y = round2(yTopBot);
@@ -160,7 +164,7 @@ export const buildDiagonalSlots = (rows: RowCfg[] = ROWS): Diagonal2DSlot[] => {
       // 2. Dãy dưới (18 ô, col 19..36): từ yBotTop đến r.yb
       for (let col = 0; col < GROUPS * PER_GROUP; col++) {
         const k = Math.floor(col / PER_GROUP);
-        const bx = r.xL + col * pitch + k * r.gap;
+        const bx = r.xL + X_SLOT_OFFSET + col * pitch + k * r.gap;
         const colNum = col + 19;
         const id = `${zoneCode}${String(colNum).padStart(2, '0')}`;
 
