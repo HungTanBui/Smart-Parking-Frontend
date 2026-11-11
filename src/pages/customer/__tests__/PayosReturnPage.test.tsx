@@ -95,5 +95,53 @@ describe('PayosReturnPage', () => {
       screen.getByText(/Không tìm thấy mã đơn hàng \(orderCode\) phản hồi từ cổng thanh toán PayOS/i)
     ).toBeInTheDocument();
   });
+
+  it('handles snake_case /payment/payos_return query with status=PAID and renders success', async () => {
+    vi.spyOn(paymentService, 'getPayosPaymentStatus').mockResolvedValue({
+      success: true,
+      message: 'OK',
+      data: {
+        id: 'pay-tx-003',
+        userId: 'user-02',
+        amount: 40000,
+        currency: 'VND',
+        paymentMethod: 'PayOS',
+        paymentType: 'BookingDeposit',
+        status: 'Completed',
+        transactionReference: '179436879062227',
+        gatewayTransactionNo: 'FT263140001',
+        orderReferenceId: 'res-guid-002',
+        createdAt: '2026-11-11T03:40:00Z',
+        completedAt: '2026-11-11T03:41:00Z',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/payment/payos_return?code=00&id=059e6d4de91147999013aba5c66a3a37&cancel=false&status=PAID&orderCode=179436879062227']}>
+        <PayosReturnPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('payos-return-success')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/40\.000 đ/i)).toBeInTheDocument();
+    expect(screen.getByText('179436879062227')).toBeInTheDocument();
+  });
+
+  it('falls back to success when status=PAID is in URL even if getPayosPaymentStatus throws network error', async () => {
+    vi.spyOn(paymentService, 'getPayosPaymentStatus').mockRejectedValue(new Error('Network error'));
+
+    render(
+      <MemoryRouter initialEntries={['/payment/payos-return?code=00&cancel=false&status=PAID&orderCode=179436879062227']}>
+        <PayosReturnPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('payos-return-success')).toBeInTheDocument();
+    });
+  });
 });
 

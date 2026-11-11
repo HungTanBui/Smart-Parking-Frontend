@@ -109,6 +109,7 @@ export const AppRoutes: React.FC = () => (
     {/* VNPay & PayOS Gateway Callback Return URLs */}
     <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
     <Route path="/payment/payos-return" element={<PayosReturnPage />} />
+    <Route path="/payment/payos_return" element={<PayosReturnPage />} />
     <Route path="/forgot-password" element={<LoginPage initialMode="forgot" />} />
 
     {/* Trang dành cho Staff: Check-in / Check-out & Lịch sử */}
