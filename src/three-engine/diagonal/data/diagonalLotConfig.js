@@ -16,19 +16,22 @@ export const DIAGONAL_ANGLE = Math.PI / 5.6; // ~32.1° (0.561 rad)
 export const DIAGONAL_TAN = Math.tan(DIAGONAL_ANGLE); // ~0.628
 
 // Tọa độ X tại trục xương sống (spine) cho 18 ô đỗ mỗi dãy (chia thành 3 cụm × 6 ô, xen giữa là 2 đảo cây hình bình hành)
+// Đã cân chỉnh dịch +1.65m để bù lại độ vát chéo (-3.30m) của các hàng xe, giúp hai đảo cỏ mũi tàu ở 2 đầu (Tây & Đông) cân đối tuyệt đối về kích thước & diện tích
 export const ROW_SPINE_SLOT_X = [
-  // Cụm Tây (Ô 01..06): X từ -33.60 đến -13.80
-  -31.95, -28.65, -25.35, -22.05, -18.75, -15.45,
-  // [Đảo cây hình bình hành Tây: X từ -13.80 đến -9.90, tâm -11.85, rộng 3.90m]
-  // Cụm Giữa (Ô 07..12): X từ -9.90 đến +9.90
-  -8.25, -4.95, -1.65, 1.65, 4.95, 8.25,
-  // [Đảo cây hình bình hành Đông: X từ +9.90 đến +13.80, tâm +11.85, rộng 3.90m]
-  // Cụm Đông (Ô 13..18): X từ +13.80 đến +33.60
-  15.45, 18.75, 22.05, 25.35, 28.65, 31.95
+  // Cụm Tây (Ô 01..06): X từ -31.95 đến -12.15 (tâm các ô -30.30 đến -13.80)
+  -30.30, -27.00, -23.70, -20.40, -17.10, -13.80,
+  // [Đảo cây hình bình hành Tây: X từ -12.15 đến -8.25, tâm -10.20, rộng 3.90m]
+  // Cụm Giữa (Ô 07..12): X từ -8.25 đến +11.55 (tâm các ô -6.60 đến +9.90)
+  -6.60, -3.30, 0.00, 3.30, 6.60, 9.90,
+  // [Đảo cây hình bình hành Đông: X từ +11.55 đến +15.45, tâm +13.50, rộng 3.90m]
+  // Cụm Đông (Ô 13..18): X từ +15.45 đến +35.25 (tâm các ô +17.10 đến +33.60)
+  17.10, 20.40, 23.70, 27.00, 30.30, 33.60
 ];
 
-export const MID_ISLAND_SPINE_X = [-11.85, 11.85];
+export const MID_ISLAND_SPINE_X = [-10.20, 13.50];
 export const MID_ISLAND_WIDTH_X = 3.90;
+export const ROW_OUTER_SPINE_WEST_X = -31.95; // Mép ngoài cùng phía Tây tại trục spine
+export const ROW_OUTER_SPINE_EAST_X = 35.25;  // Mép ngoài cùng phía Đông tại trục spine
 export const ROW_OUTER_SPINE_X = 33.60;
 export const ROW_DEPTH_Z = 5.30; // Chiều sâu mỗi hàng đơn theo trục Z (hàng đôi = 10.60m)
 
@@ -50,7 +53,8 @@ export const DIAGONAL_BLOCKS = [
       name: 'Zone D',
       centerZ: -39.95,
       openDirZ: +1, // Mở mặt ra làn Aisle 4 phía Nam
-      colOffset: 0
+      colOffset: 0,
+      slantSign: -1
     }
   },
   {
@@ -65,14 +69,16 @@ export const DIAGONAL_BLOCKS = [
       name: 'Zone C',
       centerZ: -28.05,
       openDirZ: -1, // Mở mặt ra Aisle 4 phía Bắc
-      colOffset: 0
+      colOffset: 0,
+      slantSign: 1 // C01–C18 (hàng lẻ thứ 7 tính từ dưới lên): vát sang trái
     },
     southRow: {
       code: 'C',
       name: 'Zone C',
       centerZ: -22.75,
       openDirZ: +1, // Mở mặt ra Aisle 3 phía Nam
-      colOffset: 18
+      colOffset: 18,
+      slantSign: -1
     }
   },
   {
@@ -87,14 +93,16 @@ export const DIAGONAL_BLOCKS = [
       name: 'Zone B',
       centerZ: -11.05,
       openDirZ: -1, // Mở mặt ra Aisle 3 phía Bắc
-      colOffset: 0
+      colOffset: 0,
+      slantSign: 1 // B01–B18 (hàng lẻ thứ 5 tính từ dưới lên): vát sang trái
     },
     southRow: {
       code: 'B',
       name: 'Zone B',
       centerZ: -5.75,
       openDirZ: +1, // Mở mặt ra Aisle 2 phía Nam
-      colOffset: 18
+      colOffset: 18,
+      slantSign: -1
     }
   },
   {
@@ -109,14 +117,16 @@ export const DIAGONAL_BLOCKS = [
       name: 'Zone A',
       centerZ: 5.95,
       openDirZ: -1, // Mở mặt ra Aisle 2 phía Bắc
-      colOffset: 0
+      colOffset: 0,
+      slantSign: 1 // A01–A18 (hàng lẻ thứ 3 tính từ dưới lên): vát sang trái
     },
     southRow: {
       code: 'A',
       name: 'Zone A',
       centerZ: 11.25,
       openDirZ: +1, // Mở mặt ra Aisle 1 phía Nam
-      colOffset: 18
+      colOffset: 18,
+      slantSign: -1
     }
   },
   {
@@ -125,13 +135,14 @@ export const DIAGONAL_BLOCKS = [
     spineZ: 24.8, // Mép Bắc giáp Aisle 1 tại Z = 19.5, mép Nam giáp Quảng trường tại Z = 24.8
     zMin: 19.5,
     zMax: 24.8,
-    slantSign: -1,
+    slantSign: 1, // Vát chéo sang trái (ngược hướng với các dãy A,B,C,D) để xe đi từ phía Đông vào thuận hướng
     northRow: {
       code: 'EV',
       name: 'Zone EV',
       centerZ: 22.15,
       openDirZ: -1, // Mở mặt ra Aisle 1 phía Bắc
-      colOffset: 0
+      colOffset: 0,
+      slantSign: 1
     }
   }
 ];
@@ -279,7 +290,8 @@ export function generateDiagonalSlots() {
 
   const pushRowSlots = (rowDef, block) => {
     const { centerZ, openDirZ, code, name } = rowDef;
-    const { spineZ, slantSign } = block;
+    const { spineZ } = block;
+    const slantSign = rowDef.slantSign !== undefined ? rowDef.slantSign : block.slantSign;
     const dzFromSpine = centerZ - spineZ; // -2.4m (hàng Bắc) hoặc +2.4m (hàng Nam)
 
     // Tính góc xoay rotationY sao cho:

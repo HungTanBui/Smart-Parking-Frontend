@@ -58,8 +58,8 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
 
       container.classList.add('pb3d-root');
 
-      // 1. Initialize SceneManager
-      sceneManager = new SceneManager(container);
+      // 1. Initialize SceneManager với FOV 36 độ giảm thiểu tối đa méo phối cảnh (perspective distortion)
+      sceneManager = new SceneManager(container, { fov: 36 });
       facility.sceneManager = sceneManager;
       const scene = sceneManager.scene;
       const camera = sceneManager.camera;
@@ -70,9 +70,10 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
       window.__CONTROLS__ = controls;
       window.__SCENE__ = scene;
 
-      // Góc nhìn khởi đầu: đặt camera chính diện bao quát toàn cảnh bãi đỗ chéo
-      camera.position.set(0, 56, 105);
-      controls.target.set(0, 1.5, -14.0);
+      // Góc nhìn khởi đầu: đặt camera chính diện bao quát toàn cảnh bãi đỗ chéo, căn thẳng tâm hình học Z = -15.25
+      camera.position.set(0, 85, 75);
+      controls.target.set(0, 0, -15.25);
+      controls.minPolarAngle = 0.001; // Cho phép nhìn thẳng 90 độ từ trên xuống không bị ép góc nghiêng 9 độ
       controls.minDistance = 3.0;
       controls.update();
 
@@ -207,16 +208,16 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
 
       const cameraPresets = {
         overview: {
-          pos: { x: 0, y: 56, z: 105 },
-          target: { x: 0, y: 1.5, z: -14.0 }
+          pos: { x: 0, y: 85, z: 75 },
+          target: { x: 0, y: 0, z: -15.25 }
         },
         sky: {
-          pos: { x: 0, y: 145, z: -13.5 },
-          target: { x: 0, y: 0, z: -14.0 }
+          pos: { x: 0, y: 155, z: -15.249 },
+          target: { x: 0, y: 0, z: -15.25 }
         },
         topDown: {
-          pos: { x: 0, y: 145, z: -13.5 },
-          target: { x: 0, y: 0, z: -14.0 }
+          pos: { x: 0, y: 155, z: -15.249 },
+          target: { x: 0, y: 0, z: -15.25 }
         }
       };
 
@@ -224,16 +225,16 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
         Overview: cameraPresets.overview,
         Top: cameraPresets.topDown,
         Side: {
-          pos: { x: -92, y: 32, z: -14.0 },
-          target: { x: 0, y: 1.5, z: -14.0 }
+          pos: { x: -95, y: 36, z: -15.25 },
+          target: { x: 0, y: 0, z: -15.25 }
         },
         Front: {
-          pos: { x: 0, y: 28, z: 82 },
-          target: { x: 0, y: 1.5, z: -14.0 }
+          pos: { x: 0, y: 32, z: 80 },
+          target: { x: 0, y: 0, z: -15.25 }
         },
         Isometric: {
-          pos: { x: 70, y: 46, z: 62 },
-          target: { x: 0, y: 1.5, z: -14.0 }
+          pos: { x: 75, y: 75, z: 60 },
+          target: { x: 0, y: 0, z: -15.25 }
         }
       };
 

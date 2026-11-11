@@ -143,7 +143,7 @@ export class DiagonalSlotBuilder extends SlotBuilder {
     ];
 
     DIAGONAL_BLOCKS.forEach((block) => {
-      const { spineZ, zMin, zMax, slantSign } = block;
+      const { spineZ, zMin, zMax, slantSign, isDouble, northRow, southRow } = block;
 
       segments.forEach((segSlots) => {
         const xStartSpine = segSlots[0] - halfStepX;
@@ -157,18 +157,41 @@ export class DiagonalSlotBuilder extends SlotBuilder {
         spineMesh.position.set((xStartSpine + xEndSpine) / 2, 0.058, spineZ);
         group.add(spineMesh);
 
-        // 2. 7 Vạch chéo song song chia 6 ô đỗ trong cụm (chạy suốt từ zMin đến zMax)
+        // 2. Vạch chéo phân chia các ô đỗ trong cụm
+        const northSlantSign = (northRow && northRow.slantSign !== undefined) ? northRow.slantSign : slantSign;
+        const southSlantSign = (southRow && southRow.slantSign !== undefined) ? southRow.slantSign : slantSign;
+
         for (let b = 0; b <= segSlots.length; b++) {
           const boundarySpineX = xStartSpine + b * stepX;
-          const stripeMesh = this._createParallelogramDividerStripe(
-            boundarySpineX,
-            spineZ,
-            zMin,
-            zMax,
-            slantSign,
-            lineW
-          );
-          group.add(stripeMesh);
+          if (isDouble) {
+            // Dãy đôi (Herringbone): hàng Bắc và hàng Nam vát đối xứng gập tại trục xương sống (spineZ)
+            group.add(this._createParallelogramDividerStripe(
+              boundarySpineX,
+              spineZ,
+              zMin,
+              spineZ,
+              northSlantSign,
+              lineW
+            ));
+            group.add(this._createParallelogramDividerStripe(
+              boundarySpineX,
+              spineZ,
+              spineZ,
+              zMax,
+              southSlantSign,
+              lineW
+            ));
+          } else {
+            // Dãy đơn (Zone D hoặc Zone EV)
+            group.add(this._createParallelogramDividerStripe(
+              boundarySpineX,
+              spineZ,
+              zMin,
+              zMax,
+              slantSign,
+              lineW
+            ));
+          }
         }
       });
     });
@@ -207,8 +230,11 @@ export class DiagonalSlotBuilder extends SlotBuilder {
   }
 
   /**
-   * Mũi tên phân luồng giao thông một chiều (West Entrance -> 4 làn xương cá -> East Exit)
-   * và vạch kẻ đường đi bộ (Zebra Crosswalk) nối các đảo cây trung tâm về Quảng trường Nam.
+   * Mũi tên phân luồng giao thông một chiều khép kín hoàn chỉnh:
+   * 1. Cổng Vào Tây (West Check-in Gate, X = -45.5m): Xe vào bãi, đi thẳng theo Đại lộ Cánh Tây lên phía Bắc (-Z, rotY = 0).
+   * 2. Rẽ vào các làn đỗ xe (Aisle 1..4): Xe rẽ phải đi theo hướng Đông (+X, rotY = -Math.PI / 2) để tiếp cận các ô đỗ xe thuận chiều.
+   * 3. Khu vực xưởng phía Bắc (North Yard): Luồng xe quay đầu chuyển từ Cánh Tây sang Cánh Đông (+X, rotY = -Math.PI / 2).
+   * 4. Đại lộ Cánh Đông (X = +45.5m): Xe từ các làn gom vào đại lộ thoát xe, đi thẳng về phía Nam (+Z, rotY = Math.PI) ra Cổng Ra Đông (East Check-out Gate).
    */
   _createAisleMarkings(_floorIndex = 0) {
     const group = new THREE.Group();
@@ -217,7 +243,7 @@ export class DiagonalSlotBuilder extends SlotBuilder {
     const arrowMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.88,
       side: THREE.DoubleSide,
       depthWrite: false,
       polygonOffset: true,
@@ -233,28 +259,38 @@ export class DiagonalSlotBuilder extends SlotBuilder {
       group.add(mesh);
     };
 
-    const aisleArrowX = [-24.0, 0.0, 24.0];
-
-    // 1. Aisle 4 (Z = -34.1): Làn 1 chiều sang ĐÔNG (+X, rotY = -Math.PI / 2)
-    aisleArrowX.forEach((x) => addArrow(x, -34.1, -Math.PI / 2));
-
-    // 2. Aisle 3 (Z = -17.3): Làn 1 chiều sang TÂY (-X, rotY = +Math.PI / 2)
-    aisleArrowX.forEach((x) => addArrow(x, -17.3, Math.PI / 2));
-
-    // 3. Aisle 2 (Z = -0.5): Làn 1 chiều sang ĐÔNG (+X, rotY = -Math.PI / 2)
-    aisleArrowX.forEach((x) => addArrow(x, -0.5, -Math.PI / 2));
-
-    // 4. Aisle 1 (Z = +16.3): Làn 1 chiều sang TÂY (-X, rotY = +Math.PI / 2)
-    aisleArrowX.forEach((x) => addArrow(x, 16.3, Math.PI / 2));
-
-    // 5. Đại lộ dẫn luồng Cánh Tây (X = -45.5): Đi thẳng từ Cổng Vào Tây lên phía Bắc (-Z, rotY = Math.PI)
-    [28.0, 10.0, -8.0, -25.0].forEach((z) => {
-      addArrow(-45.5, z, Math.PI, 1.25);
+    // 1. ĐẠI LỘ DẪN LUỒNG CÁNH TÂY (WEST ENTRANCE AVENUE, X = -45.5m):
+    // Luồng xe từ Cổng Vào Tây (Check-in) đi thẳng về phía BẮC (-Z, rotY = 0)
+    [34.0, 24.0, 8.0, -8.0, -25.0, -41.0].forEach((z) => {
+      addArrow(-45.5, z, 0, 1.25);
     });
 
-    // 6. Đại lộ thoát xe Cánh Đông (X = +45.5): Đi thẳng về phía Nam ra Cổng Ra Đông (+Z, rotY = 0)
-    [-25.0, -8.0, 10.0, 28.0].forEach((z) => {
-      addArrow(45.5, z, 0, 1.25);
+    // 2. CÁC LÀN ĐỖ XE XƯƠNG CÁ (AISLES 1, 2, 3, 4):
+    // Toàn bộ các làn đỗ xe chạy một chiều từ TÂY sang ĐÔNG (+X, rotY = -Math.PI / 2)
+    // Xe rẽ phải từ Đại lộ Cánh Tây vào làn, chạy ngang qua các ô đỗ và thoát ra Đại lộ Cánh Đông
+    const aisleZList = [
+      { z: 16.3, name: 'Aisle 1 (EV & Row A South)' },
+      { z: -0.5, name: 'Aisle 2 (Row A North & Row B South)' },
+      { z: -17.3, name: 'Aisle 3 (Row B North & Row C South)' },
+      { z: -34.1, name: 'Aisle 4 (Row C North & Row D South)' }
+    ];
+
+    const aisleArrowX = [-34.0, -22.0, -8.0, 8.0, 22.0, 34.0];
+
+    aisleZList.forEach(({ z }) => {
+      aisleArrowX.forEach((x) => addArrow(x, z, -Math.PI / 2, 1.15));
+    });
+
+    // 3. KHU VỰC SÂN BÃI / QUAY ĐẦU PHÍA BẮC (NORTH TURNAROUND YARD, Z = -46.5m):
+    // Luồng xe đi từ cuối Đại lộ Tây rẽ phải sang phía Đông (+X, rotY = -Math.PI / 2) trước xưởng sửa chữa
+    [-32.0, -14.0, 4.0, 22.0].forEach((x) => {
+      addArrow(x, -46.5, -Math.PI / 2, 1.20);
+    });
+
+    // 4. ĐẠI LỘ THOÁT XE CÁNH ĐÔNG (EAST EXIT AVENUE, X = +45.5m):
+    // Toàn bộ xe từ các làn gom vào đại lộ thoát xe và đi thẳng về phía NAM (+Z, rotY = Math.PI) ra Cổng Ra Đông (Check-out)
+    [-41.0, -25.0, -8.0, 8.0, 24.0, 34.0].forEach((z) => {
+      addArrow(45.5, z, Math.PI, 1.25);
     });
 
     return group;
