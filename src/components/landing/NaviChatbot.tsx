@@ -16,6 +16,7 @@ import {
   Box,
 } from 'lucide-react';
 import { motion, AnimatePresence, useMotionValue, useDragControls } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { ApiError } from '@/services/api/apiClient';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
@@ -91,12 +92,18 @@ const SUGGESTED_QUESTIONS: { label: string; query: string; pending?: boolean }[]
   { label: '🏢 Tầng còn nhiều chỗ', query: 'Tầng nào ở Bãi xe nhiều tầng A còn nhiều chỗ nhất?' },
   { label: '⚡ Ô sạc xe điện', query: 'Bãi xe ngoài trời B có trụ sạc xe điện không?' },
   { label: '🚙 Xe của tôi', query: 'Tôi có những xe nào?' },
-  { label: '📅 Đặt chỗ trước', query: 'Đặt chỗ trước giúp mình', pending: true },
-  { label: '🗑️ Huỷ chỗ đã đặt', query: 'Huỷ chỗ mình đã đặt', pending: true },
-  { label: '🚗 Xe tôi đang đỗ ở đâu', query: 'Xe của tôi đang đỗ ở đâu?', pending: true },
-  { label: '🎫 Vé tháng & hoá đơn', query: 'Vé tháng của tôi còn hạn không?', pending: true },
-  { label: '⏱️ Giữ chỗ 15 phút', query: 'Quyền lợi giữ chỗ 15 phút hoạt động ra sao?', pending: true },
+  { label: '📅 Đặt chỗ trước', query: 'Đặt chỗ trước giúp mình' },
+  { label: '🗑️ Huỷ chỗ đã đặt', query: 'Huỷ chỗ mình đã đặt' },
+  { label: '⏱️ Giữ chỗ 15 phút', query: 'Đặt chỗ rồi bao lâu phải thanh toán?' },
+  { label: '🚗 Xe tôi đang đỗ ở đâu', query: 'Xe của tôi đang đỗ ở đâu?' },
+  { label: '💳 Số dư ví của tôi', query: 'Số dư ví của tôi là bao nhiêu?' },
+  { label: '🧾 Lịch sử thanh toán', query: 'Cho mình xem lịch sử thanh toán' },
+  { label: '🔔 Tôi có thông báo mới không?', query: 'Tôi có thông báo mới không?' },
+  { label: '🎫 Vé tháng', query: 'Vé tháng của tôi còn hạn không?', pending: true },
 ];
+
+// Fixed internal route: the pending reservation's pay button lives in the booking history tab; never trust a URL from the AI here
+const PAYMENT_PATH = '/booking?tab=history';
 
 // Action links come from the assistant; only plain https links are opened so a javascript:/data: URL can never run
 export const safeUrl = (url?: string | null): string | undefined => {
@@ -266,6 +273,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
   const activeLotName = useParkingLotStore((st) => st.activeLotName);
   const priceQuery = activeLotName ? `Bảng giá ${activeLotName}` : 'Bảng giá các bãi';
   const [isOpen, setIsOpen] = useState(false);
+  const navigate = useNavigate();
   const [notice, setNotice] = useState<Notice | null>(null);
   // Always in the DOM: a live region mounted together with its text is often not read out
   const [announcement, setAnnouncement] = useState('');
@@ -886,6 +894,23 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
                                         );
                                       })}
                                     </div>
+                                  );
+                                }
+                                if (a.type === 'open_payment') {
+                                  return (
+                                    <button
+                                      key={i}
+                                      type="button"
+                                      onClick={() => {
+                                        navigate(PAYMENT_PATH);
+                                        // A full-page link used to close the chat; keep that so the payment page is visible
+                                        setIsOpen(false);
+                                      }}
+                                      className="px-3 py-2 rounded-[10px] bg-[#047857] hover:bg-[#065f46] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer text-left"
+                                    >
+                                      <span className="flex-1">{a.label}</span>
+                                      <ChevronRight size={14} />
+                                    </button>
                                   );
                                 }
                                 return safeUrl(a.url) ? (
