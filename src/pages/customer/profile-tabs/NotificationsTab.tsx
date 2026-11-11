@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { notificationService, type NotificationDto } from '@/services/api/notification.service';
 import { useNotificationStore } from '@/stores/useNotificationStore';
@@ -68,8 +68,9 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
     setTotalCount((count) => count + 1);
   }, [lastReceived, status, items]);
 
-  // The button unmounts when the last page arrives; move focus on so it never falls to <body>
-  useEffect(() => {
+  // The button unmounts when the last page arrives; move focus on so it never falls to <body>.
+  // Layout effect: a passive effect runs after paint, leaving focus on <body> in between (seen as a flaky test under load)
+  useLayoutEffect(() => {
     const target = pendingFocusRef.current;
     if (!target || isLoadingMore) return;
     pendingFocusRef.current = null;
