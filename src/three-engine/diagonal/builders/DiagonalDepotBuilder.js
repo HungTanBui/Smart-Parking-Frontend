@@ -408,7 +408,7 @@ export class DiagonalDepotBuilder {
       group.add(this._createRedWhiteMiniPost(bx, hallFrontZ + 0.82));
     });
 
-    // Mũi tên trắng chỉ hướng & Vòng tròn giới hạn tốc độ (10) sơn trực tiếp trên nhựa đường
+    // Vòng tròn giới hạn tốc độ (10) sơn trực tiếp trên nhựa đường
     const speed10Tex = this._createSpeed10Texture();
     const speed10Geo = new THREE.PlaneGeometry(2.6, 2.6);
     speed10Geo.rotateX(-Math.PI / 2);
@@ -418,16 +418,6 @@ export class DiagonalDepotBuilder {
     );
     speed10Mesh.position.set(30.5, 0.025, -48.2);
     group.add(speed10Mesh);
-
-    const arrowTex = this._createRoadArrowTexture();
-    const arrowGeo = new THREE.PlaneGeometry(4.2, 1.2);
-    arrowGeo.rotateX(-Math.PI / 2);
-    const arrowMesh = new THREE.Mesh(
-      arrowGeo,
-      new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, depthWrite: false })
-    );
-    arrowMesh.position.set(18.5, 0.025, -50.2);
-    group.add(arrowMesh);
 
     return group;
   }

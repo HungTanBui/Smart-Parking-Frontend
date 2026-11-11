@@ -4,7 +4,7 @@ const ASSISTANT_URL = import.meta.env.VITE_ASSISTANT_API_URL || 'http://localhos
 const TIMEOUT_MS = 300_000;
 
 export interface AssistantAction {
-  type: 'navigate' | 'start_navigation' | 'route_map' | 'contact_support' | 'select_slot' | string;
+  type: 'navigate' | 'start_navigation' | 'route_map' | 'contact_support' | 'select_slot' | 'open_payment' | string;
   label: string;
   url?: string | null;
   lotId?: number | null;

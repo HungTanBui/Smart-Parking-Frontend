@@ -19,7 +19,7 @@ export class CameraController {
 
     // Constrain pitch so user cannot flip upside down or clip below ground
     this.controls.maxPolarAngle = Math.PI * 0.495; // Allow near-horizontal eye-level perspective
-    this.controls.minPolarAngle = Math.PI * 0.05; // Stop right before direct zenith
+    this.controls.minPolarAngle = 0.001; // Allow zenith perpendicular top-down view without forced trapezoid distortion
 
     // Distance limits
     this.controls.minDistance = 8;

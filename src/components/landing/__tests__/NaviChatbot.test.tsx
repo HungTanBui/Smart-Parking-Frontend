@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NaviChatbot } from '../NaviChatbot';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { assistantService, type ChatReply } from '@/services/api/assistant.service';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 vi.mock('@/services/api/assistant.service', () => ({
   assistantService: { chat: vi.fn(), resolveAction: vi.fn(), endConversation: vi.fn() },
@@ -15,6 +16,11 @@ vi.mock('@/services/voice/naviVoice', () => ({
   unlockAudio: vi.fn(),
 }));
 vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
+const navigate = vi.fn();
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigate,
+}));
 
 // JSDOM has no layout: the chat scrolls to its last message on open
 Element.prototype.scrollIntoView = vi.fn();
@@ -253,9 +259,83 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(chat).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the fixed booking history route from the payment button and ignores the action url', async () => {
+    // Arrange
+    navigate.mockReset();
+    chat.mockResolvedValue(
+      reply({
+        reply: 'Đã giữ chỗ cho bạn.',
+        actions: [{ type: 'open_payment', label: 'Thanh toán', detail: 'r-42', url: 'https://evil.example/pay' }],
+      }),
+    );
+    render(<NaviChatbot />);
+    act(() => askNavi('Đặt chỗ trước giúp mình'));
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán' }));
+
+    // Assert
+    expect(navigate).toHaveBeenCalledWith('/booking?tab=history');
+    expect(document.querySelector('a[href*="evil.example"]')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument());
+  });
+
   it('lifts the launcher above the lot page bottom bar', () => {
     render(<NaviChatbot launcherLifted />);
 
     expect(screen.getByTitle('Kéo để di chuyển Navi')).toHaveClass('bottom-24');
+  });
+});
+
+describe('NaviChatbot suggestions', () => {
+  it.each([
+    '📅 Đặt chỗ trước',
+    '🗑️ Huỷ chỗ đã đặt',
+    '⏱️ Giữ chỗ 15 phút',
+    '🚗 Xe tôi đang đỗ ở đâu',
+    '💳 Số dư ví của tôi',
+    '🧾 Lịch sử thanh toán',
+    '🔔 Tôi có thông báo mới không?',
+  ])('can send "%s"', (label) => {
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(screen.getByRole('button', { name: label })).toBeEnabled();
+  });
+
+  it('keeps the monthly pass suggestion pending until its API lands', () => {
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(screen.getByRole('button', { name: /Vé tháng/ })).toBeDisabled();
+  });
+});
+
+describe('NaviChatbot lot suggestions', () => {
+  const chipQuery = (label: string) => screen.getByRole('button', { name: label }).getAttribute('title');
+
+  beforeEach(() => useParkingLotStore.getState().setActiveLot(null));
+
+  it('asks about the lot on screen', () => {
+    useParkingLotStore.getState().setActiveLot({ id: 'lot-underground', name: 'Bãi xe ngầm C' });
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(chipQuery('✨ Chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe ngầm C');
+    expect(chipQuery('🏢 Tầng còn nhiều chỗ')).toBe('Tầng nào ở Bãi xe ngầm C còn nhiều chỗ nhất?');
+    expect(chipQuery('⚡ Ô sạc xe điện')).toBe('Bãi xe ngầm C có trụ sạc xe điện không?');
+  });
+
+  it('names no lot without one on screen, so Navi asks which lot', () => {
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(chipQuery('✨ Chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình');
+    expect(chipQuery('🏢 Tầng còn nhiều chỗ')).toBe('Tầng nào còn nhiều chỗ nhất?');
+    expect(screen.queryByRole('button', { name: /So sánh giá/ })).toBeNull();
   });
 });

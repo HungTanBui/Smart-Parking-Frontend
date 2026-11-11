@@ -177,8 +177,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   });
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1024);
 
-  // Navi's "Bảng giá" chip asks about the lot on screen; staff keep their assigned lot in the store, so only customers and guests
-  const lotName = facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A');
+  // Navi's lot chips ask about the lot on screen; staff keep their assigned lot in the store, so only customers and guests.
+  // The fallback names cover the moment before the lot info loads.
+  const lotName = facilityInfo?.name
+    ?? (isDiagonal ? 'Bãi xe ngoài trời D' : isUnderground ? 'Bãi xe ngầm C' : isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A');
   useEffect(() => {
     if (isStaff) return;
     setActiveLot({ id: lotCode, name: lotName });
@@ -434,9 +436,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   // "Chỗ tối ưu (AI)": Navi picks the slot from live Backend data and the user's vehicles, then answers in the chat
   const handleSelectOptimalSpot = () => {
-    askNavi(`Gợi ý chỗ đỗ tối ưu cho mình ở ${facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A')}`, {
-      quiet: true,
-    });
+    askNavi(`Gợi ý chỗ đỗ tối ưu cho mình ở ${lotName}`, { quiet: true });
   };
 
   const isGuest = !isLoggedIn || role === 'guest';

@@ -124,8 +124,8 @@ const OutdoorFloorStaticOverlay = React.memo<OutdoorFloorStaticOverlayProps>(({
 
       {/* ── Vùng màu xanh biểu thị Khu Sạc Xe Điện (EV01..EV10) căn chỉnh chuẩn xác theo slot ── */}
       <rect
-        x="-47.3"
-        y="8.72"
+        x="-46.65"
+        y="3.12"
         width="5.6"
         height="27.56"
         rx="0.8"

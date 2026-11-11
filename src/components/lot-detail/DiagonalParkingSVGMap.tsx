@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
-import { DIAGONAL_2D_SLOTS, Diagonal2DSlot, RowCfg, ROWS, SLANT, GROUPS, PER_GROUP, STANDARD_PITCH } from './diagonal2dSlots';
+import { DIAGONAL_2D_SLOTS, Diagonal2DSlot, RowCfg, ROWS, SLANT, GROUPS, PER_GROUP, STANDARD_PITCH, X_SLOT_OFFSET } from './diagonal2dSlots';
 import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
@@ -38,8 +38,8 @@ const C = {
   canopyFill: '#eef2f7',
   canopyStroke: '#cbd5e1',
   canopyText: '#64748b',
-  grass: '#94a3b8', // Toàn bộ cỏ màu xám kiến trúc
-  grassStroke: '#64748b',
+  grass: '#cbd5e1', // Toàn bộ cỏ màu xám kiến trúc (nhạt hơn theo yêu cầu)
+  grassStroke: '#94a3b8',
   plaza: '#f1f5f9',
   entry: '#10b981',
   exit: '#ef4444',
@@ -50,24 +50,58 @@ const C = {
 // Dùng STANDARD_PITCH để tất cả các dãy thẳng hàng tuyệt đối theo phương thẳng đứng.
 const buildIslands = (r: RowCfg): string[] => {
   const isSingle = r.id === 'D' || r.id === 'EV';
+  const isEV = r.id === 'EV';
   const dx = (r.yb - r.yt) * SLANT;
   const polys: string[] = [];
+  const bxStart = r.xL + X_SLOT_OFFSET;
+  const bxEnd = bxStart + GROUPS * PER_GROUP * STANDARD_PITCH + (GROUPS - 1) * r.gap;
 
-  // 1. Tam giác trái (cạnh đứng bên trái, cạnh xiên "/" sát ô đầu)
-  polys.push(`${r.xL},${r.yt} ${r.xL + dx},${r.yt} ${r.xL},${r.yb}`);
+  if (isEV) {
+    // 1. Đảo trái cho hàng EV (vát chéo sang trái)
+    polys.push(`${r.xL},${r.yt} ${bxStart},${r.yt} ${bxStart + dx},${r.yb} ${r.xL},${r.yb}`);
 
-  // 2. Hình bình hành giữa các cụm
-  for (let k = 0; k < GROUPS - 1; k++) {
-    const bx = r.xL + (k + 1) * PER_GROUP * STANDARD_PITCH + k * r.gap;
-    polys.push(`${bx},${r.yb} ${bx + r.gap},${r.yb} ${bx + r.gap + dx},${r.yt} ${bx + dx},${r.yt}`);
-  }
+    // 2. Hình bình hành giữa các cụm (vát chéo sang trái)
+    for (let k = 0; k < GROUPS - 1; k++) {
+      const bx = bxStart + (k + 1) * PER_GROUP * STANDARD_PITCH + k * r.gap;
+      polys.push(`${bx},${r.yt} ${bx + r.gap},${r.yt} ${bx + r.gap + dx},${r.yb} ${bx + dx},${r.yb}`);
+    }
 
-  // 3. Đảo phải: dãy đơn (EV/D) có bề rộng đảo lấp đầy đến r.xR
-  if (isSingle) {
-    const bxEnd = r.xL + GROUPS * PER_GROUP * STANDARD_PITCH + (GROUPS - 1) * r.gap;
+    // 3. Đảo phải cho hàng EV (vát chéo sang trái)
+    polys.push(`${bxEnd},${r.yt} ${r.xR},${r.yt} ${r.xR},${r.yb} ${bxEnd + dx},${r.yb}`);
+  } else if (isSingle) {
+    // Dãy đơn Zone D (vát chéo sang phải)
+    // 1. Đảo trái
+    polys.push(`${r.xL},${r.yt} ${bxStart + dx},${r.yt} ${bxStart},${r.yb} ${r.xL},${r.yb}`);
+
+    // 2. Hình bình hành giữa các cụm
+    for (let k = 0; k < GROUPS - 1; k++) {
+      const bx = bxStart + (k + 1) * PER_GROUP * STANDARD_PITCH + k * r.gap;
+      polys.push(`${bx},${r.yb} ${bx + r.gap},${r.yb} ${bx + r.gap + dx},${r.yt} ${bx + dx},${r.yt}`);
+    }
+
+    // 3. Đảo phải: dãy đơn (D) có bề rộng đảo lấp đầy đến r.xR
     polys.push(`${bxEnd + dx},${r.yt} ${r.xR},${r.yt} ${r.xR},${r.yb} ${bxEnd},${r.yb}`);
   } else {
-    polys.push(`${r.xR},${r.yt} ${r.xR},${r.yb} ${r.xR - dx},${r.yb}`);
+    // Dãy đôi Zone C, B, A (Bố cục xương cá hình chữ V đối xứng gập tại trục giữa ym)
+    const ym = (r.yt + r.yb) / 2;
+    const dxHalf = (r.yb - ym) * SLANT;
+
+    // 1. Đảo mũi tàu trái (đối xứng ôm trọn mép ngoài ô đầu)
+    polys.push(`${r.xL},${r.yt} ${bxStart},${r.yt} ${bxStart + dxHalf},${ym} ${bxStart},${r.yb} ${r.xL},${r.yb}`);
+
+    // 2. Các đảo cây chevron < giữa các cụm 6 ô
+    for (let k = 0; k < GROUPS - 1; k++) {
+      const bx = bxStart + (k + 1) * PER_GROUP * STANDARD_PITCH + k * r.gap;
+      polys.push(
+        `${bx},${r.yt} ${bx + r.gap},${r.yt} ${bx + r.gap + dxHalf},${ym} ` +
+        `${bx + r.gap},${r.yb} ${bx},${r.yb} ${bx + dxHalf},${ym}`
+      );
+    }
+
+    // 3. Đảo phải kết thúc dãy
+    polys.push(
+      `${bxEnd},${r.yt} ${r.xR},${r.yt} ${r.xR},${r.yb} ${bxEnd},${r.yb} ${bxEnd + dxHalf},${ym}`
+    );
   }
   return polys;
 };
@@ -234,7 +268,7 @@ const DiagonalFloorStaticOverlay = React.memo<DiagonalFloorStaticOverlayProps>((
         <Canopy x={-25.0} y={24.2} w={8.5} h={5.0} />
         <Canopy x={16.5} y={24.2} w={8.5} h={5.0} />
 
-        {/* ── 8. CỔNG VÀO (Tây) tăng ngang ra (w=9.8), xích ra giữa làn ── */}
+        {/* ── 8. CỔNG VÀO (Tây) ── */}
         <g id="entrance-gate-complex">
           <rect
             x="-53.3"
@@ -284,7 +318,7 @@ const DiagonalFloorStaticOverlay = React.memo<DiagonalFloorStaticOverlayProps>((
           </text>
         </g>
 
-        {/* ── 9. CỔNG RA (Đông) tăng ngang ra (w=9.8), xích ra giữa làn ── */}
+        {/* ── 9. CỔNG RA (Đông) ── */}
         <g id="exit-gate-complex">
           <rect
             x="43.5"
@@ -659,7 +693,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
     touchStartRef.current = null;
   };
 
-  // Navi walks from the west entry gate to the selected free slot
+  // Navi walks from the east entry gate to the selected free slot
   const userRole = useUserStore((s) => s.role);
   const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   const svgRef = useRef<SVGSVGElement>(null);

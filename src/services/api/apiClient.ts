@@ -241,4 +241,4 @@ export const vehicleApiClient = createApiClient(VEHICLE_API_URL);
 export const parkingApiClient = createApiClient(PARKING_API_URL);
 export const sessionApiClient = createApiClient(SESSION_API_URL);
 export const paymentApiClient = createApiClient(PAYMENT_API_URL);
-export const bookingApiClient = parkingApiClient;
+export const bookingApiClient = createApiClient(BOOKING_API_URL);

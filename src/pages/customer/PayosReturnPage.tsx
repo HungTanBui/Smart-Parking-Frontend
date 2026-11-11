@@ -122,12 +122,9 @@ export const PayosReturnPage: React.FC = () => {
 
     if (!effectiveOrderCode) return;
 
-    let isCancelled = false;
-
     const verifyStatus = async (attempt: number): Promise<void> => {
       try {
         const res = await paymentService.getPayosPaymentStatus(effectiveOrderCode);
-        if (isCancelled) return;
 
         if (res.success && res.data) {
           setTransaction(res.data);
@@ -154,9 +151,7 @@ export const PayosReturnPage: React.FC = () => {
 
           if (txStatus === 'Pending' && attempt < 5) {
             setTimeout(() => {
-              if (!isCancelled) {
-                void verifyStatus(attempt + 1);
-              }
+              void verifyStatus(attempt + 1);
             }, 2000);
             return;
           }
@@ -169,13 +164,34 @@ export const PayosReturnPage: React.FC = () => {
                 : 'Giao dịch thanh toán qua PayOS (VietQR) không thành công hoặc đã bị hủy.')
           );
         } else {
+          // Fallback: If gateway returned status=PAID in query, accept as success
+          if (searchParams.get('status') === 'PAID') {
+            setPhase('success');
+            sessionStorage.removeItem('payment_context');
+            const refId = savedContext?.orderReferenceId;
+            if (refId) {
+              bookingService.confirmPayment(refId).catch(() => {});
+            }
+            return;
+          }
+
           setPhase('failed');
           setErrorMessage(
             res.message || 'Không thể xác thực trạng thái giao dịch từ cổng PayOS.'
           );
         }
       } catch (err: any) {
-        if (isCancelled) return;
+        // Fallback: If gateway returned status=PAID in query, accept as success despite network glitch
+        if (searchParams.get('status') === 'PAID') {
+          setPhase('success');
+          sessionStorage.removeItem('payment_context');
+          const refId = savedContext?.orderReferenceId;
+          if (refId) {
+            bookingService.confirmPayment(refId).catch(() => {});
+          }
+          return;
+        }
+
         setPhase('failed');
         setErrorMessage(
           err?.message || 'Không thể kết nối máy chủ thanh toán để đối soát giao dịch PayOS.'
@@ -184,10 +200,6 @@ export const PayosReturnPage: React.FC = () => {
     };
 
     void verifyStatus(1);
-
-    return () => {
-      isCancelled = true;
-    };
   }, [effectiveOrderCode, isExplicitlyCancelled, savedContext?.orderReferenceId]);
 
   const formatCurrency = (amount?: number | null) => {

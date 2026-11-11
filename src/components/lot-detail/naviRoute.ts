@@ -35,8 +35,8 @@ const simplify = (pts: Pt[]): Pt[] => {
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * LOT A (Building A - Central Park)
- * Rectangle loop of driving lanes: S -> E -> N -> W
- * Optimizes route bidirectionally: takes clockwise or counter-clockwise whichever is shorter.
+ * Rectangle loop of one-way driving lanes: S -> E -> N -> W. Navi follows the traffic (Khôi 11/11: never against it),
+ * even when the other way round would be shorter.
  * ───────────────────────────────────────────────────────────────────────────── */
 const LANE_LOOP: Pt[] = [[-32.5, 9.4], [32.5, 9.4], [32.5, -10.3], [-32.5, -10.3]];
 const LOOP_CUM = LANE_LOOP.map((_, i) => LANE_LOOP.slice(0, i).reduce((s, p, j) => s + dist(p, LANE_LOOP[j + 1]), 0));
@@ -58,26 +58,13 @@ export const buildGuideRoute = (floorIndex: number, slot: { position: { x: numbe
     ? [clamp(x, -32.5, 32.5), z < 0 ? -10.3 : 9.4]
     : [x < 0 ? -32.5 : 32.5, clamp(z, -10.3, 9.4)];
 
-  const p0 = entry[entry.length - 1];
-  const s0 = loopDistance(p0);
-  const s1 = loopDistance(access);
-  const d_cw = (s1 - s0 + LOOP_LEN) % LOOP_LEN;
-  const d_ccw = (s0 - s1 + LOOP_LEN) % LOOP_LEN;
-
-  let corners: Pt[] = [];
-  if (d_cw <= d_ccw + 1e-3) {
-    corners = LANE_LOOP
-      .map((p, i) => ({ p, ahead: (LOOP_CUM[i] - s0 + LOOP_LEN) % LOOP_LEN }))
-      .filter((c) => c.ahead > 0 && c.ahead < d_cw)
-      .sort((a, b) => a.ahead - b.ahead)
-      .map((c) => c.p);
-  } else {
-    corners = LANE_LOOP
-      .map((p, i) => ({ p, ahead: (s0 - LOOP_CUM[i] + LOOP_LEN) % LOOP_LEN }))
-      .filter((c) => c.ahead > 0 && c.ahead < d_ccw)
-      .sort((a, b) => a.ahead - b.ahead)
-      .map((c) => c.p);
-  }
+  const s0 = loopDistance(entry[entry.length - 1]);
+  const span = (loopDistance(access) - s0 + LOOP_LEN) % LOOP_LEN;
+  const corners = LANE_LOOP
+    .map((p, i) => ({ p, ahead: (LOOP_CUM[i] - s0 + LOOP_LEN) % LOOP_LEN }))
+    .filter((c) => c.ahead > 0 && c.ahead < span)
+    .sort((a, b) => a.ahead - b.ahead)
+    .map((c) => c.p);
 
   return simplify([...entry, ...corners, access, [x, z]]);
 };
@@ -113,7 +100,8 @@ export const buildOutdoorRoute = (slot: { zoneCode: string; col: number; positio
 /* ─────────────────────────────────────────────────────────────────────────────
  * LOT C (Underground C - SPACEIN Tower B1 / B2)
  * Network of North, Middle, South, West, East, and Cross connecting aisles.
- * Always routes Navi along the shortest path through the aisle network.
+ * Routes Navi along the shortest path that follows the one-way traffic (Khôi 11/11: never against it):
+ * clockwise loop N -> E -> S -> W, middle aisle westward, cross aisle northward.
  * ───────────────────────────────────────────────────────────────────────────── */
 const UG_NODES: Record<string, Pt> = {
   NW: [-35.8, -21.8],
@@ -126,13 +114,14 @@ const UG_NODES: Record<string, Pt> = {
   CS: [5.8, 11.0],
 };
 
+// Directed [from, to] in the direction of traffic
 const UG_EDGES: [string, string][] = [
   ['NW', 'NE'],
-  ['MW', 'CM'], ['CM', 'ME'],
-  ['SW', 'CS'], ['CS', 'SE'],
-  ['NW', 'MW'], ['MW', 'SW'],
+  ['ME', 'CM'], ['CM', 'MW'],
+  ['SE', 'CS'], ['CS', 'SW'],
+  ['SW', 'MW'], ['MW', 'NW'],
   ['NE', 'ME'], ['ME', 'SE'],
-  ['CM', 'CS'],
+  ['CS', 'CM'],
 ];
 
 const pointOnSeg = (p: Pt, a: Pt, b: Pt): boolean => {
@@ -147,27 +136,20 @@ const pointOnSeg = (p: Pt, a: Pt, b: Pt): boolean => {
 };
 
 const findShortestUGPath = (startPt: Pt, targetPt: Pt): Pt[] => {
-  // Check if both points lie on the same straight edge
+  // Both points on the same edge with the target ahead in the direction of traffic
   for (const [u, v] of UG_EDGES) {
-    if (pointOnSeg(startPt, UG_NODES[u], UG_NODES[v]) && pointOnSeg(targetPt, UG_NODES[u], UG_NODES[v])) {
+    if (pointOnSeg(startPt, UG_NODES[u], UG_NODES[v]) && pointOnSeg(targetPt, UG_NODES[u], UG_NODES[v])
+      && dist(UG_NODES[u], targetPt) >= dist(UG_NODES[u], startPt) - 1e-3) {
       return [startPt, targetPt];
     }
   }
 
+  // Leave the start only forwards, reach the target only from behind
   const startConns: { node: string; dist: number }[] = [];
-  for (const [u, v] of UG_EDGES) {
-    if (pointOnSeg(startPt, UG_NODES[u], UG_NODES[v])) {
-      startConns.push({ node: u, dist: dist(startPt, UG_NODES[u]) });
-      startConns.push({ node: v, dist: dist(startPt, UG_NODES[v]) });
-    }
-  }
-
   const targetConns: { node: string; dist: number }[] = [];
   for (const [u, v] of UG_EDGES) {
-    if (pointOnSeg(targetPt, UG_NODES[u], UG_NODES[v])) {
-      targetConns.push({ node: u, dist: dist(targetPt, UG_NODES[u]) });
-      targetConns.push({ node: v, dist: dist(targetPt, UG_NODES[v]) });
-    }
+    if (pointOnSeg(startPt, UG_NODES[u], UG_NODES[v])) startConns.push({ node: v, dist: dist(startPt, UG_NODES[v]) });
+    if (pointOnSeg(targetPt, UG_NODES[u], UG_NODES[v])) targetConns.push({ node: u, dist: dist(targetPt, UG_NODES[u]) });
   }
 
   const nodeKeys = Object.keys(UG_NODES);
@@ -200,9 +182,7 @@ const findShortestUGPath = (startPt: Pt, targetPt: Pt): Pt[] => {
     unvisited.delete(curr);
 
     for (const [u, v] of UG_EDGES) {
-      let nxt: string | null = null;
-      if (u === curr) nxt = v;
-      else if (v === curr) nxt = u;
+      const nxt = u === curr ? v : null;
       if (nxt && unvisited.has(nxt)) {
         const d = minD + dist(UG_NODES[curr], UG_NODES[nxt]);
         if (d < distMap[nxt]) {

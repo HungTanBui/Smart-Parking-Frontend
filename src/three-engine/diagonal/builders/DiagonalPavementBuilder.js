@@ -6,6 +6,8 @@ import {
   DIAGONAL_TAN,
   MID_ISLAND_SPINE_X,
   MID_ISLAND_WIDTH_X,
+  ROW_OUTER_SPINE_WEST_X,
+  ROW_OUTER_SPINE_EAST_X,
   ROW_OUTER_SPINE_X
 } from '../data/diagonalLotConfig.js';
 
@@ -125,6 +127,18 @@ export class DiagonalPavementBuilder {
       roughness: 0.72,
       metalness: 0.06
     });
+
+    // 10. Viền gạch trắng xám bo quanh các thảm cỏ quảng trường (White-Grey Brick/Granite Curb)
+    const whiteGreyCurbTex = TextureGenerator.createGraniteCurbTexture(512, 128);
+    whiteGreyCurbTex.repeat.set(10, 1);
+    whiteGreyCurbTex.wrapS = THREE.RepeatWrapping;
+    whiteGreyCurbTex.wrapT = THREE.RepeatWrapping;
+    this.whiteGreyCurbMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9, // Gạch trắng xám sáng rõ ràng (Slate-100)
+      map: whiteGreyCurbTex,
+      roughness: 0.65,
+      metalness: 0.05
+    });
   }
 
   buildPavement(lotConfig) {
@@ -181,7 +195,7 @@ export class DiagonalPavementBuilder {
    */
   _createParallelogramIsland(spineX, widthX, block) {
     const group = new THREE.Group();
-    const { spineZ, zMin, zMax, slantSign } = block;
+    const { spineZ, zMin, zMax, slantSign, isDouble, northRow, southRow } = block;
     const curbH = 0.20;
     const padX = 0.22; // Khoảng lùi nhẹ khỏi vạch sơn trắng
     const padZ = 0.16;
@@ -190,15 +204,32 @@ export class DiagonalPavementBuilder {
     const z2 = zMax - padZ;
     const hw = widthX / 2 - padX;
 
-    const shift1 = (z1 - spineZ) * slantSign * DIAGONAL_TAN;
-    const shift2 = (z2 - spineZ) * slantSign * DIAGONAL_TAN;
+    const northSlantSign = (northRow && northRow.slantSign !== undefined) ? northRow.slantSign : slantSign;
+    const southSlantSign = (southRow && southRow.slantSign !== undefined) ? southRow.slantSign : slantSign;
 
     const shape = new THREE.Shape();
-    shape.moveTo(spineX - hw + shift1, z1);
-    shape.lineTo(spineX + hw + shift1, z1);
-    shape.lineTo(spineX + hw + shift2, z2);
-    shape.lineTo(spineX - hw + shift2, z2);
-    shape.closePath();
+    if (isDouble && northSlantSign !== southSlantSign) {
+      // Đảo cây chữ V (Chevron) uốn gập tại trục xương sống (spineZ) giữa 2 hàng đối đỉnh
+      const shiftNorth1 = (z1 - spineZ) * northSlantSign * DIAGONAL_TAN;
+      const shiftSouth2 = (z2 - spineZ) * southSlantSign * DIAGONAL_TAN;
+
+      shape.moveTo(spineX - hw + shiftNorth1, z1);
+      shape.lineTo(spineX + hw + shiftNorth1, z1);
+      shape.lineTo(spineX + hw, spineZ);
+      shape.lineTo(spineX + hw + shiftSouth2, z2);
+      shape.lineTo(spineX - hw + shiftSouth2, z2);
+      shape.lineTo(spineX - hw, spineZ);
+      shape.closePath();
+    } else {
+      const shift1 = (z1 - spineZ) * slantSign * DIAGONAL_TAN;
+      const shift2 = (z2 - spineZ) * slantSign * DIAGONAL_TAN;
+
+      shape.moveTo(spineX - hw + shift1, z1);
+      shape.lineTo(spineX + hw + shift1, z1);
+      shape.lineTo(spineX + hw + shift2, z2);
+      shape.lineTo(spineX - hw + shift2, z2);
+      shape.closePath();
+    }
 
     const curbGeo = new THREE.ExtrudeGeometry(shape, {
       depth: curbH,
@@ -216,20 +247,34 @@ export class DiagonalPavementBuilder {
     curbMesh.receiveShadow = true;
     group.add(curbMesh);
 
-    // Lõi thảm cỏ hình bình hành bên trong bo vỉa
+    // Lõi thảm cỏ bên trong bo vỉa
     const inset = 0.24;
     const gz1 = z1 + inset;
     const gz2 = z2 - inset;
     const ghw = hw - inset;
-    const gShift1 = (gz1 - spineZ) * slantSign * DIAGONAL_TAN;
-    const gShift2 = (gz2 - spineZ) * slantSign * DIAGONAL_TAN;
 
     const grassShape = new THREE.Shape();
-    grassShape.moveTo(spineX - ghw + gShift1, gz1);
-    grassShape.lineTo(spineX + ghw + gShift1, gz1);
-    grassShape.lineTo(spineX + ghw + gShift2, gz2);
-    grassShape.lineTo(spineX - ghw + gShift2, gz2);
-    grassShape.closePath();
+    if (isDouble && northSlantSign !== southSlantSign) {
+      const gShiftNorth1 = (gz1 - spineZ) * northSlantSign * DIAGONAL_TAN;
+      const gShiftSouth2 = (gz2 - spineZ) * southSlantSign * DIAGONAL_TAN;
+
+      grassShape.moveTo(spineX - ghw + gShiftNorth1, gz1);
+      grassShape.lineTo(spineX + ghw + gShiftNorth1, gz1);
+      grassShape.lineTo(spineX + ghw, spineZ);
+      grassShape.lineTo(spineX + ghw + gShiftSouth2, gz2);
+      grassShape.lineTo(spineX - ghw + gShiftSouth2, gz2);
+      grassShape.lineTo(spineX - ghw, spineZ);
+      grassShape.closePath();
+    } else {
+      const gShift1 = (gz1 - spineZ) * slantSign * DIAGONAL_TAN;
+      const gShift2 = (gz2 - spineZ) * slantSign * DIAGONAL_TAN;
+
+      grassShape.moveTo(spineX - ghw + gShift1, gz1);
+      grassShape.lineTo(spineX + ghw + gShift1, gz1);
+      grassShape.lineTo(spineX + ghw + gShift2, gz2);
+      grassShape.lineTo(spineX - ghw + gShift2, gz2);
+      grassShape.closePath();
+    }
 
     const grassGeo = new THREE.ShapeGeometry(grassShape);
     grassGeo.rotateX(Math.PI / 2);
@@ -249,18 +294,25 @@ export class DiagonalPavementBuilder {
   _createRedCurbedNoseIsland(side, block) {
     const group = new THREE.Group();
     const isWest = side === 'west';
-    const { spineZ, zMin, zMax, slantSign } = block;
+    const { spineZ, zMin, zMax, slantSign, isDouble, northRow, southRow } = block;
     const curbH = 0.22;
     const padZ = 0.16;
 
     const z1 = zMin + padZ;
     const z2 = zMax - padZ;
-    const shift1 = (z1 - spineZ) * slantSign * DIAGONAL_TAN;
-    const shift2 = (z2 - spineZ) * slantSign * DIAGONAL_TAN;
 
-    const innerSpineX = isWest ? -(ROW_OUTER_SPINE_X + 0.22) : (ROW_OUTER_SPINE_X + 0.22);
-    const xInner1 = innerSpineX + shift1;
-    const xInner2 = innerSpineX + shift2;
+    const northSlantSign = (northRow && northRow.slantSign !== undefined) ? northRow.slantSign : slantSign;
+    const southSlantSign = (southRow && southRow.slantSign !== undefined) ? southRow.slantSign : slantSign;
+
+    const shiftNorth1 = (z1 - spineZ) * northSlantSign * DIAGONAL_TAN;
+    const shiftSouth2 = (z2 - spineZ) * southSlantSign * DIAGONAL_TAN;
+
+    const westSpine = ROW_OUTER_SPINE_WEST_X !== undefined ? ROW_OUTER_SPINE_WEST_X : -ROW_OUTER_SPINE_X;
+    const eastSpine = ROW_OUTER_SPINE_EAST_X !== undefined ? ROW_OUTER_SPINE_EAST_X : ROW_OUTER_SPINE_X;
+    const innerSpineX = isWest ? (westSpine - 0.22) : (eastSpine + 0.22);
+    const xInner1 = innerSpineX + shiftNorth1;
+    const xInner2 = innerSpineX + shiftSouth2;
+    const xiSpine = innerSpineX;
 
     // Đỉnh mũi tàu vươn ra phía đại lộ (X = ±39.0m), bo góc mượt
     const outerX = isWest ? -39.0 : 39.0;
@@ -271,6 +323,7 @@ export class DiagonalPavementBuilder {
       const sgn = isWest ? -1 : 1;
       const xi1 = xInner1 + sgn * inset;
       const xi2 = xInner2 + sgn * inset;
+      const xSp = xiSpine + sgn * inset;
       const xo = outerX - sgn * inset;
       const y1 = z1 + inset;
       const y2 = z2 - inset;
@@ -283,6 +336,9 @@ export class DiagonalPavementBuilder {
         s.lineTo(xo, y2 - rc);
         s.quadraticCurveTo(xo, y2, xo + rc, y2);
         s.lineTo(xi2, y2);
+        if (isDouble && northSlantSign !== southSlantSign) {
+          s.lineTo(xSp, spineZ);
+        }
         s.closePath();
       } else {
         s.moveTo(xi1, y1);
@@ -291,6 +347,9 @@ export class DiagonalPavementBuilder {
         s.lineTo(xo, y2 - rc);
         s.quadraticCurveTo(xo, y2, xo - rc, y2);
         s.lineTo(xi2, y2);
+        if (isDouble && northSlantSign !== southSlantSign) {
+          s.lineTo(xSp, spineZ);
+        }
         s.closePath();
       }
       return s;
@@ -369,23 +428,86 @@ export class DiagonalPavementBuilder {
     tactileMesh.receiveShadow = true;
     group.add(tactileMesh);
 
-    // 4. Các bồn cỏ xanh tiểu cảnh đối xứng trên Quảng trường phía Nam (xen giữa 2 khu ghế ngồi mái che ở X = ±19.5m)
+    // 4. Các bồn cỏ xanh tiểu cảnh có góc bo tròn nhẹ và viền gạch trắng xám bo quanh (xen giữa 2 khu ghế ngồi mái che ở X = ±19.5m)
     const grassBeds = [
       { x: -32.5, z: 35.8, w: 9.5,  d: 9.2 }, // Thảm cỏ phía Tây cạnh Chỗ Nghỉ Tây (X = -19.5)
       { x: 0.0,   z: 35.8, w: 15.0, d: 9.2 }, // Thảm cỏ trung tâm
       { x: 32.5,  z: 35.8, w: 9.5,  d: 9.2 }  // Thảm cỏ phía Đông cạnh Chỗ Nghỉ Đông (X = +19.5)
     ];
 
-    grassBeds.forEach((bed) => {
-      const bCurbGeo = new THREE.BoxGeometry(bed.w + 0.3, 0.08, bed.d + 0.3);
-      const bCurb = new THREE.Mesh(bCurbGeo, this.curbMat);
-      bCurb.position.set(bed.x, curbH + 0.04, bed.z);
-      group.add(bCurb);
+    const curbBorderW = 0.42; // Độ dày viền gạch: 42cm
+    const curbHeight = 0.15;  // Chiều cao nhô lên khỏi mặt nền: 15cm
+    const rOut = 0.65;        // Bán kính bo góc nhẹ viền ngoài: 65cm
+    const rIn = 0.23;         // Bán kính bo góc viền trong (rOut - curbBorderW): 23cm
 
-      const bGrassGeo = new THREE.PlaneGeometry(bed.w, bed.d);
+    // Helper tạo hình chữ nhật bo tròn (Counter-Clockwise)
+    const createRoundedRectShape = (w, h, r) => {
+      const shape = new THREE.Shape();
+      const hw = w / 2;
+      const hh = h / 2;
+      const radius = Math.min(r, hw, hh);
+      shape.moveTo(-hw + radius, -hh);
+      shape.lineTo(hw - radius, -hh);
+      shape.quadraticCurveTo(hw, -hh, hw, -hh + radius);
+      shape.lineTo(hw, hh - radius);
+      shape.quadraticCurveTo(hw, hh, hw - radius, hh);
+      shape.lineTo(-hw + radius, hh);
+      shape.quadraticCurveTo(-hw, hh, -hw, hh - radius);
+      shape.lineTo(-hw, -hh + radius);
+      shape.quadraticCurveTo(-hw, -hh, -hw + radius, -hh);
+      return shape;
+    };
+
+    // Helper tạo lỗ khoét chữ nhật bo tròn (Clockwise)
+    const createRoundedRectHole = (w, h, r) => {
+      const hole = new THREE.Path();
+      const hw = w / 2;
+      const hh = h / 2;
+      const radius = Math.min(r, hw, hh);
+      hole.moveTo(-hw, -hh + radius);
+      hole.lineTo(-hw, hh - radius);
+      hole.quadraticCurveTo(-hw, hh, -hw + radius, hh);
+      hole.lineTo(hw - radius, hh);
+      hole.quadraticCurveTo(hw, hh, hw, hh - radius);
+      hole.lineTo(hw, -hh + radius);
+      hole.quadraticCurveTo(hw, -hh, hw - radius, -hh);
+      hole.lineTo(-hw + radius, -hh);
+      hole.quadraticCurveTo(-hw, -hh, -hw, -hh + radius);
+      return hole;
+    };
+
+    grassBeds.forEach((bed) => {
+      const outerW = bed.w;
+      const outerD = bed.d;
+      const innerW = outerW - curbBorderW * 2;
+      const innerD = outerD - curbBorderW * 2;
+
+      // a. Khung viền gạch trắng xám nổi 3D bo góc tròn nhẹ (Beveled Rounded Hollow Curb Frame)
+      const curbShape = createRoundedRectShape(outerW, outerD, rOut);
+      const hole = createRoundedRectHole(innerW, innerD, rIn);
+      curbShape.holes.push(hole);
+
+      const curbGeo = new THREE.ExtrudeGeometry(curbShape, {
+        depth: curbHeight,
+        bevelEnabled: true,
+        bevelThickness: 0.025,
+        bevelSize: 0.025,
+        bevelSegments: 2
+      });
+      curbGeo.rotateX(Math.PI / 2);
+
+      const curbMesh = new THREE.Mesh(curbGeo, this.whiteGreyCurbMat);
+      curbMesh.position.set(bed.x, curbH + curbHeight + 0.005, bed.z);
+      curbMesh.castShadow = true;
+      curbMesh.receiveShadow = true;
+      group.add(curbMesh);
+
+      // b. Thảm cỏ xanh phẳng lọt lòng bên trong viền bo tròn (thấp hơn đỉnh viền gạch 6cm)
+      const grassShape = createRoundedRectShape(innerW, innerD, rIn);
+      const bGrassGeo = new THREE.ShapeGeometry(grassShape);
       bGrassGeo.rotateX(-Math.PI / 2);
       const bGrass = new THREE.Mesh(bGrassGeo, this.islandGrassMat);
-      bGrass.position.set(bed.x, curbH + 0.085, bed.z);
+      bGrass.position.set(bed.x, curbH + curbHeight - 0.06, bed.z);
       bGrass.receiveShadow = true;
       group.add(bGrass);
     });
