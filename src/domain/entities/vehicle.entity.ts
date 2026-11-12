@@ -64,7 +64,7 @@ export interface SharedUser {
   id: string;
   name: string;
   email: string;
-  phone: string;
+  phone?: string;
   status: 'active' | 'pending';
   permissions: string;
   avatarInitials: string;

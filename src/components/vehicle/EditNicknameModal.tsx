@@ -68,7 +68,7 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
     }
   }, [vehicle, isOpen]);
 
-  if (!isOpen || !vehicle) return null;
+  if (!isOpen || !vehicle || vehicle.isShared) return null;
 
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

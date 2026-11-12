@@ -7,7 +7,7 @@ import {
   BackendReservationDto,
   toBooking,
 } from '../booking.service';
-import { parkingApiClient } from '../apiClient';
+import { parkingApiClient, bookingApiClient } from '../apiClient';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 
   describe('bookingService (Backend API Client & Domain Utilities)', () => {
@@ -182,13 +182,13 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           bookingType: 'Hourly',
         };
 
-        const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
           success: true,
           message: 'OK',
           data: [{ id: mockSlotId, slotCode: 'A-01' }],
         });
 
-        const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce({
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
           success: true,
           message: 'Created',
           data: mockBackendDto,
@@ -226,7 +226,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
         const outdoorGuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
         const mockSlotId = '9e504c54-ee0d-4ea3-8cbe-ec3583ca893b';
 
-        const getSpy = vi
+        const lotSpy = vi
           .spyOn(parkingApiClient, 'get')
           // 1st GET: /parking-lots to resolve 'lot-outdoor' -> outdoorGuid
           .mockResolvedValueOnce({
@@ -243,7 +243,10 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
                 availableSlots: 40,
               },
             ],
-          })
+          });
+
+        const availSpy = vi
+          .spyOn(bookingApiClient, 'get')
           // 2nd GET: /reservations/availability?lotId=outdoorGuid...
           .mockResolvedValueOnce({
             success: true,
@@ -251,7 +254,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
             data: [{ id: mockSlotId, slotCode: 'I07' }],
           });
 
-        const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce({
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
           success: true,
           message: 'Created',
           data: {
@@ -285,8 +288,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           endTime: '12:00',
         });
 
-        expect(getSpy).toHaveBeenNthCalledWith(
-          2,
+        expect(availSpy).toHaveBeenCalledWith(
           expect.stringContaining(`/reservations/availability?lotId=${outdoorGuid}`)
         );
         expect(postSpy).toHaveBeenCalledWith(
@@ -301,7 +303,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
       });
 
       it('throws error when slot is not available in requested timeframe', async () => {
-        vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
           success: true,
           message: 'OK',
           data: [{ id: 'other-id', slotCode: 'B-02' }],
@@ -321,7 +323,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
       });
 
       it('retrieves my bookings via GET /reservations/mine with mapped status enum', async () => {
-        const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
           success: true,
           message: 'OK',
           data: {
@@ -362,7 +364,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
       });
 
       it('retrieves single reservation detail via GET /reservations/{id}', async () => {
-        const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
           success: true,
           message: 'OK',
           data: {
@@ -386,7 +388,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
       });
 
       it('confirms payment via POST /reservations/{id}/confirm-payment with no body', async () => {
-        const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce({
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
           success: true,
           message: 'Confirmed',
           data: {
@@ -410,7 +412,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
       });
 
       it('cancels reservation via PATCH /reservations/{id}/cancel', async () => {
-        const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValueOnce({
+        const patchSpy = vi.spyOn(bookingApiClient, 'patch').mockResolvedValueOnce({
           success: true,
           message: 'Cancelled',
           data: {
