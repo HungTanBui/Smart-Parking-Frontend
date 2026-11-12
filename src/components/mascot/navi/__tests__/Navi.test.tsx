@@ -68,4 +68,25 @@ describe('Navi (AAA Pattern)', () => {
     expect(container.querySelector('canvas')).toBeNull();
     vi.useRealTimers();
   });
+
+  it('should keep the walk cycle running under reduced motion but draw a standing Navi only once', async () => {
+    // Arrange: reduced motion on (Khôi 12/11: the guided walk keeps its full animation)
+    (window.matchMedia as any).mockImplementation((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const { rerender, unmount } = render(<Navi size={72} state="walk" />);
+    await flushInit();
+
+    // Act / Assert: walking redraws every frame
+    gl.render.mockClear();
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(gl.render.mock.calls.length).toBeGreaterThan(10);
+
+    // Act / Assert: once standing (pointing), one still frame and nothing more
+    rerender(<Navi size={72} state="point" />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    gl.render.mockClear();
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(gl.render).not.toHaveBeenCalled();
+    unmount();
+    vi.useRealTimers();
+  });
 });

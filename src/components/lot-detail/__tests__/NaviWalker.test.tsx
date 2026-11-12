@@ -111,18 +111,23 @@ describe('NaviWalker / NaviGuide (AAA Pattern)', () => {
     expect(container.querySelector('animate')).toBeNull();
   });
 
-  it('should place Navi at the end at once and never animate when reduced motion is on', async () => {
-    // Arrange
+  it('should still walk the route but keep the dashes still when reduced motion is on', async () => {
+    // Arrange: the walk is the guidance itself, so only the endless dash animation is dropped (Khôi 12/11)
     setReducedMotion(true);
 
     // Act
     const { container } = render(<Harness />);
-    expect(container.querySelector('animate')).toBeNull();
-    await frames(20);
+    await frames(1000);
 
-    // Assert
+    // Assert: half way after 1 s, like without reduced motion, and no <animate> at any point
+    expect(container.querySelector('animate')).toBeNull();
+    expect(walkerX()).toBeGreaterThan(250);
+    expect(walkerX()).toBeLessThan(270);
+    expect(screen.getByTestId('navi').dataset.state).toBe('walk');
+    await frames(1500);
     expect(walkerX()).toBe(ROUTE_LEN);
     expect(screen.getByTestId('navi').dataset.state).toBe('point');
+    expect(container.querySelector('animate')).toBeNull();
   });
 
   it('should hide the mascot from screen readers and announce the route as text instead', async () => {

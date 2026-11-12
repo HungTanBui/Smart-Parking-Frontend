@@ -478,27 +478,28 @@ export default function Navi({
       let blinkAt = 2 + Math.random() * 3, blinkEnd = 0;
       const t0 = performance.now();
       let last = 0;
-      // Reduced motion: one still pose per state/facing, redrawn only when the props change (WCAG 2.3.3)
+      // Reduced motion: a standing Navi holds one still pose, redrawn only when the props change (WCAG 2.3.3).
+      // Walking keeps its full cycle (Khôi 12/11): the walk is short, user-triggered and is the guidance itself.
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       let drawn = '';
 
       const frame = () => {
         raf = requestAnimationFrame(frame);
         const { state: st, mouth: mo, gaze: gz, facing: fc, fidget: fd } = live.current;
-        if (reduced) {
+        const calm = reduced && st !== 'walk';
+        if (!calm) drawn = '';
+        else {
           const key = `${st}|${fc}|${mo}|${gz}`;
           if (key === drawn) return;
           drawn = key;
         }
-        const t = reduced ? 0 : (performance.now() - t0) / 1000;
+        const t = calm ? 0 : (performance.now() - t0) / 1000;
         const dt = Math.min(0.05, t - last);
         last = t;
 
-        // The walk cycle has no neutral frame, so a reduced-motion walker just stands, still turned the right way
-        const still = reduced && st === 'walk' ? {} : POSES[st](t);
-        const target = { ...pose, ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...REST, ...still } as Pose;
+        const target = { ...pose, ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...REST, ...POSES[st](t) } as Pose;
 
-        if (st === 'idle' && fd && !reduced) {
+        if (st === 'idle' && fd && !calm) {
           if (!act && t > nextAct) act = { name: ACT_NAMES[Math.floor(Math.random() * ACT_NAMES.length)], start: t };
           if (act) {
             const [dur, fn] = ACTS[act.name];
@@ -513,13 +514,13 @@ export default function Navi({
         const walking = st === 'walk';
         target.yaw += walking ? WALK_YAW[fc] : fc === 'left' ? -0.35 : 0.22;
         if (gz) { target.ex += gz[0] / 40; target.ey -= gz[1] / 60; }
-        else if (!walking && !reduced && st !== 'think' && st !== 'point') {
+        else if (!walking && !calm && st !== 'think' && st !== 'point') {
           target.ex += 0.14 * cursorX;
           target.ey -= 0.08 * cursorY;
           if (!act) target.yaw += 0.25 * cursorX;
         }
 
-        const kFast = reduced ? 1 : 1 - Math.exp(-dt * 16), kYaw = reduced ? 1 : 1 - Math.exp(-dt * 7);
+        const kFast = calm ? 1 : 1 - Math.exp(-dt * 16), kYaw = calm ? 1 : 1 - Math.exp(-dt * 7);
         while (pose.yaw - target.yaw > PI) pose.yaw -= TAU;
         while (pose.yaw - target.yaw < -PI) pose.yaw += TAU;
         for (const k of KEYS) pose[k] += (target[k] - pose[k]) * (k === 'yaw' ? kYaw : kFast);
@@ -540,7 +541,7 @@ export default function Navi({
         m.legR.knee.rotation.x = pose.kR;
         m.shadow.scale.setScalar(1 - 0.5 * Math.max(pose.y, pose.legsY));
 
-        if (!reduced && t > blinkAt) { blinkEnd = t + 0.13; blinkAt = t + 2.2 + Math.random() * 3.8; }
+        if (!calm && t > blinkAt) { blinkEnd = t + 0.13; blinkAt = t + 2.2 + Math.random() * 3.8; }
         const blink = t < blinkEnd ? 0.1 : 1;
         m.eyes.forEach((e, i) => {
           stick(e, PI / 2 + (i ? 0.26 : -0.26) + pose.ex, 1.33 - pose.ey, 1.025);

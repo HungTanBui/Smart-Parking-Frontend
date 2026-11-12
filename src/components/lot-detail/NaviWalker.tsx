@@ -174,7 +174,7 @@ export const NaviWalker: React.FC<{
   // Layout effect: on a new route Navi is hidden before the browser paints, until the first tick places it at the gate.
   useLayoutEffect(() => {
     if (boxRef.current) boxRef.current.style.visibility = 'hidden';
-    const reduced = prefersReducedMotion();
+    // The walk plays even under reduced motion (Khôi 12/11): it is short, user-triggered and is the guidance itself
     let facing: NaviFacing = 'right';
     let arrived = false;
     let raf = 0;
@@ -213,7 +213,6 @@ export const NaviWalker: React.FC<{
             started = true;
             last = now;
             speed = len / walkDuration(len * Math.abs(ctm.a || 1));
-            if (reduced) along = len;
           }
           along = stepAlong(along, now - last, speed, len, Math.abs(ctm.a || 1));
           last = now;
