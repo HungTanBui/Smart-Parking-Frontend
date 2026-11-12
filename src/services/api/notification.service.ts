@@ -84,6 +84,6 @@ export const notificationService = {
   },
 };
 
-/** Only same-site relative paths are followed; "//host" would leave the app. */
+/** Only same-site relative paths are followed; "//host" would leave the app, and browsers read "\" as "/". */
 export const isInternalLink = (url?: string | null): url is string =>
-  !!url && url.startsWith('/') && !url.startsWith('//');
+  !!url && url.startsWith('/') && !url.startsWith('//') && !url.includes('\\');

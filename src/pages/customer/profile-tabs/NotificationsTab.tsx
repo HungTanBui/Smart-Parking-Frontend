@@ -35,38 +35,46 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
   const [isSavingPrefs, setIsSavingPrefs] = useState(false);
   const [prefsMessage, setPrefsMessage] = useState({ text: '', isError: false });
 
-  const load = useCallback(async () => {
-    setStatus('loading');
-    try {
-      const result = await notificationService.list({ page: 1, pageSize: PAGE_SIZE });
-      setItems(result.items);
-      setTotalCount(result.totalCount);
-      setPage(1);
-      setStatus('ready');
-    } catch (err) {
-      setLoadError(errorMessage(err, 'Không tải được thông báo.'));
-      setStatus('error');
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      notificationService
+        .list({ page: 1, pageSize: PAGE_SIZE })
+        .then((result) => {
+          setItems(result.items);
+          setTotalCount(result.totalCount);
+          setPage(1);
+          setStatus('ready');
+        })
+        .catch((err: unknown) => {
+          setLoadError(errorMessage(err, 'Không tải được thông báo.'));
+          setStatus('error');
+        }),
+    [],
+  );
+
+  // First open flips idle -> loading during render; the effect fetches once per 'loading' and
+  // ignores isActive, so leaving and reopening the tab mid-load does not fetch twice
+  if (isActive && status === 'idle') setStatus('loading');
 
   useEffect(() => {
-    if (!isActive || status !== 'idle') return;
+    if (status !== 'loading') return;
     void load();
     notificationService
       .getPreferences()
       .then((prefs) => setEmailEnabled(prefs.emailEnabled))
       .catch(() => setPrefsMessage({ text: 'Không tải được cài đặt kênh thông báo.', isError: true }));
-  }, [isActive, status, load]);
+  }, [status, load]);
 
-  // Prepend what the hub pushes while the list is open; the one already in the store at mount is not new
-  const seenRef = useRef(lastReceived);
-  useEffect(() => {
-    if (!lastReceived || status !== 'ready' || lastReceived === seenRef.current) return;
-    seenRef.current = lastReceived;
-    if (items.some((n) => n.id === lastReceived.id)) return;
-    setItems([lastReceived, ...items]);
-    setTotalCount((count) => count + 1);
-  }, [lastReceived, status, items]);
+  // Prepend what the hub pushes while the list is open; the one already in the store at mount is not new.
+  // Adjusted during render (not in an effect) so the new row lands in the same commit.
+  const [seen, setSeen] = useState(lastReceived);
+  if (lastReceived && status === 'ready' && lastReceived !== seen) {
+    setSeen(lastReceived);
+    if (!items.some((n) => n.id === lastReceived.id)) {
+      setItems([lastReceived, ...items]);
+      setTotalCount((count) => count + 1);
+    }
+  }
 
   // The button unmounts when the last page arrives; move focus on so it never falls to <body>.
   // Layout effect: a passive effect runs after paint, leaving focus on <body> in between (seen as a flaky test under load)
@@ -196,7 +204,7 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
             <p>{loadError}</p>
             <button
               type="button"
-              onClick={load}
+              onClick={() => setStatus('loading')}
               className={`px-4 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] font-semibold hover:bg-[var(--bg-surface-hover)] ${focusRing}`}
             >
               Thử lại

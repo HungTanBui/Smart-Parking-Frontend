@@ -246,6 +246,36 @@ describe('NotificationsTab', () => {
     expect(items[0]).toHaveTextContent('Mới');
   });
 
+  it('hubPush_WhileLoading_ShouldPrependOnceAfterLoad', async () => {
+    let resolve!: (v: ReturnType<typeof page>) => void;
+    svc.list.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderTab();
+
+    act(() => useNotificationStore.getState().received(make('9', { title: 'Mới' })));
+    await act(async () => resolve(page([make('1')])));
+
+    const items = await screen.findAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Mới');
+  });
+
+  it('reopenTab_WhileLoading_ShouldFetchOnce', async () => {
+    svc.list.mockReturnValue(new Promise(() => {}));
+    const view = renderTab();
+    const rerenderTab = (isActive: boolean) =>
+      view.rerender(
+        <MemoryRouter>
+          <NotificationsTab isActive={isActive} />
+        </MemoryRouter>
+      );
+
+    rerenderTab(false);
+    rerenderTab(true);
+
+    await waitFor(() => expect(svc.list).toHaveBeenCalledTimes(1));
+    expect(svc.getPreferences).toHaveBeenCalledTimes(1);
+  });
+
   describe('email preference switch', () => {
     it('shouldExposeSwitchRole_InsideFieldset_AndToggle', async () => {
       svc.updatePreferences.mockResolvedValue({ emailEnabled: false });

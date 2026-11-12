@@ -107,6 +107,8 @@ describe('notificationService', () => {
     ['/booking', true],
     ['/history?tab=1', true],
     ['//evil.example', false],
+    ['/\\evil.example', false],
+    ['/a\\b', false],
     ['https://evil.example', false],
     ['booking', false],
     [null, false],
