@@ -8,6 +8,7 @@ import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { buildUndergroundRoute, walkFacing } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
+import { slotStatusLabel } from './slotStatusLabel';
 import { getSlotVisuals } from '@/utils/slotVisuals';
 import { useUserStore } from '@/stores/useUserStore';
 
@@ -227,34 +228,49 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   const cleanId = rawId.replace(/^(\d+|G|F\d+|B1|B2)-/i, '').trim();
   const isVerticalSlot = Math.abs(Math.cos(slot.rotationY)) > 0.5;
 
+  const selectSlot = () => {
+    if (isMaintenance) return;
+    const effStatus = liveData?.status || slot.status || 'available';
+    const effVehicle = liveData?.plate
+      ? { ...(slot.vehicle || {}), plate: liveData.plate }
+      : effStatus === 'available'
+        ? null
+        : slot.vehicle;
+    onSelect({
+      ...slot,
+      id: cleanId,
+      displayLabel,
+      zoneCode: displayRow,
+      zoneName: slot.zoneName,
+      status: effStatus,
+      vehicle: effVehicle,
+    });
+  };
+
   return (
     <g
       id={slot.id}
       data-slot-id={cleanId}
       data-code={displayLabel}
-      className={isMaintenance ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}
+      role="button"
+      aria-pressed={isSelected}
+      tabIndex={isMaintenance ? -1 : 0}
+      aria-disabled={isMaintenance || undefined}
+      aria-label={`Ô ${displayLabel}, ${slotStatusLabel(liveData?.status ?? slot.status)}`}
+      className={`${isMaintenance ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'} outline-none focus-visible:[&>rect]:stroke-sky-500 focus-visible:[&>rect]:[stroke-width:3px] focus-visible:[&>rect]:[vector-effect:non-scaling-stroke]`}
       transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
       filter={filter}
       onMouseEnter={() => !isMaintenance && onHover(slot.id)}
       onMouseLeave={() => !isMaintenance && onLeave(slot.id)}
       onClick={(e) => {
         e.stopPropagation();
-        if (isMaintenance) return;
-        const effStatus = liveData?.status || slot.status || 'available';
-        const effVehicle = liveData?.plate
-          ? { ...(slot.vehicle || {}), plate: liveData.plate }
-          : effStatus === 'available'
-            ? null
-            : slot.vehicle;
-        onSelect({
-          ...slot,
-          id: cleanId,
-          displayLabel,
-          zoneCode: displayRow,
-          zoneName: slot.zoneName,
-          status: effStatus,
-          vehicle: effVehicle,
-        });
+        selectSlot();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        e.stopPropagation();
+        selectSlot();
       }}
     >
       <title>{displayLabel} ({cleanId}) {slot.isEV ? '· Trạm sạc EV' : ''}</title>
@@ -622,6 +638,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
             route={naviRoute}
             slotLength={activeSelectedSlotObj.length || 5.2}
             pathRef={guidePathRef}
+            slotLabel={String(activeSelectedSlotObj.id ?? '')}
           />
         )}
       </svg>

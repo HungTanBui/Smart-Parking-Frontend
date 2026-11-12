@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildGuideRoute, buildOutdoorRoute, buildUndergroundRoute, dist, type Pt } from '../naviRoute';
+import { buildGuideRoute, buildOutdoorRoute, buildUndergroundRoute, dist, naviSizeFor, routeSteps, stepAlong, walkDuration, type Pt } from '../naviRoute';
 
 const slot = (x: number, z: number, rotationY: number) => ({ position: { x, z }, rotationY });
 
@@ -223,6 +223,114 @@ describe('naviRoute (AAA Pattern)', () => {
 
       // Assert
       expect(route).toEqual([[-6.5, 31], [0, 31], [0, -31.8], [-1, -31.8], [-1, -35.8]]);
+    });
+  });
+
+  describe('walkDuration', () => {
+    it('should take 1 s per 260 screen px inside the 1.5–5 s window', () => {
+      // Arrange / Act / Assert
+      expect(walkDuration(520)).toBe(2);
+      expect(walkDuration(50)).toBe(1.5);
+      expect(walkDuration(176 * 8)).toBe(5);
+    });
+  });
+
+  describe('stepAlong', () => {
+    it('should advance by frame time times speed', () => {
+      // Arrange
+      const speed = 10;
+
+      // Act
+      const along = stepAlong(2, 16, speed, 100);
+
+      // Assert
+      expect(along).toBeCloseTo(2.16);
+    });
+
+    it('should move at most 8 screen px after a long stall so Navi pauses instead of jumping ahead', () => {
+      // Arrange: a 3.9 s main-thread stall (cold WebGL start, measured by QA), 11 px per map unit
+      const stallMs = 3900;
+
+      // Act
+      const along = stepAlong(0, stallMs, 10, 100, 11);
+
+      // Assert
+      expect(along * 11).toBeCloseTo(8);
+    });
+
+    it('should keep a fast long route under 8 px per frame even at a 32 ms frame', () => {
+      // Arrange: QA case C E11, 1678 px in 5 s = 336 px/s; 1 unit = 8.3 px
+      const pxPerUnit = 8.3;
+      const speed = 336 / pxPerUnit;
+
+      // Act
+      const step = stepAlong(0, 32, speed, 1000, pxPerUnit) * pxPerUnit;
+
+      // Assert
+      expect(step).toBeLessThanOrEqual(8 + 1e-9);
+    });
+
+    it('should never pass the end of the route nor go backwards', () => {
+      // Arrange / Act / Assert
+      expect(stepAlong(99.9, 50, 10, 100)).toBe(100);
+      expect(stepAlong(5, -20, 10, 100)).toBe(5);
+    });
+  });
+
+  describe('naviSizeFor', () => {
+    it('should keep Navi at 72 px on desktop and shrink it in 8 px steps on phones', () => {
+      // Arrange / Act / Assert
+      expect(naviSizeFor(1200)).toBe(72);
+      expect(naviSizeFor(375)).toBe(48);
+      expect(naviSizeFor(200)).toBe(40);
+    });
+  });
+
+  describe('routeSteps', () => {
+    it('should describe the lot A ground-floor route turn by turn and say which side the slot is on', () => {
+      // Arrange
+      const route = buildGuideRoute(0, slot(0, 16, Math.PI));
+
+      // Act
+      const steps = routeSteps(route, 'A20');
+
+      // Assert
+      expect(steps).toEqual([
+        'Từ lối vào, đi thẳng 10 m',
+        'Rẽ phải, đi 6 m',
+        'Chếch phải, đi 33 m',
+        'Ô A20 ở bên phải',
+      ]);
+    });
+
+    it('should put a slot reached by a left turn on the left and fall back to a generic label', () => {
+      // Arrange: east 12 m, then north (up the screen) 30 m, then the slot to the west
+      const route: Pt[] = [[0, 0], [12, 0], [12, -30], [8, -30]];
+
+      // Act
+      const steps = routeSteps(route);
+
+      // Assert
+      expect(steps).toEqual(['Từ lối vào, đi thẳng 12 m', 'Rẽ trái, đi 30 m', 'Chỗ đỗ ở bên trái']);
+    });
+
+    it('should keep at most 6 steps on a winding route', () => {
+      // Arrange: a zig-zag with 7 turns
+      const route: Pt[] = [[0, 0], [10, 0], [10, 10], [20, 10], [20, 20], [30, 20], [30, 30], [40, 30], [40, 40], [42, 40]];
+
+      // Act
+      const steps = routeSteps(route, 'C05');
+
+      // Assert
+      expect(steps).toHaveLength(6);
+      expect(steps[4]).toBe('Đi tiếp theo mũi tên 40 m');
+      expect(steps[5]).toBe('Ô C05 ở bên trái');
+    });
+
+    it('should handle a straight route and an empty one', () => {
+      // Arrange / Act / Assert
+      expect(routeSteps([[0, 0], [0, 7]], 'B1')).toEqual(['Đi thẳng 7 m', 'Ô B1 ở phía trước']);
+      expect(routeSteps([[0, 0]])).toEqual([]);
     });
   });
 });

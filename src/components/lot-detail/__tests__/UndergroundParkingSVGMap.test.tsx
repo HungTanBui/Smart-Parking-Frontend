@@ -117,6 +117,18 @@ describe('UndergroundParkingSVGMap (SPACEIN Tower Bãi xe ngầm C)', () => {
     );
   });
 
+  it('exposes slots as keyboard-operable buttons with a Vietnamese label', () => {
+    const onSlotSelect = vi.fn();
+    render(<UndergroundParkingSVGMap lotId="lot-underground" floorId={0} onSlotSelect={onSlotSelect} />);
+
+    const slot = screen.getByRole('button', { name: /^Ô A01, / });
+    expect(slot).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(slot, { key: 'Enter' });
+    fireEvent.keyDown(slot, { key: ' ' });
+    expect(onSlotSelect).toHaveBeenCalledTimes(2);
+    expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'A01' }));
+  });
+
   it('handles zoom in, zoom out, and reset zoom correctly', () => {
     // Arrange
     render(<UndergroundParkingSVGMap lotId="lot-underground" floorId={0} />);
