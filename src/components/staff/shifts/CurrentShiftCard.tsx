@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarClock, LogIn, LogOut, MapPin, MapPinOff } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Coffee, LogIn, LogOut, MapPin, MapPinOff } from 'lucide-react';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { formatMinutes, formatTime, formatWorkDate } from './shiftFormat';
 import { PhaseBadge, PositionBadge, ReviewBadge } from './ShiftStatusBadges';
@@ -24,7 +24,7 @@ const WorkedLabel: React.FC<{ shift: ShiftAssignment }> = ({ shift }) => {
   if (shift.breakStartsAt && shift.breakEndsAt) {
     return (
       <span>
-        Nghỉ {formatTime(shift.breakStartsAt)}–{formatTime(shift.breakEndsAt)}
+        Nghỉ giữa ca: {formatTime(shift.breakStartsAt)} - {formatTime(shift.breakEndsAt)}
       </span>
     );
   }
@@ -86,33 +86,37 @@ export const CurrentShiftCard: React.FC<CurrentShiftCardProps> = ({
       className="flex flex-col gap-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 shadow-xs sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <CalendarClock className="size-4 text-[var(--primary)]" aria-hidden="true" />
-          <h2 id="current-shift-title" className="text-sm font-semibold text-[var(--text-main)]">
-            Ca hiện tại
-          </h2>
-        </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary-soft)] px-2.5 py-1 text-sm font-semibold text-[var(--primary)]">
+            <CalendarClock className="size-4" aria-hidden="true" />
+            <h2 id="current-shift-title">Ca hiện tại</h2>
+          </span>
           <PhaseBadge phase={shift.phase} />
           {attendance && <ReviewBadge status={attendance.reviewStatus} />}
         </div>
+        <PositionBadge position={shift.position} />
       </div>
 
       {/* Thông tin ca | giờ vào/ra | nút chấm công trên một hàng để trang không phải cuộn. */}
       <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-[1.4fr_1fr_auto]">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-lg font-bold leading-tight text-[var(--text-main)]">{shift.shiftName}</p>
-          <p className="text-sm text-[var(--text-muted)]">
-            {formatWorkDate(shift.workDate)} · {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}
-            {shift.lotName ? ` · ${shift.lotName}` : ''}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <PositionBadge position={shift.position} />
-            <WorkedLabel shift={shift} />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="text-xl font-bold leading-tight text-[var(--text-main)]">{shift.shiftName}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--text-main)]">
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarClock className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+              {formatWorkDate(shift.workDate)} • {formatTime(shift.startsAt)} - {formatTime(shift.endsAt)}
+            </span>
+            {shift.lotName && (
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+                <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                {shift.lotName}
+              </span>
+            )}
           </div>
-          {shift.isLate && (
-            <p className="text-xs text-[var(--status-res)]">Vào ca muộn {shift.lateMinutes} phút.</p>
-          )}
+          <span className="inline-flex items-center gap-1.5 text-sm text-[var(--text-main)]">
+            <Coffee className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            <WorkedLabel shift={shift} />
+          </span>
         </div>
 
         <dl className="grid grid-cols-2 gap-2 rounded-xl bg-[var(--bg-surface-2)] px-3 py-2 text-xs">
@@ -161,6 +165,13 @@ export const CurrentShiftCard: React.FC<CurrentShiftCardProps> = ({
           )}
         </button>
       </div>
+
+      {shift.isLate && (
+        <div className="inline-flex w-fit items-center gap-2 rounded-xl bg-red-100 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
+          <AlertTriangle className="size-4 shrink-0 text-red-500" aria-hidden="true" />
+          Vào ca muộn {shift.lateMinutes} phút
+        </div>
+      )}
 
       {notice && (
         <p role="status" className="rounded-xl bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-main)]">

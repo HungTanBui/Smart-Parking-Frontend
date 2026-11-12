@@ -4,6 +4,7 @@ import { ATTENDANCE_PHASE_LABELS, type AttendancePhase, type ShiftAssignment } f
 import { shiftTone, type ShiftTone } from '@/components/manager/shifts/shiftFormat';
 import { ShiftService } from '@/services/api/shift.service';
 import { formatTime, vnToday } from './shiftFormat';
+import ShiftDetailDialog from './ShiftDetailDialog';
 
 export interface WeekShiftListProps {
   /** Ca của tuần hiện tại (trang đã tải sẵn). */
@@ -59,6 +60,7 @@ export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading, c
   const [other, setOther] = useState<{ monday: string; shifts: ShiftAssignment[] } | null>(null);
   const [otherError, setOtherError] = useState<string | null>(null);
   const isThisWeek = monday === thisMonday;
+  const [detail, setDetail] = useState<ShiftAssignment | null>(null);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(monday, i)), [monday]);
 
   // Tuần khác tuần hiện tại: tự tải.
@@ -195,19 +197,21 @@ export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading, c
                         return (
                           <td key={date} className={`p-1.5 ${date === today ? 'bg-[var(--primary-soft)]/40' : ''}`}>
                             {cell.map((s) => (
-                              <div
+                              <button
+                                type="button"
                                 key={s.id}
-                                className={`rounded-lg border px-2 py-1.5 text-[11px] leading-tight ${tone.chip}`}
+                                onClick={() => setDetail(s)}
+                                className={`flex h-12 cursor-pointer text-left transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-[var(--primary)] w-full min-w-0 flex-col justify-center rounded-lg border px-2 text-[11px] leading-tight ${tone.chip}`}
                                 title={`${s.shiftName} ${ddmm(date)} · ${s.position} · ${ATTENDANCE_PHASE_LABELS[s.phase] ?? s.phase}`}
                               >
-                                <span className="flex items-start gap-1.5 font-semibold text-[var(--text-main)]">
-                                  <span className="mt-1"><Dot phase={s.phase} /></span>
-                                  <span className="break-words">{s.position}</span>
+                                <span className="flex min-w-0 items-center gap-1.5 font-semibold text-[var(--text-main)]">
+                                  <Dot phase={s.phase} />
+                                  <span className="truncate">{s.position}</span>
                                 </span>
-                                <span className="block pl-3.5 text-[10px] text-[var(--text-muted)]">
+                                <span className="block truncate pl-3.5 text-[10px] text-[var(--text-muted)]">
                                   {ATTENDANCE_PHASE_LABELS[s.phase] ?? s.phase}
                                 </span>
-                              </div>
+                              </button>
                             ))}
                           </td>
                         );
@@ -238,6 +242,7 @@ export const WeekShiftList: React.FC<WeekShiftListProps> = ({ shifts, loading, c
           </div>
         </div>
       )}
+    {detail && <ShiftDetailDialog shift={detail} onClose={() => setDetail(null)} />}
     </section>
   );
 };

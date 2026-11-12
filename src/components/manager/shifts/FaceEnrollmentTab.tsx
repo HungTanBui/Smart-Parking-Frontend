@@ -50,10 +50,7 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
 
   return (
     <section className="flex flex-col gap-4" aria-label="Duyệt khuôn mặt">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[var(--text-muted)]">
-          Ảnh đăng ký chỉ hiển thị khi chờ duyệt và bị xoá sau khi duyệt hoặc từ chối.
-        </p>
+      <div className="flex justify-end">
         <SecondaryButton onClick={reload} disabled={query.loading}>
           <RefreshCw size={15} className={query.loading ? 'animate-spin' : ''} aria-hidden="true" />
           Làm mới

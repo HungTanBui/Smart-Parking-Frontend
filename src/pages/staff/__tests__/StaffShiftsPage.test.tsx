@@ -148,12 +148,29 @@ describe('StaffShiftsPage', () => {
     expect(within(week).getAllByText(/Ca sáng/).length).toBeGreaterThan(0);
 
     const history = await screen.findByRole('region', { name: 'Lịch sử chấm công' });
-    expect(within(history).getByText(/Muộn 12 phút/)).toBeInTheDocument();
+    expect(within(history).getByText(/Vào muộn 12 phút/)).toBeInTheDocument();
     expect(within(history).getByRole('button', { name: /Giải trình/ })).toBeInTheDocument();
 
     expect(await screen.findByRole('heading', { name: 'Khuôn mặt của tôi' })).toBeInTheDocument();
     expect(await screen.findByText('Chưa đăng ký khuôn mặt')).toBeInTheDocument();
     expect(ShiftService.getMyShifts).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('opens the shift details when a cell of the week calendar is clicked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-04T03:00:00Z'));
+    renderPage();
+
+    const week = await screen.findByRole('region', { name: 'Ca làm tuần này' });
+    fireEvent.click(await within(week).findByRole('button', { name: /Cổng vào[\s\S]*Đã xong/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Ca sáng' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Cổng vào')).toBeInTheDocument();
+    expect(within(dialog).getByText(/08:00 - 16:00/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Vào ca muộn 12 phút')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Đã làm 7 giờ 18 phút/)).toBeInTheDocument();
     vi.useRealTimers();
   });
 
