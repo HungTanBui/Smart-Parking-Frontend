@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Vehicle } from '@/domain/entities/vehicle.entity';
+import { vehicleService, CheckRecipientResult } from '@/services/api/vehicle.service';
 
 interface ShareVehicleModalProps {
   isOpen: boolean;
   onClose: () => void;
   vehicle: Vehicle | null;
-  onInvite: (data: { name: string; contact: string; permission: string }) => void;
+  onInvite: (data: { email: string; name?: string }) => Promise<{ success: boolean; error?: string } | void> | void;
+  onCheckRecipient?: (email: string) => Promise<{ success: boolean; data?: CheckRecipientResult; error?: string }>;
 }
 
 export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
@@ -13,34 +15,106 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
   onClose,
   vehicle,
   onInvite,
+  onCheckRecipient,
 }) => {
   const [recipientName, setRecipientName] = useState('');
-  const [recipientContact, setRecipientContact] = useState('');
-  const [permissionType, setPermissionType] = useState('full');
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [isChecking, setIsChecking] = useState(false);
+  const [verifiedUser, setVerifiedUser] = useState<CheckRecipientResult | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen || !vehicle) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleCheckUser = async (emailToCheck?: string) => {
+    const email = (emailToCheck ?? recipientEmail).trim().toLowerCase();
+    if (!email) {
+      setError('Vui lòng nhập địa chỉ email người nhận để kiểm tra.');
+      return null;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setError('Địa chỉ email không hợp lệ (VD: nguoidung@email.com).');
+      return null;
+    }
+
+    try {
+      setIsChecking(true);
+      setError(null);
+
+      const checkFn = onCheckRecipient
+        ? onCheckRecipient(email)
+        : vehicleService.checkShareRecipient(vehicle.id, email);
+
+      const res = await checkFn;
+
+      if (!res.success || !res.data) {
+        setVerifiedUser(null);
+        setError(res.error || 'Không tìm thấy người dùng với email này trong hệ thống.');
+        return null;
+      }
+
+      setVerifiedUser(res.data);
+      if (!recipientName.trim()) {
+        setRecipientName(res.data.fullName);
+      }
+      return res.data;
+    } catch (err: any) {
+      setVerifiedUser(null);
+      setError(err?.message || 'Không thể kiểm tra người dùng. Vui lòng thử lại.');
+      return null;
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!recipientContact.trim()) {
-      setError('Vui lòng nhập số điện thoại hoặc email người nhận.');
+    const trimmedEmail = recipientEmail.trim().toLowerCase();
+    if (!trimmedEmail) {
+      setError('Vui lòng nhập địa chỉ email người nhận.');
       return;
     }
 
-    const permLabel = permissionType === 'full' 
-      ? 'Cấp toàn quyền mở cổng & thanh toán' 
-      : 'Chỉ quyền ra/vào bãi';
+    // Step 1: Ensure user availability is checked in DB
+    let targetUser = verifiedUser;
+    if (!targetUser || targetUser.email.toLowerCase() !== trimmedEmail) {
+      targetUser = await handleCheckUser(trimmedEmail);
+      if (!targetUser) return;
+    }
 
-    onInvite({
-      name: recipientName.trim() || 'Người dùng mới',
-      contact: recipientContact.trim(),
-      permission: permLabel,
-    });
+    // Step 2: Submit invite
+    try {
+      setIsSubmitting(true);
+      setError(null);
 
-    setRecipientName('');
-    setRecipientContact('');
+      const res = await onInvite({
+        name: recipientName.trim() || targetUser.fullName,
+        email: trimmedEmail,
+      });
+
+      if (res && !res.success) {
+        setError(res.error || 'Không thể chia sẻ xe. Vui lòng thử lại.');
+        return;
+      }
+
+      setRecipientName('');
+      setRecipientEmail('');
+      setVerifiedUser(null);
+      setError(null);
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || 'Có lỗi xảy ra khi gửi lời mời chia sẻ.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleClose = () => {
+    if (isSubmitting || isChecking) return;
     setError(null);
+    setVerifiedUser(null);
     onClose();
   };
 
@@ -64,8 +138,10 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
             </div>
           </div>
           <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
+            onClick={handleClose}
+            disabled={isSubmitting || isChecking}
+            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer disabled:opacity-50"
+            aria-label="Đóng modal"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -84,100 +160,136 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {/* Step: Search & Verify user by Email */}
           <div>
             <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
-              Họ tên người nhận (Tùy chọn)
+              Email người nhận * (Kiểm tra trong CSDL hệ thống)
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="email"
+                value={recipientEmail}
+                onChange={(e) => {
+                  setRecipientEmail(e.target.value);
+                  setVerifiedUser(null);
+                  if (error) setError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !verifiedUser) {
+                    e.preventDefault();
+                    handleCheckUser();
+                  }
+                }}
+                placeholder="VD: nguoidung@email.com"
+                className="flex-1 h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-xs text-[var(--text-main)] border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none"
+                required
+                disabled={isSubmitting || isChecking}
+                autoFocus
+              />
+              <button
+                type="button"
+                onClick={() => handleCheckUser()}
+                disabled={isChecking || isSubmitting || !recipientEmail.trim()}
+                className="h-11 px-3.5 rounded-xl border border-[var(--border-accent)] bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                title="Kiểm tra người dùng trong CSDL hệ thống"
+              >
+                {isChecking ? (
+                  <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                ) : (
+                  <span className="material-symbols-outlined text-[16px]">person_search</span>
+                )}
+                <span>Kiểm tra</span>
+              </button>
+            </div>
+            <span className="text-[11px] text-[var(--text-muted)] block mt-1">
+              Chỉ có thể chia sẻ cho tài khoản có vai trò người dùng (User) đã đăng ký trong hệ thống.
+            </span>
+          </div>
+
+          {/* Verified User Card */}
+          {verifiedUser && (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between animate-in fade-in">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
+                  {verifiedUser.fullName.slice(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
+                    {verifiedUser.fullName}
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-medium">
+                      ✓ Đã tìm thấy trong CSDL
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {verifiedUser.email} • Vai trò: {verifiedUser.role}
+                  </div>
+                </div>
+              </div>
+              <span className="material-symbols-outlined text-emerald-400 text-[20px]">check_circle</span>
+            </div>
+          )}
+
+          <div>
+            <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
+              Tên gợi nhớ / Biệt danh (Tùy chọn)
             </label>
             <input
               type="text"
               value={recipientName}
               onChange={(e) => setRecipientName(e.target.value)}
-              placeholder="VD: Nguyễn Văn A (Em trai)"
+              placeholder="VD: Em trai, Vợ, Bác tài xế..."
               className="w-full h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-xs text-[var(--text-main)] border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none"
+              disabled={isSubmitting || isChecking}
             />
           </div>
 
-          <div>
-            <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
-              Số điện thoại hoặc Email *
-            </label>
-            <input
-              type="text"
-              value={recipientContact}
-              onChange={(e) => {
-                setRecipientContact(e.target.value);
-                setError(null);
-              }}
-              placeholder="VD: 0912345678 hoặc nguoidung@email.com"
-              className="w-full h-11 bg-[var(--bg-surface-2)] rounded-xl px-3.5 text-xs text-[var(--text-main)] border border-[var(--border-main)] focus:border-[var(--primary)] focus:outline-none"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-[var(--text-main)] block mb-1.5">
-              Phân quyền cho người này *
-            </label>
-            <div className="flex flex-col gap-2">
-              <label className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-all ${
-                permissionType === 'full'
-                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text-main)]'
-                  : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
-              }`}>
-                <input
-                  type="radio"
-                  name="perm"
-                  checked={permissionType === 'full'}
-                  onChange={() => setPermissionType('full')}
-                  className="accent-[var(--primary)]"
-                />
-                <div className="text-xs">
-                  <span className="font-bold text-[var(--text-main)] block">Toàn quyền mở barie &amp; Sử dụng ví</span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Cho phép tự động trừ tiền vào ví của bạn khi người này đỗ xe</span>
-                </div>
-              </label>
-
-              <label className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-all ${
-                permissionType === 'entry_only'
-                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text-main)]'
-                  : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
-              }`}>
-                <input
-                  type="radio"
-                  name="perm"
-                  checked={permissionType === 'entry_only'}
-                  onChange={() => setPermissionType('entry_only')}
-                  className="accent-[var(--primary)]"
-                />
-                <div className="text-xs">
-                  <span className="font-bold text-[var(--text-main)] block">Chỉ quyền ra/vào bãi (Tự thanh toán)</span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Người lái xe phải tự thanh toán phí khi xe rời bãi</span>
-                </div>
-              </label>
+          {/* Fixed Entry-Only Permission Notice */}
+          <div className="p-3.5 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)]/40 flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center justify-center shrink-0 mt-0.5">
+              <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
+            </div>
+            <div className="text-xs">
+              <span className="font-bold text-[var(--text-main)] block mb-0.5">
+                Quyền ra/vào bãi &amp; Mở barie tự động
+              </span>
+              <span className="text-[11px] text-[var(--text-muted)] leading-relaxed block">
+                Hệ thống tự động mở barie khi nhận diện biển số xe này. Người được chia sẻ sẽ tự thanh toán phí đỗ xe phát sinh (không dùng ví của chủ xe).
+              </span>
             </div>
           </div>
 
           {error && (
-            <p className="text-xs text-red-400 flex items-center gap-1">
-              <span className="material-symbols-outlined text-[14px]">error</span>
-              {error}
-            </p>
+            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400 flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[16px] shrink-0">error</span>
+              <span>{error}</span>
+            </div>
           )}
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-main)]">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-[var(--border-main)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              onClick={handleClose}
+              disabled={isSubmitting || isChecking}
+              className="px-4 py-2 rounded-xl border border-[var(--border-main)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-50 cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs shadow-md hover:bg-[var(--primary-hover)] transition-all flex items-center gap-1.5 cursor-pointer"
+              disabled={isSubmitting || isChecking}
+              className="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs shadow-md hover:bg-[var(--primary-hover)] transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <span className="material-symbols-outlined text-[16px]">send</span>
-              <span>Gửi lời mời chia sẻ</span>
+              {isSubmitting ? (
+                <>
+                  <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                  <span>Đang gửi lời mời...</span>
+                </>
+              ) : (
+                <>
+                  <span className="material-symbols-outlined text-[16px]">send</span>
+                  <span>Gửi lời mời chia sẻ</span>
+                </>
+              )}
             </button>
           </div>
         </form>

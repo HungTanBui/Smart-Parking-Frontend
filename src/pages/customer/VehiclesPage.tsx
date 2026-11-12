@@ -154,6 +154,25 @@ export const VehiclesPage: React.FC = () => {
     }
   }, [activeTab, displayedVehicles, selectedVehicleId]);
 
+  // Load shares for selected vehicle if owned
+  useEffect(() => {
+    if (!selectedVehicle || selectedVehicle.isShared) return;
+    let isCancelled = false;
+    vehicleService.getVehicleShares(selectedVehicle.id).then((res) => {
+      if (isCancelled || !res.success || !res.shares) return;
+      setVehicles((prev) =>
+        prev.map((v) =>
+          v.id === selectedVehicle.id
+            ? { ...v, sharedUsers: res.shares }
+            : v
+        )
+      );
+    });
+    return () => {
+      isCancelled = true;
+    };
+  }, [selectedVehicle?.id, selectedVehicle?.isShared]);
+
   // Handle vehicle registration (POST /api/vehicles)
   const handleRegisterVehicle = async (dto: RegisterVehicleDto) => {
     const res = await vehicleService.registerVehicle(vehicles, dto);
@@ -180,6 +199,11 @@ export const VehiclesPage: React.FC = () => {
     const target = vehicles.find((v) => v.id === vehicleId);
     if (!target) return;
 
+    if (target.isShared) {
+      showToast('Người dùng được chia sẻ không thể xóa xe.');
+      return;
+    }
+
     const check = vehicleService.canDeleteVehicle(target);
     if (!check.canDelete) {
       toast.error(check.reason);
@@ -204,6 +228,12 @@ export const VehiclesPage: React.FC = () => {
     vehicleId: string,
     payload: EditVehiclePayload
   ) => {
+    const target = vehicles.find((v) => v.id === vehicleId);
+    if (target?.isShared) {
+      showToast('Người dùng được chia sẻ không thể chỉnh sửa thông tin xe.');
+      return;
+    }
+
     const res = await vehicleService.editVehicle(vehicleId, payload);
 
     if (!res.success) {
@@ -222,6 +252,10 @@ export const VehiclesPage: React.FC = () => {
   // Toggle Auto-Payment
   const handleToggleAutoPayment = async (vehicle: Vehicle) => {
     if (isUpdatingAutoPayment) return;
+    if (vehicle.isShared) {
+      showToast('Tính năng Tự động thanh toán chỉ dành cho chủ sở hữu phương tiện.');
+      return;
+    }
     setIsUpdatingAutoPayment(true);
     const newStatus = !vehicle.autoPayment;
     try {
@@ -256,10 +290,10 @@ export const VehiclesPage: React.FC = () => {
     showToast(`Đã sao chép mã xe "${code}" vào bộ nhớ tạm!`);
   };
 
-  // Quick Photo Upload (PUT /api/vehicles/{id}/image)
+  // Quick Photo Upload (PUT /api/vehicles/{id}/image) - Owner only
   const handleQuickImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !selectedVehicle) return;
+    if (!file || !selectedVehicle || selectedVehicle.isShared) return;
 
     if (file.size > 5 * 1024 * 1024) {
       showToast('Kích thước ảnh xe phải nhỏ hơn hoặc bằng 5MB theo quy định backend.');
@@ -292,9 +326,9 @@ export const VehiclesPage: React.FC = () => {
     }
   };
 
-  // Quick Photo Delete (DELETE /api/vehicles/{id}/image)
+  // Quick Photo Delete (DELETE /api/vehicles/{id}/image) - Owner only
   const handleQuickImageDelete = async () => {
-    if (!selectedVehicle) return;
+    if (!selectedVehicle || selectedVehicle.isShared) return;
     if (!confirm('Bạn có chắc muốn gỡ ảnh đại diện của xe này?')) return;
 
     try {
@@ -317,41 +351,73 @@ export const VehiclesPage: React.FC = () => {
     }
   };
 
-  // Handle share invite
-  const handleInviteUser = (data: { name: string; contact: string; permission: string }) => {
+  // Handle share invite (BR-VEH-03: Email-only, Entry-only)
+  const handleInviteUser = async (data: { email: string; name?: string }) => {
     if (!selectedVehicle) return;
-    const newUser = {
-      id: `shared-${Date.now()}`,
-      name: data.name,
-      email: data.contact.includes('@') ? data.contact : '',
-      phone: !data.contact.includes('@') ? data.contact : '',
-      status: 'pending' as const,
-      permissions: data.permission,
-      avatarInitials: data.name.slice(0, 2).toUpperCase(),
-      invitedAt: 'Vừa xong',
-    };
+    try {
+      const res = await vehicleService.shareVehicle(selectedVehicle.id, {
+        recipientEmail: data.email,
+        recipientName: data.name,
+      });
 
-    setVehicles((prev) =>
-      prev.map((v) =>
-        v.id === selectedVehicle.id
-          ? { ...v, sharedUsers: [...(v.sharedUsers || []), newUser] }
-          : v
-      )
-    );
-    showToast(`Đã gửi lời mời chia sẻ xe ${selectedVehicle.licensePlate} đến ${data.contact}!`);
+      if (!res.success || !res.data) {
+        showToast(res.error || 'Không thể chia sẻ xe.');
+        return { success: false, error: res.error };
+      }
+
+      const newUser = res.data;
+      setVehicles((prev) =>
+        prev.map((v) =>
+          v.id === selectedVehicle.id
+            ? { ...v, sharedUsers: [...(v.sharedUsers || []), newUser] }
+            : v
+        )
+      );
+      showToast(`Đã gửi lời mời chia sẻ xe ${selectedVehicle.licensePlate} đến ${data.email}!`);
+      return { success: true };
+    } catch (err: any) {
+      const msg = err?.message || 'Lỗi khi chia sẻ xe.';
+      showToast(msg);
+      return { success: false, error: msg };
+    }
   };
 
   // Revoke user access
-  const handleRevokeUser = (userId: string, userName: string) => {
+  const handleRevokeUser = async (userId: string, userName: string) => {
+    if (!selectedVehicle) return;
     if (!confirm(`Bạn có chắc muốn thu hồi quyền sử dụng xe của ${userName}?`)) return;
-    setVehicles((prev) =>
-      prev.map((v) =>
-        v.id === selectedVehicle?.id
-          ? { ...v, sharedUsers: v.sharedUsers.filter((u) => u.id !== userId) }
-          : v
-      )
-    );
-    showToast(`Đã thu hồi quyền sử dụng xe của ${userName}.`);
+    try {
+      const res = await vehicleService.revokeVehicleShare(selectedVehicle.id, userId);
+      if (!res.success) {
+        showToast(res.error || 'Không thể thu hồi quyền sử dụng xe.');
+        return;
+      }
+      setVehicles((prev) =>
+        prev.map((v) =>
+          v.id === selectedVehicle.id
+            ? { ...v, sharedUsers: (v.sharedUsers || []).filter((u) => u.id !== userId) }
+            : v
+        )
+      );
+      showToast(`Đã thu hồi quyền sử dụng xe của ${userName}.`);
+    } catch (err: any) {
+      showToast(err?.message || 'Lỗi khi thu hồi quyền sử dụng xe.');
+    }
+  };
+
+  // Resend invitation
+  const handleResendInvite = async (userId: string, userName: string) => {
+    if (!selectedVehicle) return;
+    try {
+      const res = await vehicleService.resendVehicleShare(selectedVehicle.id, userId);
+      if (!res.success) {
+        showToast(res.error || 'Không thể gửi lại lời mời.');
+        return;
+      }
+      showToast(`Đã gửi lại lời mời tới ${userName}`);
+    } catch (err: any) {
+      showToast(err?.message || 'Lỗi khi gửi lại lời mời.');
+    }
   };
 
   // Checkout parking
@@ -646,26 +712,28 @@ export const VehiclesPage: React.FC = () => {
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-transparent to-black/40" />
 
-                      {/* Photo action controls */}
-                      <div className="absolute top-4 right-4 flex items-center gap-2">
-                        <button
-                          onClick={() => quickFileInputRef.current?.click()}
-                          className="px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
-                          title="Thay đổi ảnh xe"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">photo_camera</span>
-                          <span>Đổi ảnh</span>
-                        </button>
-                        <button
-                          onClick={handleQuickImageDelete}
-                          className="p-1.5 rounded-xl bg-black/60 hover:bg-red-500/80 backdrop-blur-md border border-white/20 text-white hover:text-white text-xs transition-all cursor-pointer shadow-lg"
-                          title="Xóa ảnh"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">delete</span>
-                        </button>
-                      </div>
+                      {/* Photo action controls (Owner only) */}
+                      {!selectedVehicle.isShared && (
+                        <div className="absolute top-4 right-4 flex items-center gap-2">
+                          <button
+                            onClick={() => quickFileInputRef.current?.click()}
+                            className="px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+                            title="Thay đổi ảnh xe"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">photo_camera</span>
+                            <span>Đổi ảnh</span>
+                          </button>
+                          <button
+                            onClick={handleQuickImageDelete}
+                            className="p-1.5 rounded-xl bg-black/60 hover:bg-red-500/80 backdrop-blur-md border border-white/20 text-white hover:text-white text-xs transition-all cursor-pointer shadow-lg"
+                            title="Xóa ảnh"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">delete</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  ) : (
+                  ) : !selectedVehicle.isShared ? (
                     <div className="w-full p-6 bg-gradient-to-r from-[var(--bg-surface-2)] via-[var(--bg-surface)] to-[var(--bg-surface-2)] border-b border-[var(--border-main)] flex items-center justify-between gap-4 flex-wrap">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center justify-center">
@@ -685,7 +753,7 @@ export const VehiclesPage: React.FC = () => {
                         <span>+ Thêm ảnh xe</span>
                       </button>
                     </div>
-                  )}
+                  ) : null}
 
                   {/* Main Identity Information Row */}
                   <div className="p-6 flex flex-col gap-6">
@@ -731,13 +799,20 @@ export const VehiclesPage: React.FC = () => {
 
                       {/* Action Buttons */}
                       <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => setIsEditModalOpen(true)}
-                          className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">edit_note</span>
-                          <span>Chỉnh sửa thông tin</span>
-                        </button>
+                        {selectedVehicle.isShared ? (
+                          <div className="px-3.5 py-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-300 font-medium flex items-center gap-1.5">
+                            <span className="material-symbols-outlined text-[16px]">share</span>
+                            <span>Được chia sẻ bởi {selectedVehicle.sharedBy || 'chủ sở hữu'}</span>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setIsEditModalOpen(true)}
+                            className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">edit_note</span>
+                            <span>Chỉnh sửa thông tin</span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -788,28 +863,55 @@ export const VehiclesPage: React.FC = () => {
                           <span className="text-[11px] text-[var(--text-muted)]">Tự động thanh toán</span>
                           <button
                             type="button"
-                            disabled={isUpdatingAutoPayment}
+                            disabled={isUpdatingAutoPayment || selectedVehicle.isShared}
                             onClick={() => handleToggleAutoPayment(selectedVehicle)}
-                            className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer p-0.5 shrink-0 ${selectedVehicle.autoPayment ? 'bg-[var(--primary)]' : 'bg-slate-700'
-                              }`}
-                            title="Nhấp để bật/tắt tự động thanh toán qua ví"
+                            className={`w-9 h-5 rounded-full transition-colors relative p-0.5 shrink-0 ${
+                              selectedVehicle.isShared
+                                ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed opacity-50'
+                                : selectedVehicle.autoPayment
+                                ? 'bg-[var(--primary)] cursor-pointer'
+                                : 'bg-slate-700 cursor-pointer'
+                            }`}
+                            title={
+                              selectedVehicle.isShared
+                                ? 'Chỉ chủ sở hữu xe mới có quyền cấu hình Tự động thanh toán'
+                                : 'Nhấp để bật/tắt tự động thanh toán qua ví'
+                            }
                           >
                             <div
-                              className={`w-4 h-4 rounded-full bg-white transition-transform ${selectedVehicle.autoPayment ? 'translate-x-4' : 'translate-x-0'
-                                }`}
+                              className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                                !selectedVehicle.isShared && selectedVehicle.autoPayment ? 'translate-x-4' : 'translate-x-0'
+                              }`}
                             />
                           </button>
                         </div>
                         <div>
-                          <span className={`text-xs font-bold flex items-center gap-1 ${selectedVehicle.autoPayment ? 'text-emerald-400' : 'text-[var(--text-muted)]'
-                            }`}>
+                          <span
+                            className={`text-xs font-bold flex items-center gap-1 ${
+                              !selectedVehicle.isShared && selectedVehicle.autoPayment
+                                ? 'text-emerald-400'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
                             <span className="material-symbols-outlined text-[14px]">
-                              {selectedVehicle.autoPayment ? 'check_circle' : 'do_not_disturb_on'}
+                              {!selectedVehicle.isShared && selectedVehicle.autoPayment
+                                ? 'check_circle'
+                                : 'do_not_disturb_on'}
                             </span>
-                            <span>{selectedVehicle.autoPayment ? 'Đang bật (Auto-Pay)' : 'Tắt (Thủ công)'}</span>
+                            <span>
+                              {selectedVehicle.isShared
+                                ? 'Tắt (Không áp dụng)'
+                                : selectedVehicle.autoPayment
+                                ? 'Đang bật (Auto-Pay)'
+                                : 'Tắt (Thủ công)'}
+                            </span>
                           </span>
                           <span className="text-[10px] text-[var(--text-muted)] block mt-0.5">
-                            {selectedVehicle.autoPayment ? 'Tự động trừ ví qua cổng' : 'Cần xác nhận thanh toán'}
+                            {selectedVehicle.isShared
+                              ? 'Không áp dụng cho người dùng được chia sẻ'
+                              : selectedVehicle.autoPayment
+                              ? 'Tự động trừ ví qua cổng'
+                              : 'Cần xác nhận thanh toán'}
                           </span>
                         </div>
                       </div>
@@ -961,9 +1063,6 @@ export const VehiclesPage: React.FC = () => {
                 {/* 3. SHARING MANAGER SECTION (BR-VEH-03) */}
                 {!selectedVehicle.isShared && (
                   <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-col gap-4">
-                    <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                      UNIMPLEMENTED
-                    </span>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-base font-bold text-[var(--text-main)]">
@@ -1009,7 +1108,7 @@ export const VehiclesPage: React.FC = () => {
                                   </span>
                                 </div>
                                 <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
-                                  {user.email || user.phone} • {user.permissions}
+                                  {user.email} • {user.permissions || 'Quyền ra/vào bãi'}
                                 </span>
                               </div>
                             </div>
@@ -1017,7 +1116,7 @@ export const VehiclesPage: React.FC = () => {
                             <div className="flex items-center gap-1.5">
                               {user.status === 'pending' && (
                                 <button
-                                  onClick={() => showToast(`Đã gửi lại lời mời tới ${user.name}`)}
+                                  onClick={() => handleResendInvite(user.id, user.name)}
                                   className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface-3)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[11px] text-[var(--text-main)] font-semibold cursor-pointer"
                                 >
                                   Gửi lại
@@ -1166,7 +1265,7 @@ export const VehiclesPage: React.FC = () => {
                 </div>
 
                 {/* 5. DANGER ZONE FOOTER CARD (OR-USER-08) */}
-                {(!selectedVehicle.isShared || selectedVehicle.accessRole === 'Owner') && (
+                {!selectedVehicle.isShared && (
                   <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <span className="text-sm font-bold text-red-400 block">Khu vực quản lý xóa</span>
