@@ -28,6 +28,8 @@ export interface RecognitionResult {
   checkOutTime?: string;
   totalDuration: string;
   estimatedFee: number;
+  /** True when the fee estimate could not be fetched, so the UI must not show 0 đ. */
+  feeUnavailable?: boolean;
   status: VerificationStatus;
   errorMessage?: string;
 }
@@ -52,13 +54,14 @@ export interface CheckOutRequestPayload {
   checkInTime: string;
   checkOutTime: string;
   assignedSlot?: string;
-  totalFee: number;
   confidence?: number;
   imageUrl?: string;
   croppedPlateUrl?: string;
   fullImageFile?: File | null;
   staffName?: string;
   lotId?: string;
+  /** Set after the staff confirmed a PLATE_MISMATCH prompt. */
+  confirmPlateMismatch?: boolean;
 }
 
 export interface ParkingSessionSummary {
@@ -75,6 +78,8 @@ export interface ParkingSessionSummary {
   exitCroppedPlateUrl?: string;
   checkInDate: string;
   checkInTime: string;
+  /** ISO UTC entry time, used for the fee estimate. */
+  entryTimeUtc?: string;
   checkOutDate: string;
   checkOutTime: string;
   totalDuration: string;
@@ -165,127 +170,53 @@ export function resolveSessionImageUrl(url?: string | null): string {
   return url;
 }
 
-export const MOCK_SCENARIOS: Record<
-  Exclude<RecognitionState, 'empty' | 'processing'>,
-  Record<CheckInOutMode, RecognitionResult>
-> = {
-  success: {
-    checkin: {
-      licensePlate: '51K-882.99',
-      entryLicensePlate: '51K-882.99',
-      confidence: 97,
-      fullImageUrl: '',
-      croppedPlateUrl: '',
-      checkInDate: '23-10-2026',
-      checkInTime: '09:36:48',
-      assignedSlot: 'A-12',
-      checkOutDate: '--',
-      checkOutTime: '--:--:--',
-      totalDuration: '--',
-      estimatedFee: 0,
-      status: 'valid',
-    },
-    checkout: {
-      licensePlate: '51K-882.99',
-      entryLicensePlate: '51K-882.99',
-      confidence: 96,
-      fullImageUrl: '',
-      croppedPlateUrl: '',
-      entryFullImageUrl: '',
-      entryCroppedPlateUrl: '',
-      checkInDate: '23-10-2026',
-      checkInTime: '06:50:11',
-      assignedSlot: 'A-12',
-      checkOutDate: '23-10-2026',
-      checkOutTime: '09:36:30',
-      totalDuration: '02h 46m',
-      estimatedFee: 45000,
-      status: 'valid',
-    },
-  },
-  low_confidence: {
-    checkin: {
-      licensePlate: '30H-491.08',
-      entryLicensePlate: '30H-491.08',
-      confidence: 62,
-      fullImageUrl: '',
-      croppedPlateUrl: '',
-      checkInDate: '23-10-2026',
-      checkInTime: '10:12:05',
-      assignedSlot: 'A-15',
-      checkOutDate: '--',
-      checkOutTime: '--:--:--',
-      totalDuration: '--',
-      estimatedFee: 0,
-      status: 'needs_review',
-    },
-    checkout: {
-      licensePlate: '30H-491.00',
-      entryLicensePlate: '30H-491.08',
-      confidence: 64,
-      fullImageUrl: '',
-      croppedPlateUrl: '',
-      entryFullImageUrl: '',
-      entryCroppedPlateUrl: '',
-      checkInDate: '23-10-2026',
-      checkInTime: '07:15:00',
-      assignedSlot: 'A-15',
-      checkOutDate: '23-10-2026',
-      checkOutTime: '10:14:22',
-      totalDuration: '02h 59m',
-      estimatedFee: 50000,
-      status: 'needs_review',
-    },
-  },
-  error: {
-    checkin: {
-      licensePlate: '',
-      entryLicensePlate: '',
-      confidence: 0,
-      fullImageUrl: '',
-      croppedPlateUrl: '',
-      checkInDate: '23-10-2026',
-      checkInTime: '10:15:00',
-      assignedSlot: 'B-04',
-      checkOutDate: '--',
-      checkOutTime: '--:--:--',
-      totalDuration: '--',
-      estimatedFee: 0,
-      status: 'needs_review',
-      errorMessage: 'Không nhận diện được biển số',
-    },
-    checkout: {
-      licensePlate: '',
-      entryLicensePlate: '',
-      confidence: 0,
-      fullImageUrl: '',
-      croppedPlateUrl: '',
-      entryFullImageUrl: '',
-      entryCroppedPlateUrl: '',
-      checkInDate: '--',
-      checkInTime: '--:--:--',
-      assignedSlot: '--',
-      checkOutDate: '23-10-2026',
-      checkOutTime: '10:15:00',
-      totalDuration: '--',
-      estimatedFee: 0,
-      status: 'needs_review',
-      errorMessage: 'Không nhận diện được biển số xe ra',
-    },
-  },
+const NETWORK_ERROR_MESSAGE = (action: 'vào' | 'ra') =>
+  `Không kết nối được hệ thống, chưa ghi nhận xe ${action}. Vui lòng thử lại.`;
+
+// Both lookup routes return the same session DTO, so they share one mapper (the plate route used to skip it).
+function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
+  return {
+    id: s.id,
+    sessionCode: s.sessionCode,
+    entryLicensePlate: s.entryLicensePlate,
+    exitLicensePlate: s.exitLicensePlate,
+    assignedSlotCode: s.slotCode || s.assignedSlotCode || fallbackSlot,
+    entryConfidence: s.entryConfidence,
+    exitConfidence: s.exitConfidence,
+    entryFullImageUrl: resolveSessionImageUrl(s.entryFullImageUrl),
+    entryCroppedPlateUrl: resolveSessionImageUrl(s.entryCroppedPlateUrl),
+    checkInDate: s.entryDate ?? s.checkInDate,
+    checkInTime: s.entryTime ?? s.checkInTime,
+    entryTimeUtc: s.entryTimeUtc,
+    checkOutDate: s.exitDate ?? s.checkOutDate,
+    checkOutTime: s.exitTime ?? s.checkOutTime,
+    totalDuration: s.totalDuration,
+    totalFee: s.totalFeeVnd ?? s.totalFee ?? 0,
+    status: s.status,
+  };
+}
+
+// Lot-access refusals are not plate-reading or network failures, so the lanes must say what is actually wrong.
+const LOT_ACCESS_MESSAGES: Record<string, string> = {
+  LOT_ID_REQUIRED: 'Chưa chọn bãi đỗ đang trực. Vui lòng chọn bãi trước khi soát vé.',
+  LOT_NOT_MANAGED_BY_USER: 'Bạn không quản lý bãi đỗ này nên không thể soát vé tại đây.',
 };
+
+/** Vietnamese message for a lot-access errorCode, or null when the error is something else. */
+export function lotAccessErrorMessage(err: unknown): string | null {
+  if (!(err instanceof ApiError) || !err.code) return null;
+  if (err.code === 'STAFF_NOT_ASSIGNED_TO_LOT') return err.message;
+  return LOT_ACCESS_MESSAGES[err.code] ?? null;
+}
 
 export const checkinService = {
   /**
-   * Gọi API nhận diện biển số [POST /api/v1/sessions/recognize] trên SmartParking.Session
-   * Khi ở chế độ checkout, chỉ trả về entryFullImageUrl & entryCroppedPlateUrl nếu phiên gửi xe thật sự tồn tại trong DB
+   * Gọi API nhận diện biển số [POST /api/v1/sessions/recognize] trên SmartParking.Session.
+   * Lỗi được ném lên để màn hình báo lỗi và cho nhập biển số tay (không còn dữ liệu mẫu).
    */
   async recognizeVehiclePlate(
     file: File,
     mode: CheckInOutMode,
-    currentCheckInPlate?: string,
-    currentCheckInFullImage?: string,
-    currentCheckInCroppedImage?: string,
     lotId?: string
   ): Promise<RecognitionResult> {
     const formData = new FormData();
@@ -295,75 +226,42 @@ export const checkinService = {
       formData.append('lotId', lotId);
     }
 
-    try {
-      const response = await sessionApiClient.post<RecognitionResult>(
-        '/api/v1/sessions/recognize',
-        formData
-      );
-      if (response.success && response.data) {
-        const data = response.data;
-        return {
-          ...data,
-          fullImageUrl: resolveSessionImageUrl(data.fullImageUrl),
-          croppedPlateUrl: resolveSessionImageUrl(data.croppedPlateUrl),
-          entryFullImageUrl: resolveSessionImageUrl(data.entryFullImageUrl),
-          entryCroppedPlateUrl: resolveSessionImageUrl(
-            data.entryCroppedPlateUrl
-          ),
-        };
-      }
-    } catch {
-      // Fallback sang dữ liệu mẫu khi chưa bật dịch vụ Session hoặc AI Vision
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    const localPreviewUrl = URL.createObjectURL(file);
-    const now = new Date();
-    const dateStr = now.toLocaleDateString('vi-VN').replace(/\//g, '-');
-    const timeStr = now.toTimeString().slice(0, 8);
-    const mockTemplate = MOCK_SCENARIOS.success[mode];
-
-    const hasRealLocalEntry = Boolean(
-      currentCheckInPlate?.trim() && currentCheckInFullImage
+    const response = await sessionApiClient.post<RecognitionResult>(
+      '/api/v1/sessions/recognize',
+      formData
     );
-
+    if (!response.success || !response.data) {
+      throw new ApiError(response.message || 'Không nhận diện được biển số.');
+    }
+    const data = response.data;
     return {
-      ...mockTemplate,
-      licensePlate:
-        mode === 'checkout'
-          ? currentCheckInPlate?.trim() || ''
-          : mockTemplate.licensePlate,
-      entryLicensePlate:
-        mode === 'checkout'
-          ? hasRealLocalEntry
-            ? currentCheckInPlate!.trim()
-            : ''
-          : mockTemplate.entryLicensePlate,
-      fullImageUrl: localPreviewUrl,
-      croppedPlateUrl: localPreviewUrl,
-      entryFullImageUrl:
-        mode === 'checkout' && hasRealLocalEntry
-          ? currentCheckInFullImage
-          : '',
-      entryCroppedPlateUrl:
-        mode === 'checkout' && hasRealLocalEntry
-          ? currentCheckInCroppedImage || currentCheckInFullImage
-          : '',
-      checkInDate:
-        mode === 'checkin'
-          ? dateStr
-          : hasRealLocalEntry
-            ? mockTemplate.checkInDate
-            : '--',
-      checkInTime:
-        mode === 'checkin'
-          ? timeStr
-          : hasRealLocalEntry
-            ? mockTemplate.checkInTime
-            : '--:--:--',
-      checkOutDate: mode === 'checkout' ? dateStr : '--',
-      checkOutTime: mode === 'checkout' ? timeStr : '--:--:--',
+      ...data,
+      fullImageUrl: resolveSessionImageUrl(data.fullImageUrl),
+      croppedPlateUrl: resolveSessionImageUrl(data.croppedPlateUrl),
+      entryFullImageUrl: resolveSessionImageUrl(data.entryFullImageUrl),
+      entryCroppedPlateUrl: resolveSessionImageUrl(data.entryCroppedPlateUrl),
     };
+  },
+
+  /**
+   * Phí tạm tính [GET /api/v1/sessions/fee-estimate]; null khi không tính được (không được coi là 0 đ).
+   */
+  async getFeeEstimate(
+    lotId: string,
+    entryTimeUtc: string,
+    exitTimeUtc: string = new Date().toISOString()
+  ): Promise<number | null> {
+    if (!lotId || !entryTimeUtc) return null;
+    try {
+      const q = new URLSearchParams({ lotId, entryTime: entryTimeUtc, exitTime: exitTimeUtc });
+      const res = await sessionApiClient.get<{ feeVnd?: number }>(
+        `/api/v1/sessions/fee-estimate?${q.toString()}`
+      );
+      const fee = res.data?.feeVnd;
+      return res.success && typeof fee === 'number' ? fee : null;
+    } catch {
+      return null;
+    }
   },
 
   /**
@@ -373,21 +271,17 @@ export const checkinService = {
     plate: string,
     lotId?: string
   ): Promise<ParkingSessionSummary | null> {
-    if (!plate.trim()) return null;
+    const trimmed = plate?.trim();
+    if (!trimmed) return null;
     try {
       const q = new URLSearchParams();
-      q.append('plate', plate.trim());
+      q.append('plate', trimmed);
       if (lotId) q.append('lotId', lotId);
-      const response = await sessionApiClient.get<ParkingSessionSummary>(
+      const response = await sessionApiClient.get<any>(
         `/api/v1/sessions/active-lookup?${q.toString()}`
       );
       if (response.success && response.data) {
-        const s = response.data;
-        return {
-          ...s,
-          entryFullImageUrl: resolveSessionImageUrl(s.entryFullImageUrl),
-          entryCroppedPlateUrl: resolveSessionImageUrl(s.entryCroppedPlateUrl),
-        };
+        return mapActiveSession(response.data);
       }
     } catch {
       // Không tìm thấy hoặc dịch vụ ngoại tuyến
@@ -396,43 +290,23 @@ export const checkinService = {
   },
 
   /**
-   * Gọi API xác nhận xe vào [POST /api/v1/sessions/check-in]
-   */
-  /**
    * Tra cứu phiên gửi xe đang hoạt động theo mã ô đỗ [GET /api/v1/sessions/active-lookup?slotCode=...]
    */
   async lookupActiveSessionBySlot(
     slotCode: string,
     lotId?: string
   ): Promise<ParkingSessionSummary | null> {
-    if (!slotCode.trim()) return null;
+    const trimmed = slotCode?.trim();
+    if (!trimmed) return null;
     try {
       const q = new URLSearchParams();
-      q.append('slotCode', slotCode.trim());
+      q.append('slotCode', trimmed);
       if (lotId) q.append('lotId', lotId);
       const response = await sessionApiClient.get<any>(
         `/api/v1/sessions/active-lookup?${q.toString()}`
       );
       if (response.success && response.data) {
-        const s = response.data;
-        return {
-          id: s.id,
-          sessionCode: s.sessionCode,
-          entryLicensePlate: s.entryLicensePlate,
-          exitLicensePlate: s.exitLicensePlate,
-          assignedSlotCode: s.slotCode || slotCode,
-          entryConfidence: s.entryConfidence,
-          exitConfidence: s.exitConfidence,
-          entryFullImageUrl: resolveSessionImageUrl(s.entryFullImageUrl),
-          entryCroppedPlateUrl: resolveSessionImageUrl(s.entryCroppedPlateUrl),
-          checkInDate: s.entryDate,
-          checkInTime: s.entryTime,
-          checkOutDate: s.exitDate,
-          checkOutTime: s.exitTime,
-          totalDuration: s.totalDuration,
-          totalFee: s.totalFeeVnd ?? s.totalFee ?? 0,
-          status: s.status,
-        };
+        return mapActiveSession(response.data, trimmed);
       }
     } catch {
       // Không tìm thấy phiên đang hoạt động tại ô này
@@ -440,6 +314,9 @@ export const checkinService = {
     return null;
   },
 
+  /**
+   * Gọi API xác nhận xe vào [POST /api/v1/sessions/check-in]
+   */
   async confirmCheckIn(
     payload: CheckInRequestPayload
   ): Promise<{
@@ -489,22 +366,19 @@ export const checkinService = {
         session: s,
       };
     } catch (err) {
-      if (err instanceof ApiError && err.status) {
-        return {
-          success: false,
-          message: err.message,
-        };
-      }
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      // A failed request never counts as a successful check-in, even without an HTTP status.
       return {
-        success: true,
-        message: `Đã cho xe ${payload.licensePlate} vào (${payload.assignedSlot})`,
+        success: false,
+        message:
+          lotAccessErrorMessage(err) ??
+          (err instanceof ApiError && err.status ? err.message : NETWORK_ERROR_MESSAGE('vào')),
       };
     }
   },
 
   /**
-   * Gọi API xác nhận xe ra [POST /api/v1/sessions/check-out]
+   * Gọi API xác nhận xe ra [POST /api/v1/sessions/check-out].
+   * Không gửi totalFee: backend tự tính phí. errorCode PLATE_MISMATCH (HTTP 400) -> plateMismatch=true để hỏi xác nhận.
    */
   async confirmCheckOut(
     payload: CheckOutRequestPayload
@@ -512,6 +386,7 @@ export const checkinService = {
     success: boolean;
     message: string;
     session?: ParkingSessionSummary;
+    plateMismatch?: boolean;
   }> {
     try {
       const formData = new FormData();
@@ -521,7 +396,9 @@ export const checkinService = {
       formData.append('entryLicensePlate', payload.entryLicensePlate);
       formData.append('exitLicensePlate', payload.exitLicensePlate);
       formData.append('confidence', String(payload.confidence ?? 0));
-      formData.append('totalFee', String(payload.totalFee));
+      if (payload.confirmPlateMismatch) {
+        formData.append('confirmPlateMismatch', 'true');
+      }
       if (payload.fullImageFile) {
         formData.append('fullImage', payload.fullImageFile);
       } else if (payload.imageUrl) {
@@ -551,16 +428,14 @@ export const checkinService = {
         session: response.data,
       };
     } catch (err) {
-      if (err instanceof ApiError && err.status) {
-        return {
-          success: false,
-          message: err.message,
-        };
+      if (err instanceof ApiError && err.code === 'PLATE_MISMATCH') {
+        return { success: false, message: err.message, plateMismatch: true };
       }
-      await new Promise((resolve) => setTimeout(resolve, 350));
       return {
-        success: true,
-        message: `Đã cho xe ${payload.exitLicensePlate} ra • ${payload.totalFee.toLocaleString('vi-VN')} ₫`,
+        success: false,
+        message:
+          lotAccessErrorMessage(err) ??
+          (err instanceof ApiError && err.status ? err.message : NETWORK_ERROR_MESSAGE('ra')),
       };
     }
   },

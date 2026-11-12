@@ -6,6 +6,7 @@ import { generateUndergroundSlots, UNDERGROUND_CONFIG } from '@/three-engine/und
 import { bus } from '@/three-engine/building/core/EventBus.js';
 import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { buildUndergroundRoute, walkFacing } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { getSlotVisuals } from '@/utils/slotVisuals';
@@ -369,7 +370,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
   // Lắng nghe SignalR để cập nhật real-time trạng thái ô đỗ
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot: any) => {
-      if (!updatedSlot) return;
+      if (!updatedSlot || !isSlotEventForLot(updatedSlot, lotId)) return;
       const raw = updatedSlot.slotCode || updatedSlot.code || updatedSlot.id || '';
       const clean = raw.replace(/^(\d+|G|F\d+|B1|B2)-/i, '').trim();
       if (!clean) return;
@@ -386,7 +387,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
     return () => {
       unsub();
     };
-  }, []);
+  }, [lotId]);
 
   const handleSlotSelect = useCallback(
     (slot: any) => {

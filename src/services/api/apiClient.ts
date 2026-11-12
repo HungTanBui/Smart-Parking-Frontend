@@ -41,6 +41,8 @@ export class ApiError extends Error {
 
 export interface RequestOptions extends RequestInit {
   baseUrl?: string;
+  /** 'blob' returns the raw body as `data` (protected images), still with the 401 refresh. */
+  responseType?: 'blob';
 }
 
 export type SessionEndReason = 'expired' | 'elsewhere';
@@ -135,6 +137,10 @@ async function send<T>(
       ...options,
       headers,
     });
+
+    if (response.ok && options.responseType === 'blob') {
+      return { success: true, message: 'OK', data: (await response.blob()) as unknown as T };
+    }
 
     const contentType = typeof response?.headers?.get === 'function' ? (response.headers.get('content-type') || '') : '';
     if (response.ok && (contentType.includes('text/html') || contentType.includes('text/plain'))) {

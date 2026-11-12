@@ -17,6 +17,7 @@ import {
 } from '@/services/api/payment.service';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { toast } from 'sonner';
+import { getVnpayReturnUrl } from '@/services/api/paymentReturn';
 
 export interface BookingPaymentModalProps {
   booking: BookingReservation | null;
@@ -124,7 +125,7 @@ export const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
         orderInfo: `Thanh toan dat cho ${activeBooking.bookingCode}`,
         paymentType: PaymentType.BookingDeposit,
         orderReferenceId: activeBooking.id,
-        returnUrl: `${window.location.origin}/payment/vnpay-return`,
+        returnUrl: getVnpayReturnUrl(),
       });
       if (res.success && res.data?.paymentUrl) {
         window.location.href = res.data.paymentUrl;

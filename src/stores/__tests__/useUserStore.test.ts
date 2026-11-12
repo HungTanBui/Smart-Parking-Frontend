@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useUserStore, normalizeRole, getRoleHome, ROLE_LABELS } from '../useUserStore';
 import { userService } from '@/services/api/user.service';
+import { authService } from '@/services/api/auth.service';
+import { useWalletStore } from '../useWalletStore';
+import { useNotificationStore } from '../useNotificationStore';
 
 describe('useUserStore and role helpers', () => {
   beforeEach(() => {
@@ -114,6 +117,43 @@ describe('useUserStore and role helpers', () => {
 
       // Assert
       expect(useUserStore.getState().role).toBe('admin');
+    });
+
+    it('logout revokes the server session, then wipes wallet data, notifications and tokens', async () => {
+      const logoutSpy = vi.spyOn(authService, 'logout').mockResolvedValue({ success: true, message: 'ok' } as any);
+      useUserStore.getState().login({ userId: 'U-1', email: 'test@spacein.vn', accessToken: 't1' });
+      localStorage.setItem('spacein_wallet_storage_v4', '{"wallet":{}}');
+      localStorage.setItem('spacein_wallet_idempotency_v4', '{}');
+      useNotificationStore.getState().setUnreadCount(5);
+
+      useUserStore.getState().logout();
+
+      expect(logoutSpy).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('spacein_wallet_storage_v4')).toBeNull();
+      expect(localStorage.getItem('spacein_wallet_idempotency_v4')).toBeNull();
+      expect(useWalletStore.getState().wallet).toBeNull();
+      expect(useNotificationStore.getState().unreadCount).toBe(0);
+      expect(localStorage.getItem('spacein_access_token')).toBeNull();
+    });
+
+    it('logout still signs out locally when the server call fails (offline)', async () => {
+      vi.spyOn(authService, 'logout').mockRejectedValue(new Error('offline'));
+      useUserStore.getState().login({ userId: 'U-1', email: 'test@spacein.vn', accessToken: 't1' });
+
+      useUserStore.getState().logout();
+      await Promise.resolve();
+
+      expect(useUserStore.getState().isLoggedIn).toBe(false);
+      expect(localStorage.getItem('spacein_access_token')).toBeNull();
+    });
+
+    it('logout({ remote: false }) does not call the server (session already ended)', () => {
+      const logoutSpy = vi.spyOn(authService, 'logout').mockResolvedValue({ success: true, message: 'ok' } as any);
+      useUserStore.getState().login({ userId: 'U-1', email: 'test@spacein.vn', accessToken: 't1' });
+
+      useUserStore.getState().logout({ remote: false });
+
+      expect(logoutSpy).not.toHaveBeenCalled();
     });
 
     it('logout should clear localStorage and reset state', () => {

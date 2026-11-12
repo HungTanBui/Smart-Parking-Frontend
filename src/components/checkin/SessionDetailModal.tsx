@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { SessionImage } from './SessionImage';
 import {
   X,
   Clock,
@@ -226,7 +227,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   >
                     {entryFullSrc && !entryFullError ? (
                       <>
-                        <img
+                        <SessionImage
                           src={entryFullSrc}
                           alt="Toàn xe lúc vào"
                           onError={() => setEntryFullError(true)}
@@ -259,7 +260,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   >
                     {entryPlateSrc && !entryPlateError ? (
                       <>
-                        <img
+                        <SessionImage
                           src={entryPlateSrc}
                           alt="Cắt biển số lúc vào"
                           onError={() => setEntryPlateError(true)}
@@ -320,7 +321,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       >
                         {exitFullSrc && !exitFullError ? (
                           <>
-                            <img
+                            <SessionImage
                               src={exitFullSrc}
                               alt="Toàn xe lúc ra"
                               onError={() => setExitFullError(true)}
@@ -353,7 +354,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       >
                         {exitPlateSrc && !exitPlateError ? (
                           <>
-                            <img
+                            <SessionImage
                               src={exitPlateSrc}
                               alt="Cắt biển số lúc ra"
                               onError={() => setExitPlateError(true)}
@@ -549,7 +550,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               </button>
             </div>
             <div className="flex-1 min-h-0 flex items-center justify-center bg-black/10 rounded-xl p-2 overflow-hidden">
-              <img
+              <SessionImage
                 src={zoomImage.src}
                 alt={zoomImage.title}
                 className="max-w-full max-h-[78vh] object-contain rounded-lg shadow-sm"

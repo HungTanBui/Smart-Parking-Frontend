@@ -117,7 +117,8 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
     renderWithLotId('lot-central', '?view=2d');
 
     expect(screen.getByTestId('mock-indoor-svg-map')).toBeInTheDocument();
-    expect(screen.getByText('Indoor SVG Map for lot-central')).toBeInTheDocument();
+    // 2D maps receive the backend lot code, since the slots API rejects unknown aliases with 404.
+    expect(screen.getByText('Indoor SVG Map for bai-xe-nguyen-hue')).toBeInTheDocument();
 
     // Floor list must contain multi-floor structure
     expect(screen.getByText('Tầng G')).toBeInTheDocument();

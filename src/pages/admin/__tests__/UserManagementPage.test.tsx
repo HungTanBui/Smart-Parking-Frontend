@@ -123,6 +123,13 @@ describe('UserManagementPage', () => {
       target: { value: 'new@example.com' },
     });
 
+    // A missing password is rejected on the client: the backend has no default one.
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+    expect(createSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByPlaceholderText('Nhập mật khẩu khởi tạo'), {
+      target: { value: 'Init@1234' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
 
     await waitFor(() => {
@@ -130,6 +137,7 @@ describe('UserManagementPage', () => {
         expect.objectContaining({
           fullName: 'New Account',
           email: 'new@example.com',
+          password: 'Init@1234',
           role: 'user',
           isActive: true,
         })

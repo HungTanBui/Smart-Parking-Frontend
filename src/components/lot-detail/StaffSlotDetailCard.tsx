@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { SessionImage } from '@/components/checkin/SessionImage';
 import {
   X,
   Car,
@@ -211,7 +212,7 @@ export const StaffSlotDetailCard: React.FC<StaffSlotDetailCardProps> = ({
                   >
                     {activeSession?.entryCroppedPlateUrl ? (
                       <>
-                        <img
+                        <SessionImage
                           src={activeSession.entryCroppedPlateUrl}
                           alt="Ảnh biển số xe"
                           className="w-full h-full object-cover transition-transform group-hover:scale-105"
@@ -241,7 +242,7 @@ export const StaffSlotDetailCard: React.FC<StaffSlotDetailCardProps> = ({
                   >
                     {activeSession?.entryFullImageUrl ? (
                       <>
-                        <img
+                        <SessionImage
                           src={activeSession.entryFullImageUrl}
                           alt="Ảnh toàn xe"
                           className="w-full h-full object-cover transition-transform group-hover:scale-105"
@@ -339,7 +340,7 @@ export const StaffSlotDetailCard: React.FC<StaffSlotDetailCardProps> = ({
             >
               <X size={18} />
             </button>
-            <img
+            <SessionImage
               src={zoomImageUrl}
               alt="Ảnh phóng to"
               className="w-full h-auto max-h-[80vh] object-contain rounded-xl"

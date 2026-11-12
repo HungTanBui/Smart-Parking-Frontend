@@ -36,7 +36,6 @@ export interface ManagerAccount {
   userId: string;
   email: string;
   fullName: string;
-  phoneNumber?: string | null;
   isActive: boolean;
 }
 
@@ -118,11 +117,11 @@ export const userService = {
   },
 
   /**
-   * Cập nhật thông tin nhân viên bởi Admin/Manager (Họ và tên, SĐT, Email, Mật khẩu)
+   * Cập nhật thông tin nhân viên bởi Admin/Manager (Họ và tên, SĐT). Email và mật khẩu do nhân viên tự đổi.
    */
   async updateStaffUser(
     userId: string,
-    data: { fullName?: string; phoneNumber?: string; email?: string; password?: string }
+    data: { fullName?: string; phoneNumber?: string }
   ): Promise<ApiResponse<any>> {
     return apiClient.patch<any>(`/user/staff/${userId}`, data);
   },
@@ -145,7 +144,6 @@ export interface StaffUserItem {
   status: boolean;
   roleName: string;
   createdAt: string;
-  password?: string;
   currentAssignment?: StaffCurrentAssignment | null;
 }
 

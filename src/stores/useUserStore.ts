@@ -3,6 +3,9 @@ import { userService } from '@/services/api/user.service';
 import { staffAssignmentService } from '@/services/api/staff-assignment.service';
 import { useParkingLotStore } from './useParkingLotStore';
 import { configureAuth, type SessionEndReason } from '@/services/api/apiClient';
+import { authService } from '@/services/api/auth.service';
+import { useWalletStore } from './useWalletStore';
+import { useNotificationStore } from './useNotificationStore';
 
 export type UserRole = 'guest' | 'user' | 'manager' | 'staff' | 'admin' | 'customer';
 
@@ -190,7 +193,8 @@ interface UserState {
     accessToken?: string;
     refreshToken?: string;
   }) => void;
-  logout: () => void;
+  /** remote=false skips POST /auth/logout (the session is already gone: expired or replaced elsewhere). */
+  logout: (options?: { remote?: boolean }) => void;
 }
 
 const readSessionSnapshot = () => {
@@ -397,14 +401,22 @@ export const useUserStore = create<UserState>((set) => ({
     });
   },
 
-  logout: () => {
+  logout: (options) => {
     if (typeof window !== 'undefined') {
+      // Must run before the token is removed: the request reads it synchronously.
+      if (options?.remote !== false && localStorage.getItem('spacein_access_token')) {
+        void authService.logout().catch(() => {
+          // Offline or already revoked: local sign-out proceeds either way.
+        });
+      }
       localStorage.removeItem('spacein_is_logged_in');
       localStorage.removeItem('spacein_user');
       localStorage.removeItem('spacein_access_token');
       localStorage.removeItem('spacein_refresh_token');
     }
     useParkingLotStore.getState().setActiveLot(null);
+    useWalletStore.getState().reset();
+    useNotificationStore.getState().reset();
     set({
       userId: null,
       userName: 'Khách vãng lai',
@@ -458,7 +470,7 @@ export const sessionHandlers = {
   onSessionEnded: (reason: SessionEndReason) => {
     // Several requests can fail together: log out and redirect once
     if (!useUserStore.getState().isLoggedIn) return;
-    useUserStore.getState().logout();
+    useUserStore.getState().logout({ remote: false });
     window.location.assign(`/login?reason=${reason}`);
   },
 };

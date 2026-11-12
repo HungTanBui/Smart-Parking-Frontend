@@ -4,8 +4,6 @@ import {
   RefreshCw,
   Clock,
   User,
-  Eye,
-  EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -78,9 +76,8 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
   // Editable personnel fields
   const [editFullName, setEditFullName] = useState('');
   const [editPhoneNumber, setEditPhoneNumber] = useState('');
+  // Email is shown read-only: staff change it themselves in their profile.
   const [editEmail, setEditEmail] = useState('');
-  const [editPassword, setEditPassword] = useState('Staff@123456');
-  const [showPassword, setShowPassword] = useState(false);
 
   const loadData = async () => {
     setIsLoading(true);
@@ -155,8 +152,6 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
       setEditFullName(selectedStaffObj.fullName || '');
       setEditPhoneNumber(selectedStaffObj.phoneNumber || '');
       setEditEmail(selectedStaffObj.email || '');
-      setEditPassword(selectedStaffObj.password || 'Staff@123456');
-      setShowPassword(false);
     }
   }, [isOpen, selectedStaffObj]);
 
@@ -173,9 +168,7 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
   const isProfileChanged = Boolean(
     selectedStaffObj &&
     (editFullName.trim() !== (selectedStaffObj.fullName || '').trim() ||
-      editPhoneNumber.trim() !== (selectedStaffObj.phoneNumber || '').trim() ||
-      editEmail.trim() !== (selectedStaffObj.email || '').trim() ||
-      (editPassword && editPassword !== (selectedStaffObj.password || 'Staff@123456')))
+      editPhoneNumber.trim() !== (selectedStaffObj.phoneNumber || '').trim())
   );
 
   // Detect changes in parking lot assignment
@@ -199,11 +192,6 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
       return;
     }
 
-    if (isProfileChanged && !editEmail.trim()) {
-      toast.error('Email nhân viên không được để trống.');
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       let profileUpdated = false;
@@ -214,8 +202,6 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
           const profileRes = await userService.updateStaffUser(effectiveStaffUserId.trim(), {
             fullName: editFullName.trim(),
             phoneNumber: editPhoneNumber.trim() || undefined,
-            email: editEmail.trim(),
-            password: editPassword.trim() || undefined,
           });
           if (profileRes.success !== false) {
             profileUpdated = true;
@@ -368,57 +354,32 @@ export const StaffTransferModal: React.FC<StaffTransferModalProps> = ({
 
           {/* 2. Email đăng nhập */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
-              Email đăng nhập <span className="text-rose-500">*</span>
+            <label htmlFor="staff-transfer-email" className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+              Email đăng nhập
             </label>
             <input
+              id="staff-transfer-email"
               type="email"
               value={editEmail}
-              onChange={(e) => setEditEmail(e.target.value)}
-              placeholder="nhanvien@spacein.vn"
-              className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all font-medium"
-              required
+              readOnly
+              aria-describedby="staff-transfer-email-hint"
+              className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-muted)] font-medium cursor-not-allowed"
             />
+            <p id="staff-transfer-email-hint" className="mt-1 text-[11px] text-[var(--text-muted)]">Nhân viên tự đổi email trong hồ sơ.</p>
           </div>
 
-          {/* 3. Số điện thoại & Mật khẩu khởi tạo */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
-                Số điện thoại
-              </label>
-              <input
-                type="tel"
-                value={editPhoneNumber}
-                onChange={(e) => setEditPhoneNumber(e.target.value)}
-                placeholder="0912 345 678"
-                className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all font-medium"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
-                Mật khẩu khởi tạo <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={editPassword}
-                  onChange={(e) => setEditPassword(e.target.value)}
-                  placeholder="Tối thiểu 6 ký tự"
-                  className="w-full pl-3.5 pr-10 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all font-medium"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
-                  title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-            </div>
+          {/* 3. Số điện thoại */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+              Số điện thoại
+            </label>
+            <input
+              type="tel"
+              value={editPhoneNumber}
+              onChange={(e) => setEditPhoneNumber(e.target.value)}
+              placeholder="0912 345 678"
+              className="w-full px-3.5 py-2.5 bg-[var(--bg-page)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--primary)] transition-all font-medium"
+            />
           </div>
 
           {/* 4. Chỉ định bãi làm việc (Select Dropdown) */}

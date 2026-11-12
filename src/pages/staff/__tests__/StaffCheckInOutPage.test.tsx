@@ -1,9 +1,12 @@
 import React from 'react';
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import StaffCheckInOutPage, { StaffCheckInOutPageProps } from '../StaffCheckInOutPage';
-import { MOCK_SCENARIOS } from '@/services/api/checkin.service';
+import { MOCK_SCENARIOS } from '@/test/fixtures/checkinScenarios';
+import { checkinService } from '@/services/api/checkin.service';
+import { ApiError } from '@/services/api/apiClient';
+import { toast } from 'sonner';
 
 const renderPage = (props?: StaffCheckInOutPageProps) =>
   render(
@@ -13,6 +16,10 @@ const renderPage = (props?: StaffCheckInOutPageProps) =>
   );
 
 describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('renders default empty state waiting for vehicles on both lanes with full dropzones', () => {
     renderPage();
 
@@ -70,5 +77,57 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
     expect(
       screen.getByText(/Ảnh Làn Vào: Kéo thả hoặc bấm chọn ảnh/i)
     ).toBeDefined();
+  });
+
+  it('asks for confirmation on PLATE_MISMATCH and resends with confirmPlateMismatch', async () => {
+    const spy = vi
+      .spyOn(checkinService, 'confirmCheckOut')
+      .mockResolvedValueOnce({ success: false, message: 'mismatch', plateMismatch: true })
+      .mockResolvedValueOnce({ success: true, message: 'Đã cho xe ra' });
+    renderPage({
+      initialCheckOutState: 'success',
+      initialCheckOutData: MOCK_SCENARIOS.success.checkout,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận Check-out/i }));
+    expect(await screen.findByText('Biển số ra khác biển số vào. Vẫn cho xe ra?')).toBeDefined();
+    expect(spy.mock.calls[0][0]).not.toHaveProperty('totalFee');
+    expect(spy.mock.calls[0][0].confirmPlateMismatch).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: /Vẫn cho xe ra/i }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    expect(spy.mock.calls[1][0].confirmPlateMismatch).toBe(true);
+  });
+
+  it('shows an error state with manual entry (no sample plate) when recognition fails', async () => {
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockRejectedValue(new Error('down'));
+    const { container } = renderPage();
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['x'], 'cam.jpg', { type: 'image/jpeg' });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => expect(checkinService.recognizeVehiclePlate).toHaveBeenCalled());
+    await waitFor(() => {
+      const plate = document.getElementById('plate-in-checkin') as HTMLInputElement;
+      expect(plate.value).toBe('');
+    });
+    expect(screen.queryByDisplayValue('51K-882.99')).toBeNull();
+  });
+  it('reports a lot-access refusal instead of a plate-reading error', async () => {
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockRejectedValue(
+      new ApiError('Vui lòng chọn bãi', 400, undefined, 'LOT_ID_REQUIRED')
+    );
+    const toastError = vi.spyOn(toast, 'error');
+    const { container } = renderPage();
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'cam.jpg', { type: 'image/jpeg' })] } });
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith('Chưa chọn bãi đỗ đang trực. Vui lòng chọn bãi trước khi soát vé.')
+    );
+    expect(screen.queryByText('Lỗi đọc biển')).toBeNull();
+    expect(screen.getAllByText('Chờ xe...').length).toBe(2);
   });
 });

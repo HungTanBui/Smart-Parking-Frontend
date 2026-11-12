@@ -6,6 +6,7 @@ import {
   normalizeSlotType,
   ParkingSlotApiDto,
 } from '../parking-spot.service';
+import { ApiError, parkingApiClient } from '../apiClient';
 
 describe('ParkingSpotService and status enum mappings', () => {
   beforeEach(() => {
@@ -54,7 +55,7 @@ describe('ParkingSpotService and status enum mappings', () => {
       const result = await ParkingSpotService.getSlots();
 
       // Assert
-      expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/slots$/));
+      expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/slots$/), expect.anything());
       expect(result).toEqual(mockSlots);
     });
 
@@ -85,7 +86,8 @@ describe('ParkingSpotService and status enum mappings', () => {
 
       // Assert
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/slots/floor-number/2')
+        expect.stringContaining('/slots/floor-number/2'),
+        expect.anything()
       );
       expect(result).toHaveLength(1);
     });
@@ -182,27 +184,25 @@ describe('ParkingSpotService and status enum mappings', () => {
   });
 
   describe('ParkingSpotService.updateSlotStatus', () => {
-    it('should send PATCH request with status and plate number', async () => {
+    it('should PATCH through the authenticated client with status and plate number only', async () => {
       // Arrange
       const mockResult = { success: true, message: 'Status updated' };
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => mockResult,
-      });
+      const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValue(mockResult as any);
 
       // Act
-      const result = await ParkingSpotService.updateSlotStatus('A-01', 2, '29A-123.45');
+      const result = await ParkingSpotService.updateSlotStatus('A-01', 2, '29A-123.45', { lotId: 'lot-1' });
 
       // Assert
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/slots/A-01/status'),
-        expect.objectContaining({
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: 2, plateNumber: '29A-123.45' }),
-        })
-      );
+      expect(patchSpy).toHaveBeenCalledWith('/slots/A-01/status?lotId=lot-1', {
+        status: 2,
+        plateNumber: '29A-123.45',
+      });
       expect(result).toEqual(mockResult);
+    });
+
+    it('should propagate errors instead of swallowing them', async () => {
+      vi.spyOn(parkingApiClient, 'patch').mockRejectedValue(new ApiError('Không có quyền', 403));
+      await expect(ParkingSpotService.updateSlotStatus('A-01', 2)).rejects.toThrow('Không có quyền');
     });
   });
 });

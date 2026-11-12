@@ -33,7 +33,8 @@ export interface CreateUserDto {
   email: string;
   fullName: string;
   phoneNumber?: string;
-  password?: string;
+  /** Required by the backend: there is no default password any more. */
+  password: string;
   role: ManagedUserRole;
   isActive?: boolean;
 }
