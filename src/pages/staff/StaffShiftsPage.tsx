@@ -12,7 +12,6 @@ import FaceEnrollmentSection from '@/components/staff/shifts/FaceEnrollmentSecti
 import {
   attendanceHistoryRange,
   describeShiftError,
-  formatDateTime,
   formatTime,
   pendingReviewReasons,
   vnWeekRange,
@@ -214,13 +213,6 @@ const StaffShiftsPage: React.FC = () => {
         />
         </div>
         </div>
-
-        <p className="text-center text-[11px] text-[var(--text-muted)]">
-          Dữ liệu khuôn mặt chỉ dùng để chấm công, không lưu ảnh của bạn trong trình duyệt.
-          {current?.attendance?.clockInAt
-            ? ` Lần vào ca gần nhất: ${formatDateTime(current.attendance.clockInAt)}.`
-            : ''}
-        </p>
       </main>
 
       {clocking && current && (

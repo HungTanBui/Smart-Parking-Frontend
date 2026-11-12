@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, FileClock, History } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, FileClock, History } from 'lucide-react';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { formatMinutes, formatTime, formatWorkDate } from './shiftFormat';
 import {
@@ -27,7 +27,7 @@ export const AttendanceHistory: React.FC<AttendanceHistoryProps> = ({
 }) => {
   const empty = !loading && !error && items.length === 0;
   // Số ca mỗi trang vừa phần màn hình còn lại, để trang không phải cuộn dọc.
-  const fit = useFitRows<HTMLUListElement>({ rowSelector: 'li', fallbackRow: 84, reserve: 125, min: 1 });
+  const fit = useFitRows<HTMLUListElement>({ rowSelector: 'li', fallbackRow: 112, reserve: 125, min: 1 });
   const [page, setPage] = useState(1);
   const paged = pageOf(items, page, fit.count);
 
@@ -64,33 +64,52 @@ export const AttendanceHistory: React.FC<AttendanceHistoryProps> = ({
             const canCorrect =
               shift.phase === 'Finished' || shift.phase === 'MissingClockOut' || shift.phase === 'Absent';
             return (
-              <li key={shift.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
+              <li key={shift.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-sm font-semibold text-[var(--text-main)]">
+                  <p className="min-w-0 truncate text-base font-bold text-[var(--text-main)]">
                     {shift.shiftName}
-                    <span className="ml-1.5 font-normal text-[var(--text-muted)]">{formatWorkDate(shift.workDate)}</span>
+                    <span className="ml-2 font-normal text-[var(--text-muted)]">{formatWorkDate(shift.workDate)}</span>
                   </p>
                   <div className="flex shrink-0 items-center gap-1">
                     <PhaseBadge phase={shift.phase} />
                     {attendance && <ReviewBadge status={attendance.reviewStatus} />}
                   </div>
                 </div>
-                <p className="text-xs tabular-nums text-[var(--text-muted)]">
-                  Vào <b className="text-[var(--text-main)]">{formatTime(attendance?.clockInAt)}</b>
-                  {' · '}Ra <b className="text-[var(--text-main)]">{formatTime(attendance?.clockOutAt)}</b>
-                  {' · '}Làm <b className="text-[var(--text-main)]">{attendance ? formatMinutes(attendance.workedMinutes) : '—'}</b>
-                  {attendance && attendance.nightMinutes > 0 && (
-                    <>
-                      {' · '}Đêm <b className="text-[var(--text-main)]">{formatMinutes(attendance.nightMinutes)}</b>
-                    </>
-                  )}
-                </p>
+
+                <div className="grid grid-cols-[auto_1fr] gap-x-4 text-sm tabular-nums">
+                  <div className="flex flex-col border-r border-[var(--border-main)] pr-4">
+                    <span className="text-xs text-[var(--text-muted)]">Giờ làm</span>
+                    <span className="text-[var(--text-main)]">
+                      Vào <b>{formatTime(attendance?.clockInAt)}</b> → Ra <b>{formatTime(attendance?.clockOutAt)}</b>
+                    </span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-xs text-[var(--text-muted)]">Tổng</span>
+                    <span className="text-[var(--text-main)]">
+                      <b>{attendance ? formatMinutes(attendance.workedMinutes) : '—'}</b>
+                      {attendance && attendance.nightMinutes > 0 && (
+                        <span className="ml-2 border-l border-[var(--border-main)] pl-2 text-[var(--text-muted)]">
+                          Đêm {formatMinutes(attendance.nightMinutes)}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </div>
+
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                     {attendance ? <FaceBadge face={attendance.clockInFace} /> : <WorkedMinutes label="Chưa chấm công" />}
-                    {shift.isLate && <span className="text-[var(--status-res)]">Muộn {shift.lateMinutes} phút</span>}
+                    {shift.isLate && (
+                      <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
+                        <AlertTriangle className="size-3.5" aria-hidden="true" />
+                        Vào muộn {shift.lateMinutes} phút
+                      </span>
+                    )}
                     {shift.isEarlyLeave && (
-                      <span className="text-[var(--status-res)]">Ra sớm {shift.earlyLeaveMinutes} phút</span>
+                      <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
+                        <AlertTriangle className="size-3.5" aria-hidden="true" />
+                        Ra sớm {shift.earlyLeaveMinutes} phút
+                      </span>
                     )}
                     {(attendance?.clockInOutsideGeofence || attendance?.clockOutOutsideGeofence) && <OutsideGeofenceNote />}
                   </div>
@@ -98,9 +117,9 @@ export const AttendanceHistory: React.FC<AttendanceHistoryProps> = ({
                     <button
                       type="button"
                       onClick={() => onCorrection(shift)}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] px-2 py-1 text-[11px] font-semibold text-[var(--text-main)] transition-colors hover:bg-[var(--bg-surface-hover)]"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--text-main)] transition-colors hover:bg-[var(--bg-surface-hover)]"
                     >
-                      <FileClock className="size-3" aria-hidden="true" />
+                      <FileClock className="size-3.5" aria-hidden="true" />
                       Giải trình
                     </button>
                   )}
