@@ -58,6 +58,9 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
 
     // SVG root and canvas surface
     expect(container.querySelector('svg[aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"]')).toBeInTheDocument();
+    // role=img would hide the slot buttons (axe nested-interactive)
+    expect(container.querySelector('svg[role="group"][aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"]')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Ô B/ }).length).toBeGreaterThan(0);
     expect(container.querySelector('[data-lot-surface="true"]')).toBeInTheDocument();
 
     // Check key slots

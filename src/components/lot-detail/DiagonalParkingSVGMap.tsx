@@ -8,6 +8,7 @@ import { getSlotVisuals } from '@/utils/slotVisuals';
 import { useUserStore } from '@/stores/useUserStore';
 import { buildDiagonalRoute, walkFacing } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
+import { slotStatusLabel } from './slotStatusLabel';
 
 export { walkFacing };
 
@@ -393,9 +394,10 @@ const DiagonalSlotItem = React.memo<DiagonalSlotItemProps>(({
       data-parking-slot="true"
       data-slot-id={slot.id}
       role="button"
+      aria-pressed={isSelected}
       tabIndex={0}
-      aria-label={`${slot.id}, ${adminSpot?.status || currentStatus}, ${slot.zoneName}`}
-      className="cursor-pointer outline-none select-none transition-transform"
+      aria-label={`Ô ${slot.id}, ${slotStatusLabel(adminSpot?.status || currentStatus)}, ${slot.zoneName}`}
+      className="cursor-pointer select-none transition-transform outline-none focus-visible:[&>rect]:stroke-sky-500 focus-visible:[&>rect]:[stroke-width:3px] focus-visible:[&>rect]:[vector-effect:non-scaling-stroke]"
       filter={filter}
       onMouseEnter={() => onHover(slot.id)}
       onMouseLeave={() => onLeave(slot.id)}
@@ -731,7 +733,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
           xmlns="http://www.w3.org/2000/svg"
           className="h-full w-full max-h-[92vh]"
           preserveAspectRatio="xMidYMid meet"
-          role="img"
+          role="group"
           aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời D"
         >
           <defs>
@@ -778,6 +780,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
               route={guideRoute}
               slotLength={4.85}
               pathRef={guidePathRef}
+              slotLabel={guideTarget?.id}
             />
           )}
         </svg>
