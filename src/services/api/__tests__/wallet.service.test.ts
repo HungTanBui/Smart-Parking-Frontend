@@ -231,8 +231,18 @@ describe('wallet.service API integration', () => {
               description: 'Thanh toán giữ chỗ',
               createdAt: '2026-11-05T05:30:00Z',
             },
+            {
+              id: 'tx-adjustment-3',
+              transactionType: 'Adjustment',
+              amount: 300000,
+              balanceBefore: 300000,
+              balanceAfter: 0,
+              status: 'Completed',
+              description: 'Điều chỉnh số dư ví theo yêu cầu người dùng',
+              createdAt: '2026-11-05T06:00:00Z',
+            },
           ],
-          totalCount: 2,
+          totalCount: 3,
           page: 1,
           pageSize: 20,
           totalPages: 1,
@@ -243,13 +253,16 @@ describe('wallet.service API integration', () => {
 
       expect(res.ok).toBe(true);
       if (res.ok) {
-        expect(res.data.items.length).toBe(2);
+        expect(res.data.items.length).toBe(3);
         // Topup amount is positive
         expect(res.data.items[0].type).toBe('topup');
         expect(res.data.items[0].amount).toBe(200000);
         // Payment amount is negative
         expect(res.data.items[1].type).toBe('reservation_fee');
         expect(res.data.items[1].amount).toBe(-50000);
+        expect(res.data.items[2].type).toBe('adjustment');
+        expect(res.data.items[2].title).toBe('Điều chỉnh số dư ví');
+        expect(res.data.items[2].amount).toBe(-300000);
       }
     });
 
@@ -343,4 +356,3 @@ describe('wallet.service API integration', () => {
     });
   });
 });
-

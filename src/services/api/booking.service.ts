@@ -103,6 +103,78 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
   };
 }
 
+const parseWallClockDateTime = (date: string, time: string): number | null => {
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const timeParts = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!dateParts || !timeParts) return null;
+
+  const [, yearText, monthText, dayText] = dateParts;
+  const [, hourText, minuteText] = timeParts;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const dayStartMs = Date.UTC(year, month - 1, day);
+  const parsedDate = new Date(dayStartMs);
+
+  if (
+    parsedDate.getUTCFullYear() !== year ||
+    parsedDate.getUTCMonth() !== month - 1 ||
+    parsedDate.getUTCDate() !== day ||
+    hour > 23 ||
+    minute > 59
+  ) {
+    return null;
+  }
+
+  return dayStartMs + (hour * 60 + minute) * 60_000;
+};
+
+const countOvernightPeriods = (
+  startDate?: string,
+  startTime?: string,
+  endDate?: string,
+  endTime?: string,
+  overnightStart = '22:00',
+  overnightEnd = '06:00'
+): number => {
+  if (!startDate || !startTime || !endDate || !endTime) return 0;
+
+  const startMs = parseWallClockDateTime(startDate, startTime);
+  const endMs = parseWallClockDateTime(endDate, endTime);
+  const overnightStartMs = parseWallClockDateTime('2000-01-01', overnightStart);
+  const overnightEndMs = parseWallClockDateTime('2000-01-01', overnightEnd);
+  if (startMs === null || endMs === null || endMs <= startMs) return 0;
+  if (overnightStartMs === null || overnightEndMs === null) return 0;
+
+  const millisecondsPerDay = 24 * 60 * 60 * 1000;
+  const startOfDayMs = Date.UTC(
+    Number(startDate.slice(0, 4)),
+    Number(startDate.slice(5, 7)) - 1,
+    Number(startDate.slice(8, 10))
+  );
+  const endOfDayMs = Date.UTC(
+    Number(endDate.slice(0, 4)),
+    Number(endDate.slice(5, 7)) - 1,
+    Number(endDate.slice(8, 10))
+  );
+  const startMinuteOfDay = (overnightStartMs % millisecondsPerDay) / 60_000;
+  const endMinuteOfDay = (overnightEndMs % millisecondsPerDay) / 60_000;
+  const spansMidnight = startMinuteOfDay > endMinuteOfDay;
+  let count = 0;
+
+  for (let dayMs = startOfDayMs - millisecondsPerDay; dayMs <= endOfDayMs; dayMs += millisecondsPerDay) {
+    const windowStartMs = dayMs + startMinuteOfDay * 60_000;
+    const windowEndMs = dayMs + (spansMidnight ? millisecondsPerDay : 0) + endMinuteOfDay * 60_000;
+    if (startMs < windowEndMs && endMs > windowStartMs) {
+      count += 1;
+    }
+  }
+
+  return count;
+};
+
 /**
  * Checks if a booking time interval intersects the overnight window (default 22:00 - 06:00)
  */
@@ -114,29 +186,7 @@ export const checkIsOvernightWindow = (
   overnightStart = '22:00',
   overnightEnd = '06:00'
 ): boolean => {
-  if (!startDate || !startTime || !endDate || !endTime) return false;
-  try {
-    const startMs = new Date(`${startDate}T${startTime}:00`).getTime();
-    const endMs = new Date(`${endDate}T${endTime}:00`).getTime();
-    if (isNaN(startMs) || isNaN(endMs) || endMs <= startMs) return false;
-
-    const [onStartH] = overnightStart.split(':').map(Number);
-    const [onEndH] = overnightEnd.split(':').map(Number);
-
-    let cur = startMs;
-    while (cur < endMs) {
-      const d = new Date(cur);
-      const h = d.getHours();
-      const m = d.getMinutes();
-      if (h >= onStartH || h < onEndH || (h === onEndH && m === 0)) {
-        return true;
-      }
-      cur += 30 * 60 * 1000;
-    }
-    return false;
-  } catch {
-    return false;
-  }
+  return countOvernightPeriods(startDate, startTime, endDate, endTime, overnightStart, overnightEnd) > 0;
 };
 
 /**
@@ -263,16 +313,15 @@ export const bookingService = {
   },
 
   /**
-   * Tính toán phí đặt chỗ và tạm tính tiền gửi xe responsive theo biểu phí bãi đỗ (LotPricingPolicy)
+   * Tính toán tiền gửi xe tạm tính theo biểu phí bãi đỗ (LotPricingPolicy)
    */
   calculateFees(
     durationHours: number,
-    slotType: 'standard' | 'ev' = 'standard',
+    _slotType: 'standard' | 'ev' = 'standard',
     pricing?: LotPricingPolicy | null,
     dateParams?: { startDate?: string; startTime?: string; endDate?: string; endTime?: string },
     bookingType: 'hourly' | 'monthly' = 'hourly'
   ): {
-    reservationFee: number;
     estimatedParkingFee: number;
     overnightFee: number;
     totalFee: number;
@@ -283,7 +332,6 @@ export const bookingService = {
     if (bookingType === 'monthly') {
       const monthlyFee = pricing?.monthlyFee && pricing.monthlyFee > 0 ? pricing.monthlyFee : 1600000;
       return {
-        reservationFee: 0,
         estimatedParkingFee: monthlyFee,
         overnightFee: 0,
         totalFee: monthlyFee,
@@ -293,46 +341,68 @@ export const bookingService = {
       };
     }
 
-    const reservationFee = 15000;
-    const baseHourly = pricing?.hourlyPrice && pricing.hourlyPrice > 0 ? pricing.hourlyPrice : 20000;
-    const hourlyRate = slotType === 'ev' ? (baseHourly === 20000 ? 30000 : Math.round(baseHourly * 1.5)) : baseHourly;
-    const safeHours = Math.max(0.25, durationHours);
-
-    const durationMinutes = Math.round(safeHours * 60);
-    const graceMinutes = pricing?.graceMinutes && pricing.graceMinutes > 0 ? pricing.graceMinutes : 15;
-    const isGraceApplied = durationMinutes <= graceMinutes;
-
-    let estimatedParkingFee = Math.round(safeHours * hourlyRate);
-    if (isGraceApplied) {
-      estimatedParkingFee = 0;
-    }
-
-    let isOvernightApplied = false;
-    let overnightFee = 0;
-    if (dateParams?.startDate && dateParams?.startTime && dateParams?.endDate && dateParams?.endTime) {
-      isOvernightApplied = checkIsOvernightWindow(
-        dateParams.startDate,
-        dateParams.startTime,
-        dateParams.endDate,
-        dateParams.endTime,
-        pricing?.overnightStart || '22:00',
-        pricing?.overnightEnd || '06:00'
-      );
-      if (isOvernightApplied) {
-        overnightFee = pricing?.overnightFee && pricing.overnightFee > 0 ? pricing.overnightFee : 50000;
+    // Reservation pricing is based on the lot tariff; the booking API does not apply EV multipliers or grace discounts.
+    const hourlyRate = pricing?.hourlyPrice && pricing.hourlyPrice > 0 ? pricing.hourlyPrice : 10000;
+    const { startDate, startTime, endDate, endTime } = dateParams ?? {};
+    let durationFromDates: number | null = null;
+    if (startDate && startTime && endDate && endTime) {
+      const startMs = parseWallClockDateTime(startDate, startTime);
+      const endMs = parseWallClockDateTime(endDate, endTime);
+      if (startMs !== null && endMs !== null) {
+        durationFromDates = (endMs - startMs) / 60_000;
       }
     }
+    const rawMinutes = durationFromDates ?? durationHours * 60;
+    const durationMinutes = Number.isFinite(rawMinutes) && rawMinutes > 0
+      ? Math.max(1, Math.ceil(rawMinutes))
+      : 0;
+    const roundingMinutes = pricing?.roundingMinutes && pricing.roundingMinutes > 0 ? pricing.roundingMinutes : 15;
+    const roundedMinutes = durationMinutes > 0
+      ? Math.ceil(durationMinutes / roundingMinutes) * roundingMinutes
+      : 0;
+    const firstBlockMinutes = pricing?.firstBlockMinutes && pricing.firstBlockMinutes > 0 ? pricing.firstBlockMinutes : 90;
+    const firstBlockPrice = pricing?.firstBlockPrice && pricing.firstBlockPrice > 0 ? pricing.firstBlockPrice : 30000;
+    const extendedBlockMinutes = pricing?.extendedBlockMinutes && pricing.extendedBlockMinutes > 0
+      ? pricing.extendedBlockMinutes
+      : 720;
+    const extendedBlockPrice = pricing?.extendedBlockPrice && pricing.extendedBlockPrice > 0
+      ? pricing.extendedBlockPrice
+      : 75000;
 
-    const totalFee = reservationFee + estimatedParkingFee + overnightFee;
+    let estimatedParkingFee = 0;
+    if (roundedMinutes > 0 && roundedMinutes <= firstBlockMinutes) {
+      estimatedParkingFee = firstBlockPrice;
+    } else if (roundedMinutes <= 1440 && roundedMinutes > firstBlockMinutes) {
+      const extraHours = Math.ceil((roundedMinutes - firstBlockMinutes) / 60);
+      estimatedParkingFee = firstBlockPrice + extraHours * hourlyRate;
+    } else if (roundedMinutes > 1440) {
+      const fee24Hours = firstBlockPrice + Math.ceil((1440 - firstBlockMinutes) / 60) * hourlyRate;
+      const extraBlocks = Math.ceil((roundedMinutes - 1440) / extendedBlockMinutes);
+      estimatedParkingFee = fee24Hours + extraBlocks * extendedBlockPrice;
+    }
+
+    const overnightCount = countOvernightPeriods(
+      dateParams?.startDate,
+      dateParams?.startTime,
+      dateParams?.endDate,
+      dateParams?.endTime,
+      pricing?.overnightStart || '22:00',
+      pricing?.overnightEnd || '06:00'
+    );
+    const overnightFeePerPeriod = pricing?.overnightFee !== undefined && pricing.overnightFee >= 0
+      ? pricing.overnightFee
+      : 50000;
+    const overnightFee = overnightFeePerPeriod * overnightCount;
+    const isOvernightApplied = overnightCount > 0;
+    const totalFee = estimatedParkingFee + overnightFee;
 
     return {
-      reservationFee,
       estimatedParkingFee,
       overnightFee,
       totalFee,
       hourlyRate,
       isOvernightApplied,
-      isGraceApplied,
+      isGraceApplied: false,
     };
   },
 
@@ -385,11 +455,16 @@ export const bookingService = {
     }
 
     const isMonthly = dto.bookingType === 'monthly';
+    const contactPhoneDigits = dto.contactPhone.replace(/\D/g, '');
+    const contactPhone = contactPhoneDigits.startsWith('84')
+      ? `0${contactPhoneDigits.slice(2)}`
+      : contactPhoneDigits;
 
     const requestBody = {
       parkingLotId: resolvedLotId,
       slotId: resolvedSlotId,
       plateNumber: dto.licensePlate.trim().toUpperCase(),
+      contactPhone,
       vehicleType: null,
       startTime: startTimeUtc,
       endTime: endTimeUtc,

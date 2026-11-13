@@ -2,10 +2,11 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import LotOverviewPage from '../LotOverviewPage';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { OPEN_NAVI_CHAT, selectSlotOnPage } from '@/components/lot-detail/naviSlot';
+import { useUserStore } from '@/stores/useUserStore';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 
@@ -83,6 +84,11 @@ vi.mock('@/components/lot-detail/UndergroundParkingSVGMap', () => ({
 
 // The chat is tested through naviSlot; here it would call the assistant API
 vi.mock('@/components/landing/NaviChatbot', () => ({ default: () => null }));
+
+const LocationCapture = () => {
+  const location = useLocation();
+  return <div data-testid="current-location" data-search={location.search}>{location.pathname}</div>;
+};
 
 describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
   beforeEach(() => {
@@ -287,6 +293,40 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
 
       // Top-left floating button has been removed to avoid duplicate action buttons
       expect(screen.queryByRole('button', { name: /Đặt chỗ ô A02/i })).not.toBeInTheDocument();
+    });
+
+    it('passes the originating detail route, address, and EV slot type to the booking page', async () => {
+      const previousUser = useUserStore.getState();
+      useUserStore.setState({ role: 'user', isLoggedIn: true });
+
+      render(
+        <MemoryRouter initialEntries={['/lots/lot-central?view=2d']}>
+          <Routes>
+            <Route path="/lots/:lotId" element={<LotOverviewPage />} />
+            <Route path="/booking" element={<LocationCapture />} />
+          </Routes>
+        </MemoryRouter>
+      );
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      act(() => {
+        selectSlotOnPage({ lotCode: 'bai-xe-nguyen-hue', slotCode: 'EV-01', floorNumber: 0 });
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Xác nhận đặt/i }));
+
+      const location = screen.getByTestId('current-location');
+      const params = new URLSearchParams(location.getAttribute('data-search') || '');
+      expect(location).toHaveTextContent('/booking');
+      expect(params.get('lotRouteId')).toBe('lot-central');
+      expect(params.get('lotAddress')).toBe('332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
+      expect(params.get('slotType')).toBe('ev');
+
+      useUserStore.setState({
+        role: previousUser.role,
+        isLoggedIn: previousUser.isLoggedIn,
+      });
     });
   });
 });

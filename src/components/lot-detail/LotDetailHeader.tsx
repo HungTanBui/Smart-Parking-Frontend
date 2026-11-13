@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Sun, Moon, ChevronDown, LogOut, UserCheck, Shield, Building2, Wallet } from 'lucide-react';
+import { User, Sun, Moon, ChevronDown, LogOut, UserCheck, Shield, Building2, Wallet, Clock } from 'lucide-react';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
@@ -385,6 +385,16 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                       >
                         <UserCheck size={14} className="text-[var(--primary)]" />
                         <span>Hồ sơ cá nhân</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIsRoleMenuOpen(false);
+                          navigate('/booking?tab=history');
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                      >
+                        <Clock size={14} className="text-[var(--primary)]" />
+                        <span>Lịch sử đặt chỗ</span>
                       </button>
                     </>
                   )}

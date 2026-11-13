@@ -17,7 +17,7 @@ describe('HighlightedText', () => {
 
   it('shouldStyleMarkedFactsBoldInBrandAccent', () => {
     const strong = html('Ô **A-12**').querySelector('strong')!;
-    expect(strong.className).toContain('font-bold');
+    expect(strong.className).toContain('font-semibold');
     expect(strong.className).toContain('text-[var(--primary-hover)]');
     expect(strong.className).toContain('dark:text-[var(--primary)]');
   });

@@ -50,8 +50,13 @@ describe('wallet.service without the dev mock', () => {
     const sent = post.mock.calls.map((c) => (c[1] as { paymentMethod: string }).paymentMethod);
     expect(sent).toEqual(['Vnpay', 'Payos', 'Vnpay']);
     expect(sent).not.toContain('Direct');
-    const returnUrl = (post.mock.calls[0][1] as { returnUrl: string }).returnUrl;
-    expect(returnUrl).toBe(`${window.location.origin}/payment/vnpay-return`);
+    const requests = post.mock.calls.map((call) => call[1] as { returnUrl: string; cancelUrl?: string });
+    expect(requests[0].returnUrl).toBe(`${window.location.origin}/payment/vnpay-return`);
+    expect(requests[1]).toMatchObject({
+      returnUrl: `${window.location.origin}/payment/payos-return`,
+      cancelUrl: `${window.location.origin}/payment/payos-return?status=CANCELLED`,
+    });
+    expect(requests[2].returnUrl).toBe(`${window.location.origin}/payment/vnpay-return`);
   });
 
   it('shows no invented bank account or QR for a topup session', async () => {

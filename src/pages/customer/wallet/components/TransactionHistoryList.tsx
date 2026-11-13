@@ -135,6 +135,8 @@ export const TransactionHistoryList: React.FC<TransactionHistoryListProps> = ({
         return <Landmark size={18} className="text-amber-500" />;
       case 'refund':
         return <RotateCcw size={18} className="text-purple-500" />;
+      case 'adjustment':
+        return <Receipt size={18} className="text-amber-500" />;
       default:
         return <Receipt size={18} className="text-[var(--text-muted)]" />;
     }
@@ -147,6 +149,7 @@ export const TransactionHistoryList: React.FC<TransactionHistoryListProps> = ({
     { id: 'transfer', label: 'Chuyển / Nhận' },
     { id: 'withdraw', label: 'Rút tiền' },
     { id: 'refund', label: 'Hoàn tiền' },
+    { id: 'adjustment', label: 'Điều chỉnh' },
   ];
 
   return (

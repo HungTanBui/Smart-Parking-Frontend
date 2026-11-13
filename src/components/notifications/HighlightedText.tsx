@@ -12,7 +12,7 @@ export const HighlightedText: React.FC<{ text: string }> = ({ text }) => {
     <>
       {parts.map((part, i) =>
         i % 2 === 1 ? (
-          <strong key={i} className="font-bold text-[var(--primary-hover)] dark:text-[var(--primary)]">
+          <strong key={i} className="font-semibold text-[var(--primary-hover)] dark:text-[var(--primary)]">
             {part}
           </strong>
         ) : (

@@ -84,4 +84,31 @@ describe('TransactionHistoryList Component with Pagination', () => {
     expect(screen.getByText('Giao dịch thứ 12')).toBeInTheDocument();
     expect(nextBtn).toBeDisabled();
   });
+
+  it('filters adjustment transactions from the history list', () => {
+    const adjustment: WalletTransaction = {
+      id: 'tx-adjustment',
+      code: 'WAL-ADJUSTMENT',
+      idempotencyKey: 'adjustment-1',
+      type: 'adjustment',
+      status: 'completed',
+      title: 'Điều chỉnh số dư ví',
+      description: 'Điều chỉnh số dư ví theo yêu cầu người dùng',
+      amount: -300000,
+      balanceAfter: 0,
+      timestamp: new Date().toISOString(),
+    };
+
+    render(
+      <TransactionHistoryList
+        transactions={[adjustment]}
+        onSelectTransaction={vi.fn()}
+        onOpenTopup={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Điều chỉnh' }));
+
+    expect(screen.getByText('Điều chỉnh số dư ví')).toBeInTheDocument();
+  });
 });

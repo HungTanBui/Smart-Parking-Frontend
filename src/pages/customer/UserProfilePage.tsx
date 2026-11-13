@@ -9,7 +9,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { toast } from 'sonner';
-import { Wallet, ArrowRight } from 'lucide-react';
+import { Wallet, ArrowRight, CalendarCheck, Clock } from 'lucide-react';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { useUserStore, extractRoleFromJwt, resolveAuthenticatedRole } from '@/stores/useUserStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
@@ -125,6 +125,18 @@ const UserProfilePage: React.FC = () => {
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] tracking-tight">Hồ sơ &amp; Cài đặt</h1>
                 </div>
               </div>
+
+              {/* Quick Action Button to Open Booking History */}
+              {isUser && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/booking?tab=history')}
+                  className="px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+                >
+                  <CalendarCheck size={16} />
+                  <span>Lịch sử đặt chỗ</span>
+                </button>
+              )}
             </div>
 
             {/* Main 2-Column Responsive Desktop Layout */}
@@ -165,6 +177,23 @@ const UserProfilePage: React.FC = () => {
                       <span>SĐT: {userProfile?.phoneNumber || 'Chưa cập nhật'}</span>
                     </span>
                   </div>
+
+                  {/* Quick Action Button to Open Booking History */}
+                  {isUser && (
+                    <div className="mt-3 pt-3 border-t border-[var(--border-main)]">
+                      <button
+                        type="button"
+                        onClick={() => navigate('/booking?tab=history')}
+                        className="w-full py-2.5 px-3 rounded-xl bg-[var(--primary-soft)] hover:bg-[var(--primary)]/20 text-[var(--primary)] font-bold text-xs flex items-center justify-between border border-[var(--border-accent)] transition-all cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <CalendarCheck size={14} />
+                          <span>Lịch sử đặt chỗ &amp; Vé đỗ</span>
+                        </div>
+                        <ArrowRight size={13} />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Ví điện tử SPACEIN Card (Visible to customer/user) */}
@@ -263,6 +292,25 @@ const UserProfilePage: React.FC = () => {
                     <div>
                       <span className="px-3 text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">Tài chính &amp; Thông báo</span>
                       <div className="mt-1 flex flex-col gap-1">
+                        {/* Booking History: [user] */}
+                        {canViewTransactions && (
+                          <button
+                            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-transparent"
+                            id="nav-bookings"
+                            onClick={() => navigate('/booking?tab=history')}
+                            type="button"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-[var(--primary)]">calendar_month</span>
+                              <div className="flex flex-col">
+                                <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">Lịch sử đặt chỗ</span>
+                                <span className="text-[10px] text-[var(--text-muted)]">Tra cứu vé đỗ, trạng thái xe &amp; mã QR</span>
+                              </div>
+                            </div>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px] opacity-60">chevron_right</span>
+                          </button>
+                        )}
+
                         {/* Transactions: [user] - Links to booking history */}
                         {canViewTransactions && (
                           <button

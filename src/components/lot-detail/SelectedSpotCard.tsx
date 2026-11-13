@@ -7,6 +7,7 @@ export interface SpotInfo {
   id: string;
   floorName?: string;
   zone?: string;
+  slotType?: 'standard' | 'ev';
   distanceToLift?: string;
   pricePer90Min?: string;
   isNearElevator?: boolean;

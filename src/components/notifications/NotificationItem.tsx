@@ -35,11 +35,11 @@ export const NotificationItem: React.FC<{ notification: NotificationDto; onActiv
         <Icon size={16} />
       </span>
       <span className="flex flex-col gap-0.5 min-w-0 flex-1">
-        <span className="text-sm font-bold text-[var(--text-main)] break-words">
+        <span className="text-xs font-medium text-[var(--text-main)] break-words">
           {!n.isRead && <span className="sr-only">Chưa đọc: </span>}
           <HighlightedText text={n.title} />
         </span>
-        <span className="text-sm text-[var(--text-muted)] break-words">
+        <span className="text-xs font-normal text-[var(--text-muted)] break-words">
           <HighlightedText text={n.body} />
         </span>
         <span className="text-xs text-[var(--text-muted)]">

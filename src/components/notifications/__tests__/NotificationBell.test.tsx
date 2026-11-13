@@ -113,6 +113,9 @@ describe('NotificationBell', () => {
     expect(items[0]).toHaveTextContent('Chưa đọc: Tiêu đề a');
     expect(items[1]).not.toHaveTextContent('Chưa đọc');
     expect(items[1]).toHaveTextContent('Thanh toán');
+    const textContent = items[0].querySelector('.flex.flex-col')!;
+    expect(textContent.children[0]).toHaveClass('text-xs', 'font-medium');
+    expect(textContent.children[1]).toHaveClass('text-xs', 'font-normal');
     expect(within(items[0]).getByText('Vừa xong').tagName).toBe('TIME');
     expect(within(panel).getByRole('link', { name: 'Xem tất cả thông báo' })).toHaveAttribute('href', '/profile?tab=notifications');
   });

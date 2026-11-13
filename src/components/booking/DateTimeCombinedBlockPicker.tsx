@@ -1,5 +1,5 @@
-import React, { useMemo, useState, useEffect } from 'react';
-import { Calendar, Clock, Sun, Moon, AlertTriangle } from 'lucide-react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { Calendar, CalendarDays, Clock, AlertTriangle, LogIn, LogOut} from 'lucide-react';
 import { BlendedStepperBlock } from './BlendedStepperBlock';
 
 export interface DateTimeCombinedBlockPickerProps {
@@ -16,45 +16,6 @@ export interface DateTimeCombinedBlockPickerProps {
   onAutoAdvanceEndDate?: () => void;
   onResetTimePlusOneHour?: () => void;
 }
-
-/**
- * Returns number of days in a given year and month (1-12)
- */
-export const getDaysInMonth = (year: number, month: number): number => {
-  return new Date(year, month, 0).getDate();
-};
-
-/**
- * Formats day of week or special relative tag (Hôm nay, Ngày mai)
- */
-export const getDateLabel = (dateStr: string): string => {
-  if (!dateStr) return '';
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const target = new Date(y, m - 1, d);
-
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-
-  if (target.getTime() === today.getTime()) return 'Hôm nay';
-  if (target.getTime() === tomorrow.getTime()) return 'Ngày mai';
-
-  const dayOfWeek = target.getDay();
-  const days = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-  return days[dayOfWeek] || '';
-};
-
-/**
- * Determines whether a time (hour:minute) is AM or PM per rule:
- * - 00:00 - 12:00 is AM
- * - 12:01 - 23:59 is PM
- */
-export const getTimePeriod = (hour: number, minute: number): 'AM' | 'PM' => {
-  if (hour < 12) return 'AM';
-  if (hour === 12 && minute === 0) return 'AM';
-  return 'PM';
-};
 
 /**
  * Formats ISO "YYYY-MM-DD" to "dd/mm/yy"
@@ -84,123 +45,16 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
   onAutoAdvanceEndDate,
   onResetTimePlusOneHour,
 }) => {
-  // ── DATE LOGIC ─────────────────────────────────────────────────────────
-  const parsedDate = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const target = dateValue || minDate || today;
-    const parts = target.split('-').map(Number);
-    const y = parts[0] || new Date().getFullYear();
-    const m = parts[1] || new Date().getMonth() + 1;
-    const d = parts[2] || new Date().getDate();
+  const dateInputRef = useRef<HTMLInputElement>(null);
 
-    return {
-      year: y,
-      year2Digit: String(y).slice(-2),
-      month: m,
-      day: d,
-      dateStr: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-    };
-  }, [dateValue, minDate]);
-
-  const minDateParsed = useMemo(() => {
-    if (!minDate) return null;
-    const parts = minDate.split('-').map(Number);
-    return {
-      year: parts[0] || new Date().getFullYear(),
-      month: parts[1] || 1,
-      day: parts[2] || 1,
-    };
-  }, [minDate]);
-
-  const canDecrementYear = useMemo(() => {
-    if (!minDateParsed) return true;
-    return parsedDate.year > minDateParsed.year;
-  }, [parsedDate.year, minDateParsed]);
-
-  const canDecrementMonth = useMemo(() => {
-    if (!minDateParsed) return true;
-    if (parsedDate.year > minDateParsed.year) return true;
-    return parsedDate.month > minDateParsed.month;
-  }, [parsedDate.year, parsedDate.month, minDateParsed]);
-
-  const canDecrementDay = useMemo(() => {
-    if (!minDateParsed) return true;
-    if (parsedDate.year > minDateParsed.year) return true;
-    if (parsedDate.year === minDateParsed.year && parsedDate.month > minDateParsed.month) return true;
-    return parsedDate.day > minDateParsed.day;
-  }, [parsedDate.year, parsedDate.month, parsedDate.day, minDateParsed]);
-
-  const [dayInput, setDayInput] = useState(String(parsedDate.day).padStart(2, '0'));
-  const [monthInput, setMonthInput] = useState(String(parsedDate.month).padStart(2, '0'));
-  const [yearInput, setYearInput] = useState(parsedDate.year2Digit);
-
-  useEffect(() => {
-    setDayInput(String(parsedDate.day).padStart(2, '0'));
-    setMonthInput(String(parsedDate.month).padStart(2, '0'));
-    setYearInput(parsedDate.year2Digit);
-  }, [parsedDate.day, parsedDate.month, parsedDate.year2Digit]);
-
-  const daysInMonth = useMemo(() => {
-    return getDaysInMonth(parsedDate.year, parsedDate.month);
-  }, [parsedDate.year, parsedDate.month]);
-
-  const emitDate = (y: number, m: number, d: number) => {
-    const maxDays = getDaysInMonth(y, m);
-    const clampedD = Math.max(1, Math.min(maxDays, d));
-    const nextDateStr = `${y}-${String(m).padStart(2, '0')}-${String(clampedD).padStart(2, '0')}`;
-
-    if (minDate && nextDateStr < minDate) {
-      onDateChange(minDate);
-      return;
-    }
-    onDateChange(nextDateStr);
-  };
-
-  const handleIncrementDay = () => {
-    if (parsedDate.day < daysInMonth) {
-      emitDate(parsedDate.year, parsedDate.month, parsedDate.day + 1);
+  const openDatePicker = () => {
+    const dateInput = dateInputRef.current;
+    if (!dateInput) return;
+    if (typeof dateInput.showPicker === 'function') {
+      dateInput.showPicker();
     } else {
-      handleIncrementMonth(1);
+      dateInput.focus();
     }
-  };
-
-  const handleDecrementDay = () => {
-    if (!canDecrementDay) return;
-    if (parsedDate.day > 1) {
-      emitDate(parsedDate.year, parsedDate.month, parsedDate.day - 1);
-    } else {
-      const prevMonth = parsedDate.month > 1 ? parsedDate.month - 1 : 12;
-      const prevYear = parsedDate.month > 1 ? parsedDate.year : parsedDate.year - 1;
-      const prevMaxDays = getDaysInMonth(prevYear, prevMonth);
-      emitDate(prevYear, prevMonth, prevMaxDays);
-    }
-  };
-
-  const handleIncrementMonth = (forcedDay?: number) => {
-    const targetDay = forcedDay ?? parsedDate.day;
-    if (parsedDate.month < 12) {
-      emitDate(parsedDate.year, parsedDate.month + 1, targetDay);
-    } else {
-      emitDate(parsedDate.year + 1, 1, targetDay);
-    }
-  };
-
-  const handleDecrementMonth = () => {
-    if (!canDecrementMonth) return;
-    if (parsedDate.month > 1) {
-      emitDate(parsedDate.year, parsedDate.month - 1, parsedDate.day);
-    } else if (parsedDate.year > (minDateParsed?.year ?? 2024)) {
-      emitDate(parsedDate.year - 1, 12, parsedDate.day);
-    }
-  };
-
-  const handleIncrementYear = () => {
-    emitDate(parsedDate.year + 1, parsedDate.month, parsedDate.day);
-  };
-
-  const handleDecrementYear = () => {
-    if (!canDecrementYear) return;
-    emitDate(parsedDate.year - 1, parsedDate.month, parsedDate.day);
   };
 
   // ── TIME LOGIC (Cycles 23 -> 00 -> 01 without hard-locking) ─────────────
@@ -220,7 +74,6 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
       hour: h.toString().padStart(2, '0'),
       minute: m.toString().padStart(2, '0'),
       totalMinutes: h * 60 + m,
-      period: getTimePeriod(h, m),
     };
   };
 
@@ -285,11 +138,11 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
         {/* Left: Icon and Header Label */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg  flex items-center justify-center shrink-0">
             {label.toLowerCase().includes('bắt đầu') ? (
-              <Clock className="size-4" />
+              <LogIn className="size-5" />
             ) : (
-              <Calendar className="size-4" />
+              <LogOut className="size-4" />
             )}
           </div>
           <span className="text-xs sm:text-sm font-bold text-[var(--text-main)]">{label}</span>
@@ -297,118 +150,47 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
 
         {/* Right: Date & Time Inputs on the same line, aligned right */}
         <div className="flex flex-wrap items-center justify-start md:justify-end gap-x-2 sm:gap-x-2.5 gap-y-2">
-          {/* Date Group: [Ngày] / [Tháng] / [Năm] */}
-          <div className="flex items-center gap-1 sm:gap-1.5">
-          <BlendedStepperBlock
-            label="Ngày"
-            value={dayInput}
-            onIncrement={handleIncrementDay}
-            onDecrement={handleDecrementDay}
-            canDecrement={canDecrementDay}
-            onChangeRaw={(val) => {
-              const raw = val.replace(/\D/g, '').slice(0, 2);
-              setDayInput(raw);
-              const num = parseInt(raw, 10);
-              if (!Number.isNaN(num) && num >= 1 && num <= daysInMonth) {
-                emitDate(parsedDate.year, parsedDate.month, num);
-              }
-            }}
-            onBlur={() => {
-              let d = parseInt(dayInput, 10);
-              if (Number.isNaN(d) || d < 1) d = 1;
-              if (d > daysInMonth) d = daysInMonth;
-              setDayInput(String(d).padStart(2, '0'));
-              emitDate(parsedDate.year, parsedDate.month, d);
-            }}
-            disabled={disabled}
-            ariaLabel="Ngày"
-            id={`${idPrefix}-day`}
-            maxLength={2}
-          />
-
-          {/* Separator / vertically aligned with input boxes */}
-          <div className="flex flex-col items-center justify-center">
-            <div className="text-[10px] uppercase mb-1 opacity-0 select-none">/</div>
-            <div className="h-5 mb-1" aria-hidden="true" />
-            <div className="h-9 flex items-center justify-center">
-              <span className="font-sans font-bold text-slate-900 dark:text-white select-none text-base">/</span>
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor={`${idPrefix}-date`}
+              className="text-[10px] font-semibold text-[var(--text-muted)] tracking-wider uppercase"
+            >
+              Ngày
+            </label>
+            <div className="relative flex items-center">
+              <input
+                ref={dateInputRef}
+                id={`${idPrefix}-date`}
+                type="date"
+                lang="vi"
+                value={dateValue}
+                min={minDate}
+                disabled={disabled}
+                aria-label={`Ngày đặt chỗ - ${label}`}
+                onChange={(event) => {
+                  const nextDate = event.target.value;
+                  if (nextDate && (!minDate || nextDate >= minDate)) {
+                    onDateChange(nextDate);
+                  }
+                }}
+                className="appearance-none w-44 h-9 pl-3 pr-10 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-bold text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] disabled:opacity-50"
+              />
+              <button
+                type="button"
+                onClick={openDatePicker}
+                disabled={disabled}
+                aria-label={`Chọn ngày - ${label}`}
+                className="absolute right-1 h-7 w-7 rounded-lg flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 disabled:opacity-50"
+              >
+                <CalendarDays className="size-4" aria-hidden="true" />
+              </button>
             </div>
-            <div className="h-5 mt-1" aria-hidden="true" />
           </div>
-
-          <BlendedStepperBlock
-            label="Tháng"
-            value={monthInput}
-            onIncrement={() => handleIncrementMonth()}
-            onDecrement={handleDecrementMonth}
-            canDecrement={canDecrementMonth}
-            onChangeRaw={(val) => {
-              const raw = val.replace(/\D/g, '').slice(0, 2);
-              setMonthInput(raw);
-              const num = parseInt(raw, 10);
-              if (!Number.isNaN(num) && num >= 1 && num <= 12) {
-                emitDate(parsedDate.year, num, parsedDate.day);
-              }
-            }}
-            onBlur={() => {
-              let m = parseInt(monthInput, 10);
-              if (Number.isNaN(m) || m < 1) m = 1;
-              if (m > 12) m = 12;
-              setMonthInput(String(m).padStart(2, '0'));
-              emitDate(parsedDate.year, m, parsedDate.day);
-            }}
-            disabled={disabled}
-            ariaLabel="Tháng"
-            id={`${idPrefix}-month`}
-            maxLength={2}
-          />
-
-          {/* Separator / vertically aligned with input boxes */}
-          <div className="flex flex-col items-center justify-center">
-            <div className="text-[10px] uppercase mb-1 opacity-0 select-none">/</div>
-            <div className="h-5 mb-1" aria-hidden="true" />
-            <div className="h-9 flex items-center justify-center">
-              <span className="font-sans font-bold text-slate-900 dark:text-white select-none text-base">/</span>
-            </div>
-            <div className="h-5 mt-1" aria-hidden="true" />
-          </div>
-
-          <BlendedStepperBlock
-            label="Năm"
-            value={yearInput}
-            onIncrement={handleIncrementYear}
-            onDecrement={handleDecrementYear}
-            canDecrement={canDecrementYear}
-            onChangeRaw={(val) => {
-              const raw = val.replace(/\D/g, '').slice(0, 2);
-              setYearInput(raw);
-              if (raw.length === 2) {
-                const num = 2000 + parseInt(raw, 10);
-                if (!Number.isNaN(num) && num >= 2024 && num <= 2035) {
-                  emitDate(num, parsedDate.month, parsedDate.day);
-                }
-              }
-            }}
-            onBlur={() => {
-              let y = parseInt(yearInput, 10);
-              if (Number.isNaN(y)) y = parseInt(parsedDate.year2Digit, 10);
-              if (y < 100) y = 2000 + y;
-              if (y < 2024) y = 2026;
-              if (y > 2035) y = 2035;
-              setYearInput(String(y).slice(-2));
-              emitDate(y, parsedDate.month, parsedDate.day);
-            }}
-            disabled={disabled}
-            ariaLabel="Năm"
-            id={`${idPrefix}-year`}
-            maxLength={2}
-          />
-        </div>
 
         {/* Vertical Divider between Date and Time */}
         <div className="hidden sm:block h-10 w-[1px] bg-[var(--border-main)] mx-1 self-center" />
 
-        {/* Time Group: [Giờ] : [Phút] + Aligned AM/PM Box */}
+        {/* Time Group: 24-hour [Giờ] : [Phút] */}
         <div className="flex items-center gap-1 sm:gap-1.5">
           <BlendedStepperBlock
             label="Giờ"
@@ -475,36 +257,6 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
             maxLength={2}
           />
 
-          {/* Static AM / PM Box ALIGNED to the EXACT SAME SIZE as the input boxes */}
-          <div className="flex flex-col items-center w-12 sm:w-14 select-none">
-            {/* Label "BUỔI" matching "GIỜ" / "PHÚT" */}
-            <div className="text-[10px] font-semibold text-[var(--text-muted)] tracking-wider uppercase mb-1 flex items-center justify-center">
-              <span>BUỔI</span>
-            </div>
-
-            {/* Dummy top spacer to match Up Button height (h-5 mb-1) */}
-            <div className="w-full h-5 mb-1" aria-hidden="true" />
-
-            {/* Aligned AM/PM Box: w-full h-9 rounded-xl border */}
-            <div
-              className={`w-full h-9 rounded-xl border flex items-center justify-center font-sans font-bold text-xs sm:text-sm shadow-xs transition-colors ${
-                parsedTime.period === 'AM'
-                  ? 'bg-amber-500/10 border-amber-500/35 text-amber-500'
-                  : 'bg-indigo-500/10 border-indigo-500/35 text-indigo-400'
-              }`}
-              title={`Thời gian: ${parsedTime.hour}:${parsedTime.minute} (${parsedTime.period})`}
-            >
-              {parsedTime.period === 'AM' ? (
-                <Sun className="size-3.5 text-amber-500 shrink-0 mr-1" />
-              ) : (
-                <Moon className="size-3.5 text-indigo-400 shrink-0 mr-1" />
-              )}
-              <span>{parsedTime.period}</span>
-            </div>
-
-            {/* Dummy bottom spacer to match Down Button height (h-5 mt-1) */}
-            <div className="w-full h-5 mt-1" aria-hidden="true" />
-          </div>
         </div>
       </div>
     </div>
