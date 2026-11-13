@@ -37,7 +37,6 @@ export interface BookingReservation {
   startTime: string; // HH:mm
   endTime: string; // HH:mm
   durationHours?: number;
-  reservationFee?: number;
   estimatedParkingFee?: number;
   totalFee: number;
   status?: BookingStatus;
@@ -62,6 +61,7 @@ export interface CreateBookingDto {
   slotType?: 'standard' | 'ev';
   vehicleId: string;
   licensePlate: string;
+  contactPhone: string;
   vehicleModel?: string;
   isEvVehicle?: boolean;
   bookingType?: 'hourly' | 'monthly';

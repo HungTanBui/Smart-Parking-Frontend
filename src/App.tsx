@@ -343,7 +343,12 @@ export const AppRoutes: React.FC = () => (
 function App() {
   return (
     <BrowserRouter>
-      <Toaster richColors position="top-right" closeButton containerAriaLabel="Thông báo" />
+      <Toaster
+        richColors
+        position="top-right"
+        closeButton
+        containerAriaLabel="Thông báo"
+      />
       <NotificationListener />
       <Suspense fallback={
         <div className="w-screen h-screen flex items-center justify-center bg-[var(--bg-page)] text-[var(--text-muted)]">

@@ -13,12 +13,10 @@ describe('LotFeeSection - Biểu phí bãi đỗ xe', () => {
     expect(screen.getByText(/Niêm yết minh bạch/i)).toBeInTheDocument();
   });
 
-  it('renders all key rate cards (reservation, hourly standard, EV, overnight, grace, monthly)', () => {
+  it('renders key parking rate cards without an unsupported reservation fee', () => {
     render(<LotFeeSection lotName="Bãi xe ngoài trời B" slotType="standard" />);
 
-    // Phí giữ chỗ đặt trước (15k)
-    expect(screen.getByText(/Phí giữ chỗ đặt trước/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/15\.000 đ/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryAllByText(/Phí giữ chỗ đặt trước|Phí giữ chỗ bảo lưu/i)).toHaveLength(0);
 
     // Tiêu chuẩn (20k/h)
     expect(screen.getByText(/Gửi xe tiêu chuẩn/i)).toBeInTheDocument();

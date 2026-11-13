@@ -7,7 +7,7 @@ import {
   BackendReservationDto,
   toBooking,
 } from '../booking.service';
-import { parkingApiClient, bookingApiClient } from '../apiClient';
+import { bookingApiClient, parkingApiClient } from '../apiClient';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 
   describe('bookingService (Backend API Client & Domain Utilities)', () => {
@@ -34,21 +34,53 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           expect(dur).toBe(8);
         });
 
-        it('calculates fees for standard and EV slots', () => {
+        it('calculates a 3-hour booking using the first-block tariff and extra hourly price', () => {
+          const pricing = {
+            id: 'lot-pricing',
+            parkingLotId: 'lot-1',
+            version: 1,
+            effectiveFrom: '2026-01-01T00:00:00Z',
+            graceMinutes: 15,
+            roundingMinutes: 15,
+            firstBlockMinutes: 90,
+            firstBlockPrice: 30000,
+            hourlyPrice: 10000,
+            extendedBlockMinutes: 720,
+            extendedBlockPrice: 75000,
+            overnightFee: 50000,
+            overnightStart: '22:00',
+            overnightEnd: '06:00',
+            monthlyFee: 1600000,
+            maxDynamicMultiplier: 1.5,
+          };
+
+          const fees = bookingService.calculateFees(3, 'standard', pricing, {
+            startDate: '2026-11-13',
+            startTime: '10:00',
+            endDate: '2026-11-13',
+            endTime: '13:00',
+          });
+
+          expect(fees.estimatedParkingFee).toBe(50000);
+          expect(fees.totalFee).toBe(50000);
+          expect(bookingService.calculateFees(1.5, 'standard', pricing).totalFee).toBe(30000);
+        });
+
+        it('calculates fees for standard and EV slots using the booking API tariff', () => {
           const standardFees = bookingService.calculateFees(3, 'standard');
-          expect(standardFees.reservationFee).toBe(15000);
-          expect(standardFees.estimatedParkingFee).toBe(60000); // 3 * 20000
-          expect(standardFees.totalFee).toBe(75000);
+          expect(standardFees.estimatedParkingFee).toBe(50000); // 90m first block + 2 extra hours
+          expect(standardFees.totalFee).toBe(50000);
+          expect(standardFees).not.toHaveProperty('reservationFee');
 
         const evFees = bookingService.calculateFees(2, 'ev');
-        expect(evFees.reservationFee).toBe(15000);
-        expect(evFees.estimatedParkingFee).toBe(60000); // 2 * 30000
-        expect(evFees.totalFee).toBe(75000);
+        expect(evFees.estimatedParkingFee).toBe(40000);
+        expect(evFees.totalFee).toBe(40000);
+        expect(evFees).not.toHaveProperty('reservationFee');
 
           const monthlyFees = bookingService.calculateFees(720, 'standard', null, undefined, 'monthly');
           expect(monthlyFees.totalFee).toBe(1600000);
           expect(monthlyFees.estimatedParkingFee).toBe(1600000);
-          expect(monthlyFees.reservationFee).toBe(0);
+          expect(monthlyFees).not.toHaveProperty('reservationFee');
         });
 
         it('calculates fees responsively based on custom LotPricingPolicy and overnight surcharge', () => {
@@ -71,17 +103,17 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
             maxDynamicMultiplier: 1.5,
           };
 
-          // 2 hours standard parking with custom policy (2 * 25.000 = 50.000 + 15.000 = 65.000)
+          // 2 hours: 25.000 VND first hour + 25.000 VND for the extra hour.
           const customStandard = bookingService.calculateFees(2, 'standard', customPolicy);
           expect(customStandard.hourlyRate).toBe(25000);
           expect(customStandard.estimatedParkingFee).toBe(50000);
-          expect(customStandard.totalFee).toBe(65000);
+          expect(customStandard.totalFee).toBe(50000);
 
-            // 15 minutes parking benefits from grace period: parking fee is 0, only reservation fee
-            const graceParking = bookingService.calculateFees(0.25, 'standard', customPolicy);
-            expect(graceParking.isGraceApplied).toBe(true);
-          expect(graceParking.estimatedParkingFee).toBe(0);
-          expect(graceParking.totalFee).toBe(15000);
+          // The booking API applies the first block even when a booking is shorter than the grace period.
+          const shortBooking = bookingService.calculateFees(0.25, 'standard', customPolicy);
+          expect(shortBooking.isGraceApplied).toBe(false);
+          expect(shortBooking.estimatedParkingFee).toBe(25000);
+          expect(shortBooking.totalFee).toBe(25000);
 
           // Overnight parking (22:00 to 06:00 next day) includes overnight surcharge
           const overnightParking = bookingService.calculateFees(8, 'standard', customPolicy, {
@@ -92,7 +124,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           });
           expect(overnightParking.isOvernightApplied).toBe(true);
           expect(overnightParking.overnightFee).toBe(60000);
-          expect(overnightParking.totalFee).toBe(15000 + 8 * 25000 + 60000);
+          expect(overnightParking.totalFee).toBe(8 * 25000 + 60000);
         });
 
           it('calculates 1 month date addition accurately', () => {
@@ -200,6 +232,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           vehicleId: '5d420a35-ba00-4c42-bd93-4317dcd4571c',
           licensePlate: '23B-234.56',
           bookingType: 'hourly',
+          contactPhone: '0988 123 456',
           date: '2026-11-09',
           startDate: '2026-11-09',
           endDate: '2026-11-09',
@@ -214,6 +247,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           parkingLotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
           slotId: mockSlotId,
           plateNumber: '23B-234.56',
+          contactPhone: '0988123456',
           bookingType: 'Hourly',
         }));
         expect(res.bookingCode).toBe('RES-20261109-123456');
@@ -226,33 +260,26 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
         const outdoorGuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
         const mockSlotId = '9e504c54-ee0d-4ea3-8cbe-ec3583ca893b';
 
-        const lotSpy = vi
-          .spyOn(parkingApiClient, 'get')
-          // 1st GET: /parking-lots to resolve 'lot-outdoor' -> outdoorGuid
-          .mockResolvedValueOnce({
-            success: true,
-            message: 'OK',
-            data: [
-              {
-                id: outdoorGuid,
-                code: 'lot-outdoor',
-                name: 'Bãi xe ngoài trời B',
-                address: '159 Đào Duy Anh',
-                status: 'Active',
-                totalSlots: 60,
-                availableSlots: 40,
-              },
-            ],
-          });
-
-        const availSpy = vi
-          .spyOn(bookingApiClient, 'get')
-          // 2nd GET: /reservations/availability?lotId=outdoorGuid...
-          .mockResolvedValueOnce({
-            success: true,
-            message: 'OK',
-            data: [{ id: mockSlotId, slotCode: 'I07' }],
-          });
+        const lotGetSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [
+            {
+              id: outdoorGuid,
+              code: 'lot-outdoor',
+              name: 'Bãi xe ngoài trời B',
+              address: '159 Đào Duy Anh',
+              status: 'Active',
+              totalSlots: 60,
+              availableSlots: 40,
+            },
+          ],
+        });
+        const availabilityGetSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [{ id: mockSlotId, slotCode: 'I07' }],
+        });
 
         const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
           success: true,
@@ -280,6 +307,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           slotCode: 'I07',
           vehicleId: '5d420a35-ba00-4c42-bd93-4317dcd4571c',
           licensePlate: '51H-888.88',
+          contactPhone: '0988 123 456',
           bookingType: 'hourly',
           date: '2026-11-11',
           startDate: '2026-11-11',
@@ -288,7 +316,10 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           endTime: '12:00',
         });
 
-        expect(availSpy).toHaveBeenCalledWith(
+        expect(lotGetSpy).toHaveBeenCalledWith(
+          expect.stringContaining('/parking-lots')
+        );
+        expect(availabilityGetSpy).toHaveBeenCalledWith(
           expect.stringContaining(`/reservations/availability?lotId=${outdoorGuid}`)
         );
         expect(postSpy).toHaveBeenCalledWith(
@@ -315,6 +346,7 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
             slotCode: 'A-01',
             vehicleId: '5d420a35-ba00-4c42-bd93-4317dcd4571c',
             licensePlate: '23B-234.56',
+            contactPhone: '0988 123 456',
             date: '2026-11-09',
             startTime: '09:00',
             endTime: '12:00',

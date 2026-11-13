@@ -6,7 +6,6 @@ import {
   Moon,
   Clock,
   ShieldCheck,
-  Tag,
   Info,
   Check,
 } from 'lucide-react';
@@ -87,28 +86,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
 
       {/* Grid of Interactive & Responsive Fee Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-        {/* 1. Reservation Fee */}
-        <div className="p-3.5 rounded-xl bg-[var(--primary)]/5 border border-[var(--primary)]/20 space-y-2 relative flex flex-col justify-between">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
-                <Tag className="size-3.5" />
-                <span>Phí giữ chỗ đặt trước</span>
-              </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold">
-                Đơn này
-              </span>
-            </div>
-            <div className="text-lg font-sans font-bold text-[var(--primary)]">
-              15.000 đ <span className="text-xs font-normal text-[var(--text-muted)]">/ lượt</span>
-            </div>
-            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-              Bảo lưu vị trí ô đỗ đã chọn trước khi đến bãi. Giữ chỗ tối đa 15 phút tính từ giờ hẹn bắt đầu.
-            </p>
-          </div>
-        </div>
-
-        {/* 2. Standard Hourly Rate (Responsive to selected vehicle) */}
+        {/* 1. Standard Hourly Rate (Responsive to selected vehicle) */}
         <div
           className={`p-3.5 rounded-xl border space-y-2 relative flex flex-col justify-between transition-colors ${
             slotType === 'standard'
@@ -142,7 +120,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
           </div>
         </div>
 
-        {/* 3. EV Charging Rate (Responsive to selected EV vehicle) */}
+        {/* 2. EV Charging Rate (Responsive to selected EV vehicle) */}
         <div
           className={`p-3.5 rounded-xl border space-y-2 relative flex flex-col justify-between transition-colors ${
             slotType === 'ev'
@@ -171,12 +149,12 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
               <span className="text-xs font-normal text-[var(--text-muted)]">/ giờ</span>
             </div>
             <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-              Bao gồm chi phí giữ chỗ và điện năng sạc nhanh tại các ô chuyên dụng trang bị trụ sạc EV.
+              Dành cho ô đỗ chuyên dụng được trang bị trụ sạc EV.
             </p>
           </div>
         </div>
 
-        {/* 4. Overnight Rate (Responsive to selected time range) */}
+        {/* 3. Overnight Rate (Responsive to selected time range) */}
         <div
           className={`p-3.5 rounded-xl border space-y-2 flex flex-col justify-between transition-colors ${
             isOvernightActive
@@ -214,7 +192,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
           </div>
         </div>
 
-        {/* 5. Grace Period (Responsive when duration <= graceMinutes) */}
+        {/* 4. Grace Period (Responsive when duration <= graceMinutes) */}
         <div
           className={`p-3.5 rounded-xl border space-y-2 flex flex-col justify-between transition-all ${
             isGraceActive
@@ -251,7 +229,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
           </div>
         </div>
 
-        {/* 6. Monthly Subscription */}
+        {/* 5. Monthly Subscription */}
         <div
           className={`p-3.5 rounded-xl border space-y-2 flex flex-col justify-between transition-all ${
             bookingType === 'monthly'
@@ -293,7 +271,7 @@ export const LotFeeSection: React.FC<LotFeeSectionProps> = ({
       <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/50 border border-[var(--border-main)] flex items-start gap-2 text-xs text-[var(--text-muted)]">
         <Info className="size-4 text-[var(--primary)] shrink-0 mt-0.5" />
         <span className="leading-relaxed text-[11px]">
-          <strong>Lưu ý:</strong> Chi phí tạm tính bao gồm <strong>Phí giữ chỗ bảo lưu (15.000 đ)</strong> và <strong>tiền gửi dự kiến</strong> theo khoảng thời gian bạn đã chọn. Khi lấy xe ra bãi, hệ thống barrier thông minh sẽ tự động đối soát chính xác theo thời gian thực tế.
+          <strong>Lưu ý:</strong> Chi phí tạm tính được tính theo biểu phí bãi đỗ và khoảng thời gian bạn đã chọn. Khi lấy xe ra bãi, hệ thống barrier thông minh sẽ tự động đối soát chính xác theo thời gian thực tế.
         </span>
       </div>
     </div>

@@ -73,6 +73,7 @@ describe('useUserStore and role helpers', () => {
         accessToken: 'access_jwt',
         refreshToken: 'refresh_jwt',
         avatarUrl: 'https://cdn/avatar.jpg',
+        phoneNumber: '0988123456',
       };
 
       // Act
@@ -84,6 +85,7 @@ describe('useUserStore and role helpers', () => {
       expect(state.userId).toBe('U-99');
       expect(state.userName).toBe('Nguyen Van A');
       expect(state.role).toBe('manager');
+      expect(state.phoneNumber).toBe('0988123456');
       expect(state.accessToken).toBe('access_jwt');
       expect(localStorage.getItem('spacein_is_logged_in')).toBe('true');
       expect(localStorage.getItem('spacein_access_token')).toBe('access_jwt');
@@ -235,10 +237,12 @@ describe('useUserStore and role helpers', () => {
       const state = useUserStore.getState();
       expect(state.userName).toBe('Nguyen Thi Mai');
       expect(state.avatarUrl).toBe('https://cdn/mai.png');
+      expect(state.phoneNumber).toBe('0901234567');
       expect(state.role).toBe('staff');
 
       const savedUser = JSON.parse(localStorage.getItem('spacein_user') || '{}');
       expect(savedUser.name).toBe('Nguyen Thi Mai');
+      expect(savedUser.phoneNumber).toBe('0901234567');
       expect(savedUser.role).toBe('staff');
     });
 
@@ -326,4 +330,3 @@ describe('useUserStore and role helpers', () => {
     });
   });
 });
-

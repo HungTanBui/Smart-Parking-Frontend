@@ -62,7 +62,7 @@ const mockVehicles = [
   },
 ];
 
-describe('BookingPage Wallet Payment Option (3-Step Wizard)', () => {
+describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
   let mockBookings: any[] = [];
 
   beforeEach(() => {
@@ -120,6 +120,7 @@ describe('BookingPage Wallet Payment Option (3-Step Wizard)', () => {
       role: 'user',
       userName: 'Nguyễn Văn A',
       fullName: 'Nguyễn Văn A',
+      phoneNumber: '0988123456',
     });
 
     useWalletStore.setState({
@@ -142,42 +143,42 @@ describe('BookingPage Wallet Payment Option (3-Step Wizard)', () => {
     });
   });
 
-  const advanceToStep3 = async (initialUrl = '/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01') => {
+  const advanceToPaymentStep = async (initialUrl = '/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01') => {
     render(
       <MemoryRouter initialEntries={[initialUrl]}>
         <BookingPage />
       </MemoryRouter>
     );
 
-    // Step 1 -> Step 2
-    fireEvent.click(screen.getByTestId('agree-regulations-container'));
-    fireEvent.click(screen.getByRole('button', { name: /Đồng ý & Tiếp tục/i }));
-
-    // Step 2 -> Step 3
+    // Wait for vehicles to load
     await waitFor(() => {
       expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
     });
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
 
+    // Continue to Step 2 (Thanh toán)
+    fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+
+    // Now in Step 2: Thanh toán
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Tóm tắt đơn đặt chỗ/i })).toBeInTheDocument();
+      expect(screen.getByText(/Bạn muốn thanh toán thế nào\?/i)).toBeInTheDocument();
+      expect(screen.getByText(/Tóm tắt đơn đặt chỗ/i)).toBeInTheDocument();
     });
   };
 
-  it('displays SPACEIN PAY option with balance on Step 3 and allows 1-click wallet checkout', async () => {
+  it('displays SPACEIN PAY option with balance on Step 2 and allows 1-click wallet checkout', async () => {
     const paySpy = vi.fn().mockResolvedValue({ success: true });
     useWalletStore.setState({ pay: paySpy });
 
-    await advanceToStep3();
+    await advanceToPaymentStep();
 
-    expect(screen.getByText('SPACEIN PAY')).toBeInTheDocument();
+    expect(screen.getByText(/SPACEIN PAY/i)).toBeInTheDocument();
     expect(screen.getByText(/Khuyên dùng • 1 Chạm/)).toBeInTheDocument();
     expect(screen.getByText(/Số dư ví:/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
 
     const payBtn = screen.getByRole('button', {
-      name: /Thanh toán .* bằng Ví SPACEIN/i,
+      name: /Thanh toán bằng Ví SPACEIN/i,
     });
     expect(payBtn).toBeInTheDocument();
 
@@ -193,8 +194,8 @@ describe('BookingPage Wallet Payment Option (3-Step Wizard)', () => {
     });
   });
 
-  it('switches between SPACEIN PAY and VNPay on Step 3', async () => {
-    await advanceToStep3('/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01&payment=wallet');
+  it('switches between SPACEIN PAY and VNPay on Step 2', async () => {
+    await advanceToPaymentStep('/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01&payment=wallet');
 
     expect(screen.getByRole('button', { name: /bằng Ví SPACEIN/i })).toBeInTheDocument();
 
@@ -202,7 +203,7 @@ describe('BookingPage Wallet Payment Option (3-Step Wizard)', () => {
     expect(screen.getByRole('button', { name: /Tạo đặt chỗ & Thanh toán qua VNPay/i })).toBeInTheDocument();
   });
 
-  it('shows topup prompt when wallet balance is insufficient on Step 3', async () => {
+  it('shows topup prompt when wallet balance is insufficient on Step 2', async () => {
     useWalletStore.setState({
       wallet: {
         ...useWalletStore.getState().wallet!,
@@ -210,11 +211,35 @@ describe('BookingPage Wallet Payment Option (3-Step Wizard)', () => {
       },
     });
 
-    await advanceToStep3();
+    await advanceToPaymentStep();
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
 
     expect(await screen.findByText(/Thiếu/)).toBeInTheDocument();
     const topupButtons = screen.getAllByRole('button', { name: /Nạp thêm/ });
     expect(topupButtons.length).toBeGreaterThan(0);
+  });
+
+  it('prefills the exact missing balance instead of forcing a 50,000 VND top-up', async () => {
+    vi.spyOn(bookingService, 'calculateFees').mockReturnValue({
+      estimatedParkingFee: 30000,
+      overnightFee: 0,
+      totalFee: 30000,
+      hourlyRate: 30000,
+      isOvernightApplied: false,
+      isGraceApplied: false,
+    });
+    useWalletStore.setState({
+      wallet: {
+        ...useWalletStore.getState().wallet!,
+        balance: 0,
+      },
+    });
+
+    await advanceToPaymentStep('/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01&payment=wallet');
+    fireEvent.click(screen.getByRole('button', { name: /Nạp thêm 30\.000 ₫/i }));
+
+    expect(
+      await screen.findByRole('button', { name: /Tiếp tục thanh toán \(30\.000 ₫\)/i })
+    ).toBeInTheDocument();
   });
 });

@@ -1,18 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { DateTimeCombinedBlockPicker, getTimePeriod } from '../DateTimeCombinedBlockPicker';
+import { DateTimeCombinedBlockPicker } from '../DateTimeCombinedBlockPicker';
 
 describe('DateTimeCombinedBlockPicker', () => {
-  it('determines AM / PM correctly according to rules (00:00 - 12:00 is AM, 12:01 - 23:59 is PM)', () => {
-    expect(getTimePeriod(0, 0)).toBe('AM');
-    expect(getTimePeriod(9, 30)).toBe('AM');
-    expect(getTimePeriod(12, 0)).toBe('AM');
-    expect(getTimePeriod(12, 1)).toBe('PM');
-    expect(getTimePeriod(14, 0)).toBe('PM');
-    expect(getTimePeriod(23, 59)).toBe('PM');
-  });
-
-  it('renders date and time on the same line/box and shows static AM badge without toggle', () => {
+  it('renders a calendar date input and 24-hour time controls without an AM/PM badge', () => {
     const onDateChange = vi.fn();
     const onTimeChange = vi.fn();
 
@@ -28,31 +19,18 @@ describe('DateTimeCombinedBlockPicker', () => {
     );
 
     expect(screen.getByText('Thời gian bắt đầu')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('03')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('11')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('26')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ngày đặt chỗ - Thời gian bắt đầu')).toHaveValue('2026-11-03');
     expect(screen.getByDisplayValue('09')).toBeInTheDocument();
     expect(screen.getByDisplayValue('00')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chọn ngày - Thời gian bắt đầu' })).toBeInTheDocument();
+    expect(screen.queryByText('AM')).not.toBeInTheDocument();
+    expect(screen.queryByText('PM')).not.toBeInTheDocument();
+    expect(screen.queryByText('BUỔI')).not.toBeInTheDocument();
 
-    // Static AM badge with no toggle buttons
-    expect(screen.getByText('AM')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^PM$/i })).not.toBeInTheDocument();
-  });
-
-  it('shows PM badge for afternoon time', () => {
-    render(
-      <DateTimeCombinedBlockPicker
-        label="Thời gian kết thúc dự kiến"
-        idPrefix="end"
-        dateValue="2026-11-03"
-        timeValue="14:30"
-        onDateChange={vi.fn()}
-        onTimeChange={vi.fn()}
-      />
-    );
-
-    expect(screen.getByText('PM')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^AM$/i })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Ngày đặt chỗ - Thời gian bắt đầu'), {
+      target: { value: '2027-12-31' },
+    });
+    expect(onDateChange).toHaveBeenCalledWith('2027-12-31');
   });
 
   it('increments and decrements hour and minute through external buttons', () => {
@@ -80,23 +58,21 @@ describe('DateTimeCombinedBlockPicker', () => {
     expect(onTimeChange).toHaveBeenCalledWith('09:15');
   });
 
-  it('increments day and month through external buttons', () => {
-    const onDateChange = vi.fn();
-
+  it('opens the calendar picker from its calendar button', () => {
     render(
       <DateTimeCombinedBlockPicker
         label="Thời gian bắt đầu"
         idPrefix="start"
         dateValue="2026-11-03"
         timeValue="09:00"
-        onDateChange={onDateChange}
+        onDateChange={vi.fn()}
         onTimeChange={vi.fn()}
       />
     );
 
-    const incDayBtn = screen.getByRole('button', { name: /Tăng Ngày/i });
-    fireEvent.click(incDayBtn);
-    expect(onDateChange).toHaveBeenCalledWith('2026-11-04');
+    const dateInput = screen.getByLabelText('Ngày đặt chỗ - Thời gian bắt đầu');
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày - Thời gian bắt đầu' }));
+    expect(dateInput).toHaveFocus();
   });
 
   it('cycles hour from 23 to 00 and 00 to 23 freely', () => {
@@ -136,7 +112,7 @@ describe('DateTimeCombinedBlockPicker', () => {
     expect(onTimeChange).toHaveBeenCalledWith('23:00');
   });
 
-  it('displays aligned AM/PM box with BUỔI label and displays error message with auto-advance button', () => {
+  it('displays the error message with an auto-advance button', () => {
     const onAutoAdvance = vi.fn();
 
     render(
@@ -151,9 +127,6 @@ describe('DateTimeCombinedBlockPicker', () => {
         onAutoAdvanceEndDate={onAutoAdvance}
       />
     );
-
-    // Aligned BUỔI label
-    expect(screen.getByText('BUỔI')).toBeInTheDocument();
 
     // Error notice
     expect(screen.getByText(/Giờ kết thúc không hợp lệ/i)).toBeInTheDocument();
@@ -187,4 +160,3 @@ describe('DateTimeCombinedBlockPicker', () => {
     expect(onReset).toHaveBeenCalled();
   });
 });
-

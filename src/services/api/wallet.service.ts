@@ -61,7 +61,7 @@ export interface WalletDto {
 
 export interface WalletTransactionDto {
   id: string;
-  transactionType: 'Topup' | 'Withdraw' | 'Payment' | 'Refund' | string;
+  transactionType: 'Topup' | 'Withdraw' | 'Payment' | 'Refund' | 'Adjustment' | string;
   amount: number;
   balanceBefore: number;
   balanceAfter: number;
@@ -1391,15 +1391,16 @@ export class ApiWalletService implements WalletService {
   public async initiateTopup(input: TopupInput): Promise<WalletResult<TopupSession>> {
     try {
       // Direct (credit without paying) is refused by the backend for users; cards go through the VNPay gateway.
-      const beMethod = input.method === 'vietqr' ? 'Payos' : 'Vnpay';
+      const isPayos = input.method === 'vietqr';
+      const beMethod = isPayos ? 'Payos' : 'Vnpay';
       const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
 
       const res = await this.apiTopup({
         amount: input.amount,
         paymentMethod: beMethod,
         description: `Nạp ${input.amount.toLocaleString('vi-VN')} đ vào ví SPACEIN`,
-        returnUrl: getVnpayReturnUrl(),
-        cancelUrl: `${origin}/wallet`,
+        returnUrl: isPayos ? `${origin}/payment/payos-return` : getVnpayReturnUrl(),
+        cancelUrl: isPayos ? `${origin}/payment/payos-return?status=CANCELLED` : `${origin}/wallet`,
       });
 
       if (res.success && res.data) {
@@ -1812,6 +1813,10 @@ export class ApiWalletService implements WalletService {
       type = isReservation ? 'reservation_fee' : 'parking_fee';
       title = isReservation ? 'Thanh toán giữ chỗ' : 'Thanh toán đỗ xe';
       isDeduction = true;
+    } else if (typeUpper === 'ADJUSTMENT') {
+      type = 'adjustment';
+      title = 'Điều chỉnh số dư ví';
+      isDeduction = Number(dto.balanceAfter) < Number(dto.balanceBefore);
     } else {
       type = 'reservation_fee';
       title = 'Thanh toán đỗ xe';

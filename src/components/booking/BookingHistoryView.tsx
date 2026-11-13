@@ -11,9 +11,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   XCircle,
-  Eye,
   CreditCard,
-  Building2,
 } from 'lucide-react';
 import {
   BookingReservation,
@@ -22,15 +20,16 @@ import {
 } from '@/domain/entities/booking.entity';
 import { bookingService, getEffectiveBookingStatus } from '@/services/api/booking.service';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
-import BookingPaymentModal from './BookingPaymentModal';
 import { toast } from 'sonner';
 
 export interface BookingHistoryViewProps {
   onNewBookingClick?: () => void;
+  onContinuePayment: (booking: BookingReservation) => void;
 }
 
 export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   onNewBookingClick,
+  onContinuePayment,
 }) => {
   const [items, setItems] = useState<BookingReservation[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -41,8 +40,6 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedBookingForPayment, setSelectedBookingForPayment] = useState<BookingReservation | null>(null);
-
   // Debounce search
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -319,12 +316,12 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                           {isUnpaid && (
                             <button
                               type="button"
-                              onClick={() => setSelectedBookingForPayment(b)}
+                              onClick={() => onContinuePayment(b)}
                               className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/30 text-xs font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
-                              title="Thanh toán ngay"
+                              title="Tiếp tục thanh toán"
                             >
                               <CreditCard className="size-3.5" />
-                              <span>Thanh toán VNPay</span>
+                              <span>Tiếp tục thanh toán</span>
                             </button>
                           )}
 
@@ -420,27 +417,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         )}
       </div>
 
-      {/* Payment / Check-in Modal */}
-      {selectedBookingForPayment && (
-        <BookingPaymentModal
-          booking={selectedBookingForPayment}
-          isOpen={true}
-          onClose={() => {
-            setSelectedBookingForPayment(null);
-            loadData();
-          }}
-          onPaymentSuccess={() => {
-            loadData();
-          }}
-          onBookingCancelled={() => {
-            setSelectedBookingForPayment(null);
-            loadData();
-          }}
-        />
-      )}
     </div>
   );
 };
 
 export default BookingHistoryView;
-

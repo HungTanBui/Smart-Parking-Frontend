@@ -112,6 +112,12 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     return code.replace(/^(\d+|G|F\d+)-/i, '').trim();
   };
 
+  const isEvParkingSlot = (slot: { id?: string; isEV?: boolean; slotType?: number | string }) =>
+    slot.isEV === true ||
+    slot.slotType === 3 ||
+    String(slot.slotType).toLowerCase() === 'ev' ||
+    Boolean(slot.id?.toUpperCase().includes('EV'));
+
   const floorList = isOutdoor
     ? [{ index: 0, label: 'Ngoài trời' }]
     : isUnderground
@@ -134,6 +140,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     const zoneCode = cleanId.match(/([A-Z]+)\d+$/)?.[1] || cleanId.slice(0, 1);
     return {
       id: cleanId,
+      slotType: isEvParkingSlot({ id: cleanId }) ? 'ev' : 'standard',
       floorName: floorList.find((f) => f.index === floorNumber)?.label ?? `Tầng ${floorNumber}`,
       zone: zoneCode ? `Zone ${zoneCode}` : 'Zone A',
       pricePer90Min: '30.000 đ',
@@ -445,7 +452,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     const floorIndex = currentFloor ?? 0;
     const floorName = floorList.find((f) => f.index === floorIndex)?.label || `Tầng ${floorIndex}`;
     navigate(
-      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotName=${encodeURIComponent(lotName)}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=standard`
+      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotRouteId=${encodeURIComponent(params.lotId || lotId)}&lotName=${encodeURIComponent(lotName)}&lotAddress=${encodeURIComponent(facilityInfo?.address || '')}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=standard`
     );
   };
 
@@ -462,10 +469,12 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     const cleanId = cleanSlotCode(spotId);
     const floorIndex = currentFloor ?? 0;
     const floorName = floorList.find((f) => f.index === floorIndex)?.label || `Tầng ${floorIndex}`;
-    const isEV = selectedSpot?.id === cleanId ? (selectedSpot?.zone?.toLowerCase().includes('ev') || selectedSpot?.pricePer90Min === '35.000 đ') : false;
+    const isEV = selectedSpot?.id === cleanId
+      ? selectedSpot.slotType === 'ev'
+      : isEvParkingSlot({ id: cleanId });
 
     navigate(
-      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotName=${encodeURIComponent(lotName)}&slotCode=${encodeURIComponent(cleanId)}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=${isEV ? 'ev' : 'standard'}`
+      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotRouteId=${encodeURIComponent(params.lotId || lotId)}&lotName=${encodeURIComponent(lotName)}&lotAddress=${encodeURIComponent(facilityInfo?.address || '')}&slotCode=${encodeURIComponent(cleanId)}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=${isEV ? 'ev' : 'standard'}`
     );
   };
 
@@ -658,6 +667,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                     const rowLabel = rawRow ? `Zone ${rawRow}` : 'Zone A';
                     setSelectedSpot({
                       id: cleanId,
+                      slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                       floorName: fName,
                       zone: rowLabel,
                       pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
@@ -686,6 +696,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                       const cleanId = cleanSlotCode(slot.id);
                       setSelectedSpot({
                         id: cleanId,
+                        slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                         floorName: 'Ngoài trời',
                         zone: slot.zoneName || `Zone ${slot.zoneCode || ''}`,
                         pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
@@ -716,6 +727,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                       const rowLabel = slot.rowName || slot.zoneName || `Khu ${zoneLetter}`;
                       setSelectedSpot({
                         id: cleanId,
+                        slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                         floorName: fName,
                         zone: rowLabel,
                         pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
@@ -745,6 +757,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                       const cleanZone = rawZone ? `Zone ${rawZone}` : 'Zone A';
                       setSelectedSpot({
                         id: slot.id,
+                        slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                         floorName: 'Ngoài trời',
                         zone: cleanZone,
                         pricePer90Min: slot.isEV ? '35.000 đ' : '30.000 đ',
@@ -777,6 +790,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                       const rowLabel = rawZone ? `Zone ${rawZone}` : 'Zone A';
                       setSelectedSpot({
                         id: cleanId,
+                        slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                         floorName: fName,
                         zone: rowLabel,
                         pricePer90Min: '30.000 đ',

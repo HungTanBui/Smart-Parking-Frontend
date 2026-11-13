@@ -168,6 +168,7 @@ interface UserState {
   userName: string;
   fullName: string | null;
   email: string | null;
+  phoneNumber: string | null;
   avatarUrl: string | null;
   role: UserRole;
   isLoggedIn: boolean;
@@ -186,6 +187,7 @@ interface UserState {
   login: (userData: {
     userId?: string;
     email?: string;
+    phoneNumber?: string;
     name?: string;
     fullName?: string;
     avatarUrl?: string;
@@ -206,6 +208,7 @@ const readSessionSnapshot = () => {
   let userName = savedLogin ? 'Khách hàng' : '';
   let fullName: string | null = null;
   let email: string | null = null;
+  let phoneNumber: string | null = null;
   let userId: string | null = savedLogin ? 'USR-001' : null;
   let role: UserRole = savedLogin ? resolveAuthenticatedRole(undefined, savedAccessToken) : 'guest';
   let avatarUrl: string | null = null;
@@ -218,6 +221,7 @@ const readSessionSnapshot = () => {
       else if (parsed.fullName) userName = parsed.fullName;
       else if (parsed.email) userName = parsed.email.split('@')[0];
       if (parsed.email) email = parsed.email;
+      if (typeof parsed.phoneNumber === 'string') phoneNumber = parsed.phoneNumber;
       if (parsed.userId) userId = parsed.userId;
       role = resolveAuthenticatedRole(parsed.role || parsed.roleName, savedAccessToken);
       if (parsed.avatarUrl) avatarUrl = parsed.avatarUrl;
@@ -235,6 +239,7 @@ const readSessionSnapshot = () => {
     userName: savedLogin ? userName : '',
     fullName: savedLogin ? (fullName || userName) : null,
     email,
+    phoneNumber,
     avatarUrl,
     role,
     isLoggedIn: savedLogin,
@@ -313,6 +318,7 @@ export const useUserStore = create<UserState>((set) => ({
               JSON.stringify({
                 ...parsed,
                 email: u.email || parsed.email || null,
+                phoneNumber: u.phoneNumber?.trim() || null,
                 name: u.fullName || parsed.name,
                 fullName: u.fullName || parsed.fullName || null,
                 avatarUrl: u.avatarUrl || null,
@@ -323,6 +329,7 @@ export const useUserStore = create<UserState>((set) => ({
         }
         set((state) => ({
           email: u.email || state.email,
+          phoneNumber: u.phoneNumber?.trim() || null,
           userName: u.fullName || state.userName,
           fullName: u.fullName || state.fullName || null,
           avatarUrl: u.avatarUrl || null,
@@ -392,6 +399,7 @@ export const useUserStore = create<UserState>((set) => ({
       userName: displayName,
       fullName: resolvedFullName,
       email: userData.email || null,
+      phoneNumber: userData.phoneNumber?.trim() || null,
       avatarUrl,
       role: targetRole,
       isLoggedIn: true,
@@ -422,6 +430,7 @@ export const useUserStore = create<UserState>((set) => ({
       userName: 'Khách vãng lai',
       fullName: null,
       email: null,
+      phoneNumber: null,
       avatarUrl: null,
       role: 'guest',
       isLoggedIn: false,
