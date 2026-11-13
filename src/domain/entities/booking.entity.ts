@@ -98,9 +98,9 @@ export const BOOKING_STATUS_CONFIG: Record<
     borderClass: 'border-amber-500/30',
   },
   confirmed: {
-    label: 'Đã xác nhận',
-    badgeClass: 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20',
-    borderClass: 'border-emerald-500/30',
+    label: 'Chờ gửi xe',
+    badgeClass: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
+    borderClass: 'border-amber-500/30',
   },
   active: {
     label: 'Đang gửi xe',
