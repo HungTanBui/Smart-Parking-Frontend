@@ -1,5 +1,5 @@
 /**
- * Ví điện tử SPACEIN Domain Entities & Types (v2)
+ * Ví điện tử SPACEIN PAY Domain Entities & Types (v2)
  * Đặc tả toàn bộ kiểu dữ liệu, thực thể và hợp đồng cho SPACEIN PAY.
  */
 

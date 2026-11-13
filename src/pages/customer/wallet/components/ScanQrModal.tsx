@@ -58,7 +58,7 @@ export const ScanQrModal: React.FC<ScanQrModalProps> = ({ isOpen, onClose }) => 
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-500">
               <ScanLine size={16} />
             </div>
-            <h3 className="font-extrabold text-sm text-[var(--text-main)]">Quét mã QR bãi đỗ</h3>
+            <h3 className="font-semibold text-sm text-[var(--text-main)]">Quét mã QR bãi đỗ</h3>
           </div>
           <button
             onClick={handleReset}
@@ -75,26 +75,26 @@ export const ScanQrModal: React.FC<ScanQrModalProps> = ({ isOpen, onClose }) => 
               <CheckCircle2 size={32} />
             </div>
             <div>
-              <h4 className="font-extrabold text-base text-[var(--text-main)]">Thanh toán thành công!</h4>
+              <h4 className="font-semibold text-sm text-[var(--text-main)]">Thanh toán thành công!</h4>
               <p className="text-xs text-[var(--text-muted)] mt-1">Barrier đã tự động mở</p>
             </div>
             <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs text-left space-y-2">
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Số tiền thanh toán:</span>
-                <span className="font-extrabold text-[var(--text-main)] tabular-nums">25.000 ₫</span>
+                <span className="font-semibold text-[var(--text-main)] tabular-nums">25.000 ₫</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Địa điểm:</span>
-                <span className="font-bold text-[var(--text-main)]">Bãi xe trung tâm A</span>
+                <span className="font-medium text-[var(--text-main)]">Bãi xe trung tâm A</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Mã giao dịch:</span>
-                <span className="font-bold text-[var(--text-main)]">{successTx.code}</span>
+                <span className="font-medium text-[var(--text-main)]">{successTx.code}</span>
               </div>
             </div>
             <button
               onClick={handleReset}
-              className="w-full py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs shadow-md cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-medium text-xs shadow-md cursor-pointer"
             >
               Đóng
             </button>
@@ -128,7 +128,7 @@ export const ScanQrModal: React.FC<ScanQrModalProps> = ({ isOpen, onClose }) => 
               type="button"
               disabled={isActionLoading}
               onClick={handleSimulateScan}
-              className="mt-4 w-full py-3 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all"
+              className="mt-4 w-full py-3 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all"
             >
               <Sparkles size={14} />
               <span>{isActionLoading ? 'Đang thanh toán...' : 'Mô phỏng Quét mã thanh toán (25.000 ₫)'}</span>

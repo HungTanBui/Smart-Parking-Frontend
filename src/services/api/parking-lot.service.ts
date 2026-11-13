@@ -383,6 +383,19 @@ export class ParkingLotService {
     }
   }
 
+  /** Loads floor labels through the public read endpoint for customer-facing views. */
+  static async getPublicFloors(lotId: string): Promise<ParkingFloor[]> {
+    try {
+      const res = await parkingApiClient.get<ParkingFloor[]>(
+        `/parking-lots/${encodeURIComponent(lotId)}/floors`
+      );
+      return res.data || [];
+    } catch (err) {
+      console.warn(`[ParkingLotService] getPublicFloors(${lotId}) error:`, err);
+      return [];
+    }
+  }
+
   /**
    * Lấy thông tin một tầng theo ID
    */

@@ -7,7 +7,7 @@ export enum PaymentType {
   SessionFee = 1,          // Phí gửi xe theo phiên/lượt
   MonthlySubscription = 2, // Phí mua / gia hạn gói vé tháng
   BookingDeposit = 3,      // Đặt cọc giữ chỗ (Booking)
-  WalletTopup = 4,         // Nạp tiền ví điện tử SpaceIn
+  WalletTopup = 4,         // Nạp tiền Ví điện tử SPACEIN PAY
   DebtSettlement = 5,      // Thanh toán nợ / phí gửi xe quá hạn
   Other = 99               // Khoản phí khác
 }
@@ -18,7 +18,7 @@ export enum PaymentType {
 export enum PaymentMethod {
   Vnpay = 1,  // Cổng thanh toán VNPAY (Thẻ ATM, Visa/Master, VNPAY-QR)
   Cash = 2,   // Tiền mặt tại quầy / barrier
-  Wallet = 3, // Ví điện tử SpaceIn Wallet
+  Wallet = 3, // Ví điện tử SPACEIN PAY Wallet
   PayOs = 4   // Cổng thanh toán PayOS (VietQR Chuyển khoản 24/7)
 }
 

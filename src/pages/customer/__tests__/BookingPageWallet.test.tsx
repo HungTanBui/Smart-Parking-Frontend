@@ -165,6 +165,16 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     });
   };
 
+  it('loads the SPACEIN logo on the booking details step', async () => {
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByAltText('Logo')).toHaveAttribute('src', '/logo_icon.jpg');
+  });
+
   it('displays SPACEIN PAY option with balance on Step 2 and allows 1-click wallet checkout', async () => {
     const paySpy = vi.fn().mockResolvedValue({ success: true });
     useWalletStore.setState({ pay: paySpy });

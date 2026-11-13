@@ -16,6 +16,23 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
     });
 
     describe('Pure Domain & Fee Calculations', () => {
+      it('maps reservation dates to the booked duration in hours', () => {
+        const booking = toBooking({
+          id: 'reservation-1',
+          reservationCode: 'RES-123456',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-09T02:00:00.000Z',
+          endTime: '2026-11-09T05:00:00.000Z',
+          status: 'Confirmed',
+          totalAmount: 75000,
+        });
+
+        expect(booking.durationHours).toBe(3);
+      });
+
       it('calculates duration in hours correctly', () => {
         expect(bookingService.calculateDurationHours('08:00', '10:00')).toBe(2);
         expect(bookingService.calculateDurationHours('08:00', '09:30')).toBe(1.5);
@@ -174,14 +191,20 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
         const timeAt0830 = new Date(2026, 10, 5, 8, 30).getTime();
         expect(getEffectiveBookingStatus(bPaid, timeAt0830)).toBe('confirmed');
 
-        // 3. Active: paid, opened to use (10m before start until end, e.g. at 08:52 for 09:00 start)
+        // Paid bookings wait for check-in, regardless of the scheduled start time.
         const timeAt0852 = new Date(2026, 10, 5, 8, 52).getTime();
-        expect(getEffectiveBookingStatus(bPaid, timeAt0852)).toBe('active');
+        expect(getEffectiveBookingStatus(bPaid, timeAt0852)).toBe('confirmed');
 
         const timeAt1130 = new Date(2026, 10, 5, 11, 30).getTime();
-        expect(getEffectiveBookingStatus(bPaid, timeAt1130)).toBe('active');
+        expect(getEffectiveBookingStatus(bPaid, timeAt1130)).toBe('confirmed');
 
-        // 4. Expired: paid, over end time (e.g. at 12:05 for 12:00 end)
+        // An explicitly checked-in booking remains active even after its planned end time.
+        expect(getEffectiveBookingStatus(
+          { ...bPaid, status: 'active' },
+          new Date(2026, 10, 5, 12, 5).getTime()
+        )).toBe('active');
+
+        // An unchecked-in paid booking expires after its planned end time.
         const timeAt1205 = new Date(2026, 10, 5, 12, 5).getTime();
         expect(getEffectiveBookingStatus(bPaid, timeAt1205)).toBe('expired');
       });
@@ -355,6 +378,11 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
       });
 
       it('retrieves my bookings via GET /reservations/mine with mapped status enum', async () => {
+        vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
+          success: true,
+          message: 'OK',
+          data: [],
+        } as any);
         const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
           success: true,
           message: 'OK',
@@ -393,6 +421,63 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
         expect(res.pageSize).toBe(7);
         expect(res.totalPages).toBe(1);
         expect(res.items[0].status).toBe('confirmed');
+      });
+
+      it.each([
+        ['Occupied', 'active'],
+        ['Reserved', 'confirmed'],
+      ])('uses the slot state %s to determine check-in status', async (slotStatus, expectedStatus) => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: {
+            items: [
+              {
+                id: 'reservation-1',
+                reservationCode: 'RES-123456',
+                parkingLotId: 'lot-1',
+                slotId: 'slot-1',
+                slotCode: 'A-01',
+                plateNumber: '51H-123.45',
+                startTime: '2026-11-09T02:00:00Z',
+                endTime: '2026-11-09T05:00:00Z',
+                status: 'Confirmed',
+                totalAmount: 75000,
+              },
+            ],
+            totalCount: 1,
+            page: 1,
+            pageSize: 10,
+          },
+        } as any);
+        const parkingGetSpy = vi.spyOn(parkingApiClient, 'get').mockImplementation(async (endpoint) => {
+          if (String(endpoint).startsWith('/slots?')) {
+            return {
+              success: true,
+              message: 'OK',
+              data: [{ id: 'slot-1', floorId: 'floor-1', status: slotStatus }],
+            } as any;
+          }
+          if (String(endpoint).includes('/parking-lots/lot-1/floors')) {
+            return {
+              success: true,
+              message: 'OK',
+              data: [{ id: 'floor-1', floorNumber: 2, name: 'Tầng 2' }],
+            } as any;
+          }
+          return { success: true, message: 'OK', data: [] } as any;
+        });
+
+        const res = await bookingService.getMyBookings();
+
+        expect(res.items[0]).toMatchObject({
+          floorNumber: 2,
+          floorName: 'Tầng 2',
+          status: expectedStatus,
+          durationHours: 3,
+        });
+        expect(parkingGetSpy).toHaveBeenCalledWith('/slots?lotId=lot-1');
+        expect(parkingGetSpy).toHaveBeenCalledWith('/parking-lots/lot-1/floors');
       });
 
       it('retrieves single reservation detail via GET /reservations/{id}', async () => {

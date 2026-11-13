@@ -139,7 +139,7 @@ export const WalletPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-[var(--text-main)] flex items-center gap-2.5">
-              <span>Ví điện tử SPACEIN</span>
+              <span>Ví điện tử SPACEIN PAY</span>
             </h1>
           </div>
 

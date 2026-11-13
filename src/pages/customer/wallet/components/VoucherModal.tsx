@@ -53,7 +53,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
               <TicketPercent size={18} />
             </div>
             <div>
-              <h3 className="font-extrabold text-base text-[var(--text-main)]">Kho Voucher Đỗ Xe</h3>
+              <h3 className="font-semibold text-sm text-[var(--text-main)]">Kho Voucher Đỗ Xe</h3>
               <p className="text-xs text-[var(--text-muted)]">Mã giảm giá cước đỗ &amp; đặt chỗ</p>
             </div>
           </div>
@@ -74,8 +74,8 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="font-extrabold text-sm text-[var(--primary)]">{v.discount}</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--text-main)]">
+                  <span className="font-semibold text-sm text-[var(--primary)]">{v.discount}</span>
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--text-main)]">
                     {v.code}
                   </span>
                 </div>
@@ -90,7 +90,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
               <button
                 type="button"
                 onClick={() => handleCopy(v.code)}
-                className="shrink-0 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] border border-[var(--border-main)] text-xs font-bold text-[var(--text-main)] transition-colors flex items-center gap-1 cursor-pointer"
+                className="shrink-0 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1 cursor-pointer"
               >
                 {copiedCode === v.code ? <Check size={13} /> : <Copy size={13} />}
                 <span>{copiedCode === v.code ? 'Đã chép' : 'Sao chép'}</span>

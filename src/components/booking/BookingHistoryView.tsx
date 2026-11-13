@@ -148,11 +148,11 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setPage(1);
             }}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'confirmed'
-                ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
               }`}
           >
-            Đã xác nhận
+            Chờ gửi xe
           </button>
           <button
             type="button"

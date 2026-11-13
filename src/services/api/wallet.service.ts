@@ -1,5 +1,5 @@
 /**
- * Ví điện tử SPACEIN Service Layer
+ * Ví điện tử SPACEIN PAY Service Layer
  * Kết nối API Backend (SmartParking.Payment.API / WalletController) và hỗ trợ lưu trữ cục bộ.
  */
 
@@ -274,9 +274,9 @@ const IDEMPOTENCY_KEY = 'spacein_wallet_idempotency_v4';
 const DEFAULT_PACKAGES: TopupPackage[] = [
   { id: 'pkg-50k', amount: 50000, bonusAmount: 0 },
   { id: 'pkg-100k', amount: 100000, bonusAmount: 0 },
-  { id: 'pkg-200k', amount: 200000, bonusAmount: 10000, popular: true },
-  { id: 'pkg-500k', amount: 500000, bonusAmount: 30000 },
-  { id: 'pkg-1m', amount: 1000000, bonusAmount: 80000 },
+  { id: 'pkg-200k', amount: 200000, bonusAmount: 0, popular: true },
+  { id: 'pkg-500k', amount: 500000, bonusAmount: 0 },
+  { id: 'pkg-1m', amount: 1000000, bonusAmount: 0 },
 ];
 
 const INITIAL_WALLET: WalletInfo = {

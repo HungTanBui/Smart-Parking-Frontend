@@ -1603,8 +1603,8 @@ export const BookingPage: React.FC = () => {
                     <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs overflow-hidden">
                       <div className="px-5 py-3.5 bg-gradient-to-r from-[var(--primary)]/15 to-[var(--primary)]/5 border-b border-[var(--border-main)] flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
-                            <img src={'/smart-parking-frontend/public/logo_icon.jpg'} alt="Logo" className="w-8 h-8 rounded-lg object-cover" />
+                          <div className="w-10 h-10  flex items-center justify-center shrink-0">
+                            <img src="/logo_icon.jpg" alt="Logo" className="w-8 h-8 rounded-lg object-cover" />
                           </div>
                           <div className="min-w-0 flex items-center gap-2 flex-wrap">
                             <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">

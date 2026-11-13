@@ -1,5 +1,6 @@
 import { bookingApiClient as apiClient } from './apiClient';
 import { ParkingLotService } from './parking-lot.service';
+import { ParkingSpotService, normalizeSlotStatus } from './parking-spot.service';
 import {
   BookingReservation,
   BookingStatus,
@@ -74,8 +75,8 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
   } else if (rawStatus === 'expired') {
     status = 'expired';
     paymentStatus = 'unpaid';
-  } else if (rawStatus === 'completed') {
-    status = 'confirmed';
+  } else if (rawStatus === 'completed' || rawStatus === 'active') {
+    status = 'active';
     paymentStatus = 'paid';
   }
 
@@ -92,6 +93,12 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
     startTime: start.time,
     endDate: end.date,
     endTime: end.time,
+    durationHours: bookingService.calculateDurationHoursWithDates(
+      start.date,
+      start.time,
+      end.date,
+      end.time
+    ),
     paymentExpiresAt: dto.holdExpiresAt || undefined,
     remainingSeconds: dto.remainingHoldSeconds ?? 0,
     status,
@@ -243,7 +250,7 @@ export const getBookingTimeRangeMs = (item: {
  * Returns the effective lifecycle status for history display:
  * - 'canceled': user canceled OR overdue payment (unpaid after 15m)
  * - 'confirmed': payment confirmed, before the active window
- * - 'active': payment confirmed and opened to use (10m before start time until end time)
+ * - 'active': payment confirmed and the reserved slot is occupied after check-in
  * - 'expired': payment confirmed and over end time of booking
  * - 'pending_payment': unpaid and within 15m payment countdown
  */
@@ -264,12 +271,13 @@ export const getEffectiveBookingStatus = (
     return 'pending_payment';
   }
 
-  const { endMs, openMs } = getBookingTimeRangeMs(item);
+  if (item.status === 'active') {
+    return 'active';
+  }
+
+  const { endMs } = getBookingTimeRangeMs(item);
   if (!isNaN(endMs) && nowMs > endMs) {
     return 'expired';
-  }
-  if (!isNaN(openMs) && !isNaN(endMs) && nowMs >= openMs && nowMs <= endMs) {
-    return 'active';
   }
   return 'confirmed';
 };
@@ -524,7 +532,45 @@ export const bookingService = {
     }
 
     const rawItems = res.data.items || [];
-    const items = rawItems.map(toBooking);
+    const slotMetadataById = new Map<
+      string,
+      { floorNumber?: number; floorName?: string; status: string }
+    >();
+    const lotIds = [...new Set(rawItems.map((item) => item.parkingLotId).filter(Boolean))];
+
+    await Promise.all(
+      lotIds.map(async (lotId) => {
+        const [slots, floors] = await Promise.all([
+          ParkingSpotService.getSlots(null, lotId),
+          ParkingLotService.getPublicFloors(lotId),
+        ]);
+        const floorsById = new Map(floors.map((floor) => [floor.id, floor]));
+
+        for (const slot of slots) {
+          const floor = floorsById.get(slot.floorId);
+          slotMetadataById.set(slot.id, {
+            floorNumber: floor?.floorNumber,
+            floorName: floor?.name,
+            status: normalizeSlotStatus(slot.status),
+          });
+        }
+      })
+    );
+
+    const items = rawItems.map((dto) => {
+      const booking = toBooking(dto);
+      const slot = slotMetadataById.get(dto.slotId);
+      if (!slot) return booking;
+
+      return {
+        ...booking,
+        floorNumber: slot.floorNumber,
+        floorName: slot.floorName,
+        status: booking.status === 'confirmed' && slot.status === 'occupied'
+          ? 'active'
+          : booking.status,
+      };
+    });
     const totalCount = res.data.totalCount ?? 0;
     const page = res.data.page ?? filter.page ?? 1;
     const pageSize = res.data.pageSize ?? filter.pageSize ?? 10;

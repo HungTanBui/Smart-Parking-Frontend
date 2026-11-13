@@ -196,7 +196,7 @@ const UserProfilePage: React.FC = () => {
                   )}
                 </div>
 
-                {/* Ví điện tử SPACEIN Card (Visible to customer/user) */}
+                {/* Ví điện tử SPACEIN PAY Card (Visible to customer/user) */}
                 {isUser && (
                   <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs relative overflow-hidden">
                     <div className="flex items-center justify-between mb-3">

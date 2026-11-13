@@ -64,7 +64,7 @@ export const LoyaltyPointHistoryModal: React.FC<LoyaltyPointHistoryModalProps> =
               <History size={20} />
             </div>
             <div>
-              <h2 id="point-history-title" className="text-base sm:text-lg font-bold text-[var(--text-main)]">
+              <h2 id="point-history-title" className="text-sm sm:text-base font-medium text-[var(--text-main)]">
                 Lịch sử điểm thưởng SPACEIN
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
@@ -86,30 +86,30 @@ export const LoyaltyPointHistoryModal: React.FC<LoyaltyPointHistoryModalProps> =
           <div className="text-center">
             <span className="text-[11px] text-[var(--text-muted)] block">Điểm khả dụng</span>
             <div className="flex items-baseline justify-center gap-0.5 mt-0.5">
-              <span className="text-base sm:text-lg font-black text-amber-500 tabular-nums">
+              <span className="text-sm sm:text-base font-semibold text-amber-500 tabular-nums">
                 {currentPoints.toLocaleString('vi-VN')}
               </span>
-              <span className="text-[10px] font-bold text-amber-500">pts</span>
+              <span className="text-[10px] font-medium text-amber-500">pts</span>
             </div>
           </div>
 
           <div className="text-center border-x border-[var(--border-main)]">
             <span className="text-[11px] text-[var(--text-muted)] block">Đã tích lũy</span>
             <div className="flex items-baseline justify-center gap-0.5 mt-0.5">
-              <span className="text-base sm:text-lg font-black text-emerald-500 tabular-nums">
+              <span className="text-sm sm:text-base font-semibold text-emerald-500 tabular-nums">
                 +{totalEarned.toLocaleString('vi-VN')}
               </span>
-              <span className="text-[10px] font-bold text-emerald-500">pts</span>
+              <span className="text-[10px] font-medium text-emerald-500">pts</span>
             </div>
           </div>
 
           <div className="text-center">
             <span className="text-[11px] text-[var(--text-muted)] block">Đã sử dụng</span>
             <div className="flex items-baseline justify-center gap-0.5 mt-0.5">
-              <span className="text-base sm:text-lg font-black text-rose-500 tabular-nums">
+              <span className="text-sm sm:text-base font-semibold text-rose-500 tabular-nums">
                 -{totalRedeemed.toLocaleString('vi-VN')}
               </span>
-              <span className="text-[10px] font-bold text-rose-500">pts</span>
+              <span className="text-[10px] font-medium text-rose-500">pts</span>
             </div>
           </div>
         </div>
@@ -119,7 +119,7 @@ export const LoyaltyPointHistoryModal: React.FC<LoyaltyPointHistoryModalProps> =
           <button
             type="button"
             onClick={() => setFilterType('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
               filterType === 'all'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -130,7 +130,7 @@ export const LoyaltyPointHistoryModal: React.FC<LoyaltyPointHistoryModalProps> =
           <button
             type="button"
             onClick={() => setFilterType('earn')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1 ${
               filterType === 'earn'
                 ? 'bg-emerald-500 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -142,7 +142,7 @@ export const LoyaltyPointHistoryModal: React.FC<LoyaltyPointHistoryModalProps> =
           <button
             type="button"
             onClick={() => setFilterType('redeem')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1 ${
               filterType === 'redeem'
                 ? 'bg-rose-500 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -180,7 +180,7 @@ export const LoyaltyPointHistoryModal: React.FC<LoyaltyPointHistoryModalProps> =
                     </div>
 
                     <div>
-                      <span className="font-bold text-xs sm:text-sm text-[var(--text-main)] block">
+                      <span className="font-medium text-xs sm:text-sm text-[var(--text-main)] block">
                         {item.title}
                       </span>
                       <p className="text-[11px] text-[var(--text-muted)] mt-0.5 line-clamp-1">
@@ -202,13 +202,13 @@ export const LoyaltyPointHistoryModal: React.FC<LoyaltyPointHistoryModalProps> =
 
                   <div className="text-right shrink-0">
                     <span
-                      className={`font-black text-sm sm:text-base tabular-nums ${
+                      className={`font-semibold text-sm sm:text-sm tabular-nums ${
                         isEarn ? 'text-emerald-500' : 'text-rose-500'
                       }`}
                     >
                       {isEarn ? `+${item.points.toLocaleString('vi-VN')}` : item.points.toLocaleString('vi-VN')}
                     </span>
-                    <span className="text-[10px] font-bold text-[var(--text-muted)] block">pts</span>
+                    <span className="text-[10px] font-medium text-[var(--text-muted)] block">pts</span>
                   </div>
                 </div>
               );
