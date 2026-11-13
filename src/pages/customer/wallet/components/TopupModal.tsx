@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  CreditCard,
   QrCode,
-  Sparkles,
   Copy,
   Check,
   Clock,
@@ -34,7 +32,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
   const [selectedAmount, setSelectedAmount] = useState<number>(defaultAmount);
   const [customAmountStr, setCustomAmountStr] = useState<string>('');
   const [isCustom, setIsCustom] = useState<boolean>(false);
-  const [selectedMethod, setSelectedMethod] = useState<'vietqr' | 'vnpay' | 'bank_card'>('vietqr');
+  const [selectedMethod, setSelectedMethod] = useState<'vietqr' | 'vnpay'>('vietqr');
   const [session, setSession] = useState<TopupSession | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number>(900); // 15 mins
@@ -77,9 +75,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
 
   if (!isOpen) return null;
 
-  const currentPackage = packages.find((p) => p.amount === selectedAmount);
   const activeAmount = isCustom ? Number(customAmountStr.replace(/\D/g, '')) || 0 : selectedAmount;
-  const activeBonus = isCustom ? 0 : currentPackage?.bonusAmount || 0;
 
   const handleCopy = (text: string, fieldName: string) => {
     navigator.clipboard.writeText(text);
@@ -94,7 +90,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
       return;
     }
 
-    const sess = await initiateTopup(activeAmount, selectedMethod, activeBonus);
+    const sess = await initiateTopup(activeAmount, selectedMethod, 0);
     if (sess) {
       setSession(sess);
       setCountdown(900);
@@ -107,11 +103,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
     if (!session) return;
     const ok = await confirmTopup(session.id);
     if (ok) {
-      toast.success(
-        `Nạp thành công ${session.amount.toLocaleString('vi-VN')} đ ${
-          session.bonusAmount > 0 ? `(+ thưởng ${session.bonusAmount.toLocaleString('vi-VN')} đ)` : ''
-        } vào Ví SPACEIN!`
-      );
+      toast.success(`Nạp thành công ${session.amount.toLocaleString('vi-VN')} đ vào Ví SPACEIN!`);
       handleClose();
     } else {
       toast.error(
@@ -149,7 +141,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
               <QrCode size={20} />
             </div>
             <div>
-              <h3 className="font-bold text-base text-[var(--text-main)]">Nạp tiền vào Ví SPACEIN</h3>
+              <h3 className="font-medium text-sm text-[var(--text-main)]">Nạp tiền vào Ví SPACEIN</h3>
               <p className="text-xs text-[var(--text-muted)]">Cộng số dư tức thì, bảo mật &amp; không mất phí</p>
             </div>
           </div>
@@ -170,41 +162,31 @@ export const TopupModal: React.FC<TopupModalProps> = ({
             <>
               {/* Chọn gói nạp nhanh */}
               <div>
-                <label className="block text-xs font-bold text-[var(--text-main)] uppercase tracking-wider mb-2.5">
+                <label className="block text-xs font-medium text-[var(--text-main)] uppercase tracking-wider mb-2.5">
                   1. Chọn số tiền nạp
                 </label>
                 <div className="grid grid-cols-3 gap-2.5">
                   {packages.map((pkg) => {
                     const isSelected = !isCustom && selectedAmount === pkg.amount;
                     return (
-                      <button
-                        key={pkg.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedAmount(pkg.amount);
-                          setIsCustom(false);
-                        }}
-                        className={`p-3 rounded-2xl border text-center transition-all cursor-pointer relative ${
-                          isSelected
-                            ? 'bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--text-main)] shadow-sm'
-                            : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] text-[var(--text-muted)] hover:border-[var(--border-accent)] hover:text-[var(--text-main)]'
-                        }`}
-                      >
-                        {pkg.popular && (
-                          <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[9px] font-bold uppercase tracking-wider shadow-xs">
-                            Khuyên dùng
-                          </span>
-                        )}
-                        <div className="font-black text-sm sm:text-base tabular-nums">
-                          {pkg.amount.toLocaleString('vi-VN')} ₫
-                        </div>
-                        {pkg.bonusAmount > 0 && (
-                          <div className="text-[10px] font-bold text-[var(--status-avail)] mt-0.5 flex items-center justify-center gap-0.5">
-                            <Sparkles size={10} />
-                            <span>+{pkg.bonusAmount.toLocaleString('vi-VN')} ₫</span>
+                      <div key={pkg.id} className="relative pt-4">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedAmount(pkg.amount);
+                            setIsCustom(false);
+                          }}
+                          className={`w-full p-3 rounded-2xl border text-center transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--text-main)] shadow-sm'
+                              : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] text-[var(--text-muted)] hover:border-[var(--border-accent)] hover:text-[var(--text-main)]'
+                          }`}
+                        >
+                          <div className="font-medium text-sm tabular-nums">
+                            {pkg.amount.toLocaleString('vi-VN')} ₫
                           </div>
-                        )}
-                      </button>
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -214,7 +196,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsCustom(true)}
-                    className={`text-xs font-semibold cursor-pointer mb-2 flex items-center gap-1 ${
+                    className={`text-xs font-medium cursor-pointer mb-2 flex items-center gap-1 ${
                       isCustom ? 'text-[var(--primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
@@ -231,9 +213,9 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                           setCustomAmountStr(val ? Number(val).toLocaleString('vi-VN') : '');
                         }}
                         placeholder="Nhập số tiền (VD: 300.000)"
-                        className="w-full px-4 py-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] focus:border-[var(--primary)] text-[var(--text-main)] text-base font-bold focus:outline-none tabular-nums"
+                        className="w-full px-4 py-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] focus:border-[var(--primary)] text-[var(--text-main)] text-sm font-medium focus:outline-none tabular-nums"
                       />
-                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--text-muted)]">
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-medium text-[var(--text-muted)]">
                         ₫
                       </span>
                     </div>
@@ -241,27 +223,19 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                 </div>
               </div>
 
-              {/* Tóm tắt tiền nạp & thưởng */}
+              {/* Tóm tắt tiền nạp */}
               <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-[var(--text-muted)] block">Tổng số dư sẽ nhận:</span>
-                  <span className="text-base font-black text-[var(--status-avail)] tabular-nums">
-                    {(activeAmount + activeBonus).toLocaleString('vi-VN')} ₫
+                  <span className="text-[var(--text-muted)] block">Số dư sẽ được cộng:</span>
+                  <span className="text-sm font-medium text-[var(--status-avail)] tabular-nums">
+                    {activeAmount.toLocaleString('vi-VN')} ₫
                   </span>
                 </div>
-                {activeBonus > 0 && (
-                  <div className="text-right">
-                    <span className="px-2.5 py-1 rounded-full bg-[var(--status-avail)]/15 border border-[var(--status-avail)]/30 text-[var(--status-avail)] font-bold text-[11px] inline-flex items-center gap-1">
-                      <Sparkles size={11} />
-                      Được tặng {activeBonus.toLocaleString('vi-VN')} ₫
-                    </span>
-                  </div>
-                )}
               </div>
 
               {/* Chọn kênh thanh toán */}
               <div>
-                <label className="block text-xs font-bold text-[var(--text-main)] uppercase tracking-wider mb-2.5">
+                <label className="block text-xs font-medium text-[var(--text-main)] uppercase tracking-wider mb-2.5">
                   2. Chọn phương thức thanh toán
                 </label>
                 <div className="space-y-2">
@@ -276,16 +250,16 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5 shadow-sm">
-                        <QrCode size={22} className="text-blue-600" />
+                        <img src="/payments/vietqr-logo.png" alt="VietQR" className="w-full h-full object-contain" />
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-[var(--text-main)] flex items-center gap-2">
+                        <div className="text-xs font-medium text-[var(--text-main)] flex items-center gap-2">
                           <span>Chuyển khoản VietQR nhanh</span>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">
+                          <span className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-[9px] font-medium text-[var(--primary)]">
                             Tự động 24/7
                           </span>
                         </div>
-                        <div className="text-xs text-[var(--text-muted)]">
+                        <div className="text-[11px] text-[var(--text-muted)]">
                           Quét mã QR qua mọi ứng dụng ngân hàng &amp; ví điện tử
                         </div>
                       </div>
@@ -311,12 +285,12 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5 shadow-sm font-black text-blue-600 text-xs">
-                        VNPAY
+                      <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1.5 shadow-sm">
+                        <img src="/payments/vnpay-logo.png" alt="VNPay" className="w-full h-full object-contain" />
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-[var(--text-main)]">Cổng thanh toán VNPay Sandbox</div>
-                        <div className="text-xs text-[var(--text-muted)]">Thẻ ATM nội địa, QR-Pay, Thẻ quốc tế</div>
+                        <div className="text-xs font-medium text-[var(--text-main)]">Cổng thanh toán VNPay</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">Thẻ ATM nội địa, QR-Pay, Thẻ quốc tế</div>
                       </div>
                     </div>
                     <div
@@ -330,34 +304,6 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                     </div>
                   </label>
 
-                  {/* Thẻ ngân hàng */}
-                  <label
-                    onClick={() => setSelectedMethod('bank_card')}
-                    className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
-                      selectedMethod === 'bank_card'
-                        ? 'bg-[var(--primary)]/10 border-[var(--primary)]'
-                        : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] hover:border-[var(--border-accent)]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5 shadow-sm text-amber-500">
-                        <CreditCard size={22} />
-                      </div>
-                      <div>
-                        <div className="text-sm font-bold text-[var(--text-main)]">Thẻ Visa / Mastercard / JCB</div>
-                        <div className="text-xs text-[var(--text-muted)]">Thẻ thanh toán quốc tế trực tuyến</div>
-                      </div>
-                    </div>
-                    <div
-                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        selectedMethod === 'bank_card'
-                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                          : 'border-[var(--border-main)]'
-                      }`}
-                    >
-                      {selectedMethod === 'bank_card' && <Check size={12} strokeWidth={3} />}
-                    </div>
-                  </label>
                 </div>
               </div>
 
@@ -366,7 +312,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                 type="button"
                 disabled={isActionLoading || activeAmount <= 0}
                 onClick={handleCreateSession}
-                className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[var(--primary-glow)] transition-all cursor-pointer disabled:opacity-50"
+                className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs flex items-center justify-center gap-2 shadow-lg shadow-[var(--primary-glow)] transition-all cursor-pointer disabled:opacity-50"
               >
                 {isActionLoading ? (
                   <Loader2 size={18} className="animate-spin" />
@@ -387,7 +333,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   <Clock size={16} />
                   <span>Vui lòng hoàn tất thanh toán trong:</span>
                 </div>
-                <span className="font-bold text-sm tabular-nums">{formatCountdown(countdown)}</span>
+                <span className="font-medium text-xs tabular-nums">{formatCountdown(countdown)}</span>
               </div>
 
               {/* QR Image Box */}
@@ -407,18 +353,18 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                 <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-[var(--text-muted)]">Ngân hàng thụ hưởng:</span>
-                    <span className="font-bold text-[var(--text-main)]">{session.bankName}</span>
+                    <span className="font-medium text-[var(--text-main)]">{session.bankName}</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <span className="text-[var(--text-muted)]">Chủ tài khoản:</span>
-                    <span className="font-bold text-[var(--text-main)]">{session.accountName}</span>
+                    <span className="font-medium text-[var(--text-main)]">{session.accountName}</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <span className="text-[var(--text-muted)]">Số tài khoản:</span>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-[var(--text-main)]">
+                      <span className="font-medium text-xs text-[var(--text-main)]">
                         {session.accountNumber}
                       </span>
                       <button
@@ -435,7 +381,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-[var(--text-muted)]">Số tiền cần nạp:</span>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-base text-[var(--status-avail)] tabular-nums">
+                      <span className="font-medium text-sm text-[var(--status-avail)] tabular-nums">
                         {session.amount.toLocaleString('vi-VN')} ₫
                       </span>
                       <button
@@ -452,7 +398,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   <div className="flex items-center justify-between pt-2 border-t border-[var(--border-main)]">
                     <span className="text-[var(--text-muted)]">Nội dung chuyển khoản:</span>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                      <span className="font-medium text-xs text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
                         {session.transferContent}
                       </span>
                       <button
@@ -475,7 +421,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                     href={session.paymentUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all cursor-pointer"
+                    className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all cursor-pointer"
                   >
                     <ExternalLink size={18} />
                     <span>Mở cổng thanh toán để tiếp tục</span>
@@ -485,7 +431,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   type="button"
                   disabled={isActionLoading}
                   onClick={handleConfirmDone}
-                  className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[var(--primary-glow)] transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs flex items-center justify-center gap-2 shadow-lg shadow-[var(--primary-glow)] transition-all cursor-pointer disabled:opacity-50"
                 >
                   {isActionLoading ? (
                     <Loader2 size={18} className="animate-spin" />
@@ -500,7 +446,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSession(null)}
-                  className="w-full py-2.5 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                  className="w-full py-2.5 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                 >
                   Quay lại chọn phương thức khác
                 </button>

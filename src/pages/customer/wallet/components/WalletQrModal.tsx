@@ -58,7 +58,7 @@ export const WalletQrModal: React.FC<WalletQrModalProps> = ({
               <QrCode size={18} />
             </div>
             <div>
-              <div className="text-sm font-bold text-[var(--text-main)]">Mã QR Định Danh Ví</div>
+              <div className="text-sm font-medium text-[var(--text-main)]">Mã QR Định Danh Ví</div>
               <div className="text-[11px] text-[var(--text-muted)]">Quét tại trạm soát vé khi ra vào bãi</div>
             </div>
           </div>
@@ -77,7 +77,7 @@ export const WalletQrModal: React.FC<WalletQrModalProps> = ({
           <div className="w-52 h-52 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-md">
             <img src={qrUrl} alt="Mã QR Ví" className="w-full h-full object-contain" />
           </div>
-          <div className="mt-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <div className="mt-3 text-xs font-medium text-slate-600 dark:text-slate-300">
             {userName} • Hạng {wallet.tier}
           </div>
         </div>
@@ -86,7 +86,7 @@ export const WalletQrModal: React.FC<WalletQrModalProps> = ({
         <div className="p-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between text-xs">
           <div>
             <span className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider block">Mã thẻ thành viên</span>
-            <span className="font-bold text-sm text-[var(--text-main)]">{wallet.cardNumber}</span>
+            <span className="font-medium text-sm text-[var(--text-main)]">{wallet.cardNumber}</span>
           </div>
 
           <button

@@ -133,7 +133,7 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
               <Gift size={20} />
             </div>
             <div>
-              <h2 id="redeem-modal-title" className="text-base sm:text-lg font-bold text-[var(--text-main)]">
+              <h2 id="redeem-modal-title" className="text-sm sm:text-base font-medium text-[var(--text-main)]">
                 Đổi ưu đãi điểm thưởng
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
@@ -157,11 +157,11 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
               <CheckCircle2 size={32} />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-[var(--text-main)]">
+              <h3 className="text-base font-medium text-[var(--text-main)]">
                 Đổi ưu đãi thành công!
               </h3>
               <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
-                Bạn đã đổi thành công <span className="font-bold text-[var(--text-main)]">{successResult.reward.title}</span>
+                Bạn đã đổi thành công <span className="font-medium text-[var(--text-main)]">{successResult.reward.title}</span>
               </p>
             </div>
 
@@ -169,7 +169,7 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
               <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] max-w-xs mx-auto">
                 <span className="text-[11px] text-[var(--text-muted)] block mb-1">Mã ưu đãi của bạn</span>
                 <div className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] px-3 py-2 rounded-xl border border-[var(--border-main)]">
-                  <span className="font-extrabold text-sm sm:text-base text-[var(--primary)] tracking-wider">
+                  <span className="font-semibold text-sm sm:text-sm text-[var(--primary)] tracking-wider">
                     {successResult.voucherCode}
                   </span>
                   <button
@@ -187,7 +187,7 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              className="w-full py-2.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm transition-all cursor-pointer shadow-md"
+              className="w-full py-2.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-sm transition-all cursor-pointer shadow-md"
             >
               Hoàn tất
             </button>
@@ -198,9 +198,9 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
             <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
               <AlertCircle size={20} className="text-amber-500 shrink-0 mt-0.5" />
               <div className="text-xs sm:text-sm text-[var(--text-main)] leading-relaxed">
-                <span className="font-bold block mb-1">Xác nhận đổi ưu đãi</span>
-                Bạn có chắc chắn muốn dùng <span className="font-bold text-amber-500">{selectedReward.pointsCost} điểm</span> để đổi{' '}
-                <span className="font-bold">{selectedReward.title}</span> không? Điểm sau khi đổi sẽ được trừ trực tiếp vào số dư điểm thưởng và không hoàn lại.
+                <span className="font-medium block mb-1">Xác nhận đổi ưu đãi</span>
+                Bạn có chắc chắn muốn dùng <span className="font-medium text-amber-500">{selectedReward.pointsCost} điểm</span> để đổi{' '}
+                <span className="font-medium">{selectedReward.title}</span> không? Điểm sau khi đổi sẽ được trừ trực tiếp vào số dư điểm thưởng và không hoàn lại.
               </div>
             </div>
 
@@ -208,13 +208,13 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
             <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2 text-xs">
               <div className="flex justify-between items-center text-[var(--text-muted)]">
                 <span>Số điểm hiện tại:</span>
-                <span className="font-semibold text-[var(--text-main)] tabular-nums">{currentPoints.toLocaleString('vi-VN')} pts</span>
+                <span className="font-medium text-[var(--text-main)] tabular-nums">{currentPoints.toLocaleString('vi-VN')} pts</span>
               </div>
-              <div className="flex justify-between items-center text-rose-500 font-semibold">
+              <div className="flex justify-between items-center text-rose-500 font-medium">
                 <span>Điểm trừ để đổi quà:</span>
                 <span className="tabular-nums">-{selectedReward.pointsCost.toLocaleString('vi-VN')} pts</span>
               </div>
-              <div className="pt-2 border-t border-[var(--border-main)] flex justify-between items-center font-bold text-[var(--text-main)]">
+              <div className="pt-2 border-t border-[var(--border-main)] flex justify-between items-center font-medium text-[var(--text-main)]">
                 <span>Điểm còn lại sau đổi:</span>
                 <span className="text-amber-500 tabular-nums">{(currentPoints - selectedReward.pointsCost).toLocaleString('vi-VN')} pts</span>
               </div>
@@ -226,7 +226,7 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
                 type="button"
                 onClick={() => setIsConfirming(false)}
                 disabled={isActionLoading}
-                className="flex-1 py-2.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="flex-1 py-2.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] font-medium text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Hủy bỏ
               </button>
@@ -234,7 +234,7 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
                 type="button"
                 onClick={handleConfirmRedeem}
                 disabled={isActionLoading}
-                className="flex-1 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
               >
                 {isActionLoading ? 'Đang xử lý...' : 'Xác nhận đổi'}
               </button>
@@ -250,8 +250,8 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
                 <span className="text-xs text-[var(--text-muted)] font-medium">Điểm hiện có của bạn:</span>
               </div>
               <div className="flex items-baseline gap-1">
-                <span className="text-lg font-black text-[var(--text-main)] tabular-nums">{currentPoints.toLocaleString('vi-VN')}</span>
-                <span className="text-xs font-bold text-amber-500">pts</span>
+                <span className="text-base font-semibold text-[var(--text-main)] tabular-nums">{currentPoints.toLocaleString('vi-VN')}</span>
+                <span className="text-xs font-medium text-amber-500">pts</span>
               </div>
             </div>
 
@@ -273,7 +273,7 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs sm:text-sm text-[var(--text-main)]">
+                          <span className="font-medium text-xs sm:text-sm text-[var(--text-main)]">
                             {item.title}
                           </span>
 
@@ -288,7 +288,7 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
                       type="button"
                       onClick={() => handleSelectReward(item)}
                       disabled={!canAfford}
-                      className={`shrink-0 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1 transition-all cursor-pointer ${canAfford
+                      className={`shrink-0 px-3 py-1.5 rounded-xl font-medium text-xs flex items-center gap-1 transition-all cursor-pointer ${canAfford
                           ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-xs'
                           : 'bg-slate-500/20 text-[var(--text-muted)] cursor-not-allowed'
                         }`}

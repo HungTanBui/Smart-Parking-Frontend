@@ -1,9 +1,10 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { WalletPage } from '../WalletPage';
+import { TopupModal } from '../components/TopupModal';
 import { walletService } from '@/services/api/wallet.service';
 
 // The page runs on the local wallet mock, which only exists behind this dev flag.
@@ -33,7 +34,7 @@ describe('WalletPage Integration', () => {
     renderPage();
 
     expect(screen.getByTestId('mock-header')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Ví điện tử SPACEIN/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Ví điện tử SPACEIN PAY/ })).toBeInTheDocument();
 
     // Tools next to card
     expect(screen.getByRole('button', { name: /Rút tiền.*Về tài khoản ngân hàng/ })).toBeInTheDocument();
@@ -98,6 +99,33 @@ describe('WalletPage Integration', () => {
 
     expect(await screen.findByText('1. Chọn số tiền nạp')).toBeInTheDocument();
     expect(screen.getByText('Chuyển khoản VietQR nhanh')).toBeInTheDocument();
+  });
+
+  it('does not add promotional credit to a top-up', async () => {
+    const initiateTopupSpy = vi.spyOn(walletService, 'initiateTopup').mockResolvedValue({
+      ok: false,
+      error: { code: 'UNKNOWN', message: 'Test top-up request' },
+    });
+    render(<TopupModal isOpen onClose={vi.fn()} />);
+
+    expect(await screen.findByText('1. Chọn số tiền nạp')).toBeInTheDocument();
+    expect(screen.queryByText('+10.000 ₫')).not.toBeInTheDocument();
+    expect(screen.queryByText('Được tặng 10.000 ₫')).not.toBeInTheDocument();
+    expect(screen.queryByText('210.000 ₫')).not.toBeInTheDocument();
+    expect(screen.queryByText('Thẻ Visa / Mastercard / JCB')).not.toBeInTheDocument();
+    const recommendedPackage = await screen.findByRole('button', { name: '200.000 ₫' });
+    expect(recommendedPackage.parentElement).toHaveClass('pt-4');
+    expect(screen.getByRole('button', { name: '50.000 ₫' }).parentElement).toHaveClass('pt-4');
+    expect(screen.getByRole('img', { name: 'VietQR' })).toHaveAttribute('src', '/payments/vietqr-logo.png');
+    expect(screen.getByRole('img', { name: 'VNPay' })).toHaveAttribute('src', '/payments/vnpay-logo.png');
+
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán \(200\.000 ₫\)/ }));
+
+    await waitFor(() => {
+      expect(initiateTopupSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 200000, bonusAmount: 0 })
+      );
+    });
   });
 
   it('opens TransferModal when clicking Chuyển tiền action', async () => {

@@ -78,7 +78,7 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
               <KeyRound size={20} />
             </div>
             <div>
-              <h3 className="font-bold text-base text-[var(--text-main)]">Thiết lập mã PIN ví</h3>
+              <h3 className="font-medium text-sm text-[var(--text-main)]">Thiết lập mã PIN ví</h3>
               <p className="text-xs text-[var(--text-muted)]">Kích hoạt bảo mật trước khi sử dụng ví</p>
             </div>
           </div>
@@ -96,14 +96,14 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300">
             <ShieldCheck size={16} className="shrink-0 mt-0.5 text-amber-500" />
             <div>
-              <span className="font-bold">Yêu cầu bảo mật:</span> Bạn cần thiết lập mã PIN 6 số để xác thực các giao dịch nạp, rút, chuyển tiền và thanh toán hạn mức cao.
+              <span className="font-medium">Yêu cầu bảo mật:</span> Bạn cần thiết lập mã PIN 6 số để xác thực các giao dịch nạp, rút, chuyển tiền và thanh toán hạn mức cao.
             </div>
           </div>
 
           {/* New PIN */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-[var(--text-main)] uppercase tracking-wider">
+              <label className="text-xs font-medium text-[var(--text-main)] uppercase tracking-wider">
                 Mã PIN mới (6 chữ số)
               </label>
               <button
@@ -125,13 +125,13 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
               placeholder="••••••"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className="w-full px-4 py-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] focus:border-[var(--primary)] text-center tracking-[0.5em] text-xl font-extrabold text-[var(--text-main)] focus:outline-none tabular-nums placeholder:tracking-normal placeholder:font-normal"
+              className="w-full px-4 py-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] focus:border-[var(--primary)] text-center tracking-[0.5em] text-lg font-semibold text-[var(--text-main)] focus:outline-none tabular-nums placeholder:tracking-normal placeholder:font-normal"
             />
           </div>
 
           {/* Confirm PIN */}
           <div>
-            <label className="block text-xs font-bold text-[var(--text-main)] uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-medium text-[var(--text-main)] uppercase tracking-wider mb-1.5">
               Xác nhận lại mã PIN
             </label>
             <input
@@ -143,10 +143,10 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
               placeholder="••••••"
               value={confirmPin}
               onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className="w-full px-4 py-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] focus:border-[var(--primary)] text-center tracking-[0.5em] text-xl font-extrabold text-[var(--text-main)] focus:outline-none tabular-nums placeholder:tracking-normal placeholder:font-normal"
+              className="w-full px-4 py-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] focus:border-[var(--primary)] text-center tracking-[0.5em] text-lg font-semibold text-[var(--text-main)] focus:outline-none tabular-nums placeholder:tracking-normal placeholder:font-normal"
             />
             {confirmPin.length > 0 && pin !== confirmPin && (
-              <div className="flex items-center gap-1 text-[11px] font-semibold text-rose-500 mt-1.5">
+              <div className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1.5">
                 <AlertCircle size={13} />
                 <span>Mã xác nhận không khớp</span>
               </div>
@@ -157,7 +157,7 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
             <button
               type="submit"
               disabled={isLoading || pin.length !== 6 || pin !== confirmPin}
-              className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-sm shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading ? 'Đang kích hoạt...' : 'Kích hoạt mã PIN ví'}
             </button>

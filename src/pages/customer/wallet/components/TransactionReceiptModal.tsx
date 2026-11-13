@@ -79,7 +79,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
         <div className="flex items-center justify-between p-5 border-b border-[var(--border-main)] shrink-0">
           <div className="flex items-center gap-2">
             <Receipt size={18} className="text-[var(--primary)]" />
-            <h3 className="font-bold text-sm text-[var(--text-main)]">Biên lai điện tử (E-Receipt)</h3>
+            <h3 className="font-medium text-sm text-[var(--text-main)]">Biên lai điện tử (E-Receipt)</h3>
           </div>
 
           <button
@@ -95,7 +95,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
         <div className="p-6 overflow-y-auto space-y-6 text-xs print:p-0">
           {/* Logo & Company info */}
           <div className="text-center pb-4 border-b border-dashed border-[var(--border-main)]">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] font-black text-sm tracking-wider uppercase mb-1">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] font-semibold text-sm tracking-wider uppercase mb-1">
               <ShieldCheck size={16} />
               <span>SPACEIN SMART PARKING</span>
             </div>
@@ -108,14 +108,14 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
           <div className="text-center py-2">
             <div className="text-xs text-[var(--text-muted)] mb-1">Số tiền giao dịch</div>
             <div
-              className={`text-3xl font-black tracking-tight tabular-nums ${
+              className={`text-2xl font-semibold tracking-tight tabular-nums ${
                 isExpense ? 'text-[var(--text-main)]' : 'text-[var(--status-avail)]'
               }`}
             >
               {isExpense ? '' : '+'}
               {transaction.amount.toLocaleString('vi-VN')} ₫
             </div>
-            <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
               <Check size={12} strokeWidth={3} />
               <span>Giao dịch thành công</span>
             </div>
@@ -125,7 +125,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
           <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[var(--text-muted)]">Mã giao dịch:</span>
-              <div className="flex items-center gap-1.5 font-bold text-[var(--text-main)]">
+              <div className="flex items-center gap-1.5 font-medium text-[var(--text-main)]">
                 <span>{transaction.code}</span>
                 <button
                   onClick={handleCopyCode}
@@ -144,7 +144,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
 
             <div className="flex items-center justify-between">
               <span className="text-[var(--text-muted)]">Loại giao dịch:</span>
-              <span className="font-bold text-[var(--text-main)]">{transaction.title}</span>
+              <span className="font-medium text-[var(--text-main)]">{transaction.title}</span>
             </div>
 
             {transaction.description && transaction.description !== transaction.title && (
@@ -162,14 +162,14 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {transaction.lotName && (
               <div className="flex items-center justify-between">
                 <span className="text-[var(--text-muted)]">Bãi đỗ xe:</span>
-                <span className="font-bold text-[var(--text-main)]">{transaction.lotName}</span>
+                <span className="font-medium text-[var(--text-main)]">{transaction.lotName}</span>
               </div>
             )}
 
             {transaction.plateNumber && (
               <div className="flex items-center justify-between">
                 <span className="text-[var(--text-muted)]">Biển số xe:</span>
-                <span className="font-bold text-[var(--text-main)] px-2 py-0.5 bg-[var(--bg-surface)] rounded border border-[var(--border-main)]">
+                <span className="font-medium text-[var(--text-main)] px-2 py-0.5 bg-[var(--bg-surface)] rounded border border-[var(--border-main)]">
                   {transaction.plateNumber}
                 </span>
               </div>
@@ -184,7 +184,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
 
             <div className="flex items-center justify-between pt-2 border-t border-[var(--border-main)]">
               <span className="text-[var(--text-muted)]">Số dư ví sau GD:</span>
-              <span className="font-bold text-sm text-[var(--text-main)] tabular-nums">
+              <span className="font-medium text-sm text-[var(--text-main)] tabular-nums">
                 {transaction.balanceAfter.toLocaleString('vi-VN')} ₫
               </span>
             </div>
@@ -211,7 +211,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
                 type="button"
                 onClick={handlePrint}
                 disabled={isPrinting}
-                className="flex-1 py-2.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                className="flex-1 py-2.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
               >
                 {isPrinting ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />}
                 <span>{isPrinting ? 'Đang chuẩn bị in...' : 'In biên lai'}</span>
@@ -220,7 +220,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
               >
                 <Download size={15} />
                 <span>Xem bản in</span>
@@ -230,7 +230,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             <button
               type="button"
               onClick={() => setIsVatModalOpen(true)}
-              className="w-full py-2.5 rounded-xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Building2 size={15} />
               <span>{transaction.vat ? 'Xem hóa đơn GTGT (VAT)' : 'Xuất hóa đơn điện tử VAT'}</span>

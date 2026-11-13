@@ -1,5 +1,5 @@
 /**
- * Ví điện tử SPACEIN Zustand Store
+ * Ví điện tử SPACEIN PAY Zustand Store
  * Quản lý trạng thái Ví điện tử toàn cục, hỗ trợ phản ứng thời gian thực (reactive)
  * và đồng bộ đa tab (cross-tab sync).
  */

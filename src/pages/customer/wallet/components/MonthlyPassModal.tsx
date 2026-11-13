@@ -88,7 +88,7 @@ export const MonthlyPassModal: React.FC<MonthlyPassModalProps> = ({ isOpen, onCl
               <CalendarCheck size={18} />
             </div>
             <div>
-              <h3 className="font-extrabold text-base text-[var(--text-main)]">Gói Vé Tháng SPACEIN</h3>
+              <h3 className="font-semibold text-sm text-[var(--text-main)]">Gói Vé Tháng SPACEIN</h3>
               <p className="text-xs text-[var(--text-muted)]">Chiết khấu độc quyền thanh toán qua ví</p>
             </div>
           </div>
@@ -107,7 +107,7 @@ export const MonthlyPassModal: React.FC<MonthlyPassModalProps> = ({ isOpen, onCl
               <CheckCircle2 size={32} />
             </div>
             <div>
-              <h4 className="font-extrabold text-lg text-[var(--text-main)]">Đăng ký vé tháng thành công!</h4>
+              <h4 className="font-semibold text-base text-[var(--text-main)]">Đăng ký vé tháng thành công!</h4>
               <p className="text-xs text-[var(--text-muted)] mt-1">
                 Thời hạn sử dụng: 30 ngày kể từ hôm nay
               </p>
@@ -115,22 +115,22 @@ export const MonthlyPassModal: React.FC<MonthlyPassModalProps> = ({ isOpen, onCl
             <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-left text-xs space-y-2">
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Bãi đỗ xe:</span>
-                <span className="font-bold text-[var(--text-main)]">{current.lotName}</span>
+                <span className="font-medium text-[var(--text-main)]">{current.lotName}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Số tiền thanh toán:</span>
-                <span className="font-extrabold text-[var(--status-avail)] tabular-nums">
+                <span className="font-semibold text-[var(--status-avail)] tabular-nums">
                   {current.walletPrice.toLocaleString('vi-VN')} ₫
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Mã hợp đồng:</span>
-                <span className="font-bold text-[var(--text-main)]">{successTx?.code}</span>
+                <span className="font-medium text-[var(--text-main)]">{successTx?.code}</span>
               </div>
             </div>
             <button
               onClick={handleReset}
-              className="w-full py-3 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm shadow-md cursor-pointer"
+              className="w-full py-3 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] font-medium text-sm shadow-md cursor-pointer"
             >
               Hoàn tất
             </button>
@@ -154,8 +154,8 @@ export const MonthlyPassModal: React.FC<MonthlyPassModalProps> = ({ isOpen, onCl
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-sm text-[var(--text-main)]">{p.lotName}</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+                        <span className="font-semibold text-sm text-[var(--text-main)]">{p.lotName}</span>
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
                           {p.discount}
                         </span>
                       </div>
@@ -163,7 +163,7 @@ export const MonthlyPassModal: React.FC<MonthlyPassModalProps> = ({ isOpen, onCl
                         <span className="text-xs text-[var(--text-muted)] line-through mr-1.5 tabular-nums">
                           {p.originalPrice.toLocaleString('vi-VN')} ₫
                         </span>
-                        <span className="text-sm font-black text-[var(--primary)] tabular-nums">
+                        <span className="text-sm font-semibold text-[var(--primary)] tabular-nums">
                           {p.walletPrice.toLocaleString('vi-VN')} ₫
                         </span>
                       </div>
@@ -186,7 +186,7 @@ export const MonthlyPassModal: React.FC<MonthlyPassModalProps> = ({ isOpen, onCl
             <div className="pt-2 border-t border-[var(--border-main)] flex items-center justify-between text-xs">
               <div>
                 <span className="text-[var(--text-muted)] block">Số dư ví hiện tại:</span>
-                <span className="font-extrabold text-[var(--text-main)] tabular-nums">
+                <span className="font-semibold text-[var(--text-main)] tabular-nums">
                   {wallet.balance.toLocaleString('vi-VN')} ₫
                 </span>
               </div>
@@ -194,7 +194,7 @@ export const MonthlyPassModal: React.FC<MonthlyPassModalProps> = ({ isOpen, onCl
                 type="button"
                 disabled={isActionLoading || !isSufficient}
                 onClick={handleSubscribe}
-                className="px-5 py-3 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-[var(--primary-glow)] transition-all cursor-pointer disabled:opacity-50"
+                className="px-5 py-3 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-[var(--primary-glow)] transition-all cursor-pointer disabled:opacity-50"
               >
                 <Sparkles size={15} />
                 <span>{isActionLoading ? 'Đang xử lý...' : `Đăng ký (${current.walletPrice.toLocaleString('vi-VN')} ₫)`}</span>
