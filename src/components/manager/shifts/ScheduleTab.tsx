@@ -126,6 +126,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
 
   const staff: ScheduleStaff[] = useMemo(() => scheduleQuery.data?.staff ?? [], [scheduleQuery.data]);
   const assignments = useMemo(() => scheduleQuery.data?.assignments ?? [], [scheduleQuery.data]);
+  const warnings = scheduleQuery.data?.warnings ?? [];
   const shifts = useMemo(() => shiftsQuery.data ?? [], [shiftsQuery.data]);
   const positions = positionsQuery.data ?? [];
 
@@ -414,6 +415,19 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
           </PrimaryButton>
         </div>
       </div>
+
+      {warnings.length > 0 && (
+        <div role="status" aria-label="Cảnh báo luật lao động" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs">
+          <p className="font-bold text-amber-700 dark:text-amber-300 mb-1">Lịch tuần này vi phạm thời giờ làm việc ({warnings.length})</p>
+          <ul className="flex flex-col gap-0.5">
+            {warnings.map((w) => (
+              <li key={`${w.staffUserId}-${w.code}-${w.date}`}>
+                <span className="font-semibold">{staffName(w.staffUserId)}</span> · {formatDate(w.date)}: {w.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {scheduleQuery.error && (
         <div className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ShiftService } from '../shift.service';
-import { parkingApiClient } from '../apiClient';
+import { workforceApiClient } from '../apiClient';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 
 const ok = <T>(data: T) => ({ success: true, message: 'OK', data });
@@ -38,7 +38,7 @@ describe('ShiftService', () => {
 
   describe('Manager shifts & schedule', () => {
     it('getShifts calls GET /manager/parking-lots/{lotId}/shifts with includeInactive and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok([{ id: 'shift-1' }]) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValue(ok([{ id: 'shift-1' }]) as any);
       await ShiftService.getShifts('lot-1');
       expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/shifts?includeInactive=false');
 
@@ -50,7 +50,7 @@ describe('ShiftService', () => {
     });
 
     it('createShift posts to /shifts and returns null when data is missing', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'shift-1' }) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'shift-1' }) as any);
       const values = { name: 'Ca sáng', startTime: '06:00', endTime: '14:00', breakMinutes: 30, breakStartTime: '09:45' };
 
       const created = await ShiftService.createShift('lot-1', values);
@@ -62,7 +62,7 @@ describe('ShiftService', () => {
     });
 
     it('updateShift puts to /shifts/{shiftId} (encoded) and returns null when data is missing', async () => {
-      const putSpy = vi.spyOn(parkingApiClient, 'put').mockResolvedValueOnce(ok({ id: 'shift/1' }) as any);
+      const putSpy = vi.spyOn(workforceApiClient, 'put').mockResolvedValueOnce(ok({ id: 'shift/1' }) as any);
       const values = { name: 'Ca chiều', startTime: '14:00', endTime: '22:00', breakMinutes: 0, breakStartTime: null };
 
       const updated = await ShiftService.updateShift('lot-1', 'shift/1', values);
@@ -74,13 +74,13 @@ describe('ShiftService', () => {
     });
 
     it('deactivateShift deletes /shifts/{shiftId}', async () => {
-      const deleteSpy = vi.spyOn(parkingApiClient, 'delete').mockResolvedValueOnce(empty as any);
+      const deleteSpy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValueOnce(empty as any);
       await ShiftService.deactivateShift('lot-1', 'shift-1');
       expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/shifts/shift-1');
     });
 
     it('getSchedule builds the date query and defaults to an empty schedule', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValue(
         ok({ from: '2026-11-02', to: '2026-11-08', staff: [], assignments: [] }) as any
       );
 
@@ -102,7 +102,7 @@ describe('ShiftService', () => {
     });
 
     it('assignShifts posts the request to /schedule and defaults to []', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok([assignment]) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok([assignment]) as any);
       const request = {
         shiftId: 'shift-1',
         staffUserId: 'staff-1',
@@ -120,7 +120,7 @@ describe('ShiftService', () => {
     });
 
     it('removeAssignment deletes /schedule/{assignmentId}', async () => {
-      const deleteSpy = vi.spyOn(parkingApiClient, 'delete').mockResolvedValueOnce(empty as any);
+      const deleteSpy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValueOnce(empty as any);
       await ShiftService.removeAssignment('lot-1', 'asg-1');
       expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/schedule/asg-1');
     });
@@ -128,7 +128,7 @@ describe('ShiftService', () => {
 
   describe('Staff shifts & clock in/out', () => {
     it('getMyShifts queries /staff/shifts with the date range and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok([assignment]) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValue(ok([assignment]) as any);
 
       const shifts = await ShiftService.getMyShifts('2026-11-01', '2026-11-08');
       expect(getSpy).toHaveBeenCalledWith('/staff/shifts?from=2026-11-01&to=2026-11-08');
@@ -142,7 +142,7 @@ describe('ShiftService', () => {
     });
 
     it('getCurrentShift reads /staff/shifts/current and returns null when there is none', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok(assignment) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok(assignment) as any);
 
       expect(await ShiftService.getCurrentShift()).toEqual(assignment);
       expect(getSpy).toHaveBeenCalledWith('/staff/shifts/current');
@@ -152,7 +152,7 @@ describe('ShiftService', () => {
     });
 
     it('clockIn posts the body to /staff/shifts/{id}/clock-in', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok(assignment) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok(assignment) as any);
       const body = {
         latitude: 10.77,
         longitude: 106.7,
@@ -170,7 +170,7 @@ describe('ShiftService', () => {
     });
 
     it('clockOut posts the body to /staff/shifts/{id}/clock-out', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok(assignment) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok(assignment) as any);
 
       await ShiftService.clockOut('asg-1', { challenge: 'turnRight' });
       expect(postSpy).toHaveBeenCalledWith('/staff/shifts/asg-1/clock-out', { challenge: 'turnRight' });
@@ -180,7 +180,7 @@ describe('ShiftService', () => {
     });
 
     it('getFaceChallenge reads /staff/face-challenge and falls back to turnLeft', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok({ challenge: 'turnRight' }) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok({ challenge: 'turnRight' }) as any);
 
       expect(await ShiftService.getFaceChallenge()).toBe('turnRight');
       expect(getSpy).toHaveBeenCalledWith('/staff/face-challenge');
@@ -190,7 +190,7 @@ describe('ShiftService', () => {
     });
 
     it('submitCorrection posts to /staff/shifts/{id}/corrections and returns null when data is missing', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'corr-1' }) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'corr-1' }) as any);
       const body = { requestedClockIn: '2026-11-02T01:10:00Z', reason: 'Quên chấm công vào' };
 
       const created = await ShiftService.submitCorrection('asg-1', body);
@@ -202,7 +202,7 @@ describe('ShiftService', () => {
     });
 
     it('getMyAttendance queries /staff/attendance and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok([assignment]) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok([assignment]) as any);
 
       await ShiftService.getMyAttendance('2026-11-01', '2026-11-08');
       expect(getSpy).toHaveBeenCalledWith('/staff/attendance?from=2026-11-01&to=2026-11-08');
@@ -216,7 +216,7 @@ describe('ShiftService', () => {
   describe('Manager attendance', () => {
     it('getAttendance sends from/to/status with the page and defaults to an empty page', async () => {
       const getSpy = vi
-        .spyOn(parkingApiClient, 'get')
+        .spyOn(workforceApiClient, 'get')
         .mockResolvedValue(ok({ items: [{ assignmentId: 'asg-1' }], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 }) as any);
 
       const rows = await ShiftService.getAttendance('lot-1', {
@@ -237,7 +237,7 @@ describe('ShiftService', () => {
     });
 
     it('editAttendance patches /attendance/{assignmentId} and returns null when data is missing', async () => {
-      const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValueOnce(ok({ assignmentId: 'asg-1' }) as any);
+      const patchSpy = vi.spyOn(workforceApiClient, 'patch').mockResolvedValueOnce(ok({ assignmentId: 'asg-1' }) as any);
       const body = { clockInAt: '2026-11-02T01:05:00Z', clockOutAt: null, reason: 'Sửa theo bảng chấm công giấy' };
 
       const updated = await ShiftService.editAttendance('lot-1', 'asg-1', body);
@@ -249,7 +249,7 @@ describe('ShiftService', () => {
     });
 
     it('getAttendanceHistory reads /attendance/{assignmentId}/history and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok([{ id: 'chg-1' }]) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok([{ id: 'chg-1' }]) as any);
 
       await ShiftService.getAttendanceHistory('lot-1', 'asg-1');
       expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/attendance/asg-1/history');
@@ -259,7 +259,7 @@ describe('ShiftService', () => {
     });
 
     it('approveAttendance posts the ids and normalizes the result defaults', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(
         ok({ approved: 2, skipped: 1 }) as any
       );
 
@@ -281,7 +281,7 @@ describe('ShiftService', () => {
     });
 
     it('getCorrections filters by status (default Pending) with the page and defaults to an empty page', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValue(ok({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }) as any);
 
       await ShiftService.getCorrections('lot-1');
       expect(getSpy).toHaveBeenCalledWith(
@@ -298,7 +298,7 @@ describe('ShiftService', () => {
     });
 
     it('approveCorrection posts to /corrections/{id}/approve and returns null when data is missing', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'corr-1' }) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'corr-1' }) as any);
 
       const approved = await ShiftService.approveCorrection('lot-1', 'corr-1', 'Đồng ý');
       expect(postSpy).toHaveBeenCalledWith(
@@ -312,7 +312,7 @@ describe('ShiftService', () => {
     });
 
     it('rejectCorrection posts the required note to /corrections/{id}/reject', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'corr-1' }) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'corr-1' }) as any);
 
       const rejected = await ShiftService.rejectCorrection('lot-1', 'corr-1', 'Giờ không đúng');
       expect(postSpy).toHaveBeenCalledWith(
@@ -326,7 +326,7 @@ describe('ShiftService', () => {
     });
 
     it('getSummary sends the range and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok([{ staffUserId: 's1' }]) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok([{ staffUserId: 's1' }]) as any);
 
       await ShiftService.getSummary('lot-1', '2026-11-01', '2026-11-30');
       expect(getSpy).toHaveBeenCalledWith(
@@ -356,7 +356,7 @@ describe('ShiftService', () => {
 
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe(
-        'http://localhost:5002/api/v1/manager/parking-lots/lot-1/attendance/summary.csv?from=2026-11-01&to=2026-11-30'
+        'http://localhost:5010/api/v1/manager/parking-lots/lot-1/attendance/summary.csv?from=2026-11-01&to=2026-11-30'
       );
       expect(init.method).toBe('GET');
       expect(init.headers).toEqual({ Authorization: 'Bearer token-123' });
@@ -402,7 +402,7 @@ describe('ShiftService', () => {
     });
 
     it('lockPeriod posts the range to /locks and returns null when data is missing', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'lock-1' }) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'lock-1' }) as any);
 
       const lock = await ShiftService.lockPeriod('lot-1', '2026-11-01', '2026-11-30');
       expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/attendance/locks', {
@@ -416,7 +416,7 @@ describe('ShiftService', () => {
     });
 
     it('getLocks reads /locks and defaults to []', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok([{ id: 'lock-1' }]) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok([{ id: 'lock-1' }]) as any);
 
       await ShiftService.getLocks('lot-1');
       expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/attendance/locks');
@@ -437,7 +437,7 @@ describe('ShiftService', () => {
         imageWidth: 480,
         imageHeight: 360,
       };
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok(pose) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok(pose) as any);
 
       expect(await ShiftService.checkFacePose('data:image/jpeg;base64,abc')).toEqual(pose);
       expect(postSpy).toHaveBeenCalledWith('/staff/face/check', { image: 'data:image/jpeg;base64,abc' });
@@ -463,7 +463,7 @@ describe('ShiftService', () => {
         rejectReason: null,
         hasApprovedTemplate: false,
       };
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce(ok(enrollment) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok(enrollment) as any);
 
       expect(await ShiftService.getMyFace()).toEqual(enrollment);
       expect(getSpy).toHaveBeenCalledWith('/staff/face');
@@ -473,7 +473,7 @@ describe('ShiftService', () => {
     });
 
     it('enrollFace posts images, challenge and consent', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(
         ok({ id: 'face-1', status: 'PendingApproval', hasApprovedTemplate: true }) as any
       );
 
@@ -496,13 +496,13 @@ describe('ShiftService', () => {
     });
 
     it('withdrawFace deletes /staff/face', async () => {
-      const deleteSpy = vi.spyOn(parkingApiClient, 'delete').mockResolvedValueOnce(empty as any);
+      const deleteSpy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValueOnce(empty as any);
       await ShiftService.withdrawFace();
       expect(deleteSpy).toHaveBeenCalledWith('/staff/face');
     });
 
     it('getFaceEnrollments filters by status (default PendingApproval) with the page and defaults to an empty page', async () => {
-      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue(ok({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }) as any);
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValue(ok({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }) as any);
 
       await ShiftService.getFaceEnrollments('lot-1');
       expect(getSpy).toHaveBeenCalledWith(
@@ -519,7 +519,7 @@ describe('ShiftService', () => {
     });
 
     it('approveFaceEnrollment posts to /face-enrollments/{id}/approve', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'enr-1' }) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'enr-1' }) as any);
 
       expect((await ShiftService.approveFaceEnrollment('lot-1', 'enr-1'))?.id).toBe('enr-1');
       expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/face-enrollments/enr-1/approve');
@@ -529,7 +529,7 @@ describe('ShiftService', () => {
     });
 
     it('rejectFaceEnrollment posts the reason to /face-enrollments/{id}/reject', async () => {
-      const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce(ok({ id: 'enr-1' }) as any);
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'enr-1' }) as any);
 
       expect((await ShiftService.rejectFaceEnrollment('lot-1', 'enr-1', 'Ảnh mờ'))?.id).toBe('enr-1');
       expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/face-enrollments/enr-1/reject', {

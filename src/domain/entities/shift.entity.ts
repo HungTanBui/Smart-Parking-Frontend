@@ -110,11 +110,22 @@ export interface ScheduleStaff {
 }
 
 /** Lịch phân công của bãi trong một khoảng ngày. */
+/** Luật thời giờ làm việc mà lịch đang vi phạm (BLLĐ 2019 Điều 105, 109, 111). */
+export interface ScheduleWarning {
+  staffUserId: string;
+  code: 'SHORT_REST_BETWEEN_SHIFTS' | 'NO_WEEKLY_REST' | 'OVER_WEEKLY_HOURS';
+  /** "yyyy-MM-dd": ngày bắt đầu vấn đề (thứ Hai với luật theo tuần) */
+  date: string;
+  message: string;
+}
+
 export interface LotSchedule {
   from: string;
   to: string;
   staff: ScheduleStaff[];
   assignments: ShiftAssignment[];
+  /** Cảnh báo luật lao động của lịch đang xem (chỉ cảnh báo, không chặn) */
+  warnings?: ScheduleWarning[];
 }
 
 export interface AssignShiftsRequest {

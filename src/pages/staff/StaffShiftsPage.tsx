@@ -9,6 +9,7 @@ import WeekShiftList from '@/components/staff/shifts/WeekShiftList';
 import AttendanceHistory from '@/components/staff/shifts/AttendanceHistory';
 import CorrectionDialog from '@/components/staff/shifts/CorrectionDialog';
 import FaceEnrollmentSection from '@/components/staff/shifts/FaceEnrollmentSection';
+import StaffPayrollSection from '@/components/staff/payroll/StaffPayrollSection';
 import {
   attendanceHistoryRange,
   describeShiftError,
@@ -213,6 +214,9 @@ const StaffShiftsPage: React.FC = () => {
         />
         </div>
         </div>
+
+        {/* Đơn từ & lương: phiếu lương, làm thêm giờ, nghỉ phép, đổi ca. */}
+        <StaffPayrollSection shifts={[...weekShifts, ...history.filter((h) => !weekShifts.some((w) => w.id === h.id))]} />
       </main>
 
       {clocking && current && (

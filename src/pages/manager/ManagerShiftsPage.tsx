@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { Building2, CalendarClock, ClipboardCheck, FileBarChart2, MapPinned, ScanFace, Timer } from 'lucide-react';
+import { Building2, CalendarClock, ClipboardCheck, FileBarChart2, Inbox, MapPinned, ScanFace, Timer, Wallet } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Notice, Spinner } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import AttendanceTab from '@/components/manager/shifts/AttendanceTab';
 import CorrectionsSummaryTab from '@/components/manager/shifts/CorrectionsSummaryTab';
 import FaceEnrollmentTab from '@/components/manager/shifts/FaceEnrollmentTab';
+import PayrollTab from '@/components/manager/payroll/PayrollTab';
+import RequestsTab from '@/components/manager/payroll/RequestsTab';
 import PositionsTab from '@/components/manager/shifts/PositionsTab';
 import ScheduleTab from '@/components/manager/shifts/ScheduleTab';
 import ShiftListTab from '@/components/manager/shifts/ShiftListTab';
@@ -15,7 +17,7 @@ import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useU
 
 const fetchMyLots = () => ParkingLotService.getMyLots();
 
-type ShiftTab = 'shifts' | 'positions' | 'schedule' | 'attendance' | 'summary' | 'face';
+type ShiftTab = 'shifts' | 'positions' | 'schedule' | 'attendance' | 'summary' | 'face' | 'requests' | 'payroll';
 
 const TABS: { id: ShiftTab; label: string; icon: React.ReactNode }[] = [
   { id: 'shifts', label: 'Ca làm', icon: <Timer size={15} /> },
@@ -24,13 +26,15 @@ const TABS: { id: ShiftTab; label: string; icon: React.ReactNode }[] = [
   { id: 'attendance', label: 'Chấm công', icon: <ClipboardCheck size={15} /> },
   { id: 'summary', label: 'Giải trình & Tổng hợp', icon: <FileBarChart2 size={15} /> },
   { id: 'face', label: 'Duyệt khuôn mặt', icon: <ScanFace size={15} /> },
+  { id: 'requests', label: 'Đơn từ', icon: <Inbox size={15} /> },
+  { id: 'payroll', label: 'Lương', icon: <Wallet size={15} /> },
 ];
 
 const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
 /**
- * Ca & chấm công của chủ bãi: chọn bãi, rồi 6 tab – ca làm, vị trí, lịch phân công tuần, bảng chấm công,
- * giải trình & tổng hợp công, duyệt đăng ký khuôn mặt.
+ * Ca & chấm công của chủ bãi: chọn bãi, rồi 8 tab – ca làm, vị trí, lịch phân công tuần, bảng chấm công,
+ * giải trình & tổng hợp công, duyệt đăng ký khuôn mặt, đơn từ (làm thêm, nghỉ, đổi ca) và lương.
  */
 export const ManagerShiftsPage: React.FC = () => {
   const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
@@ -166,6 +170,8 @@ export const ManagerShiftsPage: React.FC = () => {
                 {tab === 'attendance' && <AttendanceTab lotId={lotId} version={version} onChanged={changed} />}
                 {tab === 'summary' && <CorrectionsSummaryTab lotId={lotId} version={version} onChanged={changed} />}
                 {tab === 'face' && <FaceEnrollmentTab lotId={lotId} version={version} onChanged={changed} />}
+                {tab === 'requests' && <RequestsTab lotId={lotId} version={version} onChanged={changed} />}
+                {tab === 'payroll' && <PayrollTab lotId={lotId} version={version} onChanged={changed} />}
               </div>
             </>
           )

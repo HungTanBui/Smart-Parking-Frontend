@@ -13,7 +13,7 @@ import { useThemeStore } from '@/stores/useThemeStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
-type AdminTab = 'overview' | 'lots' | 'staff' | 'shifts' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'profile';
+type AdminTab = 'overview' | 'lots' | 'staff' | 'shifts' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'payroll' | 'profile';
 
 interface AdminHeaderProps {
   activeTab?: AdminTab;
@@ -24,6 +24,7 @@ const ADMIN_NAV = [
   { id: 'lots' as const, label: 'Quản lý bãi đỗ', path: '/admin/lots' },
   { id: 'staff' as const, label: 'Nhân sự', path: '/admin/staff' },
   { id: 'users' as const, label: 'Tài khoản', path: '/admin/users' },
+  { id: 'payroll' as const, label: 'Lương', path: '/admin/payroll' },
   { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
 ];
 

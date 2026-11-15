@@ -1,4 +1,4 @@
-import { parkingApiClient, ApiError, PARKING_API_URL } from './apiClient';
+import { workforceApiClient, ApiError, WORKFORCE_API_URL } from './apiClient';
 import type { PagedResult } from '@/domain/entities/parking-lot-management.entity';
 
 /** Số dòng mỗi trang của các bảng quản lý ca. */
@@ -132,7 +132,7 @@ export class ShiftService {
 
   /** Danh sách ca của bãi, sắp theo giờ bắt đầu; gồm cả ca đã ngưng khi includeInactive = true. */
   static async getShifts(lotId: string, includeInactive = false): Promise<Shift[]> {
-    const res = await parkingApiClient.get<Shift[]>(
+    const res = await workforceApiClient.get<Shift[]>(
       `${lotUrl(lotId)}/shifts?includeInactive=${includeInactive}`
     );
     return res.data ?? [];
@@ -140,13 +140,13 @@ export class ShiftService {
 
   /** Tạo ca mới cho bãi (tên không trùng ca đang hoạt động, thời lượng 1–16 giờ, nghỉ < thời lượng). */
   static async createShift(lotId: string, values: ShiftFormValues): Promise<Shift | null> {
-    const res = await parkingApiClient.post<Shift>(`${lotUrl(lotId)}/shifts`, values);
+    const res = await workforceApiClient.post<Shift>(`${lotUrl(lotId)}/shifts`, values);
     return res.data ?? null;
   }
 
   /** Sửa ca; đổi giờ không dịch các phân công đã có (phân công giữ giờ snapshot). */
   static async updateShift(lotId: string, shiftId: string, values: ShiftFormValues): Promise<Shift | null> {
-    const res = await parkingApiClient.put<Shift>(
+    const res = await workforceApiClient.put<Shift>(
       `${lotUrl(lotId)}/shifts/${encodeURIComponent(shiftId)}`,
       values
     );
@@ -155,7 +155,7 @@ export class ShiftService {
 
   /** Vị trí làm việc của bãi theo thứ tự hiển thị; gồm cả vị trí đã ngừng khi includeInactive = true. */
   static async getPositions(lotId: string, includeInactive = false): Promise<LotPosition[]> {
-    const res = await parkingApiClient.get<LotPosition[]>(
+    const res = await workforceApiClient.get<LotPosition[]>(
       `${lotUrl(lotId)}/positions?includeInactive=${includeInactive}`
     );
     return res.data ?? [];
@@ -163,13 +163,13 @@ export class ShiftService {
 
   /** Thêm vị trí làm việc (tên không trùng trong bãi). */
   static async createPosition(lotId: string, values: Omit<LotPositionFormValues, 'isActive'>): Promise<LotPosition | null> {
-    const res = await parkingApiClient.post<LotPosition>(`${lotUrl(lotId)}/positions`, values);
+    const res = await workforceApiClient.post<LotPosition>(`${lotUrl(lotId)}/positions`, values);
     return res.data ?? null;
   }
 
   /** Đổi tên / thứ tự, ngừng dùng hoặc dùng lại vị trí; phân công cũ giữ tên cũ. */
   static async updatePosition(lotId: string, positionId: string, values: LotPositionFormValues): Promise<LotPosition | null> {
-    const res = await parkingApiClient.put<LotPosition>(
+    const res = await workforceApiClient.put<LotPosition>(
       `${lotUrl(lotId)}/positions/${encodeURIComponent(positionId)}`,
       values
     );
@@ -178,17 +178,17 @@ export class ShiftService {
 
   /** Ngừng dùng vị trí (không xoá, để giữ lịch sử phân công). */
   static async deactivatePosition(lotId: string, positionId: string): Promise<void> {
-    await parkingApiClient.delete(`${lotUrl(lotId)}/positions/${encodeURIComponent(positionId)}`);
+    await workforceApiClient.delete(`${lotUrl(lotId)}/positions/${encodeURIComponent(positionId)}`);
   }
 
   /** Ngưng hoạt động ca (không xóa); ca đã ngưng không phân công được nữa. */
   static async deactivateShift(lotId: string, shiftId: string): Promise<void> {
-    await parkingApiClient.delete(`${lotUrl(lotId)}/shifts/${encodeURIComponent(shiftId)}`);
+    await workforceApiClient.delete(`${lotUrl(lotId)}/shifts/${encodeURIComponent(shiftId)}`);
   }
 
   /** Lịch phân công trong khoảng from–to (≤ 31 ngày); bỏ trống = tuần hiện tại (T2–CN, giờ VN). */
   static async getSchedule(lotId: string, from?: string, to?: string): Promise<LotSchedule> {
-    const res = await parkingApiClient.get<LotSchedule>(
+    const res = await workforceApiClient.get<LotSchedule>(
       `${lotUrl(lotId)}/schedule${buildQuery({ from, to })}`
     );
     return res.data ?? { from: from ?? '', to: to ?? '', staff: [], assignments: [] };
@@ -196,13 +196,13 @@ export class ShiftService {
 
   /** Phân công một nhân viên vào một ca cho nhiều ngày (all-or-nothing). */
   static async assignShifts(lotId: string, request: AssignShiftsRequest): Promise<ShiftAssignment[]> {
-    const res = await parkingApiClient.post<ShiftAssignment[]>(`${lotUrl(lotId)}/schedule`, request);
+    const res = await workforceApiClient.post<ShiftAssignment[]>(`${lotUrl(lotId)}/schedule`, request);
     return res.data ?? [];
   }
 
   /** Bỏ một phân công; không cho phép khi nhân viên đã chấm công vào ca. */
   static async removeAssignment(lotId: string, assignmentId: string): Promise<void> {
-    await parkingApiClient.delete(`${lotUrl(lotId)}/schedule/${encodeURIComponent(assignmentId)}`);
+    await workforceApiClient.delete(`${lotUrl(lotId)}/schedule/${encodeURIComponent(assignmentId)}`);
   }
 
   // ==========================================
@@ -211,19 +211,19 @@ export class ShiftService {
 
   /** Ca của tôi trong khoảng from–to (≤ 31 ngày); bỏ trống = hôm qua … 7 ngày tới. */
   static async getMyShifts(from?: string, to?: string): Promise<ShiftAssignment[]> {
-    const res = await parkingApiClient.get<ShiftAssignment[]>(`${STAFF}/shifts${buildQuery({ from, to })}`);
+    const res = await workforceApiClient.get<ShiftAssignment[]>(`${STAFF}/shifts${buildQuery({ from, to })}`);
     return res.data ?? [];
   }
 
   /** Ca đang mở chấm công hoặc tôi đang làm; null khi không có. */
   static async getCurrentShift(): Promise<ShiftAssignment | null> {
-    const res = await parkingApiClient.get<ShiftAssignment>(`${STAFF}/shifts/current`);
+    const res = await workforceApiClient.get<ShiftAssignment>(`${STAFF}/shifts/current`);
     return res.data ?? null;
   }
 
   /** Vào ca: gửi vị trí (tùy chọn) + ảnh khuôn mặt (tùy chọn) + thử thách quay đầu. */
   static async clockIn(assignmentId: string, request: ClockRequest = {}): Promise<ShiftAssignment | null> {
-    const res = await parkingApiClient.post<ShiftAssignment>(
+    const res = await workforceApiClient.post<ShiftAssignment>(
       `${STAFF}/shifts/${encodeURIComponent(assignmentId)}/clock-in`,
       request
     );
@@ -232,7 +232,7 @@ export class ShiftService {
 
   /** Kết thúc ca: cùng body với vào ca; muộn nhất EndsAt + 2 giờ, quá hạn phải gửi giải trình. */
   static async clockOut(assignmentId: string, request: ClockRequest = {}): Promise<ShiftAssignment | null> {
-    const res = await parkingApiClient.post<ShiftAssignment>(
+    const res = await workforceApiClient.post<ShiftAssignment>(
       `${STAFF}/shifts/${encodeURIComponent(assignmentId)}/clock-out`,
       request
     );
@@ -241,7 +241,7 @@ export class ShiftService {
 
   /** Thử thách quay đầu ngẫu nhiên (turnLeft / turnRight) để hiển thị trước khi chụp. */
   static async getFaceChallenge(): Promise<FaceChallenge> {
-    const res = await parkingApiClient.get<{ challenge: FaceChallenge }>(`${STAFF}/face-challenge`);
+    const res = await workforceApiClient.get<{ challenge: FaceChallenge }>(`${STAFF}/face-challenge`);
     return res.data?.challenge ?? 'turnLeft';
   }
 
@@ -250,7 +250,7 @@ export class ShiftService {
     assignmentId: string,
     request: SubmitCorrectionRequest
   ): Promise<Correction | null> {
-    const res = await parkingApiClient.post<Correction>(
+    const res = await workforceApiClient.post<Correction>(
       `${STAFF}/shifts/${encodeURIComponent(assignmentId)}/corrections`,
       request
     );
@@ -259,7 +259,7 @@ export class ShiftService {
 
   /** Lịch sử chấm công của tôi (các ca đã kết thúc) kèm số phút làm việc / ban đêm. */
   static async getMyAttendance(from?: string, to?: string): Promise<ShiftAssignment[]> {
-    const res = await parkingApiClient.get<ShiftAssignment[]>(`${STAFF}/attendance${buildQuery({ from, to })}`);
+    const res = await workforceApiClient.get<ShiftAssignment[]>(`${STAFF}/attendance${buildQuery({ from, to })}`);
     return res.data ?? [];
   }
 
@@ -269,7 +269,7 @@ export class ShiftService {
 
   /** Bảng chấm công của bãi theo khoảng ngày (≤ 31 ngày) và bộ lọc trạng thái. */
   static async getAttendance(lotId: string, query: AttendanceQuery = {}, page = 1, pageSize = SHIFT_PAGE_SIZE): Promise<PagedResult<AttendanceRow>> {
-    const res = await parkingApiClient.get<PagedResult<AttendanceRow>>(
+    const res = await workforceApiClient.get<PagedResult<AttendanceRow>>(
       `${attendanceUrl(lotId)}${buildQuery({ from: query.from, to: query.to, status: query.status, ...pageParams(page, pageSize) })}`
     );
     return res.data ?? emptyPage(page);
@@ -281,7 +281,7 @@ export class ShiftService {
     assignmentId: string,
     request: EditAttendanceRequest
   ): Promise<AttendanceRow | null> {
-    const res = await parkingApiClient.patch<AttendanceRow>(
+    const res = await workforceApiClient.patch<AttendanceRow>(
       `${attendanceUrl(lotId)}/${encodeURIComponent(assignmentId)}`,
       request
     );
@@ -290,7 +290,7 @@ export class ShiftService {
 
   /** Lịch sử các lần sửa giờ của một phân công. */
   static async getAttendanceHistory(lotId: string, assignmentId: string): Promise<AttendanceChange[]> {
-    const res = await parkingApiClient.get<AttendanceChange[]>(
+    const res = await workforceApiClient.get<AttendanceChange[]>(
       `${attendanceUrl(lotId)}/${encodeURIComponent(assignmentId)}/history`
     );
     return res.data ?? [];
@@ -302,7 +302,7 @@ export class ShiftService {
     assignmentIds: string[],
     note?: string
   ): Promise<ApproveAttendancesResult> {
-    const res = await parkingApiClient.post<ApproveAttendancesResult>(`${attendanceUrl(lotId)}/approve`, {
+    const res = await workforceApiClient.post<ApproveAttendancesResult>(`${attendanceUrl(lotId)}/approve`, {
       assignmentIds,
       note,
     });
@@ -316,7 +316,7 @@ export class ShiftService {
     page = 1,
     pageSize = SHIFT_PAGE_SIZE
   ): Promise<PagedResult<Correction>> {
-    const res = await parkingApiClient.get<PagedResult<Correction>>(
+    const res = await workforceApiClient.get<PagedResult<Correction>>(
       `${attendanceUrl(lotId)}/corrections${buildQuery({ status, ...pageParams(page, pageSize) })}`
     );
     return res.data ?? emptyPage(page);
@@ -324,7 +324,7 @@ export class ShiftService {
 
   /** Duyệt giải trình: áp giờ yêu cầu, ghi lịch sử sửa và đặt chấm công thành Đã duyệt. */
   static async approveCorrection(lotId: string, correctionId: string, note?: string): Promise<Correction | null> {
-    const res = await parkingApiClient.post<Correction>(
+    const res = await workforceApiClient.post<Correction>(
       `${attendanceUrl(lotId)}/corrections/${encodeURIComponent(correctionId)}/approve`,
       { note }
     );
@@ -333,7 +333,7 @@ export class ShiftService {
 
   /** Từ chối giải trình; lý do bắt buộc. */
   static async rejectCorrection(lotId: string, correctionId: string, note: string): Promise<Correction | null> {
-    const res = await parkingApiClient.post<Correction>(
+    const res = await workforceApiClient.post<Correction>(
       `${attendanceUrl(lotId)}/corrections/${encodeURIComponent(correctionId)}/reject`,
       { note }
     );
@@ -342,7 +342,7 @@ export class ShiftService {
 
   /** Tổng hợp công theo nhân viên trong khoảng ngày. */
   static async getSummary(lotId: string, from: string, to: string): Promise<AttendanceSummaryRow[]> {
-    const res = await parkingApiClient.get<AttendanceSummaryRow[]>(
+    const res = await workforceApiClient.get<AttendanceSummaryRow[]>(
       `${attendanceUrl(lotId)}/summary${buildQuery({ from, to })}`
     );
     return res.data ?? [];
@@ -352,7 +352,7 @@ export class ShiftService {
   static async downloadSummaryCsv(lotId: string, from: string, to: string): Promise<DownloadedFile> {
     const token =
       typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
-    const baseUrl = PARKING_API_URL.replace(/\/+$/, '');
+    const baseUrl = WORKFORCE_API_URL.replace(/\/+$/, '');
     const url = `${baseUrl}${attendanceUrl(lotId)}/summary.csv${buildQuery({ from, to })}`;
 
     const response = await fetch(url, {
@@ -379,13 +379,13 @@ export class ShiftService {
 
   /** Chốt kỳ công: từ ngày `from` đến `to` (≤ 62 ngày) không sửa được nữa. */
   static async lockPeriod(lotId: string, from: string, to: string): Promise<AttendanceLock | null> {
-    const res = await parkingApiClient.post<AttendanceLock>(`${attendanceUrl(lotId)}/locks`, { from, to });
+    const res = await workforceApiClient.post<AttendanceLock>(`${attendanceUrl(lotId)}/locks`, { from, to });
     return res.data ?? null;
   }
 
   /** Các kỳ công đã chốt của bãi. */
   static async getLocks(lotId: string): Promise<AttendanceLock[]> {
-    const res = await parkingApiClient.get<AttendanceLock[]>(`${attendanceUrl(lotId)}/locks`);
+    const res = await workforceApiClient.get<AttendanceLock[]>(`${attendanceUrl(lotId)}/locks`);
     return res.data ?? [];
   }
 
@@ -395,13 +395,13 @@ export class ShiftService {
 
   /** Kiểm tra tư thế khuôn mặt cho luồng chụp có hướng dẫn (~4 lần/giây, không lưu ảnh). */
   static async checkFacePose(image: string): Promise<FacePoseCheck> {
-    const res = await parkingApiClient.post<FacePoseCheck>(`${STAFF}/face/check`, { image });
+    const res = await workforceApiClient.post<FacePoseCheck>(`${STAFF}/face/check`, { image });
     return res.data ?? EMPTY_POSE_CHECK;
   }
 
   /** Trạng thái đăng ký khuôn mặt của tôi; null khi chưa từng đăng ký. */
   static async getMyFace(): Promise<FaceEnrollmentInfo | null> {
-    const res = await parkingApiClient.get<FaceEnrollmentInfo>(`${STAFF}/face`);
+    const res = await workforceApiClient.get<FaceEnrollmentInfo>(`${STAFF}/face`);
     return res.data ?? null;
   }
 
@@ -411,7 +411,7 @@ export class ShiftService {
     challenge: FaceChallenge,
     consent = true
   ): Promise<FaceEnrollmentInfo | null> {
-    const res = await parkingApiClient.post<FaceEnrollmentInfo>(`${STAFF}/face`, {
+    const res = await workforceApiClient.post<FaceEnrollmentInfo>(`${STAFF}/face`, {
       images,
       challenge,
       consent,
@@ -421,7 +421,7 @@ export class ShiftService {
 
   /** Thu hồi đồng ý đăng ký khuôn mặt (xóa template trên server). */
   static async withdrawFace(): Promise<void> {
-    await parkingApiClient.delete(`${STAFF}/face`);
+    await workforceApiClient.delete(`${STAFF}/face`);
   }
 
   /** Danh sách đăng ký khuôn mặt của nhân viên trực bãi (mặc định chỉ các hồ sơ chờ duyệt). */
@@ -431,7 +431,7 @@ export class ShiftService {
     page = 1,
     pageSize = SHIFT_PAGE_SIZE
   ): Promise<PagedResult<FaceEnrollmentInfo>> {
-    const res = await parkingApiClient.get<PagedResult<FaceEnrollmentInfo>>(
+    const res = await workforceApiClient.get<PagedResult<FaceEnrollmentInfo>>(
       `${enrollmentUrl(lotId)}${buildQuery({ status, ...pageParams(page, pageSize) })}`
     );
     return res.data ?? emptyPage(page);
@@ -439,7 +439,7 @@ export class ShiftService {
 
   /** Duyệt đăng ký khuôn mặt của nhân viên. */
   static async approveFaceEnrollment(lotId: string, enrollmentId: string): Promise<FaceEnrollmentInfo | null> {
-    const res = await parkingApiClient.post<FaceEnrollmentInfo>(
+    const res = await workforceApiClient.post<FaceEnrollmentInfo>(
       `${enrollmentUrl(lotId)}/${encodeURIComponent(enrollmentId)}/approve`
     );
     return res.data ?? null;
@@ -451,7 +451,7 @@ export class ShiftService {
     enrollmentId: string,
     reason: string
   ): Promise<FaceEnrollmentInfo | null> {
-    const res = await parkingApiClient.post<FaceEnrollmentInfo>(
+    const res = await workforceApiClient.post<FaceEnrollmentInfo>(
       `${enrollmentUrl(lotId)}/${encodeURIComponent(enrollmentId)}/reject`,
       { reason }
     );
