@@ -55,6 +55,7 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
   const swaps = useApiQuery(tab === 'swaps' ? [] : null, fetchSwaps, version, 'Không tải được yêu cầu đổi ca.');
 
   const act = async (action: () => Promise<unknown>, message: string) => {
+    setNotice(null);
     setError(null);
     try {
       await action();

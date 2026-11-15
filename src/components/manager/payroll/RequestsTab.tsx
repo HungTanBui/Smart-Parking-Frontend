@@ -37,11 +37,10 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
   const leave = useApiQuery([lotId], fetchLeave, v, 'Không tải được đơn nghỉ.');
   const swaps = useApiQuery([lotId], fetchSwaps, v, 'Không tải được yêu cầu đổi ca.');
 
-  const review = async (approve: boolean, note: string) => {
-    if (!reviewing) return;
-    if (reviewing.kind === 'overtime') await PayrollService.reviewOvertime(lotId, reviewing.item.id, approve, note);
-    else if (reviewing.kind === 'leave') await PayrollService.reviewLeave(lotId, reviewing.item.id, approve, note);
-    else await PayrollService.reviewSwap(lotId, reviewing.item.id, approve, note);
+  const review = async (target: Reviewing, approve: boolean, note: string) => {
+    if (target.kind === 'overtime') await PayrollService.reviewOvertime(lotId, target.item.id, approve, note);
+    else if (target.kind === 'leave') await PayrollService.reviewLeave(lotId, target.item.id, approve, note);
+    else await PayrollService.reviewSwap(lotId, target.item.id, approve, note);
     onChanged(approve ? 'Đã duyệt đơn.' : 'Đã từ chối đơn.');
     reload();
   };
@@ -210,7 +209,7 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
               </p>
             )
           }
-          onReview={review}
+          onReview={(approve, note) => review(reviewing, approve, note)}
           onClose={() => setReviewing(null)}
         />
       )}

@@ -4,7 +4,7 @@ import { Field, Modal, Notice, PrimaryButton, SecondaryButton, SelectInput, Text
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import { Empty, PayslipDialog, SalaryProfileDialog, StatusBadge, TableCard, cell, headRow } from '@/components/payroll/PayrollUi';
 import { saveBlob } from '@/components/manager/shifts/shiftFormat';
-import { CONTRACT_LABELS, type LotStaffPay, type Payslip, type PayslipRow } from '@/domain/entities/payroll.entity';
+import { CONTRACT_LABELS, WEEKDAY_LABELS, type LotStaffPay, type Payslip, type PayslipRow } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
 const fetchPeriods = (lotId: string) => PayrollService.getLotPeriods(lotId);
@@ -128,7 +128,7 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
       {periodsQuery.error && <Notice type="error" text={periodsQuery.error} />}
       {settingQuery.data && (
         <p className="text-xs text-[var(--text-muted)]">
-          Vùng lương tối thiểu: <strong>vùng {settingQuery.data.region}</strong> · nghỉ hằng tuần: <strong>{settingQuery.data.weeklyRestDay}</strong>
+          Vùng lương tối thiểu: <strong>vùng {settingQuery.data.region}</strong> · nghỉ hằng tuần: <strong>{WEEKDAY_LABELS[settingQuery.data.weeklyRestDay]}</strong>
           {settingQuery.data.isDefault && ' (mặc định, Admin có thể đổi)'}. Bảng lương tính từ kỳ công đã chốt; chỉ làm thêm giờ có đơn được duyệt mới tính
           150/200/300%.
         </p>

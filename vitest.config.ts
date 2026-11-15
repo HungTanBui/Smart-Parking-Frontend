@@ -42,6 +42,9 @@ export default defineConfig({
         'src/components/parking-multi-ui/**',
         'src/components/notifications/**',
         'src/pages/customer/profile-tabs/NotificationsTab.tsx',
+        'src/components/payroll/PayrollUi.tsx',
+        'src/components/manager/payroll/**',
+        'src/components/staff/payroll/**',
       ],
       exclude: [
         'src/three-engine/**',

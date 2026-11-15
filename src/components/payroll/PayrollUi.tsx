@@ -52,7 +52,7 @@ const tone: Record<string, string> = {
 export const StatusBadge: React.FC<{ status: PayrollPeriodStatus | RequestStatus; kind?: 'period' | 'request' }> = ({ status, kind = 'request' }) => {
   const label =
     kind === 'period' ? PERIOD_STATUS_LABELS[status as PayrollPeriodStatus] : REQUEST_STATUS_LABELS[status as RequestStatus];
-  return <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${tone[status] ?? ''}`}>{label}</span>;
+  return <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${tone[status]}`}>{label}</span>;
 };
 
 const GROUPS: { id: PayslipLine['group']; title: string }[] = [

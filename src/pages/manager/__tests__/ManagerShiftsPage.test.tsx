@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ManagerShiftsPage from '../ManagerShiftsPage';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ShiftService } from '@/services/api/shift.service';
+import { PayrollService } from '@/services/api/payroll.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
 import type {
@@ -482,6 +483,47 @@ describe('ManagerShiftsPage', () => {
 
     await waitFor(() => expect(approve).toHaveBeenCalledWith('lot-a', 'enr-1'));
     expect(await screen.findByText('Đã duyệt khuôn mặt của Nguyễn An.')).toBeInTheDocument();
+  });
+
+  it('warns about labour-law problems in the week schedule', async () => {
+    setup('/manager/shifts?lotId=lot-a&tab=schedule');
+    await screen.findByRole('columnheader', { name: 'Ca' });
+    expect(screen.queryByRole('status', { name: 'Cảnh báo luật lao động' })).not.toBeInTheDocument();
+
+    vi.mocked(ShiftService.getSchedule).mockResolvedValue({
+      ...schedule(),
+      warnings: [
+        { staffUserId: 's1', code: 'SHORT_REST_BETWEEN_SHIFTS', date: '2026-11-03', message: 'Chỉ nghỉ 8 giờ giữa hai ca (luật: tối thiểu 12 giờ).' },
+        { staffUserId: 's2', code: 'OVER_WEEKLY_HOURS', date: '2026-11-02', message: 'Làm 56 giờ trong tuần (luật: tối đa 48 giờ).' },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
+
+    const box = await screen.findByRole('status', { name: 'Cảnh báo luật lao động' });
+    expect(within(box).getByText('Lịch tuần này vi phạm thời giờ làm việc (2)')).toBeInTheDocument();
+    expect(within(box).getByText('Nguyễn An')).toBeInTheDocument();
+    expect(within(box).getByText('Trần Bình')).toBeInTheDocument();
+    expect(within(box).getByText(/Chỉ nghỉ 8 giờ giữa hai ca/)).toBeInTheDocument();
+    expect(within(box).getByText(/Làm 56 giờ trong tuần/)).toBeInTheDocument();
+  });
+
+  it('opens the requests and payroll tabs of the selected lot', async () => {
+    vi.spyOn(PayrollService, 'getLotOvertime').mockResolvedValue([]);
+    vi.spyOn(PayrollService, 'getLotLeave').mockResolvedValue([]);
+    vi.spyOn(PayrollService, 'getLotSwaps').mockResolvedValue([]);
+    vi.spyOn(PayrollService, 'getLotPeriods').mockResolvedValue([]);
+    vi.spyOn(PayrollService, 'getLotProfiles').mockResolvedValue([]);
+    vi.spyOn(PayrollService, 'getGrades').mockResolvedValue([]);
+    vi.spyOn(PayrollService, 'getLotSetting').mockResolvedValue({ parkingLotId: 'lot-a', region: 1, weeklyRestDay: 'Sunday', isDefault: true });
+    setup();
+
+    await openTab(/Đơn từ/);
+    expect(await screen.findByText('Chưa có đơn làm thêm giờ.')).toBeInTheDocument();
+    expect(PayrollService.getLotOvertime).toHaveBeenCalledWith('lot-a');
+
+    await openTab(/^Lương$/);
+    expect(await screen.findByText('Bãi chưa có nhân viên trực.')).toBeInTheDocument();
+    expect(PayrollService.getLotPeriods).toHaveBeenCalledWith('lot-a');
   });
 
   it('asks the owner to contact the admin when no lot is assigned', async () => {

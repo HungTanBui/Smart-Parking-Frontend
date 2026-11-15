@@ -291,6 +291,16 @@ export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
   Unpaid: 'Không lương',
 };
 
+export const WEEKDAY_LABELS: Record<WeekDay, string> = {
+  Sunday: 'Chủ nhật',
+  Monday: 'Thứ Hai',
+  Tuesday: 'Thứ Ba',
+  Wednesday: 'Thứ Tư',
+  Thursday: 'Thứ Năm',
+  Friday: 'Thứ Sáu',
+  Saturday: 'Thứ Bảy',
+};
+
 export const CATEGORY_LABELS: Record<PayGradeCategory, string> = {
   Staff: 'Nhân viên',
   ShiftLead: 'Trưởng ca',

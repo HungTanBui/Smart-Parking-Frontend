@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import StaffShiftsPage from '../StaffShiftsPage';
 import { ShiftService } from '@/services/api/shift.service';
+import { PayrollService } from '@/services/api/payroll.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
 import type {
@@ -120,6 +121,7 @@ beforeEach(() => {
   vi.spyOn(ShiftService, 'getMyAttendance').mockResolvedValue([finishedShift()]);
   vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(null);
   vi.spyOn(ShiftService, 'getFaceChallenge').mockResolvedValue('turnLeft');
+  vi.spyOn(PayrollService, 'getMyPayslips').mockResolvedValue([]);
 });
 
 const renderPage = () =>
@@ -155,6 +157,23 @@ describe('StaffShiftsPage', () => {
     expect(await screen.findByText('Chưa đăng ký khuôn mặt')).toBeInTheDocument();
     expect(ShiftService.getMyShifts).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  it('shows the payslips and requests section and offers this week and past shifts once each for overtime', async () => {
+    vi.spyOn(PayrollService, 'getMyOvertime').mockResolvedValue([]);
+    vi.spyOn(ShiftService, 'getMyAttendance').mockResolvedValue([finishedShift(), { ...finishedShift(), id: 'asg-old', workDate: '2026-10-20' }]);
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Đơn từ và lương' });
+    expect(await within(section).findByText('Chưa có phiếu lương nào được chốt.')).toBeInTheDocument();
+    await waitFor(() => expect(ShiftService.getMyAttendance).toHaveBeenCalled());
+
+    fireEvent.click(within(section).getByRole('tab', { name: 'Làm thêm giờ' }));
+    await waitFor(() => expect(within(section).getByRole('button', { name: 'Xin làm thêm' })).toBeEnabled());
+    fireEvent.click(within(section).getByRole('button', { name: 'Xin làm thêm' }));
+
+    const options = within(within(screen.getByRole('dialog', { name: 'Xin làm thêm giờ' })).getByLabelText('Ca *')).getAllByRole('option');
+    expect(options.map((o) => o.getAttribute('value'))).toEqual(['asg-open', 'asg-finished', 'asg-old']);
   });
 
   it('opens the shift details when a cell of the week calendar is clicked', async () => {

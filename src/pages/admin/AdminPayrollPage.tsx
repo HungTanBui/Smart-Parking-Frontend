@@ -10,6 +10,7 @@ import {
   CATEGORY_LABELS,
   CONTRACT_LABELS,
   PERIOD_STATUS_LABELS,
+  WEEKDAY_LABELS,
   type PayGrade,
   type PayGradeCategory,
   type PayGradeFormValues,
@@ -17,6 +18,7 @@ import {
   type PayrollRuleValues,
   type Payslip,
   type PayslipRow,
+  type SalaryProfile,
   type WeekDay,
 } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
@@ -120,6 +122,14 @@ const PeriodsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
     try {
       await PayrollService.changePeriod(id, action, paidOn);
       onChanged(message);
+    } catch (e) {
+      setError(toApiErrorInfo(e).message);
+    }
+  };
+
+  const openPayslip = async (periodId: string, payslipId: string) => {
+    try {
+      setViewing(await PayrollService.getPayslip(periodId, payslipId));
     } catch (e) {
       setError(toApiErrorInfo(e).message);
     }
@@ -241,7 +251,7 @@ const PeriodsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
                   <td className={cell}>
                     <SecondaryButton
                       className="!px-2 !py-1 !text-xs"
-                      onClick={async () => setViewing(await PayrollService.getPayslip(detail.data!.period.id, r.id))}
+                      onClick={() => openPayslip(detail.data!.period.id, r.id)}
                     >
                       Phiếu
                     </SecondaryButton>
@@ -319,7 +329,7 @@ const ManagersPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
   const managers = useApiQuery([], fetchManagers, version, 'Không tải được danh sách quản lý.');
   const profiles = useApiQuery([], fetchManagerProfiles, version, 'Không tải được hồ sơ lương quản lý.');
   const grades = useApiQuery([], fetchGrades, 0, 'Không tải được bậc lương.');
-  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string; profile: SalaryProfile | null } | null>(null);
   const rows = (managers.data?.items ?? []).map((m) => ({ user: m, profile: (profiles.data ?? []).find((p) => p.staffUserId === m.id) ?? null }));
   return (
     <section className="flex flex-col gap-3" aria-label="Lương quản lý">
@@ -348,7 +358,7 @@ const ManagersPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
                 <td className={`${cell} tabular-nums`}>{profile ? formatMoney(profile.monthlySalary) : '—'}</td>
                 <td className={cell}>{profile?.dependents ?? '—'}</td>
                 <td className={cell}>
-                  <SecondaryButton className="!px-2 !py-1 !text-xs" onClick={() => setEditing({ id: user.id, name: user.fullName })} disabled={!grades.data}>
+                  <SecondaryButton className="!px-2 !py-1 !text-xs" onClick={() => setEditing({ id: user.id, name: user.fullName, profile })} disabled={!grades.data}>
                     {profile ? 'Sửa' : 'Lập hồ sơ'}
                   </SecondaryButton>
                 </td>
@@ -360,7 +370,7 @@ const ManagersPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
       {editing && grades.data && (
         <SalaryProfileDialog
           name={editing.name}
-          profile={(profiles.data ?? []).find((p) => p.staffUserId === editing.id) ?? null}
+          profile={editing.profile}
           grades={grades.data.filter((g) => g.isActive && g.category === 'Manager')}
           onClose={() => setEditing(null)}
           onSave={async (values) => {
@@ -570,7 +580,7 @@ const RULE_FIELDS: { key: keyof PayrollRuleValues; label: string }[] = [
 /** Các bộ tham số luật theo ngày hiệu lực; luật đổi thì thêm bộ mới dựa trên bộ mới nhất. */
 const RulesPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
   const rules = useApiQuery([], fetchRules, version, 'Không tải được tham số luật.');
-  const [draft, setDraft] = useState<PayrollRuleValues | null>(null);
+  const [draft, setDraft] = useState<(PayrollRuleValues & { note: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = rules.data?.[0]?.values;
   return (
@@ -650,7 +660,7 @@ const RulesPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
               <TextInput id="r-from" type="date" value={draft.effectiveFrom} onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })} />
             </Field>
             <Field label="Căn cứ pháp lý" htmlFor="r-note">
-              <TextInput id="r-note" maxLength={500} value={draft.note ?? ''} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+              <TextInput id="r-note" maxLength={500} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
             </Field>
             {RULE_FIELDS.map((f) => (
               <Field key={f.key} label={f.label} htmlFor={`r-${f.key}`}>
@@ -670,16 +680,6 @@ const RulesPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
     </section>
   );
 };
-
-const WEEK_DAYS: { id: WeekDay; label: string }[] = [
-  { id: 'Sunday', label: 'Chủ nhật' },
-  { id: 'Monday', label: 'Thứ Hai' },
-  { id: 'Tuesday', label: 'Thứ Ba' },
-  { id: 'Wednesday', label: 'Thứ Tư' },
-  { id: 'Thursday', label: 'Thứ Năm' },
-  { id: 'Friday', label: 'Thứ Sáu' },
-  { id: 'Saturday', label: 'Thứ Bảy' },
-];
 
 /** Vùng lương tối thiểu (theo địa bàn) và ngày nghỉ hằng tuần của từng bãi. */
 const LotsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
@@ -719,9 +719,9 @@ const LotSettingRow: React.FC<{ lotId: string; name: string } & PanelProps> = ({
       </Field>
       <Field label="Nghỉ hằng tuần" htmlFor={`rest-${lotId}`}>
         <SelectInput id={`rest-${lotId}`} value={currentRest} onChange={(e) => setRest(e.target.value as WeekDay)}>
-          {WEEK_DAYS.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.label}
+          {(Object.keys(WEEKDAY_LABELS) as WeekDay[]).map((d) => (
+            <option key={d} value={d}>
+              {WEEKDAY_LABELS[d]}
             </option>
           ))}
         </SelectInput>

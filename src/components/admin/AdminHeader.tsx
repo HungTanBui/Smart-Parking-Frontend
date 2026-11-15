@@ -78,6 +78,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
               ? 'staff'
               : location.pathname.includes('/manager/shifts')
                 ? 'shifts'
+              : location.pathname.includes('/admin/payroll')
+                ? 'payroll'
               : location.pathname.includes('/admin/users')
                 ? 'users'
                 : location.pathname.includes('/profile')

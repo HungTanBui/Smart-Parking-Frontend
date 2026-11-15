@@ -48,7 +48,7 @@ export interface DownloadedFile {
 
 /** Tải file CSV có xác thực (fetch thô vì apiClient chỉ đọc JSON). */
 async function download(path: string, fallbackName: string): Promise<DownloadedFile> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
+  const token = localStorage.getItem('spacein_access_token');
   const response = await fetch(`${WORKFORCE_API_URL.replace(/\/+$/, '')}${path}`, {
     method: 'GET',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -293,7 +293,7 @@ export class PayrollService {
 
 /** Id người dùng đang đăng nhập (claim sub / nameidentifier của access token); null khi chưa đăng nhập. */
 export const currentUserId = (): string | null => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
+  const token = localStorage.getItem('spacein_access_token');
   const payload = token?.split('.')[1];
   if (!payload) return null;
   try {
