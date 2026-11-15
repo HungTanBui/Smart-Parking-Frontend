@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2, DollarSign, History, Pencil, Save, X } from 'lucide-react';
+import { CalendarClock, CheckCircle2, ChevronDown, ChevronUp, DollarSign, History, Pencil, Save, X } from 'lucide-react';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ApiError } from '@/services/api/apiClient';
 import type { LotPricingPolicy, UpdatePricingRequest } from '@/domain/entities/pricing-policy.entity';
@@ -159,6 +159,82 @@ const formatPeakWindows = (p: LotPricingPolicy) => {
   return `${second ? `${first}, ${second}` : first} (${days})`;
 };
 
+// ── Details of one tariff version (shown for the current price and for each version in the history) ──
+
+interface DetailItem {
+  key: string;
+  label: string;
+  value: string;
+  /** Value in the previous version, set only when this item changed. */
+  previous?: string;
+}
+
+const detailItems = (p: LotPricingPolicy, previous?: LotPricingPolicy): DetailItem[] => {
+  const item = (key: string, label: string, value: string, prevValue?: string): DetailItem => ({
+    key,
+    label,
+    value,
+    previous: prevValue !== undefined && prevValue !== value ? prevValue : undefined,
+  });
+  return [
+    ...FIELDS.map((spec) =>
+      item(
+        spec.key,
+        spec.label.replace(/ \((₫|phút|×|%)\)$/, ''),
+        formatValue(spec, valueOf(p, spec) ?? 0),
+        previous ? formatValue(spec, valueOf(previous, spec) ?? 0) : undefined,
+      ),
+    ),
+    item(
+      'overnightWindow',
+      'Khung qua đêm (giờ VN)',
+      `${p.overnightStart} – ${p.overnightEnd}`,
+      previous ? `${previous.overnightStart} – ${previous.overnightEnd}` : undefined,
+    ),
+    item('peakWindow', 'Giờ cao điểm (giờ VN)', formatPeakWindows(p), previous ? formatPeakWindows(previous) : undefined),
+  ];
+};
+
+interface PricingDetailsGridProps {
+  policy: LotPricingPolicy;
+  /** Previous version: items that differ are highlighted with their old value. */
+  previous?: LotPricingPolicy;
+  /** data-testid prefix; the current price keeps its existing "price-…" ids. */
+  testIdPrefix: string;
+}
+
+const PricingDetailsGrid: React.FC<PricingDetailsGridProps> = ({ policy, previous, testIdPrefix }) => (
+  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
+    {detailItems(policy, previous).map((d) => (
+      <div
+        key={d.key}
+        className={`p-2.5 rounded-xl bg-[var(--bg-surface)] border ${d.previous !== undefined ? 'border-amber-500/60 bg-amber-500/5' : 'border-[var(--border-main)]'}`}
+        data-changed={d.previous !== undefined ? 'true' : undefined}
+      >
+        <div className="text-[11px] text-[var(--text-muted)]">{d.label}</div>
+        <div className="font-bold text-[var(--text-main)] whitespace-normal" data-testid={`${testIdPrefix}-${d.key}`}>
+          {d.value}
+        </div>
+        {d.previous !== undefined && (
+          <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5 whitespace-normal">
+            Trước: {d.previous}
+          </div>
+        )}
+      </div>
+    ))}
+    <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+      <div className="text-[11px] text-[var(--text-muted)]">Áp dụng từ</div>
+      <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(policy.effectiveFrom)}</div>
+    </div>
+    {policy.createdAt && (
+      <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+        <div className="text-[11px] text-[var(--text-muted)]">Tạo lúc</div>
+        <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(policy.createdAt)}</div>
+      </div>
+    )}
+  </div>
+);
+
 // ── Form ──
 
 const toForm = (p: LotPricingPolicy): PricingForm => ({
@@ -293,6 +369,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [expandedVersionId, setExpandedVersionId] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -305,6 +382,13 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
   }, [lotId, canEdit, reloadKey]);
 
   const current = data?.current ?? null;
+  const history = data?.history ?? [];
+  const expandedIndex = history.findIndex((p) => p.id === expandedVersionId);
+  const expandedVersion = expandedIndex >= 0 ? history[expandedIndex] : null;
+  // History is newest first, so the previous version is the next item
+  const expandedPrevious = expandedIndex >= 0 ? history[expandedIndex + 1] : undefined;
+  const expandedChangedCount =
+    expandedVersion && expandedPrevious ? detailItems(expandedVersion, expandedPrevious).filter((d) => d.previous !== undefined).length : 0;
 
   const startEdit = () => {
     if (!current) return;
@@ -403,34 +487,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
       {data && !current && <p className="text-red-500">Không tải được bảng giá của bãi này.</p>}
 
       {/* Bảng giá đang áp dụng */}
-      {current && !form && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
-          {FIELDS.map((spec) => (
-            <div key={spec.key} className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
-              <div className="text-[11px] text-[var(--text-muted)]">{spec.label.replace(/ \((₫|phút|×|%)\)$/, '')}</div>
-              <div className="font-bold text-[var(--text-main)]" data-testid={`price-${spec.key}`}>
-                {formatValue(spec, valueOf(current, spec) ?? 0)}
-              </div>
-            </div>
-          ))}
-          <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
-            <div className="text-[11px] text-[var(--text-muted)]">Khung qua đêm (giờ VN)</div>
-            <div className="font-bold text-[var(--text-main)]">
-              {current.overnightStart} – {current.overnightEnd}
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
-            <div className="text-[11px] text-[var(--text-muted)]">Giờ cao điểm (giờ VN)</div>
-            <div className="font-bold text-[var(--text-main)]" data-testid="price-peakWindow">
-              {formatPeakWindows(current)}
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
-            <div className="text-[11px] text-[var(--text-muted)]">Áp dụng từ</div>
-            <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(current.effectiveFrom)}</div>
-          </div>
-        </div>
-      )}
+      {current && !form && <PricingDetailsGrid policy={current} testIdPrefix="price" />}
       {current && !canEdit && <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">Chỉ chủ bãi được đổi giá và xem lịch sử phiên bản.</p>}
 
       {/* Form đổi giá (ngay trên trang, không mở popup) */}
@@ -564,9 +621,31 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               <tbody>
                 {data.history.map((p) => {
                   const badge = versionBadge(p);
+                  const expanded = expandedVersion?.id === p.id;
                   return (
-                    <tr key={p.id} className="border-t border-[var(--border-main)]" data-testid={`pricing-version-${p.version}`}>
-                      <td className="px-3 py-2 font-bold">v{p.version}</td>
+                    <tr
+                      key={p.id}
+                      className={`border-t border-[var(--border-main)] ${expanded ? 'bg-[var(--primary)]/5' : ''}`}
+                      data-testid={`pricing-version-${p.version}`}
+                    >
+                      <td className="px-3 py-2">
+                        {/* First column, so the toggle stays visible when the table scrolls sideways on phones */}
+                        <button
+                          type="button"
+                          onClick={() => setExpandedVersionId(expanded ? null : p.id)}
+                          aria-expanded={expanded}
+                          aria-controls={expanded ? 'pricing-version-detail' : undefined}
+                          aria-label={`${expanded ? 'Ẩn' : 'Xem'} chi tiết phiên bản ${p.version}`}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer hover:border-[var(--primary)] hover:text-[var(--primary)] ${
+                            expanded
+                              ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--bg-surface)]'
+                              : 'border-[var(--border-main)] text-[var(--text-main)] bg-[var(--bg-surface)]'
+                          }`}
+                        >
+                          v{p.version}
+                          {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                        </button>
+                      </td>
                       <td className="px-3 py-2">{formatVnDateTime(p.effectiveFrom)}</td>
                       <td className="px-3 py-2">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.className}`}>{badge.text}</span>
@@ -582,6 +661,39 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               </tbody>
             </table>
           </div>
+          <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">Bấm số phiên bản để xem đầy đủ bảng giá của phiên bản đó.</p>
+
+          {/* Outside the scrolling table so the details fit the screen width */}
+          {expandedVersion && (
+            <section
+              id="pricing-version-detail"
+              aria-label={`Chi tiết phiên bản ${expandedVersion.version}`}
+              className="mt-3 p-3 rounded-xl border border-[var(--primary)]/40 bg-[var(--bg-surface)]/60"
+              data-testid={`pricing-version-detail-${expandedVersion.version}`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
+                <div>
+                  <div className="font-bold text-[var(--text-main)]">Chi tiết phiên bản {expandedVersion.version}</div>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {expandedPrevious
+                      ? expandedChangedCount > 0
+                        ? `Đổi ${expandedChangedCount} mục so với phiên bản ${expandedPrevious.version} (tô màu, kèm giá trước đó).`
+                        : `Giữ nguyên mọi mục so với phiên bản ${expandedPrevious.version}.`
+                      : 'Phiên bản đầu tiên của bãi.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpandedVersionId(null)}
+                  aria-label={`Đóng chi tiết phiên bản ${expandedVersion.version}`}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                >
+                  <X size={13} /> Đóng
+                </button>
+              </div>
+              <PricingDetailsGrid policy={expandedVersion} previous={expandedPrevious} testIdPrefix={`v${expandedVersion.version}-price`} />
+            </section>
+          )}
         </div>
       )}
     </div>
