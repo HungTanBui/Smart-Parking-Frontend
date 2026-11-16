@@ -58,7 +58,9 @@ describe('LotPricingPanel', () => {
     expect(screen.getByTestId('price-monthlyFee')).toHaveTextContent('1.600.000 ₫');
     expect(screen.getByTestId('price-maxDynamicMultiplier')).toHaveTextContent('×1,5');
     expect(screen.getByText('22:00 – 06:00')).toBeInTheDocument();
-    expect(screen.getByTestId('price-peakWindow')).toHaveTextContent('07:00 – 09:00, 17:00 – 19:00 (T2 – T6)');
+    expect(screen.getByTestId('price-peakWindow')).toHaveTextContent('T2 – T6: 07:00 – 09:00, 17:00 – 19:00');
+    expect(screen.getAllByTestId('price-week-day1-segment')).toHaveLength(2);
+    expect(screen.queryAllByTestId('price-week-day6-segment')).toHaveLength(0);
     expect(screen.getByTestId('price-peakMultiplier')).toHaveTextContent('×1,2');
     expect(screen.getByTestId('price-occupancyMultiplier')).toHaveTextContent('×1,3');
     expect(screen.getByTestId('price-occupancyThresholdPercent')).toHaveTextContent('85%');
@@ -95,7 +97,7 @@ describe('LotPricingPanel', () => {
     expect(screen.getByTestId('v2-price-graceMinutes')).toHaveTextContent('15 phút');
     expect(screen.getByTestId('v2-price-extendedBlockPrice')).toHaveTextContent('75.000 ₫');
     expect(screen.getByTestId('v2-price-occupancyThresholdPercent')).toHaveTextContent('85%');
-    expect(screen.getByTestId('v2-price-peakWindow')).toHaveTextContent('07:00 – 09:00 (T2 – T6)');
+    expect(screen.getByTestId('v2-price-peakWindow')).toHaveTextContent('T2 – T6: 07:00 – 09:00');
     // 02:30 UTC = 09:30 Vietnam time
     expect(detail).toHaveTextContent('Tạo lúc');
     expect(detail).toHaveTextContent('09:30');
@@ -104,7 +106,7 @@ describe('LotPricingPanel', () => {
     expect(screen.getByTestId('v2-price-hourlyPrice').parentElement).toHaveAttribute('data-changed', 'true');
     expect(screen.getByTestId('v2-price-hourlyPrice').parentElement).toHaveTextContent('Trước: 10.000 ₫');
     expect(screen.getByTestId('v2-price-peakMultiplier').parentElement).toHaveTextContent('Trước: ×1,2');
-    expect(screen.getByTestId('v2-price-peakWindow').parentElement).toHaveTextContent('Trước: 07:00 – 09:00, 17:00 – 19:00 (T2 – T6)');
+    expect(screen.getByTestId('v2-price-peakWindow').parentElement).toHaveTextContent('Trước: T2 – T6: 07:00 – 09:00, 17:00 – 19:00');
     expect(screen.getByTestId('v2-price-firstBlockPrice').parentElement).not.toHaveAttribute('data-changed');
 
     expect(open).toHaveAccessibleName('Ẩn chi tiết phiên bản 2');
@@ -137,8 +139,11 @@ describe('LotPricingPanel', () => {
       graceMinutes: 15, roundingMinutes: 15, firstBlockMinutes: 90, firstBlockPrice: 30000, hourlyPrice: 12000,
       extendedBlockMinutes: 720, extendedBlockPrice: 75000, overnightFee: 50000, monthlyFee: 1600000,
       maxDynamicMultiplier: 1.5, peakMultiplier: 1.2, occupancyMultiplier: 1.3, occupancyThresholdPercent: 85,
-      overnightStart: '22:00', overnightEnd: '06:00', peakStart: '07:00', peakEnd: '09:00',
-      secondPeakStart: '17:00', secondPeakEnd: '19:00', peakWeekdaysOnly: true, effectiveFrom: null,
+      overnightStart: '22:00', overnightEnd: '06:00', effectiveFrom: null,
+      peakWindows: [
+        { start: '07:00', end: '09:00', days: [1, 2, 3, 4, 5], multiplier: null },
+        { start: '17:00', end: '19:00', days: [1, 2, 3, 4, 5], multiplier: null },
+      ],
     }));
     expect(await screen.findByText('Đã tạo phiên bản 2, áp dụng ngay.')).toBeInTheDocument();
     expect(onPricingChanged).toHaveBeenCalledWith(expect.objectContaining({ version: 2 }));
@@ -159,55 +164,132 @@ describe('LotPricingPanel', () => {
     expect(await screen.findByText(/Đã tạo phiên bản 2, áp dụng từ .*08:00/)).toBeInTheDocument();
   });
 
-  it('lets the lot owner set the occupancy threshold and the peak window', async () => {
+  it('lets the lot owner change a window, its days and its own multiplier', async () => {
     const update = vi.spyOn(ParkingLotService, 'updatePricing').mockResolvedValue(policy({ id: 'p2', version: 2 }));
     render(<LotPricingPanel lotId="L" />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
     fireEvent.change(screen.getByLabelText(/Ngưỡng lấp đầy/), { target: { value: '75' } });
-    fireEvent.change(screen.getByLabelText(/Cao điểm 1 từ/), { target: { value: '06:30' } });
-    fireEvent.change(screen.getByLabelText(/Cao điểm 1 đến/), { target: { value: '08:30' } });
     fireEvent.change(screen.getByLabelText(/Hệ số giờ cao điểm/), { target: { value: '1,1' } });
     fireEvent.change(screen.getByLabelText(/Hệ số khi bãi gần đầy/), { target: { value: '1,4' } });
-    fireEvent.click(screen.getByLabelText(/chỉ áp dụng thứ 2/));
+    const first = within(screen.getByRole('group', { name: 'Khung giờ 1' }));
+    fireEvent.change(first.getByLabelText('Từ'), { target: { value: '06:30' } });
+    fireEvent.change(first.getByLabelText('Đến'), { target: { value: '08:30' } });
+    fireEvent.click(first.getByRole('button', { name: 'Thứ 7' }));
+    expect(first.getByRole('button', { name: 'Thứ 7' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(within(screen.getByRole('group', { name: 'Khung giờ 2' })).getByLabelText(/Hệ số/), { target: { value: '1,4' } });
     fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
 
     await waitFor(() => expect(update).toHaveBeenCalledWith('L', expect.objectContaining({
-      occupancyThresholdPercent: 75, peakStart: '06:30', peakEnd: '08:30', peakMultiplier: 1.1, occupancyMultiplier: 1.4,
-      peakWeekdaysOnly: false,
+      occupancyThresholdPercent: 75, peakMultiplier: 1.1, occupancyMultiplier: 1.4,
+      peakWindows: [
+        { start: '06:30', end: '08:30', days: [1, 2, 3, 4, 5, 6], multiplier: null },
+        { start: '17:00', end: '19:00', days: [1, 2, 3, 4, 5], multiplier: 1.4 },
+      ],
     })));
+    expect(update.mock.calls[0][1]).not.toHaveProperty('peakStart');
+    expect(update.mock.calls[0][1]).not.toHaveProperty('peakWeekdaysOnly');
   });
 
-  it('sends an empty second window to remove it', async () => {
+  it('removes a window and adds a weekend one', async () => {
     const update = vi.spyOn(ParkingLotService, 'updatePricing').mockResolvedValue(policy({ id: 'p2', version: 2 }));
     render(<LotPricingPanel lotId="L" />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
-    fireEvent.change(screen.getByLabelText(/Cao điểm 2 từ/), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText(/Cao điểm 2 đến/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá khung giờ 2' }));
+    fireEvent.click(screen.getByRole('button', { name: /Thêm khung giờ/ }));
+    const added = within(screen.getByRole('group', { name: 'Khung giờ 2' }));
+    fireEvent.click(added.getByRole('button', { name: 'Cuối tuần' }));
+    fireEvent.change(added.getByLabelText('Từ'), { target: { value: '10:00' } });
+    fireEvent.change(added.getByLabelText('Đến'), { target: { value: '22:00' } });
+    fireEvent.change(added.getByLabelText(/Hệ số/), { target: { value: '1,5' } });
+    // The preview follows the form: weekend rows now have a segment
+    expect(screen.getAllByTestId('peak-week-form-day6-segment')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
 
-    await waitFor(() => expect(update).toHaveBeenCalledWith('L', expect.objectContaining({ secondPeakStart: '', secondPeakEnd: '' })));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('L', expect.objectContaining({
+      peakWindows: [
+        { start: '07:00', end: '09:00', days: [1, 2, 3, 4, 5], multiplier: null },
+        { start: '10:00', end: '22:00', days: [6, 7], multiplier: 1.5 },
+      ],
+    })));
   });
 
-  it('shows one peak window and "mọi ngày" when the lot has no second window', async () => {
+  it('sends an empty schedule when every window is removed', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing').mockResolvedValue(policy({ id: 'p2', version: 2 }));
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá khung giờ 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá khung giờ 1' }));
+    expect(screen.getByText(/Không có giờ cao điểm: bãi chỉ tăng giá khi gần đầy/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('L', expect.objectContaining({ peakWindows: [] })));
+  });
+
+  it('allows at most 10 windows', async () => {
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    const add = screen.getByRole('button', { name: /Thêm khung giờ/ });
+    for (let i = 0; i < 8; i++) fireEvent.click(add);
+
+    expect(screen.getAllByRole('group', { name: /^Khung giờ \d+$/ })).toHaveLength(10);
+    expect(add).toBeDisabled();
+  });
+
+  it('shows the schedule of a tariff with windows on different days', async () => {
+    vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValue(
+      policy({
+        peakWindows: [
+          { start: '07:00', end: '09:00', days: [1, 2, 3, 4, 5], multiplier: null },
+          { start: '10:00', end: '22:00', days: [6, 7], multiplier: 1.4 },
+          { start: '22:00', end: '02:00', days: [5], multiplier: 1.3 },
+        ],
+      }),
+    );
+    render(<LotPricingPanel lotId="L" />);
+
+    expect(await screen.findByTestId('price-peakWindow')).toHaveTextContent(
+      'T2 – T6: 07:00 – 09:00; T7, CN: 10:00 – 22:00 (×1,4); T6: 22:00 – 02:00 (×1,3)',
+    );
+    // Friday 22:00 – 02:00 continues on Saturday's row
+    expect(screen.getAllByTestId('price-week-day6-segment')).toHaveLength(2);
+    expect(screen.getAllByTestId('price-week-day5-segment')).toHaveLength(2);
+  });
+
+  it('shows one peak window every day when the lot has no second window', async () => {
     vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValue(
       policy({ secondPeakStart: null, secondPeakEnd: null, peakWeekdaysOnly: false }),
     );
     render(<LotPricingPanel lotId="L" />);
 
-    expect(await screen.findByTestId('price-peakWindow')).toHaveTextContent(/^07:00 – 09:00 \(mọi ngày\)$/);
+    expect(await screen.findByTestId('price-peakWindow')).toHaveTextContent(/^Cả tuần: 07:00 – 09:00$/);
   });
 
-  it('rejects a half-filled second window', async () => {
+  it('rejects a window without any day', async () => {
     const update = vi.spyOn(ParkingLotService, 'updatePricing');
     render(<LotPricingPanel lotId="L" />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
-    fireEvent.change(screen.getByLabelText(/Cao điểm 2 đến/), { target: { value: '' } });
+    const first = within(screen.getByRole('group', { name: 'Khung giờ 1' }));
+    for (const day of ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6']) fireEvent.click(first.getByRole('button', { name: day }));
     fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
 
-    expect(await screen.findByText('Khung cao điểm 2 cần đủ giờ bắt đầu và giờ kết thúc, hoặc bỏ trống cả hai.')).toBeInTheDocument();
+    expect(await screen.findByText('Chọn ít nhất một ngày.')).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a window multiplier above 1,5', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing');
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(within(screen.getByRole('group', { name: 'Khung giờ 1' })).getByLabelText(/Hệ số/), { target: { value: '1,6' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText('Hệ số phải từ 1,0 đến 1,5.')).toBeInTheDocument();
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -233,7 +315,7 @@ describe('LotPricingPanel', () => {
     render(<LotPricingPanel lotId="L" />);
 
     expect(await screen.findByTestId('price-occupancyThresholdPercent')).toHaveTextContent('85%');
-    expect(screen.getByTestId('price-peakWindow')).toHaveTextContent('07:00 – 09:00, 17:00 – 19:00 (T2 – T6)');
+    expect(screen.getByTestId('price-peakWindow')).toHaveTextContent('T2 – T6: 07:00 – 09:00, 17:00 – 19:00');
     expect(screen.getByTestId('price-peakMultiplier')).toHaveTextContent('×1,2');
   });
 
@@ -258,11 +340,93 @@ describe('LotPricingPanel', () => {
     render(<LotPricingPanel lotId="L" />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
-    fireEvent.change(screen.getByLabelText(/Cao điểm 1 đến/), { target: { value: '07:00' } });
+    fireEvent.change(within(screen.getByRole('group', { name: 'Khung giờ 1' })).getByLabelText('Đến'), { target: { value: '07:00' } });
     fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
 
-    expect(await screen.findByText('Giờ bắt đầu và giờ kết thúc cao điểm không được trùng nhau.')).toBeInTheDocument();
+    expect(await screen.findByText('Giờ bắt đầu và giờ kết thúc không được trùng nhau.')).toBeInTheDocument();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refuses overlapping windows and names them with the shared time', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing');
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Thêm khung giờ/ }));
+    const added = within(screen.getByRole('group', { name: 'Khung giờ 3' }));
+    fireEvent.click(added.getByRole('button', { name: 'Thứ 2' }));
+    fireEvent.click(added.getByRole('button', { name: 'Thứ 3' }));
+    fireEvent.click(added.getByRole('button', { name: 'Thứ 4' }));
+    fireEvent.click(added.getByRole('button', { name: 'Thứ 5' }));
+    fireEvent.change(added.getByLabelText('Từ'), { target: { value: '18:00' } });
+    fireEvent.change(added.getByLabelText('Đến'), { target: { value: '23:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(
+      await screen.findByText('Khung giờ 2 và khung giờ 3 trùng nhau vào thứ 6 (18:00 – 19:00). Hãy tách giờ hoặc ngày để không chồng lên nhau.'),
+    ).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refuses two identical windows', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing');
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Thêm khung giờ/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText(/Khung giờ 2 và khung giờ 3 trùng nhau vào thứ 2 \(17:00 – 19:00\)/)).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('allows windows that only touch', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing').mockResolvedValue(policy({ id: 'p2', version: 2 }));
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Thêm khung giờ/ }));
+    const added = within(screen.getByRole('group', { name: 'Khung giờ 3' }));
+    fireEvent.change(added.getByLabelText('Từ'), { target: { value: '19:00' } });
+    fireEvent.change(added.getByLabelText('Đến'), { target: { value: '23:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    await waitFor(() => expect(update).toHaveBeenCalled());
+  });
+
+  it('does not save a tariff identical to the one in force, even with the windows reordered', async () => {
+    const update = vi.spyOn(ParkingLotService, 'updatePricing');
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+    expect(await screen.findByText('Bạn chưa thay đổi gì so với bảng giá đang áp dụng. Hãy sửa ít nhất một mục rồi lưu.')).toBeInTheDocument();
+
+    // Swap the two windows: still the same tariff
+    const first = within(screen.getByRole('group', { name: 'Khung giờ 1' }));
+    const second = within(screen.getByRole('group', { name: 'Khung giờ 2' }));
+    fireEvent.change(first.getByLabelText('Từ'), { target: { value: '17:00' } });
+    fireEvent.change(first.getByLabelText('Đến'), { target: { value: '19:00' } });
+    fireEvent.change(second.getByLabelText('Từ'), { target: { value: '07:00' } });
+    fireEvent.change(second.getByLabelText('Đến'), { target: { value: '09:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText(/Bạn chưa thay đổi gì/)).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('shows the backend refusal when a scheduled version equals the one in force then', async () => {
+    vi.spyOn(ParkingLotService, 'updatePricing').mockRejectedValue(
+      new ApiError('Bảng giá mới giống hệt bảng giá đang áp dụng vào thời điểm đó. Hãy thay đổi ít nhất một mục.', 400),
+    );
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.click(screen.getByLabelText('Áp dụng ngay'));
+    fireEvent.change(screen.getByLabelText(/Áp dụng từ/), { target: { value: '2099-01-02T08:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText(/giống hệt bảng giá đang áp dụng vào thời điểm đó/)).toBeInTheDocument();
   });
 
   it('validates like the backend before sending', async () => {
@@ -293,10 +457,61 @@ describe('LotPricingPanel', () => {
     render(<LotPricingPanel lotId="L" />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Giá mỗi giờ tiếp theo/), { target: { value: '12.000' } });
     fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
 
     expect(await screen.findByText('Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.')).toBeInTheDocument();
     expect(screen.getByText('Giá quá lớn.')).toBeInTheDocument();
+  });
+
+  it('shows a backend error of one window under that window', async () => {
+    vi.spyOn(ParkingLotService, 'updatePricing').mockRejectedValue(
+      new ApiError('Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.', 400, {
+        'peakWindows[1].multiplier': ['Hệ số của khung giờ cao điểm có tối đa 2 chữ số thập phân, ví dụ 1,25.'],
+      }),
+    );
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Giá mỗi giờ tiếp theo/), { target: { value: '12.000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    const second = await screen.findByRole('group', { name: 'Khung giờ 2' });
+    expect(await within(second).findByText(/tối đa 2 chữ số thập phân/)).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Khung giờ 1' })).queryByRole('alert')).toBeNull();
+  });
+
+  it('does not move an error to the next window when its window is deleted', async () => {
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(within(screen.getByRole('group', { name: 'Khung giờ 1' })).getByLabelText(/Hệ số/), { target: { value: '1,6' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+    expect(await screen.findByText('Hệ số phải từ 1,0 đến 1,5.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá khung giờ 1' }));
+
+    // The 17:00 window is now first and has nothing wrong with it
+    const remaining = screen.getByRole('group', { name: 'Khung giờ 1' });
+    expect(within(remaining).getByLabelText('Từ')).toHaveValue('17:00');
+    expect(screen.queryByText('Hệ số phải từ 1,0 đến 1,5.')).not.toBeInTheDocument();
+  });
+
+  it('does not flag the peak hours as changed when a version only lists the same windows in another order', async () => {
+    const windows = [
+      { start: '07:00', end: '09:00', days: [1, 2, 3, 4, 5], multiplier: null },
+      { start: '10:00', end: '22:00', days: [6, 7], multiplier: 1.4 },
+    ];
+    vi.spyOn(ParkingLotService, 'getPricingHistory').mockResolvedValue([
+      policy({ id: 'p2', version: 2, hourlyPrice: 12000, peakWindows: [...windows].reverse() }),
+      policy({ isCurrent: false, peakWindows: windows }),
+    ]);
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(within(await screen.findByTestId('pricing-version-2')).getByRole('button', { name: /xem chi tiết phiên bản 2/i }));
+
+    expect(screen.getByTestId('pricing-version-detail-2')).toHaveTextContent('Đổi 1 mục so với phiên bản 1');
+    expect(screen.getByTestId('v2-price-peakWindow').parentElement).not.toHaveAttribute('data-changed');
   });
 
   it('admin only sees the current tariff (only the lot owner changes prices)', async () => {

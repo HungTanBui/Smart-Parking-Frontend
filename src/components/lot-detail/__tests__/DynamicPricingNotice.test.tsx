@@ -46,7 +46,10 @@ describe('DynamicPricingNotice', () => {
     getDynamicPricing.mockReset();
     vi.mocked(toast.info).mockReset();
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('shows only the peak hours when they alone raise the price', async () => {
     getDynamicPricing.mockResolvedValue(status());
@@ -107,6 +110,46 @@ describe('DynamicPricingNotice', () => {
     const peak = await screen.findByTestId('pricing-case-peak');
     expect(peak).toHaveTextContent('07:00 – 09:00 (mọi ngày)');
     expect(peak).toHaveTextContent('×1,25');
+  });
+
+  it("shows today's windows of the weekly schedule and the multiplier of the window in force", async () => {
+    // Saturday 2026-11-14 12:00 Vietnam time
+    vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-11-14T05:00:00Z').getTime());
+    getDynamicPricing.mockResolvedValue(
+      status({
+        multiplier: 1.4,
+        peakWindows: [
+          { start: '07:00', end: '09:00', days: [1, 2, 3, 4, 5], multiplier: null },
+          { start: '10:00', end: '22:00', days: [6, 7], multiplier: 1.4 },
+        ],
+        todayPeakWindows: [{ start: '10:00', end: '22:00', days: [6, 7], multiplier: 1.4 }],
+      }),
+    );
+
+    render(<DynamicPricingNotice lotId={LOT} />);
+
+    const peak = await screen.findByTestId('pricing-case-peak');
+    expect(peak).toHaveTextContent('10:00 – 22:00 hôm nay');
+    expect(peak).not.toHaveTextContent('07:00');
+    expect(peak).toHaveTextContent('×1,4');
+  });
+
+  it('uses the shared multiplier for a window without its own one', async () => {
+    // Monday 2026-11-09 08:00 Vietnam time
+    vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-11-09T01:00:00Z').getTime());
+    getDynamicPricing.mockResolvedValue(
+      status({
+        multiplier: 1.2,
+        peakWindows: [{ start: '07:00', end: '09:00', days: [1, 2, 3, 4, 5], multiplier: null }],
+        todayPeakWindows: [{ start: '07:00', end: '09:00', days: [1, 2, 3, 4, 5], multiplier: null }],
+      }),
+    );
+
+    render(<DynamicPricingNotice lotId={LOT} />);
+
+    const peak = await screen.findByTestId('pricing-case-peak');
+    expect(peak).toHaveTextContent('07:00 – 09:00 hôm nay');
+    expect(peak).toHaveTextContent('×1,2');
   });
 
   it('closes only with "Xác nhận": Escape and clicks on the backdrop keep it open', async () => {

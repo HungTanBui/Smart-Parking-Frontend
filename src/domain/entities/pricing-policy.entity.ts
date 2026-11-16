@@ -1,4 +1,17 @@
 // Bảng giá dịch vụ bãi đỗ (LotPricingPolicy)
+
+/**
+ * One window of the weekly peak-hour schedule, Vietnam time.
+ * days: ISO numbers of the days the window starts on, 1 = Monday … 7 = Sunday.
+ * An end before the start crosses midnight (the window belongs to the day it starts).
+ * multiplier: null/undefined uses the tariff's shared peakMultiplier.
+ */
+export interface PeakWindow {
+  start: string; // 'HH:mm'
+  end: string; // 'HH:mm', exclusive
+  days: number[];
+  multiplier?: number | null;
+}
 // Đồng bộ với Entity Framework: SmartParking.Parking.Domain.Entities.LotPricingPolicy
 
 export interface LotPricingPolicy {
@@ -32,6 +45,8 @@ export interface LotPricingPolicy {
   occupancyThresholdPercent?: number; // % of usable slots in use that raises the price, 70–95, default 85 (released at threshold − 5)
   createdAt?: string;
   createdBy?: string | null;
+  /** Weekly peak schedule (older backends do not send it: derive it from the two legacy windows). */
+  peakWindows?: PeakWindow[];
 }
 
 export type DynamicPricingReason = 'None' | 'PeakHour' | 'HighOccupancy' | 'PeakHourAndHighOccupancy';
@@ -51,6 +66,8 @@ export interface DynamicPricingStatus {
   peakMultiplier?: number; // applied in a peak window
   occupancyMultiplier?: number; // applied while nearly full
   maxDynamicMultiplier?: number; // cap when both apply
+  peakWindows?: PeakWindow[]; // whole weekly schedule
+  todayPeakWindows?: PeakWindow[]; // windows that start today (Vietnam calendar)
 }
 
 export interface UpdatePricingRequest {
@@ -67,12 +84,9 @@ export interface UpdatePricingRequest {
   overnightEnd?: string;
   monthlyFee?: number;
   maxDynamicMultiplier?: number;
-  peakStart?: string;
-  peakEnd?: string;
-  secondPeakStart?: string; // '' removes the second peak window
-  secondPeakEnd?: string;
-  peakWeekdaysOnly?: boolean;
   peakMultiplier?: number;
   occupancyMultiplier?: number;
   occupancyThresholdPercent?: number;
+  /** Replaces the whole weekly schedule (max 10 windows, [] = no peak hours) and wins over the legacy peak fields. */
+  peakWindows?: PeakWindow[];
 }

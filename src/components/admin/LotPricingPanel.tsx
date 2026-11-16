@@ -1,9 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CalendarClock, CheckCircle2, ChevronDown, ChevronUp, DollarSign, History, Pencil, Save, X } from 'lucide-react';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ApiError } from '@/services/api/apiClient';
 import type { LotPricingPolicy, UpdatePricingRequest } from '@/domain/entities/pricing-policy.entity';
 import { useUserStore } from '@/stores/useUserStore';
+import { PeakScheduleEditor } from './PeakScheduleEditor';
+import { PeakWeekChart } from './PeakWeekChart';
+import {
+  buildPeakWindows,
+  effectivePeakWindows,
+  formatSchedule,
+  mapServerPeakErrors,
+  sameSchedule,
+  toWindowForms,
+  type PeakWindowForm,
+} from './peakSchedule';
 
 // Bảng giá dịch vụ của một bãi (SRS 3.5.1), dùng API /api/v1/manager/parking-lots/{id}/pricing (giá hiện hành đọc công khai):
 // mỗi lần đổi giá là một phiên bản mới (áp dụng ngay hoặc hẹn giờ), phiên bản cũ giữ trong lịch sử.
@@ -78,26 +89,18 @@ const FIELDS: FieldSpec[] = [
   { key: 'maxDynamicMultiplier', label: 'Hệ số giá động tối đa (×)', kind: 'multiplier', min: 1, max: 1.5, hint: 'Trần của 2 hệ số trên, 1,0 – 1,5 (BR-PAY-05)' },
 ];
 
-type TimeField = 'overnightStart' | 'overnightEnd' | 'peakStart' | 'peakEnd' | 'secondPeakStart' | 'secondPeakEnd';
+type TimeField = 'overnightStart' | 'overnightEnd';
 
-const TIME_FIELDS: { key: TimeField; label: string; placeholder: string; optional?: boolean }[] = [
+const TIME_FIELDS: { key: TimeField; label: string; placeholder: string }[] = [
   { key: 'overnightStart', label: 'Qua đêm từ (giờ VN)', placeholder: '22:00' },
   { key: 'overnightEnd', label: 'Qua đêm đến (giờ VN)', placeholder: '06:00' },
-  { key: 'peakStart', label: 'Cao điểm 1 từ (giờ VN)', placeholder: '07:00' },
-  { key: 'peakEnd', label: 'Cao điểm 1 đến (giờ VN)', placeholder: '09:00' },
-  { key: 'secondPeakStart', label: 'Cao điểm 2 từ (giờ VN)', placeholder: 'Bỏ trống = không có', optional: true },
-  { key: 'secondPeakEnd', label: 'Cao điểm 2 đến (giờ VN)', placeholder: 'Bỏ trống = không có', optional: true },
 ];
 
 interface PricingForm {
   values: Record<NumberField, string>;
   overnightStart: string;
   overnightEnd: string;
-  peakStart: string;
-  peakEnd: string;
-  secondPeakStart: string;
-  secondPeakEnd: string;
-  peakWeekdaysOnly: boolean;
+  peakWindows: PeakWindowForm[];
   applyNow: boolean;
   /** Giờ Việt Nam, dạng của input datetime-local ("YYYY-MM-DDTHH:mm"). */
   effectiveLocal: string;
@@ -150,14 +153,8 @@ const formatValue = (spec: FieldSpec, value: number) => {
 
 const valueOf = (p: LotPricingPolicy, spec: FieldSpec): number | undefined => p[spec.key] ?? spec.fallback;
 
-/** "07:00 – 09:00, 17:00 – 19:00 (T2 – T6)"; older backends without the fields show the SRS defaults. */
-const formatPeakWindows = (p: LotPricingPolicy) => {
-  const first = `${p.peakStart ?? '07:00'} – ${p.peakEnd ?? '09:00'}`;
-  const second =
-    p.peakStart === undefined ? '17:00 – 19:00' : p.secondPeakStart && p.secondPeakEnd ? `${p.secondPeakStart} – ${p.secondPeakEnd}` : null;
-  const days = p.peakWeekdaysOnly === false ? 'mọi ngày' : 'T2 – T6';
-  return `${second ? `${first}, ${second}` : first} (${days})`;
-};
+/** Whole weekly schedule as text; older backends without the schedule show their two legacy windows. */
+const formatPeakWindows = (p: LotPricingPolicy) => formatSchedule(effectivePeakWindows(p));
 
 // ── Details of one tariff version (shown for the current price and for each version in the history) ──
 
@@ -191,7 +188,13 @@ const detailItems = (p: LotPricingPolicy, previous?: LotPricingPolicy): DetailIt
       `${p.overnightStart} – ${p.overnightEnd}`,
       previous ? `${previous.overnightStart} – ${previous.overnightEnd}` : undefined,
     ),
-    item('peakWindow', 'Giờ cao điểm (giờ VN)', formatPeakWindows(p), previous ? formatPeakWindows(previous) : undefined),
+    // Compared as a set: the same windows in another order are not a change
+    item(
+      'peakWindow',
+      'Giờ cao điểm (giờ VN)',
+      formatPeakWindows(p),
+      previous && !sameSchedule(effectivePeakWindows(p), effectivePeakWindows(previous)) ? formatPeakWindows(previous) : undefined,
+    ),
   ];
 };
 
@@ -208,7 +211,7 @@ const PricingDetailsGrid: React.FC<PricingDetailsGridProps> = ({ policy, previou
     {detailItems(policy, previous).map((d) => (
       <div
         key={d.key}
-        className={`p-2.5 rounded-xl bg-[var(--bg-surface)] border ${d.previous !== undefined ? 'border-amber-500/60 bg-amber-500/5' : 'border-[var(--border-main)]'}`}
+        className={`p-2.5 rounded-xl bg-[var(--bg-surface)] border ${d.previous !== undefined ? 'border-[var(--status-res)]/60 bg-[var(--status-res)]/5' : 'border-[var(--border-main)]'}`}
         data-changed={d.previous !== undefined ? 'true' : undefined}
       >
         <div className="text-[11px] text-[var(--text-muted)]">{d.label}</div>
@@ -216,7 +219,7 @@ const PricingDetailsGrid: React.FC<PricingDetailsGridProps> = ({ policy, previou
           {d.value}
         </div>
         {d.previous !== undefined && (
-          <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5 whitespace-normal">
+          <div className="text-[10px] font-semibold text-[var(--text-muted)] mt-0.5 whitespace-normal">
             Trước: {d.previous}
           </div>
         )}
@@ -232,6 +235,9 @@ const PricingDetailsGrid: React.FC<PricingDetailsGridProps> = ({ policy, previou
         <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(policy.createdAt)}</div>
       </div>
     )}
+    <div className="col-span-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+      <PeakWeekChart windows={effectivePeakWindows(policy)} sharedMultiplier={policy.peakMultiplier ?? 1.2} testIdPrefix={`${testIdPrefix}-week`} />
+    </div>
   </div>
 );
 
@@ -241,11 +247,7 @@ const toForm = (p: LotPricingPolicy): PricingForm => ({
   values: Object.fromEntries(FIELDS.map((f) => [f.key, String(valueOf(p, f) ?? '')])) as Record<NumberField, string>,
   overnightStart: p.overnightStart,
   overnightEnd: p.overnightEnd,
-  peakStart: p.peakStart ?? '07:00',
-  peakEnd: p.peakEnd ?? '09:00',
-  secondPeakStart: p.peakStart === undefined ? '17:00' : (p.secondPeakStart ?? ''),
-  secondPeakEnd: p.peakStart === undefined ? '19:00' : (p.secondPeakEnd ?? ''),
-  peakWeekdaysOnly: p.peakWeekdaysOnly ?? true,
+  peakWindows: toWindowForms(effectivePeakWindows(p)),
   applyNow: true,
   effectiveLocal: '',
 });
@@ -296,29 +298,10 @@ const buildRequest = (form: PricingForm): { body?: UpdatePricingRequest; errors:
   body.overnightStart = form.overnightStart;
   body.overnightEnd = form.overnightEnd;
 
-  if (!TIME_PATTERN.test(form.peakStart)) errors.peakStart = 'Giờ phải có dạng HH:mm, ví dụ 17:00.';
-  if (!TIME_PATTERN.test(form.peakEnd)) errors.peakEnd = 'Giờ phải có dạng HH:mm, ví dụ 19:00.';
-  if (!errors.peakStart && !errors.peakEnd && form.peakStart === form.peakEnd) {
-    errors.peakEnd = 'Giờ bắt đầu và giờ kết thúc cao điểm không được trùng nhau.';
-  }
-  body.peakStart = form.peakStart;
-  body.peakEnd = form.peakEnd;
-
-  // Second window: both times, or both empty (sent as "" so the backend removes it)
-  const secondStart = form.secondPeakStart.trim();
-  const secondEnd = form.secondPeakEnd.trim();
-  if (!secondStart !== !secondEnd) {
-    errors.secondPeakEnd = 'Khung cao điểm 2 cần đủ giờ bắt đầu và giờ kết thúc, hoặc bỏ trống cả hai.';
-  } else if (secondStart) {
-    if (!TIME_PATTERN.test(secondStart)) errors.secondPeakStart = 'Giờ phải có dạng HH:mm, ví dụ 17:00.';
-    if (!TIME_PATTERN.test(secondEnd)) errors.secondPeakEnd = 'Giờ phải có dạng HH:mm, ví dụ 19:00.';
-    if (!errors.secondPeakStart && !errors.secondPeakEnd && secondStart === secondEnd) {
-      errors.secondPeakEnd = 'Giờ bắt đầu và giờ kết thúc cao điểm không được trùng nhau.';
-    }
-  }
-  body.secondPeakStart = secondStart;
-  body.secondPeakEnd = secondEnd;
-  body.peakWeekdaysOnly = form.peakWeekdaysOnly;
+  // The weekly schedule replaces the legacy peak fields, so they are not sent
+  const schedule = buildPeakWindows(form.peakWindows);
+  Object.assign(errors, schedule.errors);
+  if (schedule.windows) body.peakWindows = schedule.windows;
 
   if (form.applyNow) {
     body.effectiveFrom = null;
@@ -331,6 +314,13 @@ const buildRequest = (form: PricingForm): { body?: UpdatePricingRequest; errors:
 
   return Object.keys(errors).length > 0 ? { errors } : { body, errors };
 };
+
+/** True when the request would save exactly the tariff in force (the backend refuses it too). */
+const isUnchanged = (body: UpdatePricingRequest, current: LotPricingPolicy) =>
+  FIELDS.every((spec) => body[spec.key] === valueOf(current, spec)) &&
+  body.overnightStart === current.overnightStart &&
+  body.overnightEnd === current.overnightEnd &&
+  sameSchedule(body.peakWindows ?? [], effectivePeakWindows(current));
 
 const loadPricing = async (lotId: string, withHistory: boolean): Promise<PricingData> => {
   const [current, history] = await Promise.all([
@@ -370,6 +360,13 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [expandedVersionId, setExpandedVersionId] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The form is long (schedule + week chart): bring the first error into view after a refused save
+  useEffect(() => {
+    if (!serverError && Object.keys(errors).length === 0) return;
+    formRef.current?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [errors, serverError]);
 
   useEffect(() => {
     let alive = true;
@@ -414,6 +411,11 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
     setErrors(clientErrors);
     setServerError(null);
     if (!body) return;
+    // A scheduled version is compared on the server with the version in force at that time
+    if (body.effectiveFrom === null && current && isUnchanged(body, current)) {
+      setServerError('Bạn chưa thay đổi gì so với bảng giá đang áp dụng. Hãy sửa ít nhất một mục rồi lưu.');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -432,7 +434,8 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
       if (error instanceof ApiError) {
         setServerError(error.message);
         if (error.errors) {
-          setErrors(Object.fromEntries(Object.entries(error.errors).map(([k, v]) => [k, v[0]])));
+          const serverErrors = Object.fromEntries(Object.entries(error.errors).map(([k, v]) => [k, v[0]]));
+          setErrors(mapServerPeakErrors(serverErrors, form.peakWindows));
         }
       } else {
         setServerError('Không lưu được bảng giá. Vui lòng thử lại.');
@@ -492,7 +495,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
 
       {/* Form đổi giá (ngay trên trang, không mở popup) */}
       {form && (
-        <form onSubmit={handleSave} noValidate className="space-y-3" aria-label="Đổi giá">
+        <form ref={formRef} onSubmit={handleSave} noValidate className="space-y-3" aria-label="Đổi giá">
           {serverError && (
             <div role="alert" className="p-2.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-500 font-semibold">
               {serverError}
@@ -519,10 +522,10 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                 )}
               </div>
             ))}
-            {TIME_FIELDS.map(({ key, label, placeholder, optional }) => (
+            {TIME_FIELDS.map(({ key, label, placeholder }) => (
               <div key={key}>
                 <label htmlFor={`pricing-${key}`} className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                  {label} {!optional && <span className="text-red-500">*</span>}
+                  {label} <span className="text-red-500">*</span>
                 </label>
                 <input
                   id={`pricing-${key}`}
@@ -536,15 +539,20 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               </div>
             ))}
           </div>
-          <label className="inline-flex items-center gap-2 font-semibold text-[var(--text-main)] cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={form.peakWeekdaysOnly}
-              onChange={(e) => setForm((f) => (f ? { ...f, peakWeekdaysOnly: e.target.checked } : f))}
-              className="w-4 h-4 accent-[var(--primary)]"
+          <div className="grid gap-3 xl:grid-cols-2">
+            <PeakScheduleEditor
+              windows={form.peakWindows}
+              onChange={(update) => setForm((f) => (f ? { ...f, peakWindows: update(f.peakWindows) } : f))}
+              errors={errors}
+              sharedMultiplierText={`×${(form.values.peakMultiplier || '1.2').replace('.', ',')}`}
+              inputClass={inputClass}
             />
-            Giờ cao điểm chỉ áp dụng thứ 2 – thứ 6
-          </label>
+            <PeakWeekChart
+              windows={buildPeakWindows(form.peakWindows).windows ?? form.peakWindows.map((w) => ({ ...w, multiplier: null }))}
+              sharedMultiplier={Number(form.values.peakMultiplier.replace(',', '.')) || 1.2}
+              testIdPrefix="peak-week-form"
+            />
+          </div>
           <p className="text-[11px] text-[var(--text-muted)]">
             Xe vào trong giờ cao điểm hoặc khi bãi gần đầy sẽ tính phí theo giờ × hệ số tương ứng (cả hai thì lấy hệ số lớn hơn, không
             vượt hệ số tối đa), chốt lúc xe vào. Xe vào đúng ô đã đặt trước giữ giá lúc đặt. Đặt hệ số tối đa 1,0 để tắt giá động.
