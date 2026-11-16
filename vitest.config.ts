@@ -41,6 +41,8 @@ export default defineConfig({
         'src/components/payroll/PayrollUi.tsx',
         'src/components/manager/payroll/**',
         'src/components/staff/payroll/**',
+        'src/components/manager/shifts/**',
+        'src/components/staff/shifts/**',
       ],
       exclude: [
         'src/three-engine/**',
@@ -50,6 +52,7 @@ export default defineConfig({
         '**/*.d.ts',
         '**/*.test.ts',
         '**/*.test.tsx',
+        '**/__tests__/**',
       ],
       thresholds: {
         lines: 92,
