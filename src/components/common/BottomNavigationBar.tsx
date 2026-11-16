@@ -12,6 +12,7 @@ import {
   CalendarClock,
 } from 'lucide-react';
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 export type BottomNavTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'checkin' | 'shifts';
 
@@ -31,6 +32,7 @@ export const BottomNavigationBar: React.FC = () => {
   const location = useLocation();
   const { pathname } = location;
   const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
+  const rememberedLotPath = useParkingLotStore((s) => s.rememberedLotPath);
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : 'guest';
 
   // Do not render bottom nav on desktop admin/manager pages or auth pages
@@ -71,7 +73,7 @@ export const BottomNavigationBar: React.FC = () => {
       ]
     : [
         { id: 'home', label: 'Trang chủ', icon: Home, path: '/' },
-        { id: 'find', label: 'Tìm bãi', icon: Compass, path: '/find' },
+        { id: 'find', label: 'Tìm bãi', icon: Compass, path: rememberedLotPath || '/find' },
         ...(isUser
           ? [
               { id: 'booking' as const, label: 'Đặt chỗ', icon: CalendarCheck, path: '/booking' },

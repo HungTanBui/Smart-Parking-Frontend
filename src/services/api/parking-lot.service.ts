@@ -54,11 +54,14 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const KNOWN_LOT_CODES = new Set([
   'lot-outdoor',
   'lot-underground',
+  'lot-diagonal',
+  'lot-outdoor-d',
   'bai-xe-nguyen-hue',
   'lot-central',
   'lot-a',
   'lot-b',
   'lot-c',
+  'lot-d',
 ]);
 
 const _lotCodeToIdCache = new Map<string, string>();
@@ -78,6 +81,9 @@ function cacheLotItems(items: Array<{ id?: string; code?: string; name?: string 
         _lotCodeToIdCache.set('lot-b', guid);
       } else if (code === 'lot-underground') {
         _lotCodeToIdCache.set('lot-c', guid);
+      } else if (code === 'lot-diagonal') {
+        _lotCodeToIdCache.set('lot-outdoor-d', guid);
+        _lotCodeToIdCache.set('lot-d', guid);
       }
     }
   }
@@ -210,7 +216,13 @@ export class ParkingLotService {
       const itemCode = item.code?.trim().toLowerCase();
       const itemName = item.name?.trim().toLowerCase() || '';
       if (itemCode === cleanCode || item.id?.trim().toLowerCase() === cleanCode) return true;
-      if ((cleanCode === 'lot-outdoor' || cleanCode === 'lot-b') && itemName.includes('ngoài trời')) return true;
+      if (
+        (cleanCode === 'lot-diagonal' || cleanCode === 'lot-outdoor-d' || cleanCode === 'lot-d') &&
+        (itemName.includes('ngoài trời d') || itemName.includes('diagonal'))
+      ) {
+        return true;
+      }
+      if ((cleanCode === 'lot-outdoor' || cleanCode === 'lot-b') && itemName.includes('ngoài trời') && !itemName.includes('ngoài trời d')) return true;
       if ((cleanCode === 'lot-underground' || cleanCode === 'lot-c') && itemName.includes('ngầm')) return true;
       if (
         (cleanCode === 'bai-xe-nguyen-hue' || cleanCode === 'lot-central' || cleanCode === 'lot-a') &&

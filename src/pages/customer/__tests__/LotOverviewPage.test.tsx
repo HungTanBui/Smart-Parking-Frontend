@@ -1,10 +1,14 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import LotOverviewPage from '../LotOverviewPage';
 import { OPEN_NAVI_CHAT, selectSlotOnPage } from '@/components/lot-detail/naviSlot';
 import { useUserStore } from '@/stores/useUserStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import { bookingService } from '@/services/api/booking.service';
+import { ParkingSpotService } from '@/services/api/parking-spot.service';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 
@@ -48,6 +52,12 @@ vi.mock('@/services/api/parking-spot.service', () => ({
     2: 'reserved',
     3: 'maintenance',
   },
+  normalizeSlotStatus: (status: any) => {
+    if (typeof status === 'number') {
+      return (['available', 'occupied', 'reserved', 'maintenance'][status] ?? 'available');
+    }
+    return String(status ?? 'available').toLowerCase();
+  },
 }));
 
 vi.mock('@/services/realtime/signalr.service', () => ({
@@ -65,8 +75,13 @@ vi.mock('@/three-engine/ParkingCanvas', () => ({
 }));
 
 vi.mock('@/components/lot-detail/ParkingSVGMap', () => ({
-  default: ({ lotId, floorId, selectedSlotId }: any) => (
-    <div data-testid="mock-indoor-svg-map" data-floor={floorId} data-selected={selectedSlotId ?? ''}>
+  default: ({ lotId, floorId, selectedSlotId, slotStatusOverrides }: any) => (
+    <div
+      data-testid="mock-indoor-svg-map"
+      data-floor={floorId}
+      data-selected={selectedSlotId ?? ''}
+      data-overrides={slotStatusOverrides ? JSON.stringify(slotStatusOverrides) : ''}
+    >
       Indoor SVG Map for {lotId}
     </div>
   ),
@@ -320,6 +335,254 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       expect(params.get('lotRouteId')).toBe('lot-central');
       expect(params.get('lotAddress')).toBe('332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
       expect(params.get('slotType')).toBe('ev');
+
+      useUserStore.setState({
+        role: previousUser.role,
+        isLoggedIn: previousUser.isLoggedIn,
+      });
+    });
+  });
+
+  describe('Time-Range Availability Filter & Slot Schedules', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.mocked(ParkingSpotService.getSlots).mockResolvedValue([]);
+    });
+
+    it('filters slot availability by time range, blocks conflicting slots, and carries schedule to /booking', async () => {
+      const previousUser = useUserStore.getState();
+      useUserStore.setState({ role: 'user', isLoggedIn: true });
+
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const yyyy = tomorrow.getFullYear();
+      const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+      const dd = String(tomorrow.getDate()).padStart(2, '0');
+      const targetDate = `${yyyy}-${mm}-${dd}`;
+
+      const bookedStartIso = new Date(`${targetDate}T13:30:00`).toISOString();
+      const bookedEndIso = new Date(`${targetDate}T15:30:00`).toISOString();
+
+      vi.mocked(ParkingSpotService.getSlots).mockResolvedValue([
+        { id: 'slot-a01', slotCode: 'A-01', floorId: 'f0', zoneName: 'Zone A', status: 0, slotType: 0 } as any,
+        { id: 'slot-ev01', slotCode: 'EV-01', floorId: 'f0', zoneName: 'Zone EV', status: 0, slotType: 1 } as any,
+      ]);
+
+      const availSpy = vi.spyOn(bookingService, 'getAvailability').mockResolvedValue([
+        {
+          id: 'slot-ev01',
+          slotCode: 'EV-01',
+          floorNumber: 0,
+          zoneName: 'Zone EV',
+          slotType: 'ev',
+        },
+      ]);
+      const schedSpy = vi.spyOn(bookingService, 'getSlotSchedules').mockResolvedValue([
+        {
+          slotCode: 'A-01',
+          normalizedSlotCode: 'A01',
+          startTime: bookedStartIso,
+          endTime: bookedEndIso,
+          startDate: targetDate,
+          startTimeLocal: '13:30',
+          endDate: targetDate,
+          endTimeLocal: '15:30',
+        },
+      ]);
+
+      render(
+        <MemoryRouter initialEntries={['/lots/lot-central?view=2d']}>
+          <Routes>
+            <Route path="/lots/:lotId" element={<LotOverviewPage />} />
+            <Route path="/booking" element={<LocationCapture />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      expect(screen.getByTestId('time-range-filter-bar')).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText('Ngày bắt đầu lọc'), { target: { value: targetDate } });
+      fireEvent.change(screen.getByLabelText('Giờ bắt đầu lọc'), { target: { value: '14:00' } });
+      fireEvent.change(screen.getByLabelText('Ngày kết thúc lọc'), { target: { value: targetDate } });
+      fireEvent.change(screen.getByLabelText('Giờ kết thúc lọc'), { target: { value: '16:00' } });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Lọc chỗ trống/i }));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('time-filter-active-summary')).toBeInTheDocument();
+      });
+
+      expect(availSpy).toHaveBeenCalled();
+      expect(schedSpy).toHaveBeenCalled();
+
+      const mapEl = screen.getByTestId('mock-indoor-svg-map');
+      const overrides = JSON.parse(mapEl.getAttribute('data-overrides') || '{}');
+      expect(overrides['A01']).toBe('reserved');
+      expect(overrides['EV01']).toBe('available');
+
+      // Select conflicting slot A-01 -> shows schedule & disables booking
+      act(() => {
+        selectSlotOnPage({ lotCode: 'bai-xe-nguyen-hue', slotCode: 'A-01', floorNumber: 0 });
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('selected-spot-schedules')).toBeInTheDocument();
+      });
+      expect(screen.getByText('13:30 – 15:30')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xác nhận đặt/i })).toBeDisabled();
+
+      // Switch to available slot EV-01 and confirm booking -> carries time window params
+      act(() => {
+        selectSlotOnPage({ lotCode: 'bai-xe-nguyen-hue', slotCode: 'EV-01', floorNumber: 0 });
+      });
+      const confirmBtn = screen.getByRole('button', { name: /Xác nhận đặt/i });
+      expect(confirmBtn).not.toBeDisabled();
+      fireEvent.click(confirmBtn);
+
+      const location = screen.getByTestId('current-location');
+      const params = new URLSearchParams(location.getAttribute('data-search') || '');
+      expect(location).toHaveTextContent('/booking');
+      expect(params.get('startDate')).toBe(targetDate);
+      expect(params.get('startTime')).toBe('14:00');
+      expect(params.get('endDate')).toBe(targetDate);
+      expect(params.get('endTime')).toBe('16:00');
+
+      useUserStore.setState({
+        role: previousUser.role,
+        isLoggedIn: previousUser.isLoggedIn,
+      });
+    });
+
+    it('clears active time filter overrides when clicking Xem trực tiếp', async () => {
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const yyyy = tomorrow.getFullYear();
+      const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+      const dd = String(tomorrow.getDate()).padStart(2, '0');
+      const targetDate = `${yyyy}-${mm}-${dd}`;
+
+      vi.spyOn(bookingService, 'getAvailability').mockResolvedValue([]);
+      vi.spyOn(bookingService, 'getSlotSchedules').mockResolvedValue([]);
+
+      render(
+        <MemoryRouter initialEntries={['/lots/lot-central?view=2d']}>
+          <Routes>
+            <Route path="/lots/:lotId" element={<LotOverviewPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      fireEvent.change(screen.getByLabelText('Ngày bắt đầu lọc'), { target: { value: targetDate } });
+      fireEvent.change(screen.getByLabelText('Giờ bắt đầu lọc'), { target: { value: '10:00' } });
+      fireEvent.change(screen.getByLabelText('Ngày kết thúc lọc'), { target: { value: targetDate } });
+      fireEvent.change(screen.getByLabelText('Giờ kết thúc lọc'), { target: { value: '12:00' } });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Lọc chỗ trống/i }));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Xem trực tiếp/i })).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Xem trực tiếp/i }));
+      expect(screen.queryByTestId('time-filter-active-summary')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Remember Selected Lot Across Page Switches', () => {
+    afterEach(() => {
+      window.sessionStorage.clear();
+      useParkingLotStore.getState().setRememberedLotPath(null);
+    });
+
+    it('remembers current lot across tab switches and only returns to /find when clicking Quay lại', async () => {
+      const previousUser = useUserStore.getState();
+      useUserStore.setState({ role: 'user', isLoggedIn: true });
+
+      render(
+        <MemoryRouter initialEntries={['/lots/lot-outdoor?view=2d']}>
+          <Routes>
+            <Route path="/lots/:lotId" element={<LotOverviewPage />} />
+            <Route path="/vehicles" element={<LotDetailHeader activeTab="vehicles" />} />
+            <Route path="/find" element={<LocationCapture />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      expect(useParkingLotStore.getState().rememberedLotPath).toBe('/lots/lot-outdoor?view=2d');
+
+      // Switch to Xe page -> lot remains remembered
+      fireEvent.click(screen.getByRole('button', { name: 'Xe' }));
+      expect(useParkingLotStore.getState().rememberedLotPath).toBe('/lots/lot-outdoor?view=2d');
+
+      // Click Tìm bãi from Xe page -> returns directly to /lots/lot-outdoor?view=2d, NOT /find
+      fireEvent.click(screen.getByRole('button', { name: 'Tìm bãi' }));
+      await waitFor(() => {
+        expect(screen.getByText('Bãi xe ngoài trời B')).toBeInTheDocument();
+      });
+      expect(screen.queryByTestId('current-location')).not.toBeInTheDocument();
+
+      // Click Quay lại inside LotDetailSidebar -> clears remembered lot and navigates to /find
+      fireEvent.click(screen.getByRole('button', { name: /Quay lại/i }));
+      expect(useParkingLotStore.getState().rememberedLotPath).toBeNull();
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/find');
+
+      useUserStore.setState({
+        role: previousUser.role,
+        isLoggedIn: previousUser.isLoggedIn,
+      });
+    });
+
+    it('never flashes Lot A fallback while loading another lot and preserves cached lot info across tab switches', async () => {
+      const previousUser = useUserStore.getState();
+      useUserStore.setState({ role: 'user', isLoggedIn: true });
+
+      let resolveDeferred!: (val: any) => void;
+      const deferredInfo = new Promise<any>((res) => {
+        resolveDeferred = res;
+      });
+      vi.mocked(ParkingSpotService.getFacilityInfo).mockImplementationOnce(() => deferredInfo);
+
+      render(
+        <MemoryRouter initialEntries={['/lots/lot-diagonal?view=2d']}>
+          <Routes>
+            <Route path="/lots/:lotId" element={<LotOverviewPage />} />
+            <Route path="/vehicles" element={<LotDetailHeader activeTab="vehicles" />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      // While getFacilityInfo is still pending: Lot A must NOT flash in the sidebar
+      expect(screen.queryByText('Bãi xe nhiều tầng A')).not.toBeInTheDocument();
+      expect(screen.queryByText(/332 Tô Hiến Thành/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Đang tải thông tin bãi xe')).toBeInTheDocument();
+
+      // Resolve with Lot D info
+      await act(async () => {
+        resolveDeferred({
+          id: 'lot-diagonal',
+          code: 'lot-diagonal',
+          name: 'Bãi xe ngoài trời D',
+          address: '1 Võ Văn Ngân, TP. Thủ Đức',
+          totalFloors: 1,
+          totalCapacity: 144,
+          availableSlots: 62,
+          occupiedSlots: 60,
+          reservedSlots: 22,
+          maintenanceSlots: 0,
+          floors: [{ floorNumber: 0, name: 'Ngoài trời', totalSlots: 144, availableSlots: 62 }],
+        });
+      });
+
+      expect(screen.getByText('Bãi xe ngoài trời D')).toBeInTheDocument();
+
+      // Switch to Xe page and back via Tìm bãi -> Lot D renders immediately from cache without Lot A flash
+      fireEvent.click(screen.getByRole('button', { name: 'Xe' }));
+      vi.mocked(ParkingSpotService.getFacilityInfo).mockImplementationOnce(() => new Promise(() => {}));
+      fireEvent.click(screen.getByRole('button', { name: 'Tìm bãi' }));
+
+      expect(screen.getByText('Bãi xe ngoài trời D')).toBeInTheDocument();
+      expect(screen.queryByText('Bãi xe nhiều tầng A')).not.toBeInTheDocument();
 
       useUserStore.setState({
         role: previousUser.role,

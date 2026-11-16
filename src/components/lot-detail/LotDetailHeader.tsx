@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { User, Sun, Moon, ChevronDown, LogOut, UserCheck, Shield, Building2, Wallet, Clock } from 'lucide-react';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
@@ -29,6 +30,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
+  const rememberedLotPath = useParkingLotStore((s) => s.rememberedLotPath);
   const { userName, role: storeRole, accessToken, avatarUrl, isLoggedIn, fetchProfile, fetchAssignedLots, logout } = useUserStore();
   const { wallet, fetchWallet } = useWalletStore();
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : 'guest';
@@ -147,7 +149,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         navigate(isStaff ? '/check-in-out' : '/');
       }
     } else if (itemId === 'find') {
-      navigate('/find');
+      navigate(rememberedLotPath || '/find');
     } else if (itemId === 'booking') {
       navigate('/booking');
     } else if (itemId === 'history') {

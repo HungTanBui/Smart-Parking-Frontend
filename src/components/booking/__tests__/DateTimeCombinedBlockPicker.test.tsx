@@ -59,13 +59,14 @@ describe('DateTimeCombinedBlockPicker', () => {
   });
 
   it('opens the calendar picker from its calendar button', () => {
+    const onDateChange = vi.fn();
     render(
       <DateTimeCombinedBlockPicker
         label="Thời gian bắt đầu"
         idPrefix="start"
         dateValue="2026-11-03"
         timeValue="09:00"
-        onDateChange={vi.fn()}
+        onDateChange={onDateChange}
         onTimeChange={vi.fn()}
       />
     );
@@ -73,6 +74,11 @@ describe('DateTimeCombinedBlockPicker', () => {
     const dateInput = screen.getByLabelText('Ngày đặt chỗ - Thời gian bắt đầu');
     fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày - Thời gian bắt đầu' }));
     expect(dateInput).toHaveFocus();
+
+    const dropdown = screen.getByTestId('start-date-dropdown');
+    expect(dropdown.className).toContain('left-0');
+    fireEvent.click(screen.getByRole('button', { name: '2026-11-18' }));
+    expect(onDateChange).toHaveBeenCalledWith('2026-11-18');
   });
 
   it('cycles hour from 23 to 00 and 00 to 23 freely', () => {

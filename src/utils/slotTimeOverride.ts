@@ -1,0 +1,70 @@
+import { extractSlotFloorNumber, normalizeBookingSlotCode } from '@/services/api/booking.service';
+
+export type LiveSlotSnapshot = { status: string; plate?: string | null };
+
+/**
+ * Writes exact and floor-scoped override keys for a slot without causing
+ * bare-code collisions between different floors in multi-story lots.
+ */
+export function setSlotOverrideKeys(
+  overrides: Record<string, string>,
+  slotCode: string,
+  status: string,
+  floorNumber?: number | null
+): void {
+  const exact = slotCode.trim().toUpperCase();
+  const clean = normalizeBookingSlotCode(slotCode);
+  if (!exact || !clean) return;
+
+  const codedFloor = extractSlotFloorNumber(slotCode);
+  const effectiveFloor = floorNumber !== undefined && floorNumber !== null ? floorNumber : codedFloor;
+
+  overrides[exact] = status;
+  if (effectiveFloor !== null) {
+    overrides[`${effectiveFloor}:${clean}`] = status;
+  }
+  // Keep bare clean key when no floor prefix was present on the slotCode (single-floor / unprefixed code)
+  if (codedFloor === null) {
+    overrides[clean] = status;
+  }
+}
+
+/**
+ * Resolves the effective display status of a slot when a time-range availability
+ * filter override is active.
+ * Physical Maintenance / Unavailable states always take precedence so users cannot
+ * book out-of-service spots even for future windows.
+ */
+export function resolveEffectiveSlotData(
+  baseLive: LiveSlotSnapshot | undefined,
+  slotStatusOverrides: Record<string, string> | null | undefined,
+  slotCode: string,
+  floorNumber?: number | null
+): LiveSlotSnapshot | undefined {
+  if (!slotStatusOverrides) return baseLive;
+
+  if (baseLive?.status === 'maintenance' || baseLive?.status === 'unavailable') {
+    return baseLive;
+  }
+
+  const cleanUpper = normalizeBookingSlotCode(slotCode);
+  const exactTrimmed = slotCode.trim().toUpperCase();
+  const floorPrefixKey =
+    floorNumber !== undefined && floorNumber !== null
+      ? `${floorNumber}:${cleanUpper}`
+      : undefined;
+
+  const overrideStatus =
+    (floorPrefixKey ? slotStatusOverrides[floorPrefixKey] : undefined) ??
+    slotStatusOverrides[exactTrimmed] ??
+    slotStatusOverrides[slotCode] ??
+    slotStatusOverrides[cleanUpper];
+
+  if (!overrideStatus) return baseLive;
+
+  return {
+    status: overrideStatus,
+    // Hide occupied plate when previewing future time-range availability
+    plate: overrideStatus === 'available' || overrideStatus === 'reserved' ? null : baseLive?.plate,
+  };
+}

@@ -828,4 +828,100 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     // No lot picker card
     expect(screen.queryByText('Chọn bãi đỗ xe bạn muốn đặt chỗ')).not.toBeInTheDocument();
   });
+
+  it('initializes schedule from URL query params and preserves them when clicking [Đổi]', async () => {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const yyyy = tomorrow.getFullYear();
+    const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+    const dd = String(tomorrow.getDate()).padStart(2, '0');
+    const targetDate = `${yyyy}-${mm}-${dd}`;
+
+    vi.spyOn(bookingService, 'getSlotSchedules').mockResolvedValue([]);
+    mockNavigate.mockClear();
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          `/booking?lotId=bai-xe-nguyen-hue&lotRouteId=lot-central&slotCode=A-01&floor=0&startDate=${targetDate}&startTime=10:00&endDate=${targetDate}&endTime=12:00`,
+        ]}
+      >
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+    });
+
+    expect(screen.getAllByText(/Từ 10:00/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Trước 12:00/i).length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByTestId('btn-change-slot'));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      `/lots/lot-central?view=2d&slot=A-01&floor=0&startDate=${targetDate}&startTime=10%3A00&endDate=${targetDate}&endTime=12%3A00`
+    );
+  });
+
+  it('shows booked schedules, conflict warning, and allows switching to a free replacement slot', async () => {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const yyyy = tomorrow.getFullYear();
+    const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+    const dd = String(tomorrow.getDate()).padStart(2, '0');
+    const targetDate = `${yyyy}-${mm}-${dd}`;
+
+    const bookedStartIso = new Date(`${targetDate}T09:30:00`).toISOString();
+    const bookedEndIso = new Date(`${targetDate}T11:30:00`).toISOString();
+
+    vi.spyOn(bookingService, 'getSlotSchedules').mockResolvedValue([
+      {
+        slotCode: 'A-01',
+        normalizedSlotCode: 'A01',
+        startTime: bookedStartIso,
+        endTime: bookedEndIso,
+        startDate: targetDate,
+        startTimeLocal: '09:30',
+        endDate: targetDate,
+        endTimeLocal: '11:30',
+      },
+    ]);
+    vi.spyOn(bookingService, 'getAvailability').mockResolvedValue([
+      {
+        id: 'slot-a02',
+        slotCode: 'A-02',
+        floorNumber: 0,
+        zoneName: 'Zone A',
+        slotType: 'standard',
+      },
+    ]);
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          `/booking?lotId=bai-xe-nguyen-hue&lotRouteId=lot-central&slotCode=A-01&floor=0&startDate=${targetDate}&startTime=10:00&endDate=${targetDate}&endTime=12:00`,
+        ]}
+      >
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('booking-slot-schedule-box')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('09:30 – 11:30')).toBeInTheDocument();
+    expect(screen.getByText(/Khung giờ bạn chọn bị trùng với lịch đã đặt/i)).toBeInTheDocument();
+
+    // Proceed button is blocked while slot conflicts
+    const continueBtn = screen.getByRole('button', { name: /^Tiếp tục$/i });
+    expect(continueBtn).toBeDisabled();
+
+    // Wait for alternative slot chip to load and click it
+    const altChip = await screen.findByRole('button', { name: /A-02 \(Zone A\)/i });
+    fireEvent.click(altChip);
+
+    await waitFor(() => {
+      expect(screen.getByText('Chưa có lịch đặt trùng trong ngày')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).not.toBeDisabled();
+    });
+  });
 });

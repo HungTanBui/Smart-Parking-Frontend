@@ -38,6 +38,12 @@ interface LotDetailSidebarProps {
   onBack?: () => void;
   isStaff?: boolean;
   isGuest?: boolean;
+  /** Time-filtered slot availability summary when the map time filter is active. */
+  filteredAvailability?: {
+    availableCount: number;
+    totalCapacity: number;
+    windowLabel: string;
+  } | null;
 }
 
 export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
@@ -52,13 +58,20 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   onBack,
   isStaff = false,
   isGuest: isGuestProp,
+  filteredAvailability = null,
 }) => {
   const userRole = useUserStore((s) => s.role);
   const isLoggedIn = useUserStore((s) => s.isLoggedIn);
   const isGuest = isGuestProp !== undefined ? isGuestProp : (isLoggedIn ? userRole === 'guest' : false);
   const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
-  // Dữ liệu fallback chuẩn từ database nếu API đang tải
-  const lotName = facilityInfo?.name || 'Bãi xe nhiều tầng A';
+  const isLoadingFacility = !facilityInfo;
+  const lotName = facilityInfo?.name || '';
+  const lotAddress = facilityInfo?.address || '';
+  const isDiagonal =
+    lotName.includes('ngoài trời D') ||
+    lotName.toLowerCase().includes('diagonal') ||
+    facilityInfo?.code === 'lot-diagonal' ||
+    facilityInfo?.code === 'lot-d';
   const isUnderground =
     lotName.includes('ngầm') ||
     lotName.endsWith(' C') ||
@@ -66,32 +79,47 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
     facilityInfo?.code === 'lot-underground' ||
     facilityInfo?.code === 'lot-c';
   const isOutdoor =
-    lotName.includes('ngoài trời') ||
-    lotName.endsWith(' B') ||
-    lotName.toLowerCase().includes('outdoor') ||
-    facilityInfo?.code === 'lot-outdoor';
-  const lotAddress =
-    facilityInfo?.address ||
-    (isOutdoor
-      ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam'
-      : isUnderground
-      ? '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh'
-      : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
-  const totalCapacity = facilityInfo?.totalCapacity || (isUnderground ? 272 : 401);
-  const availableSlots = facilityInfo?.availableSlots ?? (isUnderground ? 185 : 86);
-  const occupiedSlots = facilityInfo?.occupiedSlots ?? (isUnderground ? 65 : 195);
-  const reservedSlots = facilityInfo?.reservedSlots ?? (isUnderground ? 22 : 99);
+    !isDiagonal &&
+    (lotName.includes('ngoài trời') ||
+      lotName.endsWith(' B') ||
+      lotName.toLowerCase().includes('outdoor') ||
+      facilityInfo?.code === 'lot-outdoor');
+  const isCentral =
+    !isDiagonal &&
+    !isUnderground &&
+    !isOutdoor &&
+    Boolean(
+      facilityInfo &&
+        (facilityInfo.code === 'bai-xe-nguyen-hue' ||
+          facilityInfo.code === 'lot-central' ||
+          facilityInfo.code === 'lot-a' ||
+          lotName.includes('nhiều tầng'))
+    );
+  const totalCapacity = facilityInfo?.totalCapacity ?? 0;
+  const availableSlots = facilityInfo?.availableSlots ?? 0;
+  const occupiedSlots = facilityInfo?.occupiedSlots ?? 0;
+  const reservedSlots = facilityInfo?.reservedSlots ?? 0;
   const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 0;
-  const totalFloors = facilityInfo?.totalFloors || (isUnderground ? 2 : 4);
-  const width = facilityInfo?.width || (isUnderground ? 88 : 86);
-  const depth = facilityInfo?.depth || (isUnderground ? 49.2 : 42);
-  const floorHeight = facilityInfo?.floorHeight || (isUnderground ? 3.6 : 3.8);
+  const totalFloors = facilityInfo?.totalFloors ?? 0;
+  const width = facilityInfo?.width ?? 0;
+  const depth = facilityInfo?.depth ?? 0;
+  const floorHeight = facilityInfo?.floorHeight ?? 0;
   const lotImage =
     facilityInfo?.imageUrl ||
-    (isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
+    (isDiagonal
+      ? '/lot-outdoor-d.jpg'
+      : isUnderground
+        ? '/lot-underground.jpg'
+        : isOutdoor
+          ? '/lot-outdoor-b.jpg'
+          : isCentral
+            ? '/parking_cctv.jpg'
+            : '');
   const rating = facilityInfo?.rating ?? 5.0;
   const reviewCount = facilityInfo?.reviewCount ?? 0;
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const hasVisibleImage = Boolean(lotImage && failedImageUrl !== lotImage);
   const [isSaved, setIsSaved] = useState(false);
   const [isCopiedShare, setIsCopiedShare] = useState(false);
   const [isFloorsExpanded, setIsFloorsExpanded] = useState(true);
@@ -136,15 +164,22 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
             {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
-                <h2 className="text-2xl font-semibold text-[var(--text-main)] tracking-tight truncate min-w-0">
-                  {lotName}
-                </h2>
+                {isLoadingFacility ? (
+                  <div
+                    className="h-7 w-48 rounded-lg bg-[var(--bg-surface-2)] animate-pulse"
+                    aria-label="Đang tải thông tin bãi xe"
+                  />
+                ) : (
+                  <h2 className="text-2xl font-semibold text-[var(--text-main)] tracking-tight truncate min-w-0">
+                    {lotName}
+                  </h2>
+                )}
                 <div className="flex items-center gap-2">
                   {!isEffectiveStaff && onBack && (
                     <button
                       onClick={onBack}
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer"
-                      title="Quay lại"
+                      title="Quay lại trang tìm bãi"
                     >
                       <ArrowLeft size={14} />
                       <span>Quay lại</span>
@@ -167,27 +202,37 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 
           {/* Ảnh bãi xe nằm giữa dòng địa chỉ và dòng đánh giá */}
           <div
-            className="relative w-full h-44 rounded-2xl overflow-hidden group cursor-pointer border border-[var(--border-main)] bg-[var(--bg-surface-3)] mt-2.5 mb-2.5 shadow-xs"
-            onClick={() => setIsImageModalOpen(true)}
-            title="Nhấn để phóng to ảnh bãi xe"
+            className={`relative w-full h-44 rounded-2xl overflow-hidden border border-[var(--border-main)] bg-[var(--bg-surface-3)] mt-2.5 mb-2.5 shadow-xs ${
+              hasVisibleImage ? 'group cursor-pointer' : ''
+            }`}
+            onClick={() => {
+              if (hasVisibleImage) setIsImageModalOpen(true);
+            }}
+            title={hasVisibleImage ? 'Nhấn để phóng to ảnh bãi xe' : undefined}
           >
-            <img
-              src={lotImage}
-              alt={lotName}
-              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/parking_cctv.jpg';
-              }}
-            />
+            {hasVisibleImage ? (
+              <>
+                <img
+                  src={lotImage}
+                  alt={lotName}
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  onError={() => setFailedImageUrl(lotImage)}
+                />
 
-            {/* Gradient che tối chân ảnh tạo độ tương phản */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
+                {/* Gradient che tối chân ảnh tạo độ tương phản */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
 
-            {/* Nút phóng to ở góc dưới phải */}
-            <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/65 text-white text-[11px] font-medium backdrop-blur-md border border-white/10 group-hover:bg-black/80 transition-colors">
-              <Maximize2 size={12} />
-              <span>Phóng to</span>
-            </div>
+                {/* Nút phóng to ở góc dưới phải */}
+                <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/65 text-white text-[11px] font-medium backdrop-blur-md border border-white/10 group-hover:bg-black/80 transition-colors">
+                  <Maximize2 size={12} />
+                  <span>Phóng to</span>
+                </div>
+              </>
+            ) : (
+              <div className="w-full h-full bg-[var(--bg-surface-2)] flex items-center justify-center text-xs text-[var(--text-muted)]">
+                {lotImage ? 'Không thể tải hình ảnh bãi xe' : 'Đang tải hình ảnh bãi xe...'}
+              </div>
+            )}
           </div>
 
           {/* Dòng đánh giá - Ẩn đối với tài khoản nhân viên (Staff) */}
@@ -325,12 +370,24 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
               <MapPin size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold text-[var(--text-main)] leading-snug">
-                  {lotAddress}
+                  {isLoadingFacility ? (
+                    <span className="inline-block h-4 w-52 rounded bg-[var(--bg-surface-2)] animate-pulse" />
+                  ) : (
+                    lotAddress
+                  )}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  {lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor')
-                    ? 'Nhiêu Lộc, TP. Hồ Chí Minh • Bãi xe ngoài trời'
-                    : 'Diên Hồng, TP. Hồ Chí Minh • Tòa nhà đỗ xe'}
+                  {isLoadingFacility
+                    ? 'Đang tải thông tin địa điểm...'
+                    : isDiagonal
+                      ? 'Thủ Đức, TP. Hồ Chí Minh • Bãi xe ngoài trời'
+                      : isOutdoor
+                        ? 'Nhiêu Lộc, TP. Hồ Chí Minh • Bãi xe ngoài trời'
+                        : isUnderground
+                          ? 'Quận 1, TP. Hồ Chí Minh • Bãi xe ngầm'
+                          : isCentral
+                            ? 'Diên Hồng, TP. Hồ Chí Minh • Tòa nhà đỗ xe'
+                            : 'TP. Hồ Chí Minh'}
                 </div>
               </div>
             </div>
@@ -351,6 +408,14 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
             <div className="py-3.5 flex items-start gap-3">
               <Car size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0 space-y-2">
+                {filteredAvailability && (
+                  <div className="px-2.5 py-1.5 rounded-lg bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[11px] font-bold text-[var(--primary)] flex items-center justify-between gap-2">
+                    <span>Theo khung giờ ({filteredAvailability.windowLabel})</span>
+                    <span>
+                      {filteredAvailability.availableCount}/{filteredAvailability.totalCapacity} chỗ trống
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <div className="text-sm font-bold text-[var(--text-main)]">
                     <span className="text-base font-black text-[var(--primary)]">{availableSlots}</span>

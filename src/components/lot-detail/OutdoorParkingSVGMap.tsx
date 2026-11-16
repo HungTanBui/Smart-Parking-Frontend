@@ -7,6 +7,7 @@ import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { LayoutGridSpot } from '@/domain/entities';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { getSlotVisuals } from '@/utils/slotVisuals';
+import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 import { useUserStore } from '@/stores/useUserStore';
 import { buildOutdoorRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
@@ -22,6 +23,7 @@ interface OutdoorParkingSVGMapProps {
   batchSelectedSpotIds?: string[];
   isEditable?: boolean;
   isStaff?: boolean;
+  slotStatusOverrides?: Record<string, string> | null;
 }
 
 type LiveSlot = { status: string; plate?: string | null };
@@ -416,6 +418,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   batchSelectedSpotIds = [],
   isEditable = false,
   isStaff = false,
+  slotStatusOverrides = null,
 }) => {
   const allSlots = useMemo(() => {
     const rawSlots = generateOutdoorSlots();
@@ -549,7 +552,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
       onSlotSelect?.(slot);
       return;
     }
-    const live = liveSlots[slot.id];
+    const live = resolveEffectiveSlotData(liveSlots[slot.id], slotStatusOverrides, slot.id, 0);
     const effStatus = live?.status || slot.status || 'available';
     onSlotSelect?.({
       ...slot,
@@ -560,7 +563,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
           ? null
           : slot.vehicle,
     });
-  }, [activeSelectedId, liveSlots, onSlotSelect, spots]);
+  }, [activeSelectedId, liveSlots, slotStatusOverrides, onSlotSelect, spots]);
 
   const handleClearSelection = useCallback(() => {
     onSlotSelect?.(null);
@@ -659,7 +662,10 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   const guidePathRef = useRef<SVGPathElement>(null);
   const guideTarget = isEditable
     ? undefined
-    : allSlots.find((s: any) => s.id === activeSelectedId && (liveSlots[s.id]?.status ?? s.status) === 'available');
+    : allSlots.find((s: any) => {
+        const eff = resolveEffectiveSlotData(liveSlots[s.id], slotStatusOverrides, s.id, 0);
+        return s.id === activeSelectedId && (eff?.status ?? s.status) === 'available';
+      });
   const shouldShowNavi = !isEffectiveStaff && !isEditable && Boolean(guideTarget);
   const guideRoute = useMemo(() => (shouldShowNavi && guideTarget ? buildOutdoorRoute(guideTarget) : null), [shouldShowNavi, guideTarget]);
 
@@ -764,7 +770,7 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
               <OutdoorSlotItem
                 key={slot.id}
                 slot={slot}
-                liveData={liveSlots[slot.id]}
+                liveData={resolveEffectiveSlotData(liveSlots[slot.id], slotStatusOverrides, slot.id, 0)}
                 adminSpot={adminSpot}
                 isSelected={isSelected}
                 isBatchSelected={isBatchSelected}
