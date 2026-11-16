@@ -1,6 +1,6 @@
 # GitLab CI/CD – smart-parking-frontend
 # Stack  : React 19 + Vite 8 + TypeScript 6 + TailwindCSS 4 + oxlint
-# Stages : install → lint + typecheck → build
+# Stages : install → lint + typecheck + deadcode → build
 # Trigger: push lên main/develop + Merge Request
 
 default:
@@ -56,6 +56,21 @@ typecheck:
   script:
     - echo "==> TypeScript type check"
     - npx tsc --project tsconfig.app.json --noEmit
+  needs:
+    - install
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH =~ /^develop$/'
+
+# ── Dead code (knip) ─────────────────────────────────────────────
+# Chặn file không ai import, package khai báo mà không dùng, import trỏ tới file/package không tồn tại.
+# Biến, import, tham số thừa đã do typecheck chặn (noUnusedLocals / noUnusedParameters).
+deadcode:
+  stage: lint
+  script:
+    - echo "==> knip (unused files and dependencies)"
+    - npm run deadcode
   needs:
     - install
   rules:
