@@ -225,18 +225,21 @@ export const buildUndergroundRoute = (
     row = b2ToB1[row];
   }
 
+  // Corner slots (G01, H01 …) sit past the lane ends: clamp onto the network, else no lane reaches them and the route cuts through the rows
+  const laneZ = clamp(z, -21.8, 11.0);
+  const laneX = clamp(x, -35.8, 35.8);
   let access: Pt;
   if (row === 'G') {
-    access = [-35.8, z];
+    access = [-35.8, laneZ];
   } else if (row === 'H') {
-    access = [35.8, z];
+    access = [35.8, laneZ];
   } else if (row === 'A' || row === 'B') {
-    access = [x, -21.8];
+    access = [laneX, -21.8];
   } else if (row === 'C' || row === 'D') {
-    access = [x, -5.4];
+    access = [laneX, -5.4];
   } else {
     // Row E, F: South aisle z = 11.0
-    access = [x, 11.0];
+    access = [laneX, 11.0];
   }
 
   const networkPath = findShortestUGPath(startPt, access);
