@@ -115,6 +115,18 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     );
   });
 
+  it('selects a slot with Enter/Space from the keyboard', async () => {
+    const onSlotSelect = vi.fn();
+    render(<ParkingSVGMap lotId="lot-central" floorId={0} onSlotSelect={onSlotSelect} />);
+    await waitFor(() => expect(ParkingSpotService.getSlots).toHaveBeenCalled());
+
+    const slot = screen.getAllByRole('button', { name: /^Ô / })[0];
+    expect(slot).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(slot, { key: 'Enter' });
+    fireEvent.keyDown(slot, { key: ' ' });
+    expect(onSlotSelect).toHaveBeenCalledTimes(2);
+  });
+
   it('deselects a slot when clicking on the currently selected slot', async () => {
     // Arrange
     const onSlotSelect = vi.fn();
@@ -312,7 +324,8 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
       // Assert
       const walker = container.querySelector('.pointer-events-none.z-10') as HTMLElement;
       await waitFor(() => expect(walker.style.visibility).toBe('visible'));
-      await waitFor(() => expect((walker.firstElementChild as HTMLElement).style.transform).toMatch(/^translate\(-/));
+      // Every walk lasts at least 1.5 s (walkDuration), longer than waitFor's default 1 s
+      await waitFor(() => expect((walker.firstElementChild as HTMLElement).style.transform).toMatch(/^translate\(-/), { timeout: 3000 });
     });
   });
 

@@ -9,6 +9,7 @@ import { SignalRService } from '@/services/realtime/signalr.service';
 import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { buildGuideRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
+import { slotStatusLabel } from './slotStatusLabel';
 import { getSlotVisuals } from '@/utils/slotVisuals';
 import { useUserStore } from '@/stores/useUserStore';
 
@@ -174,7 +175,12 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   return (
     <g
       id={slot.id}
-      className={isMaintenance ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}
+      role="button"
+      aria-pressed={isSelected}
+      tabIndex={isMaintenance ? -1 : 0}
+      aria-disabled={isMaintenance || undefined}
+      aria-label={`Ô ${cleanId}, ${slotStatusLabel(liveData?.status ?? slot.status)}`}
+      className={`${isMaintenance ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'} outline-none focus-visible:[&>rect]:stroke-sky-500 focus-visible:[&>rect]:[stroke-width:3px] focus-visible:[&>rect]:[vector-effect:non-scaling-stroke]`}
       transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
       filter={filter}
       onMouseEnter={() => !isMaintenance && onHover(slot.id)}
@@ -183,6 +189,12 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
         e.stopPropagation();
         // Maintenance: Chặn người dùng sử dụng / chọn ô đỗ này
         if (isMaintenance) return;
+        onSelect({ ...slot, id: cleanId });
+      }}
+      onKeyDown={(e) => {
+        if (isMaintenance || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        e.stopPropagation();
         onSelect({ ...slot, id: cleanId });
       }}
     >
@@ -589,7 +601,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
         ))}
 
         {shouldShowNavi && guideTarget && (
-          <NaviGuide route={buildGuideRoute(activeFloorIndex, guideTarget)} slotLength={guideTarget.length} pathRef={guidePathRef} />
+          <NaviGuide route={buildGuideRoute(activeFloorIndex, guideTarget)} slotLength={guideTarget.length} pathRef={guidePathRef} slotLabel={guideTarget.id} />
         )}
       </svg>
       </div>

@@ -276,3 +276,59 @@ export const buildDiagonalRoute = (
 
   return simplify([...start, ...waypoints, [x, z]]);
 };
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Walk timing and spoken directions shared by every 2D map (NaviWalker).
+ * ───────────────────────────────────────────────────────────────────────────── */
+const WALK_PX_PER_SEC = 260;
+// Largest on-screen move per frame: anything bigger reads as a jump (QA acceptance <= 10 px)
+const MAX_STEP_PX = 8;
+
+/** Walk time in seconds for a route of `lengthPx` screen pixels: long routes and small screens finish in the same 1.5–5 s. */
+export const walkDuration = (lengthPx: number) => clamp(lengthPx / WALK_PX_PER_SEC, 1.5, 5);
+
+/**
+ * Next distance along the route (map units; `pxPerUnit` = screen pixels per unit). Each frame moves at most 8 screen px,
+ * so a main-thread stall (WebGL start-up, chunk load) or a fast long route never makes Navi jump ahead.
+ */
+export const stepAlong = (along: number, dtMs: number, speed: number, length: number, pxPerUnit = 1) =>
+  Math.min(length, along + Math.min((Math.max(dtMs, 0) / 1000) * speed, MAX_STEP_PX / pxPerUnit));
+
+const MAX_STEPS = 6;
+
+// Signed turn angle in degrees from heading a to heading b; SVG y points down, so positive is a right turn
+const turnAngle = (a: Pt, b: Pt) => (Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) * 180) / Math.PI;
+
+const turnWord = (deg: number) => {
+  const side = deg > 0 ? 'phải' : 'trái';
+  const abs = Math.abs(deg);
+  if (abs < 20) return 'Đi tiếp';
+  if (abs < 60) return `Chếch ${side}`;
+  if (abs > 150) return 'Quay đầu';
+  return `Rẽ ${side}`;
+};
+
+/** Text directions for a route (1 SVG unit ≈ 1 m), e.g. "Rẽ phải, đi 30 m" … "Ô A20 ở bên trái". */
+export const routeSteps = (route: Pt[], slotLabel?: string): string[] => {
+  if (route.length < 2) return [];
+  const target = slotLabel ? `Ô ${slotLabel}` : 'Chỗ đỗ';
+  const segs = route.slice(1).map((p, i) => {
+    const len = dist(route[i], p) || 1;
+    return { dir: [(p[0] - route[i][0]) / len, (p[1] - route[i][1]) / len] as Pt, m: Math.max(1, Math.round(len)) };
+  });
+  if (segs.length === 1) return [`Đi thẳng ${segs[0].m} m`, `${target} ở phía trước`];
+
+  const drive = segs.slice(0, -1);
+  const steps = [`Từ lối vào, đi thẳng ${drive[0].m} m`];
+  for (let i = 1; i < drive.length; i++) steps.push(`${turnWord(turnAngle(drive[i - 1].dir, drive[i].dir))}, đi ${drive[i].m} m`);
+  if (steps.length > MAX_STEPS - 1) {
+    const rest = drive.slice(MAX_STEPS - 2).reduce((s, d) => s + d.m, 0);
+    steps.splice(MAX_STEPS - 2, Infinity, `Đi tiếp theo mũi tên ${rest} m`);
+  }
+  const last = turnAngle(drive[drive.length - 1].dir, segs[segs.length - 1].dir);
+  steps.push(`${target} ở ${Math.abs(last) < 20 ? 'phía trước' : last > 0 ? 'bên phải' : 'bên trái'}`);
+  return steps;
+};
+
+/** Navi's pixel size for a map host this wide: about 12% of the width, 72 px at most, in 8 px steps so a resize rarely rebuilds its WebGL scene. */
+export const naviSizeFor = (hostWidth: number) => clamp(Math.round((hostWidth * 0.12) / 8) * 8, 40, 72);
