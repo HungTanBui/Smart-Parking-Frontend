@@ -4,7 +4,7 @@ import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { generateBuildingSlots, BUILDING_CONFIG } from '@/three-engine/building/data/buildingConfig.js';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { buildGuideRoute } from './naviRoute';

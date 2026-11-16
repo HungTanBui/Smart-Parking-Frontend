@@ -302,12 +302,6 @@ export const ATTENDANCE_REVIEW_STATUS_LABELS: Record<AttendanceReviewStatus, str
   Approved: 'Đã duyệt',
 };
 
-export const CORRECTION_STATUS_LABELS: Record<CorrectionStatus, string> = {
-  Pending: 'Chờ duyệt',
-  Approved: 'Đã duyệt',
-  Rejected: 'Từ chối',
-};
-
 export const FACE_ENROLLMENT_STATUS_LABELS: Record<FaceEnrollmentStatus, string> = {
   PendingApproval: 'Chờ duyệt',
   Approved: 'Đã duyệt',

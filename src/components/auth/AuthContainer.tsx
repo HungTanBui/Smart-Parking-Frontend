@@ -11,14 +11,12 @@ import {
   Check,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
   RotateCw,
   KeyRound,
   X,
-  Sparkles,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useUserStore, normalizeRole, homePathForRole, getRoleHome } from '@/stores/useUserStore';
+import { useUserStore, normalizeRole, homePathForRole } from '@/stores/useUserStore';
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { isGoogleAuthEnabled } from './googleAuthConfig';
@@ -193,15 +191,6 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   }, [currentView]);
 
   // Masked email for display: user***@domain.com
-  const getMaskedEmail = (emailStr: string) => {
-    const raw = emailStr.trim() || 'user@example.com';
-    const parts = raw.split('@');
-    if (parts.length !== 2) return raw;
-    const name = parts[0];
-    const domain = parts[1];
-    if (name.length <= 2) return `${name}***@${domain}`;
-    return `${name.slice(0, 3)}***@${domain}`;
-  };
 
   // ── Execute OTP Verification ──
   const executeOtpVerification = async (codeToVerify: string) => {

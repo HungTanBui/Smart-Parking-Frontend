@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { PayosReturnPage } from '../PayosReturnPage';
 import { paymentService } from '@/services/api/payment.service';

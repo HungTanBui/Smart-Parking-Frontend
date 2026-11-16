@@ -10,9 +10,7 @@ import {
   UserPlus,
   History,
   ChevronDown,
-  UserX,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Pagination } from '@/components/admin/AdminUi';
 import StaffTransferModal, { StaffTransferModalLotItem } from '@/components/admin/StaffTransferModal';
@@ -275,22 +273,6 @@ export const StaffManagementPage: React.FC = () => {
   };
 
   // Revoke/unassign staff member from parking lot
-  const handleUnassignStaff = async (assignment: StaffAssignmentItem, staffName: string) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn hủy phân bãi nhân viên "${staffName}" khỏi "${assignment.lotName}"?`)) {
-      return;
-    }
-    try {
-      const res = await staffAssignmentService.revokeAssignment(assignment.id, 'Hủy phân bãi');
-      if (res.success) {
-        toast.success(`Đã hủy phân bãi cho nhân viên ${staffName}!`);
-        loadData();
-      } else {
-        toast.error(res.message || 'Không thể hủy phân bãi.');
-      }
-    } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi hủy phân bãi.');
-    }
-  };
 
   const isFiltering = searchTerm.trim().length > 0 || selectedLotFilter !== 'all';
 
@@ -661,7 +643,6 @@ export const StaffManagementPage: React.FC = () => {
                   <tbody className="divide-y divide-[var(--border-main)]">
                     {paginatedHistory.map((item) => {
                       const staff = staffMap.get(item.staffUserId.toLowerCase());
-                      const assignedByStaff = item.assignedBy ? staffMap.get(item.assignedBy.toLowerCase()) : null;
                       const fromDate = formatAssignmentDate(item.assignedFrom);
                       const toDate = formatAssignmentDate(item.assignedTo);
 

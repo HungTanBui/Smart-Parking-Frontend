@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Tag, Copy, Check, TicketPercent } from 'lucide-react';
+import { X, Copy, Check, TicketPercent } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface VoucherModalProps {

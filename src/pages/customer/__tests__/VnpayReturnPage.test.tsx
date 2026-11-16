@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import React from 'react';
 import { VnpayReturnPage } from '../VnpayReturnPage';
 import { paymentService } from '@/services/api/payment.service';
 import { bookingService } from '@/services/api/booking.service';

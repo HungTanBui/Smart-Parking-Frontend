@@ -104,7 +104,6 @@ export const UserManagementPage: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedUserForDetail, setSelectedUserForDetail] = useState<ManagedUser | null>(null);
   const [selectedUserForRoleModal, setSelectedUserForRoleModal] = useState<ManagedUser | null>(null);
-  const [activeDropdownUserId, setActiveDropdownUserId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -170,18 +169,6 @@ export const UserManagementPage: React.FC = () => {
     }
   }, [loadData, isUnauthorizedLoggedIn]);
 
-  // Click outside listener for role dropdown
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target.closest('.role-dropdown-container')) {
-        setActiveDropdownUserId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
     setCurrentPage(1);
@@ -208,12 +195,10 @@ export const UserManagementPage: React.FC = () => {
 
   const handleRoleChange = async (user: ManagedUser, newRole: ManagedUserRole) => {
     if (user.role === newRole) {
-      setActiveDropdownUserId(null);
       return;
     }
 
     if (isCurrentUser(user) && newRole !== 'admin') {
-      setActiveDropdownUserId(null);
       showToast('Không thể tự hạ quyền của tài khoản Admin đang đăng nhập!', 'error');
       return;
     }
@@ -226,7 +211,6 @@ export const UserManagementPage: React.FC = () => {
       }
       const newStats = await UserManagementService.getStats();
       setStats(newStats);
-      setActiveDropdownUserId(null);
       showToast(`Đã chuyển vai trò của "${user.fullName}" thành ${getRoleBadgeConfig(newRole).title}`);
     } catch (e: any) {
       console.error(e);
@@ -637,7 +621,6 @@ export const UserManagementPage: React.FC = () => {
                   users.map((user) => {
                     const roleCfg = getRoleBadgeConfig(user.role);
                     const isSelf = isCurrentUser(user);
-                    const isDropdownOpen = activeDropdownUserId === user.id;
 
                     return (
                       <tr

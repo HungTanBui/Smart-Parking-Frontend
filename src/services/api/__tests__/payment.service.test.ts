@@ -10,9 +10,7 @@ import {
   CreatePayosPaymentUrlResponse,
   CreateDebtPaymentRequest,
   CreateDebtPaymentUrlResponse,
-  PaymentTransactionResult,
-  PaginatedResult
-} from '../payment.service';
+  PaymentTransactionResult} from '../payment.service';
 import { paymentApiClient, ApiResponse } from '../apiClient';
 
 describe('paymentService', () => {

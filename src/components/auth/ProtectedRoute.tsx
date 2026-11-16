@@ -6,7 +6,6 @@ import {
   isUserRole,
   isGuestRole,
   homePathForRole,
-  getRoleHome,
   extractRoleFromJwt,
 } from '@/stores/useUserStore';
 

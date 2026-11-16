@@ -232,14 +232,6 @@ export const formatVnDateTime = (iso: string | null | undefined): string => {
   }).format(date);
 };
 
-/** ISO UTC → "19/10/2026" theo giờ Việt Nam. */
-export const formatVnDate = (iso: string | null | undefined): string => {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('vi-VN', { timeZone: VN_TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
-};
-
 /**
  * Giá trị ô <input type="datetime-local"> ("2026-10-20T08:00") hiểu là GIỜ VIỆT NAM → ISO UTC.
  * Không phụ thuộc múi giờ của máy người dùng.

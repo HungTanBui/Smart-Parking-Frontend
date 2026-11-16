@@ -3,12 +3,10 @@ import {
   bookingService,
   getEffectiveBookingStatus,
   addOneMonth,
-  checkIsOvernightWindow,
   BackendReservationDto,
   toBooking,
 } from '../booking.service';
 import { bookingApiClient, parkingApiClient } from '../apiClient';
-import { BookingReservation } from '@/domain/entities/booking.entity';
 
   describe('bookingService (Backend API Client & Domain Utilities)', () => {
     beforeEach(() => {
@@ -148,11 +146,6 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
           expect(addOneMonth('2026-11-05')).toBe('2026-12-05');
           expect(addOneMonth('2026-12-31')).toBe('2027-01-31');
         });
-
-      it('detects overnight window correctly', () => {
-        expect(checkIsOvernightWindow('2026-11-05', '23:00', '2026-11-06', '05:00')).toBe(true);
-        expect(checkIsOvernightWindow('2026-11-05', '09:00', '2026-11-05', '12:00')).toBe(false);
-      });
 
     it('evaluates effective booking status correctly across the 4 lifecycle types', () => {
       // 1. Canceled (explicit cancellation or overdue payment)

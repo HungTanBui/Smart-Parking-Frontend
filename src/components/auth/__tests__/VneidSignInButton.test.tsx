@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import React from 'react';
 
 const vneidMock = vi.hoisted(() => ({ enabled: true, startVneid: vi.fn() }));
 const toastMock = vi.hoisted(() => ({ success: vi.fn() }));

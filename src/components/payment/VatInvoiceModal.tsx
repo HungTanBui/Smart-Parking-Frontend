@@ -3,8 +3,6 @@ import {
   X,
   Building2,
   Printer,
-  Download,
-  CheckCircle2,
   AlertCircle,
   Loader2,
   Mail,

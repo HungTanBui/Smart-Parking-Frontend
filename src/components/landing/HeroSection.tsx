@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Search, MapPin, UserPlus } from 'lucide-react';
+import { Search, MapPin } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -8,15 +8,6 @@ import { useGSAP } from '@gsap/react';
 gsap.registerPlugin(ScrollTrigger);
 
 // Partner marks for the social proof rail below hero
-const PARTNER_LOGOS = [
-  { name: 'VinFast Eco-Charge', label: 'VINFAST' },
-  { name: 'VETC Giao Thông Số', label: 'VETC' },
-  { name: 'ePass Viettel', label: 'ePass' },
-  { name: 'MoMo Smart Pay', label: 'MoMo' },
-  { name: 'VNPay QR', label: 'VNPAY' },
-  { name: 'MB Bank', label: 'MB BANK' },
-  { name: 'Petrolimex', label: 'PETROLIMEX' },
-];
 
 export const HeroSection: React.FC = () => {
   const navigate = useNavigate();

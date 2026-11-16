@@ -12,7 +12,6 @@ import {
   Plus,
   RefreshCw,
   AlertTriangle,
-  Receipt,
   FileText,
   MapPin,
   Zap,
@@ -22,7 +21,6 @@ import {
   PlusCircle,
   Lock,
   User,
-  Sparkles,
   Info,
   Layers,
   ArrowLeft,
@@ -31,8 +29,6 @@ import {
   Building,
   Mail,
   BadgePercent,
-  LogIn,
-  LogOut,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
@@ -234,12 +230,6 @@ export const BookingPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [currentStep, pendingPaymentBooking]);
 
-  const formattedCountdown = useMemo(() => {
-    const hours = Math.floor(countdownSeconds / 3600);
-    const mins = Math.floor((countdownSeconds % 3600) / 60);
-    const secs = countdownSeconds % 60;
-    return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }, [countdownSeconds]);
 
   // Lot Info - "bỏ cái chọn bãi đỗ xe đi, vì người dùng đã chọn từ lúc tìm bãi rồi"
   const rawLotId = searchParams.get('lotId');

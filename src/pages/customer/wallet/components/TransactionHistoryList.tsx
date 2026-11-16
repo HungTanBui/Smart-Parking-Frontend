@@ -11,7 +11,6 @@ import {
   Gift,
   Receipt,
   Clock,
-  Calendar,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';

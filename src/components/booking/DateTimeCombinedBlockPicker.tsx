@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { Calendar, CalendarDays, Clock, AlertTriangle, LogIn, LogOut} from 'lucide-react';
+import { CalendarDays, Clock, AlertTriangle, LogIn, LogOut} from 'lucide-react';
 import { BlendedStepperBlock } from './BlendedStepperBlock';
 
 export interface DateTimeCombinedBlockPickerProps {

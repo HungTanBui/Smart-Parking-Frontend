@@ -34,8 +34,6 @@ export interface LotPricingPolicy {
   createdBy?: string | null;
 }
 
-export type PricingPolicyDto = LotPricingPolicy;
-
 export type DynamicPricingReason = 'None' | 'PeakHour' | 'HighOccupancy' | 'PeakHourAndHighOccupancy';
 
 // GET /parking-lots/{lotId}/dynamic-pricing: whether a car entering now pays the dynamic price (US-6.2)

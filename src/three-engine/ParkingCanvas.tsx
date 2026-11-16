@@ -12,7 +12,7 @@ import { createDiagonalFacility } from './diagonal/createDiagonalFacility.js';
 import { bus } from './building/core/EventBus.js';
 // @ts-ignore
 import { generateBuildingSlots } from './building/data/buildingConfig.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
 
 interface ParkingCanvasProps {
   lotId?: string;

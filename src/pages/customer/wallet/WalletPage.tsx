@@ -1,7 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Wallet,
   ShieldAlert,
   KeyRound,
   AlertTriangle,
@@ -39,7 +38,6 @@ export const WalletPage: React.FC = () => {
     fetchWallet,
     fetchTransactions,
     toggleHideBalance,
-    redeemPoints,
     adjustPoints,
     setPoints,
   } = useWalletStore();
@@ -80,55 +78,10 @@ export const WalletPage: React.FC = () => {
   };
 
   // Tính tổng chi tiêu trong tháng hiện tại
-  const monthlySpent = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
 
-    return transactions
-      .filter((t) => {
-        const d = new Date(t.timestamp);
-        return (
-          d.getMonth() === currentMonth &&
-          d.getFullYear() === currentYear &&
-          t.amount < 0 &&
-          t.type !== 'withdraw'
-        );
-      })
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-  }, [transactions]);
 
-  const handleRedeemPoints = async () => {
-    if (!wallet || wallet.points < 100) {
-      toast.error('Bạn cần tối thiểu 100 điểm để đổi voucher đỗ xe');
-      return;
-    }
 
-    const success = await redeemPoints(100);
-    if (success) {
-      toast.success('Đổi 100 điểm lấy 10.000 ₫ tiền thưởng thành công!');
-    } else {
-      toast.error('Đổi điểm thưởng thất bại');
-    }
-  };
 
-  const handleOpenVat = () => {
-    const vatTx = transactions.find((t) => t.vat);
-    if (vatTx) {
-      setSelectedTx(vatTx);
-      toast.info('Hiển thị thông tin hóa đơn GTGT điện tử gần nhất');
-    } else {
-      toast.info('Tất cả giao dịch đỗ xe đều tự động phát hành hóa đơn GTGT điện tử.');
-    }
-  };
-
-  const handleFilterMonthlySpent = () => {
-    toast.info(`Tổng chi tiêu tháng này: ${monthlySpent.toLocaleString('vi-VN')} ₫`);
-  };
-
-  const handleOpenSupport = () => {
-    toast.info('Tổng đài hỗ trợ SPACEIN 24/7: 1900 6868 (Miễn phí cuộc gọi)');
-  };
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] transition-colors duration-300">

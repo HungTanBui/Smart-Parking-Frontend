@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { Search, Car, AlertTriangle, CheckCircle2, ShieldAlert, Radio } from 'lucide-react';
+import { Search, Car, AlertTriangle, ShieldAlert, Radio } from 'lucide-react';
 import { StaffLotVehicle } from '@/domain/entities';
 
 export const StaffVehicleLookupView: React.FC = () => {

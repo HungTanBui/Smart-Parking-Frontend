@@ -174,10 +174,6 @@ export interface WalletRecipientDto {
   isWalletActive: boolean;
 }
 
-export interface ResolveQrRequest {
-  qrData: string;
-}
-
 export interface UpdateWalletSettingsRequest {
   lowBalanceAlertThreshold: number;
   pinFreePaymentLimit: number;
@@ -388,7 +384,7 @@ export class MockWalletService implements WalletService {
     };
   }
 
-  public async apiGetTransactions(page = 1, pageSize = 20, type?: string): Promise<ApiResponse<PagedWalletTransactionsDto>> {
+  public async apiGetTransactions(page = 1, pageSize = 20, _type?: string): Promise<ApiResponse<PagedWalletTransactionsDto>> {
     const res = await this.getTransactions({ page, pageSize });
     const items: WalletTransactionDto[] = (res.ok ? res.data.items : []).map((t) => ({
       id: t.id,
@@ -636,7 +632,7 @@ export class MockWalletService implements WalletService {
     };
   }
 
-  public async resolveQr(qrData: string): Promise<WalletResult<WalletRecipientDto>> {
+  public async resolveQr(_qrData: string): Promise<WalletResult<WalletRecipientDto>> {
     return {
       ok: true,
       data: {

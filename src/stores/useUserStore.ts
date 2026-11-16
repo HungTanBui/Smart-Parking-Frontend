@@ -111,37 +111,6 @@ export const resolveAuthenticatedRole = (
   return normalized === 'guest' ? 'user' : normalized;
 };
 
-/**
- * Trả về đường dẫn trang chủ chuẩn cho từng vai trò:
- * - admin: /admin
- * - manager: /manager
- * - staff: /check-in-out
- * - user / customer / guest: /find
- */
-export const getRoleHome = (role: UserRole, from?: string | null): string => {
-  if (role === 'admin' || role === 'manager') {
-    return (from && from.startsWith('/admin')) ? from : '/admin';
-  }
-  if (role === 'staff') {
-    return (from && (from.startsWith('/staff') || from === '/check-in-out')) ? from : '/check-in-out';
-  }
-  if (
-    from &&
-    !from.startsWith('/admin') &&
-    !from.startsWith('/staff') &&
-    !from.startsWith('/lots') &&
-    from !== '/check-in-out' &&
-    from !== '/' &&
-    from !== '/landing' &&
-    from !== '/login' &&
-    from !== '/register' &&
-    from !== '/forgot-password'
-  ) {
-    return from;
-  }
-  return '/find';
-};
-
 export const isUserRole = (role?: string | null): boolean => {
   if (!role) return false;
   const lower = role.toLowerCase();

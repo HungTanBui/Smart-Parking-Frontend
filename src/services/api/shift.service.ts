@@ -43,12 +43,6 @@ export interface AttendanceQuery {
   status?: AttendanceStatusFilter;
 }
 
-export interface MyShiftsQuery {
-  /** "yyyy-MM-dd" (giờ VN), tối đa 31 ngày */
-  from?: string;
-  to?: string;
-}
-
 export interface EditAttendanceRequest {
   /** ISO UTC; bỏ trống = giữ nguyên */
   clockInAt?: string | null;

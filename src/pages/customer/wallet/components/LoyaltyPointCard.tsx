@@ -102,7 +102,6 @@ const TIER_LUXURY_CONFIG: Record<WalletTier, TierLuxuryStyle> = {
 
 export const LoyaltyPointCard: React.FC<LoyaltyPointCardProps> = ({
   wallet,
-  onRedeemPoints,
   onViewHistory,
   onAdjustPoints,
   onSetPoints,

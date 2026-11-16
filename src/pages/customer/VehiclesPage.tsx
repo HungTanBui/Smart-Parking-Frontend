@@ -10,8 +10,6 @@ import ShareVehicleModal from '@/components/vehicle/ShareVehicleModal';
 import EditNicknameModal, { EditVehiclePayload } from '@/components/vehicle/EditNicknameModal';
 import {
   Vehicle,
-  VehicleType,
-  formatPlateDisplay,
   getVehicleTypeLabel,
   getVehicleCategoryLabel
 } from '@/domain/entities/vehicle.entity';
@@ -22,7 +20,6 @@ import {
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import { bookingService } from '@/services/api/booking.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
-import { formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
 import StaffVehicleLookupView from '@/components/vehicle/StaffVehicleLookupView';
 import ManagerVehicleApprovalView from '@/components/vehicle/ManagerVehicleApprovalView';
 
@@ -1326,7 +1323,7 @@ export const VehiclesPage: React.FC = () => {
         onRequestShare={() => {
           showToast(`Đã gửi lời mời xin quyền chia sẻ biển số ${conflictPlate}`);
         }}
-        onClaimOwnership={(file, note) => {
+        onClaimOwnership={() => {
           showToast(`Đã nộp hồ sơ khiếu nại chính chủ cho biển số ${conflictPlate}`);
         }}
       />

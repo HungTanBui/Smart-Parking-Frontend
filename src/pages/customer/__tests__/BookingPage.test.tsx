@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import React from 'react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -14,7 +13,6 @@ vi.mock('react-router-dom', async () => {
 });
 
 import BookingPage from '../BookingPage';
-import BookingHistoryPage from '../BookingHistoryPage';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService } from '@/services/api/payment.service';
@@ -829,22 +827,5 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     expect(screen.getByRole('button', { name: /^\[Đổi\]$/i })).toBeInTheDocument();
     // No lot picker card
     expect(screen.queryByText('Chọn bãi đỗ xe bạn muốn đặt chỗ')).not.toBeInTheDocument();
-  });
-});
-
-describe('BookingHistoryPage', () => {
-  it('redirects to /booking?tab=history', async () => {
-    render(
-      <MemoryRouter initialEntries={['/history']}>
-        <Routes>
-          <Route path="/history" element={<BookingHistoryPage />} />
-          <Route path="/booking" element={<BookingPage />} />
-        </Routes>
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText(/Tìm theo mã đặt chỗ, ô đỗ, biển số xe.../i)).toBeInTheDocument();
-    });
   });
 });

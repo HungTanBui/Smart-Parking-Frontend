@@ -7,7 +7,6 @@ import {
   Clock,
   ArrowRight,
   ShieldCheck,
-  AlertCircle,
   Loader2,
   ExternalLink,
 } from 'lucide-react';

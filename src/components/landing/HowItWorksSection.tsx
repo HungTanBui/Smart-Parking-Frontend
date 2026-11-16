@@ -1,9 +1,4 @@
 import React, { useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  Sparkles
-} from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -44,7 +39,6 @@ const JOURNEY_STEPS = [
 
 export const HowItWorksSection: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
 
   useGSAP(() => {
     // 0. Section Header entrance & exit

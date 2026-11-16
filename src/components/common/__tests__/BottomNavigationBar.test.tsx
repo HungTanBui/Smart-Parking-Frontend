@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { BottomNavigationBar } from '../BottomNavigationBar';
 import { useUserStore } from '@/stores/useUserStore';

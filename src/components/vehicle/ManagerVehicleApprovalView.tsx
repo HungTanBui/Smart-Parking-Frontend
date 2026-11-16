@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, FileText, ShieldCheck, Eye, Clock } from 'lucide-react';
+import { FileText, ShieldCheck, Eye, Clock } from 'lucide-react';
 import { PendingVehicleApproval } from '@/domain/entities';
 
 export const ManagerVehicleApprovalView: React.FC = () => {

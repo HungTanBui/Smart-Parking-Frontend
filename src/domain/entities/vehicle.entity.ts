@@ -127,11 +127,6 @@ export interface Vehicle {
   ownershipStatus: 'verified' | 'pending_review' | 'unverified';
 }
 
-export interface ProvinceInfo {
-  code: string;
-  name: string;
-}
-
 export const VIETNAMESE_PROVINCES: Record<string, string> = {
   '11': 'Cao Bằng',
   '12': 'Lạng Sơn',

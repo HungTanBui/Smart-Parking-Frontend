@@ -3,13 +3,9 @@ import { useSearchParams, Link, Navigate } from 'react-router-dom';
 import {
   Grid3X3,
   Save,
-  Car,
-  Zap,
   CheckCircle2,
   Radio,
-  Eye,
   Info,
-  Edit3,
   Building2,
   X,
   ArrowLeft,

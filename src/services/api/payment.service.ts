@@ -205,13 +205,6 @@ export interface CreateReceiptRequest {
 }
 
 /**
- * Yêu cầu hủy biên nhận thanh toán
- */
-export interface CancelReceiptRequest {
-  cancellationReason: string;
-}
-
-/**
  * Trạng thái hóa đơn điện tử GTGT (VAT Invoice)
  */
 export type VatInvoiceStatus = 'Issued' | 'Adjusted' | 'Replaced' | 'Cancelled';

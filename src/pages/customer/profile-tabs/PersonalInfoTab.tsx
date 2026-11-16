@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { userService, UserProfileData } from '../../../services/api/user.service';
-import { profileService, UserData } from '../../../services/mock/profileService';
+import { profileService } from '../../../services/mock/profileService';
 import { useUserStore } from '@/stores/useUserStore';
 import { Eye, EyeOff } from 'lucide-react';
 import { useLocation } from 'react-router-dom';

@@ -183,20 +183,6 @@ const countOvernightPeriods = (
 };
 
 /**
- * Checks if a booking time interval intersects the overnight window (default 22:00 - 06:00)
- */
-export const checkIsOvernightWindow = (
-  startDate?: string,
-  startTime?: string,
-  endDate?: string,
-  endTime?: string,
-  overnightStart = '22:00',
-  overnightEnd = '06:00'
-): boolean => {
-  return countOvernightPeriods(startDate, startTime, endDate, endTime, overnightStart, overnightEnd) > 0;
-};
-
-/**
  * Calculates a date string exactly 1 month later (YYYY-MM-DD)
  */
 export const addOneMonth = (startDate: string): string => {

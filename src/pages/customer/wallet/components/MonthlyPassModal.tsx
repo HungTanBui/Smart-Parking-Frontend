@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, CalendarCheck, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
+import { X, CalendarCheck, CheckCircle2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
 

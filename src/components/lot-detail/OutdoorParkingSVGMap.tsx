@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 // @ts-ignore - outdoor layout is shared with the Three.js digital twin.
 import { generateOutdoorSlots, OUTDOOR_LOT_CONFIG } from '@/three-engine/outdoor/data/outdoorLotConfig.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { LayoutGridSpot } from '@/domain/entities';
@@ -26,12 +26,6 @@ interface OutdoorParkingSVGMapProps {
 
 type LiveSlot = { status: string; plate?: string | null };
 
-const STATUS_COLOR_MAP: Record<string, string> = {
-  available: 'var(--status-avail)',
-  occupied: 'var(--status-occ)',
-  reserved: 'var(--status-res)',
-  maintenance: 'var(--status-maint)',
-};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. TẦNG TĨNH NGOÀI TRỜI (SÀN, VẠCH SƠN, CỔNG, NVS, ZONE LABELS)
@@ -657,7 +651,6 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
     touchStartRef.current = null;
   };
 
-  const dimensions = OUTDOOR_LOT_CONFIG.dimensions;
 
   // Navi walks from the entry gate to the selected free slot, as on the lot A map; not in the admin layout editor or for staff
   const userRole = useUserStore((s) => s.role);

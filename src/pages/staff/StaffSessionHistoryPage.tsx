@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Search,
   RefreshCw,
@@ -8,7 +8,6 @@ import {
   Car,
   Eye,
   ShieldAlert,
-  ChevronDown,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
@@ -29,20 +28,6 @@ export const StaffSessionHistoryPage: React.FC = () => {
   const effectiveLotId = (isStaff ? (activeLotId || assignedLots[0]?.id) : activeLotId) || undefined;
   const currentLot = assignedLots?.find((l) => l.id === effectiveLotId) || assignedLots?.[0];
   const isStaffWithoutLot = isStaff && (!assignedLots || assignedLots.length === 0 || !effectiveLotId);
-  const [isLotMenuOpen, setIsLotMenuOpen] = useState(false);
-  const lotMenuRef = useRef<HTMLDivElement>(null);
-  const { setActiveLot } = useParkingLotStore();
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (lotMenuRef.current && !lotMenuRef.current.contains(e.target as Node)) {
-        setIsLotMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   const [items, setItems] = useState<SessionHistoryItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);

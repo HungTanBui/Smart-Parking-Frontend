@@ -103,21 +103,6 @@ export interface ShareVehiclePayload {
 }
 
 /**
- * Vehicle share response item from backend
- */
-export interface VehicleShareResponse {
-  id: string;
-  vehicleId?: string;
-  recipientEmail: string;
-  recipientName?: string;
-  status: 'active' | 'pending' | 'revoked' | 'rejected' | string;
-  permission?: string;
-  createdAt?: string;
-  acceptedAt?: string | null;
-  revokedAt?: string | null;
-}
-
-/**
  * Result returned when verifying prospective recipient user in system DB
  */
 export interface CheckRecipientResult {

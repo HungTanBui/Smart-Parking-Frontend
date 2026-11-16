@@ -32,7 +32,6 @@ export const Architectural2DMap: React.FC<Architectural2DMapProps> = ({
   hasRamp,
   hasElevator,
   hasStairs,
-  isOutdoor = false,
 }) => {
   const [hoveredSpotId, setHoveredSpotId] = useState<string | null>(null);
 

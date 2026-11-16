@@ -22,12 +22,6 @@ const timeFormat = new Intl.DateTimeFormat('vi-VN', {
   hourCycle: 'h23',
 });
 
-const dateFormat = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-});
 
 const partsOf = (format: Intl.DateTimeFormat, iso: string) =>
   Object.fromEntries(format.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
@@ -60,12 +54,6 @@ export const formatDateTime = (iso: string): string => {
 
 /** "yyyy-MM-dd" → "dd/MM/yyyy" (ngày làm việc, không phụ thuộc múi giờ). */
 export const formatDate = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
-
-/** ISO UTC → "dd/MM/yyyy" (giờ VN). */
-export const formatIsoDate = (iso: string): string => {
-  const p = partsOf(dateFormat, iso);
-  return `${p.day}/${p.month}/${p.year}`;
-};
 
 /** ISO UTC → giá trị cho <input type="datetime-local"> theo giờ VN. */
 export const isoToVnInput = (iso: string | null): string => {

@@ -4,12 +4,10 @@ import {
   Building2,
   Search,
   Grid3X3,
-  CheckCircle2,
   MapPin,
   Layers,
   ChevronDown,
   Check,
-  RefreshCw,
   ArrowRightLeft,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Printer, Copy, Check, Download, ShieldCheck, Car, Calendar, Receipt, Building2, Loader2 } from 'lucide-react';
+import { X, Printer, Copy, Check, Download, ShieldCheck, Receipt, Building2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { WalletTransaction } from '@/domain/entities/wallet.entity';
 import { paymentService } from '@/services/api/payment.service';

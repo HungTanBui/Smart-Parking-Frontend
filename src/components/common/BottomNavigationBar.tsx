@@ -39,7 +39,6 @@ export const BottomNavigationBar: React.FC = () => {
 
   const isStaff = role === 'staff';
   const isUser = role === 'user';
-  const isGuest = !isLoggedIn || role === 'guest';
 
   // Determine current active tab from pathname
   const getActiveTab = (): BottomNavTab => {

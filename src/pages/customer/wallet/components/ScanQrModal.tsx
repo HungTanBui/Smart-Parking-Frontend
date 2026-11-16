@@ -10,18 +10,15 @@ interface ScanQrModalProps {
 
 export const ScanQrModal: React.FC<ScanQrModalProps> = ({ isOpen, onClose }) => {
   const { wallet, pay, isActionLoading } = useWalletStore();
-  const [isScanning, setIsScanning] = useState(true);
   const [successTx, setSuccessTx] = useState<any>(null);
 
   if (!isOpen || !wallet) return null;
 
   const handleSimulateScan = async () => {
-    setIsScanning(false);
     const amount = 25000;
 
     if (wallet.balance < amount) {
       toast.error('Số dư ví không đủ 25.000 ₫ để thanh toán');
-      setIsScanning(true);
       return;
     }
 
@@ -39,12 +36,10 @@ export const ScanQrModal: React.FC<ScanQrModalProps> = ({ isOpen, onClose }) => 
       toast.success('Quét mã và thanh toán thành công!');
     } else {
       toast.error(res.error?.message || 'Thanh toán thất bại');
-      setIsScanning(true);
     }
   };
 
   const handleReset = () => {
-    setIsScanning(true);
     setSuccessTx(null);
     onClose();
   };

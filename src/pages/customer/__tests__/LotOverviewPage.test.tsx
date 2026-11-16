@@ -1,10 +1,8 @@
-import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import LotOverviewPage from '../LotOverviewPage';
-import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { OPEN_NAVI_CHAT, selectSlotOnPage } from '@/components/lot-detail/naviSlot';
 import { useUserStore } from '@/stores/useUserStore';
 // @ts-ignore

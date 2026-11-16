@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useUserStore, normalizeRole, getRoleHome, ROLE_LABELS } from '../useUserStore';
+import { useUserStore, normalizeRole, ROLE_LABELS } from '../useUserStore';
 import { userService } from '@/services/api/user.service';
 import { authService } from '@/services/api/auth.service';
 import { useWalletStore } from '../useWalletStore';
@@ -38,27 +38,6 @@ describe('useUserStore and role helpers', () => {
       expect(normalizeRole('  admin  ')).toBe('admin');
       expect(normalizeRole('Administrator')).toBe('admin');
       expect(normalizeRole('  Staff  ')).toBe('staff');
-    });
-
-    it('getRoleHome should strictly route each role to its isolated home', () => {
-      // Admin / Manager: always /admin unless already an admin subroute
-      expect(getRoleHome('admin')).toBe('/admin');
-      expect(getRoleHome('admin', '/check-in-out')).toBe('/admin');
-      expect(getRoleHome('admin', '/lots/lot-central')).toBe('/admin');
-      expect(getRoleHome('admin', '/admin/staff')).toBe('/admin/staff');
-      expect(getRoleHome('manager', '/staff/history')).toBe('/admin');
-
-      // Staff: always /check-in-out unless staff subroute
-      expect(getRoleHome('staff')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/admin')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/lots/lot-central')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/staff/history')).toBe('/staff/history');
-
-      // User / Customer / Guest: /find unless customer route
-      expect(getRoleHome('user')).toBe('/find');
-      expect(getRoleHome('user', '/admin')).toBe('/find');
-      expect(getRoleHome('user', '/check-in-out')).toBe('/find');
-      expect(getRoleHome('user', '/booking')).toBe('/booking');
     });
   });
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Landmark, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { X, Landmark, ShieldCheck, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
 

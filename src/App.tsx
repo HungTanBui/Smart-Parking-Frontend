@@ -19,7 +19,6 @@ import LoginPage from './pages/customer/LoginPage';
 import RegisterPage from './pages/customer/RegisterPage';
 import FindParkingPage from './pages/customer/FindParkingPage';
 import BookingPage from './pages/customer/BookingPage';
-import BookingHistoryPage from './pages/customer/BookingHistoryPage';
 import StaffCheckInOutPage from './pages/staff/StaffCheckInOutPage';
 import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
 import StaffLotMapPage from './pages/staff/StaffLotMapPage';
@@ -41,7 +40,7 @@ const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
 /**
  * Điều hướng trang Lịch sử:
  * - Nếu là Staff: Hiển thị trang lịch sử xe vào ra (StaffSessionHistoryPage).
- * - Nếu là Khách hàng / Admin: Hiển thị lịch sử đặt chỗ cá nhân (BookingHistoryPage).
+ * - Nếu là Khách hàng / Admin: chuyển sang tab lịch sử của trang đặt chỗ (/booking?tab=history).
  */
 const HistoryRoute: React.FC = () => {
   const { role } = useUserStore();

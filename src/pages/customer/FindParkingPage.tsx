@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   MapPin,
@@ -6,7 +6,6 @@ import {
   Loader2,
   AlertCircle,
   ChevronDown,
-  ArrowDownUp,
   ArrowUp,
   ArrowDown,
   Check,
@@ -621,13 +620,13 @@ export default function FindParkingPage() {
       ? 'Nhiêu Lộc, TP. Hồ Chí Minh • 550 Cách Mạng Tháng Tám'
       : 'Diên Hồng, TP. Hồ Chí Minh • 332 Tô Hiến Thành';
 
-    const cleanFloor = (n: string, idx: number) => {
+    const cleanFloor = (n: string) => {
       const c = n.replace(/\s*\([^)]*\)/g, '').trim();
       return c.toLowerCase().includes('ground') || c === 'G' ? 'Tầng G' : c;
     };
     const floors: ParkingFloorSummaryDto[] =
       dbInfo?.floors && dbInfo.floors.length > 0
-        ? dbInfo.floors.map((f) => ({ ...f, name: cleanFloor(f.name, f.floorNumber) }))
+        ? dbInfo.floors.map((f) => ({ ...f, name: cleanFloor(f.name) }))
         : isUnderground
           ? [
             { floorNumber: 0, name: 'Tầng B1', totalSlots: 133, availableSlots: 85 },
@@ -1043,11 +1042,7 @@ export default function FindParkingPage() {
         ? (isSelected ? '#ffffff' : '#ef4444')
         : (isSelected ? statusColor : (theme === 'dark' ? '#334155' : '#cbd5e1'));
 
-      const arrowColor = isFull
-        ? (isSelected ? '#ef4444' : (theme === 'dark' ? '#1e293b' : '#ffffff'))
-        : (isSelected ? statusColor : (theme === 'dark' ? '#1e293b' : '#ffffff'));
 
-      const pointColor = isFull ? '#ef4444' : (isSelected ? statusColor : '#0f172a');
 
       const selectedRing = isSelected
         ? (isFull
@@ -1360,16 +1355,6 @@ export default function FindParkingPage() {
   };
 
   // Recenter map on user or selected lot (hiển thị chính giữa vùng bản đồ)
-  const handleRecenter = () => {
-    if (selectedLot) {
-      flyToLotWithOffset(selectedLot, isDetailOpen && !isDetailExiting);
-    } else {
-      const loc = vehicleLocation || userLocation;
-      if (loc) {
-        flyToCoordsWithOffset(loc.lat, loc.lng, 17.5);
-      }
-    }
-  };
 
   const handleZoomIn = () => {
     if (mapInstanceRef.current) mapInstanceRef.current.zoomIn();

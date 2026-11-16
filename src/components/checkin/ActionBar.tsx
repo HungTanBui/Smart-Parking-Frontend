@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, RotateCcw, Loader2 } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { CheckInOutMode, RecognitionState } from '@/services/api/checkin.service';
 
 export interface ActionBarProps {
@@ -17,7 +17,6 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   canConfirm,
   isSubmitting,
   onConfirm,
-  onCancel,
 }) => {
   const isDisabled =
     uiState === 'empty' ||

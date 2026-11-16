@@ -1,10 +1,9 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { User, Sun, Moon, ChevronDown, LogOut, UserCheck, Shield, Building2, Wallet, Clock } from 'lucide-react';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
-import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'shifts';

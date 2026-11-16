@@ -31,7 +31,6 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
   uiState,
   data,
   onChange,
-  fileName,
   onReprocess,
   onSelectNew,
   onClear,

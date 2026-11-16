@@ -7,13 +7,6 @@
  * Source of truth: Design tokens từ `src/index.css`.
  */
 
-export type SlotVisualStatus =
-  | 'available'
-  | 'occupied'
-  | 'reserved'
-  | 'maintenance'
-  | 'unavailable';
-
 export interface SlotVisualOptions {
   isSelected?: boolean;
   isHovered?: boolean;

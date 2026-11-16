@@ -39,16 +39,6 @@ export interface CreateUserDto {
   isActive?: boolean;
 }
 
-export interface UpdateUserRoleDto {
-  userId: string;
-  role: ManagedUserRole;
-}
-
-export interface ToggleUserStatusDto {
-  userId: string;
-  isActive: boolean;
-}
-
 export interface UserManagementStats {
   totalUsers: number;
   activeUsers: number;

@@ -1,11 +1,11 @@
 import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import UserProfilePage from '@/pages/customer/UserProfilePage';
 import VehiclesPage from '@/pages/customer/VehiclesPage';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
-import { useUserStore, getRoleHome } from '@/stores/useUserStore';
+import { useUserStore } from '@/stores/useUserStore';
 
 const renderWithRouter = (ui: React.ReactElement) => {
   return render(<BrowserRouter>{ui}</BrowserRouter>);
@@ -229,25 +229,6 @@ describe('Role Separation for Page Functions', () => {
       renderWithRouter(<VehiclesPage />);
 
       expect(screen.getByText(/Thêm xe đầu tiên ngay/i)).toBeDefined();
-    });
-  });
-
-  describe('Login Role Redirection & Isolation', () => {
-    it('Admin role is never redirected to Staff (/check-in-out) or Customer (/lots/lot-central) pages', () => {
-      expect(getRoleHome('admin')).toBe('/admin');
-      expect(getRoleHome('admin', '/check-in-out')).toBe('/admin');
-      expect(getRoleHome('admin', '/staff/history')).toBe('/admin');
-      expect(getRoleHome('admin', '/lots/lot-central')).toBe('/admin');
-      expect(getRoleHome('admin', '/find')).toBe('/admin');
-      expect(getRoleHome('admin', '/admin/lots')).toBe('/admin/lots');
-    });
-
-    it('Staff role is never redirected to Admin (/admin) or Customer (/lots/lot-central) pages', () => {
-      expect(getRoleHome('staff')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/admin')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/admin/staff')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/lots/lot-central')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/staff/history')).toBe('/staff/history');
     });
   });
 });
