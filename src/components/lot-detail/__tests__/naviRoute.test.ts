@@ -143,6 +143,23 @@ describe('naviRoute (AAA Pattern)', () => {
       }
     });
 
+    it.each([
+      ['G', -41.4, [-35.8, -21.8]],
+      ['H', 41.4, [35.8, -21.8]],
+    ] as const)('reaches corner slot %s01 past the lane end along the lanes, not through the rows', (rowCode, x, laneEnd) => {
+      // Arrange: the live layout puts G01/H01 (and O01/P01 on B2) at z = -22.95, beyond the north lane
+      const target = { rowCode, position: { x, z: -22.95 } };
+
+      // Act
+      const route = buildUndergroundRoute(0, target);
+
+      // Assert
+      expect(route.slice(0, 2)).toEqual([[-24, 21], [-24, 11]]);
+      expect(route).toContainEqual(laneEnd);
+      expect(route[route.length - 1]).toEqual([x, -22.95]);
+      route.slice(2, -1).forEach((p, i) => expect(p[0] === route[i + 1][0] || p[1] === route[i + 1][1]).toBe(true));
+    });
+
     it('routes directly to west EV row G via south-west turn', () => {
       const target = { rowCode: 'G', position: { x: -41.4, z: -10.8 } };
       const route = buildUndergroundRoute(0, target);
