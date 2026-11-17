@@ -588,7 +588,9 @@ export const bookingService = {
         ...booking,
         floorNumber: slot.floorNumber,
         floorName: slot.floorName,
-        status: booking.status === 'confirmed' && slot.status === 'occupied'
+        // An occupied slot only means "parked" once the booking has started; before that another car is on it
+        // and the driver must still be able to cancel.
+        status: booking.status === 'confirmed' && slot.status === 'occupied' && Date.now() >= new Date(dto.startTime).getTime()
           ? 'active'
           : booking.status,
       };

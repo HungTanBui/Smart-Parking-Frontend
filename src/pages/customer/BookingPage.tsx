@@ -50,6 +50,12 @@ import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
 import { paymentService, PaymentType } from '@/services/api/payment.service';
 import { toast } from 'sonner';
+import { ApiError } from '@/services/api/apiClient';
+import {
+  ReservationConflictDialog,
+  isConflictingReservation,
+  type ConflictingReservation,
+} from '@/components/booking/ReservationConflictDialog';
 
 /**
  * 8 Parking Regulations with Vietnamese text and highlights on key parts
@@ -219,6 +225,9 @@ export const BookingPage: React.FC = () => {
   const [currentStep, setCurrentStep] = useState<1 | 2>(1);
   // Reuse a pending reservation after a payment retry instead of creating duplicates.
   const [pendingPaymentBooking, setPendingPaymentBooking] = useState<BookingReservation | null>(null);
+  const [conflict, setConflict] = useState<ConflictingReservation | null>(null);
+  const [conflictBusy, setConflictBusy] = useState(false);
+  const [conflictError, setConflictError] = useState<string | null>(null);
   const [isResumingExistingBooking, setIsResumingExistingBooking] = useState(false);
   const [isRegulationsModalOpen, setIsRegulationsModalOpen] = useState<boolean>(false);
   const [isPriceDetailExpanded, setIsPriceDetailExpanded] = useState<boolean>(true);
@@ -831,9 +840,36 @@ export const BookingPage: React.FC = () => {
       toast.success(`Tạo đơn đặt chỗ ${booking.bookingCode} thành công!`);
       window.location.href = payosUrl;
     } catch (err: any) {
+      if (
+        err instanceof ApiError
+        && (err.code === 'PLATE_TIME_CONFLICT' || err.code === 'ACTIVE_RESERVATION_EXISTS')
+        && isConflictingReservation(err.data)
+      ) {
+        // The car already holds a place in this window: show which booking and offer to cancel it first.
+        setConflictError(null);
+        setConflict(err.data);
+        return;
+      }
       toast.error(err?.message || 'Không thể hoàn tất thanh toán. Đơn đặt chỗ vẫn được giữ để bạn thử lại.');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleCancelConflictAndRebook = async () => {
+    if (!conflict) return;
+    setConflictBusy(true);
+    setConflictError(null);
+    try {
+      await bookingService.cancelBooking(conflict.reservationId);
+      // The refund is decided by the server at cancel time, so do not repeat the earlier estimate here.
+      toast.success(`Đã huỷ vé ${conflict.reservationCode}. Số tiền hoàn (nếu có) xem trong lịch sử đặt chỗ.`);
+      setConflict(null);
+      await handleProceedToPayment();
+    } catch (err: any) {
+      setConflictError(err?.message || 'Không huỷ được vé cũ. Vui lòng thử lại hoặc xem trong lịch sử đặt chỗ.');
+    } finally {
+      setConflictBusy(false);
     }
   };
 
@@ -1009,7 +1045,7 @@ export const BookingPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-medium">
           <ShieldCheck className="size-3.5 shrink-0" />
-          <span>Miễn phí hủy trước 60 phút</span>
+          <span>Hoàn 100% nếu huỷ trước giờ bắt đầu hơn 1 giờ</span>
         </div>
       </div>
     </div>
@@ -1212,7 +1248,7 @@ export const BookingPage: React.FC = () => {
             </div>
             <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
               <ShieldCheck className="size-3.5 shrink-0" />
-              <span>Miễn phí hủy trước 60 phút (Hoàn 100% ví)</span>
+              <span>Huỷ trước giờ bắt đầu hơn 1 giờ: hoàn 100% (tiền mặt hoàn tại quầy). Dưới 1 giờ: không hoàn. Dưới 15 phút: không huỷ được.</span>
             </div>
             <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
               <Clock className="size-3.5 shrink-0" />
@@ -2377,6 +2413,20 @@ export const BookingPage: React.FC = () => {
       )}
 
       {/* Modal toàn bộ 8 quy định bãi đỗ xe */}
+      {conflict && (
+        <ReservationConflictDialog
+          conflict={conflict}
+          busy={conflictBusy}
+          error={conflictError}
+          onCancelAndRebook={handleCancelConflictAndRebook}
+          onViewHistory={() => {
+            setConflict(null);
+            navigate('/booking?tab=history');
+          }}
+          onClose={() => setConflict(null)}
+        />
+      )}
+
       {isRegulationsModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"

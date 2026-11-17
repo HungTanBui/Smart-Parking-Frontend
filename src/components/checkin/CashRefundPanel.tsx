@@ -57,7 +57,7 @@ export const CashRefundPanel: React.FC<CashRefundPanelProps> = ({ lotId }) => {
       setTarget(null);
       setNote('');
     } catch (err) {
-      const code = (err as { errorCode?: string | null })?.errorCode;
+      const code = (err as { code?: string | null })?.code;
       if (code === 'CASH_REFUND_ALREADY_PAID' || code === 'CASH_REFUND_NOT_FOUND') {
         // Someone else already handed it out (or it is gone): the row must not stay payable.
         setItems((prev) => (prev ?? []).filter((r) => r.id !== target.id));

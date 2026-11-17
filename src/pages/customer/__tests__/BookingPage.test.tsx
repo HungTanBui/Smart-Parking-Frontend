@@ -18,6 +18,7 @@ import BookingHistoryPage from '../BookingHistoryPage';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService } from '@/services/api/payment.service';
+import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
 
 vi.mock('@/services/realtime/signalr.service', () => ({
@@ -578,6 +579,61 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(payosSpy).toHaveBeenCalledTimes(2);
     });
     expect(createSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['PLATE_TIME_CONFLICT', 'ACTIVE_RESERVATION_EXISTS'])('cancels the conflicting booking before retrying checkout for %s', async (code) => {
+    const conflictData = {
+      reservationId: 'old-booking-1',
+      reservationCode: 'RES-OLD',
+      parkingLotName: 'Bãi xe cũ',
+      slotCode: 'A-01',
+      plateNumber: '51H-888.88',
+      status: 'Confirmed',
+      startTime: '2026-11-18T02:00:00Z',
+      endTime: '2026-11-18T05:00:00Z',
+      canCancel: true,
+      refundPercent: 100,
+      cancelNote: 'Huỷ bây giờ được hoàn 100% vào ví.',
+    };
+    const createSpy = vi.mocked(bookingService.createBooking).mockRejectedValueOnce(
+      new ApiError('Xe đã có lượt đặt trùng giờ.', 409, undefined, code, undefined, conflictData)
+    );
+    const cancelSpy = vi.mocked(bookingService.cancelBooking);
+    const cancelImplementation = cancelSpy.getMockImplementation()!;
+    let finishCancel!: () => void;
+    const cancellation = new Promise<void>((resolve) => { finishCancel = resolve; });
+    cancelSpy.mockImplementationOnce(async (id) => {
+      await cancellation;
+      return cancelImplementation(id);
+    });
+    const payosSpy = vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
+      success: false,
+      message: 'Không thể tạo liên kết PayOS.',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=lot-outdoor&slotCode=I07']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+    await screen.findAllByText('51H-888.88');
+    fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+    fireEvent.click(screen.getByTestId('payment-option-payos'));
+    fireEvent.click(screen.getByRole('button', { name: /Thanh toán & Hiển thị mã QR/i }));
+
+    expect(await screen.findByRole('dialog', { name: 'Xe đã có lượt đặt trùng giờ' })).toHaveTextContent('RES-OLD');
+    expect(payosSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Huỷ vé cũ và đặt vé này' }));
+    expect(cancelSpy).toHaveBeenCalledExactlyOnceWith('old-booking-1');
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Đang huỷ…' })).toBeDisabled();
+
+    await act(async () => { finishCancel(); });
+
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2));
+    expect(createSpy.mock.calls[1]).toEqual(createSpy.mock.calls[0]);
+    expect(payosSpy).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'Xe đã có lượt đặt trùng giờ' })).not.toBeInTheDocument();
   });
 
   it('starts VNPay checkout directly from the selected payment method', async () => {

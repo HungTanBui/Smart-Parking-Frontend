@@ -1,3 +1,4 @@
+import { ApiError } from '@/services/api/apiClient';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
@@ -63,10 +64,10 @@ describe('CashRefundPanel', () => {
     expect(screen.getAllByText(/RES-100/).length).toBeGreaterThan(0);
   });
 
-  it('drops the row when another staff already paid it out (errorCode)', async () => {
+  it('drops the row when another staff already paid it out (ApiError.code, 409)', async () => {
     vi.spyOn(paymentService, 'getPendingCashRefunds').mockResolvedValue({ success: true, message: '', data: [refund] });
     vi.spyOn(paymentService, 'markCashRefundPaidOut').mockRejectedValue(
-      Object.assign(new Error('Khoản hoàn này đã được chi.'), { errorCode: 'CASH_REFUND_ALREADY_PAID' }));
+      new ApiError('Khoản hoàn này đã được chi.', 409, undefined, 'CASH_REFUND_ALREADY_PAID'));
     render(<CashRefundPanel lotId="lot-1" />);
     await openPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Đã trả tiền' }));

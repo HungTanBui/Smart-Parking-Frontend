@@ -424,9 +424,11 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
       });
 
       it.each([
-        ['Occupied', 'active'],
-        ['Reserved', 'confirmed'],
-      ])('uses the slot state %s to determine check-in status', async (slotStatus, expectedStatus) => {
+        ['Occupied', '2026-11-09T02:00:00Z', 'active'],
+        ['Occupied', '2026-11-09T01:00:00Z', 'confirmed'],
+        ['Reserved', '2026-11-09T02:00:00Z', 'confirmed'],
+      ])('uses the slot state %s at %s to determine check-in status %s', async (slotStatus, now, expectedStatus) => {
+        vi.spyOn(Date, 'now').mockReturnValue(new Date(now).getTime());
         vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
           success: true,
           message: 'OK',
