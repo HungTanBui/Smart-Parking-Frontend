@@ -13,6 +13,7 @@ import { bus } from './building/core/EventBus.js';
 // @ts-ignore
 import { generateBuildingSlots } from './building/data/buildingConfig.js';
 import { ParkingSpotService, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
+import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 
 interface ParkingCanvasProps {
   lotId?: string;
@@ -28,6 +29,8 @@ interface ParkingCanvasProps {
   focusSlot?: { code: string } | null;
   /** In reservation mode, show slot status colors (available, occupied, reserved, EV) */
   showSlotStatusColors?: boolean;
+  /** Optional status overrides (e.g. when filtering slots by time range). */
+  slotStatusOverrides?: Record<string, string> | null;
 }
 
 const lotJsonConfigCache: Record<string, any> = {};
@@ -44,6 +47,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   isOutdoor: isOutdoorProp,
   focusSlot,
   showSlotStatusColors = false,
+  slotStatusOverrides = null,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
@@ -54,15 +58,37 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
     onSlotSelectRef.current = onSlotSelect;
   }, [onSlotSelect]);
 
+  const slotStatusOverridesRef = useRef(slotStatusOverrides);
+  useEffect(() => {
+    slotStatusOverridesRef.current = slotStatusOverrides;
+  }, [slotStatusOverrides]);
+
   // Reliable bus listener for slot selection from 3D canvas
   useEffect(() => {
     const unsub = bus.on('slot:selected', (slot: any) => {
+      const overrides = slotStatusOverridesRef.current;
+      if (overrides && slot?.id) {
+        const effective = resolveEffectiveSlotData(
+          { status: slot.status || 'available', plate: slot.vehicle?.plate ?? null },
+          overrides,
+          String(slot.id),
+          slot.floorIndex ?? floorId ?? null
+        );
+        if (effective) {
+          onSlotSelectRef.current?.({
+            ...slot,
+            status: effective.status,
+            vehicle: effective.plate ? slot.vehicle : null,
+          });
+          return;
+        }
+      }
       onSlotSelectRef.current?.(slot);
     });
     return () => {
       unsub?.();
     };
-  }, []);
+  }, [floorId]);
 
   // Prevent mouse wheel inside 3D canvas from scrolling the outer webpage
   useEffect(() => {

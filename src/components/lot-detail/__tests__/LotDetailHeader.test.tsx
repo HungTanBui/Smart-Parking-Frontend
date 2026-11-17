@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { LotDetailHeader } from '../LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -17,6 +18,8 @@ vi.mock('react-router-dom', async () => {
 describe('LotDetailHeader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.clear();
+    useParkingLotStore.getState().setRememberedLotPath(null);
     useUserStore.getState().logout();
     useThemeStore.setState({ theme: 'dark' });
   });
@@ -195,5 +198,17 @@ describe('LotDetailHeader', () => {
     const indicator = screen.getByTestId('header-tab-indicator');
     expect(indicator).toBeInTheDocument();
     expect(indicator).toHaveClass('bg-[var(--primary)]');
+  });
+
+  it('should navigate back to the remembered lot path instead of /find when clicking Tìm bãi', () => {
+    useParkingLotStore.getState().setRememberedLotPath('/lots/lot-outdoor?view=2d');
+    render(
+      <MemoryRouter>
+        <LotDetailHeader activeTab="booking" />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByText('Tìm bãi'));
+    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-outdoor?view=2d');
   });
 });

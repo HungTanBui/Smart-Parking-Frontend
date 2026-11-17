@@ -11,6 +11,7 @@ import { buildGuideRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { slotStatusLabel } from './slotStatusLabel';
 import { getSlotVisuals } from '@/utils/slotVisuals';
+import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 import { useUserStore } from '@/stores/useUserStore';
 
 // Kept here so existing imports of the lot A map keep working
@@ -23,6 +24,8 @@ interface ParkingSVGMapProps {
   onSlotSelect?: (slot: any) => void;
   className?: string;
   isStaff?: boolean;
+  /** Optional status overrides (e.g. from time-range availability filter) */
+  slotStatusOverrides?: Record<string, string> | null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -245,7 +248,8 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   selectedSlotId,
   onSlotSelect,
   className = '',
-  isStaff = false
+  isStaff = false,
+  slotStatusOverrides = null,
 }) => {
   // 1. Nguồn dữ liệu slot đồng bộ 100% với mô hình 3D
   const allSlots = useMemo(() => generateBuildingSlots(), []);
@@ -359,7 +363,8 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
     } else {
       setSuppressedHoverId(null);
       setInternalSelectedId(cleanId);
-      const live = liveSlotsMap[cleanId] || liveSlotsMap[slot.id];
+      const base = liveSlotsMap[cleanId] || liveSlotsMap[slot.id];
+      const live = resolveEffectiveSlotData(base, slotStatusOverrides, cleanId, activeFloorIndex);
       const effStatus = live ? live.status : (slot.status || 'available');
       const eff = {
         ...slot,
@@ -373,7 +378,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
       };
       onSlotSelect?.(eff);
     }
-  }, [activeSelectedId, handleClearSelection, liveSlotsMap, onSlotSelect]);
+  }, [activeSelectedId, activeFloorIndex, handleClearSelection, liveSlotsMap, slotStatusOverrides, onSlotSelect]);
 
   // Xử lý hover vào slot
   const handleHover = useCallback((id: string) => {
@@ -485,9 +490,10 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   const guidePathRef = useRef<SVGPathElement>(null);
   const userRole = useUserStore((s) => s.role);
   const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
-  const guideTarget = floorSlots.find(
-    (s: any) => s.id === activeSelectedId && (liveSlotsMap[s.id]?.status ?? s.status) === 'available',
-  );
+  const guideTarget = floorSlots.find((s: any) => {
+    const eff = resolveEffectiveSlotData(liveSlotsMap[s.id], slotStatusOverrides, s.id, activeFloorIndex);
+    return s.id === activeSelectedId && (eff?.status ?? s.status) === 'available';
+  });
   const shouldShowNavi = !isEffectiveStaff && Boolean(guideTarget);
 
   return (
@@ -591,7 +597,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
           <ParkingSlotItem
             key={slot.id}
             slot={slot}
-            liveData={liveSlotsMap[slot.id]}
+            liveData={resolveEffectiveSlotData(liveSlotsMap[slot.id], slotStatusOverrides, slot.id, activeFloorIndex)}
             isSelected={activeSelectedId === slot.id}
             isHovered={hoveredSlotId === slot.id && suppressedHoverId !== slot.id}
             onSelect={handleSlotClick}

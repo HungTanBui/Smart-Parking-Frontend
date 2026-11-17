@@ -30,6 +30,7 @@ import WalletPage from './pages/customer/wallet/WalletPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useUserStore';
+import { useParkingLotStore } from './stores/useParkingLotStore';
 import { Toaster } from 'sonner';
 import NaviChatbot from './components/landing/NaviChatbot';
 import BottomNavigationBar from './components/common/BottomNavigationBar';
@@ -48,6 +49,11 @@ const HistoryRoute: React.FC = () => {
     return <StaffSessionHistoryPage />;
   }
   return <Navigate to="/booking?tab=history" replace />;
+};
+
+const LotsIndexRoute: React.FC = () => {
+  const rememberedLotPath = useParkingLotStore((s) => s.rememberedLotPath);
+  return <Navigate to={rememberedLotPath || '/find'} replace />;
 };
 
 /**
@@ -160,7 +166,7 @@ export const AppRoutes: React.FC = () => (
       path="/lots"
       element={
         <ProtectedRoute allowedRoles={['admin', 'user', 'guest']}>
-          <Navigate to="/find" replace />
+          <LotsIndexRoute />
         </ProtectedRoute>
       }
     />

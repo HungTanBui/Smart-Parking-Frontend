@@ -32,7 +32,7 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     vi.clearAllMocks();
   });
 
-  it('renders fallback information when facilityInfo is not provided', () => {
+  it('renders neutral loading placeholder without Lot A fallback when facilityInfo is not provided', () => {
     // Arrange & Act
     render(
       <LotDetailSidebar
@@ -41,9 +41,10 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
       />
     );
 
-    // Assert
-    expect(screen.getByText('Bãi xe nhiều tầng A')).toBeInTheDocument();
-    expect(screen.getByText(/332 Tô Hiến Thành/)).toBeInTheDocument();
+    // Assert: Must NOT flash Lot A name, address, or image
+    expect(screen.getByLabelText('Đang tải thông tin bãi xe')).toBeInTheDocument();
+    expect(screen.queryByText('Bãi xe nhiều tầng A')).not.toBeInTheDocument();
+    expect(screen.queryByText(/332 Tô Hiến Thành/)).not.toBeInTheDocument();
     expect(screen.queryByText('Đang mở cửa')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Quay lại/i })).not.toBeInTheDocument();
   });
@@ -143,7 +144,7 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.queryByText('Bãi Xe Thông Minh Q1 - Hình ảnh thực tế')).not.toBeInTheDocument();
   });
 
-  it('falls back to default image on image load error', () => {
+  it('renders neutral placeholder without Lot A fallback on image load error', () => {
     // Arrange
     render(
       <LotDetailSidebar
@@ -158,7 +159,8 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     fireEvent.error(img);
 
     // Assert
-    expect(img.src).toContain('/parking_cctv.jpg');
+    expect(screen.getByText('Không thể tải hình ảnh bãi xe')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Bãi Xe Thông Minh Q1' })).not.toBeInTheDocument();
   });
 
   it('opens Google Maps when clicking the directions button', () => {

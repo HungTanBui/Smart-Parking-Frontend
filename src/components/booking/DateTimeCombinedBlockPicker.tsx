@@ -1,6 +1,7 @@
-import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { CalendarDays, Clock, AlertTriangle, LogIn, LogOut} from 'lucide-react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { Clock, AlertTriangle, LogIn, LogOut} from 'lucide-react';
 import { BlendedStepperBlock } from './BlendedStepperBlock';
+import { ThemedDatePicker } from '../common/ThemedDatePicker';
 
 export interface DateTimeCombinedBlockPickerProps {
   dateValue: string; // "YYYY-MM-DD"
@@ -45,18 +46,6 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
   onAutoAdvanceEndDate,
   onResetTimePlusOneHour,
 }) => {
-  const dateInputRef = useRef<HTMLInputElement>(null);
-
-  const openDatePicker = () => {
-    const dateInput = dateInputRef.current;
-    if (!dateInput) return;
-    if (typeof dateInput.showPicker === 'function') {
-      dateInput.showPicker();
-    } else {
-      dateInput.focus();
-    }
-  };
-
   // ── TIME LOGIC (Cycles 23 -> 00 -> 01 without hard-locking) ─────────────
   const parseTime = (val: string) => {
     const [hStr, mStr] = (val || '09:00').split(':');
@@ -157,34 +146,20 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
             >
               Ngày
             </label>
-            <div className="relative flex items-center">
-              <input
-                ref={dateInputRef}
-                id={`${idPrefix}-date`}
-                type="date"
-                lang="vi"
-                value={dateValue}
-                min={minDate}
-                disabled={disabled}
-                aria-label={`Ngày đặt chỗ - ${label}`}
-                onChange={(event) => {
-                  const nextDate = event.target.value;
-                  if (nextDate && (!minDate || nextDate >= minDate)) {
-                    onDateChange(nextDate);
-                  }
-                }}
-                className="appearance-none w-44 h-9 pl-3 pr-10 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-bold text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] disabled:opacity-50"
-              />
-              <button
-                type="button"
-                onClick={openDatePicker}
-                disabled={disabled}
-                aria-label={`Chọn ngày - ${label}`}
-                className="absolute right-1 h-7 w-7 rounded-lg flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 disabled:opacity-50"
-              >
-                <CalendarDays className="size-4" aria-hidden="true" />
-              </button>
-            </div>
+            <ThemedDatePicker
+              id={`${idPrefix}-date`}
+              value={dateValue}
+              min={minDate}
+              disabled={disabled}
+              enforceMinOnChange={true}
+              inputAriaLabel={`Ngày đặt chỗ - ${label}`}
+              buttonAriaLabel={`Chọn ngày - ${label}`}
+              inputClassName="appearance-none w-44 h-9 pl-3 pr-10 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-bold text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] disabled:opacity-50 cursor-pointer"
+              buttonClassName="absolute right-1 h-7 w-7 rounded-lg flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 disabled:opacity-50 cursor-pointer"
+              iconClassName="size-4"
+              dropdownTestId={`${idPrefix}-date-dropdown`}
+              onChange={onDateChange}
+            />
           </div>
 
         {/* Vertical Divider between Date and Time */}

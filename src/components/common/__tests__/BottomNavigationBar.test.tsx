@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { BottomNavigationBar } from '../BottomNavigationBar';
 import { useUserStore } from '@/stores/useUserStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -23,6 +24,8 @@ const renderAt = (path: string) =>
 describe('BottomNavigationBar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.clear();
+    useParkingLotStore.getState().setRememberedLotPath(null);
     useUserStore.getState().logout();
   });
 
@@ -111,6 +114,14 @@ describe('BottomNavigationBar', () => {
 
     renderAt('/register');
     expect(screen.queryByTestId('bottom-nav')).not.toBeInTheDocument();
+  });
+
+  it('navigates to the remembered lot path on Tìm bãi tap when a lot was previously selected', () => {
+    useParkingLotStore.getState().setRememberedLotPath('/lots/lot-diagonal?view=2d');
+    renderAt('/vehicles');
+
+    fireEvent.click(screen.getByText('Tìm bãi'));
+    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-diagonal?view=2d');
   });
 });
 

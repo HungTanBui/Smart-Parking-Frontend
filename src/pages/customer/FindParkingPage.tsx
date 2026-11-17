@@ -685,6 +685,10 @@ export default function FindParkingPage() {
 
   // Navi's "Bảng giá" chip asks about the lot shown in the detail panel
   const setActiveLot = useParkingLotStore((st) => st.setActiveLot);
+  const setRememberedLotPath = useParkingLotStore((st) => st.setRememberedLotPath);
+  useEffect(() => {
+    setRememberedLotPath(null);
+  }, [setRememberedLotPath]);
   useEffect(() => {
     setActiveLot(selectedLot && lotDetails ? { id: selectedLot.id, name: lotDetails.name } : null);
   }, [selectedLot, lotDetails, setActiveLot]);

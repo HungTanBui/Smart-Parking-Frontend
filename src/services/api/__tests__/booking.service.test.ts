@@ -5,7 +5,12 @@ import {
   addOneMonth,
   BackendReservationDto,
   toBooking,
+  normalizeBookingSlotCode,
+  extractSlotFloorNumber,
+  slotCodeMatchesTarget,
+  doTimeIntervalsOverlap,
 } from '../booking.service';
+import { resolveEffectiveSlotData, setSlotOverrideKeys } from '@/utils/slotTimeOverride';
 import { bookingApiClient, parkingApiClient } from '../apiClient';
 
   describe('bookingService (Backend API Client & Domain Utilities)', () => {
@@ -543,6 +548,115 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         const res = await bookingService.cancelBooking('res-123');
         expect(patchSpy).toHaveBeenCalledWith('/reservations/res-123/cancel');
         expect(res.status).toBe('canceled');
+      });
+    });
+
+    describe('Availability & Slot Schedule Queries (Unwrapped Simple JSON)', () => {
+      const sampleLotId = '11111111-1111-1111-1111-111111111111';
+
+      it('fetches available slots from /reservations/availability returning an unwrapped array', async () => {
+        const expectedSlots = [
+          {
+            id: 'slot-1',
+            slotCode: 'A-01',
+            floorNumber: 0,
+            zoneName: 'Zone A',
+            slotType: 'standard',
+          },
+          {
+            id: 'slot-2',
+            slotCode: 'EV-01',
+            floorNumber: 0,
+            zoneName: 'Zone EV',
+            slotType: 'ev',
+          },
+        ];
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce(expectedSlots as any);
+
+        const result = await bookingService.getAvailability(
+          sampleLotId,
+          '2026-11-20T03:00:00.000Z',
+          '2026-11-20T05:00:00.000Z',
+          0
+        );
+
+        expect(getSpy).toHaveBeenCalledWith(
+          `/reservations/availability?lotId=${sampleLotId}&startTime=2026-11-20T03%3A00%3A00.000Z&endTime=2026-11-20T05%3A00%3A00.000Z&floor=0`
+        );
+        expect(result).toEqual(expectedSlots);
+      });
+
+      it('resolves lot-diagonal slug before calling /reservations/schedules and maps local time', async () => {
+        const diagonalId = '44444444-4444-4444-4444-444444444444';
+        vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          data: [
+            {
+              id: diagonalId,
+              name: 'Bãi xe ngoài trời D',
+              code: 'LOT-D',
+            },
+          ],
+        } as any);
+
+        const startIso = '2026-11-20T02:00:00.000Z';
+        const endIso = '2026-11-20T04:30:00.000Z';
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce([
+          {
+            slotCode: 'D-01',
+            startTime: startIso,
+            endTime: endIso,
+          },
+        ] as any);
+
+        const schedules = await bookingService.getSlotSchedules(
+          'lot-diagonal',
+          '2026-11-20T00:00:00.000Z',
+          '2026-11-20T23:59:59.000Z',
+          'd-01'
+        );
+
+        expect(getSpy).toHaveBeenCalledWith(
+          `/reservations/schedules?lotId=${diagonalId}&from=2026-11-20T00%3A00%3A00.000Z&to=2026-11-20T23%3A59%3A59.000Z&slotCode=D-01`
+        );
+        expect(schedules).toHaveLength(1);
+        expect(schedules[0]).toMatchObject({
+          slotCode: 'D-01',
+          normalizedSlotCode: 'D01',
+          startTime: startIso,
+          endTime: endIso,
+        });
+        expect(schedules[0].startTimeLocal).toMatch(/^\d{2}:\d{2}$/);
+        expect(schedules[0].endTimeLocal).toMatch(/^\d{2}:\d{2}$/);
+      });
+
+      it('normalizes booking slot codes, isolates multi-floor overrides, and treats half-open [start, end) boundaries accurately', () => {
+        expect(normalizeBookingSlotCode(' a-01 ')).toBe('A01');
+        expect(normalizeBookingSlotCode('EV-02')).toBe('EV02');
+        expect(extractSlotFloorNumber('G-A01')).toBe(0);
+        expect(extractSlotFloorNumber('B1-A01')).toBe(0);
+        expect(extractSlotFloorNumber('B2-A01')).toBe(1);
+        expect(extractSlotFloorNumber('1-A01')).toBe(1);
+        expect(extractSlotFloorNumber('A-01')).toBeNull();
+
+        expect(slotCodeMatchesTarget('G-A01', 'A01', 0)).toBe(true);
+        expect(slotCodeMatchesTarget('G-A01', 'A01', 1)).toBe(false);
+        expect(slotCodeMatchesTarget('A-01', 'A01', 1)).toBe(true);
+
+        const multiFloorOverrides: Record<string, string> = {};
+        setSlotOverrideKeys(multiFloorOverrides, 'G-A01', 'reserved', 0);
+        setSlotOverrideKeys(multiFloorOverrides, '1-A01', 'available', 1);
+        expect(resolveEffectiveSlotData({ status: 'available' }, multiFloorOverrides, 'A01', 0)?.status).toBe('reserved');
+        expect(resolveEffectiveSlotData({ status: 'occupied' }, multiFloorOverrides, 'A01', 1)?.status).toBe('available');
+
+        const s1 = Date.parse('2026-11-20T09:00:00.000Z');
+        const e1 = Date.parse('2026-11-20T10:00:00.000Z');
+        const s2 = Date.parse('2026-11-20T10:00:00.000Z');
+        const e2 = Date.parse('2026-11-20T11:00:00.000Z');
+        const sOverlap = Date.parse('2026-11-20T09:30:00.000Z');
+
+        expect(doTimeIntervalsOverlap(s1, e1, s2, e2)).toBe(false);
+        expect(doTimeIntervalsOverlap(s1, e1, sOverlap, e2)).toBe(true);
       });
     });
   });

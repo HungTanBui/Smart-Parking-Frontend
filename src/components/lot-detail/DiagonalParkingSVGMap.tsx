@@ -6,6 +6,7 @@ import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { LayoutGridSpot } from '@/domain/entities';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { getSlotVisuals } from '@/utils/slotVisuals';
+import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 import { useUserStore } from '@/stores/useUserStore';
 import { buildDiagonalRoute, walkFacing } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
@@ -23,6 +24,7 @@ interface DiagonalParkingSVGMapProps {
   batchSelectedSpotIds?: string[];
   isEditable?: boolean;
   isStaff?: boolean;
+  slotStatusOverrides?: Record<string, string> | null;
 }
 
 type LiveSlot = { status: string; plate?: string | null };
@@ -525,6 +527,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
   batchSelectedSpotIds = [],
   isEditable = false,
   isStaff = false,
+  slotStatusOverrides = null,
 }) => {
   const allSlots = useMemo(() => DIAGONAL_2D_SLOTS, []);
 
@@ -592,7 +595,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
 
   const handleSlotSelect = useCallback(
     (slot: any) => {
-      const live = liveSlots[slot.id];
+      const live = resolveEffectiveSlotData(liveSlots[slot.id], slotStatusOverrides, slot.id, 0);
       const effStatus = live?.status || slot.status || 'available';
       const effVehicle = live?.plate
         ? { ...(slot.vehicle || {}), plate: live.plate }
@@ -605,7 +608,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
         vehicle: effVehicle,
       });
     },
-    [liveSlots, onSlotSelect]
+    [liveSlots, slotStatusOverrides, onSlotSelect]
   );
 
   const handleHover = useCallback((id: string) => {
@@ -702,7 +705,10 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
   const guidePathRef = useRef<SVGPathElement>(null);
   const guideTarget = isEditable
     ? undefined
-    : allSlots.find((s: any) => s.id === activeSelectedId && (liveSlots[s.id]?.status ?? 'available') === 'available');
+    : allSlots.find((s: any) => {
+        const eff = resolveEffectiveSlotData(liveSlots[s.id], slotStatusOverrides, s.id, 0);
+        return s.id === activeSelectedId && (eff?.status ?? 'available') === 'available';
+      });
   const shouldShowNavi = !isEffectiveStaff && !isEditable && Boolean(guideTarget);
   const guideRoute = useMemo(() => (shouldShowNavi && guideTarget ? buildDiagonalRoute(guideTarget) : null), [shouldShowNavi, guideTarget]);
 
@@ -788,7 +794,7 @@ export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
           <g id="diagonal-slots-layer">
             {allSlots.map((slot) => {
               const adminSpot = adminSpotsMap?.get(slot.id);
-              const liveData = liveSlots[slot.id];
+              const liveData = resolveEffectiveSlotData(liveSlots[slot.id], slotStatusOverrides, slot.id, 0);
               const isSelected = activeSelectedId === slot.id;
               const isBatchSelected = batchSelectedSpotIds.includes(slot.id);
               const isHovered = hoveredSlotId === slot.id;

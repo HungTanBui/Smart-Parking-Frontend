@@ -36,7 +36,15 @@ import { useWalletStore } from '@/stores/useWalletStore';
 import { TopupModal } from '@/pages/customer/wallet/components/TopupModal';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { Vehicle } from '@/domain/entities/vehicle.entity';
-import { bookingService, addOneMonth } from '@/services/api/booking.service';
+import {
+  bookingService,
+  addOneMonth,
+  BookableSlotDto,
+  SlotBookedInterval,
+  normalizeBookingSlotCode,
+  slotCodeMatchesTarget,
+  doTimeIntervalsOverlap,
+} from '@/services/api/booking.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import BookingHistoryView from '@/components/booking/BookingHistoryView';
 import AddVehicleModal from '@/components/vehicle/AddVehicleModal';
@@ -317,7 +325,7 @@ export const BookingPage: React.FC = () => {
     }
   }, [searchParams]);
 
-  // Reservation Schedule State - "Thời gian check-in check-out có thể điều chỉnh ngay trong trang xem lại này"
+  // Reservation Schedule State - initialized from URL query params when coming from LotOverviewPage time filter
   const todayStr = useMemo(() => toLocalDateString(new Date()), []);
   const [initialSchedule] = useState(() => getDefaultBookingSchedule(new Date()));
   const [currentTime, setCurrentTime] = useState(() => Date.now());
@@ -326,18 +334,142 @@ export const BookingPage: React.FC = () => {
     return () => window.clearInterval(interval);
   }, []);
   const [bookingType, setBookingType] = useState<'hourly' | 'monthly'>('hourly');
-  const [bookingDate, setBookingDate] = useState<string>(initialSchedule.startDate);
-  const [endDate, setEndDate] = useState<string>(initialSchedule.endDate);
-  const [startTime, setStartTime] = useState<string>(initialSchedule.startTime);
-  const [endTime, setEndTime] = useState<string>(initialSchedule.endTime);
-  const [savedHourlyEndDate, setSavedHourlyEndDate] = useState<string>(initialSchedule.endDate);
-  const [savedHourlyEndTime, setSavedHourlyEndTime] = useState<string>(initialSchedule.endTime);
+  const [bookingDate, setBookingDate] = useState<string>(() => {
+    const q = searchParams.get('startDate');
+    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : initialSchedule.startDate;
+  });
+  const [endDate, setEndDate] = useState<string>(() => {
+    const q = searchParams.get('endDate');
+    if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return q;
+    const qStart = searchParams.get('startDate');
+    return qStart && /^\d{4}-\d{2}-\d{2}$/.test(qStart) ? qStart : initialSchedule.endDate;
+  });
+  const [startTime, setStartTime] = useState<string>(() => {
+    const q = searchParams.get('startTime');
+    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialSchedule.startTime;
+  });
+  const [endTime, setEndTime] = useState<string>(() => {
+    const q = searchParams.get('endTime');
+    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialSchedule.endTime;
+  });
+  const [savedHourlyEndDate, setSavedHourlyEndDate] = useState<string>(() => {
+    const q = searchParams.get('endDate');
+    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : initialSchedule.endDate;
+  });
+  const [savedHourlyEndTime, setSavedHourlyEndTime] = useState<string>(() => {
+    const q = searchParams.get('endTime');
+    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialSchedule.endTime;
+  });
+  const hasScheduleQueryParam = useMemo(
+    () =>
+      Boolean(
+        searchParams.get('startDate') ||
+          searchParams.get('startTime') ||
+          searchParams.get('endDate') ||
+          searchParams.get('endTime')
+      ),
+    [searchParams]
+  );
+  const shouldPreserveScheduleOnMap =
+    hasScheduleQueryParam ||
+    bookingDate !== initialSchedule.startDate ||
+    endDate !== initialSchedule.endDate ||
+    startTime !== initialSchedule.startTime ||
+    endTime !== initialSchedule.endTime;
+
+  // Fetch booked intervals for the selected slot/dates so user avoids time conflicts
+  const [lotDaySchedules, setLotDaySchedules] = useState<SlotBookedInterval[]>([]);
+  const [hasLoadedLotSchedules, setHasLoadedLotSchedules] = useState(false);
+  const [alternativesState, setAlternativesState] = useState<{
+    key: string;
+    slots: BookableSlotDto[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'new' || isResumingExistingBooking || !lotId || !bookingDate) return;
+    if (typeof bookingService?.getSlotSchedules !== 'function') return;
+
+    let cancelled = false;
+    const effectiveEndDay = endDate >= bookingDate ? endDate : bookingDate;
+    const dayStart = new Date(`${bookingDate}T00:00:00`);
+    const dayEnd = new Date(`${effectiveEndDay}T23:59:59`);
+    if (Number.isNaN(dayStart.getTime()) || Number.isNaN(dayEnd.getTime())) return;
+
+    bookingService
+      .getSlotSchedules(lotId, dayStart.toISOString(), dayEnd.toISOString())
+      .then((schedules) => {
+        if (!cancelled) {
+          setLotDaySchedules(schedules);
+          setHasLoadedLotSchedules(true);
+        }
+      })
+      .catch(() => {
+        // Silent fallback in offline/unit-test environments
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, isResumingExistingBooking, lotId, bookingDate, endDate]);
+
+  const selectedSlotSchedules = useMemo(() => {
+    if (!hasLoadedLotSchedules) return undefined;
+    return lotDaySchedules.filter((s) => slotCodeMatchesTarget(s.slotCode, slotCode, floorNumber));
+  }, [hasLoadedLotSchedules, lotDaySchedules, slotCode, floorNumber]);
 
   // Time validity check
   const startDateTimeObj = useMemo(() => new Date(`${bookingDate}T${startTime}:00`), [bookingDate, startTime]);
   const endDateTimeObj = useMemo(() => new Date(`${endDate}T${endTime}:00`), [endDate, endTime]);
   const diffMs = useMemo(() => endDateTimeObj.getTime() - startDateTimeObj.getTime(), [endDateTimeObj, startDateTimeObj]);
   const diffMinutes = useMemo(() => Math.round(diffMs / 60000), [diffMs]);
+
+  const slotConflictInterval = useMemo(() => {
+    if (isResumingExistingBooking || !selectedSlotSchedules || selectedSlotSchedules.length === 0) return null;
+    const startMs = startDateTimeObj.getTime();
+    const endMs = endDateTimeObj.getTime();
+    if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) return null;
+
+    return (
+      selectedSlotSchedules.find((interval) =>
+        doTimeIntervalsOverlap(startMs, endMs, Date.parse(interval.startTime), Date.parse(interval.endTime))
+      ) ?? null
+    );
+  }, [isResumingExistingBooking, selectedSlotSchedules, startDateTimeObj, endDateTimeObj]);
+
+  const startTimeMs = startDateTimeObj.getTime();
+  const endTimeMs = endDateTimeObj.getTime();
+  const conflictWindowKey =
+    slotConflictInterval &&
+    typeof bookingService?.getAvailability === 'function' &&
+    !Number.isNaN(startTimeMs) &&
+    !Number.isNaN(endTimeMs) &&
+    endTimeMs > startTimeMs
+      ? `${lotId}|${startTimeMs}|${endTimeMs}`
+      : null;
+
+  const isLoadingAlternatives = Boolean(conflictWindowKey && alternativesState?.key !== conflictWindowKey);
+  const alternativeSlots =
+    conflictWindowKey && alternativesState?.key === conflictWindowKey ? alternativesState.slots : [];
+
+  useEffect(() => {
+    if (!conflictWindowKey) return;
+
+    let cancelled = false;
+    bookingService
+      .getAvailability(lotId, new Date(startTimeMs).toISOString(), new Date(endTimeMs).toISOString())
+      .then((freeSlots) => {
+        if (!cancelled) {
+          setAlternativesState({ key: conflictWindowKey, slots: freeSlots.slice(0, 8) });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAlternativesState({ key: conflictWindowKey, slots: [] });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [conflictWindowKey, lotId, startTimeMs, endTimeMs]);
 
   const timeErrorNotice = useMemo(() => {
     if (bookingType === 'monthly') return null;
@@ -624,7 +756,7 @@ export const BookingPage: React.FC = () => {
       ? 'Số điện thoại không hợp lệ (ví dụ: 0988 123 456).'
       : null;
   const canProceedToPaymentStep =
-    !timeErrorNotice && !contactPhoneError && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone;
+    !timeErrorNotice && !slotConflictInterval && !contactPhoneError && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone;
 
   const { wallet, fetchWallet, pay, isActionLoading } = useWalletStore();
   const [paymentMethod, setPaymentMethod] = useState<'payos' | 'wallet' | 'vnpay'>(() => {
@@ -660,6 +792,10 @@ export const BookingPage: React.FC = () => {
     }
     if (!pendingPaymentBooking && timeErrorNotice) {
       toast.error('Vui lòng kiểm tra lại thời gian đặt chỗ.');
+      return;
+    }
+    if (!pendingPaymentBooking && slotConflictInterval) {
+      toast.error(`Ô ${slotCode} đã có lịch đặt từ ${slotConflictInterval.startTimeLocal} đến ${slotConflictInterval.endTimeLocal}. Vui lòng đổi giờ hoặc chọn ô trống khác.`);
       return;
     }
     if (!pendingPaymentBooking && contactPhoneError) {
@@ -928,9 +1064,14 @@ export const BookingPage: React.FC = () => {
         <button
           type="button"
           data-testid="btn-change-slot"
-          onClick={() => navigate(
-            `/lots/${encodeURIComponent(lotRouteId)}?view=2d&slot=${encodeURIComponent(slotCode)}&floor=${floorNumber}`
-          )}
+          onClick={() => {
+            const baseUrl = `/lots/${encodeURIComponent(lotRouteId)}?view=2d&slot=${encodeURIComponent(slotCode)}&floor=${floorNumber}`;
+            navigate(
+              shouldPreserveScheduleOnMap
+                ? `${baseUrl}&startDate=${encodeURIComponent(bookingDate)}&startTime=${encodeURIComponent(startTime)}&endDate=${encodeURIComponent(endDate)}&endTime=${encodeURIComponent(endTime)}`
+                : baseUrl
+            );
+          }}
           className="text-xs px-3   hover:underline  text-[var(--primary)] font-semibold  cursor-pointer transition-all shrink-0"
           title="Đổi sang ô đỗ khác"
         >
@@ -1793,6 +1934,89 @@ export const BookingPage: React.FC = () => {
                             onAutoAdvanceEndDate={handleAutoAdvanceEndDate}
                             onResetTimePlusOneHour={handleResetTimePlusOneHour}
                           />
+                        </div>
+                      )}
+
+                      {/* Existing Booked Schedule for Selected Slot + Inline Conflict Switcher */}
+                      {selectedSlotSchedules && (
+                        <div
+                          data-testid="booking-slot-schedule-box"
+                          className={`p-3.5 rounded-xl border text-xs space-y-2.5 ${
+                            slotConflictInterval
+                              ? 'bg-amber-500/10 border-amber-500/35 text-amber-700 dark:text-amber-300'
+                              : 'bg-[var(--bg-surface-2)]/50 border-[var(--border-main)] text-[var(--text-main)]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold inline-flex items-center gap-1.5">
+                              <Clock className="size-3.5 text-[var(--primary)]" />
+                              <span>Lịch đã đặt của ô {slotCode} ({formatToDdMmYy(bookingDate)}):</span>
+                            </span>
+
+                            {selectedSlotSchedules.length === 0 ? (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                Chưa có lịch đặt trùng trong ngày
+                              </span>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {selectedSlotSchedules.map((interval, idx) => (
+                                  <span
+                                    key={`${interval.startTime}-${idx}`}
+                                    className="px-2 py-0.5 rounded-md font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 tabular-nums"
+                                  >
+                                    {interval.startTimeLocal} – {interval.endTimeLocal}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {slotConflictInterval && (
+                            <div className="space-y-2 pt-2 border-t border-amber-500/25">
+                              <div className="flex items-start gap-2 font-medium">
+                                <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-500" />
+                                <span>
+                                  Khung giờ bạn chọn bị trùng với lịch đã đặt ({slotConflictInterval.startTimeLocal} – {slotConflictInterval.endTimeLocal}). Vui lòng điều chỉnh giờ hoặc chọn ô trống khác:
+                                </span>
+                              </div>
+
+                              {isLoadingAlternatives ? (
+                                <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+                                  <RefreshCw className="size-3 animate-spin" />
+                                  <span>Đang tìm các ô trống khác trong khung giờ này...</span>
+                                </div>
+                              ) : alternativeSlots.length > 0 ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[11px] font-semibold text-[var(--text-muted)] mr-1">
+                                    Đổi sang ô trống:
+                                  </span>
+                                  {alternativeSlots.map((alt) => {
+                                    const altCode =
+                                      alt.slotCode.trim().replace(/^(\d+|G|F\d+|B\d+)-/i, '').toUpperCase() ||
+                                      normalizeBookingSlotCode(alt.slotCode) ||
+                                      alt.slotCode;
+                                    const altIsEv = alt.slotType?.toLowerCase().includes('ev') || altCode.includes('EV');
+                                    return (
+                                      <button
+                                        key={alt.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setSlotCode(altCode);
+                                          setFloorNumber(alt.floorNumber);
+                                          setFloorName(alt.floorNumber === 0 ? 'Tầng G' : `Tầng ${alt.floorNumber}`);
+                                          setSlotType(altIsEv ? 'ev' : 'standard');
+                                          toast.success(`Đã chuyển sang ô trống ${altCode}.`);
+                                        }}
+                                        className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] transition-colors cursor-pointer"
+                                      >
+                                        {altCode} {alt.zoneName ? `(${alt.zoneName})` : ''}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ) : null}
+                            </div>
+                          )}
                         </div>
                       )}
 

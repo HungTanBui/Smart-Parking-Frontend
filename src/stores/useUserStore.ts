@@ -392,6 +392,7 @@ export const useUserStore = create<UserState>((set) => ({
       localStorage.removeItem('spacein_refresh_token');
     }
     useParkingLotStore.getState().setActiveLot(null);
+    useParkingLotStore.getState().setRememberedLotPath(null);
     useWalletStore.getState().reset();
     useNotificationStore.getState().reset();
     set({

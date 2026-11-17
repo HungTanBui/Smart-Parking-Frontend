@@ -11,6 +11,7 @@ import { buildUndergroundRoute, walkFacing } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { slotStatusLabel } from './slotStatusLabel';
 import { getSlotVisuals } from '@/utils/slotVisuals';
+import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 import { useUserStore } from '@/stores/useUserStore';
 
 export { walkFacing };
@@ -22,6 +23,7 @@ interface UndergroundParkingSVGMapProps {
   onSlotSelect?: (slot: any) => void;
   className?: string;
   isStaff?: boolean;
+  slotStatusOverrides?: Record<string, string> | null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -322,6 +324,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
   onSlotSelect,
   className = '',
   isStaff = false,
+  slotStatusOverrides = null,
 }) => {
   const activeFloorIndex = useMemo(() => {
     if (floorId === null || floorId === undefined) return 0;
@@ -409,7 +412,8 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
     (slot: any) => {
       setInternalSelectedSlotId(slot.id);
       const cleanId = (slot.id || '').replace(/^(\d+|G|F\d+|B1|B2)-/i, '').trim();
-      const live = liveSlotData[cleanId] || liveSlotData[slot.id];
+      const base = liveSlotData[cleanId] || liveSlotData[slot.id];
+      const live = resolveEffectiveSlotData(base, slotStatusOverrides, cleanId, activeFloorIndex);
       const effStatus = live?.status || slot.status || 'available';
       const effVehicle = live?.plate
         ? { ...(slot.vehicle || {}), plate: live.plate }
@@ -433,7 +437,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
         });
       } catch (_) {}
     },
-    [onSlotSelect, activeFloorIndex, lotId, liveSlotData]
+    [onSlotSelect, activeFloorIndex, lotId, liveSlotData, slotStatusOverrides]
   );
 
   const handleClearSelection = useCallback(() => {
@@ -616,7 +620,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
             const cleanId = rawId.replace(/^(\d+|G|F\d+|B1|B2)-/i, '').trim();
             const isSelected = cleanId === activeSelectedSlotId || slot.id === activeSelectedSlotId || displayLabel === activeSelectedSlotId;
             const isHovered = cleanId === hoveredSlotId || slot.id === hoveredSlotId || displayLabel === hoveredSlotId;
-            const live = liveSlotData[cleanId];
+            const live = resolveEffectiveSlotData(liveSlotData[cleanId], slotStatusOverrides, cleanId, activeFloorIndex);
 
             return (
               <ParkingSlotItem

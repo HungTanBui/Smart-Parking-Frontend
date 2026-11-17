@@ -1,6 +1,7 @@
 import React from 'react';
-import { MousePointer, RotateCw, Check, X, ShieldAlert, Eye, Car } from 'lucide-react';
+import { MousePointer, RotateCw, Check, X, ShieldAlert, Eye, Car, Clock, AlertTriangle } from 'lucide-react';
 import { SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
+import { SlotBookedInterval } from '@/services/api/booking.service';
 
 export interface MapLegendProps {
   selectedSpot?: SpotInfo | null;
@@ -10,6 +11,26 @@ export interface MapLegendProps {
   onOpenStaffDetail?: () => void;
   occupiedPlate?: string | null;
   onOpenSessionDetail?: () => void;
+  /** Booked schedule intervals for the selected spot on the inspected day(s). */
+  selectedSpotSchedules?: SlotBookedInterval[];
+  /** Human-readable date label (e.g. "16/11") shown alongside schedules. */
+  scheduleDateLabel?: string;
+  /** Whether slot schedule data is being fetched. */
+  isLoadingSchedules?: boolean;
+  /** True when user has filtered map availability by a future time range. */
+  isTimeFilterActive?: boolean;
+  /** True when the selected spot overlaps a booking in the active time filter. */
+  isConflictingWithFilter?: boolean;
+}
+
+function formatScheduleBadge(interval: SlotBookedInterval): string {
+  const sameDay = interval.startDate && interval.startDate === interval.endDate;
+  if (sameDay) {
+    return `${interval.startTimeLocal} – ${interval.endTimeLocal}`;
+  }
+  const shortStart = interval.startDate ? `${interval.startDate.slice(8, 10)}/${interval.startDate.slice(5, 7)} ` : '';
+  const shortEnd = interval.endDate ? `${interval.endDate.slice(8, 10)}/${interval.endDate.slice(5, 7)} ` : '';
+  return `${shortStart}${interval.startTimeLocal} – ${shortEnd}${interval.endTimeLocal}`;
 }
 
 /**
@@ -69,11 +90,17 @@ export const MapLegend: React.FC<MapLegendProps> = ({
   onOpenStaffDetail,
   occupiedPlate,
   onOpenSessionDetail,
+  selectedSpotSchedules,
+  scheduleDateLabel,
+  isLoadingSchedules = false,
+  isTimeFilterActive = false,
+  isConflictingWithFilter = false,
 }) => {
   const isAvailable = !selectedSpot?.status || selectedSpot.status === 'available';
   const isOccupied = selectedSpot?.status === 'occupied';
   const isReserved = selectedSpot?.status === 'reserved';
   const isMaintenance = selectedSpot?.status === 'maintenance';
+  const isBlockedForTimeFilter = Boolean(isTimeFilterActive && (isReserved || isConflictingWithFilter));
 
   return (
     <div className="flex flex-col border-t border-[var(--border-main)] shrink-0 select-none transition-all z-10">
@@ -195,7 +222,55 @@ export const MapLegend: React.FC<MapLegendProps> = ({
                 • {selectedSpot.distanceToLift}
               </span>
             )}
+
+            {/* Lịch đã đặt trong ngày của ô đang chọn */}
+            {!isStaff && (
+              <div className="flex items-center gap-1.5 flex-wrap" data-testid="selected-spot-schedules">
+                {isLoadingSchedules ? (
+                  <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1">
+                    <Clock size={12} className="animate-pulse" />
+                    Đang tải lịch đặt...
+                  </span>
+                ) : selectedSpotSchedules && selectedSpotSchedules.length > 0 ? (
+                  <>
+                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
+                      <Clock size={12} />
+                      <span>Lịch đã đặt{scheduleDateLabel ? ` (${scheduleDateLabel})` : ''}:</span>
+                    </span>
+                    {selectedSpotSchedules.slice(0, 4).map((interval, idx) => (
+                      <span
+                        key={`${interval.startTime}-${idx}`}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 tabular-nums"
+                      >
+                        {formatScheduleBadge(interval)}
+                      </span>
+                    ))}
+                    {selectedSpotSchedules.length > 4 && (
+                      <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                        +{selectedSpotSchedules.length - 4} khung giờ khác
+                      </span>
+                    )}
+                  </>
+                ) : selectedSpotSchedules ? (
+                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                    <Clock size={12} />
+                    <span>Trống suốt {scheduleDateLabel ? `ngày ${scheduleDateLabel}` : 'hôm nay'}</span>
+                  </span>
+                ) : null}
+              </div>
+            )}
           </div>
+
+          {/* Cảnh báo trùng lịch khi người dùng đang lọc theo khung giờ */}
+          {!isStaff && isBlockedForTimeFilter && (
+            <div
+              role="alert"
+              className="w-full order-last flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium"
+            >
+              <AlertTriangle size={14} className="shrink-0" />
+              <span>Ô này đã có lịch đặt trong khung giờ bạn chọn. Vui lòng đổi khung giờ hoặc chọn ô màu xanh khác.</span>
+            </div>
+          )}
 
           {/* Nhóm nút hành động: Hủy & (nếu user) Xác nhận đặt */}
           <div className="flex items-center gap-2.5">
@@ -211,9 +286,9 @@ export const MapLegend: React.FC<MapLegendProps> = ({
             {!isStaff && (
               <button
                 onClick={() => onConfirmSpot?.(selectedSpot.id)}
-                disabled={isOccupied || isMaintenance}
+                disabled={isOccupied || isMaintenance || isBlockedForTimeFilter}
                 className={`px-4.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
-                  isOccupied || isMaintenance
+                  isOccupied || isMaintenance || isBlockedForTimeFilter
                     ? 'bg-[var(--bg-surface-2)] text-[var(--text-dim)] border border-[var(--border-main)] cursor-not-allowed opacity-60'
                     : 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer shadow-[var(--primary-glow)] hover:scale-[1.02] active:scale-[0.98]'
                 }`}

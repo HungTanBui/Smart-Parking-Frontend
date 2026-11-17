@@ -11,7 +11,149 @@ import {
 import { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
 
 /**
- * Backend DTO structure returned by SmartParking.Parking.API /api/v1/reservations
+ * Slimmed bookable slot metadata returned directly as an unwrapped array
+ * by GET /api/v1/reservations/availability.
+ */
+export interface BookableSlotDto {
+  id: string;
+  slotCode: string;
+  floorNumber: number;
+  zoneName: string;
+  slotType: string;
+}
+
+/**
+ * Raw booked reservation time interval returned by GET /api/v1/reservations/schedules.
+ */
+export interface SlotBookedIntervalDto {
+  slotCode: string;
+  startTime: string; // ISO 8601 UTC
+  endTime: string;   // ISO 8601 UTC
+}
+
+/**
+ * UI-ready booked schedule interval with pre-formatted local dates and times.
+ */
+export interface SlotBookedInterval {
+  slotCode: string;
+  normalizedSlotCode: string;
+  startTime: string;
+  endTime: string;
+  startDate: string;
+  startTimeLocal: string;
+  endDate: string;
+  endTimeLocal: string;
+}
+
+/**
+ * Extracts a numeric floor index from a prefixed slot code when present
+ * (e.g. "G-A01" / "0-A01" / "B1-A01" -> 0, "B2-A01" -> 1, "1-F03" / "F1-F03" -> 1).
+ * Returns null for single-floor or unprefixed slot codes (e.g. "A-01", "D01", "EV-02").
+ */
+export function extractSlotFloorNumber(slotCode?: string | null): number | null {
+  if (!slotCode) return null;
+  const trimmed = slotCode.trim().toUpperCase();
+  const match = trimmed.match(/^([A-Z]?\d+|G)-/);
+  if (!match) return null;
+
+  const prefix = match[1];
+  if (prefix === 'G' || prefix === '0') return 0;
+  if (prefix.startsWith('B')) {
+    const basementLevel = Number(prefix.slice(1));
+    return Number.isFinite(basementLevel) && basementLevel >= 1 ? basementLevel - 1 : null;
+  }
+  if (prefix.startsWith('F')) {
+    const floorNum = Number(prefix.slice(1));
+    return Number.isFinite(floorNum) ? floorNum : null;
+  }
+  const num = Number(prefix);
+  return Number.isFinite(num) ? num : null;
+}
+
+/**
+ * Normalizes a backend/frontend slot code (e.g. "G-A01", "1-F03", "B1-A01", "A-01", "A01")
+ * into its compact uppercase visual code ("A01", "F03") for reliable cross-view matching.
+ */
+export function normalizeBookingSlotCode(slotCode?: string | null): string {
+  if (!slotCode) return '';
+  return slotCode
+    .trim()
+    .replace(/^(\d+|G|F\d+|B\d+)-/i, '')
+    .replace(/[-\s]+/g, '')
+    .toUpperCase();
+}
+
+/**
+ * Checks whether a candidate backend slot code matches a selected map slot code
+ * while honoring floor prefixes when the candidate encodes one.
+ */
+export function slotCodeMatchesTarget(
+  candidateSlotCode?: string | null,
+  targetSlotCode?: string | null,
+  targetFloorNumber?: number | null
+): boolean {
+  const targetClean = normalizeBookingSlotCode(targetSlotCode);
+  if (!targetClean || normalizeBookingSlotCode(candidateSlotCode) !== targetClean) {
+    return false;
+  }
+  const candidateFloor = extractSlotFloorNumber(candidateSlotCode);
+  if (
+    candidateFloor !== null &&
+    targetFloorNumber !== undefined &&
+    targetFloorNumber !== null &&
+    candidateFloor !== targetFloorNumber
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Unwraps array responses returned directly by simplified endpoints (or `{ data }` wrappers in legacy mocks).
+ */
+function unwrapArrayResponse<T>(payload: unknown): T[] {
+  if (Array.isArray(payload)) return payload as T[];
+  const wrapped = (payload as { data?: unknown } | null | undefined)?.data;
+  return Array.isArray(wrapped) ? (wrapped as T[]) : [];
+}
+
+/**
+ * Checks whether two half-open intervals [startA, endA) and [startB, endB) overlap.
+ */
+export function doTimeIntervalsOverlap(
+  startA: number,
+  endA: number,
+  startB: number,
+  endB: number
+): boolean {
+  if (!Number.isFinite(startA) || !Number.isFinite(endA) || !Number.isFinite(startB) || !Number.isFinite(endB)) {
+    return false;
+  }
+  return startA < endB && endA > startB;
+}
+
+const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolves a lot code or GUID cleanly; returns null if resolution fails in optional schedule previews.
+ */
+async function tryResolveLotGuid(lotIdOrCode: string): Promise<string | null> {
+  const trimmed = (lotIdOrCode || '').trim();
+  if (!trimmed) return null;
+  if (GUID_REGEX.test(trimmed)) return trimmed;
+  if (typeof ParkingLotService?.resolveLotId === 'function') {
+    try {
+      const resolved = await ParkingLotService.resolveLotId(trimmed);
+      return GUID_REGEX.test(resolved) ? resolved : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Backend DTO structure returned by SmartParking.Booking.API /api/v1/reservations
  */
 export interface BackendReservationDto {
   id: string;
@@ -431,12 +573,15 @@ export const bookingService = {
     let resolvedSlotId: string | null = (dto as any).slotId || null;
 
     if (!resolvedSlotId && dto.slotCode && resolvedLotId) {
-      const availRes = await apiClient.get<Array<{ id: string; slotCode: string }>>(
+      const availRes = await apiClient.get<BookableSlotDto[] | { data?: BookableSlotDto[] }>(
         `/reservations/availability?lotId=${encodeURIComponent(resolvedLotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`
       );
-      const freeSlots = availRes.data || [];
+      const freeSlots = unwrapArrayResponse<BookableSlotDto>(availRes);
+      const targetCode = normalizeBookingSlotCode(dto.slotCode);
       const matched = freeSlots.find(
-        (s) => s.slotCode.trim().toUpperCase() === dto.slotCode.trim().toUpperCase()
+        (s) =>
+          s.slotCode.trim().toUpperCase() === dto.slotCode.trim().toUpperCase() ||
+          normalizeBookingSlotCode(s.slotCode) === targetCode
       );
       if (!matched) {
         throw new Error('Ô này đã có người đặt trong khung giờ bạn chọn. Vui lòng chọn ô khác.');
@@ -621,14 +766,59 @@ export const bookingService = {
     startTimeUtc: string,
     endTimeUtc: string,
     floorNumber?: number
-  ): Promise<Array<{ id: string; slotCode: string; floorId?: string }>> {
-    const resolvedLotId = await ParkingLotService.resolveLotId(lotId);
+  ): Promise<BookableSlotDto[]> {
+    const resolvedLotId = await tryResolveLotGuid(lotId);
+    if (!resolvedLotId) return [];
+
     let url = `/reservations/availability?lotId=${encodeURIComponent(resolvedLotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`;
     if (floorNumber !== undefined) {
       url += `&floor=${floorNumber}`;
     }
-    const res = await apiClient.get<Array<{ id: string; slotCode: string; floorId?: string }>>(url);
-    return res.data || [];
+    const res = await apiClient.get<BookableSlotDto[]>(url);
+    return unwrapArrayResponse<BookableSlotDto>(res);
+  },
+
+  /**
+   * 2.7 Lấy danh sách các khung giờ đã được đặt trước của các ô trong bãi (GET /api/v1/reservations/schedules)
+   * Phục vụ hiển thị lịch bận theo khung giờ để khách hàng chủ động tránh trùng lịch.
+   */
+  async getSlotSchedules(
+    lotId: string,
+    fromUtc: string,
+    toUtc: string,
+    slotCode?: string
+  ): Promise<SlotBookedInterval[]> {
+    const resolvedLotId = await tryResolveLotGuid(lotId);
+    if (!resolvedLotId) return [];
+
+    const params = new URLSearchParams({
+      lotId: resolvedLotId,
+      from: fromUtc,
+      to: toUtc,
+    });
+    if (slotCode && slotCode.trim()) {
+      params.set('slotCode', slotCode.trim().toUpperCase());
+    }
+
+    const res = await apiClient.get<SlotBookedIntervalDto[]>(
+      `/reservations/schedules?${params.toString()}`
+    );
+    const items = Array.isArray(res) ? res : [];
+
+    return items.map((item) => {
+      const startLocal = formatLocalDateTime(item.startTime);
+      const endLocal = formatLocalDateTime(item.endTime);
+      return {
+        slotCode: item.slotCode,
+        normalizedSlotCode: normalizeBookingSlotCode(item.slotCode),
+        startTime: item.startTime,
+        endTime: item.endTime,
+        startDate: startLocal.date,
+        startTimeLocal: startLocal.time,
+        endDate: endLocal.date,
+        endTimeLocal: endLocal.time,
+      };
+    });
   },
 
   /**
