@@ -3,6 +3,7 @@ import { Clock, Layers, ParkingSquare, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import type { DynamicPricingStatus } from '@/domain/entities/pricing-policy.entity';
 import { formatMultiplier, isSurcharged, useDynamicPricing } from '@/hooks/useDynamicPricing';
+import { activeWindowAt } from '@/components/admin/peakSchedule';
 
 interface DynamicPricingNoticeProps {
   /** Lot id (Guid). Anything else (demo codes such as 'lot-outdoor') shows nothing. */
@@ -19,10 +20,31 @@ const DEFAULT_THRESHOLD = 85;
 
 const formatPercent = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 
+/** Vietnam weekday (1 = Monday … 7 = Sunday) and "HH:mm" now, whatever the device time zone. */
+const vietnamNow = () => {
+  const vn = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const day = vn.getUTCDay() === 0 ? 7 : vn.getUTCDay();
+  const time = `${String(vn.getUTCHours()).padStart(2, '0')}:${String(vn.getUTCMinutes()).padStart(2, '0')}`;
+  return { day, time };
+};
+
 const peakWindowsText = (status: DynamicPricingStatus) => {
+  // Newer backends send today's windows of the weekly schedule; older ones the two legacy windows
+  if (status.todayPeakWindows) {
+    const times = status.todayPeakWindows.map((w) => `${w.start} – ${w.end}`);
+    return times.length > 0 ? `${times.join(', ')} hôm nay` : 'Theo lịch giờ cao điểm của bãi';
+  }
   const windows = [`${status.peakStart} – ${status.peakEnd}`];
   if (status.secondPeakStart && status.secondPeakEnd) windows.push(`${status.secondPeakStart} – ${status.secondPeakEnd}`);
   return `${windows.join(', ')} (${status.peakWeekdaysOnly ? 'thứ 2 – thứ 6' : 'mọi ngày'})`;
+};
+
+/** Multiplier of the peak window in force now (windows may have their own); the shared one otherwise. */
+const currentPeakMultiplier = (status: DynamicPricingStatus) => {
+  const shared = status.peakMultiplier ?? DEFAULT_PEAK_MULTIPLIER;
+  if (!status.peakWindows) return shared;
+  const { day, time } = vietnamNow();
+  return activeWindowAt(status.peakWindows, day, time, shared)?.multiplier ?? shared;
 };
 
 interface PricingCase {
@@ -36,7 +58,7 @@ interface PricingCase {
 /** Only the cases raising the price right now; the customer does not need the ones that do not apply. */
 const activeCases = (status: DynamicPricingStatus): PricingCase[] => {
   const cap = status.maxDynamicMultiplier ?? status.multiplier;
-  const peak = Math.min(status.peakMultiplier ?? DEFAULT_PEAK_MULTIPLIER, cap);
+  const peak = Math.min(currentPeakMultiplier(status), cap);
   const full = Math.min(status.occupancyMultiplier ?? DEFAULT_OCCUPANCY_MULTIPLIER, cap);
   const threshold = status.occupancyThresholdPercent ?? DEFAULT_THRESHOLD;
   const peakActive = status.reason === 'PeakHour' || status.reason === 'PeakHourAndHighOccupancy';
