@@ -29,6 +29,7 @@ import {
   Building,
   Mail,
   BadgePercent,
+  CheckCircle2,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
@@ -60,84 +61,10 @@ import {
   isConflictingReservation,
   type ConflictingReservation,
 } from '@/components/booking/ReservationConflictDialog';
-
-/**
- * 8 Parking Regulations with Vietnamese text and highlights on key parts
- */
-export const REGULATIONS_DATA = [
-  {
-    num: 1,
-    title: 'Tốc độ di chuyển & Đèn khẩn cấp',
-    content: (
-      <>
-        Di chuyển <strong className="text-[var(--primary)] font-bold">dưới 5 km/h</strong> trong khuôn viên bãi đỗ xe và luôn bật <strong className="text-amber-500 font-bold">đèn cảnh báo nguy hiểm (hazard)</strong> khi di chuyển tìm ô hoặc chuẩn bị lùi đỗ.
-      </>
-    ),
-  },
-  {
-    num: 2,
-    title: 'Khu vực đỗ xe & Phân bổ tự động',
-    content: (
-      <>
-        Đỗ xe đúng tại <strong className="text-[var(--primary)] font-bold">khu vực được chỉ định</strong>. Vị trí ô đỗ cụ thể được hệ thống camera AI <strong className="text-[var(--primary)] font-bold">tự động phân bổ tại barrier</strong> khi xe check-in vào bãi.
-      </>
-    ),
-  },
-  {
-    num: 3,
-    title: 'An toàn phòng cháy chữa cháy & Hàng cấm',
-    content: (
-      <>
-        <strong className="text-rose-500 font-bold">Nghiêm cấm tuyệt đối</strong> mang theo chất dễ cháy nổ, vũ khí, hóa chất nguy hiểm hoặc hàng cấm trong xe khi gửi tại bãi.
-      </>
-    ),
-  },
-  {
-    num: 4,
-    title: 'Thời gian giữ chỗ & Quy tắc hủy tự động',
-    content: (
-      <>
-        Cho phép check-in sớm tối đa <strong className="text-[var(--primary)] font-bold">15 phút</strong>. Đơn đặt chỗ được bảo lưu tối đa <strong className="text-amber-500 font-bold">30 phút</strong> kể từ giờ hẹn; quá thời gian này, hệ thống sẽ <strong className="text-rose-500 font-bold">tự động hủy và KHÔNG hoàn tiền</strong>.
-      </>
-    ),
-  },
-  {
-    num: 5,
-    title: 'Phụ phí phạt quá giờ',
-    content: (
-      <>
-        Phương tiện đỗ quá khung giờ đã đặt trước sẽ bị tính <strong className="text-amber-500 font-bold">phí phạt quá giờ (gấp 2 lần giá giờ gốc)</strong> tính theo block 60 phút và thanh toán tại barrier cổng ra.
-      </>
-    ),
-  },
-  {
-    num: 6,
-    title: 'Chính sách hủy đơn & Hoàn tiền vào ví',
-    content: (
-      <>
-        Hủy đặt chỗ trước giờ hẹn <strong className="text-[var(--primary)] font-bold">tối thiểu 60 phút</strong> sẽ được <strong className="text-[var(--primary)] font-bold">hoàn 100% tiền</strong> vào ví. <strong className="text-rose-500 font-bold">Không thể hủy</strong> sau khi xe đã vào bãi hoặc trong vòng 1 giờ trước giờ bắt đầu.
-      </>
-    ),
-  },
-  {
-    num: 7,
-    title: 'Tính năng Khóa xe thông minh (Lock Vehicle)',
-    content: (
-      <>
-        Để bảo vệ an toàn tối đa, bạn có thể bật tính năng <strong className="text-[var(--primary)] font-bold">'Khóa xe' (Lock Vehicle)</strong> trên app sau khi đỗ. Barrier cổng xuất sẽ <strong className="text-[var(--primary)] font-bold">khóa giữ xe</strong> cho đến khi bạn mở khóa trên ứng dụng.
-      </>
-    ),
-  },
-  {
-    num: 8,
-    title: 'Quy định chống spam đặt giữ chỗ',
-    content: (
-      <>
-        Nếu tài khoản hủy đơn đặt chỗ (chưa thanh toán) <strong className="text-rose-500 font-bold">quá 3 lần trong một ngày</strong>, hệ thống sẽ kích hoạt cảnh báo vi phạm và <strong className="text-rose-500 font-bold">khóa tính năng đặt chỗ trong 24 giờ</strong>.
-      </>
-    ),
-  },
-];
+import { parkingPolicyService } from '@/services/api/parking-policy.service';
+import { POLICY_ERROR_CODES, type CustomerLotPolicy } from '@/domain/entities/parking-policy.entity';
+import { ParkingPolicyContent, PolicyRichText, DEFAULT_PARKING_POLICY } from '@/components/booking/ParkingPolicyContent';
+import { formatPolicyDate } from '@/utils/parkingPolicyText';
 
 const WEEKDAY_VI = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const toLocalDateString = (date: Date): string => {
@@ -320,6 +247,58 @@ export const BookingPage: React.FC = () => {
       isMounted = false;
     };
   }, [lotId]);
+
+  // Lot parking policy, loaded per lot (and again after a reload). While it loads, step 2 stays locked.
+  // Only when the request failed is the SPACEIN fallback shown without blocking: it has no real version id
+  // to accept, and the server still refuses the booking (Booking gRPC → 400 POLICY_NOT_ACCEPTED).
+  const [policyReloadKey, setPolicyReloadKey] = useState(0);
+  const policyLoadKey = `${lotId}#${policyReloadKey}`;
+  const [loadedPolicy, setLoadedPolicy] = useState<{ key: string; policy: CustomerLotPolicy | null } | null>(null);
+  // Version id the customer ticked; a reloaded or newer version starts unticked again.
+  const [checkedPolicyVersionId, setCheckedPolicyVersionId] = useState<string | null>(null);
+  const [isAcceptingPolicy, setIsAcceptingPolicy] = useState(false);
+
+  useEffect(() => {
+    if (!lotId) return;
+    let isMounted = true;
+    const key = `${lotId}#${policyReloadKey}`;
+    parkingPolicyService
+      .getLotPolicy(lotId)
+      .then((policy) => {
+        if (isMounted) setLoadedPolicy({ key, policy });
+      })
+      .catch((err) => {
+        console.warn('[BookingPage] Error fetching lot policy, showing the SPACEIN fallback:', err);
+        if (isMounted) setLoadedPolicy({ key, policy: null });
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [lotId, policyReloadKey]);
+
+  const policyStatus: 'loading' | 'loaded' | 'failed' =
+    loadedPolicy?.key !== policyLoadKey ? 'loading' : loadedPolicy.policy ? 'loaded' : 'failed';
+  const lotPolicy = policyStatus === 'loaded' ? loadedPolicy!.policy : null;
+  const displayedPolicy = lotPolicy ?? DEFAULT_PARKING_POLICY;
+  const policyNeedsConsent = Boolean(lotPolicy && !lotPolicy.accepted);
+  const policyChecked = Boolean(lotPolicy && checkedPolicyVersionId === lotPolicy.policyVersionId);
+  const policyConsentOk = policyStatus !== 'loading' && (!policyNeedsConsent || policyChecked);
+  const policyModalTitle = displayedPolicy.isDefault ? 'Quy định bãi đỗ xe & Chính sách SPACEIN' : `Quy định bãi đỗ xe – ${lotName}`;
+
+  /** Marks the loaded policy as accepted (or not) without reloading it, only if it is still that version. */
+  const setLotPolicyAccepted = (policyVersionId: string, accepted: boolean, acceptedAt: string | null) => {
+    setLoadedPolicy((prev) =>
+      prev?.policy && prev.policy.policyVersionId === policyVersionId
+        ? { ...prev, policy: { ...prev.policy, accepted, acceptedAt } }
+        : prev
+    );
+  };
+
+  // Policy dialog: focus its main button when it opens (AccessibleDialog handles Esc, Tab trap and focus return)
+  const policyModalButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isRegulationsModalOpen) policyModalButtonRef.current?.focus();
+  }, [isRegulationsModalOpen]);
 
   // Sync state when query params change
   useEffect(() => {
@@ -774,7 +753,36 @@ export const BookingPage: React.FC = () => {
       ? 'Số điện thoại không hợp lệ (ví dụ: 0988 123 456).'
       : null;
   const canProceedToPaymentStep =
-    !timeErrorNotice && !slotConflictInterval && !contactPhoneError && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone;
+    !timeErrorNotice && !slotConflictInterval && !contactPhoneError && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone && policyConsentOk;
+
+  // Step 1 → 2. A first-time (or updated) policy is accepted on the server here, not when ticking,
+  // so the customer can still untick before continuing.
+  const goToPaymentStep = async (scrollToTop: boolean) => {
+    if (!canProceedToPaymentStep || isAcceptingPolicy) return;
+    if (lotPolicy && !lotPolicy.accepted) {
+      setIsAcceptingPolicy(true);
+      try {
+        const result = await parkingPolicyService.acceptLotPolicy(lotId, lotPolicy.policyVersionId);
+        setLotPolicyAccepted(lotPolicy.policyVersionId, true, result.acceptedAt ?? new Date().toISOString());
+      } catch (err) {
+        if (err instanceof ApiError && err.code === POLICY_ERROR_CODES.versionOutdated) {
+          // A newer version went live after the page loaded: show it and ask again.
+          toast.error(err.message);
+          setCheckedPolicyVersionId(null);
+          setPolicyReloadKey((k) => k + 1);
+        } else {
+          toast.error((err as Error)?.message || 'Không lưu được việc đồng ý chính sách bãi đỗ. Vui lòng thử lại.');
+        }
+        return;
+      } finally {
+        setIsAcceptingPolicy(false);
+      }
+    }
+    setCurrentStep(2);
+    if (scrollToTop) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   const { wallet, fetchWallet, pay, isActionLoading } = useWalletStore();
   const [paymentMethod, setPaymentMethod] = useState<'payos' | 'wallet' | 'vnpay'>(() => {
@@ -974,6 +982,15 @@ export const BookingPage: React.FC = () => {
         // The car already holds a place in this window: show which booking and offer to cancel it first.
         setConflictError(null);
         setConflict(err.data);
+        return;
+      }
+      if (err?.code === POLICY_ERROR_CODES.notAccepted) {
+        // The Booking service found no consent for the policy in force: back to step 1 to accept it.
+        toast.error(err.message);
+        if (lotPolicy) setLotPolicyAccepted(lotPolicy.policyVersionId, false, null);
+        setCheckedPolicyVersionId(null);
+        setPolicyReloadKey((k) => k + 1);
+        setCurrentStep(1);
         return;
       }
       toast.error(err?.message || 'Không thể hoàn tất thanh toán. Đơn đặt chỗ vẫn được giữ để bạn thử lại.');
@@ -1260,18 +1277,23 @@ export const BookingPage: React.FC = () => {
       <div className="p-5 sm:p-6 space-y-4">
         <button
           type="button"
-          disabled={!canProceedToPaymentStep}
+          disabled={!canProceedToPaymentStep || isAcceptingPolicy}
           onClick={() => {
-            if (canProceedToPaymentStep) {
-              setCurrentStep(2);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
+            void goToPaymentStep(true);
           }}
           aria-label="Tiếp tục"
           className="w-full py-4 px-6 rounded-full bg-[var(--primary)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-base shadow-sm transition-all flex items-center justify-center cursor-pointer"
         >
           <span>Tiếp tục</span>
         </button>
+
+        {policyStatus === 'loading' ? (
+          <p className="text-xs text-center text-[var(--text-muted)]">Đang tải chính sách…</p>
+        ) : !policyConsentOk && (
+          <p className="text-xs text-center font-medium text-[var(--warning-card-title)]">
+            Vui lòng đồng ý chính sách bãi đỗ để tiếp tục
+          </p>
+        )}
 
         <div className="space-y-1.5 text-center">
             <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
@@ -1742,11 +1764,9 @@ export const BookingPage: React.FC = () => {
                   type="button"
                   data-testid="stepper-step-2"
                   aria-current={currentStep === 2 ? 'step' : undefined}
-                  disabled={!canProceedToPaymentStep}
+                  disabled={!canProceedToPaymentStep || isAcceptingPolicy}
                   onClick={() => {
-                    if (canProceedToPaymentStep) {
-                      setCurrentStep(2);
-                    }
+                    void goToPaymentStep(false);
                   }}
                   className={`flex items-center gap-1.5 transition-colors ${currentStep === 2
                     ? 'text-[var(--primary)] font-bold cursor-pointer'
@@ -2266,11 +2286,18 @@ export const BookingPage: React.FC = () => {
                             <FileText className="size-5 text-[var(--text-main)]" />
                           </div>
                           <div>
-                            <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                            <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                               Chính sách Bãi đỗ
+                              {!displayedPolicy.isDefault && (
+                                <span className="text-[10px] font-medium text-[var(--text-muted)]">
+                                  Phiên bản {displayedPolicy.versionNumber}
+                                </span>
+                              )}
                             </h2>
                             <p className="text-xs text-[var(--text-muted)]">
-                              Quy định an toàn &amp; điều kiện gửi xe tại hệ thống SPACEIN
+                              {displayedPolicy.isDefault
+                                ? <>Quy định an toàn &amp; điều kiện gửi xe tại hệ thống SPACEIN</>
+                                : `Quy định riêng của ${lotName}`}
                             </p>
                           </div>
                         </div>
@@ -2291,10 +2318,80 @@ export const BookingPage: React.FC = () => {
                           <Info className="size-3.5 text-[var(--primary)] shrink-0" />
                           <span>Lưu ý quan trọng</span>
                         </div>
-                        <p className="text-xs text-[var(--text-muted)] leading-relaxed pl-5">
-                          Di chuyển <strong className="font-bold text-[var(--primary)]">dưới 5 km/h</strong> trong khuôn viên bãi đỗ xe và luôn bật đèn cảnh báo nguy hiểm (hazard). Vị trí ô đỗ cụ thể được hệ thống camera AI <strong className="font-bold text-[var(--primary)]">tự động phân bổ tại barrier</strong> khi xe check-in vào bãi.
+                        <p className="text-xs text-[var(--text-muted)] leading-relaxed pl-5 break-words">
+                          {displayedPolicy.clauses.slice(0, 2).map((clause, index) => (
+                            <React.Fragment key={index}>
+                              {index > 0 && ' '}
+                              <PolicyRichText text={clause.body} />
+                            </React.Fragment>
+                          ))}
                         </p>
                       </div>
+
+                      {lotPolicy?.accepted ? (
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--primary)]" data-testid="policy-accepted-note">
+                          <CheckCircle2 className="size-4 shrink-0" />
+                          <span>
+                            {lotPolicy.acceptedAt
+                              ? `Bạn đã đồng ý chính sách này ngày ${formatPolicyDate(lotPolicy.acceptedAt)}`
+                              : 'Bạn đã đồng ý chính sách này'}
+                          </span>
+                        </div>
+                      ) : policyNeedsConsent && lotPolicy ? (
+                        // Consent frame: the native checkbox stays (sr-only) for tests and assistive tech; the box is drawn.
+                        // "Đọc chính sách" sits outside the label (a button inside a label is invalid and would toggle it).
+                        <div
+                          className={`rounded-xl border-2 transition-colors ${
+                            policyChecked
+                              ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                              : 'border-[var(--primary)]/40 bg-[var(--primary-soft)]/50 hover:border-[var(--primary)]/70'
+                          }`}
+                        >
+                          <label
+                            htmlFor="booking-policy-consent"
+                            className="flex items-start gap-3 px-3.5 sm:px-4 pt-3.5 pb-1 cursor-pointer select-none"
+                          >
+                            <input
+                              id="booking-policy-consent"
+                              type="checkbox"
+                              aria-label="Tôi đã đọc và đồng ý chính sách bãi đỗ"
+                              aria-describedby="booking-policy-consent-note"
+                              checked={policyChecked}
+                              onChange={(e) => setCheckedPolicyVersionId(e.target.checked ? lotPolicy.policyVersionId : null)}
+                              className="sr-only peer"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className={`mt-px size-6 shrink-0 rounded-md border-2 border-[var(--primary)] flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--primary)] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[var(--bg-surface)] ${
+                                policyChecked ? 'bg-[var(--primary)]' : 'bg-[var(--bg-surface)]'
+                              }`}
+                            >
+                              {policyChecked && <Check className="size-4 text-[var(--on-primary)]" strokeWidth={3} />}
+                            </span>
+                            <span className="text-sm sm:text-base font-semibold leading-snug text-[var(--text-main)]">
+                              Tôi đã đọc và đồng ý chính sách bãi đỗ{' '}
+                              <span aria-hidden="true" className="text-[var(--danger-text)]">*</span>
+                            </span>
+                          </label>
+                          <p
+                            id="booking-policy-consent-note"
+                            className="pl-[50px] sm:pl-[52px] pr-3.5 pb-3 text-xs text-[var(--text-muted)] leading-relaxed"
+                          >
+                            Bắt buộc trước khi đặt chỗ lần đầu tại bãi này.{' '}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setIsRegulationsModalOpen(true);
+                              }}
+                              className="relative inline-flex items-center font-bold text-[var(--primary)] hover:underline cursor-pointer rounded after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                            >
+                              Đọc chính sách
+                            </button>
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 )}
@@ -2647,7 +2744,7 @@ export const BookingPage: React.FC = () => {
           onClick={() => setIsRegulationsModalOpen(false)}
         >
           <AccessibleDialog
-            label="Quy định bãi đỗ xe & Chính sách SPACEIN"
+            label={policyModalTitle}
             onClose={() => setIsRegulationsModalOpen(false)}
             className="relative max-w-2xl w-full rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-5 sm:p-6 space-y-4 max-h-[85vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
@@ -2658,11 +2755,11 @@ export const BookingPage: React.FC = () => {
                   <FileText className="size-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Quy định bãi đỗ xe &amp; Chính sách SPACEIN
+                  <h3 id="booking-policy-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
+                    {policyModalTitle}
                   </h3>
                   <p className="text-xs text-[var(--text-muted)]">
-                    8 điều khoản bắt buộc áp dụng cho mọi khách hàng gửi xe
+                    {displayedPolicy.clauses.length} điều khoản bắt buộc áp dụng cho mọi khách hàng gửi xe
                   </p>
                 </div>
               </div>
@@ -2676,23 +2773,8 @@ export const BookingPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="overflow-y-auto pr-1 space-y-3.5 flex-1 text-xs sm:text-sm">
-              {REGULATIONS_DATA.map((rule) => (
-                <div
-                  key={rule.num}
-                  className="p-3.5 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] space-y-1.5"
-                >
-                  <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
-                    <span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs flex items-center justify-center shrink-0">
-                      {rule.num}
-                    </span>
-                    <span>{rule.title}</span>
-                  </div>
-                  <p className="text-[var(--text-muted)] text-xs leading-relaxed pl-7">
-                    {rule.content}
-                  </p>
-                </div>
-              ))}
+            <div className="overflow-y-auto pr-1 flex-1 text-xs sm:text-sm" data-lenis-prevent>
+              <ParkingPolicyContent clauses={displayedPolicy.clauses} />
             </div>
 
             <div className="flex justify-between items-center pt-3 border-t border-[var(--border-main)] shrink-0">
@@ -2701,13 +2783,17 @@ export const BookingPage: React.FC = () => {
                 <span>Bảo vệ quyền lợi khách hàng và an toàn phương tiện 24/7</span>
               </div>
               <button
+                ref={policyModalButtonRef}
                 type="button"
                 onClick={() => {
+                  if (policyNeedsConsent && lotPolicy) {
+                    setCheckedPolicyVersionId(lotPolicy.policyVersionId);
+                  }
                   setIsRegulationsModalOpen(false);
                 }}
                 className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs sm:text-sm font-bold transition-all shadow-sm cursor-pointer"
               >
-                Đã hiểu
+                {policyNeedsConsent ? 'Đồng ý' : 'Đã hiểu'}
               </button>
             </div>
           </AccessibleDialog>
