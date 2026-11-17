@@ -10,11 +10,7 @@ import MapToolbar from '@/components/lot-detail/MapToolbar';
 import TimeRangeFilterBar from '@/components/lot-detail/TimeRangeFilterBar';
 import { type SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import MapLegend from '@/components/lot-detail/MapLegend';
-import ParkingCanvas from '@/three-engine/ParkingCanvas';
-import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
-import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
-import UndergroundParkingSVGMap from '@/components/lot-detail/UndergroundParkingSVGMap';
-import DiagonalParkingSVGMap from '@/components/lot-detail/DiagonalParkingSVGMap';
+import LotMapViewer from '@/components/lot-detail/LotMapViewer';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
@@ -1053,186 +1049,140 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               })}
               </div>
 
-            {/* Chuyển đổi giữa Mô hình 3D và Bản vẽ 2D SVG: Khi ở chế độ 2D, hoàn toàn giải phóng 3D WebGL để chống lag tuyệt đối */}
-            {(viewMode === '3d' || viewMode === 'sky') && (
-              <div className="w-full h-full">
-                <ParkingCanvas
-                  focusSlot={focusSlot}
-                  lotId={lotCode || lotId}
-                  isOutdoor={isOutdoor}
-                  floorId={currentFloor}
-                  theme={theme}
-                  ui="embedded"
-                  isActive={true}
-                  className="w-full h-full"
-                  slotStatusOverrides={slotStatusOverrides}
-                  onSlotSelect={(slot) => {
-                    if (!slot) {
-                      setSelectedSpot(null);
-                      return;
-                    }
-                    if (slot.floorIndex !== undefined) {
-                      setCurrentFloor(slot.floorIndex);
-                    }
-                    const cleanId = cleanSlotCode(slot.id);
-                    const eff = resolveEffectiveSlotData(
-                      { status: slot.status, plate: slot.vehicle?.plate },
-                      slotStatusOverrides,
-                      cleanId,
-                      slot.floorIndex ?? currentFloor
-                    );
-                    const rawFName = (isDiagonal || isOutdoor)
-                      ? 'Ngoài trời'
-                      : (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                    const fName = (isDiagonal || isOutdoor) ? 'Ngoài trời' : formatFloorName(rawFName, slot.floorIndex ?? 0);
-                    const rawRow = (slot.zoneName || slot.rowName || (slot.zoneCode || slot.rowCode ? `Zone ${slot.zoneCode || slot.rowCode}` : 'Zone A'))
-                      .replace(/\s*\([^)]*\)/g, '')
-                      .replace(/\s*[-–—].*$/, '')
-                      .replace(/^(khu|zone)\s+/i, '')
-                      .trim();
-                    const rowLabel = rawRow ? `Zone ${rawRow}` : 'Zone A';
-                    setSelectedSpot({
-                      id: cleanId,
-                      slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
-                      floorName: fName,
-                      zone: rowLabel,
-                      pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
-                      isNearElevator: slot.col <= 4,
-                      status: eff?.status ?? slot.status,
-                      vehicle: eff?.status === 'available' ? null : slot.vehicle,
-                    });
-                  }}
-                />
-              </div>
-            )}
+            {/* Chuyển đổi giữa Mô hình 3D và Bản vẽ 2D SVG qua LotMapViewer dùng chung */}
+            <LotMapViewer
+              viewMode={viewMode}
+              lotId={lotCode || lotId}
+              lotCode={facilityInfo?.code || lotCode}
+              lotName={facilityInfo?.name || lotName}
+              floorNumber={currentFloor}
+              selectedSlotId={selectedSpot?.id}
+              focusSlot={focusSlot}
+              theme={theme}
+              isStaff={isStaff}
+              slotStatusOverrides={slotStatusOverrides}
+              className="w-full h-full"
+              onSlotSelect={(slot, kind) => {
+                if (!slot) {
+                  setSelectedSpot(null);
+                  return;
+                }
+                if (slot.status === 'unavailable') {
+                  return;
+                }
 
-            {viewMode === '2d' && (
-              <div className="w-full h-full">
-                {isDiagonal ? (
-                  <DiagonalParkingSVGMap
-                    lotId={lotCode || lotId}
-                    selectedSlotId={selectedSpot?.id}
-                    className="w-full h-full"
-                    isStaff={isStaff}
-                    slotStatusOverrides={slotStatusOverrides}
-                    onSlotSelect={(slot) => {
-                      if (!slot) {
-                        setSelectedSpot(null);
-                        return;
-                      }
-                      const cleanId = cleanSlotCode(slot.id);
-                      setSelectedSpot({
-                        id: cleanId,
-                        slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
-                        floorName: 'Ngoài trời',
-                        zone: slot.zoneName || `Zone ${slot.zoneCode || ''}`,
-                        pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
-                        isNearElevator: false,
-                        status: slot.status,
-                        vehicle: slot.vehicle,
-                      });
-                    }}
-                  />
-                ) : isUnderground ? (
-                  <UndergroundParkingSVGMap
-                    lotId={lotCode || lotId}
-                    floorId={currentFloor}
-                    selectedSlotId={selectedSpot?.id}
-                    className="w-full h-full"
-                    isStaff={isStaff}
-                    slotStatusOverrides={slotStatusOverrides}
-                    onSlotSelect={(slot) => {
-                      if (!slot) {
-                        setSelectedSpot(null);
-                        return;
-                      }
-                      if (slot.floorIndex !== undefined) {
-                        setCurrentFloor(slot.floorIndex);
-                      }
-                      const cleanId = cleanSlotCode(slot.id);
-                      const fName = formatFloorName(slot.floorName || (slot.floorIndex === 0 ? 'Tầng B1' : 'Tầng B2'), slot.floorIndex ?? 0);
-                      const zoneLetter = slot.zoneCode || slot.rowCode || 'A';
-                      const rowLabel = slot.rowName || slot.zoneName || `Khu ${zoneLetter}`;
-                      setSelectedSpot({
-                        id: cleanId,
-                        slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
-                        floorName: fName,
-                        zone: rowLabel,
-                        pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
-                        isNearElevator: slot.col <= 4 || ((slot.rowCode === 'A' || slot.zoneCode === 'I') && Math.abs(slot.position?.x ?? 0) < 8),
-                        status: slot.status,
-                        vehicle: slot.vehicle,
-                      });
-                    }}
-                  />) : isOutdoor ? (
-                  <OutdoorParkingSVGMap
-                    lotId={lotCode || lotId}
-                    floorId={currentFloor}
-                    selectedSlotId={selectedSpot?.id}
-                    className="w-full h-full"
-                    isStaff={isStaff}
-                    slotStatusOverrides={slotStatusOverrides}
-                    onSlotSelect={(slot) => {
-                      if (!slot) {
-                        setSelectedSpot(null);
-                        return;
-                      }
-                      const rawZone = (slot.zoneName || slot.rowName || (slot.zoneCode ? `Zone ${slot.zoneCode}` : 'Zone A'))
-                        .replace(/\s*\([^)]*\)/g, '')
-                        .replace(/\s*[-–—].*$/, '')
-                        .replace(/ngoài trời\s*-\s*zone/gi, '')
-                        .replace(/^(khu|zone)\s+/i, '')
-                        .trim();
-                      const cleanZone = rawZone ? `Zone ${rawZone}` : 'Zone A';
-                      setSelectedSpot({
-                        id: slot.id,
-                        slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
-                        floorName: 'Ngoài trời',
-                        zone: cleanZone,
-                        pricePer90Min: slot.isEV ? '35.000 đ' : '30.000 đ',
-                        isNearElevator: false,
-                        status: slot.status,
-                        vehicle: slot.vehicle,
-                      });
-                    }}
-                  />
-                ) : (
-                  <ParkingSVGMap
-                    lotId={lotCode || lotId}
-                    floorId={currentFloor}
-                    selectedSlotId={selectedSpot?.id}
-                    className="w-full h-full"
-                    isStaff={isStaff}
-                    slotStatusOverrides={slotStatusOverrides}
-                    onSlotSelect={(slot) => {
-                      if (!slot) {
-                        setSelectedSpot(null);
-                        return;
-                      }
-                      const cleanId = cleanSlotCode(slot.id);
-                      const rawFName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                      const fName = formatFloorName(rawFName, slot.floorIndex ?? 0);
-                      const rawZone = (slot.rowName || (slot.rowCode ? `Zone ${slot.rowCode}` : 'Zone A'))
-                        .replace(/\s*\([^)]*\)/g, '')
-                        .replace(/\s*[-–—].*$/, '')
-                        .replace(/^(khu|zone)\s+/i, '')
-                        .trim();
-                      const rowLabel = rawZone ? `Zone ${rawZone}` : 'Zone A';
-                      setSelectedSpot({
-                        id: cleanId,
-                        slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
-                        floorName: fName,
-                        zone: rowLabel,
-                        pricePer90Min: '30.000 đ',
-                        isNearElevator: slot.col <= 4,
-                        status: slot.status,
-                        vehicle: slot.vehicle,
-                      });
-                    }}
-                  />
-                )}
-              </div>
-            )}
+                if (viewMode === '3d' || viewMode === 'sky') {
+                  if (slot.floorIndex !== undefined) {
+                    setCurrentFloor(slot.floorIndex);
+                  }
+                  const cleanId = cleanSlotCode(slot.id);
+                  const eff = resolveEffectiveSlotData(
+                    { status: slot.status, plate: slot.vehicle?.plate },
+                    slotStatusOverrides,
+                    cleanId,
+                    slot.floorIndex ?? currentFloor
+                  );
+                  const rawFName = (kind === 'diagonal' || kind === 'outdoor')
+                    ? 'Ngoài trời'
+                    : (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                  const fName = (kind === 'diagonal' || kind === 'outdoor') ? 'Ngoài trời' : formatFloorName(rawFName, slot.floorIndex ?? 0);
+                  const rawRow = (slot.zoneName || slot.rowName || (slot.zoneCode || slot.rowCode ? `Zone ${slot.zoneCode || slot.rowCode}` : 'Zone A'))
+                    .replace(/\s*\([^)]*\)/g, '')
+                    .replace(/\s*[-–—].*$/, '')
+                    .replace(/^(khu|zone)\s+/i, '')
+                    .trim();
+                  const rowLabel = rawRow ? `Zone ${rawRow}` : 'Zone A';
+                  setSelectedSpot({
+                    id: cleanId,
+                    slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                    floorName: fName,
+                    zone: rowLabel,
+                    pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
+                    isNearElevator: slot.col <= 4,
+                    status: eff?.status ?? slot.status,
+                    vehicle: eff?.status === 'available' ? null : slot.vehicle,
+                  });
+                  return;
+                }
+
+                if (kind === 'diagonal') {
+                  const cleanId = cleanSlotCode(slot.id);
+                  setSelectedSpot({
+                    id: cleanId,
+                    slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                    floorName: 'Ngoài trời',
+                    zone: slot.zoneName || `Zone ${slot.zoneCode || ''}`,
+                    pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
+                    isNearElevator: false,
+                    status: slot.status,
+                    vehicle: slot.vehicle,
+                  });
+                  return;
+                }
+
+                if (kind === 'underground') {
+                  if (slot.floorIndex !== undefined) {
+                    setCurrentFloor(slot.floorIndex);
+                  }
+                  const cleanId = cleanSlotCode(slot.id);
+                  const fName = formatFloorName(slot.floorName || (slot.floorIndex === 0 ? 'Tầng B1' : 'Tầng B2'), slot.floorIndex ?? 0);
+                  const zoneLetter = slot.zoneCode || slot.rowCode || 'A';
+                  const rowLabel = slot.rowName || slot.zoneName || `Khu ${zoneLetter}`;
+                  setSelectedSpot({
+                    id: cleanId,
+                    slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                    floorName: fName,
+                    zone: rowLabel,
+                    pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
+                    isNearElevator: slot.col <= 4 || ((slot.rowCode === 'A' || slot.zoneCode === 'I') && Math.abs(slot.position?.x ?? 0) < 8),
+                    status: slot.status,
+                    vehicle: slot.vehicle,
+                  });
+                  return;
+                }
+
+                if (kind === 'outdoor') {
+                  const rawZone = (slot.zoneName || slot.rowName || (slot.zoneCode ? `Zone ${slot.zoneCode}` : 'Zone A'))
+                    .replace(/\s*\([^)]*\)/g, '')
+                    .replace(/\s*[-–—].*$/, '')
+                    .replace(/ngoài trời\s*-\s*zone/gi, '')
+                    .replace(/^(khu|zone)\s+/i, '')
+                    .trim();
+                  const cleanZone = rawZone ? `Zone ${rawZone}` : 'Zone A';
+                  setSelectedSpot({
+                    id: slot.id,
+                    slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                    floorName: 'Ngoài trời',
+                    zone: cleanZone,
+                    pricePer90Min: slot.isEV ? '35.000 đ' : '30.000 đ',
+                    isNearElevator: false,
+                    status: slot.status,
+                    vehicle: slot.vehicle,
+                  });
+                  return;
+                }
+
+                const cleanId = cleanSlotCode(slot.id);
+                const rawFName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                const fName = formatFloorName(rawFName, slot.floorIndex ?? 0);
+                const rawZone = (slot.rowName || (slot.rowCode ? `Zone ${slot.rowCode}` : 'Zone A'))
+                  .replace(/\s*\([^)]*\)/g, '')
+                  .replace(/\s*[-–—].*$/, '')
+                  .replace(/^(khu|zone)\s+/i, '')
+                  .trim();
+                const rowLabel = rawZone ? `Zone ${rawZone}` : 'Zone A';
+                setSelectedSpot({
+                  id: cleanId,
+                  slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                  floorName: fName,
+                  zone: rowLabel,
+                  pricePer90Min: '30.000 đ',
+                  isNearElevator: slot.col <= 4,
+                  status: slot.status,
+                  vehicle: slot.vehicle,
+                });
+              }}
+            />
 
           </div>
 

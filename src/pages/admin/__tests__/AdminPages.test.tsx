@@ -442,7 +442,7 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.getByText('CỔNG RA')).toBeDefined();
       expect(screen.getByText('LỐI VÀO')).toBeDefined();
       expect(screen.getByText('LỐI RA')).toBeDefined();
-      expect(screen.getByText('XE ĐIỆN')).toBeDefined();
+      expect(screen.getByText('EV01')).toBeDefined();
       expect(screen.getAllByText('WC').length).toBe(2);
 
       // Verify indoor multi-story features are suppressed

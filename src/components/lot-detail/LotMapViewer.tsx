@@ -1,0 +1,141 @@
+import React from 'react';
+import ParkingCanvas from '@/three-engine/ParkingCanvas';
+import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
+import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
+import UndergroundParkingSVGMap from '@/components/lot-detail/UndergroundParkingSVGMap';
+import DiagonalParkingSVGMap from '@/components/lot-detail/DiagonalParkingSVGMap';
+import { LayoutGridSpot } from '@/domain/entities';
+import { LotLayoutKind, resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
+
+export interface LotMapViewerProps {
+  viewMode: '2d' | '3d' | 'sky';
+  lotId: string;
+  lotCode?: string | null;
+  lotName?: string | null;
+  floorNumber?: number | null;
+  floorName?: string | null;
+  selectedSlotId?: string | null;
+  focusSlot?: { code: string } | null;
+  theme?: 'light' | 'dark';
+  isStaff?: boolean;
+  isEditable?: boolean;
+  spots?: LayoutGridSpot[];
+  batchSelectedSpotIds?: string[];
+  slotStatusOverrides?: Record<string, string> | null;
+  showSlotStatusColors?: boolean;
+  onSlotSelect?: (slot: any, kind: LotLayoutKind) => void;
+  className?: string;
+}
+
+/**
+ * Shared 2D SVG and 3D WebGL lot viewer used by both customer/staff lot overview
+ * and manager layout editor screens so visuals and lot-type routing stay 100% consistent.
+ */
+export const LotMapViewer: React.FC<LotMapViewerProps> = ({
+  viewMode,
+  lotId,
+  lotCode,
+  lotName,
+  floorNumber = 0,
+  floorName,
+  selectedSlotId,
+  focusSlot = null,
+  theme = 'dark',
+  isStaff = false,
+  isEditable = false,
+  spots,
+  batchSelectedSpotIds = [],
+  slotStatusOverrides = null,
+  showSlotStatusColors = false,
+  onSlotSelect,
+  className = 'w-full h-full',
+}) => {
+  const { kind, canonicalLotCode } = resolveLotLayoutInfo({
+    lotId,
+    lotCode,
+    lotName,
+    floorName,
+  });
+  const effectiveLotCode = canonicalLotCode || lotCode || lotId;
+  const effectiveFloor = kind === 'outdoor' || kind === 'diagonal' ? 0 : floorNumber;
+
+  if (viewMode === '3d' || viewMode === 'sky') {
+    return (
+      <div className={className}>
+        <ParkingCanvas
+          focusSlot={focusSlot}
+          lotId={effectiveLotCode}
+          isOutdoor={kind === 'outdoor'}
+          floorId={effectiveFloor}
+          theme={theme}
+          ui="embedded"
+          isActive={true}
+          className="w-full h-full"
+          showSlotStatusColors={showSlotStatusColors}
+          slotStatusOverrides={slotStatusOverrides}
+          isEditable={isEditable}
+          onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className={className}>
+      {kind === 'diagonal' ? (
+        <DiagonalParkingSVGMap
+          lotId={effectiveLotCode}
+          selectedSlotId={selectedSlotId}
+          spots={spots}
+          batchSelectedSpotIds={batchSelectedSpotIds}
+          isEditable={isEditable}
+          isStaff={isStaff}
+          slotStatusOverrides={slotStatusOverrides}
+          className="w-full h-full"
+          onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
+        />
+      ) : kind === 'underground' ? (
+        <UndergroundParkingSVGMap
+          lotId={effectiveLotCode}
+          floorId={effectiveFloor ?? 0}
+          selectedSlotId={selectedSlotId}
+          spots={spots}
+          batchSelectedSpotIds={batchSelectedSpotIds}
+          isEditable={isEditable}
+          isStaff={isStaff}
+          slotStatusOverrides={slotStatusOverrides}
+          className="w-full h-full"
+          onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
+        />
+      ) : kind === 'outdoor' ? (
+        <OutdoorParkingSVGMap
+          lotId={effectiveLotCode}
+          floorId={effectiveFloor ?? 0}
+          selectedSlotId={selectedSlotId}
+          spots={spots}
+          batchSelectedSpotIds={batchSelectedSpotIds}
+          isEditable={isEditable}
+          isStaff={isStaff}
+          slotStatusOverrides={slotStatusOverrides}
+          className="w-full h-full"
+          onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
+        />
+      ) : (
+        <ParkingSVGMap
+          lotId={effectiveLotCode}
+          floorId={effectiveFloor ?? 0}
+          selectedSlotId={selectedSlotId}
+          spots={spots}
+          batchSelectedSpotIds={batchSelectedSpotIds}
+          isEditable={isEditable}
+          isStaff={isStaff}
+          slotStatusOverrides={slotStatusOverrides}
+          className="w-full h-full"
+          onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default LotMapViewer;

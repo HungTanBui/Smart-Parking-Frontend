@@ -128,24 +128,35 @@ describe('UndergroundParkingSVGMap (SPACEIN Tower Bãi xe ngầm C)', () => {
     expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'A01' }));
   });
 
-  it('handles zoom in, zoom out, and reset zoom correctly', () => {
+  it('handles zoom in, zoom out, and reset zoom cleanly synced with 100%..300% limits and --scene-bg backdrop', () => {
     // Arrange
-    render(<UndergroundParkingSVGMap lotId="lot-underground" floorId={0} />);
+    const { container } = render(<UndergroundParkingSVGMap lotId="lot-underground" floorId={0} />);
+
+    const mapContainer = container.firstElementChild as HTMLElement;
+    expect(mapContainer.className).toContain('bg-[var(--scene-bg)]');
+    expect(mapContainer.style.cursor).toBe('default');
 
     const zoomInBtn = screen.getByTitle('Phóng to bản đồ');
     const zoomOutBtn = screen.getByTitle('Thu nhỏ bản đồ');
     const resetBtn = screen.getByTitle('Khôi phục góc nhìn chuẩn');
 
-    // Initially 100%
+    // Initially 100%: cannot zoom out below 100%, reset is disabled
     expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
 
-    // Zoom in -> 125%
+    // Zoom in -> 125%: zoom out & reset enabled, cursor switches to grab
     fireEvent.click(zoomInBtn);
     expect(screen.getByText('125%')).toBeInTheDocument();
+    expect(zoomOutBtn).not.toBeDisabled();
+    expect(resetBtn).not.toBeDisabled();
+    expect(mapContainer.style.cursor).toBe('grab');
 
-    // Zoom out -> 100%
+    // Zoom out -> 100%: clamped at 100%
     fireEvent.click(zoomOutBtn);
     expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
 
     // Zoom in twice -> 150%, then Reset -> 100%
     fireEvent.click(zoomInBtn);
@@ -153,6 +164,7 @@ describe('UndergroundParkingSVGMap (SPACEIN Tower Bãi xe ngầm C)', () => {
     expect(screen.getByText('150%')).toBeInTheDocument();
     fireEvent.click(resetBtn);
     expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(zoomOutBtn).toBeDisabled();
   });
 
   it('updates slot status dynamically when SignalR event fires', async () => {
