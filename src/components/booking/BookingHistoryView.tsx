@@ -18,7 +18,13 @@ import {
   BookingStatus,
   BOOKING_STATUS_CONFIG,
 } from '@/domain/entities/booking.entity';
-import { bookingService, getEffectiveBookingStatus } from '@/services/api/booking.service';
+import {
+  bookingService,
+  getCancelRefundRule,
+  getEffectiveBookingStatus,
+  isPaidBookingCancellable,
+} from '@/services/api/booking.service';
+import { ConfirmDialog } from '@/components/admin/AdminUi';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
 import { toast } from 'sonner';
 
@@ -40,6 +46,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<BookingReservation | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelNotice, setCancelNotice] = useState<string | null>(null);
   // Debounce search
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -82,6 +92,30 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
       loadData();
     } catch (err: any) {
       toast.error(err?.message || 'Không thể hủy đặt chỗ.');
+    }
+  };
+
+  // Paid booking: refund is 100% more than 1 hour before start, else 0% (cancel still succeeds).
+  const handleCancelPaid = async () => {
+    if (!cancelTarget) return;
+    const { refundPercent } = getCancelRefundRule(cancelTarget);
+    setCancelBusy(true);
+    setCancelError(null);
+    try {
+      await bookingService.cancelBooking(cancelTarget.id);
+      const note =
+        refundPercent === 100
+          ? `Đã huỷ vé ${cancelTarget.bookingCode}. ${cancelTarget.totalFee.toLocaleString('vi-VN')} đ sẽ được hoàn vào ví trong vài giây.`
+          : `Đã huỷ vé ${cancelTarget.bookingCode}. Huỷ trong vòng 1 giờ trước giờ bắt đầu nên không được hoàn tiền.`;
+      setCancelNotice(note);
+      toast.success(note);
+      setCancelTarget(null);
+      loadData();
+    } catch (err: any) {
+      setCancelError(err?.message || 'Không thể hủy vé.');
+      loadData();
+    } finally {
+      setCancelBusy(false);
     }
   };
 
@@ -203,6 +237,12 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           </button>
         </div>
       </div>
+
+      {cancelNotice && (
+        <p role="status" className="px-4 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-600">
+          {cancelNotice}
+        </p>
+      )}
 
       {/* Bookings Table / List */}
       <div className="bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl overflow-hidden shadow-xs">
@@ -335,6 +375,20 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                               <XCircle className="size-4" />
                             </button>
                           )}
+
+                          {isPaidBookingCancellable(b) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancelError(null);
+                                setCancelTarget(b);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/30 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                              aria-label={`Huỷ vé ${b.bookingCode}`}
+                            >
+                              Huỷ vé
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -417,6 +471,22 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         )}
       </div>
 
+      {cancelTarget && (
+        <ConfirmDialog
+          title={`Huỷ vé ${cancelTarget.bookingCode}`}
+          confirmLabel="Xác nhận huỷ vé"
+          danger
+          busy={cancelBusy}
+          error={cancelError}
+          onConfirm={handleCancelPaid}
+          onClose={() => setCancelTarget(null)}
+          message={
+            getCancelRefundRule(cancelTarget).refundPercent === 100
+              ? 'Huỷ trước giờ bắt đầu hơn 1 giờ: bạn được hoàn 100% vào ví.'
+              : 'Huỷ trong vòng 1 giờ trước giờ bắt đầu: bạn không được hoàn tiền (0%).'
+          }
+        />
+      )}
     </div>
   );
 };

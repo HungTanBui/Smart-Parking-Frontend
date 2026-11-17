@@ -302,10 +302,38 @@ export interface RecordInvoiceAuditRequest {
   userAgent?: string;
 }
 
+export type CashPaymentType = 'BookingDeposit' | 'SessionFee';
+
+export interface RecordCashPaymentRequest {
+  orderReferenceId: string;
+  paymentType: CashPaymentType;
+  amount: number;
+  lotId: string;
+  note?: string;
+}
+
+export interface CashPaymentResult {
+  paymentId: string;
+  transactionReference: string;
+  orderReferenceId: string;
+  paymentType: CashPaymentType;
+  amount: number;
+  status: 'Completed';
+  paidAt: string;
+  recordedBy: string;
+}
+
 /**
  * Payment API client communicating with Backend SmartParking.Payment.API service.
  */
 export const paymentService = {
+  /**
+   * Staff records a cash payment at the lot (booking deposit confirms the Pending booking)
+   */
+  async recordCashPayment(data: RecordCashPaymentRequest): Promise<ApiResponse<CashPaymentResult>> {
+    return paymentApiClient.post<CashPaymentResult>('/payments/cash', data);
+  },
+
   /**
    * Khởi tạo giao dịch thanh toán và sinh URL chuyển hướng tới cổng VNPay Sandbox
    */

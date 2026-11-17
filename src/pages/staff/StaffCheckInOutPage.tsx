@@ -7,6 +7,9 @@ import ImageResultPair from '@/components/checkin/ImageResultPair';
 import VehicleInfoForm from '@/components/checkin/VehicleInfoForm';
 import ActionBar from '@/components/checkin/ActionBar';
 import { ConfirmDialog } from '@/components/admin/AdminUi';
+import { CashPaymentButton } from '@/components/checkin/CashPaymentButton';
+import { ReservationLookupPanel } from '@/components/checkin/ReservationLookupPanel';
+import { BookingReservation } from '@/domain/entities/booking.entity';
 import {
   checkinService,
   lotAccessErrorMessage,
@@ -115,6 +118,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [checkOutRawFile, setCheckOutRawFile] = useState<File | null>(null);
   const [submittingOut, setSubmittingOut] = useState(false);
   const [plateMismatchPrompt, setPlateMismatchPrompt] = useState(false);
+  const [cashPaidSessionIds, setCashPaidSessionIds] = useState<Set<string>>(new Set());
   const lookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Danh sách các xe đang ở trong bãi (để tự động đổi trạng thái thành "Đã ở trong bãi")
@@ -447,6 +451,25 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     });
   };
 
+  // Prefill the check-in lane from a looked-up paid booking; the staff still reviews and confirms.
+  const handleUseBookingForCheckIn = (b: BookingReservation) => {
+    const now = new Date();
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    setCheckInFile(null);
+    setCheckInRawFile(null);
+    setCheckInState('low_confidence');
+    setCheckInData({
+      ...EMPTY_RESULT,
+      licensePlate: b.licensePlate,
+      assignedSlot: b.slotCode,
+      ticketType: 'Đặt trước',
+      checkInDate: `${p2(now.getDate())}-${p2(now.getMonth() + 1)}-${now.getFullYear()}`,
+      checkInTime: `${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`,
+      status: 'needs_review',
+    });
+    toast.info(`Đã điền sẵn biển số và ô đỗ từ vé ${b.bookingCode}. Kiểm tra rồi xác nhận check-in.`);
+  };
+
   // Xác nhận Check-in -> [POST /api/v1/sessions/check-in] -> Thông báo Sonner & quay về trạng thái upload ảnh
   const handleConfirmCheckIn = async () => {
     if (!checkInData.licensePlate.trim()) return;
@@ -612,6 +635,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                 )}
               </div>
             )}
+            <ReservationLookupPanel lotId={effectiveLotId} onUseForCheckIn={handleUseBookingForCheckIn} />
             {/* Thanh chuyển nhanh giữa 2 làn trên thiết bị di động / máy tính bảng (< lg) */}
             <div className="flex lg:hidden items-center justify-center gap-2 p-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-main)] shrink-0 shadow-xs">
               <button
@@ -791,6 +815,28 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                       setCheckOutData(EMPTY_RESULT);
                     }}
                   />
+
+                  {checkOutData.sessionId && checkOutData.estimatedFee > 0 && !checkOutData.feeUnavailable && (
+                    <div className="flex items-center justify-between gap-2 shrink-0">
+                      {cashPaidSessionIds.has(checkOutData.sessionId) ? (
+                        <span role="status" className="text-xs font-semibold text-emerald-600">
+                          Đã thu tiền mặt {checkOutData.estimatedFee.toLocaleString('vi-VN')} đ
+                        </span>
+                      ) : (
+                        <CashPaymentButton
+                          orderReferenceId={checkOutData.sessionId}
+                          paymentType="SessionFee"
+                          amount={checkOutData.estimatedFee}
+                          lotId={effectiveLotId}
+                          description={`phí gửi xe ${checkOutData.licensePlate}`}
+                          onPaid={() => {
+                            const id = checkOutData.sessionId!;
+                            setCashPaidSessionIds((prev) => new Set(prev).add(id));
+                          }}
+                        />
+                      )}
+                    </div>
+                  )}
 
                   <ActionBar
                     mode="checkout"
