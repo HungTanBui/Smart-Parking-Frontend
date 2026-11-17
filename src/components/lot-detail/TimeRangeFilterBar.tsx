@@ -219,11 +219,10 @@ const TimeRangeEndpointPill: React.FC<{
                         role="option"
                         aria-selected={selected}
                         onClick={() => handleSelectHour(h)}
-                        className={`w-full h-7 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                            : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]'
-                        }`}
+                        className={`w-full h-7 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${selected
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                          : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]'
+                          }`}
                       >
                         {h}
                       </button>
@@ -247,11 +246,10 @@ const TimeRangeEndpointPill: React.FC<{
                         role="option"
                         aria-selected={selected}
                         onClick={() => handleSelectMinute(m)}
-                        className={`w-full h-8 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                            : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]'
-                        }`}
+                        className={`w-full h-8 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${selected
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                          : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]'
+                          }`}
                       >
                         {m}
                       </button>
@@ -393,11 +391,11 @@ export const TimeRangeFilterBar: React.FC<TimeRangeFilterBarProps> = ({
               type="button"
               onClick={onClearFilter}
               disabled={isLoading}
+              aria-label="Xem trực tiếp"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)] hover:border-[var(--border-accent)] transition-all cursor-pointer"
               title="Quay lại trạng thái trực tiếp hiện tại của bãi xe"
             >
               <RotateCcw size={12} />
-              <span>Xem trực tiếp</span>
             </button>
           )}
         </div>
@@ -412,8 +410,8 @@ export const TimeRangeFilterBar: React.FC<TimeRangeFilterBarProps> = ({
             <span>
               {typeof availableCount === 'number'
                 ? typeof totalCapacity === 'number' && totalCapacity > 0
-                  ? `${availableCount}/${totalCapacity} chỗ trống trong khung giờ`
-                  : `${availableCount} chỗ trống trong khung giờ`
+                  ? `${availableCount}/${totalCapacity} chỗ trống`
+                  : `${availableCount} chỗ trống`
                 : 'Đang hiển thị theo khung giờ'}
             </span>
           </div>
