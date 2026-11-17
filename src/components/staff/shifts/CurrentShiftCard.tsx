@@ -67,7 +67,7 @@ export const CurrentShiftCard: React.FC<CurrentShiftCardProps> = ({
           </div>
         )}
         {notice && (
-          <p role="status" className="text-sm text-[var(--status-res)]">
+          <p role="status" className="text-sm text-[var(--status-res-text)]">
             {notice}
           </p>
         )}
@@ -131,13 +131,13 @@ export const CurrentShiftCard: React.FC<CurrentShiftCardProps> = ({
           {(attendance?.clockInOutsideGeofence || attendance?.clockOutOutsideGeofence) && (
             <div className="col-span-2 flex flex-wrap items-center gap-3">
               {attendance?.clockInOutsideGeofence && (
-                <span className="inline-flex items-center gap-1 text-[var(--status-res)]">
+                <span className="inline-flex items-center gap-1 text-[var(--status-res-text)]">
                   <MapPinOff className="size-3.5" aria-hidden="true" />
                   Vào ca ngoài phạm vi
                 </span>
               )}
               {attendance?.clockOutOutsideGeofence && (
-                <span className="inline-flex items-center gap-1 text-[var(--status-res)]">
+                <span className="inline-flex items-center gap-1 text-[var(--status-res-text)]">
                   <MapPinOff className="size-3.5" aria-hidden="true" />
                   Ra ca ngoài phạm vi
                 </span>

@@ -254,9 +254,9 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                         size={13}
                         className={
                           isFull
-                            ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                            ? 'fill-[var(--status-res)] text-[var(--status-res-text)]'
                             : isHalf
-                              ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                              ? 'fill-[var(--status-res)]/50 text-[var(--status-res-text)]'
                               : 'text-[var(--text-dim)]/30'
                         }
                       />
@@ -579,7 +579,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
               <div className="space-y-1.5 pl-6">
                 <div className="flex items-center justify-between py-1">
                   <span className="text-[var(--text-muted)] font-medium">Dưới 15 phút đầu:</span>
-                  <span className="font-bold text-[var(--status-avail)]">Miễn phí</span>
+                  <span className="font-bold text-[var(--status-avail-text)]">Miễn phí</span>
                 </div>
                 <div className="flex items-center justify-between py-1">
                   <span className="text-[var(--text-muted)] font-medium">90 phút đầu tiên:</span>
@@ -615,11 +615,11 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 </div>
                 <div className="space-y-1 text-[11px] text-[var(--text-muted)]">
                   <div className="flex items-center gap-1.5">
-                    <Check size={13} className="text-[var(--status-avail)] shrink-0" />
+                    <Check size={13} className="text-[var(--status-avail-text)] shrink-0" />
                     <span>Ra vào bãi xe không giới hạn 24/7</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Check size={13} className="text-[var(--status-avail)] shrink-0" />
+                    <Check size={13} className="text-[var(--status-avail-text)] shrink-0" />
                     <span>Giá cố định, không phụ thu giờ cao điểm</span>
                   </div>
                 </div>
@@ -629,7 +629,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
             {/* 3. Phụ thu điều tiết */}
             <div className="py-3.5 space-y-2.5">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={16} className="text-[var(--status-res)]" />
+                <ShieldCheck size={16} className="text-[var(--status-res-text)]" />
                 <span className="text-sm font-bold text-[var(--text-main)]">Phụ thu phát sinh</span>
               </div>
 
@@ -639,7 +639,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                     <div className="text-[var(--text-main)] font-medium">Khung giờ cao điểm</div>
                     <div className="text-[10px] text-[var(--text-muted)]">07:00–09:00 & 17:00–19:00 (T2–T6)</div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res)] bg-[var(--status-res)]/15">
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res-text)] bg-[var(--status-res)]/15">
                     +20%
                   </span>
                 </div>
@@ -648,7 +648,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                     <div className="text-[var(--text-main)] font-medium">Bãi xe gần đầy</div>
                     <div className="text-[10px] text-[var(--text-muted)]">Khi ô trống còn lại dưới 15%</div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res)] bg-[var(--status-res)]/15">
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res-text)] bg-[var(--status-res)]/15">
                     +30%
                   </span>
                 </div>
@@ -749,9 +749,9 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                       size={12}
                       className={
                         starIndex <= Math.floor(rating)
-                          ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                          ? 'fill-[var(--status-res)] text-[var(--status-res-text)]'
                           : starIndex <= Math.ceil(rating)
-                            ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                            ? 'fill-[var(--status-res)]/50 text-[var(--status-res-text)]'
                             : 'text-[var(--text-dim)]/30'
                       }
                     />

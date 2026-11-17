@@ -94,7 +94,7 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
                       {enrollment.consentAt && ` · đồng ý ${formatDateTime(enrollment.consentAt)}`}
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border bg-[var(--status-res)]/15 text-[var(--status-res)] border-[var(--status-res)]/30">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border bg-[var(--status-res)]/15 text-[var(--status-res-text)] border-[var(--status-res)]/30">
                     Chờ duyệt
                   </span>
                 </div>

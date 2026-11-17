@@ -40,7 +40,7 @@ export const PositionBadge: React.FC<{ position: string }> = ({ position }) => (
 export const FaceBadge: React.FC<{ face: FaceCheck }> = ({ face }) => {
   if (face === 'Matched') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-[var(--status-avail)]">
+      <span className="inline-flex items-center gap-1 text-xs text-[var(--status-avail-text)]">
         <ShieldCheck className="size-3.5" aria-hidden="true" />
         {FACE_CHECK_LABELS[face]}
       </span>
@@ -55,7 +55,7 @@ export const FaceBadge: React.FC<{ face: FaceCheck }> = ({ face }) => {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-[var(--status-res)]">
+    <span className="inline-flex items-center gap-1 text-xs text-[var(--status-res-text)]">
       <ShieldAlert className="size-3.5" aria-hidden="true" />
       {FACE_CHECK_LABELS[face]}
     </span>
@@ -64,7 +64,7 @@ export const FaceBadge: React.FC<{ face: FaceCheck }> = ({ face }) => {
 
 /** Nhãn cảnh báo vị trí ngoài bãi. */
 export const OutsideGeofenceNote: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
-  <span className="inline-flex items-center gap-1 text-xs text-[var(--status-res)]">
+  <span className="inline-flex items-center gap-1 text-xs text-[var(--status-res-text)]">
     <MapPinOff className="size-3.5" aria-hidden="true" />
     {children ?? 'Ngoài phạm vi bãi'}
   </span>

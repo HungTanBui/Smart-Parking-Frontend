@@ -41,7 +41,7 @@ export interface AdminParkingLot {
   };
   gatesCount: number;
   camerasCount: number;
-  todayRevenue: number;
+  todayRevenue: number | null;
   todayCheckins: number;
   lastUpdated: string;
 }

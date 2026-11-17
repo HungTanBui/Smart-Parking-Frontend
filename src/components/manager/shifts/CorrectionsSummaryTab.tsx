@@ -265,11 +265,11 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
                       <td className="py-3 px-4 text-center tabular-nums">{row.shifts}</td>
                       <td className="py-3 px-4 text-center tabular-nums">{hoursText(row.workedMinutes)}</td>
                       <td className="py-3 px-4 text-center tabular-nums">{hoursText(row.nightMinutes)}</td>
-                      <td className={`py-3 px-4 text-center tabular-nums ${row.lateCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.lateCount}</td>
-                      <td className={`py-3 px-4 text-center tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
+                      <td className={`py-3 px-4 text-center tabular-nums ${row.lateCount ? 'text-[var(--status-res-text)] font-semibold' : ''}`}>{row.lateCount}</td>
+                      <td className={`py-3 px-4 text-center tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res-text)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
                       <td className={`py-3 px-4 text-center tabular-nums ${row.absentCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.absentCount}</td>
                       <td className={`py-3 px-4 text-center tabular-nums ${row.missingClockOutCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.missingClockOutCount}</td>
-                      <td className={`py-3 px-4 text-center tabular-nums ${row.pendingCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.pendingCount}</td>
+                      <td className={`py-3 px-4 text-center tabular-nums ${row.pendingCount ? 'text-[var(--status-res-text)] font-semibold' : ''}`}>{row.pendingCount}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -410,6 +410,28 @@ export const getEffectiveBookingStatus = (
   return 'confirmed';
 };
 
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+/** Refund rule for cancelling a paid booking: 100% when more than 1 hour before start, else 0%. */
+export const getCancelRefundRule = (
+  item: BookingReservation,
+  nowMs = Date.now()
+): { started: boolean; refundPercent: 0 | 100 } => {
+  const { startMs } = getBookingTimeRangeMs(item);
+  if (isNaN(startMs)) return { started: false, refundPercent: 0 };
+  return { started: nowMs >= startMs, refundPercent: startMs - nowMs > ONE_HOUR_MS ? 100 : 0 };
+};
+
+/** BE refuses a driver's cancel this close to start: check-in may already have matched the booking. */
+export const CANCEL_CUTOFF_MS = 15 * 60 * 1000;
+
+/** A paid (confirmed) booking can be cancelled until 15 minutes before its start time. */
+export const isPaidBookingCancellable = (item: BookingReservation, nowMs = Date.now()): boolean => {
+  if (getEffectiveBookingStatus(item, nowMs) !== 'confirmed') return false;
+  const { startMs } = getBookingTimeRangeMs(item);
+  return !isNaN(startMs) && startMs - nowMs > CANCEL_CUTOFF_MS;
+};
+
 export const bookingService = {
   /**
    * Tính toán thời lượng (giờ) giữa startTime và endTime trong cùng ngày
@@ -697,7 +719,9 @@ export const bookingService = {
         ...booking,
         floorNumber: slot.floorNumber,
         floorName: slot.floorName,
-        status: booking.status === 'confirmed' && slot.status === 'occupied'
+        // An occupied slot only means "parked" once the booking has started; before that another car is on it
+        // and the driver must still be able to cancel.
+        status: booking.status === 'confirmed' && slot.status === 'occupied' && Date.now() >= new Date(dto.startTime).getTime()
           ? 'active'
           : booking.status,
       };
@@ -756,6 +780,20 @@ export const bookingService = {
       throw new Error(res.message || 'Không thể hủy đơn đặt chỗ.');
     }
     return toBooking(res.data);
+  },
+
+  /**
+   * Staff lookup of Pending/Confirmed bookings at a lot (GET /api/v1/reservations/lookup), by code or plate.
+   */
+  async lookupReservations(
+    lotId: string,
+    query: { code?: string; plate?: string }
+  ): Promise<BookingReservation[]> {
+    const params = new URLSearchParams({ lotId });
+    if (query.code) params.set('code', query.code);
+    else if (query.plate) params.set('plate', query.plate);
+    const res = await apiClient.get<BackendReservationDto[]>(`/reservations/lookup?${params.toString()}`);
+    return (res.data || []).map(toBooking);
   },
 
   /**

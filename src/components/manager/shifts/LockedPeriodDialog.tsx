@@ -117,8 +117,8 @@ export const LockedPeriodDialog: React.FC<LockedPeriodDialogProps> = ({ lotId, l
                       <td className="py-2.5 px-3 whitespace-nowrap text-center tabular-nums">{row.shifts}</td>
                       <td className="py-2.5 px-3 whitespace-nowrap text-center tabular-nums">{minutesText(row.workedMinutes)}</td>
                       <td className="py-2.5 px-3 whitespace-nowrap text-center tabular-nums">{minutesText(row.nightMinutes)}</td>
-                      <td className={`py-2.5 px-3 text-center tabular-nums ${row.lateCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.lateCount}</td>
-                      <td className={`py-2.5 px-3 text-center tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
+                      <td className={`py-2.5 px-3 text-center tabular-nums ${row.lateCount ? 'text-[var(--status-res-text)] font-semibold' : ''}`}>{row.lateCount}</td>
+                      <td className={`py-2.5 px-3 text-center tabular-nums ${row.earlyLeaveCount ? 'text-[var(--status-res-text)] font-semibold' : ''}`}>{row.earlyLeaveCount}</td>
                       <td className={`py-2.5 px-3 text-center tabular-nums ${row.absentCount ? 'text-[var(--status-occ)] font-semibold' : ''}`}>{row.absentCount}</td>
                     </tr>
                   ))}

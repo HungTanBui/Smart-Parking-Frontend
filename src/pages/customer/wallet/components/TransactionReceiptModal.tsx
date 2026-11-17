@@ -109,7 +109,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             <div className="text-xs text-[var(--text-muted)] mb-1">Số tiền giao dịch</div>
             <div
               className={`text-2xl font-semibold tracking-tight tabular-nums ${
-                isExpense ? 'text-[var(--text-main)]' : 'text-[var(--status-avail)]'
+                isExpense ? 'text-[var(--text-main)]' : 'text-[var(--status-avail-text)]'
               }`}
             >
               {isExpense ? '' : '+'}
