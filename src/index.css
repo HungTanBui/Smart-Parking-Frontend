@@ -148,9 +148,12 @@
   --secondary: #34D399;
   --tertiary: #059669;
 
-  --status-avail: #10B981;
+  --status-avail: #047857; /* emerald-700: 5.5:1 with white text */
   --status-occ: #F43F5E;
-  --status-res: #F59E0B;
+  --status-res: #B45309; /* amber-700: 5.0:1 with white text */
+  /* Text on dark surfaces keeps the bright tones; badge fills above carry white text. */
+  --status-avail-text: #10B981;
+  --status-res-text: #F59E0B;
   --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
   --status-unavail: #475569;
 
@@ -203,9 +206,11 @@
   --secondary: #059669;
   --tertiary: #047857;
 
-  --status-avail: #10B981;
+  --status-avail: #047857; /* emerald-700: 5.5:1 with white text */
   --status-occ: #F43F5E;
-  --status-res: #F59E0B;
+  --status-res: #B45309; /* amber-700: 5.0:1 with white text */
+  --status-avail-text: #047857;
+  --status-res-text: #B45309;
   --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
   --status-unavail: #475569;
 
@@ -317,8 +322,8 @@ textarea:active {
 
 [data-theme="light"] #sort-by-select,
 [data-theme="light"] #sort-by-select:focus {
-  color: var(--status-avail) !important;
-  -webkit-text-fill-color: var(--status-avail) !important;
+  color: var(--status-avail-text) !important;
+  -webkit-text-fill-color: var(--status-avail-text) !important;
 }
 
 input::placeholder,

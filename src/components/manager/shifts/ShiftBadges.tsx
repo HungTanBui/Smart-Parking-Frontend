@@ -13,14 +13,14 @@ const PHASE_CLASS: Record<AttendancePhase, string> = {
   Upcoming: 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]',
   Open: 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30',
   Working: 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30',
-  Finished: 'bg-[var(--status-avail)]/15 text-[var(--status-avail)] border-[var(--status-avail)]/30',
+  Finished: 'bg-[var(--status-avail)]/15 text-[var(--status-avail-text)] border-[var(--status-avail)]/30',
   Absent: 'bg-[var(--status-occ)]/15 text-[var(--status-occ)] border-[var(--status-occ)]/30',
-  MissingClockOut: 'bg-[var(--status-res)]/15 text-[var(--status-res)] border-[var(--status-res)]/30',
+  MissingClockOut: 'bg-[var(--status-res)]/15 text-[var(--status-res-text)] border-[var(--status-res)]/30',
 };
 
 const REVIEW_CLASS: Record<AttendanceReviewStatus, string> = {
-  AutoApproved: 'bg-[var(--status-avail)]/15 text-[var(--status-avail)] border-[var(--status-avail)]/30',
-  PendingReview: 'bg-[var(--status-res)]/15 text-[var(--status-res)] border-[var(--status-res)]/30',
+  AutoApproved: 'bg-[var(--status-avail)]/15 text-[var(--status-avail-text)] border-[var(--status-avail)]/30',
+  PendingReview: 'bg-[var(--status-res)]/15 text-[var(--status-res-text)] border-[var(--status-res)]/30',
   Approved: 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30',
 };
 
@@ -44,7 +44,7 @@ export const FaceBadge: React.FC<{ result: FaceCheck | null }> = ({ result }) =>
   if (!result) return <span className="text-[var(--text-muted)]">—</span>;
   const tone =
     result === 'Matched'
-      ? 'text-[var(--status-avail)]'
+      ? 'text-[var(--status-avail-text)]'
       : result === 'NotChecked'
         ? 'text-[var(--text-muted)]'
         : 'text-[var(--status-occ)]';
@@ -58,5 +58,5 @@ export const WarnBadge: React.FC<{ text: string }> = ({ text }) => (
 
 /** Chấm vàng cho thông tin cần chú ý nhưng không phải lỗi. */
 export const SoftBadge: React.FC<{ text: string }> = ({ text }) => (
-  <span className={`${badgeClass} bg-[var(--status-res)]/15 text-[var(--status-res)] border-[var(--status-res)]/30`}>{text}</span>
+  <span className={`${badgeClass} bg-[var(--status-res)]/15 text-[var(--status-res-text)] border-[var(--status-res)]/30`}>{text}</span>
 );

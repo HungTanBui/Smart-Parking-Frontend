@@ -4,6 +4,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import BookingHistoryView from '../BookingHistoryView';
 import { bookingService } from '@/services/api/booking.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
+import { useUserStore } from '@/stores/useUserStore';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -30,7 +31,10 @@ const load = (items: BookingReservation[]) =>
   } as never);
 
 describe('BookingHistoryView paid-booking cancellation', () => {
-  beforeEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    useUserStore.setState({ isLoggedIn: true, role: 'user' });
+  });
 
   it('cancels a booking more than 1h ahead with a 100% refund note', async () => {
     const list = load([mk()]);

@@ -163,11 +163,11 @@ const StaffShiftsPage: React.FC = () => {
             className="flex flex-col gap-1 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-3 text-sm"
           >
             <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
-              <CheckCircle2 className="size-4 text-[var(--status-avail)]" aria-hidden="true" />
+              <CheckCircle2 className="size-4 text-[var(--status-avail-text)]" aria-hidden="true" />
               {clockResult.message}
             </span>
             {clockResult.reasons.length > 0 && (
-              <span className="text-xs text-[var(--status-res)]">
+              <span className="text-xs text-[var(--status-res-text)]">
                 Lý do chờ duyệt: {clockResult.reasons.join('; ')}.
               </span>
             )}

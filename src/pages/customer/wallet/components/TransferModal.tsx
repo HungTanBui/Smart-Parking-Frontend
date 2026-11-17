@@ -152,7 +152,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
             {/* Balance banner */}
             <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between text-xs">
               <span className="text-[var(--text-muted)]">Số dư khả dụng:</span>
-              <span className="font-semibold text-[var(--status-avail)] text-sm tabular-nums">
+              <span className="font-semibold text-[var(--status-avail-text)] text-sm tabular-nums">
                 {wallet.balance.toLocaleString('vi-VN')} ₫
               </span>
             </div>

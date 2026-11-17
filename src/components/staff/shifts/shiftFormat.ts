@@ -113,18 +113,18 @@ export const attendanceHistoryRange = (): { from: string; to: string } => {
 
 const PHASE_BADGE: Record<AttendancePhase, string> = {
   Upcoming: 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]',
-  Open: 'border-[var(--status-avail)] bg-[var(--status-avail)]/10 text-[var(--status-avail)]',
-  Working: 'border-[var(--status-avail)] bg-[var(--status-avail)]/10 text-[var(--status-avail)]',
+  Open: 'border-[var(--status-avail)] bg-[var(--status-avail)]/10 text-[var(--status-avail-text)]',
+  Working: 'border-[var(--status-avail)] bg-[var(--status-avail)]/10 text-[var(--status-avail-text)]',
   Finished: 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]',
   Absent: 'border-[var(--status-occ)] bg-[var(--status-occ)]/10 text-[var(--status-occ)]',
-  MissingClockOut: 'border-[var(--status-res)] bg-[var(--status-res)]/10 text-[var(--status-res)]',
+  MissingClockOut: 'border-[var(--status-res)] bg-[var(--status-res)]/10 text-[var(--status-res-text)]',
 };
 
 export const phaseBadgeClass = (phase: AttendancePhase): string => PHASE_BADGE[phase];
 
 const REVIEW_BADGE: Record<AttendanceReviewStatus, string> = {
-  AutoApproved: 'border-[var(--status-avail)] bg-[var(--status-avail)]/10 text-[var(--status-avail)]',
-  PendingReview: 'border-[var(--status-res)] bg-[var(--status-res)]/10 text-[var(--status-res)]',
+  AutoApproved: 'border-[var(--status-avail)] bg-[var(--status-avail)]/10 text-[var(--status-avail-text)]',
+  PendingReview: 'border-[var(--status-res)] bg-[var(--status-res)]/10 text-[var(--status-res-text)]',
   Approved: 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]',
 };
 

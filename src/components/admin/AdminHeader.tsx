@@ -220,7 +220,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
           title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
         >
           {theme === 'dark' ? (
-            <Sun size={15} className="text-[var(--status-res)]" />
+            <Sun size={15} className="text-[var(--status-res-text)]" />
           ) : (
             <Moon size={15} className="text-[var(--primary)]" />
           )}

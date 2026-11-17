@@ -134,13 +134,13 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
           ) : !isPlateMatched ? (
             <span className="text-[var(--status-occ)]">Sai lệch biển số</span>
           ) : isLowConfidence ? (
-            <span className="text-[var(--status-res)]">Cần kiểm tra</span>
+            <span className="text-[var(--status-res-text)]">Cần kiểm tra</span>
           ) : mode === 'checkin' && isAlreadyInLot ? (
             <span className="px-2 py-0.5 text-[var(--status-occ)] font-bold inline-flex items-center gap-1 ">
               <span>Đã ở trong bãi</span>
             </span>
           ) : (
-            <span className="text-[var(--status-avail)] font-semibold">
+            <span className="text-[var(--status-avail-text)] font-semibold">
               {mode === 'checkin' ? 'Mời Xe Vào' : 'Mời Xe Ra'}
             </span>
           )}
@@ -190,7 +190,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                     />
                   ) : (
                     <CheckCircle2
-                      className="size-4 sm:size-5 text-[var(--status-avail)]"
+                      className="size-4 sm:size-5 text-[var(--status-avail-text)]"
                       aria-label="Hợp lệ"
                     />
                   )}
@@ -209,7 +209,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
               </span>
               <div
                 className={`h-8 sm:h-8.5 px-1.5 sm:px-2.5 rounded-md border flex items-center justify-center text-xs sm:text-sm font-semibold transition-colors ${!isEmpty && !isProcessing && data.confidence > 0
-                  ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--status-avail)]'
+                  ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--status-avail-text)]'
                   : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)]'
                   }`}
               >
@@ -254,12 +254,12 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                     />
                   ) : !isPlateMatched || isLowConfidence ? (
                     <AlertTriangle
-                      className="size-4 sm:size-5 text-[var(--status-res)]"
+                      className="size-4 sm:size-5 text-[var(--status-res-text)]"
                       aria-label="Biển số không khớp"
                     />
                   ) : (
                     <CheckCircle2
-                      className="size-4 sm:size-5 text-[var(--status-avail)]"
+                      className="size-4 sm:size-5 text-[var(--status-avail-text)]"
                       aria-label="Khớp biển số"
                     />
                   )}

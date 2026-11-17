@@ -43,6 +43,7 @@ import { Vehicle } from '@/domain/entities/vehicle.entity';
 import { bookingService, addOneMonth } from '@/services/api/booking.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import BookingHistoryView from '@/components/booking/BookingHistoryView';
+import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 import AddVehicleModal from '@/components/vehicle/AddVehicleModal';
 import { DateTimeCombinedBlockPicker, formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -225,6 +226,14 @@ export const BookingPage: React.FC = () => {
 
   // The reservation hold starts only after the backend creates the booking.
   const [countdownSeconds, setCountdownSeconds] = useState<number>(15 * 60);
+
+  // Move focus to the new step's heading so keyboard/screen-reader users are not left on <body>.
+  const previousStepRef = useRef(currentStep);
+  useEffect(() => {
+    if (previousStepRef.current === currentStep) return;
+    previousStepRef.current = currentStep;
+    document.querySelector<HTMLElement>('[data-step-heading]')?.focus();
+  }, [currentStep]);
 
   useEffect(() => {
     if (currentStep !== 2 || !pendingPaymentBooking) return;
@@ -645,6 +654,7 @@ export const BookingPage: React.FC = () => {
   });
   const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
   const [walletPin, setWalletPin] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchWallet();
@@ -735,7 +745,9 @@ export const BookingPage: React.FC = () => {
           return;
         }
         if (wallet && wallet.limits.perTransaction > 0 && booking.totalFee > wallet.limits.perTransaction && walletPin.trim().length !== 6) {
-          toast.error('Giao dịch vượt hạn mức thanh toán nhanh. Vui lòng nhập mã PIN 6 chữ số của Ví SPACEIN.');
+          const msg = 'Giao dịch vượt hạn mức thanh toán nhanh. Vui lòng nhập mã PIN 6 chữ số của Ví SPACEIN.';
+          setPinError(msg);
+          toast.error(msg);
           return;
         }
 
@@ -750,6 +762,7 @@ export const BookingPage: React.FC = () => {
         });
 
         if (!payRes.success) {
+          if (walletPin) setPinError(payRes.error?.message || 'Mã PIN không hợp lệ.');
           toast.error(payRes.error?.message || 'Thanh toán Ví SPACEIN thất bại. Đơn đặt chỗ đang được giữ 15 phút để bạn thử lại.');
           return;
         }
@@ -868,7 +881,17 @@ export const BookingPage: React.FC = () => {
     return (
       <div
         key={v.id}
+        role="button"
+        tabIndex={isResumingExistingBooking ? -1 : 0}
+        aria-pressed={isSelected}
+        aria-disabled={isResumingExistingBooking || undefined}
         onClick={() => setSelectedVehicleId(v.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setSelectedVehicleId(v.id);
+          }
+        }}
         className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
           ? 'bg-[var(--primary)]/10 border-[var(--primary)] ring-1 ring-[var(--primary)]/30 shadow-xs'
           : 'bg-[var(--bg-surface-2)]/30 border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]'
@@ -1523,6 +1546,7 @@ export const BookingPage: React.FC = () => {
                 <button
                   type="button"
                   data-testid="stepper-step-1"
+                  aria-current={currentStep === 1 ? 'step' : undefined}
                   disabled={isResumingExistingBooking}
                   onClick={() => {
                     setPendingPaymentBooking(null);
@@ -1550,6 +1574,7 @@ export const BookingPage: React.FC = () => {
                 <button
                   type="button"
                   data-testid="stepper-step-2"
+                  aria-current={currentStep === 2 ? 'step' : undefined}
                   disabled={!canProceedToPaymentStep}
                   onClick={() => {
                     if (canProceedToPaymentStep) {
@@ -1632,24 +1657,24 @@ export const BookingPage: React.FC = () => {
                         <section className="space-y-3">
                           <div className="flex items-center gap-2.5">
                             <User className="size-5 text-[var(--text-main)]" />
-                            <h2 className="text-md font-semibold text-[var(--text-main)]">Thông tin Khách hàng</h2>
+                            <h2 data-step-heading tabIndex={-1} className="text-md font-semibold text-[var(--text-main)] outline-none">Thông tin Khách hàng</h2>
                           </div>
                           <p className="text-xs sm:text-sm text-[var(--text-muted)]">
                             Vui lòng điền đủ các thông tin để nhận xác nhận đơn đặt chỗ
                           </p>
                           <div className="p-4 sm:p-5 rounded-2xl bg-[var(--primary)]/5 border border-[var(--primary)]/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                              <label className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
+                              <label htmlFor="booking-contact-last-name" className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
                                 Họ (vd: NGUYEN)<span className="text-rose-500">*</span>
                               </label>
-                              <input type="text" value={contactLastName} onChange={(e) => setContactLastName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
+                              <input id="booking-contact-last-name" type="text" value={contactLastName} onChange={(e) => setContactLastName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
                               <span className="text-[10px] text-[var(--text-muted)] mt-1 block">như trên CCCD (không dấu)</span>
                             </div>
                             <div>
-                              <label className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
+                              <label htmlFor="booking-contact-first-name" className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
                                 Chữ đệm và tên (vd: VAN ANH)<span className="text-rose-500">*</span>
                               </label>
-                              <input type="text" value={contactFirstName} onChange={(e) => setContactFirstName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
+                              <input id="booking-contact-first-name" type="text" value={contactFirstName} onChange={(e) => setContactFirstName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
                               <span className="text-[10px] text-[var(--text-muted)] mt-1 block">như trên CCCD (không dấu)</span>
                             </div>
                           </div>
@@ -1665,10 +1690,10 @@ export const BookingPage: React.FC = () => {
                           </p>
                           <div className="p-4 sm:p-5 rounded-2xl bg-[var(--primary)]/5 border border-[var(--primary)]/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                              <label className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
+                              <label htmlFor="booking-contact-email" className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
                                 Email<span className="text-rose-500">*</span>
                               </label>
-                              <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="email_cua_ban@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
+                              <input id="booking-contact-email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="email_cua_ban@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
                               <span className="text-[10px] text-[var(--text-muted)] mt-1 block">VD: email@example.com</span>
                             </div>
                             <div>
@@ -2033,17 +2058,17 @@ export const BookingPage: React.FC = () => {
                     {/* CARD: Bạn muốn thanh toán thế nào? */}
                     <div className="rounded-2xl border border-[var(--border-main)] shadow-xs overflow-hidden bg-[var(--bg-surface)]">
                       <div className="bg-[var(--primary)] text-[var(--on-primary)] p-4 sm:p-5 flex items-center justify-between">
-                        <h2 className="text-base sm:text-lg font-semibold tracking-wide">
+                        <h2 data-step-heading tabIndex={-1} className="text-base sm:text-lg font-semibold tracking-wide outline-none">
                           Bạn muốn thanh toán thế nào?
                         </h2>
                       </div>
 
-                      <div className="p-5 sm:p-6 space-y-4">
+                      <div role="radiogroup" aria-label="Phương thức thanh toán" className="p-5 sm:p-6 space-y-4">
                         {/* Option 1: VietQR (PayOS) */}
                         <div
                           data-testid="payment-option-payos"
                           onClick={() => setPaymentMethod('payos')}
-                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${paymentMethod === 'payos'
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer focus-within:ring-2 focus-within:ring-[var(--primary)] ${paymentMethod === 'payos'
                             ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/25'
                             : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-slate-300'
                             }`}
@@ -2052,11 +2077,26 @@ export const BookingPage: React.FC = () => {
                             <div className="flex items-start gap-3 min-w-0 flex-1">
                               <div className="pt-0.5">
                                 <div
-                                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${paymentMethod === 'payos'
+                                  className={`relative w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${paymentMethod === 'payos'
                                     ? 'border-[var(--primary)] bg-[var(--primary)]'
                                     : 'border-slate-300 dark:border-slate-600 bg-transparent'
                                     }`}
                                 >
+                                  <input
+                                    type="radio"
+                                    name="payment-method"
+                                    aria-label="VietQR (PayOS)"
+                                    checked={paymentMethod === 'payos'}
+                                    onChange={() => setPaymentMethod('payos')}
+                                    onKeyDown={(e) => {
+                                      // Native radios select on Space/arrows only; Enter is expected too.
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        setPaymentMethod('payos');
+                                      }
+                                    }}
+                                    className="absolute -inset-2 m-0 opacity-0 cursor-pointer"
+                                  />
                                   {paymentMethod === 'payos' && <div className="w-2 h-2 rounded-full bg-[var(--on-primary)]" />}
                                 </div>
                               </div>
@@ -2108,7 +2148,7 @@ export const BookingPage: React.FC = () => {
                         <div
                           data-testid="payment-option-vnpay"
                           onClick={() => setPaymentMethod('vnpay')}
-                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${paymentMethod === 'vnpay'
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer focus-within:ring-2 focus-within:ring-[var(--primary)] ${paymentMethod === 'vnpay'
                             ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/25'
                             : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-slate-300'
                             }`}
@@ -2116,12 +2156,27 @@ export const BookingPage: React.FC = () => {
                           <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
                               <div
-                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors shrink-0 ${paymentMethod === 'vnpay'
+                                className={`relative w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors shrink-0 ${paymentMethod === 'vnpay'
                                   ? 'border-[var(--primary)] bg-[var(--primary)]'
                                   : 'border-slate-300 dark:border-slate-600 bg-transparent'
                                   }`}
                               >
-                                {paymentMethod === 'vnpay' && <div className="w-2 h-2 rounded-full bg-[var(--on-primary)]" />}
+                                <input
+                                    type="radio"
+                                    name="payment-method"
+                                    aria-label="VNPay (Thẻ ATM & Quốc tế)"
+                                    checked={paymentMethod === 'vnpay'}
+                                    onChange={() => setPaymentMethod('vnpay')}
+                                    onKeyDown={(e) => {
+                                      // Native radios select on Space/arrows only; Enter is expected too.
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        setPaymentMethod('vnpay');
+                                      }
+                                    }}
+                                    className="absolute -inset-2 m-0 opacity-0 cursor-pointer"
+                                  />
+                                  {paymentMethod === 'vnpay' && <div className="w-2 h-2 rounded-full bg-[var(--on-primary)]" />}
                               </div>
                               <div className="min-w-0">
                                 <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
@@ -2147,7 +2202,7 @@ export const BookingPage: React.FC = () => {
                         <div
                           data-testid="payment-option-wallet"
                           onClick={() => setPaymentMethod('wallet')}
-                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${paymentMethod === 'wallet'
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer focus-within:ring-2 focus-within:ring-[var(--primary)] ${paymentMethod === 'wallet'
                             ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/25'
                             : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-slate-300'
                             }`}
@@ -2155,12 +2210,27 @@ export const BookingPage: React.FC = () => {
                           <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
                               <div
-                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors shrink-0 ${paymentMethod === 'wallet'
+                                className={`relative w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors shrink-0 ${paymentMethod === 'wallet'
                                   ? 'border-[var(--primary)] bg-[var(--primary)]'
                                   : 'border-slate-300 dark:border-slate-600 bg-transparent'
                                   }`}
                               >
-                                {paymentMethod === 'wallet' && <div className="w-2 h-2 rounded-full bg-[var(--on-primary)]" />}
+                                <input
+                                    type="radio"
+                                    name="payment-method"
+                                    aria-label="SPACEIN PAY (Ví điện tử)"
+                                    checked={paymentMethod === 'wallet'}
+                                    onChange={() => setPaymentMethod('wallet')}
+                                    onKeyDown={(e) => {
+                                      // Native radios select on Space/arrows only; Enter is expected too.
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        setPaymentMethod('wallet');
+                                      }
+                                    }}
+                                    className="absolute -inset-2 m-0 opacity-0 cursor-pointer"
+                                  />
+                                  {paymentMethod === 'wallet' && <div className="w-2 h-2 rounded-full bg-[var(--on-primary)]" />}
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap">
@@ -2226,11 +2296,21 @@ export const BookingPage: React.FC = () => {
                                 inputMode="numeric"
                                 maxLength={6}
                                 value={walletPin}
-                                onChange={(e) => setWalletPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                onChange={(e) => {
+                                  setWalletPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+                                  setPinError(null);
+                                }}
                                 placeholder="Nhập PIN 6 số"
                                 aria-label="Mã PIN Ví SPACEIN"
+                                aria-invalid={Boolean(pinError)}
+                                aria-describedby={pinError ? 'booking-pin-error' : undefined}
                                 className="w-full sm:w-36 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs font-bold tracking-widest text-center focus:outline-none focus:border-[var(--primary)]"
                               />
+                              {pinError && (
+                                <p id="booking-pin-error" role="alert" className="w-full text-xs text-rose-500 sm:basis-full">
+                                  {pinError}
+                                </p>
+                              )}
                             </div>
                           )}
                         </div>
@@ -2302,7 +2382,9 @@ export const BookingPage: React.FC = () => {
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
           onClick={() => setIsRegulationsModalOpen(false)}
         >
-          <div
+          <AccessibleDialog
+            label="Quy định bãi đỗ xe & Chính sách SPACEIN"
+            onClose={() => setIsRegulationsModalOpen(false)}
             className="relative max-w-2xl w-full rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-5 sm:p-6 space-y-4 max-h-[85vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
@@ -2364,7 +2446,7 @@ export const BookingPage: React.FC = () => {
                 Đã hiểu
               </button>
             </div>
-          </div>
+          </AccessibleDialog>
         </div>
       )}
 

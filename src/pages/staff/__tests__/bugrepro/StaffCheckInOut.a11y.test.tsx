@@ -28,8 +28,10 @@ describe('[BugRepro][A11Y-11] focus after check-in confirm', () => {
     fireEvent.click(confirm);
 
     await waitFor(() => expect(checkinService.confirmCheckIn).toHaveBeenCalled());
-    // The lane resets to its upload state, which unmounts the focused confirm button.
-    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    // The lane resets to its upload state; the confirm button stays mounted but becomes disabled,
+    // so focus must not stay on it (a disabled control is not operable) nor fall to <body>.
+    await waitFor(() => expect(confirm).toBeDisabled());
     expect(document.activeElement, 'A11Y-11: focus fell to <body> after check-in confirm').not.toBe(document.body);
+    expect(document.activeElement, 'A11Y-11: focus stuck on the disabled confirm button').not.toBe(confirm);
   });
 });

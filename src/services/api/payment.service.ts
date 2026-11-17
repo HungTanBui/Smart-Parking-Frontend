@@ -323,10 +323,38 @@ export interface CashPaymentResult {
   recordedBy: string;
 }
 
+export interface PendingCashRefund {
+  id: string;
+  transactionReference: string;
+  reservationId: string;
+  amount: number;
+  createdAt: string;
+}
+
+export interface CashRefundPaidOut {
+  id: string;
+  amount: number;
+  status: 'Completed';
+  paidOutAt: string;
+}
+
 /**
  * Payment API client communicating with Backend SmartParking.Payment.API service.
  */
 export const paymentService = {
+  /** Pending cash refunds of a lot, oldest first (Staff/Manager/Admin; 403 CASH_LOT_FORBIDDEN). */
+  async getPendingCashRefunds(lotId: string): Promise<ApiResponse<PendingCashRefund[]>> {
+    return paymentApiClient.get<PendingCashRefund[]>(`/payments/cash-refunds?lotId=${encodeURIComponent(lotId)}`);
+  },
+
+  /** Marks a cash refund as handed over at the counter (404 CASH_REFUND_NOT_FOUND, 409 CASH_REFUND_ALREADY_PAID). */
+  async markCashRefundPaidOut(id: string, note?: string): Promise<ApiResponse<CashRefundPaidOut>> {
+    return paymentApiClient.post<CashRefundPaidOut>(
+      `/payments/cash-refunds/${encodeURIComponent(id)}/paid-out`,
+      note ? { note } : {}
+    );
+  },
+
   /**
    * Staff records a cash payment at the lot (booking deposit confirms the Pending booking)
    */

@@ -370,7 +370,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                         <div className="flex-1 flex items-center justify-between">
                           <span>SPACEIN PAY</span>
                           {wallet && (
-                            <span className="text-[11px] font-bold text-[var(--status-avail)] tabular-nums">
+                            <span className="text-[11px] font-bold text-[var(--status-avail-text)] tabular-nums">
                               {wallet.balance.toLocaleString('vi-VN')} ₫
                             </span>
                           )}

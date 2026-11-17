@@ -220,7 +220,9 @@ export const LotManagementPage: React.FC = () => {
                 // Keep default pricing
               }
 
-              const todayRevenue = occupied * hourlyCar * 4;
+              // The lot list API has no revenue yet: show the API value when numeric, never an estimate.
+              const apiRevenue = (item as { revenue?: unknown }).revenue;
+              const todayRevenue = typeof apiRevenue === 'number' ? apiRevenue : null;
 
               return {
                 id: item.id,
@@ -558,8 +560,11 @@ export const LotManagementPage: React.FC = () => {
                       <div className="p-2 rounded-xl bg-[var(--bg-surface-2)]">
                         <span className="text-[10px] text-[var(--text-muted)] block">Doanh thu ngày</span>
                         <strong className="text-amber-500 font-bold">
-                          {(lot.todayRevenue / 1000000).toFixed(1)}M ₫
+                          {lot.todayRevenue === null ? '—' : `${(lot.todayRevenue / 1000000).toFixed(1)}M ₫`}
                         </strong>
+                        {lot.todayRevenue === null && (
+                          <span className="text-[10px] text-[var(--text-muted)] block">Chưa có dữ liệu</span>
+                        )}
                       </div>
                     </div>
                   </div>

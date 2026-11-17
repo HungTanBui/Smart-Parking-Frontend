@@ -2067,6 +2067,7 @@ export default function FindParkingPage() {
                 <div className="relative">
                   <select
                     id="sort-by-select"
+                    aria-label="Sắp xếp theo"
                     value={sortBy}
                     onChange={(e) => {
                       const nextSort = e.target.value as any;
@@ -2149,7 +2150,19 @@ export default function FindParkingPage() {
                     <div
                       key={lot.id}
                       data-testid={`lot-card-${lot.id}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      aria-label={lot.name}
                       onClick={() => handleSelectLot(lot, true)}
+                      onKeyDown={(e) => {
+                        // Ignore keys bubbling from controls nested inside the card.
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleSelectLot(lot, true);
+                        }
+                      }}
                       onDoubleClick={() => handleDoubleClickLot(lot)}
                       className={`group p-3 transition-colors cursor-pointer border-b border-[var(--border-main)] relative rounded-none ${isSelected
                         ? isFull
@@ -2367,9 +2380,9 @@ export default function FindParkingPage() {
                                 size={13}
                                 className={
                                   isFull
-                                    ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                                    ? 'fill-[var(--status-res)] text-[var(--status-res-text)]'
                                     : isHalf
-                                      ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                                      ? 'fill-[var(--status-res)]/50 text-[var(--status-res-text)]'
                                       : 'text-[var(--text-dim)]/30'
                                 }
                               />
@@ -2746,7 +2759,7 @@ export default function FindParkingPage() {
                         <div className="space-y-1.5 pl-6">
                           <div className="flex items-center justify-between py-1">
                             <span className="text-[var(--text-muted)] font-medium">Dưới 15 phút đầu:</span>
-                            <span className="font-bold text-[var(--status-avail)]">Miễn phí</span>
+                            <span className="font-bold text-[var(--status-avail-text)]">Miễn phí</span>
                           </div>
                           <div className="flex items-center justify-between py-1">
                             <span className="text-[var(--text-muted)] font-medium">{lotDetails.firstBlockMinutes} phút đầu tiên:</span>
@@ -2957,9 +2970,9 @@ export default function FindParkingPage() {
                         size={12}
                         className={
                           starIndex <= Math.floor(lotDetails.rating)
-                            ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                            ? 'fill-[var(--status-res)] text-[var(--status-res-text)]'
                             : starIndex <= Math.ceil(lotDetails.rating)
-                              ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                              ? 'fill-[var(--status-res)]/50 text-[var(--status-res-text)]'
                               : 'text-[var(--text-dim)]/30'
                         }
                       />

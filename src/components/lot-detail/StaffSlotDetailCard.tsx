@@ -97,7 +97,7 @@ export const StaffSlotDetailCard: React.FC<StaffSlotDetailCardProps> = ({
 
               {/* Status Badge */}
               {isAvailable && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--status-avail)]/15 text-[var(--status-avail)] border border-[var(--status-avail)]/30 inline-flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--status-avail)]/15 text-[var(--status-avail-text)] border border-[var(--status-avail)]/30 inline-flex items-center gap-1">
                   <CheckCircle2 size={12} />
                   Còn trống
                 </span>
@@ -109,7 +109,7 @@ export const StaffSlotDetailCard: React.FC<StaffSlotDetailCardProps> = ({
                 </span>
               )}
               {isReserved && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--status-res)]/15 text-[var(--status-res)] border border-[var(--status-res)]/30 inline-flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--status-res)]/15 text-[var(--status-res-text)] border border-[var(--status-res)]/30 inline-flex items-center gap-1">
                   <Clock size={12} />
                   Đã đặt trước
                 </span>
@@ -289,7 +289,7 @@ export const StaffSlotDetailCard: React.FC<StaffSlotDetailCardProps> = ({
             </div>
           </div>
         ) : isAvailable ? (
-          <div className="py-4 px-3 rounded-xl bg-[var(--status-avail)]/10 border border-[var(--status-avail)]/20 text-[var(--status-avail)] text-xs flex items-center gap-2">
+          <div className="py-4 px-3 rounded-xl bg-[var(--status-avail)]/10 border border-[var(--status-avail)]/20 text-[var(--status-avail-text)] text-xs flex items-center gap-2">
             <CheckCircle2 size={16} className="shrink-0" />
             <div>
               <span className="font-bold">Chỗ đỗ đang còn trống</span>

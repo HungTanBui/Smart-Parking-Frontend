@@ -114,7 +114,7 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
         }
       >
         <p className="flex items-start gap-2 text-sm text-[var(--text-muted)] leading-relaxed">
-          <AlertCircle size={16} className="mt-0.5 shrink-0 text-[var(--status-res)]" aria-hidden="true" />
+          <AlertCircle size={16} className="mt-0.5 shrink-0 text-[var(--status-res-text)]" aria-hidden="true" />
           Bãi chưa có ca nào đang hoạt động. Tạo ca ở tab "Ca làm" rồi quay lại phân công.
         </p>
       </ManagerDialog>
