@@ -110,7 +110,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
       await bookingService.cancelBooking(cancelTarget.id);
       const note =
         refundPercent === 100
-          ? `Đã huỷ vé ${cancelTarget.bookingCode}. ${cancelTarget.totalFee.toLocaleString('vi-VN')} đ sẽ được hoàn vào ví trong vài giây.`
+          ? `Đã huỷ vé ${cancelTarget.bookingCode}. ${cancelTarget.totalFee.toLocaleString('vi-VN')} đ sẽ được hoàn vào ví trong vài giây (nếu bạn trả tiền mặt, nhận lại tại quầy).`
           : `Đã huỷ vé ${cancelTarget.bookingCode}. Huỷ trong vòng 1 giờ trước giờ bắt đầu nên không được hoàn tiền.`;
       setCancelNotice(note);
       toast.success(note);

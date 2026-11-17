@@ -294,9 +294,15 @@ export const getCancelRefundRule = (
   return { started: nowMs >= startMs, refundPercent: startMs - nowMs > ONE_HOUR_MS ? 100 : 0 };
 };
 
-/** A paid (confirmed) booking can only be cancelled before its start time. */
-export const isPaidBookingCancellable = (item: BookingReservation, nowMs = Date.now()): boolean =>
-  getEffectiveBookingStatus(item, nowMs) === 'confirmed' && !getCancelRefundRule(item, nowMs).started;
+/** BE refuses a driver's cancel this close to start: check-in may already have matched the booking. */
+export const CANCEL_CUTOFF_MS = 15 * 60 * 1000;
+
+/** A paid (confirmed) booking can be cancelled until 15 minutes before its start time. */
+export const isPaidBookingCancellable = (item: BookingReservation, nowMs = Date.now()): boolean => {
+  if (getEffectiveBookingStatus(item, nowMs) !== 'confirmed') return false;
+  const { startMs } = getBookingTimeRangeMs(item);
+  return !isNaN(startMs) && startMs - nowMs > CANCEL_CUTOFF_MS;
+};
 
 export const bookingService = {
   /**

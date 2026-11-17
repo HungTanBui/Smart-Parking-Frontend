@@ -71,6 +71,13 @@ describe('BookingHistoryView paid-booking cancellation', () => {
     expect(screen.getByRole('dialog')).toBeDefined();
   });
 
+  it('does not offer cancel within 15 minutes of the start (BE refuses it)', async () => {
+    load([mk(at(10 * 60_000))]);
+    render(<BookingHistoryView onContinuePayment={vi.fn()} />);
+    await screen.findByText('RES-1');
+    expect(screen.queryByRole('button', { name: 'Huỷ vé RES-1' })).toBeNull();
+  });
+
   it('does not offer cancel once the booking has started', async () => {
     load([mk(at(-10 * 60_000))]);
     render(<BookingHistoryView onContinuePayment={vi.fn()} />);

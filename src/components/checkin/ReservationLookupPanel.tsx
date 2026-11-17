@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, ChevronDown } from 'lucide-react';
 import { BookingReservation, BOOKING_STATUS_CONFIG } from '@/domain/entities/booking.entity';
 import { bookingService, getEffectiveBookingStatus } from '@/services/api/booking.service';
@@ -20,6 +20,11 @@ export const ReservationLookupPanel: React.FC<ReservationLookupPanelProps> = ({ 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastQuery, setLastQuery] = useState('');
+
+  // Results belong to the lot they were searched at; actions on them would send the new lot.
+  useEffect(() => {
+    setResults(null);
+  }, [lotId]);
 
   const search = async (raw: string) => {
     const q = raw.trim();

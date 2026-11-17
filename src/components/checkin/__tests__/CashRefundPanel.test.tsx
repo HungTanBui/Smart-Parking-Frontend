@@ -63,6 +63,18 @@ describe('CashRefundPanel', () => {
     expect(screen.getAllByText(/RES-100/).length).toBeGreaterThan(0);
   });
 
+  it('drops the row when another staff already paid it out (errorCode)', async () => {
+    vi.spyOn(paymentService, 'getPendingCashRefunds').mockResolvedValue({ success: true, message: '', data: [refund] });
+    vi.spyOn(paymentService, 'markCashRefundPaidOut').mockRejectedValue(
+      Object.assign(new Error('Khoản hoàn này đã được chi.'), { errorCode: 'CASH_REFUND_ALREADY_PAID' }));
+    render(<CashRefundPanel lotId="lot-1" />);
+    await openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Đã trả tiền' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã trả' }));
+    expect(await screen.findByText('Khoản hoàn này đã được chi.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đã trả tiền' })).toBeNull();
+  });
+
   it('is keyboard operable: dialog takes focus, Esc closes without paying', async () => {
     vi.spyOn(paymentService, 'getPendingCashRefunds').mockResolvedValue({ success: true, message: '', data: [refund] });
     const paid = vi.spyOn(paymentService, 'markCashRefundPaidOut');

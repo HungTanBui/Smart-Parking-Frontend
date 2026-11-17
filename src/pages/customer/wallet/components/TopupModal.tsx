@@ -133,7 +133,9 @@ export const TopupModal: React.FC<TopupModalProps> = ({
     >
       <AccessibleDialog
         label="Nạp tiền vào Ví SPACEIN"
-        onClose={handleClose}
+        onClose={() => {
+          if (!isActionLoading) handleClose();
+        }}
         className="relative w-full max-w-lg rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
