@@ -94,7 +94,7 @@ describe('getSlotVisuals', () => {
     expect(visuals.fillOpacity).toBe(0.85);
   });
 
-  it('handles unavailable state with slate fill and dashed stroke', () => {
+  it('handles unavailable state with slate fill and dashed stroke for admin editor', () => {
     const spot = {
       status: 'unavailable',
       lotState: 'unavailable' as const,
@@ -102,9 +102,32 @@ describe('getSlotVisuals', () => {
     };
     const visuals = getSlotVisuals(spot);
     expect(visuals.isUnavailable).toBe(true);
+    expect(visuals.isGhostUnavailable).toBe(false);
     expect(visuals.fillColor).toBe('var(--slot-unavail-fill, #475569)');
     expect(visuals.strokeColor).toBe('#94a3b8');
     expect(visuals.strokeDasharray).toBe('0.6 0.6');
     expect(visuals.textColor).toBe('var(--slot-unavail-text, #f8fafc)');
+  });
+
+  it('handles unavailable state on user lot view with dashed outline only, no background fill, and no hover/selection highlight', () => {
+    const fromString = getSlotVisuals('unavailable', {
+      isAdmin: false,
+      isSelected: true,
+      isHovered: true,
+    });
+    expect(fromString.isUnavailable).toBe(true);
+    expect(fromString.isGhostUnavailable).toBe(true);
+    expect(fromString.fillColor).toBe('none');
+    expect(fromString.fillOpacity).toBe(0);
+    expect(fromString.textColor).toBe('transparent');
+    expect(fromString.strokeColor).toBe('#94a3b8');
+    expect(fromString.strokeDasharray).toBe('0.6 0.6');
+    expect(fromString.filter).toBeUndefined();
+
+    const fromNumeric = getSlotVisuals(4, { isAdmin: false });
+    expect(fromNumeric.isUnavailable).toBe(true);
+    expect(fromNumeric.isGhostUnavailable).toBe(true);
+    expect(fromNumeric.fillColor).toBe('none');
+    expect(fromNumeric.fillOpacity).toBe(0);
   });
 });

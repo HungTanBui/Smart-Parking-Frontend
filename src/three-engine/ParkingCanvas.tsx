@@ -31,6 +31,8 @@ interface ParkingCanvasProps {
   showSlotStatusColors?: boolean;
   /** Optional status overrides (e.g. when filtering slots by time range). */
   slotStatusOverrides?: Record<string, string> | null;
+  /** True inside Manager layout editor where deactivated slots remain interactive. */
+  isEditable?: boolean;
 }
 
 const lotJsonConfigCache: Record<string, any> = {};
@@ -48,6 +50,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   focusSlot,
   showSlotStatusColors = false,
   slotStatusOverrides = null,
+  isEditable = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
@@ -329,6 +332,16 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       }
     };
   }, [showSlotStatusColors, isLoading]);
+
+  // Allow selecting unavailable slots only inside Manager edit mode
+  useEffect(() => {
+    if (!isLoading) {
+      if (viewerRef.current?.raycastSystem) {
+        viewerRef.current.raycastSystem.allowUnavailable = Boolean(isEditable);
+      }
+      bus.emit('ui:allow-unavailable', Boolean(isEditable));
+    }
+  }, [isEditable, isLoading]);
 
   // Pause/resume 3D render loop when switching between 3D and 2D view
   useEffect(() => {

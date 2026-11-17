@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ParkingSVGMap, walkFacing } from '../ParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
@@ -342,20 +342,39 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     expect(container).toBeInTheDocument();
   });
 
-  it('does not render unavailable slots on user lot map, and prohibits clicking maintenance slots', () => {
+  it('renders unavailable slots on user lot map as non-interactive dashed outlines without background or number, and prohibits clicking maintenance slots', () => {
     const onSlotSelect = vi.fn();
     const { container } = render(
       <ParkingSVGMap lotId="lot-central" floorId={0} onSlotSelect={onSlotSelect} />
     );
 
-    // Emit unavailable status for G-N01
-    signalRCallback?.({
-      slotCode: 'G-N01',
-      status: 4, // Unavailable
+    // Emit unavailable status for real Ground floor slot G-A01
+    act(() => {
+      signalRCallback?.({
+        slotCode: 'G-A01',
+        status: 4, // Unavailable
+      });
     });
 
-    // Verify unavailable slot is not rendered on users lot map
-    expect(container.querySelector('g[id="G-N01"]')).toBeNull();
+    const unavailSlot = container.querySelector('[data-slot-id="A01"]');
+    expect(unavailSlot).not.toBeNull();
+    expect(unavailSlot).toHaveAttribute('data-slot-status', 'unavailable');
+    expect(unavailSlot).toHaveAttribute('aria-hidden', 'true');
+    expect(unavailSlot).toHaveAttribute('pointer-events', 'none');
+    expect(unavailSlot).not.toHaveAttribute('role', 'button');
+    expect(unavailSlot).not.toHaveAttribute('tabindex');
+    expect(unavailSlot?.querySelector('text')).toBeNull();
+    expect(unavailSlot?.querySelector('title')).toBeNull();
+
+    const rect = unavailSlot?.querySelector('rect');
+    expect(rect).toHaveAttribute('fill', 'none');
+    expect(rect).toHaveAttribute('fill-opacity', '0');
+    expect(rect).toHaveAttribute('stroke', '#94a3b8');
+    expect(rect).toHaveAttribute('stroke-dasharray', '0.6 0.6');
+
+    fireEvent.click(unavailSlot!);
+    fireEvent.keyDown(unavailSlot!, { key: 'Enter' });
+    expect(onSlotSelect).not.toHaveBeenCalled();
 
     // Verify maintenance slot G-W01 prohibits selection
     const maintSlot = container.querySelector('g[id="G-W01"]');
