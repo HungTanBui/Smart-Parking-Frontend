@@ -40,7 +40,7 @@ function formatScheduleBadge(interval: SlotBookedInterval): string {
  */
 export const formatZoneLocation = (floorName?: string, zone?: string): string => {
   const isOutdoor = (floorName && floorName.toLowerCase().includes('ngoài trời')) ||
-                    (zone && zone.toLowerCase().includes('ngoài trời'));
+    (zone && zone.toLowerCase().includes('ngoài trời'));
 
   // Làm sạch các phần mô tả mở ngoặc như (Hàng Chéo Khu 1)
   let sanitizedZone = (zone || '')
@@ -100,6 +100,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
   const isOccupied = selectedSpot?.status === 'occupied';
   const isReserved = selectedSpot?.status === 'reserved';
   const isMaintenance = selectedSpot?.status === 'maintenance';
+  const isUnavailable = selectedSpot?.status === 'unavailable';
   const isBlockedForTimeFilter = Boolean(isTimeFilterActive && (isReserved || isConflictingWithFilter));
 
   return (
@@ -124,6 +125,10 @@ export const MapLegend: React.FC<MapLegendProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-maint)]" />
             Bảo trì
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-unavail)] border border-slate-500/40" />
+            Vô hiệu
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0284c7]/20 border border-[#0284c7]" />
@@ -188,6 +193,18 @@ export const MapLegend: React.FC<MapLegendProps> = ({
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--status-maint)]/15 text-[var(--status-maint)] border border-[var(--status-maint)]/30 inline-flex items-center gap-1">
                 <ShieldAlert size={12} />
                 Đang bảo trì
+              </span>
+            )}
+            {isUnavailable && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-black text-white border border-neutral-600 inline-flex items-center gap-1">
+                <ShieldAlert size={12} />
+                Tạm khóa
+              </span>
+            )}
+            {isUnavailable && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30 inline-flex items-center gap-1">
+                <ShieldAlert size={12} />
+                Vô hiệu hóa
               </span>
             )}
 
@@ -286,12 +303,11 @@ export const MapLegend: React.FC<MapLegendProps> = ({
             {!isStaff && (
               <button
                 onClick={() => onConfirmSpot?.(selectedSpot.id)}
-                disabled={isOccupied || isMaintenance || isBlockedForTimeFilter}
-                className={`px-4.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
-                  isOccupied || isMaintenance || isBlockedForTimeFilter
-                    ? 'bg-[var(--bg-surface-2)] text-[var(--text-dim)] border border-[var(--border-main)] cursor-not-allowed opacity-60'
-                    : 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer shadow-[var(--primary-glow)] hover:scale-[1.02] active:scale-[0.98]'
-                }`}
+                disabled={isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter}
+                className={`px-4.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter
+                  ? 'bg-[var(--bg-surface-2)] text-[var(--text-dim)] border border-[var(--border-main)] cursor-not-allowed opacity-60'
+                  : 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer shadow-[var(--primary-glow)] hover:scale-[1.02] active:scale-[0.98]'
+                  }`}
               >
                 <Check size={14} className="stroke-[2.5]" />
                 <span>Xác nhận đặt</span>
