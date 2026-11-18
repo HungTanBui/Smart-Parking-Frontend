@@ -129,4 +129,26 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
     expect(screen.queryByText('Lỗi đọc biển')).toBeNull();
     expect(screen.getAllByText('Chờ xe...').length).toBe(2);
   });
+
+  it('shows "Đã mở barrier" badge and toast when barrier auto-opens on check-in', async () => {
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockResolvedValue({
+      ...MOCK_SCENARIOS.success.checkin,
+      licensePlate: '30A-123.45',
+      confidence: 74,
+      status: 'valid',
+      barrierOpened: true,
+      barrierMessage: 'Đã mở barrier',
+      barrierTrigger: 'BookingMatched',
+    });
+    const toastSuccess = vi.spyOn(toast, 'success');
+    const { container } = renderPage();
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'cam.jpg', { type: 'image/jpeg' })] } });
+
+    expect(await screen.findByText('Đã mở barrier')).toBeDefined();
+    expect(toastSuccess).toHaveBeenCalledWith('Đã mở barrier', {
+      description: 'Xe 30A-123.45 được phép vào bãi.',
+    });
+  });
 });
