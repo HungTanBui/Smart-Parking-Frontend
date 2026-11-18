@@ -113,6 +113,22 @@ export class PayrollService {
     );
   }
 
+  /** Quản lý bãi tự duyệt / mở lại / chốt / đánh dấu đã trả bảng lương của bãi mình. */
+  static async changeLotPeriod(
+    lotId: string,
+    periodId: string,
+    action: 'approve' | 'reopen' | 'finalize' | 'mark-paid',
+    paidOn?: string
+  ): Promise<PayrollPeriodSummary> {
+    return unwrap(
+      await workforceApiClient.post<PayrollPeriodSummary>(
+        `${lotPayroll(lotId)}/periods/${id(periodId)}/${action}`,
+        action === 'mark-paid' ? { paidOn } : {}
+      ),
+      'Không cập nhật được bảng lương.'
+    );
+  }
+
   static downloadLotPeriod(lotId: string, periodId: string): Promise<DownloadedFile> {
     return download(`${lotPayroll(lotId)}/periods/${id(periodId)}/export.csv`, 'bang-luong.csv');
   }
@@ -194,20 +210,9 @@ export class PayrollService {
     );
   }
 
-  static async getManagerProfiles(): Promise<SalaryProfile[]> {
-    return unwrap(await workforceApiClient.get<SalaryProfile[]>(`${ADMIN}/profiles/managers`), 'Không tải được hồ sơ lương quản lý.');
-  }
-
-  static async saveProfile(staffUserId: string, values: SalaryProfileFormValues): Promise<SalaryProfile> {
-    return unwrap(await workforceApiClient.put<SalaryProfile>(`${ADMIN}/profiles/${id(staffUserId)}`, values), 'Không lưu được hồ sơ lương.');
-  }
-
-  static async getPeriods(filter: { lotId?: string; managersOnly?: boolean; status?: PayrollPeriodStatus } = {}): Promise<PayrollPeriodSummary[]> {
+  /** Admin chỉ xem bảng lương của các bãi (mỗi bãi do quản lý bãi đó tự vận hành). */
+  static async getPeriods(filter: { lotId?: string; status?: PayrollPeriodStatus } = {}): Promise<PayrollPeriodSummary[]> {
     return unwrap(await workforceApiClient.get<PayrollPeriodSummary[]>(`${ADMIN}/periods${query(filter)}`), 'Không tải được bảng lương.');
-  }
-
-  static async createManagerPeriod(year: number, month: number): Promise<PayrollPeriod> {
-    return unwrap(await workforceApiClient.post<PayrollPeriod>(`${ADMIN}/periods/managers`, { year, month }), 'Không tạo được bảng lương quản lý.');
   }
 
   static async getPeriod(periodId: string): Promise<PayrollPeriod> {
@@ -216,25 +221,6 @@ export class PayrollService {
 
   static async getPayslip(periodId: string, payslipId: string): Promise<Payslip> {
     return unwrap(await workforceApiClient.get<Payslip>(`${ADMIN}/periods/${id(periodId)}/payslips/${id(payslipId)}`), 'Không tải được phiếu lương.');
-  }
-
-  static async recalculatePeriod(periodId: string): Promise<PayrollPeriod> {
-    return unwrap(await workforceApiClient.post<PayrollPeriod>(`${ADMIN}/periods/${id(periodId)}/recalculate`, {}), 'Không tính lại được.');
-  }
-
-  static async adjustPayslip(periodId: string, payslipId: string, adjustment: PayslipAdjustment): Promise<PayrollPeriod> {
-    return unwrap(
-      await workforceApiClient.put<PayrollPeriod>(`${ADMIN}/periods/${id(periodId)}/payslips/${id(payslipId)}/adjustments`, adjustment),
-      'Không lưu được điều chỉnh.'
-    );
-  }
-
-  /** Duyệt / mở lại / chốt / đánh dấu đã trả. */
-  static async changePeriod(periodId: string, action: 'approve' | 'reopen' | 'finalize' | 'mark-paid', paidOn?: string): Promise<PayrollPeriodSummary> {
-    return unwrap(
-      await workforceApiClient.post<PayrollPeriodSummary>(`${ADMIN}/periods/${id(periodId)}/${action}`, action === 'mark-paid' ? { paidOn } : {}),
-      'Không cập nhật được bảng lương.'
-    );
   }
 
   static downloadPeriod(periodId: string): Promise<DownloadedFile> {

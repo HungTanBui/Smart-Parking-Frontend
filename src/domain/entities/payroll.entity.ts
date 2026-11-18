@@ -1,7 +1,7 @@
 /** Loại hợp đồng lao động (quyết định cách tính lương, bảo hiểm, thuế). */
 export type ContractType = 'FullTime' | 'PartTime' | 'Probation' | 'Seasonal';
 
-export type PayGradeCategory = 'Staff' | 'ShiftLead' | 'Manager';
+export type PayGradeCategory = 'Staff' | 'ShiftLead';
 
 export type PayrollPeriodStatus = 'Draft' | 'Approved' | 'Finalized' | 'Paid';
 
@@ -124,7 +124,7 @@ export interface LotStaffPay {
 
 export interface PayrollPeriodSummary {
   id: string;
-  parkingLotId: string | null;
+  parkingLotId: string;
   year: number;
   month: number;
   status: PayrollPeriodStatus;
@@ -304,5 +304,4 @@ export const WEEKDAY_LABELS: Record<WeekDay, string> = {
 export const CATEGORY_LABELS: Record<PayGradeCategory, string> = {
   Staff: 'Nhân viên',
   ShiftLead: 'Trưởng ca',
-  Manager: 'Quản lý',
 };

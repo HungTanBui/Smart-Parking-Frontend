@@ -1,10 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Calculator, Download, FileText, Plus, RefreshCw, UserCog } from 'lucide-react';
+import { Banknote, Calculator, CheckCircle2, Download, FileText, Lock, Plus, RefreshCw, Undo2, UserCog } from 'lucide-react';
 import { Field, Modal, Notice, PrimaryButton, SecondaryButton, SelectInput, TextInput } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import { Empty, PayslipDialog, SalaryProfileDialog, StatusBadge, TableCard, cell, headRow } from '@/components/payroll/PayrollUi';
 import { saveBlob } from '@/components/manager/shifts/shiftFormat';
-import { CONTRACT_LABELS, WEEKDAY_LABELS, type LotStaffPay, type Payslip, type PayslipRow } from '@/domain/entities/payroll.entity';
+import {
+  CONTRACT_LABELS,
+  WEEKDAY_LABELS,
+  type LotStaffPay,
+  type PayrollPeriodStatus,
+  type Payslip,
+  type PayslipRow,
+} from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
 const fetchPeriods = (lotId: string) => PayrollService.getLotPeriods(lotId);
@@ -27,8 +34,8 @@ interface PayrollTabProps {
 }
 
 /**
- * Tab "Lương" của chủ bãi: hồ sơ lương của nhân viên, tạo bảng lương tháng từ kỳ công đã chốt, xem phiếu,
- * nhập thưởng / tạm ứng / khấu trừ (bản nháp), tính lại và tải CSV. Admin duyệt và chốt.
+ * Tab "Lương" của quản lý bãi, người tự vận hành lương của bãi: hồ sơ lương nhân viên, tạo bảng lương tháng từ kỳ công
+ * đã chốt, xem phiếu, nhập thưởng / tạm ứng / khấu trừ (bản nháp), tính lại, tải CSV, rồi duyệt → chốt → đã trả.
  */
 export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChanged }) => {
   const [local, setLocal] = useState(0);
@@ -39,6 +46,7 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
   const [editingProfile, setEditingProfile] = useState<LotStaffPay | null>(null);
   const [adjusting, setAdjusting] = useState<PayslipRow | null>(null);
   const [viewing, setViewing] = useState<Payslip | null>(null);
+  const [paying, setPaying] = useState(false);
   const v = version + local;
   const reload = () => setLocal((x) => x + 1);
 
@@ -81,6 +89,9 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
       const file = await PayrollService.downloadLotPeriod(lotId, period!.period.id);
       saveBlob(file.blob, file.fileName);
     }, 'Đã tải bảng lương.');
+
+  const step = (action: 'approve' | 'reopen' | 'finalize' | 'mark-paid', message: string, paidOn?: string) =>
+    run(() => PayrollService.changeLotPeriod(lotId, period!.period.id, action, paidOn), message);
 
   const staff = profilesQuery.data ?? [];
   const missingCount = staff.filter((s) => !s.profile).length;
@@ -145,13 +156,39 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
               Tổng thực nhận <strong>{formatMoney(period.totalNet)}</strong> · Chi phí DN <strong>{formatMoney(period.totalEmployerCost)}</strong>
             </span>
           </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Duyệt và trả lương">
+            {period.period.status === 'Draft' && (
+              <PrimaryButton onClick={() => step('approve', 'Đã duyệt bảng lương: không sửa được nữa.')} disabled={busy}>
+                <CheckCircle2 size={15} aria-hidden="true" />
+                Duyệt
+              </PrimaryButton>
+            )}
+            {period.period.status === 'Approved' && (
+              <>
+                <SecondaryButton onClick={() => step('reopen', 'Đã mở lại bảng lương về nháp.')} disabled={busy}>
+                  <Undo2 size={15} aria-hidden="true" />
+                  Mở lại
+                </SecondaryButton>
+                <PrimaryButton onClick={() => step('finalize', 'Đã chốt: nhân viên đã xem được phiếu lương.')} disabled={busy}>
+                  <Lock size={15} aria-hidden="true" />
+                  Chốt
+                </PrimaryButton>
+              </>
+            )}
+            {period.period.status === 'Finalized' && (
+              <PrimaryButton onClick={() => setPaying(true)} disabled={busy}>
+                <Banknote size={15} aria-hidden="true" />
+                Đã trả lương
+              </PrimaryButton>
+            )}
+            <span className="text-xs text-[var(--text-muted)]">{STEP_HINTS[period.period.status]}</span>
+          </div>
           {period.missingProfiles.length > 0 && (
             <Notice
               type="error"
               text={`Chưa có hồ sơ lương nên chưa tính: ${period.missingProfiles.map((m) => m.fullName ?? m.staffUserId).join(', ')}. Lập hồ sơ rồi bấm "Tính lại".`}
             />
           )}
-          {!isDraft && <p className="text-xs text-[var(--text-muted)]">Bảng lương đã được Admin duyệt nên không sửa được nữa.</p>}
           {period.payslips.length === 0 ? (
             <Empty text="Bảng lương chưa có phiếu nào." />
           ) : (
@@ -265,7 +302,7 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
         <SalaryProfileDialog
           name={editingProfile.fullName ?? 'nhân viên'}
           profile={editingProfile.profile}
-          grades={gradesQuery.data.filter((g) => g.category !== 'Manager')}
+          grades={gradesQuery.data}
           onClose={() => setEditingProfile(null)}
           onSave={async (values) => {
             await PayrollService.saveLotProfile(lotId, editingProfile.staffUserId, values);
@@ -286,16 +323,50 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
         />
       )}
       {viewing && <PayslipDialog payslip={viewing} onClose={() => setViewing(null)} />}
+      {paying && period && <PaidDialog onClose={() => setPaying(false)} onSave={(date) => step('mark-paid', 'Đã ghi nhận ngày trả lương.', date)} />}
     </section>
   );
 };
 
+/** Bước tiếp theo của từng trạng thái, cho quản lý bãi. */
+const STEP_HINTS: Record<PayrollPeriodStatus, string> = {
+  Draft: 'Bản nháp: còn sửa được. Duyệt xong thì khoá sửa.',
+  Approved: 'Đã duyệt: mở lại nếu cần sửa, hoặc chốt để nhân viên xem phiếu lương.',
+  Finalized: 'Đã chốt: nhân viên đã xem được phiếu. Trả lương xong thì ghi ngày trả.',
+  Paid: 'Đã trả lương. Sai sót thì điều chỉnh ở tháng sau.',
+};
+
+/** Nhập ngày trả lương. */
+const PaidDialog: React.FC<{ onSave: (date: string) => Promise<void>; onClose: () => void }> = ({ onSave, onClose }) => {
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  return (
+    <Modal
+      title="Ngày trả lương"
+      onClose={onClose}
+      footer={
+        <>
+          <SecondaryButton onClick={onClose}>Hủy</SecondaryButton>
+          <PrimaryButton
+            onClick={async () => {
+              await onSave(date);
+              onClose();
+            }}
+            disabled={!date}
+          >
+            Lưu
+          </PrimaryButton>
+        </>
+      }
+    >
+      <Field label="Ngày trả" htmlFor="paid-on">
+        <TextInput id="paid-on" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </Field>
+    </Modal>
+  );
+};
+
 /** Chọn tháng để tính lương. */
-export const CreatePeriodDialog: React.FC<{ onCreate: (year: number, month: number) => Promise<void>; onClose: () => void; title?: string }> = ({
-  onCreate,
-  onClose,
-  title = 'Tính lương tháng',
-}) => {
+export const CreatePeriodDialog: React.FC<{ onCreate: (year: number, month: number) => Promise<void>; onClose: () => void }> = ({ onCreate, onClose }) => {
   const initial = previousMonth();
   const [value, setValue] = useState(`${initial.year}-${String(initial.month).padStart(2, '0')}`);
   const [busy, setBusy] = useState(false);
@@ -317,7 +388,7 @@ export const CreatePeriodDialog: React.FC<{ onCreate: (year: number, month: numb
 
   return (
     <Modal
-      title={title}
+      title="Tính lương tháng"
       onClose={onClose}
       footer={
         <>

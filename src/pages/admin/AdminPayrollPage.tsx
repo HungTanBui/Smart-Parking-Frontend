@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { BadgeDollarSign, CalendarDays, Gavel, Layers, MapPinned, Users } from 'lucide-react';
+import { BadgeDollarSign, CalendarDays, Gavel, Layers, MapPinned } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton, SelectInput, TextInput, Checkbox } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
-import { AdjustDialog, CreatePeriodDialog } from '@/components/manager/payroll/PayrollTab';
-import { Empty, PayslipDialog, SalaryProfileDialog, StatusBadge, TableCard, cell, headRow, vnDate } from '@/components/payroll/PayrollUi';
+import { Empty, PayslipDialog, StatusBadge, TableCard, cell, headRow, vnDate } from '@/components/payroll/PayrollUi';
 import { saveBlob } from '@/components/manager/shifts/shiftFormat';
 import {
   CATEGORY_LABELS,
@@ -17,19 +16,15 @@ import {
   type PayrollPeriodStatus,
   type PayrollRuleValues,
   type Payslip,
-  type PayslipRow,
-  type SalaryProfile,
   type WeekDay,
 } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
-import { UserManagementService } from '@/services/api/user-management.service';
 
-type Tab = 'periods' | 'managers' | 'grades' | 'holidays' | 'rules' | 'lots';
+type Tab = 'periods' | 'grades' | 'holidays' | 'rules' | 'lots';
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
-  { id: 'periods', label: 'Duyệt bảng lương', icon: <BadgeDollarSign size={15} /> },
-  { id: 'managers', label: 'Lương quản lý', icon: <Users size={15} /> },
+  { id: 'periods', label: 'Bảng lương các bãi', icon: <BadgeDollarSign size={15} /> },
   { id: 'grades', label: 'Bậc lương', icon: <Layers size={15} /> },
   { id: 'holidays', label: 'Ngày lễ', icon: <CalendarDays size={15} /> },
   { id: 'rules', label: 'Tham số luật', icon: <Gavel size={15} /> },
@@ -38,18 +33,19 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 
 const fetchPeriods = (status: string) => PayrollService.getPeriods({ status: (status || undefined) as PayrollPeriodStatus | undefined });
 const fetchPeriod = (periodId: string) => PayrollService.getPeriod(periodId);
-/** Parking and Identity answer at most 50 items per page; a larger page is rejected with a validation error. */
+/** Parking answers at most 50 lots per page; a larger page is rejected with a validation error. */
 const MAX_PAGE_SIZE = 50;
 
 const fetchLots = () => ParkingLotService.getParkingLots({ pageSize: MAX_PAGE_SIZE });
 const fetchGrades = () => PayrollService.getAllGrades(true);
-const fetchManagerProfiles = () => PayrollService.getManagerProfiles();
-const fetchManagers = () => UserManagementService.getUsers({ role: 'Manager', pageSize: MAX_PAGE_SIZE });
 const fetchHolidays = (year: number) => PayrollService.getHolidays(year);
 const fetchRules = () => PayrollService.getRuleSets();
 const fetchLotSetting = (lotId: string) => PayrollService.getAdminLotSetting(lotId);
 
-/** Admin (kế toán/HR): duyệt, chốt, trả lương; lương quản lý; bậc lương; ngày lễ; tham số luật; vùng lương của bãi. */
+/**
+ * Admin quản lý hệ thống: bậc lương, ngày lễ, tham số luật, vùng lương của bãi; chỉ xem bảng lương của các bãi.
+ * Mỗi bãi do quản lý bãi đó tự lập, duyệt, chốt và trả lương (tab Lương của quản lý).
+ */
 export const AdminPayrollPage: React.FC = () => {
   const [tab, setTab] = useState<Tab>('periods');
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,8 +86,7 @@ export const AdminPayrollPage: React.FC = () => {
           ))}
         </div>
         {notice && <Notice type="success" text={notice} onClose={() => setNotice(null)} />}
-        {tab === 'periods' && <PeriodsPanel version={version} onChanged={changed} />}
-        {tab === 'managers' && <ManagersPanel version={version} onChanged={changed} />}
+        {tab === 'periods' && <PeriodsPanel version={version} />}
         {tab === 'grades' && <GradesPanel version={version} onChanged={changed} />}
         {tab === 'holidays' && <HolidaysPanel version={version} onChanged={changed} />}
         {tab === 'rules' && <RulesPanel version={version} onChanged={changed} />}
@@ -106,29 +101,16 @@ interface PanelProps {
   onChanged: (message: string) => void;
 }
 
-/** Danh sách bảng lương của mọi bãi và của quản lý: duyệt → chốt → đã trả. */
-const PeriodsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
+/** Bảng lương của mọi bãi, chỉ xem: mỗi bãi do quản lý bãi đó tự duyệt, chốt và trả. */
+const PeriodsPanel: React.FC<{ version: number }> = ({ version }) => {
   const [status, setStatus] = useState<string>('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
   const [viewing, setViewing] = useState<Payslip | null>(null);
-  const [adjusting, setAdjusting] = useState<PayslipRow | null>(null);
-  const [paying, setPaying] = useState<string | null>(null);
   const periods = useApiQuery([status], fetchPeriods, version, 'Không tải được bảng lương.');
   const lots = useApiQuery([], fetchLots, 0, 'Không tải được danh sách bãi.');
   const detail = useApiQuery(openId ? [openId] : null, fetchPeriod, version, 'Không tải được bảng lương.');
-  const lotName = (id: string | null) => (id ? (lots.data?.items.find((l) => l.id === id)?.name ?? 'Bãi') : 'Quản lý bãi (toàn hệ thống)');
-
-  const step = async (id: string, action: 'approve' | 'reopen' | 'finalize' | 'mark-paid', message: string, paidOn?: string) => {
-    setError(null);
-    try {
-      await PayrollService.changePeriod(id, action, paidOn);
-      onChanged(message);
-    } catch (e) {
-      setError(toApiErrorInfo(e).message);
-    }
-  };
+  const lotName = (id: string) => lots.data?.items.find((l) => l.id === id)?.name ?? 'Bãi không còn trong hệ thống';
 
   const openPayslip = async (periodId: string, payslipId: string) => {
     try {
@@ -148,8 +130,9 @@ const PeriodsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
   };
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Duyệt bảng lương">
+    <section className="flex flex-col gap-3" aria-label="Bảng lương các bãi">
       {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
+      {lots.error && <Notice type="error" text={lots.error} />}
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Trạng thái" htmlFor="period-status" className="min-w-[180px]">
           <SelectInput id="period-status" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -161,9 +144,9 @@ const PeriodsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
             ))}
           </SelectInput>
         </Field>
-        <PrimaryButton className="ml-auto" onClick={() => setCreating(true)}>
-          Tính lương quản lý
-        </PrimaryButton>
+        <p className="text-xs text-[var(--text-muted)] ml-auto max-w-md">
+          Mỗi bãi do quản lý bãi đó tự lập, duyệt, chốt và trả lương. Admin chỉ xem và tải bảng lương.
+        </p>
       </div>
       {periods.error && <Notice type="error" text={periods.error} />}
       {(periods.data ?? []).length === 0 ? (
@@ -197,26 +180,6 @@ const PeriodsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
                   <SecondaryButton className="!px-2 !py-1 !text-xs" onClick={() => download(p.id)}>
                     CSV
                   </SecondaryButton>
-                  {p.status === 'Draft' && (
-                    <PrimaryButton className="!px-2 !py-1 !text-xs" onClick={() => step(p.id, 'approve', 'Đã duyệt bảng lương.')}>
-                      Duyệt
-                    </PrimaryButton>
-                  )}
-                  {p.status === 'Approved' && (
-                    <>
-                      <SecondaryButton className="!px-2 !py-1 !text-xs" onClick={() => step(p.id, 'reopen', 'Đã trả bảng lương về nháp.')}>
-                        Mở lại
-                      </SecondaryButton>
-                      <PrimaryButton className="!px-2 !py-1 !text-xs" onClick={() => step(p.id, 'finalize', 'Đã chốt: nhân viên đã xem được phiếu lương.')}>
-                        Chốt
-                      </PrimaryButton>
-                    </>
-                  )}
-                  {p.status === 'Finalized' && (
-                    <PrimaryButton className="!px-2 !py-1 !text-xs" onClick={() => setPaying(p.id)}>
-                      Đã trả
-                    </PrimaryButton>
-                  )}
                 </td>
               </tr>
             ))}
@@ -252,17 +215,9 @@ const PeriodsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
                   <td className={cell}>{formatMoney(r.tax)}</td>
                   <td className={`${cell} font-bold`}>{formatMoney(r.net)}</td>
                   <td className={cell}>
-                    <SecondaryButton
-                      className="!px-2 !py-1 !text-xs"
-                      onClick={() => openPayslip(detail.data!.period.id, r.id)}
-                    >
+                    <SecondaryButton className="!px-2 !py-1 !text-xs" onClick={() => openPayslip(detail.data!.period.id, r.id)}>
                       Phiếu
                     </SecondaryButton>
-                    {detail.data!.period.status === 'Draft' && detail.data!.period.parkingLotId === null && (
-                      <SecondaryButton className="!px-2 !py-1 !text-xs ml-1" onClick={() => setAdjusting(r)}>
-                        Điều chỉnh
-                      </SecondaryButton>
-                    )}
                   </td>
                 </tr>
               ))}
@@ -271,117 +226,7 @@ const PeriodsPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
         </div>
       )}
 
-      {creating && (
-        <CreatePeriodDialog
-          title="Tính lương quản lý"
-          onClose={() => setCreating(false)}
-          onCreate={async (year, month) => {
-            const created = await PayrollService.createManagerPeriod(year, month);
-            setOpenId(created.period.id);
-            onChanged(`Đã tính lương quản lý tháng ${month}/${year}.`);
-          }}
-        />
-      )}
       {viewing && <PayslipDialog payslip={viewing} onClose={() => setViewing(null)} />}
-      {adjusting && openId && (
-        <AdjustDialog
-          row={adjusting}
-          onClose={() => setAdjusting(null)}
-          onSave={async (bonus, advance, deduction, note) => {
-            await PayrollService.adjustPayslip(openId, adjusting.id, { bonus, advance, deduction, note });
-            onChanged('Đã lưu điều chỉnh.');
-          }}
-        />
-      )}
-      {paying && <PaidDialog onClose={() => setPaying(null)} onSave={(date) => step(paying, 'mark-paid', 'Đã ghi nhận ngày trả lương.', date)} />}
-    </section>
-  );
-};
-
-/** Nhập ngày trả lương. */
-const PaidDialog: React.FC<{ onSave: (date: string) => Promise<void>; onClose: () => void }> = ({ onSave, onClose }) => {
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  return (
-    <Modal
-      title="Ngày trả lương"
-      onClose={onClose}
-      footer={
-        <>
-          <SecondaryButton onClick={onClose}>Hủy</SecondaryButton>
-          <PrimaryButton
-            onClick={async () => {
-              await onSave(date);
-              onClose();
-            }}
-            disabled={!date}
-          >
-            Lưu
-          </PrimaryButton>
-        </>
-      }
-    >
-      <Field label="Ngày trả" htmlFor="paid-on">
-        <TextInput id="paid-on" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </Field>
-    </Modal>
-  );
-};
-
-/** Hồ sơ lương của các tài khoản quản lý bãi (Admin lập lương cho quản lý). */
-const ManagersPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
-  const managers = useApiQuery([], fetchManagers, version, 'Không tải được danh sách quản lý.');
-  const profiles = useApiQuery([], fetchManagerProfiles, version, 'Không tải được hồ sơ lương quản lý.');
-  const grades = useApiQuery([], fetchGrades, 0, 'Không tải được bậc lương.');
-  const [editing, setEditing] = useState<{ id: string; name: string; profile: SalaryProfile | null } | null>(null);
-  const rows = (managers.data?.items ?? []).map((m) => ({ user: m, profile: (profiles.data ?? []).find((p) => p.staffUserId === m.id) ?? null }));
-  return (
-    <section className="flex flex-col gap-3" aria-label="Lương quản lý">
-      {(managers.error || profiles.error) && <Notice type="error" text={managers.error ?? profiles.error!} />}
-      {rows.length === 0 ? (
-        <Empty text="Chưa có tài khoản quản lý." />
-      ) : (
-        <TableCard label="Hồ sơ lương quản lý">
-          <thead>
-            <tr className={headRow}>
-              <th scope="col" className={cell}>Quản lý</th>
-              <th scope="col" className={cell}>Bậc lương</th>
-              <th scope="col" className={cell}>Lương</th>
-              <th scope="col" className={cell}>Người phụ thuộc</th>
-              <th scope="col" className={cell}>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border-main)]">
-            {rows.map(({ user, profile }) => (
-              <tr key={user.id}>
-                <th scope="row" className={`${cell} font-semibold text-left`}>
-                  {user.fullName}
-                  <span className="block text-[11px] font-normal text-[var(--text-muted)]">{user.email}</span>
-                </th>
-                <td className={cell}>{profile?.gradeTitle ?? '—'}</td>
-                <td className={`${cell} tabular-nums`}>{profile ? formatMoney(profile.monthlySalary) : '—'}</td>
-                <td className={cell}>{profile?.dependents ?? '—'}</td>
-                <td className={cell}>
-                  <SecondaryButton className="!px-2 !py-1 !text-xs" onClick={() => setEditing({ id: user.id, name: user.fullName, profile })} disabled={!grades.data}>
-                    {profile ? 'Sửa' : 'Lập hồ sơ'}
-                  </SecondaryButton>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </TableCard>
-      )}
-      {editing && grades.data && (
-        <SalaryProfileDialog
-          name={editing.name}
-          profile={editing.profile}
-          grades={grades.data.filter((g) => g.isActive && g.category === 'Manager')}
-          onClose={() => setEditing(null)}
-          onSave={async (values) => {
-            await PayrollService.saveProfile(editing.id, values);
-            onChanged('Đã lưu hồ sơ lương quản lý.');
-          }}
-        />
-      )}
     </section>
   );
 };
