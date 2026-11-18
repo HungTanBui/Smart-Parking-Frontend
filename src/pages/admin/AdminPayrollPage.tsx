@@ -38,10 +38,13 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 
 const fetchPeriods = (status: string) => PayrollService.getPeriods({ status: (status || undefined) as PayrollPeriodStatus | undefined });
 const fetchPeriod = (periodId: string) => PayrollService.getPeriod(periodId);
-const fetchLots = () => ParkingLotService.getParkingLots({ pageSize: 100 });
+/** Parking and Identity answer at most 50 items per page; a larger page is rejected with a validation error. */
+const MAX_PAGE_SIZE = 50;
+
+const fetchLots = () => ParkingLotService.getParkingLots({ pageSize: MAX_PAGE_SIZE });
 const fetchGrades = () => PayrollService.getAllGrades(true);
 const fetchManagerProfiles = () => PayrollService.getManagerProfiles();
-const fetchManagers = () => UserManagementService.getUsers({ role: 'Manager', pageSize: 100 });
+const fetchManagers = () => UserManagementService.getUsers({ role: 'Manager', pageSize: MAX_PAGE_SIZE });
 const fetchHolidays = (year: number) => PayrollService.getHolidays(year);
 const fetchRules = () => PayrollService.getRuleSets();
 const fetchLotSetting = (lotId: string) => PayrollService.getAdminLotSetting(lotId);

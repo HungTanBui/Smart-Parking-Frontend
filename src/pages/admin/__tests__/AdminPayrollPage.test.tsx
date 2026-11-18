@@ -66,6 +66,16 @@ describe('AdminPayrollPage', () => {
     mockApi();
   });
 
+  it('asks Parking and Identity for at most 50 lots and managers, the most they accept per page', async () => {
+    render(<AdminPayrollPage />);
+    await screen.findByRole('table', { name: 'Bảng lương' });
+    openTab('Lương quản lý');
+    await screen.findAllByText('Phạm Quản Lý');
+
+    expect(ParkingLotService.getParkingLots).toHaveBeenCalledWith({ pageSize: 50 });
+    expect(UserManagementService.getUsers).toHaveBeenCalledWith({ role: 'Manager', pageSize: 50 });
+  });
+
   it('sets the page title, starts on the approval tab and restores the title on leave', async () => {
     document.title = 'Trước';
     const { unmount } = render(<AdminPayrollPage />);
