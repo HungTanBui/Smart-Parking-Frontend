@@ -138,6 +138,11 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
             <span className="px-2 py-0.5 text-[var(--status-occ)] font-bold inline-flex items-center gap-1 ">
               <span>Đã ở trong bãi</span>
             </span>
+          ) : mode === 'checkin' && data.barrierOpened ? (
+            <span className="text-[var(--status-avail-text)] font-semibold inline-flex items-center gap-1">
+              <CheckCircle2 className="size-3.5" />
+              <span>{data.barrierMessage || 'Đã mở barrier'}</span>
+            </span>
           ) : (
             <span className="text-[var(--status-avail-text)] font-semibold">
               {mode === 'checkin' ? 'Mời Xe Vào' : 'Mời Xe Ra'}

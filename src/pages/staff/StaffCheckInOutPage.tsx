@@ -260,6 +260,15 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           res.errorMessage ||
           'Chưa đọc rõ biển số tự động, vui lòng kiểm tra hoặc nhập biển số.'
         );
+      } else if (res.barrierOpened) {
+        setCheckInState('success');
+        if (res.errorMessage) {
+          toast.warning(res.errorMessage);
+        } else {
+          toast.success(res.barrierMessage || 'Đã mở barrier', {
+            description: `Xe ${res.licensePlate} được phép vào bãi.`,
+          });
+        }
       } else if (res.confidence < 80) {
         setCheckInState('low_confidence');
         toast.warning(

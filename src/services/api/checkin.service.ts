@@ -32,6 +32,10 @@ export interface RecognitionResult {
   feeUnavailable?: boolean;
   status: VerificationStatus;
   errorMessage?: string;
+  /** US-5.2: True when the entry barrier auto-opened (confidence > 90% or matching booking). */
+  barrierOpened?: boolean;
+  barrierMessage?: string;
+  barrierTrigger?: string;
 }
 
 export interface CheckInRequestPayload {
