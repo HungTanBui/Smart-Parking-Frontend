@@ -24,13 +24,16 @@ export class ApiError extends Error {
   status?: number;
   /** errorCode from the server body, e.g. SESSION_TERMINATED */
   code?: string;
+  /** `data` of an error body; set when the server explains the conflict (e.g. the booking in the way). */
+  data?: unknown;
 
   constructor(
     message: string,
     status?: number,
     errors?: Record<string, string[]>,
     code?: string,
-    errorDetails?: string[]
+    errorDetails?: string[],
+    data?: unknown
   ) {
     super(message);
     this.name = 'ApiError';
@@ -38,6 +41,7 @@ export class ApiError extends Error {
     this.errors = errors;
     this.code = code;
     this.errorDetails = errorDetails;
+    this.data = data;
   }
 }
 
@@ -189,7 +193,8 @@ async function send<T>(
         response.status,
         data?.errors,
         data?.errorCode ?? undefined,
-        data?.errorDetails
+        data?.errorDetails,
+        data?.data ?? undefined
       );
     }
 

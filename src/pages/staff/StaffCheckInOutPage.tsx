@@ -2,11 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { LogIn, LogOut, ShieldAlert, ChevronDown } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import { CashRefundPanel } from '@/components/checkin/CashRefundPanel';
 import UploadZone, { UploadZoneHandle } from '@/components/checkin/UploadZone';
 import ImageResultPair from '@/components/checkin/ImageResultPair';
 import VehicleInfoForm from '@/components/checkin/VehicleInfoForm';
 import ActionBar from '@/components/checkin/ActionBar';
 import { ConfirmDialog } from '@/components/admin/AdminUi';
+import { CashPaymentButton } from '@/components/checkin/CashPaymentButton';
+import { ReservationLookupPanel } from '@/components/checkin/ReservationLookupPanel';
+import { BookingReservation } from '@/domain/entities/booking.entity';
 import {
   checkinService,
   lotAccessErrorMessage,
@@ -115,7 +119,16 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [checkOutRawFile, setCheckOutRawFile] = useState<File | null>(null);
   const [submittingOut, setSubmittingOut] = useState(false);
   const [plateMismatchPrompt, setPlateMismatchPrompt] = useState(false);
+  const [cashPaidSessionIds, setCashPaidSessionIds] = useState<Set<string>>(new Set());
+  // Bumped after a confirmed check-in; the effect below then moves focus to the lane's first control.
+  const [laneResetTick, setLaneResetTick] = useState(0);
   const lookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (laneResetTick === 0) return;
+    // The focused confirm button is unmounted by the reset; without this focus falls to <body>.
+    laneCheckInRef.current?.querySelector<HTMLElement>('[role="button"],button,input:not([type="file"])')?.focus();
+  }, [laneResetTick]);
 
   // Danh sách các xe đang ở trong bãi (để tự động đổi trạng thái thành "Đã ở trong bãi")
   const [activePlatesInLot, setActivePlatesInLot] = useState<Set<string>>(initialActivePlates);
@@ -447,6 +460,25 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     });
   };
 
+  // Prefill the check-in lane from a looked-up paid booking; the staff still reviews and confirms.
+  const handleUseBookingForCheckIn = (b: BookingReservation) => {
+    const now = new Date();
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    setCheckInFile(null);
+    setCheckInRawFile(null);
+    setCheckInState('low_confidence');
+    setCheckInData({
+      ...EMPTY_RESULT,
+      licensePlate: b.licensePlate,
+      assignedSlot: b.slotCode,
+      ticketType: 'Đặt trước',
+      checkInDate: `${p2(now.getDate())}-${p2(now.getMonth() + 1)}-${now.getFullYear()}`,
+      checkInTime: `${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`,
+      status: 'needs_review',
+    });
+    toast.info(`Đã điền sẵn biển số và ô đỗ từ vé ${b.bookingCode}. Kiểm tra rồi xác nhận check-in.`);
+  };
+
   // Xác nhận Check-in -> [POST /api/v1/sessions/check-in] -> Thông báo Sonner & quay về trạng thái upload ảnh
   const handleConfirmCheckIn = async () => {
     if (!checkInData.licensePlate.trim()) return;
@@ -488,6 +520,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         setCheckInFile(null);
         setCheckInRawFile(null);
         setCheckInData(EMPTY_RESULT);
+        setLaneResetTick((n) => n + 1);
       } else {
         toast.error(res.message);
       }
@@ -612,6 +645,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                 )}
               </div>
             )}
+            <ReservationLookupPanel lotId={effectiveLotId} onUseForCheckIn={handleUseBookingForCheckIn} />
+            <CashRefundPanel lotId={effectiveLotId} />
             {/* Thanh chuyển nhanh giữa 2 làn trên thiết bị di động / máy tính bảng (< lg) */}
             <div className="flex lg:hidden items-center justify-center gap-2 p-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-main)] shrink-0 shadow-xs">
               <button
@@ -622,7 +657,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     block: 'start',
                   })
                 }
-                className="flex-1 py-1.5 px-3 rounded-md bg-[var(--status-avail)]/10 hover:bg-[var(--status-avail)]/20 border border-[var(--status-avail)]/30 text-[var(--status-avail)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 py-1.5 px-3 rounded-md bg-[var(--status-avail)]/10 hover:bg-[var(--status-avail)]/20 border border-[var(--status-avail)]/30 text-[var(--status-avail-text)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <LogIn className="size-3.5" />
                 <span>Làn Vào (Check-in)</span>
@@ -635,7 +670,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     block: 'start',
                   })
                 }
-                className="flex-1 py-1.5 px-3 rounded-md bg-[var(--status-res)]/10 hover:bg-[var(--status-res)]/20 border border-[var(--status-res)]/30 text-[var(--status-res)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 py-1.5 px-3 rounded-md bg-[var(--status-res)]/10 hover:bg-[var(--status-res)]/20 border border-[var(--status-res)]/30 text-[var(--status-res-text)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <LogOut className="size-3.5" />
                 <span>Làn Ra (Check-out)</span>
@@ -791,6 +826,28 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                       setCheckOutData(EMPTY_RESULT);
                     }}
                   />
+
+                  {checkOutData.sessionId && checkOutData.estimatedFee > 0 && !checkOutData.feeUnavailable && (
+                    <div className="flex items-center justify-between gap-2 shrink-0">
+                      {cashPaidSessionIds.has(checkOutData.sessionId) ? (
+                        <span role="status" className="text-xs font-semibold text-emerald-600">
+                          Đã thu tiền mặt {checkOutData.estimatedFee.toLocaleString('vi-VN')} đ
+                        </span>
+                      ) : (
+                        <CashPaymentButton
+                          orderReferenceId={checkOutData.sessionId}
+                          paymentType="SessionFee"
+                          amount={checkOutData.estimatedFee}
+                          lotId={effectiveLotId}
+                          description={`phí gửi xe ${checkOutData.licensePlate}`}
+                          onPaid={() => {
+                            const id = checkOutData.sessionId!;
+                            setCashPaidSessionIds((prev) => new Set(prev).add(id));
+                          }}
+                        />
+                      )}
+                    </div>
+                  )}
 
                   <ActionBar
                     mode="checkout"

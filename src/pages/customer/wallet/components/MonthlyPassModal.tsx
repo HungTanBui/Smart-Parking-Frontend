@@ -119,7 +119,7 @@ export const MonthlyPassModal: React.FC<MonthlyPassModalProps> = ({ isOpen, onCl
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Số tiền thanh toán:</span>
-                <span className="font-semibold text-[var(--status-avail)] tabular-nums">
+                <span className="font-semibold text-[var(--status-avail-text)] tabular-nums">
                   {current.walletPrice.toLocaleString('vi-VN')} ₫
                 </span>
               </div>

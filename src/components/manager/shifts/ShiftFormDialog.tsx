@@ -185,7 +185,7 @@ export const ShiftFormDialog: React.FC<ShiftFormDialogProps> = ({ shift, onSubmi
         </div>
 
         {overnight && length > 0 && (
-          <p className="flex items-center gap-1.5 text-[11px] text-[var(--status-res)]">
+          <p className="flex items-center gap-1.5 text-[11px] text-[var(--status-res-text)]">
             <AlertTriangle size={13} aria-hidden="true" />
             Ca qua đêm: kết thúc vào ngày hôm sau.
           </p>

@@ -85,6 +85,8 @@ export interface ParkingSessionSummary {
   totalDuration: string;
   totalFee: number;
   status: string;
+  /** Set when the session was opened from a booking. */
+  reservationId?: string;
 }
 
 export interface SessionHistoryItem {
@@ -150,6 +152,7 @@ export interface SessionDetailData {
   totalDuration: string;
   totalFeeVnd: number;
   notes?: string;
+  reservationId?: string;
 }
 
 const SESSION_ORIGIN = SESSION_API_URL.replace(/\/api\/v1\/?$/, '');
@@ -193,6 +196,7 @@ function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
     totalDuration: s.totalDuration,
     totalFee: s.totalFeeVnd ?? s.totalFee ?? 0,
     status: s.status,
+    reservationId: s.reservationId ?? undefined,
   };
 }
 

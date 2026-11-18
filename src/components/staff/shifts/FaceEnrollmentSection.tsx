@@ -34,8 +34,8 @@ const statusView = (info: FaceEnrollmentInfo | null): { label: string; tone: 'ok
 };
 
 const toneClass: Record<'ok' | 'pending' | 'bad' | 'none', string> = {
-  ok: 'border-[var(--status-avail)] bg-[var(--status-avail)]/10 text-[var(--status-avail)]',
-  pending: 'border-[var(--status-res)] bg-[var(--status-res)]/10 text-[var(--status-res)]',
+  ok: 'border-[var(--status-avail)] bg-[var(--status-avail)]/10 text-[var(--status-avail-text)]',
+  pending: 'border-[var(--status-res)] bg-[var(--status-res)]/10 text-[var(--status-res-text)]',
   bad: 'border-[var(--status-occ)] bg-[var(--status-occ)]/10 text-[var(--status-occ)]',
   none: 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]',
 };

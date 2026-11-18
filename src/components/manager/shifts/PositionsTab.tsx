@@ -118,7 +118,7 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
                     <td className="py-4 px-5 tabular-nums">{position.sortOrder}</td>
                     <td className="py-4 px-5">
                       {position.isActive ? (
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border bg-[var(--status-avail)]/15 text-[var(--status-avail)] border-[var(--status-avail)]/30">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border bg-[var(--status-avail)]/15 text-[var(--status-avail-text)] border-[var(--status-avail)]/30">
                           <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-avail)]" aria-hidden="true" />
                           Đang dùng
                         </span>

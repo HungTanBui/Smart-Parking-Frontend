@@ -6,6 +6,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from 'lucide-react';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import AdminHeader from '@/components/admin/AdminHeader';
 import {
   LOT_STATUS_LABELS,
@@ -147,9 +148,13 @@ export const Modal: React.FC<{
   children: React.ReactNode;
   footer?: React.ReactNode;
   wide?: boolean;
-}> = ({ title, onClose, children, footer, wide }) => (
+}> = ({ title, onClose, children, footer, wide }) => {
+  const dialogRef = useModalA11y<HTMLDivElement>(onClose);
+  return (
   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="presentation">
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -163,7 +168,8 @@ export const Modal: React.FC<{
       {footer && <div className="px-5 py-3 border-t border-[var(--border-main)] flex justify-end gap-2">{footer}</div>}
     </div>
   </div>
-);
+  );
+};
 
 export const ConfirmDialog: React.FC<{
   title: string;
@@ -174,9 +180,16 @@ export const ConfirmDialog: React.FC<{
   error?: string | null;
   onConfirm: () => void;
   onClose: () => void;
-}> = ({ title, message, confirmLabel, danger, busy, error, onConfirm, onClose }) => (
+}> = ({ title, message, confirmLabel, danger, busy, error, onConfirm, onClose }) => {
+  // Esc must not abort an in-flight confirm, same as the disabled close/cancel buttons.
+  const dialogRef = useModalA11y<HTMLDivElement>(() => {
+    if (!busy) onClose();
+  });
+  return (
   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200" role="presentation">
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -238,7 +251,8 @@ export const ConfirmDialog: React.FC<{
       </div>
     </div>
   </div>
-);
+  );
+};
 
 // index.css forces a dark green text color (!important) on every input for the light cards of the
 // customer pages; the admin inputs follow the theme text color instead so values stay readable in dark mode

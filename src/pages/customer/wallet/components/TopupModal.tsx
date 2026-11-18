@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { TopupPackage, TopupSession } from '@/domain/entities/wallet.entity';
 import { walletService } from '@/services/api/wallet.service';
+import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 
 interface TopupModalProps {
   isOpen: boolean;
@@ -129,7 +130,11 @@ export const TopupModal: React.FC<TopupModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={handleClose}
     >
-      <div
+      <AccessibleDialog
+        label="Nạp tiền vào Ví SPACEIN"
+        onClose={() => {
+          if (!isActionLoading) handleClose();
+        }}
         className="relative w-full max-w-lg rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -226,7 +231,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
               <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between text-xs">
                 <div>
                   <span className="text-[var(--text-muted)] block">Số dư sẽ được cộng:</span>
-                  <span className="text-sm font-medium text-[var(--status-avail)] tabular-nums">
+                  <span className="text-sm font-medium text-[var(--status-avail-text)] tabular-nums">
                     {activeAmount.toLocaleString('vi-VN')} ₫
                   </span>
                 </div>
@@ -380,7 +385,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-[var(--text-muted)]">Số tiền cần nạp:</span>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-sm text-[var(--status-avail)] tabular-nums">
+                      <span className="font-medium text-sm text-[var(--status-avail-text)] tabular-nums">
                         {session.amount.toLocaleString('vi-VN')} ₫
                       </span>
                       <button
@@ -453,7 +458,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
             </div>
           )}
         </div>
-      </div>
+      </AccessibleDialog>
     </div>
   );
 };

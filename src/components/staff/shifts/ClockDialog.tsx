@@ -140,7 +140,7 @@ export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, on
             </p>
           )}
           {location.notice && (
-            <p role="status" className="inline-flex items-start gap-1.5 rounded-lg bg-[var(--bg-surface-2)] px-3 py-2 text-xs text-[var(--status-res)]">
+            <p role="status" className="inline-flex items-start gap-1.5 rounded-lg bg-[var(--bg-surface-2)] px-3 py-2 text-xs text-[var(--status-res-text)]">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               {location.notice}
             </p>

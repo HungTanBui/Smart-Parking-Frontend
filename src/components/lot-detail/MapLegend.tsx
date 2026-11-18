@@ -179,7 +179,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
               </span>
             )}
             {isReserved && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--status-res)]/15 text-[var(--status-res)] border border-[var(--status-res)]/30 inline-flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--status-res)]/15 text-[var(--status-res-text)] border border-[var(--status-res)]/30 inline-flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-res)]" />
                 Đã đặt trước
               </span>

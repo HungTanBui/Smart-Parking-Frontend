@@ -27,6 +27,22 @@ describe('apiClient and request utility', () => {
   });
 
   describe('request function', () => {
+    it('preserves conflict data and errorCode on ApiError for a 409 response', async () => {
+      const data = { reservationId: 'old-booking-1', canCancel: true };
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({ message: 'Booking conflict', errorCode: 'PLATE_TIME_CONFLICT', data }),
+      });
+
+      await expect(request('/reservations/pending')).rejects.toMatchObject({
+        name: 'ApiError',
+        status: 409,
+        code: 'PLATE_TIME_CONFLICT',
+        data,
+      });
+    });
+
     it('should send GET request with authorization token and return data on success', () => {
       // Arrange
       localStorage.setItem('spacein_access_token', 'mock-token-123');

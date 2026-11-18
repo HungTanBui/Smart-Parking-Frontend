@@ -15,9 +15,17 @@ import {
   BookingStatus,
   BOOKING_STATUS_CONFIG,
 } from '@/domain/entities/booking.entity';
-import { bookingService, getEffectiveBookingStatus } from '@/services/api/booking.service';
+import {
+  bookingService,
+  getCancelRefundRule,
+  getEffectiveBookingStatus,
+  isPaidBookingCancellable,
+} from '@/services/api/booking.service';
+import { ConfirmDialog } from '@/components/admin/AdminUi';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
 import { toast } from 'sonner';
+import { Link } from 'react-router-dom';
+import { useUserStore } from '@/stores/useUserStore';
 
 export interface BookingHistoryViewProps {
   onNewBookingClick?: () => void;
@@ -28,6 +36,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   onNewBookingClick,
   onContinuePayment,
 }) => {
+  const isLoggedIn = useUserStore((st) => st.isLoggedIn);
   const [items, setItems] = useState<BookingReservation[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -37,6 +46,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<BookingReservation | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelNotice, setCancelNotice] = useState<string | null>(null);
   // Debounce search
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -47,6 +60,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   }, [searchTerm]);
 
   const loadData = useCallback(async () => {
+    // A guest has no history: skip the call that would 401 and toast an error.
+    if (!isLoggedIn) return;
     setIsLoading(true);
     try {
       const res = await bookingService.getMyBookings({
@@ -63,7 +78,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [debouncedSearch, statusFilter, page, pageSize]);
+  }, [isLoggedIn, debouncedSearch, statusFilter, page, pageSize]);
 
   useEffect(() => {
     loadData();
@@ -82,6 +97,30 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
     }
   };
 
+  // Paid booking: refund is 100% more than 1 hour before start, else 0% (cancel still succeeds).
+  const handleCancelPaid = async () => {
+    if (!cancelTarget) return;
+    const { refundPercent } = getCancelRefundRule(cancelTarget);
+    setCancelBusy(true);
+    setCancelError(null);
+    try {
+      await bookingService.cancelBooking(cancelTarget.id);
+      const note =
+        refundPercent === 100
+          ? `Đã huỷ vé ${cancelTarget.bookingCode}. ${cancelTarget.totalFee.toLocaleString('vi-VN')} đ sẽ được hoàn vào ví trong vài giây (nếu bạn trả tiền mặt, nhận lại tại quầy).`
+          : `Đã huỷ vé ${cancelTarget.bookingCode}. Huỷ trong vòng 1 giờ trước giờ bắt đầu nên không được hoàn tiền.`;
+      setCancelNotice(note);
+      toast.success(note);
+      setCancelTarget(null);
+      loadData();
+    } catch (err: any) {
+      setCancelError(err?.message || 'Không thể hủy vé.');
+      loadData();
+    } finally {
+      setCancelBusy(false);
+    }
+  };
+
   const getStatusBadge = (item: BookingReservation) => {
     const effectiveStatus = getEffectiveBookingStatus(item);
     const cfg = BOOKING_STATUS_CONFIG[effectiveStatus] || BOOKING_STATUS_CONFIG.pending_payment;
@@ -94,6 +133,20 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
 
   const startItem = totalCount > 0 ? (page - 1) * pageSize + 1 : 0;
   const endItem = Math.min(page * pageSize, totalCount);
+
+  if (!isLoggedIn) {
+    return (
+      <div className="p-8 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] text-center space-y-3">
+        <p className="text-sm text-[var(--text-muted)]">Đăng nhập để xem lịch sử đặt chỗ của bạn.</p>
+        <Link
+          to="/login"
+          className="inline-block px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-sm font-semibold"
+        >
+          Đăng nhập
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -114,6 +167,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold">
           <button
             type="button"
+            aria-pressed={statusFilter === 'all'}
             onClick={() => {
               setStatusFilter('all');
               setPage(1);
@@ -127,6 +181,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           </button>
           <button
             type="button"
+            aria-pressed={statusFilter === 'active'}
             onClick={() => {
               setStatusFilter('active');
               setPage(1);
@@ -140,6 +195,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           </button>
           <button
             type="button"
+            aria-pressed={statusFilter === 'confirmed'}
             onClick={() => {
               setStatusFilter('confirmed');
               setPage(1);
@@ -153,6 +209,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           </button>
           <button
             type="button"
+            aria-pressed={statusFilter === 'expired'}
             onClick={() => {
               setStatusFilter('expired');
               setPage(1);
@@ -166,6 +223,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           </button>
           <button
             type="button"
+            aria-pressed={statusFilter === 'canceled'}
             onClick={() => {
               setStatusFilter('canceled');
               setPage(1);
@@ -179,6 +237,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           </button>
           <button
             type="button"
+            aria-pressed={statusFilter === 'pending_payment'}
             onClick={() => {
               setStatusFilter('pending_payment');
               setPage(1);
@@ -200,6 +259,12 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           </button>
         </div>
       </div>
+
+      {cancelNotice && (
+        <p role="status" className="px-4 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-600">
+          {cancelNotice}
+        </p>
+      )}
 
       {/* Bookings Table / List */}
       <div className="bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl overflow-hidden shadow-xs">
@@ -332,6 +397,20 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                               <XCircle className="size-4" />
                             </button>
                           )}
+
+                          {isPaidBookingCancellable(b) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancelError(null);
+                                setCancelTarget(b);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/30 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                              aria-label={`Huỷ vé ${b.bookingCode}`}
+                            >
+                              Huỷ vé
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -414,6 +493,28 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         )}
       </div>
 
+      {cancelTarget && (
+        <ConfirmDialog
+          title={`Huỷ vé ${cancelTarget.bookingCode}`}
+          confirmLabel="Xác nhận huỷ vé"
+          danger
+          busy={cancelBusy}
+          error={cancelError}
+          onConfirm={handleCancelPaid}
+          onClose={() => setCancelTarget(null)}
+          message={
+            <>
+              <p>
+                {getCancelRefundRule(cancelTarget).refundPercent === 100
+                  ? 'Huỷ trước giờ bắt đầu hơn 1 giờ: bạn được hoàn 100% vào ví.'
+                  : 'Huỷ trong vòng 1 giờ trước giờ bắt đầu: bạn không được hoàn tiền (0%).'}
+              </p>
+              {/* The reservation data does not say how it was paid, so the line is shown for every paid ticket. */}
+              <p className="mt-2 text-[var(--text-muted)]">Tiền mặt được hoàn tại quầy.</p>
+            </>
+          }
+        />
+      )}
     </div>
   );
 };
