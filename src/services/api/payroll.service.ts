@@ -98,8 +98,8 @@ export class PayrollService {
     return unwrap(await workforceApiClient.get<Holiday[]>(`${lotPayroll(lotId)}/holidays${query({ year })}`), 'Không tải được ngày nghỉ.');
   }
 
-  static async addLotHoliday(lotId: string, date: string, name: string): Promise<Holiday> {
-    return unwrap(await workforceApiClient.post<Holiday>(`${lotPayroll(lotId)}/holidays`, { date, name }), 'Không thêm được ngày nghỉ.');
+  static async addLotHoliday(lotId: string, date: string, name: string, repeatsYearly = false): Promise<Holiday> {
+    return unwrap(await workforceApiClient.post<Holiday>(`${lotPayroll(lotId)}/holidays`, { date, name, repeatsYearly }), 'Không thêm được ngày nghỉ.');
   }
 
   static async deleteLotHoliday(lotId: string, holidayId: string): Promise<void> {
@@ -208,8 +208,8 @@ export class PayrollService {
     return unwrap(await workforceApiClient.get<Holiday[]>(`${ADMIN}/holidays${query({ year })}`), 'Không tải được ngày lễ.');
   }
 
-  static async addHoliday(date: string, name: string): Promise<Holiday> {
-    return unwrap(await workforceApiClient.post<Holiday>(`${ADMIN}/holidays`, { date, name }), 'Không thêm được ngày lễ.');
+  static async addHoliday(date: string, name: string, repeatsYearly = false): Promise<Holiday> {
+    return unwrap(await workforceApiClient.post<Holiday>(`${ADMIN}/holidays`, { date, name, repeatsYearly }), 'Không thêm được ngày lễ.');
   }
 
   static async deleteHoliday(holidayId: string): Promise<void> {

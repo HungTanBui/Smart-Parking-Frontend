@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CalendarDays, Layers, MapPinned } from 'lucide-react';
 import { Checkbox, DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
-import { Empty, TableCard, cell, headRow, vnDate, ReadableInput, ReadableSelect } from '@/components/payroll/PayrollUi';
+import { Empty, TableCard, cell, headRow, vnDate, ReadableInput, ReadableSelect, YearStepper, YearlyTag, isLeapDay, yearOf } from '@/components/payroll/PayrollUi';
 import { CATEGORY_LABELS, WEEKDAY_LABELS, type PayGrade, type PayGradeCategory, type PayGradeFormValues, type WeekDay } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
@@ -88,8 +88,7 @@ const RegionSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, on
           Lưu
         </PrimaryButton>
         <p className="w-full text-[11px] text-[var(--text-muted)]">
-          Vùng do địa chỉ bãi quyết định (lương tối thiểu vùng I cao nhất, vùng IV thấp nhất).
-          {setting.data?.isDefault && ' Bãi đang dùng mặc định: vùng I, nghỉ Chủ nhật.'}
+          {setting.data?.isDefault && 'Bãi đang dùng mặc định: vùng I, nghỉ Chủ nhật.'}
           {setting.data?.updatedAt &&
             ` Đổi lần cuối: ${setting.data.updatedByName ?? 'không rõ'}, ${new Date(setting.data.updatedAt).toLocaleString('vi-VN')}.`}
         </p>
@@ -270,6 +269,7 @@ const DaysOffSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, o
   const days = useApiQuery([lotId, year], fetchHolidays, version + local, 'Không tải được ngày nghỉ.');
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
+  const [yearly, setYearly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (action: () => Promise<unknown>, message: string) => {
     setError(null);
@@ -290,32 +290,39 @@ const DaysOffSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, o
       </h3>
       {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
       <div className="flex flex-wrap items-end gap-2">
-        <Field label="Năm" htmlFor="d-year">
-          <ReadableInput id="d-year" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} />
-        </Field>
         <Field label="Ngày" htmlFor="d-date">
           <ReadableInput id="d-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label="Tên ngày nghỉ của bãi" htmlFor="d-name" className="min-w-[220px]">
           <ReadableInput id="d-name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
+        <div className="pb-2">
+          <Checkbox id="d-yearly" label="Lặp lại hằng năm" checked={yearly} onChange={setYearly} />
+        </div>
         <PrimaryButton
-          disabled={!date || !name.trim()}
+          disabled={!date || !name.trim() || (yearly && isLeapDay(date))}
           onClick={() =>
             run(async () => {
-              await PayrollService.addLotHoliday(lotId, date, name.trim());
+              await PayrollService.addLotHoliday(lotId, date, name.trim(), yearly);
+              setYear(yearOf(date));
               setDate('');
               setName('');
+              setYearly(false);
             }, 'Đã thêm ngày nghỉ của bãi.')
           }
         >
           Thêm ngày nghỉ
         </PrimaryButton>
+        {yearly && isLeapDay(date) && <p className="w-full text-xs text-[var(--status-occ)]">Ngày 29/02 không có ở mọi năm nên không đặt lặp lại hằng năm được.</p>}
       </div>
       <p className="text-[11px] text-[var(--text-muted)]">
         Ngày lễ quốc gia do hệ thống quản lý theo luật, bãi không bỏ được. Bãi có thể thêm ngày nghỉ có lương riêng (ví dụ ngày thành lập), tính lương như ngày
-        lễ.
+        lễ. Chọn "Lặp lại hằng năm" để ngày đó tự có ở các năm sau; bỏ chọn nếu chỉ nghỉ trong năm đó.
       </p>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold">Ngày nghỉ năm {year}</span>
+        <YearStepper year={year} onChange={setYear} label="danh sách ngày nghỉ" />
+      </div>
       {days.error && <Notice type="error" text={days.error} />}
       {(days.data ?? []).length === 0 ? (
         <Empty text="Năm này chưa có ngày nghỉ." />
@@ -323,14 +330,19 @@ const DaysOffSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, o
         <ul className="flex flex-col divide-y divide-[var(--border-main)] rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs">
           {days.data!.map((h) => (
             <li key={h.id} className="flex items-center justify-between gap-2 px-4 py-2">
-              <span>
-                <strong className="tabular-nums">{vnDate(h.date)}</strong> · {h.name}
+              <span className="flex flex-wrap items-center gap-2">
+                <span>
+                  <strong className="tabular-nums">{vnDate(h.date)}</strong> · {h.name}
+                </span>
+                {h.repeatsYearly && <YearlyTag firstYear={h.firstYear} />}
               </span>
               {h.isLotDay ? (
                 <DangerButton
                   className="!px-2 !py-1 !text-xs"
                   aria-label={`Xoá ngày nghỉ ${h.name}`}
-                  onClick={() => run(() => PayrollService.deleteLotHoliday(lotId, h.id), 'Đã xoá ngày nghỉ của bãi.')}
+                  onClick={() =>
+                    run(() => PayrollService.deleteLotHoliday(lotId, h.id), h.repeatsYearly ? 'Đã xoá ngày nghỉ của bãi ở mọi năm.' : 'Đã xoá ngày nghỉ của bãi.')
+                  }
                 >
                   Xoá
                 </DangerButton>

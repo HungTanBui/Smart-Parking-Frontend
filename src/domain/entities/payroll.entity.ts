@@ -82,6 +82,10 @@ export interface Holiday {
   name: string;
   /** Ngày nghỉ riêng của bãi (quản lý bãi xoá được); false là ngày lễ quốc gia. */
   isLotDay?: boolean;
+  /** Lặp lại cùng ngày tháng mỗi năm, bắt đầu từ {@link firstYear}; `date` là ngày rơi vào năm đang xem. */
+  repeatsYearly?: boolean;
+  /** Năm bắt đầu của ngày lặp lại hằng năm. */
+  firstYear?: number;
 }
 
 export interface LotPayrollSetting {

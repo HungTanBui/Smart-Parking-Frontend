@@ -75,8 +75,7 @@ describe('PayrollTab', () => {
     expect(screen.getByText(/27 ngày công chuẩn · 1 phiếu/)).toBeInTheDocument();
     expect(within(table).getByText('Toàn thời gian')).toBeInTheDocument();
     expect(within(table).getByText(formatMoney(7_979_500))).toBeInTheDocument();
-    expect(await screen.findByText('Chủ nhật')).toBeInTheDocument();
-    expect(screen.getByText(/mặc định; đổi trong Cài đặt lương/)).toBeInTheDocument();
+    expect(screen.queryByText(/mặc định; đổi trong Cài đặt lương/)).not.toBeInTheDocument();
     expect(screen.getByText(/Chưa có hồ sơ lương nên chưa tính: s9, Lê Chi/)).toBeInTheDocument();
 
     const profiles = await screen.findByRole('table', { name: 'Hồ sơ lương' });
@@ -89,7 +88,6 @@ describe('PayrollTab', () => {
   });
 
   it('locks a paid period: no recalculation, no adjustment and no more workflow step', async () => {
-    vi.spyOn(PayrollService, 'getLotSetting').mockResolvedValue({ parkingLotId: 'lot-a', region: 2, weeklyRestDay: 'Saturday', isDefault: false });
     setup();
     await payrollTable();
 
@@ -100,8 +98,6 @@ describe('PayrollTab', () => {
     expect(within(steps).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tính lại' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Điều chỉnh lương/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Thứ Bảy')).toBeInTheDocument();
-    expect(screen.queryByText(/mặc định; đổi trong Cài đặt lương/)).not.toBeInTheDocument();
   });
 
   it('lets the manager approve a draft of the lot', async () => {
@@ -109,7 +105,8 @@ describe('PayrollTab', () => {
     const { onChanged } = setup();
     await payrollTable();
 
-    expect(screen.getByText('Bản nháp: còn sửa được. Duyệt xong thì khoá sửa.')).toBeInTheDocument();
+    expect(screen.queryByText(/Bản nháp/)).not.toBeInTheDocument();
+    expect(PayrollService.getLotSetting).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã duyệt bảng lương: không sửa được nữa.'));

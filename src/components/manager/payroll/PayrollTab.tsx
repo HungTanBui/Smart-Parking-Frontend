@@ -6,14 +6,13 @@ import { Empty, PayslipDialog, SalaryProfileDialog, StatusBadge, TableCard, cell
 import { saveBlob } from '@/components/manager/shifts/shiftFormat';
 import { SubTabs } from '@/components/manager/shifts/SubTabs';
 import { PayrollSettingsPanel } from '@/components/manager/payroll/PayrollSettingsPanel';
-import { CONTRACT_LABELS, WEEKDAY_LABELS, type LotStaffPay, type PayrollPeriodStatus, type Payslip, type PayslipRow } from '@/domain/entities/payroll.entity';
+import { CONTRACT_LABELS, type LotStaffPay, type PayrollPeriodStatus, type Payslip, type PayslipRow } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
 const fetchPeriods = (lotId: string) => PayrollService.getLotPeriods(lotId);
 const fetchPeriod = (lotId: string, periodId: string) => PayrollService.getLotPeriod(lotId, periodId);
 const fetchProfiles = (lotId: string) => PayrollService.getLotProfiles(lotId);
 const fetchGrades = (lotId: string) => PayrollService.getGrades(lotId);
-const fetchSetting = (lotId: string) => PayrollService.getLotSetting(lotId);
 
 /** Tháng trước (mặc định khi tạo bảng lương). */
 const previousMonth = () => {
@@ -52,7 +51,6 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
   const periodsQuery = useApiQuery([lotId], fetchPeriods, v, 'Không tải được bảng lương.');
   const profilesQuery = useApiQuery([lotId], fetchProfiles, v, 'Không tải được hồ sơ lương.');
   const gradesQuery = useApiQuery([lotId], fetchGrades, v, 'Không tải được bậc lương.');
-  const settingQuery = useApiQuery([lotId], fetchSetting, v, 'Không tải được thiết lập lương.');
   const periods = periodsQuery.data ?? [];
   const periodId = selectedId ?? periods[0]?.id ?? null;
   const periodQuery = useApiQuery(periodId ? [lotId, periodId] : null, fetchPeriod, v, 'Không tải được bảng lương.');
@@ -159,14 +157,6 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
           </div>
 
           {periodsQuery.error && <Notice type="error" text={periodsQuery.error} />}
-          {settingQuery.data && (
-            <p className="text-xs text-[var(--text-muted)]">
-              Vùng lương tối thiểu: <strong>vùng {settingQuery.data.region}</strong> · nghỉ hằng tuần:{' '}
-              <strong>{WEEKDAY_LABELS[settingQuery.data.weeklyRestDay]}</strong>
-              {settingQuery.data.isDefault && ' (mặc định; đổi trong Cài đặt lương)'}. Bảng lương tính từ kỳ công đã chốt; chỉ làm thêm giờ có đơn được duyệt
-              mới tính 150/200/300%.
-            </p>
-          )}
 
           {period && (
             <div className="flex flex-col gap-3">
@@ -392,8 +382,7 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
 };
 
 /** Bước tiếp theo của từng trạng thái, cho quản lý bãi. */
-const STEP_HINTS: Record<PayrollPeriodStatus, string> = {
-  Draft: 'Bản nháp: còn sửa được. Duyệt xong thì khoá sửa.',
+const STEP_HINTS: Partial<Record<PayrollPeriodStatus, string>> = {
   Approved: 'Đã duyệt: mở lại nếu cần sửa, hoặc chốt để nhân viên xem phiếu lương.',
   Finalized: 'Đã chốt: nhân viên đã xem được phiếu. Trả lương xong thì ghi ngày trả.',
   Paid: 'Đã trả lương. Sai sót thì điều chỉnh ở tháng sau.',

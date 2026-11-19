@@ -21,6 +21,40 @@ import { formatMoney } from '@/services/api/payroll.service';
 /** Keeps the text of payroll inputs readable in the dark theme despite the global input colour. */
 const readable = '![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]';
 
+/**
+ * Chọn năm để xem danh sách ngày nghỉ (năm trước / năm sau). Chỉ để lọc danh sách, không liên quan đến ngày đang thêm.
+ * @param label Tên của danh sách, dùng cho nhãn đọc màn hình.
+ */
+export const YearStepper: React.FC<{ year: number; onChange: (year: number) => void; label: string }> = ({ year, onChange, label }) => (
+  <div className="flex items-center gap-1 text-xs" role="group" aria-label={`Năm của ${label}`}>
+    <SecondaryButton className="!px-2 !py-1" aria-label="Năm trước" onClick={() => onChange(year - 1)}>
+      ‹
+    </SecondaryButton>
+    <span className="min-w-[3rem] text-center font-bold tabular-nums" aria-live="polite">
+      {year}
+    </span>
+    <SecondaryButton className="!px-2 !py-1" aria-label="Năm sau" onClick={() => onChange(year + 1)}>
+      ›
+    </SecondaryButton>
+  </div>
+);
+
+/** Năm của một ngày dạng yyyy-MM-dd. */
+export const yearOf = (date: string) => Number(date.slice(0, 4));
+
+/** Ngày 29/02 không có ở mọi năm nên không đặt lặp lại hằng năm được. */
+export const isLeapDay = (date: string) => date.slice(5) === '02-29';
+
+/**
+ * Nhãn "Hằng năm" của ngày nghỉ lặp lại, kèm năm bắt đầu.
+ * @param firstYear Năm bắt đầu lặp lại.
+ */
+export const YearlyTag: React.FC<{ firstYear?: number }> = ({ firstYear }) => (
+  <span className="rounded-full border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] text-[var(--primary)]">
+    Hằng năm{firstYear ? ` từ ${firstYear}` : ''}
+  </span>
+);
+
 /** {@link TextInput} whose text follows the theme. */
 export const ReadableInput: React.FC<React.ComponentProps<typeof TextInput>> = ({ className = '', ...props }) => (
   <TextInput {...props} className={`${readable} ${className}`} />

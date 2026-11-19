@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, Gavel } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
-import { DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
+import { Checkbox, DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
-import { Empty, TableCard, cell, headRow, vnDate, ReadableInput } from '@/components/payroll/PayrollUi';
+import { Empty, TableCard, cell, headRow, vnDate, ReadableInput, YearStepper, YearlyTag, isLeapDay, yearOf } from '@/components/payroll/PayrollUi';
 import type { PayrollRuleValues, RuleSet } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
@@ -43,10 +43,6 @@ export const AdminPayrollPage: React.FC = () => {
       <AdminHeader activeTab="payroll" />
       <main className="mx-auto max-w-7xl px-4 py-6 flex flex-col gap-4">
         <h1 className="text-xl font-bold">Lương</h1>
-        <p className="text-xs text-[var(--text-muted)]">
-          Admin quản lý tham số luật và ngày lễ quốc gia dùng chung cho mọi bãi. Thang lương, vùng lương, ngày nghỉ riêng và bảng lương do quản lý từng bãi tự
-          làm trong tab Lương của bãi.
-        </p>
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lương">
           {TABS.map((t) => (
             <button
@@ -83,6 +79,7 @@ const HolidaysPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
   const holidays = useApiQuery([year], fetchHolidays, version, 'Không tải được ngày lễ.');
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
+  const [yearly, setYearly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (action: () => Promise<unknown>, message: string) => {
     setError(null);
@@ -98,42 +95,51 @@ const HolidaysPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
     <section className="flex flex-col gap-3" aria-label="Ngày lễ quốc gia">
       {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
       <div className="flex flex-wrap items-end gap-2">
-        <Field label="Năm" htmlFor="h-year">
-          <ReadableInput id="h-year" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} />
-        </Field>
         <Field label="Ngày" htmlFor="h-date">
           <ReadableInput id="h-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label="Tên ngày lễ / nghỉ bù" htmlFor="h-name" className="min-w-[220px]">
           <ReadableInput id="h-name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
+        <div className="pb-2">
+          <Checkbox id="h-yearly" label="Lặp lại hằng năm" checked={yearly} onChange={setYearly} />
+        </div>
         <PrimaryButton
-          disabled={!date || !name.trim()}
+          disabled={!date || !name.trim() || (yearly && isLeapDay(date))}
           onClick={() =>
             run(async () => {
-              await PayrollService.addHoliday(date, name.trim());
+              await PayrollService.addHoliday(date, name.trim(), yearly);
+              setYear(yearOf(date));
               setDate('');
               setName('');
+              setYearly(false);
             }, 'Đã thêm ngày lễ.')
           }
         >
           Thêm
         </PrimaryButton>
+        {yearly && isLeapDay(date) && <p className="w-full text-xs text-[var(--status-occ)]">Ngày 29/02 không có ở mọi năm nên không đặt lặp lại hằng năm được.</p>}
       </div>
-      <p className="text-xs text-[var(--text-muted)]">
-        Ngày Tết âm lịch và ngày nghỉ bù cần đối chiếu thông báo hằng năm của Chính phủ. Quản lý bãi không xoá được ngày lễ quốc gia, chỉ thêm được ngày nghỉ
-        riêng của bãi.
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-bold">Ngày lễ năm {year}</h2>
+        <YearStepper year={year} onChange={setYear} label="danh sách ngày lễ" />
+      </div>
       {(holidays.data ?? []).length === 0 ? (
         <Empty text="Năm này chưa có ngày lễ." />
       ) : (
         <ul className="flex flex-col divide-y divide-[var(--border-main)] rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs">
           {holidays.data!.map((h) => (
             <li key={h.id} className="flex items-center justify-between px-4 py-2">
-              <span>
-                <strong className="tabular-nums">{vnDate(h.date)}</strong> · {h.name}
+              <span className="flex flex-wrap items-center gap-2">
+                <span>
+                  <strong className="tabular-nums">{vnDate(h.date)}</strong> · {h.name}
+                </span>
+                {h.repeatsYearly && <YearlyTag firstYear={h.firstYear} />}
               </span>
-              <DangerButton className="!px-2 !py-1 !text-xs" onClick={() => run(() => PayrollService.deleteHoliday(h.id), 'Đã xoá ngày lễ.')}>
+              <DangerButton
+                className="!px-2 !py-1 !text-xs"
+                onClick={() => run(() => PayrollService.deleteHoliday(h.id), h.repeatsYearly ? 'Đã xoá ngày lễ ở mọi năm.' : 'Đã xoá ngày lễ.')}
+              >
                 Xoá
               </DangerButton>
             </li>
@@ -179,10 +185,6 @@ const RulesPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
   return (
     <section className="flex flex-col gap-3" aria-label="Tham số luật">
       <div className="flex flex-wrap items-start gap-2">
-        <p className="text-xs text-[var(--text-muted)] max-w-3xl">
-          Đây là các con số theo luật mà hệ thống dùng để tính lương: lương tối thiểu từng vùng, mức tham chiếu đóng bảo hiểm, tỷ lệ bảo hiểm, giảm trừ gia
-          cảnh, biểu thuế và hệ số làm thêm giờ. Mỗi tháng lương dùng bộ đang có hiệu lực của tháng đó.
-        </p>
         <PrimaryButton className="ml-auto" disabled={!latest} onClick={() => setDraft({ ...latest!, effectiveFrom: '', note: '' })}>
           Thêm bộ tham số mới
         </PrimaryButton>
