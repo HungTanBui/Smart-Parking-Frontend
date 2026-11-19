@@ -90,7 +90,8 @@ describe('ReservationLookupPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã thu' }));
     expect(await screen.findByText('Đặt chỗ đã hết hạn')).toBeDefined();
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // Closing goes through a state update; under a loaded full run it lands after the next tick.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Thu tiền mặt/ }));
   });
 

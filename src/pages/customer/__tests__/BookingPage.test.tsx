@@ -421,7 +421,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     );
 
     // Date/Time picker is editable right in Step 1
-    expect(screen.getByText('2. Thời gian đặt chỗ')).toBeInTheDocument();
+    expect(screen.getByText('Thời gian đặt chỗ')).toBeInTheDocument();
     expect(screen.getByText('Thời gian bắt đầu')).toBeInTheDocument();
     expect(screen.getByText('Thời gian kết thúc')).toBeInTheDocument();
 
@@ -524,7 +524,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
 
     // Now back in Step 1
     await waitFor(() => {
-      expect(screen.getByText('2. Thời gian đặt chỗ')).toBeInTheDocument();
+      expect(screen.getByText('Thời gian đặt chỗ')).toBeInTheDocument();
     });
   });
 
@@ -682,9 +682,10 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(screen.getAllByText('51K-999.99').length).toBeGreaterThanOrEqual(1);
     });
     fireEvent.click(screen.getAllByText('51K-999.99')[0]);
-    expect(screen.getByText(/\(1x\) Ô tiêu chuẩn A-01/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+    // The slot line lives in the Step 2 summary; Step 1 only shows the slot code.
+    expect(await screen.findByText(/\(1x\) Ô tiêu chuẩn A-01/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Thanh toán & Hiển thị mã QR/i }));
 
     await waitFor(() => {
