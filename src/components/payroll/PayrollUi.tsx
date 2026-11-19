@@ -25,18 +25,67 @@ const readable = '![color:var(--text-main)] ![-webkit-text-fill-color:var(--text
  * Chọn năm để xem danh sách ngày nghỉ (năm trước / năm sau). Chỉ để lọc danh sách, không liên quan đến ngày đang thêm.
  * @param label Tên của danh sách, dùng cho nhãn đọc màn hình.
  */
-export const YearStepper: React.FC<{ year: number; onChange: (year: number) => void; label: string }> = ({ year, onChange, label }) => (
-  <div className="flex items-center gap-1 text-xs" role="group" aria-label={`Năm của ${label}`}>
-    <SecondaryButton className="!px-2 !py-1" aria-label="Năm trước" onClick={() => onChange(year - 1)}>
-      ‹
-    </SecondaryButton>
-    <span className="min-w-[3rem] text-center font-bold tabular-nums" aria-live="polite">
-      {year}
-    </span>
-    <SecondaryButton className="!px-2 !py-1" aria-label="Năm sau" onClick={() => onChange(year + 1)}>
-      ›
-    </SecondaryButton>
-  </div>
+export const YearStepper: React.FC<{ year: number; onChange: (year: number) => void; label: string }> = ({ year, onChange, label }) => {
+  const [draft, setDraft] = useState(String(year));
+  const [shown, setShown] = useState(year);
+  if (shown !== year) {
+    // The year changed from outside (arrows, or adding a day of another year): show it in the box.
+    setShown(year);
+    setDraft(String(year));
+  }
+  const go = (next: number) => onChange(Math.min(MAX_YEAR, Math.max(MIN_YEAR, next)));
+  const typed = (text: string) => {
+    setDraft(text);
+    const value = Number(text);
+    if (/^\d{4}$/.test(text) && value >= MIN_YEAR && value <= MAX_YEAR) onChange(value);
+  };
+  return (
+    <div className="flex items-center gap-1 text-xs" role="group" aria-label={`Năm của ${label}`}>
+      <SecondaryButton className="!px-2 !py-1" aria-label="Năm trước" disabled={year <= MIN_YEAR} onClick={() => go(year - 1)}>
+        ‹
+      </SecondaryButton>
+      <input
+        aria-label="Năm đang xem"
+        inputMode="numeric"
+        maxLength={4}
+        value={draft}
+        onChange={(e) => typed(e.target.value.replace(/\D/g, ''))}
+        onBlur={() => setDraft(String(year))}
+        className="w-[4.5rem] rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] px-2 py-1 text-center font-bold tabular-nums ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]"
+      />
+      <SecondaryButton className="!px-2 !py-1" aria-label="Năm sau" disabled={year >= MAX_YEAR} onClick={() => go(year + 1)}>
+        ›
+      </SecondaryButton>
+    </div>
+  );
+};
+
+/** Năm xem được (giới hạn của máy chủ). */
+const MIN_YEAR = 2000;
+const MAX_YEAR = 2100;
+
+/** Hôm nay theo giờ Việt Nam, dạng yyyy-MM-dd. */
+export const vnToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+
+/**
+ * Xếp ngày nghỉ cho dễ xử lý: các ngày sắp tới (từ hôm nay) lên trên theo thứ tự ngày, các ngày đã qua xuống dưới.
+ * @param days Danh sách ngày nghỉ của một năm.
+ * @param today Hôm nay (yyyy-MM-dd).
+ * @returns Từng ngày kèm cờ đã qua và cờ là ngày đã qua đầu tiên (để chèn dòng "Đã qua").
+ */
+export const orderDaysOff = <T extends { date: string }>(days: T[], today = vnToday()) => {
+  const byDate = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = byDate.filter((d) => d.date >= today);
+  const past = byDate.filter((d) => d.date < today);
+  return [
+    ...upcoming.map((day) => ({ day, past: false, firstPast: false })),
+    ...past.map((day, i) => ({ day, past: true, firstPast: i === 0 && upcoming.length > 0 })),
+  ];
+};
+
+/** Dòng ngăn giữa ngày sắp tới và ngày đã qua. */
+export const PastDivider: React.FC = () => (
+  <li className="bg-[var(--bg-surface-2)] px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Đã qua</li>
 );
 
 /** Năm của một ngày dạng yyyy-MM-dd. */

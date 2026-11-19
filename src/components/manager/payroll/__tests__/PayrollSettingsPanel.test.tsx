@@ -257,6 +257,11 @@ describe('PayrollSettingsPanel', () => {
       fireEvent.click(within(daysOff()).getByRole('button', { name: 'Năm trước' }));
       expect(await within(daysOff()).findByText('Lỗi ngày nghỉ')).toBeInTheDocument();
       expect(PayrollService.getLotHolidays).toHaveBeenLastCalledWith('lot-a', year);
+
+      vi.spyOn(PayrollService, 'getLotHolidays').mockResolvedValueOnce([]);
+      fireEvent.change(within(daysOff()).getByLabelText('Năm đang xem'), { target: { value: '2035' } });
+      expect(await within(daysOff()).findByText('Ngày nghỉ năm 2035')).toBeInTheDocument();
+      expect(PayrollService.getLotHolidays).toHaveBeenLastCalledWith('lot-a', 2035);
     });
   });
 });

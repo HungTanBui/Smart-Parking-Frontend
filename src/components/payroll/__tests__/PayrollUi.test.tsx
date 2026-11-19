@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Empty, PayslipDialog, ReviewDialog, SalaryProfileDialog, StatusBadge, TableCard, vnDate, vnTime } from '../PayrollUi';
+import { Empty, PayslipDialog, ReviewDialog, SalaryProfileDialog, StatusBadge, TableCard, YearStepper, orderDaysOff, vnDate, vnTime, vnToday } from '../PayrollUi';
 import { ApiError } from '@/services/api/apiClient';
 import { formatMoney } from '@/services/api/payroll.service';
 import { grade, payslip, profile, row } from './payrollFixtures';
@@ -185,6 +185,47 @@ describe('PayrollUi', () => {
       expect(onReview).toHaveBeenCalledWith(false, 'Thiếu người');
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Duyệt' })).toBeEnabled();
+    });
+  });
+
+  describe('days off order and year box', () => {
+    const day = (date: string) => ({ id: date, date, name: date });
+
+    it('puts the coming days first by date and the past days after, marking the first past day', () => {
+      const ordered = orderDaysOff([day('2026-01-01'), day('2026-12-24'), day('2026-11-19'), day('2026-04-30')], '2026-11-19');
+      expect(ordered.map((o) => o.day.date)).toEqual(['2026-11-19', '2026-12-24', '2026-01-01', '2026-04-30']);
+      expect(ordered.map((o) => o.past)).toEqual([false, false, true, true]);
+      expect(ordered.map((o) => o.firstPast)).toEqual([false, false, true, false]);
+    });
+
+    it('needs no divider when the whole year is past or still to come', () => {
+      expect(orderDaysOff([day('2025-01-01'), day('2025-05-01')], '2026-11-19').some((o) => o.firstPast)).toBe(false);
+      expect(orderDaysOff([day('2027-01-01')], '2026-11-19')).toEqual([{ day: day('2027-01-01'), past: false, firstPast: false }]);
+      expect(vnToday()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('changes the year with the arrows or by typing four digits, and keeps it within 2000-2100', () => {
+      const onChange = vi.fn();
+      const { rerender } = render(<YearStepper year={2026} onChange={onChange} label="ngày nghỉ" />);
+      const box = screen.getByLabelText('Năm đang xem');
+      expect(box).toHaveValue('2026');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Năm sau' }));
+      expect(onChange).toHaveBeenLastCalledWith(2027);
+      fireEvent.change(box, { target: { value: '20' } });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      fireEvent.change(box, { target: { value: '20a31' } });
+      expect(onChange).toHaveBeenLastCalledWith(2031);
+      fireEvent.change(box, { target: { value: '1999' } });
+      expect(onChange).toHaveBeenCalledTimes(2);
+      fireEvent.blur(box);
+      expect(box).toHaveValue('2026');
+
+      rerender(<YearStepper year={2100} onChange={onChange} label="ngày nghỉ" />);
+      expect(screen.getByLabelText('Năm đang xem')).toHaveValue('2100');
+      expect(screen.getByRole('button', { name: 'Năm sau' })).toBeDisabled();
+      rerender(<YearStepper year={2000} onChange={onChange} label="ngày nghỉ" />);
+      expect(screen.getByRole('button', { name: 'Năm trước' })).toBeDisabled();
     });
   });
 });

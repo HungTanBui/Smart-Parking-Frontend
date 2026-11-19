@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CalendarDays, Layers, MapPinned } from 'lucide-react';
 import { Checkbox, DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
-import { Empty, TableCard, cell, headRow, vnDate, ReadableInput, ReadableSelect, YearStepper, YearlyTag, isLeapDay, yearOf } from '@/components/payroll/PayrollUi';
+import { Empty, TableCard, cell, headRow, vnDate, ReadableInput, ReadableSelect, YearStepper, YearlyTag, PastDivider, isLeapDay, orderDaysOff, yearOf } from '@/components/payroll/PayrollUi';
 import { CATEGORY_LABELS, WEEKDAY_LABELS, type PayGrade, type PayGradeCategory, type PayGradeFormValues, type WeekDay } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
@@ -328,28 +328,31 @@ const DaysOffSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, o
         <Empty text="Năm này chưa có ngày nghỉ." />
       ) : (
         <ul className="flex flex-col divide-y divide-[var(--border-main)] rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs">
-          {days.data!.map((h) => (
-            <li key={h.id} className="flex items-center justify-between gap-2 px-4 py-2">
-              <span className="flex flex-wrap items-center gap-2">
-                <span>
-                  <strong className="tabular-nums">{vnDate(h.date)}</strong> · {h.name}
+          {orderDaysOff(days.data!).map(({ day: h, past, firstPast }) => (
+            <React.Fragment key={h.id}>
+              {firstPast && <PastDivider />}
+              <li className={`flex items-center justify-between gap-2 px-4 py-2 ${past ? 'opacity-60' : ''}`}>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span>
+                    <strong className="tabular-nums">{vnDate(h.date)}</strong> · {h.name}
+                  </span>
+                  {h.repeatsYearly && <YearlyTag firstYear={h.firstYear} />}
                 </span>
-                {h.repeatsYearly && <YearlyTag firstYear={h.firstYear} />}
-              </span>
-              {h.isLotDay ? (
-                <DangerButton
-                  className="!px-2 !py-1 !text-xs"
-                  aria-label={`Xoá ngày nghỉ ${h.name}`}
-                  onClick={() =>
-                    run(() => PayrollService.deleteLotHoliday(lotId, h.id), h.repeatsYearly ? 'Đã xoá ngày nghỉ của bãi ở mọi năm.' : 'Đã xoá ngày nghỉ của bãi.')
-                  }
-                >
-                  Xoá
-                </DangerButton>
-              ) : (
-                <span className="rounded-full border border-[var(--border-main)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">Lễ quốc gia</span>
-              )}
-            </li>
+                {h.isLotDay ? (
+                  <DangerButton
+                    className="!px-2 !py-1 !text-xs"
+                    aria-label={`Xoá ngày nghỉ ${h.name}`}
+                    onClick={() =>
+                      run(() => PayrollService.deleteLotHoliday(lotId, h.id), h.repeatsYearly ? 'Đã xoá ngày nghỉ của bãi ở mọi năm.' : 'Đã xoá ngày nghỉ của bãi.')
+                    }
+                  >
+                    Xoá
+                  </DangerButton>
+                ) : (
+                  <span className="rounded-full border border-[var(--border-main)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">Lễ quốc gia</span>
+                )}
+              </li>
+            </React.Fragment>
           ))}
         </ul>
       )}
