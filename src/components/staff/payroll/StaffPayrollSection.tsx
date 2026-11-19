@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeftRight, CalendarOff, Clock4, Receipt } from 'lucide-react';
 import { Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
-import { Empty, PayslipDetail, StatusBadge, vnDate, vnTime, ReadableInput, ReadableSelect, ReadableTextArea } from '@/components/payroll/PayrollUi';
+import { Empty, PayslipDetail, StatusBadge, vnDate, vnTime, ReadableInput, ReadableSelect, ReadableTextArea, pendingFirst } from '@/components/payroll/PayrollUi';
 import { LEAVE_TYPE_LABELS, type LeaveType, type SwapShift } from '@/domain/entities/payroll.entity';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { PayrollService, currentUserId, formatMoney } from '@/services/api/payroll.service';
@@ -134,7 +134,7 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
             <Empty text="Chưa có đơn làm thêm giờ." />
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--border-main)] text-xs">
-              {overtime.data!.map((o) => (
+              {pendingFirst(overtime.data!, (o) => o.status === 'Pending', (o) => o.workDate).map((o) => (
                 <li key={o.id} className="flex items-center justify-between gap-2 py-2">
                   <span>
                     {vnDate(o.workDate)} · {vnTime(o.startsAt)}–{vnTime(o.endsAt)}
@@ -176,7 +176,7 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
             <Empty text="Chưa có đơn nghỉ." />
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--border-main)] text-xs">
-              {leave.data!.requests.map((l) => (
+              {pendingFirst(leave.data!.requests, (l) => l.status === 'Pending', (l) => l.fromDate).map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-2 py-2">
                   <span>
                     {LEAVE_TYPE_LABELS[l.type]} · {vnDate(l.fromDate)} – {vnDate(l.toDate)} ({l.days} ngày)
@@ -208,7 +208,7 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
             <Empty text="Chưa có yêu cầu đổi ca." />
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--border-main)] text-xs">
-              {swaps.data!.map((s) => {
+              {pendingFirst(swaps.data!, (s) => s.status === 'Pending' || s.status === 'Accepted', (s) => s.requesterShift?.workDate ?? s.createdAt).map((s) => {
                 const incoming = s.colleagueId === me && s.status === 'Pending';
                 const outgoing = s.requesterId === me && (s.status === 'Pending' || s.status === 'Accepted');
                 return (

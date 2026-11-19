@@ -83,6 +83,22 @@ export const orderDaysOff = <T extends { date: string }>(days: T[], today = vnTo
   ];
 };
 
+/**
+ * Xếp đơn cho dễ xử lý: đơn còn chờ mình xử lý lên đầu (ngày gần nhất trước, vì gấp hơn), sau đó các đơn đã xong,
+ * mới nhất trước.
+ * @param items Các đơn.
+ * @param isOpen Đơn còn chờ xử lý không.
+ * @param dateOf Ngày của đơn (yyyy-MM-dd hoặc ISO), dùng để xếp.
+ * @returns Bản sao đã xếp.
+ */
+export const pendingFirst = <T,>(items: readonly T[], isOpen: (item: T) => boolean, dateOf: (item: T) => string): T[] =>
+  [...items].sort((a, b) => {
+    const openA = isOpen(a);
+    const openB = isOpen(b);
+    if (openA !== openB) return openA ? -1 : 1;
+    return openA ? dateOf(a).localeCompare(dateOf(b)) : dateOf(b).localeCompare(dateOf(a));
+  });
+
 /** Dòng ngăn giữa ngày sắp tới và ngày đã qua. */
 export const PastDivider: React.FC = () => (
   <li className="bg-[var(--bg-surface-2)] px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Đã qua</li>

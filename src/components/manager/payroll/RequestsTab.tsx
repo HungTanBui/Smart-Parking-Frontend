@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeftRight, CalendarOff, Clock4, RefreshCw } from 'lucide-react';
 import { Notice, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
-import { Empty, ReviewDialog, StatusBadge, TableCard, cell, headRow, vnDate, vnTime } from '@/components/payroll/PayrollUi';
+import { Empty, ReviewDialog, StatusBadge, TableCard, cell, headRow, pendingFirst, vnDate, vnTime } from '@/components/payroll/PayrollUi';
 import { LEAVE_TYPE_LABELS, type LeaveRequest, type OvertimeRequest, type ShiftSwap, type SwapShift } from '@/domain/entities/payroll.entity';
 import { PayrollService } from '@/services/api/payroll.service';
 
@@ -11,6 +11,8 @@ const fetchLeave = (lotId: string) => PayrollService.getLotLeave(lotId);
 const fetchSwaps = (lotId: string) => PayrollService.getLotSwaps(lotId);
 
 const hours = (minutes: number) => `${(minutes / 60).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} giờ`;
+/** Ngày của yêu cầu đổi ca để xếp: ngày của ca được nhường, hoặc ngày gửi khi ca đã bị xoá. */
+const swapDate = (s: ShiftSwap) => s.requesterShift?.workDate ?? s.createdAt;
 const shiftText = (s: SwapShift | null) => (s ? `${s.shiftName} ${vnDate(s.workDate)} (${vnTime(s.startsAt)}–${vnTime(s.endsAt)})` : 'Ca đã bị xoá');
 
 type Reviewing =
@@ -91,7 +93,7 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-main)]">
-              {overtime.data!.map((o) => (
+              {pendingFirst(overtime.data!, (o) => o.status === 'Pending', (o) => o.workDate).map((o) => (
                 <tr key={o.id}>
                   <th scope="row" className={`${cell} font-semibold`}>{o.staffName ?? 'Không rõ tên'}</th>
                   <td className={cell}>{vnDate(o.workDate)}</td>
@@ -135,7 +137,7 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-main)]">
-              {leave.data!.map((l) => (
+              {pendingFirst(leave.data!, (l) => l.status === 'Pending', (l) => l.fromDate).map((l) => (
                 <tr key={l.id}>
                   <th scope="row" className={`${cell} font-semibold`}>{l.staffName ?? 'Không rõ tên'}</th>
                   <td className={cell}>
@@ -182,7 +184,7 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-main)]">
-              {swaps.data!.map((s) => (
+              {pendingFirst(swaps.data!, (s) => s.status === 'Accepted', swapDate).map((s) => (
                 <tr key={s.id}>
                   <th scope="row" className={`${cell} font-semibold`}>{s.requesterName ?? 'Không rõ tên'}</th>
                   <td className={cell}>{shiftText(s.requesterShift)}</td>

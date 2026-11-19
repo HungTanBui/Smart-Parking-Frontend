@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Empty, PayslipDialog, ReviewDialog, SalaryProfileDialog, StatusBadge, TableCard, YearStepper, orderDaysOff, vnDate, vnTime, vnToday } from '../PayrollUi';
+import { Empty, PayslipDialog, ReviewDialog, SalaryProfileDialog, StatusBadge, TableCard, YearStepper, orderDaysOff, pendingFirst, vnDate, vnTime, vnToday } from '../PayrollUi';
 import { ApiError } from '@/services/api/apiClient';
 import { formatMoney } from '@/services/api/payroll.service';
 import { grade, payslip, profile, row } from './payrollFixtures';
@@ -186,6 +186,19 @@ describe('PayrollUi', () => {
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Duyệt' })).toBeEnabled();
     });
+  });
+
+  it('puts the requests waiting for action first, soonest first, then the handled ones newest first', () => {
+    const items = [
+      { id: 'a', status: 'Approved', date: '2026-09-17' },
+      { id: 'b', status: 'Pending', date: '2026-11-25' },
+      { id: 'c', status: 'Rejected', date: '2026-11-19' },
+      { id: 'd', status: 'Pending', date: '2026-11-20' },
+      { id: 'e', status: 'Approved', date: '2026-10-15' },
+    ];
+    const sorted = pendingFirst(items, (i) => i.status === 'Pending', (i) => i.date);
+    expect(sorted.map((i) => i.id)).toEqual(['d', 'b', 'c', 'e', 'a']);
+    expect(items[0].id).toBe('a');
   });
 
   describe('days off order and year box', () => {
