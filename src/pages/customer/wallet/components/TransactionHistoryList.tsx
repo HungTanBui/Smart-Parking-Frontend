@@ -264,7 +264,7 @@ export const TransactionHistoryList: React.FC<TransactionHistoryListProps> = ({
                   className="p-3.5 sm:p-4 flex items-center justify-between gap-3 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer group"
                 >
                   {/* Left: Icon & Info */}
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex-1 flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
                       {getTxIcon(tx.type, tx.title)}
                     </div>
@@ -273,7 +273,7 @@ export const TransactionHistoryList: React.FC<TransactionHistoryListProps> = ({
                       <div className="text-xs sm:text-sm font-bold text-[var(--text-main)] truncate group-hover:text-[var(--primary)] transition-colors">
                         {tx.title}
                       </div>
-                      <div className="text-[11px] text-[var(--text-muted)] truncate max-w-[260px] sm:max-w-md">
+                      <div className="text-[11px] text-[var(--text-muted)] truncate max-w-full sm:max-w-md">
                         {tx.lotName ? `${tx.lotName} • ` : ''}
                         {tx.plateNumber ? `Biển số ${tx.plateNumber} • ` : ''}
                         {tx.description}

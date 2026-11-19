@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import AdminHeader from '../AdminHeader';
@@ -21,7 +21,6 @@ describe('AdminHeader responsive layout', () => {
 
     const header = container.querySelector('header')!;
     expect(header.className).toContain('h-15');
-    expect(header.className).toContain('md:px-10');
 
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(nav.className).not.toContain('absolute');
@@ -31,20 +30,21 @@ describe('AdminHeader responsive layout', () => {
 
     const tabs = [
       'Tổng quan',
-      'Bãi của tôi',
-      'Nhân viên',
-      'Ca & chấm công',
-      'Xem & Chỉnh sửa',
+      'Bãi đỗ',
+      'Sơ đồ',
       'Bảng giá',
-      'Hồ sơ của tôi',
+      'Nhân viên',
+      'Ca làm',
     ];
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(tabs);
     for (const label of tabs) {
       const link = screen.getByRole('link', { name: label });
       expect(link.className).toContain('whitespace-nowrap');
       expect(link.className).toContain('shrink-0');
     }
 
-    const activeLink = screen.getByRole('link', { name: 'Xem & Chỉnh sửa' });
+    const activeLink = screen.getByRole('link', { name: 'Sơ đồ' });
+    expect(activeLink).toHaveAttribute('aria-current', 'page');
     expect(activeLink).toHaveAttribute('data-active', 'true');
     expect(activeLink.className).toContain('text-[var(--text-main)]');
     expect(activeLink.className).toContain('font-bold');
@@ -68,7 +68,10 @@ describe('AdminHeader responsive layout', () => {
     expect(screen.queryByTestId('admin-header-mobile-menu')).not.toBeInTheDocument();
 
     fireEvent.click(menuButton);
-    expect(screen.getByTestId('admin-header-mobile-menu')).toBeInTheDocument();
+    const mobileNav = screen.getByRole('navigation', { name: 'Điều hướng di động' });
+    expect(within(mobileNav).getAllByRole('link')).toHaveLength(6);
+    expect(within(mobileNav).getByRole('link', { name: 'Bãi đỗ' })).toHaveAttribute('aria-current', 'page');
+    expect(within(mobileNav).queryByRole('link', { name: 'Hồ sơ của tôi' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đóng menu điều hướng' })).toHaveAttribute(
       'aria-expanded',
       'true'
@@ -84,5 +87,6 @@ describe('AdminHeader responsive layout', () => {
     fireEvent.click(screen.getByTitle('Tài khoản quản trị'));
     expect(screen.queryByTestId('admin-header-mobile-menu')).not.toBeInTheDocument();
     expect(screen.getByText('Đăng xuất')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hồ sơ tài khoản' })).toBeInTheDocument();
   });
 });

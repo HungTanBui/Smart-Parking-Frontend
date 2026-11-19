@@ -375,6 +375,46 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         ).rejects.toThrow('Ô này đã có người đặt trong khung giờ bạn chọn. Vui lòng chọn ô khác.');
       });
 
+      it('passes null slotId when slotCode is omitted for random slot allocation', async () => {
+        const lotGuid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+        const availSpy = vi.spyOn(bookingApiClient, 'get');
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: {
+            id: 'c1f7b882-9cb4-486a-bdf3-8d05fc13b412',
+            reservationCode: 'RES-20261110-RAND01',
+            parkingLotId: lotGuid,
+            parkingLotName: 'Bãi xe nhiều tầng A',
+            slotId: '9e504c54-ee0d-4ea3-8cbe-ec3583ca893b',
+            slotCode: 'A-03',
+            plateNumber: '51H-888.88',
+            startTime: '2026-11-09T02:00:00.000Z',
+            endTime: '2026-11-09T05:00:00.000Z',
+            status: 'Pending',
+            totalAmount: 50000,
+          },
+        });
+
+        const res = await bookingService.createBooking({
+          lotId: lotGuid,
+          slotCode: '',
+          vehicleId: 'veh-1',
+          licensePlate: '51H-888.88',
+          contactPhone: '0988123456',
+          date: '2026-11-09',
+          startTime: '09:00',
+          endTime: '12:00',
+        });
+
+        expect(availSpy).not.toHaveBeenCalled();
+        expect(postSpy).toHaveBeenCalledWith('/reservations/pending', expect.objectContaining({
+          parkingLotId: lotGuid,
+          slotId: null,
+        }));
+        expect(res.slotCode).toBe('A-03');
+      });
+
       it('retrieves my bookings via GET /reservations/mine with mapped status enum', async () => {
         vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
           success: true,

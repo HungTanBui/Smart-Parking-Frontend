@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useSearchParams, useNavigate, Navigate } from 'react-router-dom';
 import {
   Clock,
   Car,
@@ -29,16 +29,19 @@ import {
   Building,
   Mail,
   BadgePercent,
+  Pencil,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
 import { useWalletStore } from '@/stores/useWalletStore';
+import { usePendingBookingStore, ACTIVE_PENDING_BOOKING_KEY, getRemainingHoldSeconds } from '@/stores/usePendingBookingStore';
 import { TopupModal } from '@/pages/customer/wallet/components/TopupModal';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { Vehicle } from '@/domain/entities/vehicle.entity';
 import {
   bookingService,
   addOneMonth,
+  getEffectiveBookingStatus,
   BookableSlotDto,
   SlotBookedInterval,
   normalizeBookingSlotCode,
@@ -46,7 +49,6 @@ import {
   doTimeIntervalsOverlap,
 } from '@/services/api/booking.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
-import BookingHistoryView from '@/components/booking/BookingHistoryView';
 import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 import AddVehicleModal from '@/components/vehicle/AddVehicleModal';
 import { DateTimeCombinedBlockPicker, formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
@@ -191,21 +193,162 @@ const LOT_ROUTE_ID_BY_CODE: Record<string, string> = {
   'lot-d': 'lot-diagonal',
 };
 
+export const getLotTermsCanonicalLotKey = (lotId: string, lotRouteId?: string): string => {
+  const raw = (lotId || lotRouteId || '').trim().toLowerCase();
+  if (!raw) return 'lot-central';
+  if (LOT_ROUTE_ID_BY_CODE[raw]) return LOT_ROUTE_ID_BY_CODE[raw];
+  const fallback = (lotRouteId || '').trim().toLowerCase();
+  if (fallback && LOT_ROUTE_ID_BY_CODE[fallback]) return LOT_ROUTE_ID_BY_CODE[fallback];
+  return raw;
+};
+
+export const getLotTermsStorageKey = (userIdentifier: string, canonicalLotKey: string): string =>
+  `spacein_lot_terms_accepted_${(userIdentifier || 'guest').trim().toLowerCase()}_${canonicalLotKey}`;
+
+export const hasAcceptedLotTerms = (
+  userIdentifier: string,
+  lotId: string,
+  lotRouteId?: string
+): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    const canonicalLotKey = getLotTermsCanonicalLotKey(lotId, lotRouteId);
+    return localStorage.getItem(getLotTermsStorageKey(userIdentifier, canonicalLotKey)) === '1';
+  } catch {
+    return false;
+  }
+};
+
+export const markLotTermsAccepted = (
+  userIdentifier: string,
+  lotId: string,
+  lotRouteId?: string
+): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    const canonicalLotKey = getLotTermsCanonicalLotKey(lotId, lotRouteId);
+    localStorage.setItem(getLotTermsStorageKey(userIdentifier, canonicalLotKey), '1');
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const DRAFT_TTL_MS = 30 * 60 * 1000;
+
+interface BookingDraft {
+  bookingType: 'hourly' | 'monthly';
+  bookingDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  selectedVehicleId: string;
+  contactLastName: string;
+  contactFirstName: string;
+  contactPhone: string;
+  contactEmail: string;
+  savedAt: number;
+}
+
+const getBookingDraftKey = (lotId: string, slotCode: string): string =>
+  `spacein_booking_draft_${lotId.trim().toLowerCase()}_${slotCode.trim().toLowerCase() || 'random'}`;
+
+const loadBookingDraft = (lotId: string, slotCode: string): BookingDraft | null => {
+  if (typeof window === 'undefined' || !lotId) return null;
+  try {
+    const raw = sessionStorage.getItem(getBookingDraftKey(lotId, slotCode));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as BookingDraft;
+    if (!parsed?.savedAt || Date.now() - parsed.savedAt > DRAFT_TTL_MS) {
+      sessionStorage.removeItem(getBookingDraftKey(lotId, slotCode));
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+const saveBookingDraft = (lotId: string, slotCode: string, draft: Omit<BookingDraft, 'savedAt'>): void => {
+  if (typeof window === 'undefined' || !lotId) return;
+  try {
+    sessionStorage.setItem(
+      getBookingDraftKey(lotId, slotCode),
+      JSON.stringify({ ...draft, savedAt: Date.now() })
+    );
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const clearBookingDraft = (lotId: string, slotCode: string): void => {
+  if (typeof window === 'undefined' || !lotId) return;
+  try {
+    sessionStorage.removeItem(getBookingDraftKey(lotId, slotCode));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const inferLotName = (id: string, explicitName?: string | null): string => {
+  if (explicitName?.trim()) return explicitName.trim();
+  const lower = id.toLowerCase();
+  if (lower.includes('diagonal') || lower === 'lot-d' || lower === 'lot-outdoor-d') return 'Bãi xe ngoài trời D';
+  if (lower.includes('outdoor') || lower === 'lot-b') return 'Bãi xe ngoài trời B';
+  if (lower.includes('underground') || lower === 'lot-c') return 'Bãi xe ngầm C';
+  return 'Bãi xe nhiều tầng A';
+};
+
+const MissingLotRedirect: React.FC = () => {
+  useEffect(() => {
+    toast.info('Hãy chọn bãi đỗ xe và ô đỗ trước khi đặt chỗ.');
+  }, []);
+  return <Navigate to="/find" replace />;
+};
+
 export const BookingPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const rawLotId = searchParams.get('lotId')?.trim() || '';
+  const resumeId = searchParams.get('resume')?.trim() || '';
+
+  if (requestedTab === 'history') {
+    return <Navigate to="/bookings" replace />;
+  }
+
+  if (!rawLotId && !resumeId) {
+    return <MissingLotRedirect />;
+  }
+
+  return <BookingCheckoutView />;
+};
+
+const BookingCheckoutView: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { role, fullName, userName, email, phoneNumber } = useUserStore();
+  const { userId, role, fullName, userName, email, phoneNumber } = useUserStore();
+
+  const rawLotId = searchParams.get('lotId')?.trim() || '';
+  const rawSlotCode = searchParams.get('slotCode')?.trim() || '';
+  const resumeId = searchParams.get('resume')?.trim() || '';
+  const queryLotRouteId =
+    searchParams.get('lotRouteId') ||
+    (rawLotId ? LOT_ROUTE_ID_BY_CODE[rawLotId.toLowerCase()] || rawLotId : 'lot-central');
+  const [initialDraft] = useState<BookingDraft | null>(() => loadBookingDraft(rawLotId, rawSlotCode));
 
   // Customer contact (Traveloka style)
   const initialFullName = (fullName || userName || '').trim();
-  const [contactLastName, setContactLastName] = useState<string>(() => initialFullName.split(' ')[0] || '');
-  const [contactFirstName, setContactFirstName] = useState<string>(() => initialFullName.split(' ').slice(1).join(' '));
+  const [contactLastName, setContactLastName] = useState<string>(
+    () => initialDraft?.contactLastName ?? (initialFullName.split(' ')[0] || '')
+  );
+  const [contactFirstName, setContactFirstName] = useState<string>(
+    () => initialDraft?.contactFirstName ?? initialFullName.split(' ').slice(1).join(' ')
+  );
   const contactName = `${contactLastName} ${contactFirstName}`.trim();
   const [contactPhone, setContactPhone] = useState<string>(() =>
-    normalizeVietnamesePhone(phoneNumber || '')
+    normalizeVietnamesePhone(initialDraft?.contactPhone || phoneNumber || '')
   );
-  const contactPhoneWasEdited = useRef(false);
-  const [contactEmail, setContactEmail] = useState<string>(() => email || '');
+  const contactPhoneWasEdited = useRef(Boolean(initialDraft?.contactPhone));
+  const [contactEmail, setContactEmail] = useState<string>(() => initialDraft?.contactEmail || email || '');
 
   useEffect(() => {
     const full = (fullName || userName || '').trim();
@@ -221,10 +364,6 @@ export const BookingPage: React.FC = () => {
     }
   }, [fullName, userName, email, phoneNumber]);
 
-  // Tab: 'new' (Đặt chỗ mới) or 'history' (Lịch sử đặt chỗ)
-  const initialTab = searchParams.get('tab') === 'history' ? 'history' : 'new';
-  const [activeTab, setActiveTab] = useState<'new' | 'history'>(initialTab);
-
   // Wizard Step: 1 = XEM LẠI, 2 = THANH TOÁN (Traveloka 2-Step Pattern)
   const [currentStep, setCurrentStep] = useState<1 | 2>(1);
   // Reuse a pending reservation after a payment retry instead of creating duplicates.
@@ -233,9 +372,12 @@ export const BookingPage: React.FC = () => {
   const [conflictBusy, setConflictBusy] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [isResumingExistingBooking, setIsResumingExistingBooking] = useState(false);
-  const [isRegulationsModalOpen, setIsRegulationsModalOpen] = useState<boolean>(false);
+  const [isLoadingResume, setIsLoadingResume] = useState<boolean>(Boolean(resumeId));
+  const [isExitConfirmOpen, setIsExitConfirmOpen] = useState<boolean>(false);
+  const [isCancelingPending, setIsCancelingPending] = useState<boolean>(false);
   const [isPriceDetailExpanded, setIsPriceDetailExpanded] = useState<boolean>(true);
   const [isStep2PriceExpanded, setIsStep2PriceExpanded] = useState<boolean>(false);
+  const [isContactExpanded, setIsContactExpanded] = useState<boolean>(false);
 
   // The reservation hold starts only after the backend creates the booking.
   const [countdownSeconds, setCountdownSeconds] = useState<number>(15 * 60);
@@ -251,28 +393,58 @@ export const BookingPage: React.FC = () => {
   useEffect(() => {
     if (currentStep !== 2 || !pendingPaymentBooking) return;
     const interval = setInterval(() => {
-      setCountdownSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+      setCountdownSeconds((prev) => {
+        const next = prev > 0 ? prev - 1 : 0;
+        if (next === 0) {
+          usePendingBookingStore.getState().clearPendingBooking();
+        }
+        return next;
+      });
     }, 1000);
     return () => clearInterval(interval);
   }, [currentStep, pendingPaymentBooking]);
 
-
-  // Lot Info - "bỏ cái chọn bãi đỗ xe đi, vì người dùng đã chọn từ lúc tìm bãi rồi"
-  const rawLotId = searchParams.get('lotId');
-  const rawSlotCode = searchParams.get('slotCode');
-  const queryLotId = rawLotId || 'bai-xe-nguyen-hue';
-  const lotRouteId = searchParams.get('lotRouteId') || LOT_ROUTE_ID_BY_CODE[queryLotId.toLowerCase()] || queryLotId;
+  const queryLotId = rawLotId;
+  const lotRouteId = queryLotRouteId;
   const queryLotName = searchParams.get('lotName');
-  const querySlotCode = rawSlotCode || 'A-01';
+  const querySlotCode = rawSlotCode;
   const queryFloor = searchParams.get('floor') ? Number(searchParams.get('floor')) : 0;
   const queryFloorName = searchParams.get('floorName');
   const querySlotType = (searchParams.get('slotType') as 'standard' | 'ev') || 'standard';
   const queryLotAddress = searchParams.get('lotAddress');
 
   const [lotId, setLotId] = useState<string>(queryLotId);
-  const [lotName, setLotName] = useState<string>(
-    queryLotName || (queryLotId.includes('diagonal') ? 'Bãi xe ngoài trời D' : queryLotId.includes('outdoor') ? 'Bãi xe ngoài trời B' : queryLotId.includes('underground') ? 'Bãi xe ngầm C' : 'Bãi xe nhiều tầng A')
+
+  const userTermsIdentifier = (userId || email || userName || 'guest').trim().toLowerCase();
+  const canonicalLotKey = getLotTermsCanonicalLotKey(lotId || rawLotId, lotRouteId);
+  const initialTermsCompositeKey = `${userTermsIdentifier}::${canonicalLotKey}`;
+  const [acceptedTermsKey, setAcceptedTermsKey] = useState<string | null>(() =>
+    hasAcceptedLotTerms(userTermsIdentifier, lotId || rawLotId, lotRouteId)
+      ? initialTermsCompositeKey
+      : null
   );
+  const hasAcceptedCurrentLotTerms = Boolean(
+    resumeId ||
+      isResumingExistingBooking ||
+      acceptedTermsKey === `${userTermsIdentifier}::${canonicalLotKey}` ||
+      hasAcceptedLotTerms(userTermsIdentifier, lotId || rawLotId, lotRouteId)
+  );
+  const [isRegulationsModalOpen, setIsRegulationsModalOpen] = useState<boolean>(
+    () => !hasAcceptedCurrentLotTerms
+  );
+
+  useEffect(() => {
+    if (!hasAcceptedCurrentLotTerms) {
+      setIsRegulationsModalOpen(true);
+    }
+  }, [userTermsIdentifier, canonicalLotKey, hasAcceptedCurrentLotTerms]);
+
+  const handleAcceptRegulations = () => {
+    markLotTermsAccepted(userTermsIdentifier, lotId || rawLotId, lotRouteId);
+    setAcceptedTermsKey(`${userTermsIdentifier}::${canonicalLotKey}`);
+    setIsRegulationsModalOpen(false);
+  };
+  const [lotName, setLotName] = useState<string>(() => inferLotName(queryLotId, queryLotName));
   const [floorNumber, setFloorNumber] = useState<number>(queryFloor);
   const [floorName, setFloorName] = useState<string>(
     queryFloorName || (queryFloor === 0 ? 'Tầng G' : `Tầng ${queryFloor}`)
@@ -281,9 +453,11 @@ export const BookingPage: React.FC = () => {
   const [slotType, setSlotType] = useState<'standard' | 'ev'>(querySlotType);
   const [lotPricing, setLotPricing] = useState<LotPricingPolicy | null>(null);
 
+  const isRandomSlot = !slotCode.trim();
+
   // Check if current slot is located in an EV charging zone
   const isEvZone = useMemo(() => {
-    return slotType === 'ev' || slotCode.toUpperCase().includes('EV');
+    return slotType === 'ev' || Boolean(slotCode && slotCode.toUpperCase().includes('EV'));
   }, [slotType, slotCode]);
 
   // Determine address of current parking lot
@@ -351,32 +525,33 @@ export const BookingPage: React.FC = () => {
     const interval = window.setInterval(() => setCurrentTime(Date.now()), 30_000);
     return () => window.clearInterval(interval);
   }, []);
-  const [bookingType, setBookingType] = useState<'hourly' | 'monthly'>('hourly');
+  const [bookingType, setBookingType] = useState<'hourly' | 'monthly'>(() => initialDraft?.bookingType ?? 'hourly');
   const [bookingDate, setBookingDate] = useState<string>(() => {
     const q = searchParams.get('startDate');
-    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : initialSchedule.startDate;
+    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : initialDraft?.bookingDate || initialSchedule.startDate;
   });
   const [endDate, setEndDate] = useState<string>(() => {
     const q = searchParams.get('endDate');
     if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return q;
     const qStart = searchParams.get('startDate');
-    return qStart && /^\d{4}-\d{2}-\d{2}$/.test(qStart) ? qStart : initialSchedule.endDate;
+    if (qStart && /^\d{4}-\d{2}-\d{2}$/.test(qStart)) return qStart;
+    return initialDraft?.endDate || initialSchedule.endDate;
   });
   const [startTime, setStartTime] = useState<string>(() => {
     const q = searchParams.get('startTime');
-    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialSchedule.startTime;
+    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialDraft?.startTime || initialSchedule.startTime;
   });
   const [endTime, setEndTime] = useState<string>(() => {
     const q = searchParams.get('endTime');
-    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialSchedule.endTime;
+    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialDraft?.endTime || initialSchedule.endTime;
   });
   const [savedHourlyEndDate, setSavedHourlyEndDate] = useState<string>(() => {
     const q = searchParams.get('endDate');
-    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : initialSchedule.endDate;
+    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : initialDraft?.endDate || initialSchedule.endDate;
   });
   const [savedHourlyEndTime, setSavedHourlyEndTime] = useState<string>(() => {
     const q = searchParams.get('endTime');
-    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialSchedule.endTime;
+    return q && /^\d{2}:\d{2}$/.test(q) ? q : initialDraft?.endTime || initialSchedule.endTime;
   });
   const hasScheduleQueryParam = useMemo(
     () =>
@@ -404,7 +579,7 @@ export const BookingPage: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    if (activeTab !== 'new' || isResumingExistingBooking || !lotId || !bookingDate) return;
+    if (isResumingExistingBooking || !lotId || !bookingDate) return;
     if (typeof bookingService?.getSlotSchedules !== 'function') return;
 
     let cancelled = false;
@@ -428,7 +603,7 @@ export const BookingPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, isResumingExistingBooking, lotId, bookingDate, endDate]);
+  }, [isResumingExistingBooking, lotId, bookingDate, endDate]);
 
   const selectedSlotSchedules = useMemo(() => {
     if (!hasLoadedLotSchedules) return undefined;
@@ -583,12 +758,44 @@ export const BookingPage: React.FC = () => {
 
   // Vehicles state
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>(() => initialDraft?.selectedVehicleId || '');
   const [isLoadingVehicles, setIsLoadingVehicles] = useState<boolean>(true);
   const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
   const [vehicleCategoryFilter, setVehicleCategoryFilter] = useState<'all' | 'regular' | 'ev'>('all');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Auto-save form draft to sessionStorage while user is editing Step 1
+  useEffect(() => {
+    if (!rawLotId || pendingPaymentBooking || isResumingExistingBooking) return;
+    saveBookingDraft(rawLotId, rawSlotCode, {
+      bookingType,
+      bookingDate,
+      endDate,
+      startTime,
+      endTime,
+      selectedVehicleId,
+      contactLastName,
+      contactFirstName,
+      contactPhone: contactPhoneWasEdited.current ? contactPhone : '',
+      contactEmail,
+    });
+  }, [
+    rawLotId,
+    rawSlotCode,
+    pendingPaymentBooking,
+    isResumingExistingBooking,
+    bookingType,
+    bookingDate,
+    endDate,
+    startTime,
+    endTime,
+    selectedVehicleId,
+    contactLastName,
+    contactFirstName,
+    contactPhone,
+    contactEmail,
+  ]);
 
   // Vehicle category helpers
   const isEvVehicle = (v: Vehicle) =>
@@ -774,7 +981,8 @@ export const BookingPage: React.FC = () => {
       ? 'Số điện thoại không hợp lệ (ví dụ: 0988 123 456).'
       : null;
   const canProceedToPaymentStep =
-    !timeErrorNotice && !slotConflictInterval && !contactPhoneError && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone;
+    hasAcceptedCurrentLotTerms && !timeErrorNotice && !slotConflictInterval && !contactPhoneError && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone;
+  const isContactFormOpen = isContactExpanded || Boolean(contactPhoneError);
 
   const { wallet, fetchWallet, pay, isActionLoading } = useWalletStore();
   const [paymentMethod, setPaymentMethod] = useState<'payos' | 'wallet' | 'vnpay'>(() => {
@@ -843,7 +1051,7 @@ export const BookingPage: React.FC = () => {
           lotAddress,
           floorNumber,
           floorName,
-          slotCode: slotCode || 'A-01',
+          slotCode,
           slotType,
           bookingType,
           vehicleId: selectedVehicle?.id || '',
@@ -860,6 +1068,10 @@ export const BookingPage: React.FC = () => {
         contactName || fullName || userName || 'Khách hàng'
       );
       setPendingPaymentBooking(booking);
+      if (booking.slotCode && !slotCode) {
+        setSlotCode(booking.slotCode);
+      }
+      usePendingBookingStore.getState().setPendingBooking(booking);
       const expiresAt = booking.paymentExpiresAt ? Date.parse(booking.paymentExpiresAt) : Number.NaN;
       const remainingSeconds = typeof booking.remainingSeconds === 'number'
         && Number.isFinite(booking.remainingSeconds)
@@ -870,9 +1082,16 @@ export const BookingPage: React.FC = () => {
       setCountdownSeconds(remainingSeconds);
       if (remainingSeconds <= 0) {
         setPendingPaymentBooking(null);
+        usePendingBookingStore.getState().clearPendingBooking();
         toast.error('Đơn đặt chỗ đã hết thời gian giữ chỗ. Vui lòng xác nhận lại để tạo đơn mới.');
         return;
       }
+
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('resume', booking.id);
+        return next;
+      }, { replace: true });
 
       if (paymentMethod === 'wallet') {
         if ((wallet?.balance ?? 0) < booking.totalFee) {
@@ -908,8 +1127,10 @@ export const BookingPage: React.FC = () => {
             await bookingService.confirmPayment(booking.id);
           } catch {
             setPendingPaymentBooking(null);
-            setActiveTab('history');
+            usePendingBookingStore.getState().clearPendingBooking();
+            clearBookingDraft(rawLotId, rawSlotCode);
             toast.error('Ví đã thanh toán nhưng chưa thể cập nhật trạng thái đặt chỗ. Vui lòng kiểm tra lịch sử đặt chỗ.');
+            navigate('/bookings', { replace: true });
             return;
           }
         }
@@ -917,9 +1138,11 @@ export const BookingPage: React.FC = () => {
         setPendingPaymentBooking(null);
         setIsResumingExistingBooking(false);
         setWalletPin('');
+        usePendingBookingStore.getState().clearPendingBooking();
+        clearBookingDraft(rawLotId, rawSlotCode);
         toast.success(`Thanh toán thành công ${booking.totalFee.toLocaleString('vi-VN')} đ bằng Ví SPACEIN!`);
         loadVehicles();
-        setActiveTab('history');
+        navigate('/bookings', { replace: true });
         return;
       }
 
@@ -999,14 +1222,14 @@ export const BookingPage: React.FC = () => {
     }
   };
 
-  const handleContinuePayment = (booking: BookingReservation) => {
+  const applyResumedBooking = useCallback((booking: BookingReservation) => {
     setPendingPaymentBooking(booking);
     setIsResumingExistingBooking(true);
     setLotId(booking.lotId);
-    setLotName(booking.lotName || lotName);
+    setLotName((prev) => booking.lotName || inferLotName(booking.lotId, prev));
     setFloorNumber(booking.floorNumber ?? 0);
     setFloorName(booking.floorName || 'Tầng G');
-    setSlotCode(booking.slotCode);
+    setSlotCode(booking.slotCode || '');
     setSlotType(booking.slotType || 'standard');
     setBookingType(booking.bookingType || 'hourly');
     setBookingDate(booking.startDate);
@@ -1014,24 +1237,82 @@ export const BookingPage: React.FC = () => {
     setStartTime(booking.startTime);
     setEndTime(booking.endTime);
 
-    const matchingVehicle = vehicles.find(
-      (vehicle) => vehicle.licensePlate.toUpperCase() === booking.licensePlate.toUpperCase()
-    );
-    setSelectedVehicleId(matchingVehicle?.id || '');
-
-    const expiresAt = booking.paymentExpiresAt ? Date.parse(booking.paymentExpiresAt) : Number.NaN;
-    const remainingSeconds = Number.isFinite(expiresAt)
-      ? Math.max(0, Math.floor((expiresAt - Date.now()) / 1000))
-      : Math.max(0, booking.remainingSeconds ?? 0);
+    const remainingSeconds = getRemainingHoldSeconds(booking);
     setCountdownSeconds(remainingSeconds);
     setPaymentMethod('payos');
     setCurrentStep(2);
-    setActiveTab('new');
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous);
-      next.delete('tab');
-      return next;
-    });
+    usePendingBookingStore.getState().setPendingBooking(booking);
+  }, []);
+
+  useEffect(() => {
+    if (!resumeId) {
+      setIsLoadingResume(false);
+      return;
+    }
+    if (pendingPaymentBooking?.id === resumeId) {
+      setIsLoadingResume(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingResume(true);
+
+    const restore = async () => {
+      try {
+        let booking = await bookingService.getBookingById(resumeId).catch(() => null);
+        if (!booking) {
+          const mine = await bookingService.getMyBookings({ status: 'pending_payment', pageSize: 10 }).catch(() => null);
+          booking = mine?.items?.find((item) => item.id === resumeId) ?? null;
+        }
+        if (cancelled) return;
+
+        if (!booking || getEffectiveBookingStatus(booking) !== 'pending_payment' || getRemainingHoldSeconds(booking) <= 0) {
+          sessionStorage.removeItem(ACTIVE_PENDING_BOOKING_KEY);
+          usePendingBookingStore.getState().clearPendingBooking();
+          toast.info('Đơn đặt chỗ này đã hết hạn giữ chỗ hoặc đã hoàn tất.');
+          navigate('/bookings', { replace: true });
+          return;
+        }
+
+        applyResumedBooking(booking);
+      } finally {
+        if (!cancelled) {
+          setIsLoadingResume(false);
+        }
+      }
+    };
+
+    void restore();
+    return () => {
+      cancelled = true;
+    };
+  }, [resumeId, pendingPaymentBooking?.id, applyResumedBooking, navigate]);
+
+  const handleAttemptLeaveToLot = () => {
+    if (pendingPaymentBooking && countdownSeconds > 0) {
+      setIsExitConfirmOpen(true);
+      return;
+    }
+    navigate(`/lots/${encodeURIComponent(lotRouteId)}`);
+  };
+
+  const handleConfirmCancelPending = async () => {
+    if (!pendingPaymentBooking) return;
+    setIsCancelingPending(true);
+    try {
+      await bookingService.cancelBooking(pendingPaymentBooking.id);
+      usePendingBookingStore.getState().clearPendingBooking();
+      clearBookingDraft(rawLotId, rawSlotCode);
+      setPendingPaymentBooking(null);
+      setIsResumingExistingBooking(false);
+      setIsExitConfirmOpen(false);
+      toast.success(`Đã hủy đơn đặt chỗ ${pendingPaymentBooking.bookingCode}`);
+      navigate(`/lots/${encodeURIComponent(lotRouteId)}`, { replace: true });
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể hủy đơn đặt chỗ.');
+    } finally {
+      setIsCancelingPending(false);
+    }
   };
 
   /**
@@ -1054,38 +1335,38 @@ export const BookingPage: React.FC = () => {
             setSelectedVehicleId(v.id);
           }
         }}
-        className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
+        className={`p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
           ? 'bg-[var(--primary)]/10 border-[var(--primary)] ring-1 ring-[var(--primary)]/30 shadow-xs'
           : 'bg-[var(--bg-surface-2)]/30 border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]'
           } ${isResumingExistingBooking ? 'cursor-not-allowed opacity-60' : ''}`}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold ${isSelected
+            className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold shrink-0 ${isSelected
               ? 'bg-[var(--primary)] text-[var(--on-primary)]'
               : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
               }`}
           >
-            {isEv ? <Zap className="size-5 text-blue-500" /> : <Car className="size-5" />}
+            {isEv ? <Zap className="size-4 text-blue-500" /> : <Car className="size-4" />}
           </div>
-          <div>
-            <div className="font-sans font-bold text-sm text-slate-900 dark:text-white">
+          <div className="min-w-0">
+            <div className="font-sans font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
               {v.licensePlate}
             </div>
-            <div className="text-xs text-[var(--text-muted)]">
+            <div className="text-[11px] text-[var(--text-muted)] truncate">
               {v.brand} {v.model} • {v.color || 'Tiêu chuẩn'}
             </div>
           </div>
         </div>
 
-        <div className="shrink-0 flex items-center gap-1.5">
+        <div className="shrink-0 flex items-center gap-1.5 ml-2">
           {isEv && (
             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25">
               Điện EV
             </span>
           )}
           <div
-            className={`w-5 h-5 rounded-full flex items-center justify-center border ${isSelected
+            className={`w-4.5 h-4.5 rounded-full flex items-center justify-center border ${isSelected
               ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
               : 'border-[var(--border-main)] bg-[var(--bg-surface)]'
               }`}
@@ -1102,15 +1383,17 @@ export const BookingPage: React.FC = () => {
    * slot name → booking time → address → floor → 15' hold → free cancel
    */
   const renderSelectedLotAndSlotSidebarBox = () => (
-    <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4 font-sans">
+    <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-2.5 font-sans">
       {/* 1. Tên slot */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div className="min-w-0">
-            <div className="text-[11px] text-[var(--text-muted)]">Ô đỗ được chọn</div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-xl text-[var(--primary)] leading-tight">
-                {slotCode}
+            <div className="text-[11px] text-[var(--text-muted)]">
+              {isRandomSlot ? 'Phân bổ vị trí' : 'Ô đỗ được chọn'}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-extrabold text-base sm:text-lg text-[var(--primary)] leading-tight">
+                {isRandomSlot ? 'Ô ngẫu nhiên' : slotCode}
               </span>
               {slotType === 'ev' && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-500 border border-blue-500/20 font-bold">
@@ -1118,50 +1401,57 @@ export const BookingPage: React.FC = () => {
                 </span>
               )}
             </div>
+            {isRandomSlot && (
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                Hệ thống tự phân ô phù hợp khi xác nhận
+              </div>
+            )}
           </div>
         </div>
         <button
           type="button"
           data-testid="btn-change-slot"
           onClick={() => {
-            const baseUrl = `/lots/${encodeURIComponent(lotRouteId)}?view=2d&slot=${encodeURIComponent(slotCode)}&floor=${floorNumber}`;
+            const baseUrl = isRandomSlot
+              ? `/lots/${encodeURIComponent(lotRouteId)}?view=2d&floor=${floorNumber}`
+              : `/lots/${encodeURIComponent(lotRouteId)}?view=2d&slot=${encodeURIComponent(slotCode)}&floor=${floorNumber}`;
             navigate(
               shouldPreserveScheduleOnMap
                 ? `${baseUrl}&startDate=${encodeURIComponent(bookingDate)}&startTime=${encodeURIComponent(startTime)}&endDate=${encodeURIComponent(endDate)}&endTime=${encodeURIComponent(endTime)}`
                 : baseUrl
             );
           }}
-          className="text-xs px-3   hover:underline  text-[var(--primary)] font-semibold  cursor-pointer transition-all shrink-0"
-          title="Đổi sang ô đỗ khác"
+          className="text-xs px-2.5 hover:underline text-[var(--primary)] font-semibold cursor-pointer transition-all shrink-0"
+          title={isRandomSlot ? 'Chọn ô đỗ cụ thể' : 'Đổi sang ô đỗ khác'}
         >
-          [Đổi]
+          {isRandomSlot ? '[Chọn ô]' : '[Đổi]'}
         </button>
       </div>
 
       {/* 2. Giờ đặt */}
-      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center justify-between gap-2">
+      <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <span className="text-[11px] text-[var(--text-muted)] block">Vào bãi</span>
-          <span className="text-sm sm:text-base font-bold text-[var(--text-main)] block whitespace-nowrap">
+          <span className="text-[10px] text-[var(--text-muted)] block">Vào bãi</span>
+          <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] block whitespace-nowrap">
             {formatDayLabel(bookingDate)}
           </span>
-          <span className="text-[11px] text-[var(--text-muted)] block">Từ {startTime}</span>
+          <span className="text-[10px] text-[var(--text-muted)] block">Từ {startTime}</span>
         </div>
         <div className="flex flex-col items-center justify-center shrink-0">
-          <span className="text-[11px] text-[var(--text-muted)] font-medium whitespace-nowrap">{durationText}</span>
-          <span className="text-[var(--text-main)]">→</span>
+          <span className="text-[10px] text-[var(--text-muted)] font-medium whitespace-nowrap">{durationText}</span>
+          <span className="text-xs text-[var(--text-main)]">→</span>
         </div>
         <div className="min-w-0 text-right">
-          <span className="text-[11px] text-[var(--text-muted)] block">Rời bãi</span>
-          <span className="text-sm sm:text-base font-bold text-[var(--text-main)] block whitespace-nowrap">
+          <span className="text-[10px] text-[var(--text-muted)] block">Rời bãi</span>
+          <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] block whitespace-nowrap">
             {formatDayLabel(endDate)}
           </span>
-          <span className="text-[11px] text-[var(--text-muted)] block">Trước {endTime}</span>
+          <span className="text-[10px] text-[var(--text-muted)] block">Trước {endTime}</span>
         </div>
       </div>
 
       {/* 3. Địa chỉ  4. Tầng  5. Giữ chỗ 15p  6. Miễn phí hủy */}
-      <div className="space-y-2.5 text-xs text-[var(--text-main)]">
+      <div className="space-y-1.5 text-[11px] sm:text-xs text-[var(--text-main)]">
         <div className="flex items-start gap-2">
           <Building className="size-3.5 shrink-0 mt-0.5 text-[var(--text-muted)]" />
           <span className="leading-snug">{lotAddress}</span>
@@ -1170,13 +1460,15 @@ export const BookingPage: React.FC = () => {
           <Layers className="size-3.5 shrink-0 text-[var(--text-muted)]" />
           <span>{floorName || 'Tầng G'}</span>
         </div>
-        <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-medium">
-          <Clock className="size-3.5 shrink-0" />
-          <span>Giữ chỗ 15 phút</span>
-        </div>
-        <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-medium">
-          <ShieldCheck className="size-3.5 shrink-0" />
-          <span>Hoàn 100% nếu huỷ trước giờ bắt đầu hơn 1 giờ</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+          <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+            <Clock className="size-3.5 shrink-0" />
+            <span>Giữ chỗ 15 phút</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+            <ShieldCheck className="size-3.5 shrink-0" />
+            <span>Miễn phí hủy trước 60 phút</span>
+          </div>
         </div>
       </div>
     </div>
@@ -1186,11 +1478,11 @@ export const BookingPage: React.FC = () => {
    * PRICE BREAKDOWN SIDEBAR BOX
    */
   const renderPriceBreakdownDetails = () => (
-    <div className="space-y-3 text-xs sm:text-sm font-sans">
+    <div className="space-y-2 text-xs font-sans">
       {bookingType === 'hourly' ? (
         <div
           data-testid="booking-hourly-tariff-note"
-          className="space-y-1.5 text-[11px] text-[var(--text-muted)]"
+          className="space-y-1 text-[11px] text-[var(--text-muted)]"
         >
           {hourlyPriceDetails.map(({ label, amount }) => (
             <div key={label} className="flex justify-between gap-3">
@@ -1209,14 +1501,14 @@ export const BookingPage: React.FC = () => {
       )}
 
       {fees.isGraceApplied && (
-        <div className="flex justify-between items-center text-emerald-600 dark:text-emerald-400 text-xs">
+        <div className="flex justify-between items-center text-emerald-600 dark:text-emerald-400 text-[11px]">
           <span>Miễn phí gửi xe tối đa 15 phút:</span>
           <span className="font-semibold">0 VND</span>
         </div>
       )}
 
       {fees.isOvernightApplied && fees.overnightFee > 0 && (
-        <div className="flex justify-between items-center text-rose-400 dark:text-purple-400 text-xs">
+        <div className="flex justify-between items-center text-rose-400 dark:text-purple-400 text-[11px]">
           <span>Phụ phí gửi qua đêm:</span>
           <span className="font-semibold">+{fees.overnightFee.toLocaleString('vi-VN')} VND</span>
         </div>
@@ -1226,17 +1518,17 @@ export const BookingPage: React.FC = () => {
 
   const renderPriceBreakdownSidebarBox = () => (
     <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs overflow-hidden">
-      <div className="p-5 sm:p-6 space-y-4">
+      <div className="p-3.5 sm:p-4 space-y-2.5">
         <div
           onClick={() => setIsPriceDetailExpanded(!isPriceDetailExpanded)}
           className="flex items-center justify-between cursor-pointer select-none"
         >
-          <div className="flex items-center gap-2.5">
-            <Tag className="size-5 text-[var(--text-main)]" />
-            <h3 className="text-lg font-bold text-[var(--text-main)]">Chi tiết giá</h3>
+          <div className="flex items-center gap-2">
+            <Tag className="size-4 text-[var(--text-main)]" />
+            <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">Chi tiết giá</h3>
           </div>
-          <button type="button" className="text-[var(--primary)] p-1 rounded-lg cursor-pointer" title={isPriceDetailExpanded ? 'Thu gọn' : 'Mở rộng'}>
-            {isPriceDetailExpanded ? <ChevronUp className="size-5" /> : <ChevronDown className="size-5" />}
+          <button type="button" className="text-[var(--primary)] p-0.5 rounded-lg cursor-pointer" title={isPriceDetailExpanded ? 'Thu gọn' : 'Mở rộng'}>
+            {isPriceDetailExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
           </button>
         </div>
 
@@ -1245,19 +1537,19 @@ export const BookingPage: React.FC = () => {
         )}
       </div>
 
-      <div className="px-5 sm:px-6 py-4 bg-[var(--primary)]/5 flex items-center justify-between gap-2">
+      <div className="px-4 py-3 bg-[var(--primary)]/5 flex items-center justify-between gap-2">
         <div>
-          <span className="font-bold text-sm text-[var(--text-main)] block">Tổng cộng</span>
-          <span className="text-xs text-[var(--text-muted)]">1 ô đỗ, {durationText}</span>
+          <span className="font-bold text-xs sm:text-sm text-[var(--text-main)] block">Tổng cộng</span>
+          <span className="text-[11px] text-[var(--text-muted)]">1 ô đỗ, {durationText}</span>
         </div>
         <div className="text-right">
-          <div className="text-2xl font-extrabold text-[#f96d01] tracking-tight tabular-nums">
+          <div className="text-lg sm:text-xl font-extrabold text-[#f96d01] tracking-tight tabular-nums">
             {displayedTotalFee.toLocaleString('vi-VN')} VND
           </div>
         </div>
       </div>
 
-      <div className="p-5 sm:p-6 space-y-4">
+      <div className="p-3.5 sm:p-4 space-y-2.5">
         <button
           type="button"
           disabled={!canProceedToPaymentStep}
@@ -1268,13 +1560,13 @@ export const BookingPage: React.FC = () => {
             }
           }}
           aria-label="Tiếp tục"
-          className="w-full py-4 px-6 rounded-full bg-[var(--primary)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-base shadow-sm transition-all flex items-center justify-center cursor-pointer"
+          className="w-full py-3 px-5 rounded-full bg-[var(--primary)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--on-primary)] font-bold text-sm shadow-sm transition-all flex items-center justify-center cursor-pointer"
         >
           <span>Tiếp tục</span>
         </button>
 
-        <div className="space-y-1.5 text-center">
-            <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+        <div className="space-y-1 text-center">
+            <p className="text-[10px] text-[var(--text-muted)] leading-snug">
               Bằng cách tiếp tục thanh toán, bạn đã đồng ý{' '}
               <span className="underline cursor-pointer">Điều khoản &amp; Điều kiện</span> và{' '}
               <span className="underline cursor-pointer">Chính sách quyền riêng tư</span>.
@@ -1295,11 +1587,11 @@ export const BookingPage: React.FC = () => {
     <div className="space-y-4">
       <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs overflow-hidden">
         {/* Card Header: Tóm tắt bãi đỗ */}
-        <div className="p-5 pb-4 border-b border-[var(--border-main)] space-y-1">
+        <div className="p-4 pb-3 border-b border-[var(--border-main)] space-y-1">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Building className="size-4 text-[var(--primary)]" />
-              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Tóm tắt đơn đặt chỗ
               </h2>
             </div>
@@ -1317,9 +1609,21 @@ export const BookingPage: React.FC = () => {
               </button>
             )}
           </div>
-          <div className="text-[11px] text-[var(--text-muted)]">
+          <div className="text-[11px] text-[var(--text-muted)] flex items-center justify-between gap-2 flex-wrap">
             {pendingPaymentBooking ? (
-              <>Mã đặt chỗ: <span className="font-sans tabular-nums font-medium">{pendingPaymentBooking.bookingCode}</span></>
+              <>
+                <span>
+                  Mã đặt chỗ: <span className="font-sans tabular-nums font-medium">{pendingPaymentBooking.bookingCode}</span>
+                </span>
+                {countdownSeconds > 0 ? (
+                  <span className="text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
+                    Giữ chỗ còn {String(Math.floor(countdownSeconds / 60)).padStart(2, '0')}:
+                    {String(countdownSeconds % 60).padStart(2, '0')}
+                  </span>
+                ) : (
+                  <span className="text-rose-500 font-semibold">Đã hết thời gian giữ chỗ</span>
+                )}
+              </>
             ) : (
               'Mã đặt chỗ sẽ được cấp khi bắt đầu thanh toán'
             )}
@@ -1327,38 +1631,38 @@ export const BookingPage: React.FC = () => {
         </div>
 
         {/* Card Body: Parking Lot info & Schedule */}
-        <div className="p-5 space-y-4 text-xs sm:text-sm font-sans">
+        <div className="p-4 space-y-3 text-xs font-sans">
           <div>
-            <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+            <h3 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
               {lotName}
             </h3>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              (1x) {slotType === 'ev' ? 'Ô sạc EV' : 'Ô tiêu chuẩn'} {slotCode} ({floorName})
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+              (1x) {slotType === 'ev' ? 'Ô sạc EV' : 'Ô tiêu chuẩn'} {slotCode || 'tự động phân bổ'} ({floorName})
             </p>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center justify-between gap-2">
+          <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="text-[11px] text-[var(--text-muted)] block">Nhận chỗ</span>
-              <span className="text-sm sm:text-base font-bold text-[var(--text-main)] block whitespace-nowrap">
+              <span className="text-[10px] text-[var(--text-muted)] block">Nhận chỗ</span>
+              <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] block whitespace-nowrap">
                 {formatDayLabel(bookingDate)}
               </span>
-              <span className="text-[11px] text-[var(--text-muted)] block">Từ {startTime}</span>
+              <span className="text-[10px] text-[var(--text-muted)] block">Từ {startTime}</span>
             </div>
             <div className="flex flex-col items-center justify-center shrink-0">
-              <span className="text-[11px] text-[var(--text-muted)] font-medium whitespace-nowrap">{durationText}</span>
-              <span className="text-[var(--text-main)]">→</span>
+              <span className="text-[10px] text-[var(--text-muted)] font-medium whitespace-nowrap">{durationText}</span>
+              <span className="text-xs text-[var(--text-main)]">→</span>
             </div>
             <div className="min-w-0 text-right">
-              <span className="text-[11px] text-[var(--text-muted)] block">Rời bãi</span>
-              <span className="text-sm sm:text-base font-bold text-[var(--text-main)] block whitespace-nowrap">
+              <span className="text-[10px] text-[var(--text-muted)] block">Rời bãi</span>
+              <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] block whitespace-nowrap">
                 {formatDayLabel(endDate)}
               </span>
-              <span className="text-[11px] text-[var(--text-muted)] block">Trước {endTime}</span>
+              <span className="text-[10px] text-[var(--text-muted)] block">Trước {endTime}</span>
             </div>
           </div>
 
-          <div className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+          <div className="space-y-1.5 text-[11px] sm:text-xs text-slate-700 dark:text-slate-300">
             <div className="flex items-center gap-2">
               <Car className="size-3.5 text-slate-500 shrink-0" />
               <span>
@@ -1374,7 +1678,7 @@ export const BookingPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <MapPin className="size-3.5 text-slate-500 shrink-0" />
               <span>
-                Vị trí ô: <strong className="font-bold text-[var(--primary)]">{slotCode}</strong> - {floorName}
+                Vị trí ô: <strong className="font-bold text-[var(--primary)]">{slotCode || 'Tự động phân bổ'}</strong> - {floorName}
               </span>
             </div>
             <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
@@ -1387,26 +1691,26 @@ export const BookingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-2 border-t border-dashed border-[var(--border-main)] space-y-1">
-            <div className="text-[11px] text-[var(--text-muted)] font-medium">Tên khách:</div>
-            <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
+          <div className="pt-2 border-t border-dashed border-[var(--border-main)] space-y-0.5">
+            <div className="text-[10px] text-[var(--text-muted)] font-medium">Tên khách:</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">
               {contactName || fullName || userName || 'Khách hàng'}
             </div>
-            <div className="text-xs text-[var(--text-muted)]">
+            <div className="text-[11px] text-[var(--text-muted)]">
               Số điện thoại: {contactPhone}
             </div>
-            <div className="text-xs text-[var(--text-muted)]">
+            <div className="text-[11px] text-[var(--text-muted)]">
               Email: {contactEmail}
             </div>
           </div>
         </div>
 
         {/* Card Footer: Total Price & Pay Button */}
-        <div className="p-5 bg-[var(--bg-surface-2)]/30 border-t border-[var(--border-main)] space-y-3.5">
+        <div className="p-4 bg-[var(--bg-surface-2)]/30 border-t border-[var(--border-main)] space-y-3">
           <div className="flex justify-between items-baseline">
-            <span className="font-bold text-sm text-slate-800 dark:text-slate-200">Tổng giá tiền</span>
+            <span className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-200">Tổng giá tiền</span>
             <div className="flex items-center gap-1">
-              <span className="font-extrabold text-2xl text-[#f96d01] tabular-nums">
+              <span className="font-extrabold text-xl text-[#f96d01] tabular-nums">
                 {displayedTotalFee.toLocaleString('vi-VN')} VND
               </span>
               <button
@@ -1423,7 +1727,7 @@ export const BookingPage: React.FC = () => {
           </div>
           <div
             id="booking-payment-price-details"
-            className={`border-t border-[var(--border-main)] pt-3 ${isStep2PriceExpanded ? '' : 'hidden'}`}
+            className={`border-t border-[var(--border-main)] pt-2.5 ${isStep2PriceExpanded ? '' : 'hidden'}`}
           >
             {renderPriceBreakdownDetails()}
           </div>
@@ -1439,7 +1743,7 @@ export const BookingPage: React.FC = () => {
                   ? 'Thanh toán bằng Ví SPACEIN'
                   : 'Tạo đặt chỗ & Thanh toán qua VNPay'
             }
-            className="w-full py-4 px-6 rounded-full bg-[#f96d01] hover:bg-[#ea5d00] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-base shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 px-5 rounded-full bg-[#f96d01] hover:bg-[#ea5d00] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             {isSubmitting || isActionLoading ? (
               <span>Đang xử lý giao dịch...</span>
@@ -1482,42 +1786,42 @@ export const BookingPage: React.FC = () => {
       <section
         data-testid="monthly-subscription-promo-banner"
         aria-label="Quảng cáo gói thuê bao vé tháng SPACEIN Pass"
-        className="relative overflow-hidden rounded-3xl border border-[var(--primary)]/30 bg-gradient-to-br from-[var(--bg-surface)] via-[var(--bg-surface)] to-[var(--primary)]/10 p-6 sm:p-8 lg:p-10 shadow-xl shadow-[var(--primary)]/5 transition-all font-sans"
+        className="relative overflow-hidden rounded-2xl border border-[var(--primary)]/30 bg-gradient-to-br from-[var(--bg-surface)] via-[var(--bg-surface)] to-[var(--primary)]/10 p-4 sm:p-6 shadow-md shadow-[var(--primary)]/5 transition-all font-sans"
       >
         {/* Vệt sáng trang trí mờ ảo nền (Glow ambient lights) */}
         <div
-          className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-[var(--primary)]/15 blur-3xl"
+          className="pointer-events-none absolute -right-24 -top-24 size-64 rounded-full bg-[var(--primary)]/15 blur-3xl"
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute -left-24 -bottom-24 size-80 rounded-full bg-[var(--primary)]/5 blur-3xl"
+          className="pointer-events-none absolute -left-24 -bottom-24 size-64 rounded-full bg-[var(--primary)]/5 blur-3xl"
           aria-hidden="true"
         />
 
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
           {/* CỘT TRÁI: THÔNG ĐIỆP GIÁ TRỊ & CÁC LỢI ÍCH VÉ THÁNG */}
-          <div className="space-y-5 max-w-3xl flex-1">
+          <div className="space-y-3.5 max-w-3xl flex-1">
             {/* Nhãn tag huy hiệu ưu đãi */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--on-primary)] shadow-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--primary)] text-[var(--on-primary)] shadow-xs">
                 <span>SPACEIN PASS · VÉ THÁNG</span>
               </span>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/25">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/25">
                 <span>Tiết kiệm đến 40% chi phí</span>
               </span>
               {isMonthly && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                  <Check className="size-3.5 stroke-[3]" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                  <Check className="size-3 stroke-[3]" />
                   <span>Đang áp dụng cho đơn đặt chỗ này</span>
                 </span>
               )}
             </div>
             {/* Tiêu đề & Diễn giải */}
-            <div className="space-y-2">
-              <h3 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
+            <div className="space-y-1">
+              <h3 className="text-base sm:text-lg lg:text-xl font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
                 Đỗ xe thường xuyên? Tiết kiệm tối đa cùng Vé Tháng
               </h3>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed max-w-2xl">
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed max-w-2xl">
                 Giải pháp trọn gói tối ưu cho cư dân, chuyên gia và nhân viên văn phòng. Vào ra tự do
                 không giới hạn 24/7, luôn bảo lưu vị trí đỗ cố định an toàn và tự động nhận diện biển
                 số AI mở barrier tức thì trong 0.5 giây.
@@ -1525,58 +1829,58 @@ export const BookingPage: React.FC = () => {
             </div>
 
             {/* 4 Khối đặc quyền nổi bật */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:border-[var(--primary)]/30 transition-colors">
-                <div className="size-9 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
-                  <ShieldCheck className="size-4.5" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:border-[var(--primary)]/30 transition-colors">
+                <div className="size-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+                  <ShieldCheck className="size-4" />
                 </div>
                 <div className="space-y-0.5 min-w-0">
-                  <h4 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
                     Giữ chỗ cố định 24/7
                   </h4>
-                  <p className="text-xs text-[var(--text-muted)] leading-tight">
+                  <p className="text-[11px] text-[var(--text-muted)] leading-tight">
                     Luôn dành riêng vị trí tốt nhất cho bạn, không lo bãi đầy giờ cao điểm
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:border-[var(--primary)]/30 transition-colors">
-                <div className="size-9 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
-                  <Zap className="size-4.5" />
+              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:border-[var(--primary)]/30 transition-colors">
+                <div className="size-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+                  <Zap className="size-4" />
                 </div>
                 <div className="space-y-0.5 min-w-0">
-                  <h4 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
                     Vào ra không giới hạn
                   </h4>
-                  <p className="text-xs text-[var(--text-muted)] leading-tight">
+                  <p className="text-[11px] text-[var(--text-muted)] leading-tight">
                     AI nhận diện biển số tự động mở barrier cực nhanh, không quẹt thẻ thủ công
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:border-[var(--primary)]/30 transition-colors">
-                <div className="size-9 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
-                  <Clock className="size-4.5" />
+              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:border-[var(--primary)]/30 transition-colors">
+                <div className="size-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+                  <Clock className="size-4" />
                 </div>
                 <div className="space-y-0.5 min-w-0">
-                  <h4 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
                     Miễn 100% phụ phí qua đêm
                   </h4>
-                  <p className="text-xs text-[var(--text-muted)] leading-tight">
+                  <p className="text-[11px] text-[var(--text-muted)] leading-tight">
                     Đỗ xe qua đêm và cuối tuần thoải mái không phát sinh thêm chi phí theo giờ
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:border-[var(--primary)]/30 transition-colors">
-                <div className="size-9 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
-                  <Car className="size-4.5" />
+              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:border-[var(--primary)]/30 transition-colors">
+                <div className="size-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+                  <Car className="size-4" />
                 </div>
                 <div className="space-y-0.5 min-w-0">
-                  <h4 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
                     Linh hoạt &amp; Ưu đãi đặc quyền
                   </h4>
-                  <p className="text-xs text-[var(--text-muted)] leading-tight">
+                  <p className="text-[11px] text-[var(--text-muted)] leading-tight">
                     Đổi xe đăng ký linh hoạt, hoàn tiền đến 5% vào ví và xuất hóa đơn VAT
                   </p>
                 </div>
@@ -1585,48 +1889,48 @@ export const BookingPage: React.FC = () => {
           </div>
 
           {/* CỘT PHẢI: BẢNG GIÁ ƯU ĐÃI & NÚT HÀNH ĐỘNG CHUYỂN ĐỔI */}
-          <div className="lg:w-84 xl:w-96 shrink-0 flex flex-col justify-between p-6 rounded-2xl bg-[var(--bg-surface-2)]/90 border border-[var(--primary)]/20 backdrop-blur-sm space-y-5 shadow-sm">
-            <div className="space-y-2.5">
+          <div className="lg:w-80 xl:w-88 shrink-0 flex flex-col justify-between p-4 sm:p-5 rounded-xl bg-[var(--bg-surface-2)]/90 border border-[var(--primary)]/20 backdrop-blur-sm space-y-3.5 shadow-sm">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                <span className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
                   Gói thuê bao 30 ngày
                 </span>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20">
                   Ưu đãi HOT
                 </span>
               </div>
 
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl sm:text-4xl font-black text-[var(--primary)] tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--primary)] tabular-nums">
                   {monthlyPriceStr}
                 </span>
-                <span className="text-xs sm:text-sm font-bold text-[var(--text-muted)]">
+                <span className="text-xs font-bold text-[var(--text-muted)]">
                   VND / tháng
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 text-xs flex-wrap">
+              <div className="flex items-center gap-2 text-[11px] flex-wrap">
                 <span className="line-through text-slate-400 dark:text-slate-500 tabular-nums">
                   ~2.880.000 VND
                 </span>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <BadgePercent className="size-3.5 stroke-[2.2]" />
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <BadgePercent className="size-3 stroke-[2.2]" />
                   <span>Tiết kiệm ~1.280.000 VND</span>
                 </span>
               </div>
             </div>
 
-            <div className="space-y-3 pt-3 border-t border-[var(--border-main)]">
+            <div className="space-y-2.5 pt-2.5 border-t border-[var(--border-main)]">
               {isMonthly ? (
-                <div className="space-y-2.5">
-                  <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <div className="space-y-2">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
                     <Check className="size-4 shrink-0 stroke-[2.5]" />
                     <span>Đang áp dụng gói vé tháng (30 ngày)</span>
                   </div>
                   <button
                     type="button"
                     onClick={switchToHourly}
-                    className="w-full py-3 px-4 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface)] text-[var(--text-main)] hover:text-rose-500 text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-2 group"
+                    className="w-full py-2.5 px-4 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface)] text-[var(--text-main)] hover:text-rose-500 text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-2 group"
                   >
                     <RefreshCw className="size-4 group-hover:rotate-180 transition-transform duration-300" />
                     <span>Theo giờ / Rời bãi dự kiến</span>
@@ -1636,14 +1940,14 @@ export const BookingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={switchToMonthly}
-                  className="w-full py-4 px-6 rounded-xl bg-[var(--primary)] hover:opacity-95 text-[var(--on-primary)] text-sm sm:text-base font-black shadow-lg shadow-[var(--primary)]/25 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 group"
+                  className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:opacity-95 text-[var(--on-primary)] text-xs sm:text-sm font-black shadow-md shadow-[var(--primary)]/20 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 group"
                 >
                   <span>Thuê bao tháng (1 tháng)</span>
-                  <ChevronRight className="size-4.5 group-hover:translate-x-1 transition-transform" />
+                  <ChevronRight className="size-4 group-hover:translate-x-1 transition-transform" />
                 </button>
               )}
 
-              <p className="text-[11px] text-center text-[var(--text-muted)] leading-relaxed">
+              <p className="text-[10px] text-center text-[var(--text-muted)] leading-relaxed">
                 {isMonthly
                   ? 'Thời hạn đỗ xe được tự động bảo lưu 30 ngày từ thời điểm bắt đầu.'
                   : 'Kích hoạt ngay cho lượt đặt chỗ này · Không phí đặt cọc · Không phí ẩn'}
@@ -1657,11 +1961,11 @@ export const BookingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors selection:bg-[var(--primary)] selection:text-[var(--on-primary)] font-sans">
-      {/* Site header (giữ nguyên, không thay đổi các tab) */}
-      <LotDetailHeader activeTab="booking" />
+      {/* Checkout Header (Shopee-style: không hiển thị thanh tab trung tâm) */}
+      <LotDetailHeader activeTab="booking" hideCenterNav />
 
       {/* Main Container */}
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-6">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 pb-28 lg:pb-8">
         {/* Hidden screen-reader accessibility anchors to support legacy tests */}
         <div className="sr-only">
           <span>Đặt chỗ bãi xe - {lotName}</span>
@@ -1674,42 +1978,36 @@ export const BookingPage: React.FC = () => {
           </span>
         </div>
 
-        {/* TAB CONTENT */}
-        {activeTab === 'history' ? (
-          <BookingHistoryView
-            onNewBookingClick={() => {
-              setPendingPaymentBooking(null);
-              setIsResumingExistingBooking(false);
-              setCurrentStep(1);
-              setActiveTab('new');
-            }}
-            onContinuePayment={handleContinuePayment}
-          />
+        {isLoadingResume ? (
+          <div className="py-16 flex flex-col items-center justify-center gap-3 text-sm text-[var(--text-muted)]">
+            <RefreshCw className="size-6 animate-spin text-[var(--primary)]" />
+            <span>Đang khôi phục thông tin đơn đặt chỗ...</span>
+          </div>
         ) : (
-          <div className="space-y-6">
-            {/* TIÊU ĐỀ TAB ĐẶT CHỖ (header mới): thông tin bãi + stepper */}
-            <div className="pb-4 border-b border-[var(--border-main)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="space-y-4">
+            {/* Subheader checkout gọn: quay lại bãi + tên bãi + stepper 1·2 */}
+            <div className="pb-3 border-b border-[var(--border-main)] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               {/* Lot Name & Address */}
-              <div className="min-w-0 flex items-start gap-3">
+              <div className="min-w-0 flex items-start gap-2.5">
                 <button
                   type="button"
-                  onClick={() => navigate(`/lots/${encodeURIComponent(lotRouteId)}`)}
+                  onClick={handleAttemptLeaveToLot}
                   title="Quay lại bãi xe"
-                  className="mt-0.5 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="mt-0.5 px-2.5 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
-                  <ArrowLeft className="size-4" />
+                  <ArrowLeft className="size-3.5" />
                   <span>Quay lại bãi xe</span>
                 </button>
                 <div className="min-w-0">
-                  <h1 className="font-bold text-base sm:text-lg text-[var(--text-main)] truncate">
+                  <h1 className="font-bold text-sm sm:text-base text-[var(--text-main)] truncate">
                     {lotName}
                   </h1>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">{lotAddress}</p>
+                  <p className="text-[11px] sm:text-xs text-[var(--text-muted)] truncate">{lotAddress}</p>
                 </div>
               </div>
 
               {/* Stepper: ❶ Xem lại ── ❷ Thanh toán */}
-              <div className="flex items-center gap-2 sm:gap-4 shrink-0 text-xs sm:text-sm font-semibold select-none">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0 text-xs font-semibold select-none">
                 <button
                   type="button"
                   data-testid="stepper-step-1"
@@ -1766,40 +2064,65 @@ export const BookingPage: React.FC = () => {
                   <span>Thanh toán</span>
                 </button>
 
-                <div className="h-6 w-px bg-[var(--border-main)] shrink-0 hidden sm:block mx-1" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('history');
-                    setSearchParams((prev) => {
-                      const next = new URLSearchParams(prev);
-                      next.set('tab', 'history');
-                      return next;
-                    });
-                  }}
-                  className="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] hover:bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
-                >
-                  Lịch sử đặt
-                </button>
+                {pendingPaymentBooking && countdownSeconds > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsExitConfirmOpen(true)}
+                    className="ml-1 text-xs px-2.5 py-1 rounded-lg border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                  >
+                    Hủy giữ chỗ
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* CLASSIC 2-COLUMN LAYOUT (LEFT 8 COLS, RIGHT 4 COLS STICKY SIDEBAR) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* LEFT COLUMN: STEP CONTENT (lg:col-span-8) */}
-              <div className="lg:col-span-8 space-y-6">
+            {currentStep === 2 && pendingPaymentBooking && countdownSeconds <= 0 && (
+              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+                <div className="flex items-center gap-2.5 text-rose-600 dark:text-rose-400 font-medium">
+                  <AlertTriangle className="size-4 shrink-0" />
+                  <span>Thời gian giữ chỗ 15 phút đã hết. Vui lòng chọn lại ô đỗ tại bãi xe.</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/lots/${encodeURIComponent(lotRouteId)}`)}
+                    className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold cursor-pointer"
+                  >
+                    Chọn lại ô đỗ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/bookings')}
+                    className="px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs font-medium cursor-pointer"
+                  >
+                    Xem đơn của tôi
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* CLASSIC 2-COLUMN LAYOUT (LEFT 8 COLS, RIGHT 4 COLS STICKY SIDEBAR; MOBILE-FIRST ORDER FOR STEP 1) */}
+            <div className="flex flex-col lg:grid lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+              {/* STEP CONTENT (lg:col-span-8) */}
+              <div
+                className={
+                  currentStep === 1
+                    ? 'w-full order-2 lg:order-1 lg:col-span-8 space-y-4'
+                    : 'w-full lg:col-span-8 space-y-4'
+                }
+              >
                 {/* BƯỚC 1: XEM LẠI & THIẾT LẬP ĐẶT CHỖ */}
                 {currentStep === 1 && (
-                  <div className="space-y-6 animate-in fade-in duration-200">
-                    {/* Thông tin khách hàng + Liên hệ (một card) */}
+                  <div className="space-y-4 animate-in fade-in duration-200">
+                    {/* Thông tin khách hàng + Liên hệ (có thể thu gọn / mở ra chỉnh sửa) */}
                     <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs overflow-hidden">
-                      <div className="px-5 py-3.5 bg-gradient-to-r from-[var(--primary)]/15 to-[var(--primary)]/5 border-b border-[var(--border-main)] flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10  flex items-center justify-center shrink-0">
-                            <img src="/logo_icon.jpg" alt="Logo" className="w-8 h-8 rounded-lg object-cover" />
+                      <div className="px-4 py-2.5 bg-gradient-to-r from-[var(--primary)]/15 to-[var(--primary)]/5 border-b border-[var(--border-main)] flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 flex items-center justify-center shrink-0">
+                            <img src="/logo_icon.jpg" alt="Logo" className="w-7 h-7 rounded-lg object-cover" />
                           </div>
                           <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                            <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">
+                            <span className="text-xs font-semibold text-[var(--text-main)]">
                               {role === 'guest'
                                 ? 'Đăng nhập hoặc đăng ký để có giá rẻ hơn và nhiều ưu đãi hơn!'
                                 : 'Đặt chỗ cùng SPACEIN PAY, hoàn tiền đến 5% vào ví cho mỗi lượt gửi xe!'}
@@ -1814,103 +2137,161 @@ export const BookingPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => navigate(role === 'guest' ? '/login' : '/wallet')}
-                          className="text-xs sm:text-sm font-bold text-[var(--primary)] hover:underline shrink-0 cursor-pointer"
+                          className="text-xs font-bold text-[var(--primary)] hover:underline shrink-0 cursor-pointer"
                         >
                           {role === 'guest' ? 'Đăng nhập/Đăng ký' : 'Xem ví'}
                         </button>
                       </div>
 
-                      <div className="p-5 sm:p-6 space-y-7">
-                        <section className="space-y-3">
-                          <div className="flex items-center gap-2.5">
-                            <User className="size-5 text-[var(--text-main)]" />
-                            <h2 data-step-heading tabIndex={-1} className="text-md font-semibold text-[var(--text-main)] outline-none">Thông tin Khách hàng</h2>
-                          </div>
-                          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-                            Vui lòng điền đủ các thông tin để nhận xác nhận đơn đặt chỗ
-                          </p>
-                          <div className="p-4 sm:p-5 rounded-2xl bg-[var(--primary)]/5 border border-[var(--primary)]/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                              <label htmlFor="booking-contact-last-name" className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
-                                Họ (vd: NGUYEN)<span className="text-rose-500">*</span>
-                              </label>
-                              <input id="booking-contact-last-name" type="text" value={contactLastName} onChange={(e) => setContactLastName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
-                              <span className="text-[10px] text-[var(--text-muted)] mt-1 block">như trên CCCD (không dấu)</span>
-                            </div>
-                            <div>
-                              <label htmlFor="booking-contact-first-name" className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
-                                Chữ đệm và tên (vd: VAN ANH)<span className="text-rose-500">*</span>
-                              </label>
-                              <input id="booking-contact-first-name" type="text" value={contactFirstName} onChange={(e) => setContactFirstName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
-                              <span className="text-[10px] text-[var(--text-muted)] mt-1 block">như trên CCCD (không dấu)</span>
-                            </div>
-                          </div>
-                        </section>
-
-                        <section className="space-y-3">
-                          <div className="flex items-center gap-2.5">
-                            <Mail className="size-5 text-[var(--text-main)]" />
-                            <h2 className="text-md font-semibold text-[var(--text-main)]">Liên hệ đặt chỗ</h2>
-                          </div>
-                          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-                            Thêm liên hệ để nhận xác nhận đặt chỗ, mã QR vé đỗ và hóa đơn điện tử.
-                          </p>
-                          <div className="p-4 sm:p-5 rounded-2xl bg-[var(--primary)]/5 border border-[var(--primary)]/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                              <label htmlFor="booking-contact-email" className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
-                                Email<span className="text-rose-500">*</span>
-                              </label>
-                              <input id="booking-contact-email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="email_cua_ban@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
-                              <span className="text-[10px] text-[var(--text-muted)] mt-1 block">VD: email@example.com</span>
-                            </div>
-                            <div>
-                              <label htmlFor="booking-contact-phone" className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
-                                Điện thoại di động<span className="text-rose-500">*</span>
-                              </label>
-                              <input
-                                id="booking-contact-phone"
-                                type="tel"
-                                inputMode="tel"
-                                autoComplete="tel-national"
-                                required
-                                value={contactPhone}
-                                onChange={(e) => {
-                                  contactPhoneWasEdited.current = true;
-                                  setContactPhone(e.target.value);
-                                }}
-                                placeholder="0988 123 456"
-                                aria-invalid={Boolean(contactPhoneError)}
-                                aria-describedby="booking-contact-phone-help"
-                                className={`w-full px-3.5 py-2.5 rounded-xl border bg-[var(--bg-surface)] text-sm font-medium focus:outline-none focus:ring-1 transition-all ${
-                                  contactPhoneError
-                                    ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
-                                    : 'border-[var(--border-main)] focus:border-[var(--primary)] focus:ring-[var(--primary)]'
-                                }`}
-                              />
-                              <span
-                                id="booking-contact-phone-help"
-                                className={`text-[10px] mt-1 block ${
-                                  contactPhoneError ? 'text-rose-500' : 'text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {contactPhoneError || 'Nhập số điện thoại như bình thường, ví dụ 0988 123 456.'}
+                      {/* Thanh tiêu đề thu mở + tóm tắt nhanh */}
+                      <div className="px-4 py-3 flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <User className="size-4 text-[var(--primary)] shrink-0" />
+                            <h2 data-step-heading tabIndex={-1} className="text-sm font-semibold text-[var(--text-main)] truncate outline-none">
+                              Thông tin Khách hàng &amp; Liên hệ đặt chỗ
+                            </h2>
+                            {contactPhoneError && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500 font-bold shrink-0">
+                                Cần cập nhật
                               </span>
-                            </div>
+                            )}
                           </div>
-                        </section>
+                          {!isContactFormOpen && (
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-xs text-[var(--text-muted)]">
+                              <span className="font-semibold text-[var(--text-main)]">
+                                {contactName || fullName || userName || 'Khách hàng'}
+                              </span>
+                              <span>•</span>
+                              <span className="tabular-nums">{contactPhone || 'Chưa có SĐT'}</span>
+                              {contactEmail && (
+                                <>
+                                  <span>•</span>
+                                  <span className="truncate max-w-[220px] sm:max-w-xs">{contactEmail}</span>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="toggle-contact-section"
+                          aria-expanded={isContactFormOpen}
+                          onClick={() => setIsContactExpanded((prev) => !prev)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--primary)] flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                        >
+                          <Pencil className="size-3" />
+                          <span>{isContactFormOpen ? 'Thu gọn' : 'Chỉnh sửa'}</span>
+                          <ChevronDown className={`size-3.5 transition-transform duration-200 ${isContactFormOpen ? 'rotate-180' : ''}`} />
+                        </button>
+                      </div>
 
+                      {/* Nội dung form thu/mở */}
+                      <div
+                        className={`grid transition-all duration-200 ease-in-out ${
+                          isContactFormOpen
+                            ? 'grid-rows-[1fr] opacity-100 border-t border-[var(--border-main)]'
+                            : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                        }`}
+                        aria-hidden={!isContactFormOpen}
+                      >
+                        <div className="overflow-hidden">
+                          <div className="p-4 space-y-4">
+                            <section className="space-y-2">
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex items-center gap-2">
+                                  <User className="size-4 text-[var(--text-main)]" />
+                                  <h3 className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">Thông tin Khách hàng</h3>
+                                </div>
+                                <p className="text-[11px] text-[var(--text-muted)]">
+                                  Vui lòng điền đủ các thông tin để nhận xác nhận đơn đặt chỗ
+                                </p>
+                              </div>
+                              <div className="p-3 sm:p-3.5 rounded-xl bg-[var(--primary)]/5 border border-[var(--primary)]/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-[var(--text-main)] mb-1">
+                                    Họ (vd: NGUYEN)<span className="text-rose-500">*</span>
+                                  </label>
+                                  <input type="text" value={contactLastName} onChange={(e) => setContactLastName(e.target.value)} className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs sm:text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
+                                  <span className="text-[10px] text-[var(--text-muted)] mt-0.5 block">như trên CCCD (không dấu)</span>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-[var(--text-main)] mb-1">
+                                    Chữ đệm và tên (vd: VAN ANH)<span className="text-rose-500">*</span>
+                                  </label>
+                                  <input type="text" value={contactFirstName} onChange={(e) => setContactFirstName(e.target.value)} className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs sm:text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
+                                  <span className="text-[10px] text-[var(--text-muted)] mt-0.5 block">như trên CCCD (không dấu)</span>
+                                </div>
+                              </div>
+                            </section>
+
+                            <section className="space-y-2">
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex items-center gap-2">
+                                  <Mail className="size-4 text-[var(--text-main)]" />
+                                  <h3 className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">Liên hệ đặt chỗ</h3>
+                                </div>
+                                <p className="text-[11px] text-[var(--text-muted)]">
+                                  Nhận xác nhận đặt chỗ, mã QR vé đỗ và hóa đơn điện tử.
+                                </p>
+                              </div>
+                              <div className="p-3 sm:p-3.5 rounded-xl bg-[var(--primary)]/5 border border-[var(--primary)]/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-[var(--text-main)] mb-1">
+                                    Email<span className="text-rose-500">*</span>
+                                  </label>
+                                  <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="email_cua_ban@gmail.com" className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs sm:text-sm font-medium focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all" />
+                                  <span className="text-[10px] text-[var(--text-muted)] mt-0.5 block">VD: email@example.com</span>
+                                </div>
+                                <div>
+                                  <label htmlFor="booking-contact-phone" className="block text-[11px] font-medium text-[var(--text-main)] mb-1">
+                                    Điện thoại di động<span className="text-rose-500">*</span>
+                                  </label>
+                                  <input
+                                    id="booking-contact-phone"
+                                    type="tel"
+                                    inputMode="tel"
+                                    autoComplete="tel-national"
+                                    required
+                                    value={contactPhone}
+                                    onChange={(e) => {
+                                      contactPhoneWasEdited.current = true;
+                                      setContactPhone(e.target.value);
+                                    }}
+                                    placeholder="0988 123 456"
+                                    aria-invalid={Boolean(contactPhoneError)}
+                                    aria-describedby="booking-contact-phone-help"
+                                    className={`w-full px-3 py-1.5 rounded-lg border bg-[var(--bg-surface)] text-xs sm:text-sm font-medium focus:outline-none focus:ring-1 transition-all ${
+                                      contactPhoneError
+                                        ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
+                                        : 'border-[var(--border-main)] focus:border-[var(--primary)] focus:ring-[var(--primary)]'
+                                    }`}
+                                  />
+                                  <span
+                                    id="booking-contact-phone-help"
+                                    className={`text-[10px] mt-0.5 block ${
+                                      contactPhoneError ? 'text-rose-500' : 'text-[var(--text-muted)]'
+                                    }`}
+                                  >
+                                    {contactPhoneError || 'Nhập số điện thoại như bình thường, ví dụ 0988 123 456.'}
+                                  </span>
+                                </div>
+                              </div>
+                            </section>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
                     {/* Card: Thời gian đặt chỗ */}
-                    <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4">
-                      <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8  flex items-center justify-center">
-                            <Clock className="size-5 text-[var(--text-main)]" />
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-3">
+                      <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-main)]">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 flex items-center justify-center">
+                            <Clock className="size-4 text-[var(--text-main)]" />
                           </div>
                           <div>
-                            <h2 className="text-md sm:text-base font-semibold text-slate-900 dark:text-white">
+                            <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
                               Thời gian đặt chỗ
                             </h2>
                           </div>
@@ -1930,7 +2311,7 @@ export const BookingPage: React.FC = () => {
 
                       {/* Date & Time Picker */}
                       {bookingType === 'monthly' ? (
-                        <div className="flex flex-col gap-3.5">
+                        <div className="flex flex-col gap-2.5">
                           <DateTimeCombinedBlockPicker
                             label="Thời gian bắt đầu thuê bao"
                             idPrefix="start-dt"
@@ -1947,9 +2328,9 @@ export const BookingPage: React.FC = () => {
                             }}
                           />
 
-                          <div className="p-4 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center justify-between gap-3 text-xs sm:text-sm">
+                          <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div className="space-y-0.5">
-                              <div className="text-[var(--text-muted)] text-xs">Thời gian kết thúc thuê bao (1 tháng):</div>
+                              <div className="text-[var(--text-muted)] text-[11px]">Thời gian kết thúc thuê bao (1 tháng):</div>
                               <div className="font-semibold text-slate-900 dark:text-white">
                                 {formatToDdMmYy(endDate)} lúc {startTime}
                               </div>
@@ -1960,7 +2341,7 @@ export const BookingPage: React.FC = () => {
                           </div>
                         </div>
                       ) : (
-                        <div className="flex flex-col gap-3.5">
+                        <div className="flex flex-col gap-2.5">
                           <DateTimeCombinedBlockPicker
                             label="Thời gian bắt đầu"
                             idPrefix="start-dt"
@@ -2082,7 +2463,7 @@ export const BookingPage: React.FC = () => {
                       )}
 
                       {/* Estimated duration */}
-                      <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-main)]/60 text-xs">
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--border-main)]/60 text-xs">
                         <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
                           <Clock className="size-3.5 text-[var(--primary)]" />
                           <span>Thời lượng giữ chỗ dự kiến:</span>
@@ -2094,11 +2475,11 @@ export const BookingPage: React.FC = () => {
                     </div>
 
                     {/* Card: Phương tiện đặt chỗ */}
-                    <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4">
-                      <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-lg  flex items-center justify-center">
-                            <Car className="size-5 text-[var(--text-main)]" />
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-3">
+                      <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-main)]">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg flex items-center justify-center">
+                            <Car className="size-4 text-[var(--text-main)]" />
                           </div>
                           <div>
                             <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
@@ -2110,7 +2491,7 @@ export const BookingPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setIsAddVehicleModalOpen(true)}
-                          className="px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-bold text-[var(--primary)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-bold text-[var(--primary)] transition-colors flex items-center gap-1 cursor-pointer"
                         >
                           <Plus className="size-3.5" />
                           <span>Thêm xe mới</span>
@@ -2149,7 +2530,7 @@ export const BookingPage: React.FC = () => {
                         <div className="space-y-4">
                           {/* Category Filter Tabs when user owns EV vehicles */}
                           {hasEvVehicles && (
-                            <div className="flex items-center gap-2 border-b border-[var(--border-main)]/60 pb-3">
+                            <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-main)]/60 pb-3">
                               <button
                                 type="button"
                                 onClick={() => setVehicleCategoryFilter('all')}
@@ -2259,39 +2640,47 @@ export const BookingPage: React.FC = () => {
                     </div>
 
                     {/* CHÍNH SÁCH BÃI ĐỖ */}
-                    <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-4">
-                      <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-lg  flex items-center justify-center">
-                            <FileText className="size-5 text-[var(--text-main)]" />
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs space-y-2.5">
+                      <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-main)]">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg flex items-center justify-center">
+                            <FileText className="size-4 text-[var(--text-main)]" />
                           </div>
                           <div>
                             <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
                               Chính sách Bãi đỗ
                             </h2>
-                            <p className="text-xs text-[var(--text-muted)]">
+                            <p className="text-[11px] text-[var(--text-muted)]">
                               Quy định an toàn &amp; điều kiện gửi xe tại hệ thống SPACEIN
                             </p>
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => setIsRegulationsModalOpen(true)}
-                          className="text-xs sm:text-sm font-bold text-[var(--primary)] hover:underline cursor-pointer flex items-center gap-1"
-                        >
-                          <span>Đọc tất cả</span>
-                          <ExternalLink className="size-3.5" />
-                        </button>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {hasAcceptedCurrentLotTerms && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                              <Check className="size-3" />
+                              <span>Đã đồng ý điều khoản</span>
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setIsRegulationsModalOpen(true)}
+                            className="text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer flex items-center gap-1 shrink-0"
+                          >
+                            <span>Đọc tất cả</span>
+                            <ExternalLink className="size-3.5" />
+                          </button>
+                        </div>
                       </div>
 
                       {/* Lưu ý quan trọng */}
-                      <div className="p-4 rounded-xl bg-[var(--primary)]/5 border border-[var(--primary)]/20 space-y-1.5">
+                      <div className="p-3 rounded-xl bg-[var(--primary)]/5 border border-[var(--primary)]/20 space-y-1">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">
                           <Info className="size-3.5 text-[var(--primary)] shrink-0" />
                           <span>Lưu ý quan trọng</span>
                         </div>
-                        <p className="text-xs text-[var(--text-muted)] leading-relaxed pl-5">
+                        <p className="text-[11px] sm:text-xs text-[var(--text-muted)] leading-relaxed pl-5">
                           Di chuyển <strong className="font-bold text-[var(--primary)]">dưới 5 km/h</strong> trong khuôn viên bãi đỗ xe và luôn bật đèn cảnh báo nguy hiểm (hazard). Vị trí ô đỗ cụ thể được hệ thống camera AI <strong className="font-bold text-[var(--primary)]">tự động phân bổ tại barrier</strong> khi xe check-in vào bãi.
                         </p>
                       </div>
@@ -2301,19 +2690,19 @@ export const BookingPage: React.FC = () => {
 
                 {/* BƯỚC 2: THANH TOÁN */}
                 {currentStep === 2 && (
-                  <div className="space-y-6 animate-in fade-in duration-200">
+                  <div className="space-y-4 animate-in fade-in duration-200">
 
 
 
                     {/* CARD: Bạn muốn thanh toán thế nào? */}
                     <div className="rounded-2xl border border-[var(--border-main)] shadow-xs overflow-hidden bg-[var(--bg-surface)]">
-                      <div className="bg-[var(--primary)] text-[var(--on-primary)] p-4 sm:p-5 flex items-center justify-between">
-                        <h2 data-step-heading tabIndex={-1} className="text-base sm:text-lg font-semibold tracking-wide outline-none">
+                      <div className="bg-[var(--primary)] text-[var(--on-primary)] p-3.5 sm:p-4 flex items-center justify-between">
+                        <h2 data-step-heading tabIndex={-1} className="text-sm sm:text-base font-semibold tracking-wide outline-none">
                           Bạn muốn thanh toán thế nào?
                         </h2>
                       </div>
 
-                      <div role="radiogroup" aria-label="Phương thức thanh toán" className="p-5 sm:p-6 space-y-4">
+                      <div role="radiogroup" aria-label="Phương thức thanh toán" className="p-4 space-y-3">
                         {/* Option 1: VietQR (PayOS) */}
                         <div
                           data-testid="payment-option-payos"
@@ -2513,7 +2902,7 @@ export const BookingPage: React.FC = () => {
                           </div>
 
                           {paymentMethod === 'wallet' && !hasSufficientBalance && (
-                            <div className="mt-3 pt-3 border-t border-[var(--border-main)] flex items-center justify-between gap-2">
+                            <div className="mt-3 pt-3 border-t border-[var(--border-main)] flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 text-xs text-amber-500">
                                 <AlertTriangle className="size-3.5 shrink-0" />
                                 <span>Số dư ví chưa đủ cho đơn đặt chỗ này</span>
@@ -2589,17 +2978,21 @@ export const BookingPage: React.FC = () => {
                 )}
               </div>
 
-              {/* RIGHT COLUMN: SIDEBAR (lg:col-span-4) */}
-              <div className="lg:col-span-4 space-y-6">
-                {currentStep === 1 ? (
-                  <>
+              {/* RIGHT COLUMN: STICKY SIDEBAR / SLOT SUMMARY & PRICE BREAKDOWN */}
+              {currentStep === 1 ? (
+                <div className="contents lg:block lg:col-span-4 lg:order-2 lg:space-y-4 lg:sticky lg:top-20">
+                  <div className="w-full order-1">
                     {renderSelectedLotAndSlotSidebarBox()}
+                  </div>
+                  <div className="w-full order-3">
                     {renderPriceBreakdownSidebarBox()}
-                  </>
-                ) : (
-                  renderStep2SummarySidebarBox()
-                )}
-              </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="w-full lg:col-span-4 lg:sticky lg:top-20 space-y-4">
+                  {renderStep2SummarySidebarBox()}
+                </div>
+              )}
             </div>
 
             {/* MỤC QUẢNG CÁO VÉ THÁNG Ở DƯỚI CÙNG TRANG BOOKING */}
@@ -2607,6 +3000,121 @@ export const BookingPage: React.FC = () => {
           </div>
         )}
       </main>
+
+      {/* Mobile Sticky Checkout CTA Bar (replaces BottomNavigationBar on /booking) */}
+      {!isLoadingResume && (
+        <div
+          data-testid="mobile-checkout-cta-bar"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-xl border-t border-[var(--border-main)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.12)] flex items-center justify-between gap-3"
+        >
+          <div className="min-w-0">
+            <span className="text-[11px] text-[var(--text-muted)] block">Tổng thanh toán</span>
+            <span className="text-base font-extrabold text-[#f96d01] tabular-nums truncate block">
+              {displayedTotalFee.toLocaleString('vi-VN')} VND
+            </span>
+          </div>
+
+          {currentStep === 1 ? (
+            <button
+              type="button"
+              data-testid="mobile-checkout-next-btn"
+              aria-label="Tiếp tục thanh toán (di động)"
+              disabled={!canProceedToPaymentStep}
+              onClick={() => {
+                if (canProceedToPaymentStep) {
+                  setCurrentStep(2);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              className="px-6 py-2.5 rounded-full bg-[var(--primary)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--on-primary)] font-semibold text-sm shadow-sm transition-all shrink-0 cursor-pointer"
+            >
+              Tiếp tục
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="mobile-checkout-pay-btn"
+              aria-label="Xác nhận thanh toán (di động)"
+              disabled={isSubmitting || isActionLoading || (!selectedVehicle && !pendingPaymentBooking)}
+              onClick={handleProceedToPayment}
+              className="px-5 py-2.5 rounded-full bg-[#f96d01] hover:bg-[#ea5d00] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm shadow-sm transition-all shrink-0 cursor-pointer"
+            >
+              {isSubmitting || isActionLoading
+                ? 'Đang xử lý...'
+                : paymentMethod === 'payos'
+                  ? 'Thanh toán QR'
+                  : paymentMethod === 'wallet'
+                    ? 'Thanh toán Ví'
+                    : 'Thanh toán VNPay'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Exit Confirmation Modal when a pending reservation is actively held */}
+      {isExitConfirmOpen && pendingPaymentBooking && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => !isCancelingPending && setIsExitConfirmOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exit-booking-title"
+            className="max-w-md w-full rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-5 sm:p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                <Clock className="size-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 id="exit-booking-title" className="text-base font-semibold text-[var(--text-main)]">
+                  Đơn đặt chỗ đang được giữ
+                </h3>
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                  Đơn <strong className="text-[var(--text-main)]">{pendingPaymentBooking.bookingCode}</strong> vẫn được giữ còn{' '}
+                  <strong className="text-amber-500 tabular-nums">
+                    {String(Math.floor(countdownSeconds / 60)).padStart(2, '0')}:
+                    {String(countdownSeconds % 60).padStart(2, '0')}
+                  </strong>
+                  . Bạn muốn thoát và thanh toán sau, ở lại tiếp tục thanh toán hay hủy đơn này?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isCancelingPending}
+                onClick={() => setIsExitConfirmOpen(false)}
+                className="w-full py-2.5 px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs sm:text-sm font-semibold transition-all cursor-pointer"
+              >
+                Ở lại thanh toán
+              </button>
+              <button
+                type="button"
+                disabled={isCancelingPending}
+                onClick={() => {
+                  setIsExitConfirmOpen(false);
+                  navigate('/bookings');
+                }}
+                className="w-full py-2.5 px-4 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] text-xs sm:text-sm font-semibold transition-all cursor-pointer"
+              >
+                Thoát, xem đơn của tôi
+              </button>
+              <button
+                type="button"
+                disabled={isCancelingPending}
+                onClick={handleConfirmCancelPending}
+                className="w-full py-2 px-4 rounded-xl text-rose-500 hover:bg-rose-500/10 text-xs font-semibold transition-all cursor-pointer"
+              >
+                {isCancelingPending ? 'Đang hủy đơn...' : 'Hủy đơn đặt chỗ'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Add Vehicle Modal */}
       {isAddVehicleModalOpen && (
@@ -2617,6 +3125,9 @@ export const BookingPage: React.FC = () => {
             const res = await vehicleService.registerVehicle(vehicles, dto);
             if (res.success) {
               toast.success('Đăng ký xe thành công!');
+              if (res.imageError) {
+                toast.warning(res.imageError);
+              }
               setIsAddVehicleModalOpen(false);
               loadVehicles();
             } else {
@@ -2635,7 +3146,7 @@ export const BookingPage: React.FC = () => {
           onCancelAndRebook={handleCancelConflictAndRebook}
           onViewHistory={() => {
             setConflict(null);
-            navigate('/booking?tab=history');
+            navigate('/bookings');
           }}
           onClose={() => setConflict(null)}
         />
@@ -2644,11 +3155,19 @@ export const BookingPage: React.FC = () => {
       {isRegulationsModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
-          onClick={() => setIsRegulationsModalOpen(false)}
+          onClick={() => {
+            if (hasAcceptedCurrentLotTerms) {
+              setIsRegulationsModalOpen(false);
+            }
+          }}
         >
           <AccessibleDialog
             label="Quy định bãi đỗ xe & Chính sách SPACEIN"
-            onClose={() => setIsRegulationsModalOpen(false)}
+            onClose={() => {
+              if (hasAcceptedCurrentLotTerms) {
+                setIsRegulationsModalOpen(false);
+              }
+            }}
             className="relative max-w-2xl w-full rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-5 sm:p-6 space-y-4 max-h-[85vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
@@ -2662,18 +3181,20 @@ export const BookingPage: React.FC = () => {
                     Quy định bãi đỗ xe &amp; Chính sách SPACEIN
                   </h3>
                   <p className="text-xs text-[var(--text-muted)]">
-                    8 điều khoản bắt buộc áp dụng cho mọi khách hàng gửi xe
+                    8 điều khoản bắt buộc áp dụng tại {lotName}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsRegulationsModalOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
-                title="Đóng modal"
-              >
-                <X size={18} />
-              </button>
+              {hasAcceptedCurrentLotTerms && (
+                <button
+                  type="button"
+                  onClick={() => setIsRegulationsModalOpen(false)}
+                  className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
+                  title="Đóng modal"
+                >
+                  <X size={18} />
+                </button>
+              )}
             </div>
 
             <div className="overflow-y-auto pr-1 space-y-3.5 flex-1 text-xs sm:text-sm">
@@ -2695,20 +3216,30 @@ export const BookingPage: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex justify-between items-center pt-3 border-t border-[var(--border-main)] shrink-0">
+            <div className="flex flex-wrap justify-between items-center gap-3 pt-3 border-t border-[var(--border-main)] shrink-0">
               <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
-                <ShieldCheck className="size-4 text-emerald-500" />
+                <ShieldCheck className="size-4 text-emerald-500 shrink-0" />
                 <span>Bảo vệ quyền lợi khách hàng và an toàn phương tiện 24/7</span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsRegulationsModalOpen(false);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs sm:text-sm font-bold transition-all shadow-sm cursor-pointer"
-              >
-                Đã hiểu
-              </button>
+              <div className="flex items-center gap-2.5 ml-auto">
+                {!hasAcceptedCurrentLotTerms && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/lots/${encodeURIComponent(lotRouteId)}`)}
+                    className="px-4 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                  >
+                    Quay lại bãi xe
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="accept-lot-regulations-btn"
+                  onClick={handleAcceptRegulations}
+                  className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs sm:text-sm font-bold transition-all shadow-sm cursor-pointer"
+                >
+                  {hasAcceptedCurrentLotTerms ? 'Đã hiểu' : 'Tôi đồng ý & Tiếp tục'}
+                </button>
+              </div>
             </div>
           </AccessibleDialog>
         </div>

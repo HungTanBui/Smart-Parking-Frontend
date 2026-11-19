@@ -7,6 +7,7 @@ import {
   ScanLine,
   RefreshCw,
   Trash2,
+  Lock,
 } from 'lucide-react';
 import {
   CheckInOutMode,
@@ -70,9 +71,30 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
   const hasSlot = Boolean(!isEmpty && !isProcessing && data.assignedSlot && data.assignedSlot !== '--');
   const hasInTime = Boolean(!isEmpty && !isProcessing && data.checkInTime && data.checkInTime !== '--:--:--');
   const hasOutTime = Boolean(mode === 'checkout' && !isEmpty && !isProcessing && data.checkOutTime && data.checkOutTime !== '--:--:--');
-  const hasFee = Boolean(mode === 'checkout' && !isEmpty && !isProcessing && data.estimatedFee > 0);
+  const hasFee = mode === 'checkout' && !isEmpty && !isProcessing && !showFeeUnavailable &&
+    (Boolean(data.sessionId) || data.estimatedFee > 0);
   const hasPlateIn = Boolean(!isEmpty && !isProcessing && data.licensePlate?.trim());
   const hasPlateEntry = Boolean(!isEmpty && !isProcessing && data.entryLicensePlate?.trim());
+  const hasResolvedTicket = !isEmpty && !isProcessing &&
+    (mode === 'checkin' ? hasPlateIn : Boolean(data.sessionId));
+  const reportedTicketType = data.ticketType || (data.reservationId ? 'Đặt trước' : 'Vãng lai');
+  const ticketType = reportedTicketType === 'Booking' ? 'Đặt trước' : reportedTicketType;
+  const displayedTicketType = mode === 'checkout' && !hasResolvedTicket ? '' : ticketType;
+  const ticketStyles =
+    ticketType === 'Đặt trước'
+      ? {
+        field: 'bg-emerald-100 border-emerald-500 text-emerald-950 dark:bg-emerald-700 dark:border-emerald-400 dark:text-white focus:border-emerald-600',
+        icon: 'text-emerald-900 dark:text-white',
+      }
+      : ticketType === 'Vé tháng'
+        ? {
+          field: 'bg-sky-100 border-sky-500 text-sky-950 dark:bg-sky-700 dark:border-sky-400 dark:text-white focus:border-sky-600',
+          icon: 'text-sky-900 dark:text-white',
+        }
+        : {
+          field: 'bg-white border-slate-300 text-slate-900 dark:bg-white dark:border-slate-300 dark:text-slate-900 focus:border-[var(--primary)]',
+          icon: 'text-slate-600',
+        };
 
   return (
     <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface-2)] p-2.5 flex flex-col gap-2 shrink-0">
@@ -130,6 +152,10 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
             </span>
           ) : isError ? (
             <span className="text-[var(--status-occ)]">Lỗi đọc biển</span>
+          ) : data.isParkedInOtherLot ? (
+            <span className="px-2 py-0.5 text-[var(--status-occ)] font-bold inline-flex items-center gap-1">
+              <span>{data.activeLotName ? `Đang ở ${data.activeLotName}` : 'Đang ở bãi khác'}</span>
+            </span>
           ) : !isPlateMatched ? (
             <span className="text-[var(--status-occ)]">Sai lệch biển số</span>
           ) : isLowConfidence ? (
@@ -338,22 +364,24 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
           />
         </div>
 
-        <div className="flex flex-col gap-0.5">
-          <span className={`text-[10px] font-medium ${hasSlot ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'}`}>
-            Slot
-          </span>
-          <input
-            type="text"
-            aria-label={`Slot ${mode}`}
-            disabled={isProcessing || isEmpty}
-            value={isEmpty || isProcessing ? '' : data.assignedSlot}
-            onChange={(e) =>
-              onChange({ assignedSlot: e.target.value.toUpperCase() })
-            }
-            placeholder="--"
-            className={`${getInputClass(hasSlot, isProcessing || isEmpty)} uppercase`}
-          />
-        </div>
+        {mode === 'checkin' && (
+          <div className="flex flex-col gap-0.5">
+            <span className={`text-[10px] font-medium ${hasSlot ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'}`}>
+              Slot
+            </span>
+            <input
+              type="text"
+              aria-label={`Slot ${mode}`}
+              disabled={isProcessing || isEmpty}
+              value={isEmpty || isProcessing ? '' : data.assignedSlot}
+              onChange={(e) =>
+                onChange({ assignedSlot: e.target.value.toUpperCase() })
+              }
+              placeholder="--"
+              className={`${getInputClass(hasSlot, isProcessing || isEmpty)} uppercase`}
+            />
+          </div>
+        )}
 
         <div className="flex flex-col gap-0.5">
           <span className={`text-[10px] font-medium ${hasInTime ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'}`}>
@@ -389,44 +417,49 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
           />
         </div>
 
-        {mode === 'checkin' ? (
-          <div className="flex flex-col gap-0.5">
-            <span
-              className={`text-[10px] font-medium ${!isEmpty && !isProcessing
-                ? 'text-[var(--text-main)]'
-                : 'text-[var(--text-muted)]'
-                }`}
-            >
-              Loại Vé
-            </span>
+        <div className={`flex min-w-0 flex-col gap-0.5 ${mode === 'checkout' ? 'col-start-3 row-start-1' : ''}`}>
+          <span className={`text-[10px] font-medium ${!isEmpty && !isProcessing ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'}`}>
+            Loại Vé
+          </span>
+          <div className="relative">
             <select
-              aria-label="Loại vé checkin"
-              disabled={isProcessing || isEmpty}
-              value={data.ticketType || 'Vãng lai'}
-              onChange={(e) => onChange({ ticketType: e.target.value })}
-              className={`w-full h-8 px-2 rounded-md border text-xs font-semibold transition-colors focus:outline-none ${!isEmpty && !isProcessing
-                ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--text-main)] focus:border-[var(--primary)] cursor-pointer'
-                : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)] cursor-not-allowed'
+              aria-label={`Loại vé ${mode}`}
+              data-ticket-type={displayedTicketType || undefined}
+              disabled
+              value={displayedTicketType}
+              title={hasResolvedTicket ? 'Loại vé được hệ thống tự động xác định theo biển số' : undefined}
+              className={`w-full h-8 px-2 rounded-md border text-xs font-semibold transition-colors focus:outline-none appearance-none cursor-not-allowed ${hasResolvedTicket
+                ? `${ticketStyles.field} pr-7 disabled:opacity-100`
+                : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)]'
                 }`}
             >
-              <option value="Vãng lai">Vãng lai</option>
-              <option value="Đặt trước">Đặt trước</option>
-              <option value="Vé tháng">Vé tháng</option>
+              {mode === 'checkout' && <option value="">--</option>}
+              <option value="Vãng lai" className="bg-white text-slate-900">Vãng lai</option>
+              <option value="Đặt trước" className="bg-white text-slate-900">Booking (Đặt trước)</option>
+              <option value="Vé tháng" className="bg-white text-slate-900">Vé tháng</option>
             </select>
+            {hasResolvedTicket && (
+              <Lock
+                className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 size-3 opacity-75 ${ticketStyles.icon}`}
+                aria-hidden="true"
+              />
+            )}
           </div>
-        ) : (
-          <div className="flex flex-col gap-0.5">
+        </div>
+
+        {mode === 'checkout' && (
+          <label className="min-w-0 flex flex-col gap-0.5">
             <span
               className={`text-[10px] font-medium ${hasFee ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'
                 }`}
             >
-              Giá Vé
+              Phí gửi xe
             </span>
             <div className="relative">
               <input
                 type="text"
                 readOnly
-                aria-label={`Giá vé ${mode}`}
+                aria-label="Phí gửi xe checkout"
                 aria-describedby={showFeeUnavailable ? `fee-unavailable-${mode}` : undefined}
                 disabled={isProcessing || isEmpty}
                 value={hasFee ? `${data.estimatedFee.toLocaleString('vi-VN')} ₫` : ''}
@@ -436,7 +469,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
               />
               {showFeeUnavailable && (
                 <span id={`fee-unavailable-${mode}`} role="status" className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
-                  Chưa tính được phí tạm tính
+                  Phí sẽ được tính khi xác nhận check-out
                 </span>
               )}
               {hasFee && (
@@ -445,7 +478,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                 </span>
               )}
             </div>
-          </div>
+          </label>
         )}
       </div>
     </div>

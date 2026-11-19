@@ -93,7 +93,7 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
   if (floors.loading && !floors.data) return <Spinner />;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="slot-status-palette flex flex-col gap-4">
       {floors.error && <Notice type="error" text={floors.error} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

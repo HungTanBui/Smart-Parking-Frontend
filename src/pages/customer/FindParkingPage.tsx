@@ -6,6 +6,7 @@ import {
   Loader2,
   AlertCircle,
   ChevronDown,
+  ArrowLeft,
   ArrowUp,
   ArrowDown,
   Check,
@@ -32,6 +33,7 @@ import {
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import DynamicPricingBadge from '@/components/lot-detail/DynamicPricingBadge';
+import PendingBookingBanner from '@/components/booking/PendingBookingBanner';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { ParkingSpotService, ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -185,16 +187,52 @@ const MAPLIBRE_CSS_URL = 'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.c
 const MAPLIBRE_JS_URL = 'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js';
 const MAPLIBRE_LEAFLET_URL = 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.21/leaflet-maplibre-gl.js';
 
+const mapScripts = new Map<string, Promise<void>>();
+
+const loadMapScript = (src: string) => {
+  const existing = mapScripts.get(src);
+  if (existing) return existing;
+
+  const loading = new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(`Failed to load ${src}`));
+    };
+    document.head.appendChild(script);
+  }).catch((error: unknown) => {
+    mapScripts.delete(src);
+    throw error;
+  });
+  mapScripts.set(src, loading);
+  return loading;
+};
+
+const loadMapStylesheet = (href: string) => {
+  if (document.querySelector(`link[href="${href}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+};
+
 const GOONG_MAPTILES_KEY = import.meta.env.VITE_GOONG_MAPTILES_KEY || '';
 
-const createMapLayer = (L: any, currentTheme: string) => {
+const addMapLayer = (L: any, map: any, currentTheme: string) => {
 
   // Dùng Goong Map Vector Tiles nếu đã cấu hình key và có L.maplibreGL
   if (GOONG_MAPTILES_KEY && typeof L.maplibreGL === 'function') {
     const styleUrl = currentTheme === 'dark'
       ? `https://tiles.goong.io/assets/goong_map_dark.json?api_key=${GOONG_MAPTILES_KEY}`
       : `https://tiles.goong.io/assets/goong_map_web.json?api_key=${GOONG_MAPTILES_KEY}`;
-    return L.maplibreGL({ style: styleUrl });
+    try {
+      return L.maplibreGL({ style: styleUrl }).addTo(map);
+    } catch (error) {
+      console.warn('[FindParkingPage] Vector map unavailable:', error);
+    }
   }
 
   // Fallback sang OpenStreetMap & ESRI Canvas (miễn phí, không watermark, tiếng Việt)
@@ -205,12 +243,21 @@ const createMapLayer = (L: any, currentTheme: string) => {
   return L.tileLayer(fallbackUrl, {
     maxZoom: 19,
     subdomains: 'abc',
-  });
+  }).addTo(map);
 };
 
 const PRICE_MIN = 0;
 const PRICE_MAX = 60000;
 const PRICE_STEP = 5000;
+type LotEtaMap = Record<string, { distanceText: string; durationText: string; distanceMeters: number }>;
+const EMPTY_ETA_MAP: LotEtaMap = {};
+const FACILITY_CODES = {
+  'lot-central': 'bai-xe-nguyen-hue',
+  'lot-outdoor': 'lot-outdoor',
+  'lot-underground': 'lot-underground',
+  'lot-diagonal': 'lot-diagonal',
+};
+type FacilityLotId = keyof typeof FACILITY_CODES;
 
 interface SavedFindParkingState {
   isSidebarOpen?: boolean;
@@ -290,14 +337,21 @@ export default function FindParkingPage() {
     return savedState?.isSidebarOpen ?? false;
   });
 
+  const [hasOpenedSidebar, setHasOpenedSidebar] = useState(isSidebarOpen);
+
+  const openSidebar = useCallback(() => {
+    setIsSidebarOpen(true);
+    setHasOpenedSidebar(true);
+  }, []);
+
   // Khi URL search query thay đổi (từ landing page hoặc navigation ngoài)
   useEffect(() => {
     const q = searchParams.get('q') || searchParams.get('search');
     if (q !== null && q !== undefined) {
       setSearchQuery(q);
-      setIsSidebarOpen(true);
+      openSidebar();
     }
-  }, [searchParams]);
+  }, [searchParams, openSidebar]);
   const filterChipBase = 'px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)]';
   const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]';
   const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold shadow-2xs';
@@ -371,15 +425,16 @@ export default function FindParkingPage() {
   // Leaflet map instance refs
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
-  const markersRef = useRef<Map<string, any>>(new Map());
+  const markersRef = useRef(new Map<string, { marker: any; appearance: string }>());
   const vehicleMarkerRef = useRef<any>(null);
   const radiusCircleRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
   const [isMapReady, setIsMapReady] = useState(false);
+  const [isMapUnavailable, setIsMapUnavailable] = useState(false);
 
   // Hook quản lý định vị xe của người dùng
   const {
-    location: vehicleLocation,
+    location: userLocation,
     isLocating: isLocatingVehicle,
     requestLocation: locateVehicle,
     error: vehicleLocationError,
@@ -387,17 +442,20 @@ export default function FindParkingPage() {
 
   const [showLocationErrorToast, setShowLocationErrorToast] = useState(false);
   const [facilityInfoMap, setFacilityInfoMap] = useState<Record<string, ParkingFacilityInfoDto>>({});
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   // Current tariff per lot from the Parking service, so the card shows what the exit gate and Navi charge
   const [pricingMap, setPricingMap] = useState<Record<string, LotPricingPolicy>>({});
   // Card id -> backend lot id (Guid), needed to ask whether the lot is raising its price
   const [apiLotIds, setApiLotIds] = useState<Record<string, string>>({});
-  const [etaMap, setEtaMap] = useState<Record<string, { distanceText: string; durationText: string; distanceMeters: number }>>({});
-  const [lotCustomMeta, setLotCustomMeta] = useState<Record<string, { hourlyPrice?: number; hasEV?: boolean }>>({});
+  const [loadedEta, setLoadedEta] = useState<{ lat: number; lng: number; values: LotEtaMap }>();
+  const etaOriginLat = userLocation?.lat ?? 10.7760;
+  const etaOriginLng = userLocation?.lng ?? 106.7000;
+  const etaMap = loadedEta?.lat === etaOriginLat && loadedEta.lng === etaOriginLng
+    ? loadedEta.values
+    : EMPTY_ETA_MAP;
 
   // Đồng bộ số chỗ trống và thông tin thực tế từ database cho từng bãi xe bên ngoài
   const syncedLots = useMemo(() => {
-    const origin = vehicleLocation || userLocation;
+    const origin = userLocation;
 
     return PARKING_LOTS.map((lot) => {
       const dbInfo = facilityInfoMap[lot.id];
@@ -451,7 +509,7 @@ export default function FindParkingPage() {
         status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied',
       };
     });
-  }, [facilityInfoMap, pricingMap, etaMap, vehicleLocation, userLocation, lotCustomMeta]);
+  }, [facilityInfoMap, pricingMap, etaMap, userLocation]);
 
   // Selected Lot object
   const selectedLot = useMemo<ParkingLotSummary | null>(() => {
@@ -465,103 +523,134 @@ export default function FindParkingPage() {
   const [isCopiedShare, setIsCopiedShare] = useState(false);
   const [isFloorsExpanded, setIsFloorsExpanded] = useState(true);
 
-  // Tải facility-info chuẩn từ Database và lắng nghe SignalR thời gian thực
   useEffect(() => {
-    const lotsToFetch = [
-      { id: 'lot-central', code: 'bai-xe-nguyen-hue' },
-      { id: 'lot-outdoor', code: 'lot-outdoor' },
-      { id: 'lot-underground', code: 'lot-underground' },
-      { id: 'lot-diagonal', code: 'lot-diagonal' },
-    ];
+    const lotIds = Object.keys(FACILITY_CODES) as FacilityLotId[];
+    const lotByServerId = new Map<string, FacilityLotId>(
+      lotIds.flatMap((id) => [[id, id], [FACILITY_CODES[id], id]] as const),
+    );
+    const lotByFloorId = new Map<string, FacilityLotId>();
+    const pending = new Set<FacilityLotId>(lotIds);
+    const pendingFloors = new Set<string>();
+    let refreshAll = false;
+    let disposed = false;
+    let inFlight = false;
+    let timer: number | undefined;
 
-    const fetchAllFacilities = () => {
-      lotsToFetch.forEach(({ id, code }) => {
-        ParkingSpotService.getFacilityInfo(code).then((info) => {
-          if (info) {
-            setFacilityInfoMap((prev) => ({ ...prev, [id]: info }));
-          }
-        });
-      });
-
-      // Đồng bộ thêm giá theo giờ và tiện ích trạm sạc EV từ Backend API (US-3.2)
-      ParkingLotService.getParkingLots({ includeInactive: false })
-        .then((res) => {
-          if (res?.items && res.items.length > 0) {
-            const nextMeta: Record<string, { hourlyPrice?: number; hasEV?: boolean }> = {};
-            const nextIds: Record<string, string> = {};
-            res.items.forEach((item) => {
-              const match = PARKING_LOTS.find(
-                (l) => l.id === item.id || l.routeId === item.code || l.name === item.name
-              );
-              if (match) {
-                nextIds[match.id] = item.id;
-                nextMeta[match.id] = {
-                  hourlyPrice: typeof item.hourlyPrice === 'number' ? item.hourlyPrice : undefined,
-                  hasEV: typeof item.hasEvCharging === 'boolean' ? item.hasEvCharging : undefined,
-                };
-                ParkingLotService.getCurrentPricing(item.id).then((pricing) => {
-                  if (pricing) setPricingMap((prev) => ({ ...prev, [match.id]: pricing }));
-                });
-              }
-            });
-            setLotCustomMeta((prev) => ({ ...prev, ...nextMeta }));
-            setApiLotIds((prev) => ({ ...prev, ...nextIds }));
-          }
-        })
-        .catch((err) => {
-          console.warn('[FindParkingPage] fetchAllFacilities getParkingLots fallback:', err);
-        });
+    const scheduleRefresh = () => {
+      if (timer !== undefined || inFlight || disposed) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        void loadFacilities();
+      }, 250);
     };
 
-    fetchAllFacilities();
+    const loadFacilities = async () => {
+      // A paired slot event may identify a floor before the batch starts.
+      for (const floorId of pendingFloors) {
+        const lotId = lotByFloorId.get(floorId);
+        if (lotId) pending.add(lotId);
+        else refreshAll = true;
+      }
+      const requested = refreshAll ? lotIds : [...pending];
+      pending.clear();
+      pendingFloors.clear();
+      refreshAll = false;
 
-    // Lắng nghe SignalR để tự động cập nhật số chỗ trống khi có biến động xe
-    const unsubSlot = SignalRService.onSlotStatusChanged(() => {
-      fetchAllFacilities();
+      inFlight = true;
+      const results = await Promise.allSettled(requested.map(async (id) => {
+        const info = await ParkingSpotService.getFacilityInfo(FACILITY_CODES[id]);
+        return { id, info };
+      }));
+      inFlight = false;
+      if (disposed) return;
+
+      const next: Record<string, ParkingFacilityInfoDto> = {};
+      for (const result of results) {
+        if (result.status !== 'fulfilled' || !result.value.info) continue;
+        const { id, info } = result.value;
+        if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
+        next[id] = info;
+      }
+      if (Object.keys(next).length) setFacilityInfoMap((prev) => ({ ...prev, ...next }));
+      if (refreshAll || pending.size || pendingFloors.size) scheduleRefresh();
+    };
+
+    void loadFacilities();
+    const unsubSlot = SignalRService.onSlotStatusChanged((slot) => {
+      const serverId = slot?.parkingLotId || slot?.lotId;
+      const floorId = slot?.floorId;
+      const lotId = (serverId && lotByServerId.get(serverId.toLowerCase())) || (floorId && lotByFloorId.get(floorId));
+      if (lotId) {
+        if (floorId) lotByFloorId.set(floorId, lotId);
+        pending.add(lotId);
+      } else if (floorId) {
+        pendingFloors.add(floorId);
+      } else {
+        refreshAll = true;
+      }
+      scheduleRefresh();
     });
-
-    const unsubCap = SignalRService.onFloorCapacityChanged(() => {
-      fetchAllFacilities();
+    const unsubCap = SignalRService.onFloorCapacityChanged((floorId) => {
+      pendingFloors.add(floorId);
+      scheduleRefresh();
     });
-
+    const unsubReconnect = SignalRService.onReconnected(() => {
+      refreshAll = true;
+      scheduleRefresh();
+    });
     return () => {
-      unsubSlot?.();
-      unsubCap?.();
+      disposed = true;
+      window.clearTimeout(timer);
+      unsubSlot();
+      unsubCap();
+      unsubReconnect();
     };
   }, []);
 
-  // Tính khoảng cách và thời gian di chuyển thực tế (ETA) qua Goong Maps API
-  const calculateAllEtas = useCallback((origin: { lat: number; lng: number }) => {
-    PARKING_LOTS.forEach((lot) => {
-      NavigationService.calculateEta(origin.lat, origin.lng, lot.lat, lot.lng)
-        .then((est) => {
-          if (est?.distanceText) {
-            setEtaMap((prev) => ({
-              ...prev,
-              [lot.id]: {
-                distanceText: est.distanceText,
-                durationText: est.durationText,
-                distanceMeters: est.distanceMeters,
-              },
-            }));
-          }
-        })
-        .catch((err) => {
-          console.warn('[FindParkingPage] ETA calculation failed for lot:', lot.id, err);
-        });
-    });
-  }, []);
-
-  // Khi định vị xe có toạ độ mới -> cập nhật userLocation và tính lại ETA
   useEffect(() => {
-    if (vehicleLocation) {
-      setUserLocation(vehicleLocation);
-      calculateAllEtas(vehicleLocation);
-    } else {
-      // Khởi tạo ETA với toạ độ trung tâm mặc định nếu chưa có vị trí GPS
-      calculateAllEtas({ lat: 10.7760, lng: 106.7000 });
-    }
-  }, [vehicleLocation, calculateAllEtas]);
+    if (!hasOpenedSidebar) return;
+    let disposed = false;
+    const loadPrices = async () => {
+      const res = await ParkingLotService.getParkingLots({ includeInactive: false });
+      if (disposed) return;
+      const matches = PARKING_LOTS.flatMap((lot) => {
+        const item = res?.items?.find((entry) =>
+          entry.id === lot.id || entry.code === lot.routeId ||
+          entry.code === FACILITY_CODES[lot.id as FacilityLotId] || entry.name === lot.name
+        );
+        return item ? [[lot.id, item.id] as const] : [];
+      });
+      setApiLotIds(Object.fromEntries(matches));
+      const results = await Promise.allSettled(matches.map(async ([id, serverId]) =>
+        [id, await ParkingLotService.getCurrentPricing(serverId)] as const
+      ));
+      if (disposed) return;
+
+      const next: Record<string, LotPricingPolicy> = {};
+      for (const result of results) {
+        if (result.status === 'fulfilled' && result.value[1]) next[result.value[0]] = result.value[1];
+      }
+      setPricingMap(next);
+    };
+    void loadPrices().catch((err) => console.warn('[FindParkingPage] Failed to load lot prices:', err));
+    return () => { disposed = true; };
+  }, [hasOpenedSidebar]);
+
+  useEffect(() => {
+    if (!hasOpenedSidebar) return;
+    let disposed = false;
+    void Promise.allSettled(PARKING_LOTS.map(async (lot) =>
+      [lot.id, await NavigationService.calculateEta(etaOriginLat, etaOriginLng, lot.lat, lot.lng)] as const
+    )).then((results) => {
+      if (disposed) return;
+      const next: LotEtaMap = {};
+      for (const result of results) {
+        if (result.status === 'fulfilled' && result.value[1]?.distanceText) next[result.value[0]] = result.value[1];
+      }
+      setLoadedEta({ lat: etaOriginLat, lng: etaOriginLng, values: next });
+    });
+    return () => { disposed = true; };
+  }, [hasOpenedSidebar, etaOriginLat, etaOriginLng]);
 
   // Lắng nghe phím ESC để đóng Lightbox modal xem ảnh
   useEffect(() => {
@@ -820,6 +909,8 @@ export default function FindParkingPage() {
       const map = mapInstanceRef.current;
       const targetZoom = zoom;
       const L = (window as any).L;
+      const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const options = { animate, duration: 0.45 };
 
       const hasDetail = openDetail !== undefined ? openDetail : (isDetailOpen && !isDetailExiting);
 
@@ -842,9 +933,9 @@ export default function FindParkingPage() {
         const targetPoint = map.project([lat, lng], targetZoom);
         const offsetPoint = L.point(targetPoint.x - offsetX, targetPoint.y + offsetY);
         const targetLatLng = map.unproject(offsetPoint, targetZoom);
-        map.flyTo(targetLatLng, targetZoom, { duration: 1.2 });
+        map.flyTo(targetLatLng, targetZoom, options);
       } else {
-        map.flyTo([lat, lng], targetZoom, { duration: 1.2 });
+        map.flyTo([lat, lng], targetZoom, options);
       }
     },
     [isDetailOpen, isDetailExiting]
@@ -865,10 +956,10 @@ export default function FindParkingPage() {
       if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current);
       setIsDetailExiting(false);
       setIsDetailOpen(true);
-      setIsSidebarOpen(true);
+      openSidebar();
     }
     flyToLotWithOffset(lot, openDetail);
-  }, [flyToLotWithOffset]);
+  }, [flyToLotWithOffset, openSidebar]);
 
   // Tự động định vị đến bãi đỗ xe phù hợp đầu tiên khi tìm kiếm từ Landing Page sang
   const hasAutoCenteredUrlQueryRef = useRef(false);
@@ -890,75 +981,23 @@ export default function FindParkingPage() {
     }
 
     const loadLeafletAssets = async () => {
-      // 1. Inject Leaflet CSS if not already injected
-      if (!document.querySelector(`link[href="${LEAFLET_CSS_URL}"]`)) {
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = LEAFLET_CSS_URL;
-        document.head.appendChild(link);
-      }
+      const mapWindow = window as any;
+      loadMapStylesheet(LEAFLET_CSS_URL);
+      const leafletReady = mapWindow.L ? Promise.resolve() : loadMapScript(LEAFLET_JS_URL);
 
-      // 2. Inject Leaflet JS if window.L is not available
-      if (!(window as any).L) {
-        await new Promise<void>((resolve, reject) => {
-          const existingScript = document.querySelector(`script[src="${LEAFLET_JS_URL}"]`);
-          if (existingScript) {
-            existingScript.addEventListener('load', () => resolve());
-            existingScript.addEventListener('error', () => reject(new Error('Failed to load Leaflet script')));
-            return;
-          }
-          const script = document.createElement('script');
-          script.src = LEAFLET_JS_URL;
-          script.async = true;
-          script.onload = () => resolve();
-          script.onerror = () => reject(new Error('Failed to load Leaflet script'));
-          document.body.appendChild(script);
-        });
-      }
-
-      // 3. Inject MapLibre GL & Leaflet plugin for Goong Vector Map
       if (GOONG_MAPTILES_KEY) {
-        if (!document.querySelector(`link[href="${MAPLIBRE_CSS_URL}"]`)) {
-          const mlLink = document.createElement('link');
-          mlLink.rel = 'stylesheet';
-          mlLink.href = MAPLIBRE_CSS_URL;
-          document.head.appendChild(mlLink);
-        }
+        loadMapStylesheet(MAPLIBRE_CSS_URL);
+        const mapLibreReady = mapWindow.maplibregl ? Promise.resolve() : loadMapScript(MAPLIBRE_JS_URL);
+        const results = await Promise.allSettled([leafletReady, mapLibreReady]);
+        if (results[0].status === 'rejected') throw results[0].reason;
 
-        const injectScript = (src: string) =>
-          new Promise<void>((resolve, reject) => {
-            const existing = document.querySelector(`script[src="${src}"]`);
-            if (existing) {
-              if ((existing as any).dataset.loaded === 'true') return resolve();
-              existing.addEventListener('load', () => resolve());
-              existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)));
-              return;
-            }
-            const s = document.createElement('script');
-            s.src = src;
-            s.async = false;
-            s.onload = () => {
-              s.dataset.loaded = 'true';
-              resolve();
-            };
-            s.onerror = () => reject(new Error(`Failed to load ${src}`));
-            document.body.appendChild(s);
+        if (!isCancelled && results[1].status === 'fulfilled' && !mapWindow.L?.maplibreGL) {
+          await loadMapScript(MAPLIBRE_LEAFLET_URL).catch((error: unknown) => {
+            console.warn('[FindParkingPage] MapLibre plugin unavailable:', error);
           });
-
-        if (!(window as any).maplibregl) {
-          try {
-            await injectScript(MAPLIBRE_JS_URL);
-          } catch (e) {
-            console.warn('[FindParkingPage] MapLibre JS unavailable:', e);
-          }
         }
-        if (!(window as any).L?.maplibreGL) {
-          try {
-            await injectScript(MAPLIBRE_LEAFLET_URL);
-          } catch (e) {
-            console.warn('[FindParkingPage] MapLibre Leaflet plugin unavailable:', e);
-          }
-        }
+      } else {
+        await leafletReady;
       }
 
       if (isCancelled || !mapContainerRef.current) return;
@@ -976,16 +1015,15 @@ export default function FindParkingPage() {
         });
         mapInstanceRef.current = map;
 
-        const baseLayer = createMapLayer(L, theme);
-        baseLayer.addTo(map);
-        tileLayerRef.current = baseLayer;
+        tileLayerRef.current = addMapLayer(L, map, theme);
 
         setIsMapReady(true);
       }
     };
 
     loadLeafletAssets().catch((err) => {
-      console.warn('[FindParkingPage] Leaflet CDN unavailable, falling back to vector map display:', err);
+      if (!isCancelled) setIsMapUnavailable(true);
+      console.warn('[FindParkingPage] Could not initialize Leaflet:', err);
     });
 
     return () => {
@@ -1002,6 +1040,7 @@ export default function FindParkingPage() {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
+      markersRef.current.clear();
     };
   }, []);
 
@@ -1012,24 +1051,36 @@ export default function FindParkingPage() {
     if (!L) return;
 
     mapInstanceRef.current.removeLayer(tileLayerRef.current);
-    const newLayer = createMapLayer(L, theme);
-    newLayer.addTo(mapInstanceRef.current);
-    tileLayerRef.current = newLayer;
+    tileLayerRef.current = addMapLayer(L, mapInstanceRef.current, theme);
   }, [theme]);
 
-  // Update Markers when displayedLots or selectedLotId changes
+  // Leaflet listeners keep their identity while React supplies the latest lot data and actions.
+  const markerActions = useRef({ syncedLots, handleSelectLot, handleDoubleClickLot });
+  useEffect(() => {
+    markerActions.current = { syncedLots, handleSelectLot, handleDoubleClickLot };
+  }, [syncedLots, handleSelectLot, handleDoubleClickLot]);
+
+  // Update the appearance of changed markers in place.
+
   useEffect(() => {
     if (!mapInstanceRef.current || !isMapReady) return;
     const L = (window as any).L;
     if (!L) return;
 
-    // Clear old markers
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current.clear();
+    for (const [id, entry] of markersRef.current) {
+      if (syncedLots.some((lot) => lot.id === id)) continue;
+      entry.marker.remove();
+      markersRef.current.delete(id);
+    }
 
     syncedLots.forEach((lot) => {
       const isSelected = isDetailOpen && !isDetailExiting && lot.id === selectedLotId;
       const isFull = getLotAvailabilityStatus(lot) === 'full';
+      const appearance = JSON.stringify([lot.name, theme, isSelected, isFull]);
+      const existing = markersRef.current.get(lot.id);
+      if (existing?.appearance === appearance) return;
+
+      const lotName = lot.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
       // Màu trạng thái: Hết chỗ màu đỏ, Còn chỗ màu xanh
       const statusColor = isFull ? '#ef4444' : (theme === 'dark' ? '#10b981' : '#00875a');
@@ -1084,7 +1135,7 @@ export default function FindParkingPage() {
             box-shadow: ${selectedRing};
             transition: all 0.2s ease;
           ">
-            <span>${lot.name}</span>
+            <span>${lotName}</span>
           </div>
 
           <!-- Custom Pointer xanh lá cho bãi xe (hoặc đỏ nếu hết chỗ) -->
@@ -1156,21 +1207,26 @@ export default function FindParkingPage() {
         iconAnchor: [0, 0],
       });
 
+      if (existing) {
+        existing.marker.setIcon(customIcon);
+        existing.appearance = appearance;
+        return;
+      }
+
       const marker = L.marker([lot.lat, lot.lng], { icon: customIcon }).addTo(mapInstanceRef.current);
-
-      // Single click: Select & show Detail tab
       marker.on('click', () => {
-        handleSelectLot(lot, true);
+        const actions = markerActions.current;
+        const currentLot = actions.syncedLots.find((item) => item.id === lot.id);
+        if (currentLot) actions.handleSelectLot(currentLot, true);
       });
-
-      // Double click: Enter 3D/2D lot directly
       marker.on('dblclick', () => {
-        handleDoubleClickLot(lot);
+        const actions = markerActions.current;
+        const currentLot = actions.syncedLots.find((item) => item.id === lot.id);
+        if (currentLot) actions.handleDoubleClickLot(currentLot);
       });
-
-      markersRef.current.set(lot.id, marker);
+      markersRef.current.set(lot.id, { marker, appearance });
     });
-  }, [isMapReady, syncedLots, selectedLotId, isDetailOpen, isDetailExiting, handleSelectLot, handleDoubleClickLot]);
+  }, [isMapReady, syncedLots, selectedLotId, isDetailOpen, isDetailExiting, theme, getLotAvailabilityStatus]);
 
   // Cập nhật marker vị trí xe / người dùng trên bản đồ Leaflet
   useEffect(() => {
@@ -1302,7 +1358,7 @@ export default function FindParkingPage() {
     const L = (window as any).L;
     if (!L) return;
 
-    const loc = vehicleLocation || userLocation;
+    const loc = userLocation;
 
     if (selectedRadius && loc) {
       const radiusKm = selectedRadius >= 1000 ? `${selectedRadius / 1000} km` : `${selectedRadius} m`;
@@ -1340,12 +1396,12 @@ export default function FindParkingPage() {
         radiusCircleRef.current = null;
       }
     }
-  }, [isMapReady, userLocation, vehicleLocation, selectedRadius]);
+  }, [isMapReady, userLocation, selectedRadius]);
 
   // Bay tới vị trí xe của người dùng và cập nhật toạ độ GPS mới nhất (hiển thị chính giữa vùng bản đồ)
   const handleLocateVehicle = async () => {
     setShowLocationErrorToast(false);
-    let loc = vehicleLocation || userLocation;
+    let loc = userLocation;
     if (!loc) {
       loc = await locateVehicle({ enableHighAccuracy: true });
     }
@@ -1369,16 +1425,17 @@ export default function FindParkingPage() {
   };
 
   return (
-    <div className="w-full h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors relative">
+    <div className="w-full h-screen supports-[height:100dvh]:h-[100dvh] flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors relative">
       {/* 1. Global Navigation Header */}
       <LotDetailHeader activeTab="find" />
+      <PendingBookingBanner variant="strip" />
 
       {/* 2. Main Workspace: Fullscreen Real Map with Floating Glassmorphic Panels */}
       <div className="flex-1 w-full h-full relative overflow-hidden">
         {/* Real Leaflet Map Container */}
         <div
           ref={mapContainerRef}
-          className="w-full h-full absolute inset-0 z-0 bg-[#0B0F17]"
+          className="w-full h-full absolute inset-0 z-0 bg-[var(--bg-page)]"
           style={{ minHeight: '100%', width: '100%' }}
         />
 
@@ -1386,8 +1443,12 @@ export default function FindParkingPage() {
         {!isMapReady && (
           <div className="w-full h-full absolute inset-0 z-0 flex flex-col items-center justify-center bg-[var(--bg-page)] text-[var(--text-muted)] pointer-events-none">
             <div className="flex items-center gap-3">
-              <div className="size-5 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin" />
-              <span className="text-sm font-medium">Đang tải bản đồ thời gian thực...</span>
+              {!isMapUnavailable && (
+                <div className="size-5 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin" />
+              )}
+              <span role="status" className="text-sm font-medium">
+                {isMapUnavailable ? 'Bản đồ tạm thời không khả dụng' : 'Đang tải bản đồ thời gian thực...'}
+              </span>
             </div>
           </div>
         )}
@@ -1515,7 +1576,7 @@ export default function FindParkingPage() {
             <button
               type="button"
               data-testid="btn-toggle-search-mobile"
-              onClick={() => setIsSidebarOpen(true)}
+              onClick={openSidebar}
               className="size-10 rounded-full border shadow-xl backdrop-blur-md transition-all active:scale-95 hover:scale-105 cursor-pointer flex items-center justify-center bg-[var(--bg-surface)]/95 text-[var(--primary)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]"
               title="Tìm kiếm bãi xe"
               aria-label="Tìm kiếm bãi xe"
@@ -1528,12 +1589,12 @@ export default function FindParkingPage() {
         {/* ── 3. FLOATING SIDEBAR (Dual Side-by-Side: Search/List + Adjacent Detail Tab) ── */}
         <div
           className={`absolute z-20 flex flex-row items-stretch transition-all duration-300 pointer-events-none ${isDetailOpen && selectedLot
-              ? 'bottom-16 left-0 right-0 w-full top-auto h-[50dvh] sm:h-[52dvh] md:w-auto md:top-4 md:bottom-4 md:left-4 md:right-auto md:h-auto'
-              : 'top-0 bottom-16 left-0 right-0 w-full md:w-auto md:top-4 md:bottom-4 md:left-4 md:right-auto'
+              ? 'bottom-15 left-0 right-0 w-full top-auto h-[56dvh] sm:h-[58dvh] md:w-auto md:top-4 md:bottom-20 lg:bottom-4 md:left-4 md:right-auto md:h-auto'
+              : 'top-0 bottom-15 left-0 right-0 w-full md:w-auto md:top-4 md:bottom-20 lg:bottom-4 md:left-4 md:right-auto'
             } ${isSidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0'}`}
         >
           {/* PANEL 1: SEARCH & LOTS FLAT LIST */}
-          <div className={`w-full md:w-[380px] shrink-0 bg-[var(--bg-surface)] border-y border-[var(--border-main)] md:border rounded-none md:rounded-2xl shadow-xl flex-col h-full pointer-events-auto overflow-hidden relative z-10 ${isDetailOpen ? "hidden md:flex" : "flex"}`}>
+          <div className={`w-full md:w-[390px] lg:w-[380px] shrink-0 bg-[var(--bg-surface)] border-y border-[var(--border-main)] md:border rounded-none md:rounded-2xl shadow-xl flex-col h-full pointer-events-auto overflow-hidden relative z-10 ${isDetailOpen ? "hidden lg:flex" : "flex"}`}>
 
             {/* Top Search & Filter Bar */}
             <div className="p-3.5 border-b border-[var(--border-main)] bg-[var(--bg-surface)] flex flex-col gap-2.5 relative z-30">
@@ -1588,7 +1649,7 @@ export default function FindParkingPage() {
 
                   {/* Menu popover dropdown neo bên phải, hiển thị trọn vẹn trong Panel 1 */}
                   {isFilterDropdownOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-64 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl shadow-2xl z-50 p-3 text-xs text-[var(--text-main)]">
+                    <div className="absolute right-0 top-full mt-2 w-64 max-h-[70dvh] overflow-y-auto bg-[var(--bg-dropdown,var(--bg-surface))] border border-[var(--border-main)] rounded-xl shadow-2xl z-50 p-3 text-xs text-[var(--text-main)]">
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-main)]">
                         <span className="text-xs font-bold text-[var(--text-main)]">
                           Bộ lọc bổ sung
@@ -2164,7 +2225,11 @@ export default function FindParkingPage() {
                         {/* Thumbnail with slight rounding */}
                         <div className="relative size-16 overflow-hidden bg-[var(--bg-surface-2)] shrink-0 border border-[var(--border-main)] rounded-lg">
                           <img
-                            src={lot.thumbnail}
+                            src={`/parking-thumbnails/${lot.thumbnail.slice(1, -4)}.webp`}
+                            width={192}
+                            height={192}
+                            loading="lazy"
+                            decoding="async"
                             alt={lot.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             onError={(e) => {
@@ -2199,7 +2264,7 @@ export default function FindParkingPage() {
                           {/* Các tags đặc trưng bãi xe */}
                           {lot.tags && lot.tags.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1.5">
-                              <DynamicPricingBadge lotId={apiLotIds[lot.id]} />
+                              <DynamicPricingBadge lotId={isSidebarOpen ? apiLotIds[lot.id] : undefined} />
                               {lot.tags.map((tag) => (
                                 <span
                                   key={tag}
@@ -2315,6 +2380,15 @@ export default function FindParkingPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2 min-w-0">
+                        <button
+                          type="button"
+                          onClick={handleCloseDetail}
+                          className="lg:hidden p-1 -ml-1 text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-lg hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer shrink-0"
+                          title="Quay lại danh sách"
+                          aria-label="Quay lại danh sách"
+                        >
+                          <ArrowLeft className="size-4" />
+                        </button>
                         <h2 className="text-xl font-semibold text-[var(--text-main)] tracking-tight truncate">
                           {lotDetails.name}
                         </h2>
@@ -2545,7 +2619,7 @@ export default function FindParkingPage() {
                           </div>
 
                           {/* Thanh tiến độ 4 màu */}
-                          <div className="w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-surface-2)]">
+                          <div className="slot-status-palette w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-surface-2)]">
                             <div
                               style={{ width: `${lotDetails.availPercent}%` }}
                               className="bg-[var(--status-avail)] h-full"
@@ -2569,7 +2643,7 @@ export default function FindParkingPage() {
                           </div>
 
                           {/* 4 trạng thái nhỏ gọn */}
-                          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] pt-0.5">
+                          <div className="slot-status-palette grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] pt-0.5">
                             <div className="flex items-center justify-between text-[var(--text-muted)]">
                               <span className="flex items-center gap-1.5">
                                 <span className="w-2 h-2 rounded-full bg-[var(--status-avail)] shrink-0" />
@@ -2838,10 +2912,10 @@ export default function FindParkingPage() {
 
         {/* Mobile View Toggle Pill: Map vs List (Chỉ hiện khi chưa mở chi tiết bãi xe và chưa mở tìm kiếm) */}
         {!isSidebarOpen && !isDetailOpen && (
-          <div className="md:hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+          <div className="lg:hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
             <button
               type="button"
-              onClick={() => setIsSidebarOpen((prev) => !prev)}
+              onClick={isSidebarOpen ? () => setIsSidebarOpen(false) : openSidebar}
               className="flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--bg-surface)]/95 text-[var(--text-main)] border border-[var(--border-main)] shadow-xl text-xs font-bold transition-all active:scale-95 cursor-pointer backdrop-blur-md"
             >
               {isSidebarOpen ? (
@@ -2862,17 +2936,17 @@ export default function FindParkingPage() {
         {/* ── 4. MAP TOP-RIGHT FLOATING CONTROLS (Ẩn trên mobile khi đang mở bảng tìm kiếm) ───────────────────────────── */}
         <div className={`absolute top-4 right-4 z-20 flex-col items-end gap-2.5 ${isSidebarOpen ? 'hidden md:flex' : 'flex'}`}>
           {/* Map Zoom & Recenter Dock */}
-          <div className="flex flex-col bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100 overflow-hidden">
+          <div className="flex flex-col bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl shadow-lg divide-y divide-[var(--border-main)] overflow-hidden">
             <button
               onClick={handleZoomIn}
-              className="p-2.5 hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+              className="p-2.5 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
               title="Phóng to"
             >
               <Plus className="size-4" />
             </button>
             <button
               onClick={handleZoomOut}
-              className="p-2.5 hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+              className="p-2.5 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
               title="Thu nhỏ"
             >
               <Minus className="size-4" />
@@ -2880,11 +2954,11 @@ export default function FindParkingPage() {
             <button
               data-testid="btn-locate-vehicle"
               onClick={handleLocateVehicle}
-              className={`p-2.5 hover:bg-slate-50 transition-colors cursor-pointer relative ${isLocatingVehicle
+              className={`p-2.5 hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer relative ${isLocatingVehicle
                   ? 'text-sky-500'
                   : userLocation
-                    ? 'text-sky-600'
-                    : 'text-slate-600 hover:text-sky-600'
+                    ? 'text-sky-500'
+                    : 'text-[var(--text-muted)] hover:text-sky-500'
                 }`}
               title="Vị trí của tôi (GPS)"
             >

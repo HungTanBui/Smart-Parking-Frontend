@@ -43,7 +43,7 @@ describe('LotDetailHeader', () => {
     expect(screen.getByAltText('SPACEIN')).toBeInTheDocument();
     expect(screen.getByText('Trang chủ')).toBeInTheDocument();
     expect(screen.getByText('Tìm bãi')).toBeInTheDocument();
-    expect(screen.getByText('Đặt chỗ')).toBeInTheDocument();
+    expect(screen.queryByText('Đặt chỗ')).not.toBeInTheDocument();
     expect(screen.queryByText('Lịch sử')).not.toBeInTheDocument();
     expect(screen.getByText('Xe')).toBeInTheDocument();
     expect(screen.getByText('Tôi')).toBeInTheDocument();
@@ -72,11 +72,6 @@ describe('LotDetailHeader', () => {
     fireEvent.click(screen.getByText('Tìm bãi'));
     expect(onTabChange).toHaveBeenCalledWith('find');
     expect(mockNavigate).toHaveBeenCalledWith('/find');
-
-    // Act: Click "Đặt chỗ" -> form đặt chỗ
-    fireEvent.click(screen.getByText('Đặt chỗ'));
-    expect(onTabChange).toHaveBeenCalledWith('booking');
-    expect(mockNavigate).toHaveBeenCalledWith('/booking');
 
     // Act: Click "Xe"
     fireEvent.click(screen.getByText('Xe'));
@@ -210,5 +205,34 @@ describe('LotDetailHeader', () => {
 
     fireEvent.click(screen.getByText('Tìm bãi'));
     expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-outdoor?view=2d');
+  });
+
+  it.each(['/lots/lot-outdoor?view=2d', '/lots/lot-outdoor/map'])(
+    'returns to the search map when clicking Tìm bãi from %s',
+    (path) => {
+      useParkingLotStore.getState().setRememberedLotPath('/lots/lot-outdoor?view=2d');
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <LotDetailHeader activeTab="find" />
+        </MemoryRouter>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tìm bãi' }));
+      expect(mockNavigate).toHaveBeenCalledWith('/find');
+    }
+  );
+
+  it('opens booking history inside profile settings from the account menu', () => {
+    useUserStore.getState().login({ name: 'Nguyen Van A', role: 'user' });
+
+    render(
+      <MemoryRouter>
+        <LotDetailHeader />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByTitle('Tài khoản cá nhân'));
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử đặt chỗ' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/profile?tab=bookings');
   });
 });

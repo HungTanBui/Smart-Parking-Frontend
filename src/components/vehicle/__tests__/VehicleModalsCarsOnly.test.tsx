@@ -21,21 +21,107 @@ describe('Vehicle modals (cars only)', () => {
     });
   });
 
-  it('AddVehicleModal has no vehicle category / motorbike choice', () => {
+  it('AddVehicleModal has no vehicle category / motorbike choice and offers only 3 engine types', () => {
     render(<AddVehicleModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} />);
 
     expect(screen.queryByText(/Phân loại phương tiện/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Xe máy/)).not.toBeInTheDocument();
-    expect(screen.getByText(/biển số ô tô/)).toBeInTheDocument();
+    expect(screen.queryByText(/Dòng xe/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Diesel/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Không xác định/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Động cơ xăng/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chạy điện hoàn toàn/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Để phân biệt các xe của bạn/i)).not.toBeInTheDocument();
+
+    expect(screen.getByText('Biển số xe')).toBeInTheDocument();
+    expect(screen.queryByText(/Nhập 3 phần biển số/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('(Ô tô)')).not.toBeInTheDocument();
+    expect(screen.getByText('Ảnh cà vẹt')).toBeInTheDocument();
+    expect(screen.getByText('Tự điền nhanh với tính năng nhận diện cà vẹt xe')).toBeInTheDocument();
+    expect(screen.getByText('Ảnh xe')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Xăng$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Điện$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Cả 2 \(Hybrid\)$/i })).toBeInTheDocument();
   });
 
-  it('EditNicknameModal has no vehicle category / motorbike choice', () => {
-    const vehicle = { id: 'v1', licensePlate: '51H-123.45', vehicleType: 'Car', nickname: 'Xe nhà' } as never;
-    render(<EditNicknameModal isOpen onClose={vi.fn()} onSave={vi.fn()} vehicle={vehicle} />);
+  it('allows adding a car with plate, engine type, brand, color, optional name and optional photo', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<AddVehicleModal isOpen onClose={vi.fn()} onSubmit={onSubmit} />);
 
-    expect(screen.getByText('Biển số đăng ký xe')).toBeInTheDocument();
+    fireEvent.paste(screen.getByPlaceholderText('51'), {
+      clipboardData: { getData: () => '51H-888.88' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Cả 2 \(Hybrid\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'VinFast' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trắng' }));
+    fireEvent.change(screen.getByPlaceholderText(/Xe gia đình/i), {
+      target: { value: 'Xe đi làm' },
+    });
+
+    const carPhoto = new File(['car photo'], 'my-car.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByTestId('vehicle-image-input'), {
+      target: { files: [carPhoto] },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Thêm xe/i }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          licensePlate: '51H-888.88',
+          vehicleType: 'Car',
+          engineType: 'hybrid',
+          vehicleBrand: 'VinFast',
+          vehicleColor: 'Trắng',
+          customName: 'Xe đi làm',
+          vehicleImage: carPhoto,
+        })
+      );
+    });
+  });
+
+  it('EditNicknameModal matches AddVehicleModal format without motorbike, diesel, model, or vehicle code fields', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const vehicle = {
+      id: 'v1',
+      licensePlate: '51H-123.45',
+      vehicleType: 'Car',
+      type: 'gas/oil',
+      brand: 'Toyota',
+      color: 'Bạc',
+      nickname: 'Xe nhà',
+      autoPayment: true,
+    } as never;
+    render(<EditNicknameModal isOpen onClose={vi.fn()} onSave={onSave} vehicle={vehicle} />);
+
+    expect(screen.getByText('Chỉnh sửa thông tin xe')).toBeInTheDocument();
+    expect(screen.getByText('Biển số xe')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('51')).toBeInTheDocument();
     expect(screen.queryByText(/Phân loại phương tiện/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Xe máy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mã xe/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Dòng xe/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Diesel/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Không xác định/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Cả 2 \(Hybrid\)$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'VinFast' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trắng' }));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(
+        'v1',
+        expect.objectContaining({
+          licensePlate: '51H-123.45',
+          vehicleType: 'Car',
+          engineType: 'hybrid',
+          vehicleBrand: 'VinFast',
+          vehicleColor: 'Trắng',
+          customName: 'Xe nhà',
+        })
+      );
+    });
   });
 
   it('scans registration certificate via OCR and fills vehicle fields cleanly', async () => {
@@ -62,15 +148,13 @@ describe('Vehicle modals (cars only)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Đã trích xuất thông tin từ Cà-vẹt thành công.')).toBeInTheDocument();
+      expect(screen.getByText('Đã tự động điền thông tin từ ảnh thành công.')).toBeInTheDocument();
     });
 
-    const brandInput = screen.getByPlaceholderText(/VinFast, Mazda, Toyota/i) as HTMLInputElement;
-    const modelInput = screen.getByPlaceholderText(/VF 8, CX-5, Camry/i) as HTMLInputElement;
-    const colorInput = screen.getByPlaceholderText(/Đen, Trắng, Đỏ Pha Lê/i) as HTMLInputElement;
+    const brandInput = screen.getByPlaceholderText(/VinFast, Toyota, Mazda/i) as HTMLInputElement;
+    const colorInput = screen.getByPlaceholderText(/Trắng, Đen, Xám/i) as HTMLInputElement;
 
     expect(brandInput.value).toBe('Toyota');
-    expect(modelInput.value).toBe('Camry');
     expect(colorInput.value).toBe('Trắng');
   });
 
@@ -94,13 +178,13 @@ describe('Vehicle modals (cars only)', () => {
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     await waitFor(() => {
-      expect(screen.getByText(/Vui lòng đối chiếu và xác nhận lại các trường được đánh dấu cần kiểm tra/i)).toBeInTheDocument();
+      expect(screen.getByText(/Bạn vui lòng kiểm tra lại các mục đánh dấu/i)).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/Biển số nhận diện tự động cần được bạn đối chiếu và xác nhận lại/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bạn kiểm tra lại biển số vừa tự điền/i)).toBeInTheDocument();
     expect(screen.getByText('Cần kiểm tra')).toBeInTheDocument();
 
-    const brandInput = screen.getByPlaceholderText(/VinFast, Mazda, Toyota/i) as HTMLInputElement;
+    const brandInput = screen.getByPlaceholderText(/VinFast, Toyota, Mazda/i) as HTMLInputElement;
     fireEvent.change(brandInput, { target: { value: 'Honda Updated' } });
 
     expect(screen.queryByText('Cần kiểm tra')).not.toBeInTheDocument();

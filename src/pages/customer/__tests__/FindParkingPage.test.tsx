@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import FindParkingPage from '../FindParkingPage';
+import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { ParkingLotService } from '@/services/api/parking-lot.service';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -14,7 +16,9 @@ vi.mock('react-router-dom', async () => {
 });
 
 let mockOutdoorSlots = 68;
-let triggerSlotStatusChange: (() => void) | null = null;
+let triggerSlotStatusChange: ((slot: { parkingLotId: string; floorId: string }) => void) | null = null;
+let triggerFloorChange: ((floorId: string) => void) | null = null;
+let triggerReconnect: (() => void) | null = null;
 
 vi.mock('@/services/realtime/signalr.service', () => ({
   SignalRService: {
@@ -24,7 +28,14 @@ vi.mock('@/services/realtime/signalr.service', () => ({
         triggerSlotStatusChange = null;
       };
     }),
-    onFloorCapacityChanged: vi.fn(() => () => {}),
+    onFloorCapacityChanged: vi.fn((cb) => {
+      triggerFloorChange = cb;
+      return () => { triggerFloorChange = null; };
+    }),
+    onReconnected: vi.fn((cb) => {
+      triggerReconnect = cb;
+      return () => { triggerReconnect = null; };
+    }),
   },
 }));
 
@@ -265,6 +276,7 @@ describe('FindParkingPage', () => {
 
   it('should synchronize live available spots from API and update in realtime when SignalR fires', async () => {
     mockOutdoorSlots = 55;
+    const loadLots = vi.spyOn(ParkingLotService, 'getParkingLots');
     render(
       <MemoryRouter>
         <FindParkingPage />
@@ -277,12 +289,22 @@ describe('FindParkingPage', () => {
     });
 
     // Simulate SignalR slot status changed with a car parking (slots drop to 54)
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockClear();
     mockOutdoorSlots = 54;
-    triggerSlotStatusChange?.();
+    triggerFloorChange?.('floor-b');
+    triggerSlotStatusChange?.({ parkingLotId: 'lot-outdoor', floorId: 'floor-b' });
 
     await waitFor(() => {
       expect(screen.getByText('54 chỗ trống')).toBeInTheDocument();
     });
+    expect(ParkingSpotService.getFacilityInfo).toHaveBeenCalledExactlyOnceWith('lot-outdoor');
+    expect(loadLots).not.toHaveBeenCalled();
+
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockClear();
+    triggerReconnect?.();
+    await waitFor(() => expect(ParkingSpotService.getFacilityInfo).toHaveBeenCalledTimes(4));
+    expect(loadLots).not.toHaveBeenCalled();
+    loadLots.mockRestore();
   });
 
   it('should display green color and exact available spots for available parking lot', async () => {

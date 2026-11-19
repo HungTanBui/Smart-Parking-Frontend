@@ -151,4 +151,67 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
       description: 'Xe 30A-123.45 được phép vào bãi.',
     });
   });
+
+  it('shows Sonner error naming the other lot and blocks confirm when check-in plate is already parked elsewhere', async () => {
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockResolvedValue({
+      ...MOCK_SCENARIOS.success.checkin,
+      licensePlate: '51K-882.99',
+      confidence: 96,
+      status: 'needs_review',
+      assignedSlot: '',
+      isParkedInOtherLot: true,
+      activeLotName: 'Bãi xe nhiều tầng A',
+      errorMessage: 'Xe 51K-882.99 hiện đang đỗ ở bãi khác: Bãi xe nhiều tầng A (Ô A-03).',
+    });
+    const toastError = vi.spyOn(toast, 'error');
+    const { container } = renderPage();
+    const input = container.querySelectorAll('input[type="file"]')[0] as HTMLInputElement;
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'cam.jpg', { type: 'image/jpeg' })] } });
+
+    expect(await screen.findByText('Đang ở Bãi xe nhiều tầng A')).toBeDefined();
+    expect(toastError).toHaveBeenCalledWith(
+      expect.stringContaining('Bãi xe nhiều tầng A'),
+      expect.objectContaining({ duration: 6000 })
+    );
+    const confirmBtn = screen.getByRole('button', { name: /Xác nhận Check-in/i }) as HTMLButtonElement;
+    expect(confirmBtn.disabled).toBe(true);
+  });
+
+  it('shows Sonner error naming the other lot when check-out plate is parked at another lot', async () => {
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockResolvedValue({
+      ...EMPTY_CHECKOUT_MOCK(),
+      licensePlate: '51K-882.99',
+      confidence: 96,
+      status: 'needs_review',
+      isParkedInOtherLot: true,
+      activeLotName: 'Bãi xe nhiều tầng A',
+      errorMessage: 'Xe 51K-882.99 hiện đang đỗ ở bãi khác: Bãi xe nhiều tầng A (Ô A-03).',
+    });
+    const toastError = vi.spyOn(toast, 'error');
+    const { container } = renderPage();
+    const inputs = container.querySelectorAll('input[type="file"]');
+    const checkoutInput = inputs[1] as HTMLInputElement;
+    URL.createObjectURL = vi.fn(() => 'blob:out');
+    fireEvent.change(checkoutInput, { target: { files: [new File(['x'], 'out.jpg', { type: 'image/jpeg' })] } });
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        expect.stringContaining('Bãi xe nhiều tầng A'),
+        expect.objectContaining({ duration: 6000 })
+      )
+    );
+  });
 });
+
+function EMPTY_CHECKOUT_MOCK() {
+  return {
+    ...MOCK_SCENARIOS.success.checkout,
+    sessionId: undefined,
+    entryLicensePlate: '',
+    entryFullImageUrl: '',
+    entryCroppedPlateUrl: '',
+    assignedSlot: '--',
+    estimatedFee: 0,
+  };
+}

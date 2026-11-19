@@ -76,7 +76,7 @@ export const BlendedStepperBlock: React.FC<BlendedStepperBlockProps> = ({
       className={`flex flex-col items-center w-12 sm:w-14 select-none ${className}`}
     >
       {/* Label above block */}
-      <div className="text-[10px] font-semibold text-[var(--text-muted)] tracking-wider uppercase mb-1 flex items-center gap-0.5">
+      <div className="text-[10px] font-semibold text-[var(--text-muted)] tracking-wider uppercase mb-0.5 flex items-center gap-0.5">
         <span>{label}</span>
         {stepNote && <span className="text-[9px] text-[var(--primary)] font-sans">({stepNote})</span>}
       </div>
@@ -87,7 +87,7 @@ export const BlendedStepperBlock: React.FC<BlendedStepperBlockProps> = ({
         onClick={onIncrement}
         disabled={disabled || !canIncrement}
         aria-label={`Tăng ${ariaLabel}`}
-        className="w-full h-5 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--primary)]/10 rounded-md disabled:opacity-20 disabled:hover:bg-transparent disabled:hover:text-[var(--text-muted)] disabled:cursor-not-allowed transition-colors cursor-pointer mb-1"
+        className="w-full h-4.5 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--primary)]/10 rounded-md disabled:opacity-20 disabled:hover:bg-transparent disabled:hover:text-[var(--text-muted)] disabled:cursor-not-allowed transition-colors cursor-pointer mb-0.5"
       >
         <ChevronUp className="size-3.5" />
       </button>
@@ -104,7 +104,7 @@ export const BlendedStepperBlock: React.FC<BlendedStepperBlockProps> = ({
           disabled={disabled}
           aria-label={ariaLabel}
           maxLength={maxLength}
-          className="w-full h-9 text-center font-sans font-bold text-sm sm:text-base leading-none bg-[var(--bg-surface)] dark:bg-slate-800 text-slate-900 dark:text-white border border-[var(--border-main)] dark:border-slate-700 hover:border-[var(--primary)]/50 focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/25 rounded-xl shadow-xs focus:outline-none transition-all select-all"
+          className="w-full h-8 text-center font-sans font-bold text-xs sm:text-sm leading-none bg-[var(--bg-surface)] dark:bg-slate-800 text-slate-900 dark:text-white border border-[var(--border-main)] dark:border-slate-700 hover:border-[var(--primary)]/50 focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/25 rounded-lg shadow-xs focus:outline-none transition-all select-all"
         />
       </div>
 
@@ -114,7 +114,7 @@ export const BlendedStepperBlock: React.FC<BlendedStepperBlockProps> = ({
         onClick={onDecrement}
         disabled={disabled || !canDecrement}
         aria-label={`Giảm ${ariaLabel}`}
-        className="w-full h-5 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--primary)]/10 rounded-md disabled:opacity-20 disabled:hover:bg-transparent disabled:hover:text-[var(--text-muted)] disabled:cursor-not-allowed transition-colors cursor-pointer mt-1"
+        className="w-full h-4.5 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--primary)]/10 rounded-md disabled:opacity-20 disabled:hover:bg-transparent disabled:hover:text-[var(--text-muted)] disabled:cursor-not-allowed transition-colors cursor-pointer mt-0.5"
       >
         <ChevronDown className="size-3.5" />
       </button>

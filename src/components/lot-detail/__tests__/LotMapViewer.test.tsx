@@ -67,7 +67,7 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
     ).toEqual({ kind: 'building', canonicalLotCode: 'bai-xe-nguyen-hue' });
   });
 
-  it('renders dedicated 2D maps and canonical 3D canvas props for Diagonal and Underground lots in LotMapViewer', () => {
+  it('renders dedicated 2D maps and canonical 3D canvas props for Diagonal and Underground lots in LotMapViewer', async () => {
     const diagonalGuid = '99999999-1111-2222-3333-444444444444';
     const { container, rerender } = render(
       <LotMapViewer
@@ -105,7 +105,7 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
       />
     );
 
-    const canvas = screen.getByTestId('mock-parking-canvas');
+    const canvas = await screen.findByTestId('mock-parking-canvas');
     expect(canvas).toHaveAttribute('data-lot-id', 'lot-diagonal');
     expect(canvas).toHaveAttribute('data-is-outdoor', 'false');
     expect(canvas).toHaveAttribute('data-theme', 'light');

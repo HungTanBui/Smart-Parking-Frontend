@@ -185,7 +185,7 @@ export const VnpayReturnPage: React.FC = () => {
       if (transaction?.paymentType === 'WalletTopup') {
         navigate('/wallet', { replace: true });
       } else {
-        navigate('/booking?tab=history', { replace: true });
+        navigate('/bookings', { replace: true });
       }
     }
   };
@@ -199,8 +199,8 @@ export const VnpayReturnPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
-      <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 relative overflow-hidden">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+      <div className="w-full max-w-lg bg-[var(--bg-surface)] rounded-3xl shadow-xl border border-[var(--border-main)] p-6 sm:p-8 relative overflow-hidden">
         {/* Top ambient color bar */}
         <div
           className={`absolute top-0 left-0 right-0 h-2.5 transition-colors duration-500 ${

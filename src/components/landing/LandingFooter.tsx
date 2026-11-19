@@ -4,7 +4,7 @@ import { ShieldCheck, Phone, Mail, MapPin } from 'lucide-react';
 
 export const LandingFooter: React.FC = () => {
   return (
-    <footer className="relative bg-[#f7fdf9] text-[#64748b] border-t border-[#d1fae5] pt-16 pb-20 text-xs">
+    <footer className="relative bg-[#f7fdf9] text-[#64748b] border-t border-[#d1fae5] pt-12 sm:pt-16 pb-24 lg:pb-20 text-xs">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
 
         {/* 4 Even Columns Grid */}

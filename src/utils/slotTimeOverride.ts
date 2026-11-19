@@ -62,6 +62,13 @@ export function resolveEffectiveSlotData(
 
   if (!overrideStatus) return baseLive;
 
+  if (overrideStatus === 'reserved_if_available') {
+    if (baseLive?.status && baseLive.status !== 'available') {
+      return baseLive;
+    }
+    return { status: 'reserved', plate: null };
+  }
+
   return {
     status: overrideStatus,
     // Hide occupied plate when previewing future time-range availability

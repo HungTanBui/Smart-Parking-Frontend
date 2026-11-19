@@ -42,7 +42,7 @@ export interface CreateVehicleRequest {
   vehicleType?: string; // "Car" (default)
   engineType?: VehicleType | string; // "ev" | "gas/oil" (default) | "hybrid" | "diesel"
   vehicleBrand: string;
-  vehicleModel: string;
+  vehicleModel?: string;
   customName?: string;
   vehicleColor?: string;
   autoPayment?: boolean;
@@ -91,6 +91,7 @@ export interface CertificateOcrResult {
 
 export interface RegisterVehicleDto extends CreateVehicleRequest {
   registrationCertificate?: File | null;
+  vehicleImage?: File | null;
 }
 
 /**
@@ -124,13 +125,14 @@ export function mapApiVehicleToDomain(raw: any, existingVehicle?: Vehicle): Vehi
   const provinceCode = normalized.slice(0, 2);
   const provinceName = VIETNAMESE_PROVINCES[provinceCode] || 'Việt Nam';
   const brand = String(raw.vehicleBrand || raw['vehicle brand'] || raw.brand || existingVehicle?.brand || 'Khác');
-  const model = String(raw.vehicleModel || raw['vehicle model'] || raw.model || existingVehicle?.model || 'Tiêu chuẩn');
+  const model = String(raw.vehicleModel || raw['vehicle model'] || raw.model || existingVehicle?.model || '').trim();
   const vehicleType = String(raw.vehicleType || existingVehicle?.vehicleType || 'Car');
   
   const rawNickname = raw.customName ?? raw['custom name'] ?? raw.nickname;
+  const fallbackDisplayName = [brand, model].filter(Boolean).join(' ') || 'Xe ô tô';
   const nickname = (rawNickname !== undefined && rawNickname !== null && String(rawNickname).trim() !== '')
     ? String(rawNickname).trim()
-    : (existingVehicle?.nickname || `${brand} ${model}`);
+    : (existingVehicle?.nickname || fallbackDisplayName);
     
   const rawColor = raw.vehicleColor ?? raw['vehicle color'] ?? raw.color;
   const color = (rawColor !== undefined && rawColor !== null && String(rawColor).trim() !== '')
@@ -332,22 +334,24 @@ export const vehicleService = {
       };
     }
 
-    if (!payload.vehicleBrand?.trim() || !payload.vehicleModel?.trim()) {
+    if (!payload.vehicleBrand?.trim()) {
       return {
         status: 400,
         success: false,
-        error: 'Vui lòng cung cấp đầy đủ Hãng xe và Dòng xe.',
+        error: 'Vui lòng cung cấp hãng xe.',
       };
     }
 
     try {
+      const brandTrimmed = payload.vehicleBrand.trim();
+      const modelTrimmed = payload.vehicleModel?.trim() || '';
       const requestBody = {
         licensePlate: payload.licensePlate,
         vehicleType: payload.vehicleType || 'Car',
         engineType: payload.engineType && payload.engineType !== 'unspecify' ? payload.engineType : 'gas/oil',
-        vehicleBrand: payload.vehicleBrand.trim(),
-        vehicleModel: payload.vehicleModel.trim(),
-        customName: payload.customName?.trim() || `Xe ${payload.vehicleBrand} ${payload.vehicleModel}`,
+        vehicleBrand: brandTrimmed,
+        vehicleModel: modelTrimmed || undefined,
+        customName: payload.customName?.trim() || (modelTrimmed ? `Xe ${brandTrimmed} ${modelTrimmed}` : `Xe ${brandTrimmed}`),
         vehicleColor: payload.vehicleColor?.trim() || 'Màu tiêu chuẩn',
         autoPayment: payload.autoPayment ?? true,
       };
@@ -654,7 +658,7 @@ export const vehicleService = {
   async registerVehicle(
     currentList: Vehicle[],
     dto: RegisterVehicleDto
-  ): Promise<{ success: boolean; vehicle?: Vehicle; conflict?: boolean; error?: string }> {
+  ): Promise<{ success: boolean; vehicle?: Vehicle; conflict?: boolean; error?: string; imageError?: string }> {
     // 1. Check max limit (BR-VEH-01: Max 10 vehicles)
     const personalVehicles = currentList.filter(v => !v.isShared);
     if (personalVehicles.length >= 10) {
@@ -702,6 +706,21 @@ export const vehicleService = {
         success: false,
         conflict: !!isConflict,
         error: result.error || 'Không thể đăng ký phương tiện.',
+      };
+    }
+
+    if (dto.vehicleImage && result.vehicle) {
+      const imageRes = await this.uploadVehicleImage(result.vehicle.id, dto.vehicleImage);
+      if (imageRes.success && imageRes.vehicle) {
+        return {
+          success: true,
+          vehicle: imageRes.vehicle,
+        };
+      }
+      return {
+        success: true,
+        vehicle: result.vehicle,
+        imageError: imageRes.error || 'Đã thêm xe nhưng chưa tải được ảnh xe lên. Bạn có thể thêm lại ảnh sau.',
       };
     }
 

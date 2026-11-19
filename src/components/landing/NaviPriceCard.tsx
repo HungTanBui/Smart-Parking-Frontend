@@ -25,7 +25,7 @@ const Amounts: React.FC<{ text: string }> = ({ text }) => (
   <>
     {text.split(/(\+?[\d.]+đ)/).map((part, i) =>
       /^\+?[\d.]+đ$/.test(part) ? (
-        <strong key={i} className="text-[#047857] font-bold whitespace-nowrap">{part}</strong>
+        <strong key={i} className="text-[var(--primary)] font-bold whitespace-nowrap">{part}</strong>
       ) : (
         <React.Fragment key={i}>{part}</React.Fragment>
       )
@@ -34,18 +34,17 @@ const Amounts: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const NaviPriceCard: React.FC<{ price: PriceReply }> = ({ price }) => (
-  <div className="-m-1 space-y-2">
-    <p className="font-extrabold text-[#0b3b2c] flex items-center gap-1.5">
-      <span aria-hidden="true">💰</span>
+  <div className="space-y-2">
+    <p className="font-semibold text-[var(--text-main)] flex items-center gap-1.5">
       <span>Bảng giá · {price.title}</span>
     </p>
-    <ul className="rounded-[12px] border border-[#d1fae5] bg-[#f8fefb] divide-y divide-[#e8f7ee] overflow-hidden">
+    <ul className="rounded-[12px] border border-[var(--border-main)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
       {price.rows.map((row) => (
-        <li key={row} className="px-3 py-1.5 text-[12.5px] leading-snug text-[#0b3b2c]">
+        <li key={row} className="px-3 py-1.5 text-[12.5px] leading-snug text-[var(--text-main)]">
           <Amounts text={row} />
         </li>
       ))}
     </ul>
-    {price.footer && <p className="text-[12.5px] text-[#0b3b2c]">{price.footer}</p>}
+    {price.footer && <p className="text-[12.5px] text-[var(--text-main)]">{price.footer}</p>}
   </div>
 );

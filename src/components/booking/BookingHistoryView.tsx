@@ -22,6 +22,7 @@ import {
   isPaidBookingCancellable,
 } from '@/services/api/booking.service';
 import { ConfirmDialog } from '@/components/admin/AdminUi';
+import { usePendingBookingStore } from '@/stores/usePendingBookingStore';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
@@ -52,12 +53,13 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   const [cancelNotice, setCancelNotice] = useState<string | null>(null);
   // Debounce search
   useEffect(() => {
+    if (searchTerm.trim() === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm.trim());
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   const loadData = useCallback(async () => {
     // A guest has no history: skip the call that would 401 and toast an error.
@@ -90,6 +92,9 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
     }
     try {
       await bookingService.cancelBooking(booking.id);
+      if (usePendingBookingStore.getState().pendingBooking?.id === booking.id) {
+        usePendingBookingStore.getState().clearPendingBooking();
+      }
       toast.success(`Đã hủy đặt chỗ ${booking.bookingCode}`);
       loadData();
     } catch (err: any) {
@@ -125,7 +130,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
     const effectiveStatus = getEffectiveBookingStatus(item);
     const cfg = BOOKING_STATUS_CONFIG[effectiveStatus] || BOOKING_STATUS_CONFIG.pending_payment;
     return (
-      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${cfg.badgeClass}`}>
+      <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap ${cfg.badgeClass}`}>
         {cfg.label}
       </span>
     );
@@ -133,6 +138,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
 
   const startItem = totalCount > 0 ? (page - 1) * pageSize + 1 : 0;
   const endItem = Math.min(page * pageSize, totalCount);
+  const firstVisiblePage = Math.max(1, Math.min(page - 2, totalPages - 4));
 
   if (!isLoggedIn) {
     return (
@@ -149,10 +155,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container/booking-history min-w-0 space-y-4">
       {/* Search and Filters Bar */}
       <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="relative flex-1 min-w-[240px] max-w-md">
+        <div className="relative w-full sm:flex-1 sm:min-w-[240px] sm:max-w-md">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]" />
           <input
             type="text"
@@ -164,7 +170,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         </div>
 
         {/* Status filter tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
           <button
             type="button"
             aria-pressed={statusFilter === 'all'}
@@ -172,7 +178,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('all');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'all'
+            className={`shrink-0 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'all'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
               }`}
@@ -186,7 +192,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('active');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'active'
+            className={`shrink-0 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'active'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
               }`}
@@ -200,7 +206,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('confirmed');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'confirmed'
+            className={`shrink-0 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'confirmed'
               ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
               }`}
@@ -214,7 +220,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('expired');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'expired'
+            className={`shrink-0 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'expired'
                 ? 'bg-slate-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
               }`}
@@ -228,7 +234,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('canceled');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'canceled' || statusFilter === 'cancelled'
+            className={`shrink-0 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'canceled' || statusFilter === 'cancelled'
                 ? 'bg-rose-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
               }`}
@@ -242,7 +248,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               setStatusFilter('pending_payment');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'pending_payment'
+            className={`shrink-0 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${statusFilter === 'pending_payment'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)]'
               }`}
@@ -252,7 +258,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           <button
             type="button"
             onClick={() => loadData()}
-            className="p-2 rounded-lg bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer ml-1"
+            className="shrink-0 p-2 rounded-lg bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer ml-1"
             title="Tải lại"
           >
             <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin text-[var(--primary)]' : ''}`} />
@@ -290,20 +296,20 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[var(--bg-surface-2)]/50 text-[var(--text-muted)] text-[11px] font-semibold uppercase tracking-wider border-b border-[var(--border-main)]">
+          <div className="@4xl/booking-history:overflow-x-auto">
+            <table className="block w-full text-left text-xs sm:text-sm @4xl/booking-history:table">
+              <thead className="hidden @4xl/booking-history:table-header-group bg-[var(--bg-surface-2)]/50 text-[var(--text-muted)] text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap border-b border-[var(--border-main)]">
                 <tr>
-                  <th className="px-4 py-3.5">Mã đặt chỗ</th>
-                  <th className="px-4 py-3.5">Bãi & Vị trí</th>
-                  <th className="px-4 py-3.5">Phương tiện</th>
-                  <th className="px-4 py-3.5">Thời gian đặt</th>
-                  <th className="px-4 py-3.5 text-right">Tổng phí</th>
-                  <th className="px-4 py-3.5 text-center">Trạng thái</th>
-                  <th className="px-4 py-3.5 text-right">Thao tác</th>
+                  <th className="px-3 py-3.5">Mã đặt chỗ</th>
+                  <th className="px-3 py-3.5">Bãi & Vị trí</th>
+                  <th className="px-3 py-3.5">Phương tiện</th>
+                  <th className="px-3 py-3.5">Thời gian đặt</th>
+                  <th className="px-3 py-3.5 text-right">Tổng phí</th>
+                  <th className="px-3 py-3.5 text-center">Trạng thái</th>
+                  <th className="px-3 py-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-main)]">
+              <tbody className="block @4xl/booking-history:table-row-group divide-y-0 @4xl/booking-history:divide-y divide-[var(--border-main)] p-3 @4xl/booking-history:p-0 space-y-3 @4xl/booking-history:space-y-0">
                 {items.map((b) => {
                   const effectiveStatus = getEffectiveBookingStatus(b);
                   const isUnpaid = effectiveStatus === 'pending_payment';
@@ -316,65 +322,95 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                   );
 
                   return (
-                    <tr key={b.id} className="hover:bg-[var(--bg-surface-2)]/30 transition-colors">
+                    <tr
+                      key={b.id}
+                      className="block @4xl/booking-history:table-row rounded-2xl @4xl/booking-history:rounded-none border border-[var(--border-main)] @4xl/booking-history:border-0 bg-[var(--bg-surface-2)]/30 @4xl/booking-history:bg-transparent p-3.5 @4xl/booking-history:p-0 space-y-2 @xl/booking-history:grid @xl/booking-history:grid-cols-2 @xl/booking-history:gap-x-5 @xl/booking-history:gap-y-2 @xl/booking-history:space-y-0 hover:bg-[var(--bg-surface-2)]/30 transition-colors"
+                    >
                       {/* Booking Code */}
-                      <td className="px-4 py-3.5 font-bold text-[var(--text-main)]">
-                        {b.bookingCode}
+                      <td
+                        data-label="Mã đặt chỗ"
+                        className="flex items-center justify-between gap-3 @4xl/booking-history:table-cell px-1 py-1 @4xl/booking-history:px-3 @4xl/booking-history:py-3.5 font-bold text-[var(--text-main)] before:content-[attr(data-label)] before:text-[11px] before:font-semibold before:text-[var(--text-muted)] @4xl/booking-history:before:content-none"
+                      >
+                        <span className="min-w-0 text-right [overflow-wrap:anywhere] @4xl/booking-history:whitespace-nowrap">{b.bookingCode}</span>
                       </td>
 
                       {/* Lot & Slot */}
-                      <td className="px-4 py-3.5">
-                        <div className="font-semibold text-[var(--text-main)]">{b.lotName}</div>
-                        <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5">
-                          <span className="font-bold text-[var(--primary)]">{b.slotCode}</span>
-                          <span>•</span>
-                          <span>{b.floorName}</span>
-                          {b.slotType === 'ev' && (
-                            <span className="text-[10px] px-1 py-0.2 rounded bg-blue-500/10 text-blue-500 font-semibold border border-blue-500/20">
-                              EV
-                            </span>
-                          )}
+                      <td
+                        data-label="Bãi & Vị trí"
+                        className="flex items-start justify-between gap-3 text-right @4xl/booking-history:text-left @4xl/booking-history:table-cell px-1 py-1 @4xl/booking-history:px-3 @4xl/booking-history:py-3.5 before:content-[attr(data-label)] before:text-[11px] before:font-semibold before:text-[var(--text-muted)] before:shrink-0 @4xl/booking-history:before:content-none"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[var(--text-main)] [overflow-wrap:anywhere]">{b.lotName}</div>
+                          <div className="text-xs text-[var(--text-muted)] flex flex-wrap items-center justify-end @4xl/booking-history:justify-start gap-1.5 mt-0.5">
+                            <span className="font-bold text-[var(--primary)]">{b.slotCode}</span>
+                            <span>•</span>
+                            <span>{b.floorName}</span>
+                            {b.slotType === 'ev' && (
+                              <span className="text-[10px] px-1 py-0.2 rounded bg-blue-500/10 text-blue-500 font-semibold border border-blue-500/20">
+                                EV
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 
                       {/* Vehicle with EV Tag (blue) */}
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold">{b.licensePlate}</span>
-                          {isEv && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25">
-                              EV
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-[var(--text-muted)] truncate max-w-[140px]">
-                          {b.vehicleModel}
+                      <td
+                        data-label="Phương tiện"
+                        className="flex items-start justify-between gap-3 text-right @4xl/booking-history:text-left @4xl/booking-history:table-cell px-1 py-1 @4xl/booking-history:px-3 @4xl/booking-history:py-3.5 before:content-[attr(data-label)] before:text-[11px] before:font-semibold before:text-[var(--text-muted)] before:shrink-0 @4xl/booking-history:before:content-none"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center justify-end @4xl/booking-history:justify-start gap-1.5">
+                            <span className="min-w-0 font-bold [overflow-wrap:anywhere] @4xl/booking-history:whitespace-nowrap">{b.licensePlate}</span>
+                            {isEv && (
+                              <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25">
+                                EV
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[var(--text-muted)] truncate max-w-[160px] @4xl/booking-history:max-w-[140px] ml-auto @4xl/booking-history:ml-0">
+                            {b.vehicleModel}
+                          </div>
                         </div>
                       </td>
 
                       {/* Date & Time (Showing both Start and End date) */}
-                      <td className="px-4 py-3.5">
-                        <div className="font-medium">
-                          {formatToDdMmYy(b.startDate || (b as any).date)} – {formatToDdMmYy(b.endDate || b.startDate || (b as any).date)}
-                        </div>
-                        <div className="text-xs text-[var(--text-muted)]">
-                          {b.startTime} – {b.endTime} ({((b.durationHours ?? 0) >= 720) ? '1 tháng' : `${b.durationHours ?? 0}h`})
+                      <td
+                        data-label="Thời gian đặt"
+                        className="flex items-start justify-between gap-3 text-right @4xl/booking-history:text-left @4xl/booking-history:table-cell px-1 py-1 @4xl/booking-history:px-3 @4xl/booking-history:py-3.5 before:content-[attr(data-label)] before:text-[11px] before:font-semibold before:text-[var(--text-muted)] before:shrink-0 @4xl/booking-history:before:content-none"
+                      >
+                        <div>
+                          <div className="font-medium tabular-nums @4xl/booking-history:whitespace-nowrap">
+                            {formatToDdMmYy(b.startDate || (b as any).date)} – {formatToDdMmYy(b.endDate || b.startDate || (b as any).date)}
+                          </div>
+                          <div className="text-xs text-[var(--text-muted)]">
+                            {b.startTime} – {b.endTime} ({((b.durationHours ?? 0) >= 720) ? '1 tháng' : `${b.durationHours ?? 0}h`})
+                          </div>
                         </div>
                       </td>
 
                       {/* Total Fee */}
-                      <td className="px-4 py-3.5 text-right font-bold text-[var(--text-main)]">
-                        {b.totalFee.toLocaleString('vi-VN')} đ
+                      <td
+                        data-label="Tổng phí"
+                        className="flex items-center justify-between gap-3 @4xl/booking-history:table-cell px-1 py-1 @4xl/booking-history:px-3 @4xl/booking-history:py-3.5 text-right font-bold text-[var(--text-main)] before:content-[attr(data-label)] before:text-[11px] before:font-semibold before:text-[var(--text-muted)] @4xl/booking-history:before:content-none"
+                      >
+                        <span className="whitespace-nowrap tabular-nums">{b.totalFee.toLocaleString('vi-VN')} đ</span>
                       </td>
 
                       {/* Status */}
-                      <td className="px-4 py-3.5 text-center">
+                      <td
+                        data-label="Trạng thái"
+                        className="flex items-center justify-between gap-3 @4xl/booking-history:table-cell px-1 py-1 @4xl/booking-history:px-3 @4xl/booking-history:py-3.5 @4xl/booking-history:text-center before:content-[attr(data-label)] before:text-[11px] before:font-semibold before:text-[var(--text-muted)] @4xl/booking-history:before:content-none"
+                      >
                         {getStatusBadge(b)}
                       </td>
 
                       {/* Actions */}
-                      <td className="px-4 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td
+                        data-label="Thao tác"
+                        className="flex items-center justify-between gap-3 @xl/booking-history:col-span-2 @4xl/booking-history:table-cell px-1 pt-2 pb-0.5 @4xl/booking-history:px-3 @4xl/booking-history:py-3.5 border-t border-[var(--border-main)] @4xl/booking-history:border-0 text-right before:content-[attr(data-label)] before:text-[11px] before:font-semibold before:text-[var(--text-muted)] @4xl/booking-history:before:content-none"
+                      >
+                        <div className="inline-flex min-w-0 max-w-36 items-center justify-end gap-1.5">
                           {isUnpaid && (
                             <button
                               type="button"
@@ -382,8 +418,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                               className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/30 text-xs font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
                               title="Tiếp tục thanh toán"
                             >
-                              <CreditCard className="size-3.5" />
-                              <span>Tiếp tục thanh toán</span>
+                              <CreditCard className="size-3.5 shrink-0" />
+                              <span className="text-left leading-tight">Tiếp tục thanh toán</span>
                             </button>
                           )}
 
@@ -405,7 +441,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                                 setCancelError(null);
                                 setCancelTarget(b);
                               }}
-                              className="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/30 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                              className="px-2.5 py-1.5 rounded-lg whitespace-nowrap bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/30 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
                               aria-label={`Huỷ vé ${b.bookingCode}`}
                             >
                               Huỷ vé
@@ -429,7 +465,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               <strong className="text-[var(--text-main)]">{totalCount}</strong> lượt đặt chỗ
             </div>
 
-            <div className="flex items-center gap-1.5" role="navigation" aria-label="Phân trang lịch sử">
+            <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5" role="navigation" aria-label="Phân trang lịch sử">
               <button
                 type="button"
                 onClick={() => setPage(1)}
@@ -451,12 +487,13 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               </button>
 
               <div className="flex items-center gap-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => {
+                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => firstVisiblePage + i).map((num) => {
                   const isActive = num === page;
                   return (
                     <button
                       key={num}
                       type="button"
+                      aria-current={isActive ? 'page' : undefined}
                       onClick={() => setPage(num)}
                       className={`min-w-7 h-7 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${isActive
                           ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'

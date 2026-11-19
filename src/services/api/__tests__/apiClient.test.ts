@@ -213,6 +213,40 @@ describe('apiClient and request utility', () => {
       // Act & Assert
       await expect(request('/unknown-fail')).rejects.toThrow('Custom exception');
     });
+
+    it('should deduplicate concurrent identical GET requests and still execute sequential calls', async () => {
+      // Arrange
+      let resolvePending!: (val: unknown) => void;
+      const firstResponsePromise = new Promise((resolve) => {
+        resolvePending = resolve;
+      });
+      const mockFetch = vi
+        .fn()
+        .mockReturnValueOnce(firstResponsePromise)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ success: true, message: 'OK', data: { seq: 2 } }),
+        });
+      global.fetch = mockFetch as unknown as typeof fetch;
+
+      // Act: concurrent identical GET calls
+      const reqA = request('/dedup-check');
+      const reqB = request('/dedup-check');
+      resolvePending({
+        ok: true,
+        json: async () => ({ success: true, message: 'OK', data: { seq: 1 } }),
+      });
+      const [resA, resB] = await Promise.all([reqA, reqB]);
+
+      // Sequential call after settlement should issue a fresh fetch
+      const resC = await request('/dedup-check');
+
+      // Assert
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(resA.data).toEqual({ seq: 1 });
+      expect(resB.data).toEqual({ seq: 1 });
+      expect(resC.data).toEqual({ seq: 2 });
+    });
   });
 
   describe('apiClient HTTP helper methods', () => {

@@ -6,6 +6,7 @@ import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
+import PendingBookingBanner from '@/components/booking/PendingBookingBanner';
 import MapToolbar from '@/components/lot-detail/MapToolbar';
 import TimeRangeFilterBar from '@/components/lot-detail/TimeRangeFilterBar';
 import { type SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
@@ -35,6 +36,22 @@ function formatLocalDateStr(d: Date): string {
 
 function formatLocalTimeStr(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function buildUpcomingScheduleOverrides(
+  schedules: SlotBookedInterval[],
+  nowMs = Date.now()
+): Record<string, string> | null {
+  const overrides: Record<string, string> = {};
+  let upcomingCount = 0;
+  for (const item of schedules) {
+    const endMs = Date.parse(item.endTime);
+    if (Number.isNaN(endMs) || endMs > nowMs) {
+      setSlotOverrideKeys(overrides, item.slotCode, 'reserved_if_available', extractSlotFloorNumber(item.slotCode));
+      upcomingCount++;
+    }
+  }
+  return upcomingCount > 0 ? overrides : null;
 }
 
 function getDefaultTimeFilterWindow(now = new Date()) {
@@ -451,15 +468,20 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   const [isLoadingTimeFilter, setIsLoadingTimeFilter] = useState(false);
   const [timeFilterError, setTimeFilterError] = useState<string | null>(null);
   const [slotStatusOverrides, setSlotStatusOverrides] = useState<Record<string, string> | null>(null);
+  const [upcomingScheduleOverrides, setUpcomingScheduleOverrides] = useState<Record<string, string> | null>(null);
   const [filteredAvailableCount, setFilteredAvailableCount] = useState<number | null>(null);
   const [lotSchedules, setLotSchedules] = useState<SlotBookedInterval[]>([]);
   const [hasLoadedSchedules, setHasLoadedSchedules] = useState(false);
   const [loadedScheduleKey, setLoadedScheduleKey] = useState<string | null>(null);
 
   const isTimeFilterActive = Boolean(appliedTimeWindow);
-  const resolvedLotLookupKey =
-    facilityInfo?.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(facilityInfo.id)
-      ? facilityInfo.id
+  const effectiveSlotStatusOverrides = isTimeFilterActive ? slotStatusOverrides : upcomingScheduleOverrides;
+  const isUuid = (v?: string | null): v is string =>
+    Boolean(v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v));
+  const resolvedLotLookupKey = isUuid(facilityInfo?.id)
+    ? facilityInfo!.id
+    : isStaff && isUuid(staffMatchedLot?.id)
+      ? staffMatchedLot!.id
       : lotCode;
 
   const applyTimeRangeFilter = useCallback(
@@ -618,39 +640,117 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     }
   }, [isStaff, searchParams, applyTimeRangeFilter]);
 
+  const isTimeFilterActiveRef = React.useRef(isTimeFilterActive);
+  useEffect(() => {
+    isTimeFilterActiveRef.current = isTimeFilterActive;
+  }, [isTimeFilterActive]);
+
+  const activeLotLookupKeyRef = React.useRef(resolvedLotLookupKey);
+  useEffect(() => {
+    activeLotLookupKeyRef.current = resolvedLotLookupKey;
+  }, [resolvedLotLookupKey]);
+
+  const currentFloorRef = React.useRef(currentFloor);
+  useEffect(() => {
+    currentFloorRef.current = currentFloor;
+  }, [currentFloor]);
+
+  const refreshLiveSchedules = useCallback(async () => {
+    if (isTimeFilterActiveRef.current || !resolvedLotLookupKey) return;
+    const lookupKeyAtCall = resolvedLotLookupKey;
+    const nowDate = new Date();
+    const dayStart = new Date(`${formatLocalDateStr(nowDate)}T00:00:00`);
+    const plus24h = new Date(nowDate.getTime() + 24 * 60 * 60_000);
+
+    try {
+      const schedules = await bookingService.getSlotSchedules(
+        lookupKeyAtCall,
+        dayStart.toISOString(),
+        plus24h.toISOString()
+      );
+      if (isTimeFilterActiveRef.current || activeLotLookupKeyRef.current !== lookupKeyAtCall) {
+        return;
+      }
+
+      const nextOverrides = buildUpcomingScheduleOverrides(schedules);
+      setLotSchedules(schedules);
+      setHasLoadedSchedules(true);
+      setUpcomingScheduleOverrides(nextOverrides);
+
+      if (nextOverrides) {
+        setSelectedSpot((prev) => {
+          if (!prev || isTimeFilterActiveRef.current || prev.status !== 'available') return prev;
+          const next = resolveEffectiveSlotData(
+            { status: prev.status, plate: prev.vehicle?.plate },
+            nextOverrides,
+            prev.id,
+            currentFloorRef.current
+          );
+          return next && next.status !== prev.status ? { ...prev, status: next.status } : prev;
+        });
+      }
+    } catch {
+      // Keep UI quiet when schedule endpoint is unavailable or offline
+    }
+  }, [resolvedLotLookupKey]);
+
+  const refreshLiveSchedulesRef = React.useRef(refreshLiveSchedules);
+  useEffect(() => {
+    refreshLiveSchedulesRef.current = refreshLiveSchedules;
+  }, [refreshLiveSchedules]);
+
+  useEffect(() => {
+    setUpcomingScheduleOverrides(null);
+  }, [resolvedLotLookupKey]);
+
+  // Keep live map synced with upcoming reservations (Customer & Staff) every 30s and on window focus/visibility
+  useEffect(() => {
+    if (isTimeFilterActive || !resolvedLotLookupKey) return;
+
+    void refreshLiveSchedules();
+
+    const intervalId = window.setInterval(() => {
+      void refreshLiveSchedules();
+    }, 30_000);
+
+    const handleFocus = () => {
+      void refreshLiveSchedules();
+    };
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        void refreshLiveSchedules();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isTimeFilterActive, resolvedLotLookupKey, refreshLiveSchedules]);
+
   const currentScheduleKey =
-    !isStaff && selectedSpot && !isTimeFilterActive
+    selectedSpot && !isTimeFilterActive
       ? `${resolvedLotLookupKey}|${todayStr}|${selectedSpot.id}`
       : null;
-  const isLoadingSchedules = Boolean(currentScheduleKey && loadedScheduleKey !== currentScheduleKey);
+  const isLoadingSchedules = Boolean(currentScheduleKey && !hasLoadedSchedules && loadedScheduleKey !== currentScheduleKey);
 
-  // Lazily fetch today's schedules when a user selects a slot in live mode so booked hours remain visible
+  // Refresh schedules when selecting a slot in live mode so booked hours stay current for Customer & Staff
   useEffect(() => {
     if (!currentScheduleKey) return;
 
     let cancelled = false;
-    const dayStart = new Date(`${todayStr}T00:00:00`);
-    const dayEnd = new Date(`${todayStr}T23:59:59`);
-
-    bookingService
-      .getSlotSchedules(resolvedLotLookupKey, dayStart.toISOString(), dayEnd.toISOString())
-      .then((schedules) => {
-        if (!cancelled) {
-          setLotSchedules(schedules);
-          setHasLoadedSchedules(true);
-        }
-      })
-      .catch(() => {
-        // Keep UI quiet when schedule endpoint is unavailable or offline
-      })
-      .finally(() => {
-        if (!cancelled) setLoadedScheduleKey(currentScheduleKey);
-      });
+    void refreshLiveSchedules().finally(() => {
+      if (!cancelled) setLoadedScheduleKey(currentScheduleKey);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [currentScheduleKey, resolvedLotLookupKey, todayStr]);
+  }, [currentScheduleKey, refreshLiveSchedules]);
 
   // Filter booked schedules for the currently selected spot
   const selectedSpotSchedules = React.useMemo(() => {
@@ -751,6 +851,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
         if (info) setFacilityInfo(info);
       });
+      if (!isTimeFilterActiveRef.current) {
+        void refreshLiveSchedulesRef.current();
+      }
     });
 
     return () => {
@@ -905,12 +1008,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     : null;
 
   return (
-    <div className="w-full h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">
+    <div className="w-full h-screen supports-[height:100dvh]:h-[100dvh] flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">
       {/* 1. Header (Navbar chuẩn theo thiết kế SPACEIN) */}
       <LotDetailHeader activeTab={isStaff ? "map" : "find"} />
+      {!isStaff && <PendingBookingBanner variant="strip" />}
 
       {/* 2. Main Center Split (Sidebar + Canvas luôn hiển thị trên màn hình chính) */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative pb-16 md:pb-0">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative pb-15 lg:pb-0">
         {/* Left Sidebar: Hiển thị nội dung theo Tab [Tổng quan] [Bảng giá] */}
         <LotDetailSidebar
           facilityInfo={facilityInfo}
@@ -1019,7 +1123,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
 
             {/* Floating Floor Selector at Top Right */}
-            <div className="absolute top-1.5 md:top-2 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
+            <div className="absolute top-1.5 md:top-2 right-2.5 sm:right-4 md:right-6 z-20 flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-20px)]">
               {viewMode !== '2d' && floorList.length > 1 && (
                 <button
                   onClick={() => handleFloorChange(null)}
@@ -1060,7 +1164,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               focusSlot={focusSlot}
               theme={theme}
               isStaff={isStaff}
-              slotStatusOverrides={slotStatusOverrides}
+              slotStatusOverrides={effectiveSlotStatusOverrides}
               className="w-full h-full"
               onSlotSelect={(slot, kind) => {
                 if (!slot) {
@@ -1078,7 +1182,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   const cleanId = cleanSlotCode(slot.id);
                   const eff = resolveEffectiveSlotData(
                     { status: slot.status, plate: slot.vehicle?.plate },
-                    slotStatusOverrides,
+                    effectiveSlotStatusOverrides,
                     cleanId,
                     slot.floorIndex ?? currentFloor
                   );

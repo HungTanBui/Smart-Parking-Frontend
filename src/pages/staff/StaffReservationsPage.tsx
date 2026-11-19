@@ -1,0 +1,164 @@
+import { useEffect, useState } from 'react';
+import { CalendarCheck, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import { BOOKING_STATUS_CONFIG } from '@/domain/entities/booking.entity';
+import { ApiError } from '@/services/api/apiClient';
+import { bookingService } from '@/services/api/booking.service';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { useUserStore } from '@/stores/useUserStore';
+
+const dateTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+const statuses: Record<string, { label: string; style: string }> = {
+  pending: { label: 'Chờ thanh toán', style: BOOKING_STATUS_CONFIG.pending_payment.badgeClass },
+  confirmed: { label: 'Đã xác nhận', style: BOOKING_STATUS_CONFIG.confirmed.badgeClass },
+  completed: { label: 'Đã vào bãi', style: BOOKING_STATUS_CONFIG.active.badgeClass },
+  cancelled: { label: 'Đã hủy', style: BOOKING_STATUS_CONFIG.cancelled.badgeClass },
+  expired: { label: 'Hết hạn', style: BOOKING_STATUS_CONFIG.expired.badgeClass },
+  failed: { label: 'Thất bại', style: BOOKING_STATUS_CONFIG.canceled.badgeClass },
+};
+
+const columns = ['Mã đặt chỗ', 'Biển số', 'Ô đỗ', 'Bắt đầu', 'Kết thúc', 'Trạng thái'];
+const controlClass = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] px-3 text-xs font-semibold hover:bg-[var(--bg-surface-hover)] disabled:opacity-40';
+type ReservationPage = Awaited<ReturnType<typeof bookingService.getStaffReservations>>;
+
+function ReservationsTable({ lotId, lotName }: { lotId: string; lotName: string }) {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [data, setData] = useState<ReservationPage>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    bookingService.getStaffReservations(lotId, page, query, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setData(null);
+        setError(cause instanceof ApiError && cause.status === 403
+          ? 'Bạn chỉ có thể xem đặt chỗ tại bãi đang trực.'
+          : 'Không thể tải danh sách đặt chỗ. Vui lòng thử lại.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [lotId, page, query, revision]);
+
+  const totalPages = data?.totalPages || 1;
+
+  return (
+    <>
+      <span className="w-fit rounded-full border border-[var(--border-main)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold">{lotName}</span>
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setPage(1);
+          setQuery(search.trim());
+          setError('');
+          setLoading(true);
+          setRevision((value) => value + 1);
+        }}
+      >
+        <label className="relative min-w-44 flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+          <input
+            aria-label="Tìm đặt chỗ"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Mã đặt chỗ, biển số hoặc ô đỗ"
+            className="h-9 w-full rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] pr-3 pl-9 text-sm"
+          />
+        </label>
+        <button type="submit" className={controlClass}>Tìm</button>
+        <button type="button" className={controlClass} disabled={loading} onClick={() => {
+          setError('');
+          setLoading(true);
+          setRevision((value) => value + 1);
+        }}>
+          <RefreshCw className="size-3.5" aria-hidden="true" /> Làm mới
+        </button>
+      </form>
+
+      <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm" aria-label="Danh sách đặt chỗ" aria-busy={loading}>
+            <thead className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]">
+              <tr>{columns.map((column) => (
+                <th key={column} scope="col" className="px-4 py-3 text-xs font-semibold whitespace-nowrap">{column}</th>
+              ))}</tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-main)]">
+              {loading || error || !data?.items.length ? (
+                <tr><td colSpan={columns.length} className="px-4 py-10 text-center text-[var(--text-muted)]">
+                  <span role={error ? 'alert' : 'status'}>
+                    {loading ? 'Đang tải đặt chỗ…' : error || 'Không tìm thấy lượt đặt chỗ.'}
+                  </span>
+                </td></tr>
+              ) : data.items.map((item) => {
+                const status = statuses[item.status.toLowerCase() === 'pending' && item.remainingHoldSeconds === 0
+                  ? 'expired' : item.status.toLowerCase()];
+                return (
+                  <tr key={item.id} className="whitespace-nowrap hover:bg-[var(--bg-surface-hover)]">
+                    <th scope="row" className="px-4 py-3 font-semibold">{item.reservationCode}</th>
+                    <td className="px-4 py-3 font-semibold">{item.plateNumber}</td>
+                    <td className="px-4 py-3">{item.slotCode}</td>
+                    <td className="px-4 py-3 tabular-nums">{dateTime.format(new Date(item.startTime))}</td>
+                    <td className="px-4 py-3 tabular-nums">{dateTime.format(new Date(item.endTime))}</td>
+                    <td className="px-4 py-3"><span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-semibold ${status?.style || ''}`}>
+                      {status?.label || 'Chưa xác định'}
+                    </span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {data && !loading && !error && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] px-4 py-3 text-xs text-[var(--text-muted)]">
+            <span>{data.totalCount} lượt · Trang {page}/{totalPages}</span>
+            <div className="flex gap-2">
+              <button type="button" className={controlClass} disabled={page <= 1} onClick={() => { setLoading(true); setPage(page - 1); }}>
+                <ChevronLeft className="size-3.5" aria-hidden="true" /> Trước
+              </button>
+              <button type="button" className={controlClass} disabled={page >= totalPages} onClick={() => { setLoading(true); setPage(page + 1); }}>
+                Sau <ChevronRight className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+export default function StaffReservationsPage() {
+  const assignedLots = useUserStore((state) => state.assignedLots);
+  const activeLotId = useParkingLotStore((state) => state.activeLotId);
+  const lot = assignedLots.find(({ id }) => id === activeLotId) ?? assignedLots[0];
+
+  return (
+    <div className="flex min-h-screen w-full flex-col bg-[var(--bg-page)] text-[var(--text-main)]">
+      <LotDetailHeader activeTab="reservations" />
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 pt-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">Danh sách đặt chỗ</h1>
+        {lot ? <ReservationsTable key={lot.id} lotId={lot.id} lotName={lot.name} /> : (
+          <div className="grid justify-items-center gap-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-12 text-center text-sm text-[var(--text-muted)]">
+            <CalendarCheck className="size-6" aria-hidden="true" />
+            Chưa có bãi trực được phân công.
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

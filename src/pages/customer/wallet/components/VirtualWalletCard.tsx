@@ -48,7 +48,7 @@ export const VirtualWalletCard: React.FC<VirtualWalletCardProps> = ({
       style={{ background: 'var(--wallet-card-bg)' }}
     >
       {/* Top Header: Balance Label & Status Pill */}
-      <div className="relative z-10 flex items-center justify-between">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white/20 border border-white/25 flex items-center justify-center text-white shrink-0 shadow-xs">
             <Wallet size={14} />
@@ -87,7 +87,7 @@ export const VirtualWalletCard: React.FC<VirtualWalletCardProps> = ({
       <div className="relative z-10 my-auto py-2 flex items-center justify-center">
         <div className="flex items-center gap-2.5">
           <div className="flex items-baseline gap-1">
-            <span className="text-5xl sm:text-6xl font-black text-white tracking-tight tabular-nums leading-none">
+            <span className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight tabular-nums leading-none">
               {wallet.hideBalance ? '••••••••' : wallet.balance.toLocaleString('vi-VN')}
             </span>
             <span className="text-2xl sm:text-3xl font-bold text-white/95 underline decoration-2 underline-offset-4 leading-none">

@@ -73,7 +73,7 @@ export const LandingNavbar: React.FC = () => {
         {isLoggedIn ? (
           <button
             onClick={() => navigate(homePathForRole(role))}
-            className="btn-landing-green-sweep-white self-stretch px-6 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none"
+            className="btn-landing-green-sweep-white self-stretch px-4 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none"
             style={{ border: 'none', height: 'calc(100%)', marginBottom: '-2px' }}
           >
             <span>Trang chủ</span>
@@ -83,7 +83,7 @@ export const LandingNavbar: React.FC = () => {
             {/* Login Text (no background, hover text only) */}
             <button
               onClick={() => navigate('/login')}
-              className="self-center text-sm font-semibold text-gray-700 hover:text-[#1b5e20] transition-colors px-3 sm:px-4 py-2 mr-2 sm:mr-3 cursor-pointer"
+              className="self-center text-xs sm:text-sm font-semibold text-gray-700 hover:text-[#1b5e20] transition-colors px-2.5 sm:px-4 py-2 mr-1 sm:mr-3 cursor-pointer whitespace-nowrap"
             >
               Đăng nhập
             </button>
@@ -91,7 +91,7 @@ export const LandingNavbar: React.FC = () => {
             {/* Register Button: Docked flush right, top, and bottom with 0 white margin or bottom seam */}
             <button
               onClick={() => navigate('/register')}
-              className="btn-landing-green-sweep-white self-stretch px-6 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none"
+              className="btn-landing-green-sweep-white self-stretch px-4 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none whitespace-nowrap"
               style={{ border: 'none', height: 'calc(100%)', marginBottom: '-2px' }}
             >
               <span>Đăng ký</span>

@@ -78,9 +78,9 @@ export const WalletUtilitiesGrid: React.FC<WalletUtilitiesGridProps> = ({
       </div>
 
       {/* Thẻ Tiện ích: Chiều cao bằng với bên Loyalty */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-sm flex flex-col justify-center min-h-[260px] sm:min-h-[280px]">
+      <div className="p-4 sm:p-5 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-sm flex flex-col justify-center min-h-[200px] sm:min-h-[280px]">
         {/* Grid: Tiện ích - Đồng bộ 1 dạng: bg xanh lá, icon màu trắng */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 content-center py-1">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3 content-center py-1">
           {utilities.map((item) => {
             const Icon = item.icon;
             return (

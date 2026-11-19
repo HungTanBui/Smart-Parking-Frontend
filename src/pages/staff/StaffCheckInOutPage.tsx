@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { LogIn, LogOut, ShieldAlert, ChevronDown } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -14,7 +14,6 @@ import { BookingReservation } from '@/domain/entities/booking.entity';
 import {
   checkinService,
   lotAccessErrorMessage,
-  ParkingSessionSummary,
   RecognitionResult,
   RecognitionState,
 } from '@/services/api/checkin.service';
@@ -62,6 +61,13 @@ async function urlToFile(url: string, fileName: string): Promise<File | null> {
   } catch {
     return null;
   }
+}
+
+function formatOtherLotMessage(plate: string, lotName?: string | null, slotCode?: string | null): string {
+  const slotSuffix = slotCode ? ` (Ô ${slotCode})` : '';
+  return lotName
+    ? `Xe ${plate} hiện đang đỗ ở bãi khác: ${lotName}${slotSuffix}.`
+    : `Xe ${plate} hiện đang đỗ ở bãi khác${slotSuffix}.`;
 }
 
 export interface StaffCheckInOutPageProps {
@@ -119,10 +125,45 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [checkOutRawFile, setCheckOutRawFile] = useState<File | null>(null);
   const [submittingOut, setSubmittingOut] = useState(false);
   const [plateMismatchPrompt, setPlateMismatchPrompt] = useState(false);
-  const [cashPaidSessionIds, setCashPaidSessionIds] = useState<Set<string>>(new Set());
+  const [checkoutReceipt, setCheckoutReceipt] = useState<{
+    sessionId: string;
+    plate: string;
+    amount: number;
+    lotId?: string;
+    paid: boolean;
+  } | null>(null);
+  const receiptAtCurrentLot = checkoutReceipt?.lotId === effectiveLotId ? checkoutReceipt : null;
   // Bumped after a confirmed check-in; the effect below then moves focus to the lane's first control.
   const [laneResetTick, setLaneResetTick] = useState(0);
   const lookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const checkoutRequestRef = useRef(0);
+  const checkInLookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestCheckInPlateRef = useRef<string>('');
+
+  useEffect(() => {
+    return () => {
+      if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+      if (checkInLookupTimerRef.current) clearTimeout(checkInLookupTimerRef.current);
+    };
+  }, []);
+
+  const clearCheckOutLane = useCallback(() => {
+    checkoutRequestRef.current += 1;
+    if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+    setCheckOutState('empty');
+    setCheckOutFile(null);
+    setCheckOutRawFile(null);
+    setCheckOutData(EMPTY_RESULT);
+  }, []);
+
+  const clearCheckInLane = () => {
+    if (checkInLookupTimerRef.current) clearTimeout(checkInLookupTimerRef.current);
+    latestCheckInPlateRef.current = '';
+    setCheckInState('empty');
+    setCheckInFile(null);
+    setCheckInRawFile(null);
+    setCheckInData(EMPTY_RESULT);
+  };
 
   useEffect(() => {
     if (laneResetTick === 0) return;
@@ -167,10 +208,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         setCheckInRawFile(null);
         setCheckInData(EMPTY_RESULT);
 
-        setCheckOutState('empty');
-        setCheckOutFile(null);
-        setCheckOutRawFile(null);
-        setCheckOutData(EMPTY_RESULT);
+        clearCheckOutLane();
       }
     });
 
@@ -178,7 +216,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       unsub();
       SignalRService.leaveStaffGroup(userId);
     };
-  }, [userId, setActiveLot, fetchProfile, fetchAssignedLots]);
+  }, [userId, setActiveLot, fetchProfile, fetchAssignedLots, clearCheckOutLane]);
 
   // Reset dữ liệu 2 làn khi bãi trực thay đổi
   const prevLotIdRef = useRef<string | undefined>(effectiveLotId);
@@ -189,13 +227,10 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       setCheckInRawFile(null);
       setCheckInData(EMPTY_RESULT);
 
-      setCheckOutState('empty');
-      setCheckOutFile(null);
-      setCheckOutRawFile(null);
-      setCheckOutData(EMPTY_RESULT);
+      clearCheckOutLane();
     }
     prevLotIdRef.current = effectiveLotId;
-  }, [effectiveLotId]);
+  }, [effectiveLotId, clearCheckOutLane]);
 
   // Tự động kiểm tra xe vào xem đã tồn tại phiên đang đỗ trong bãi hay chưa
   useEffect(() => {
@@ -248,8 +283,11 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
     try {
       const res = await checkinService.recognizeVehiclePlate(file, 'checkin', effectiveLotId);
+      const resolvedTicketType = res.ticketType || 'Vãng lai';
+      latestCheckInPlateRef.current = res.licensePlate?.trim() || '';
       setCheckInData({
         ...res,
+        ticketType: resolvedTicketType,
         fullImageUrl: localUrl,
         croppedPlateUrl: res.croppedPlateUrl || localUrl,
       });
@@ -259,6 +297,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         toast.warning(
           res.errorMessage ||
           'Chưa đọc rõ biển số tự động, vui lòng kiểm tra hoặc nhập biển số.'
+        );
+      } else if (res.isParkedInOtherLot) {
+        setCheckInState(res.confidence < 80 ? 'low_confidence' : 'success');
+        toast.error(
+          res.errorMessage || formatOtherLotMessage(res.licensePlate, res.activeLotName),
+          { duration: 6000 }
         );
       } else if (res.barrierOpened) {
         setCheckInState('success');
@@ -278,6 +322,11 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         setCheckInState('success');
         if (res.errorMessage) {
           toast.warning(res.errorMessage);
+        } else if (resolvedTicketType === 'Đặt trước' || resolvedTicketType === 'Vé tháng') {
+          const ticketLabel = resolvedTicketType === 'Đặt trước' ? 'Booking' : 'Vé tháng';
+          toast.success(
+            `Đã nhận diện xe ${ticketLabel}: ${res.licensePlate}${res.assignedSlot ? ` (Ô ${res.assignedSlot})` : ''}`
+          );
         } else {
           toast.success(`Đã nhận diện xe vào: ${res.licensePlate}`);
         }
@@ -316,6 +365,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   // Upload ảnh Làn Ra -> [POST /api/v1/sessions/recognize]
   // Chỉ hiện ảnh ở phần xe vào nếu phiên xe vào thật sự có tồn tại trong hệ thống
   const handleUploadCheckOut = async (file: File) => {
+    if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+    const requestId = ++checkoutRequestRef.current;
     const localUrl = URL.createObjectURL(file);
     setCheckOutFile(file.name);
     setCheckOutRawFile(file);
@@ -330,6 +381,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
     try {
       const res = await checkinService.recognizeVehiclePlate(file, 'checkout', effectiveLotId);
+      if (requestId !== checkoutRequestRef.current) return;
 
       setCheckOutData({
         ...res,
@@ -346,6 +398,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           res.errorMessage ||
           'Chưa nhận diện được biển số xe ra, vui lòng nhập biển số để đối chiếu.'
         );
+      } else if (res.isParkedInOtherLot) {
+        setCheckOutState('low_confidence');
+        toast.error(
+          res.errorMessage || formatOtherLotMessage(res.licensePlate, res.activeLotName),
+          { duration: 6000 }
+        );
       } else if (!res.entryFullImageUrl) {
         setCheckOutState('low_confidence');
         toast.warning(
@@ -361,16 +419,11 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         setCheckOutState('success');
         toast.success(`Đã đối chiếu khớp biển số xe ra: ${res.licensePlate}`);
       }
-      if (res.licensePlate) {
-        void attachSessionAndFee(res.licensePlate.trim());
-      }
     } catch (err) {
+      if (requestId !== checkoutRequestRef.current) return;
       const lotMessage = lotAccessErrorMessage(err);
       if (lotMessage) {
-        setCheckOutState('empty');
-        setCheckOutFile(null);
-        setCheckOutRawFile(null);
-        setCheckOutData(EMPTY_RESULT);
+        clearCheckOutLane();
         toast.error(lotMessage);
         return;
       }
@@ -378,37 +431,6 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       setCheckOutData(recognitionFailure(localUrl, 'Không nhận diện được biển số xe ra.'));
       toast.error('Không nhận diện được biển số xe ra. Vui lòng nhập biển số bằng tay hoặc thử lại.');
     }
-  };
-
-  // The fee shown at check-out is the backend estimate (the backend recomputes it on confirm); on failure we say so instead of showing 0 đ.
-  const applyFoundSession = async (found: ParkingSessionSummary) => {
-    setCheckOutData((curr) => ({
-      ...curr,
-      sessionId: found.id,
-      entryLicensePlate: found.entryLicensePlate,
-      entryFullImageUrl: found.entryFullImageUrl || '',
-      entryCroppedPlateUrl: found.entryCroppedPlateUrl || '',
-      checkInDate: found.checkInDate,
-      checkInTime: found.checkInTime,
-      assignedSlot: found.assignedSlotCode,
-      totalDuration: found.totalDuration,
-      estimatedFee: 0,
-      feeUnavailable: false,
-    }));
-    const fee =
-      effectiveLotId && found.entryTimeUtc
-        ? await checkinService.getFeeEstimate(effectiveLotId, found.entryTimeUtc)
-        : null;
-    setCheckOutData((curr) =>
-      curr.sessionId === found.id
-        ? { ...curr, estimatedFee: fee ?? 0, feeUnavailable: fee === null }
-        : curr
-    );
-  };
-
-  const attachSessionAndFee = async (plate: string) => {
-    const found = await checkinService.lookupActiveSessionByPlate(plate, effectiveLotId);
-    if (found) await applyFoundSession(found);
   };
 
   // Xử lý lại ảnh Làn Ra hiện tại
@@ -428,45 +450,111 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
   // Khi nhân viên sửa biển số ở Làn Ra -> tự động tra cứu xem xe đó có thật sự tồn tại trong bãi không
   const handleCheckOutFormChange = (patch: Partial<RecognitionResult>) => {
-    setCheckOutData((prev) => {
-      const next = { ...prev, ...patch };
-      const lookupPlate =
-        patch.licensePlate !== undefined
-          ? patch.licensePlate
-          : patch.entryLicensePlate;
+    const plate = (patch.licensePlate ?? patch.entryLicensePlate)?.trim();
+    if (plate === undefined) {
+      setCheckOutData((curr) => ({ ...curr, ...patch }));
+      return;
+    }
 
-      if (lookupPlate !== undefined) {
-        if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
-        const trimmed = lookupPlate.trim();
-        if (trimmed.length >= 5) {
-          lookupTimerRef.current = setTimeout(async () => {
-            const found =
-              await checkinService.lookupActiveSessionByPlate(trimmed, effectiveLotId);
-            if (found) {
-              await applyFoundSession(found);
-            } else {
-              setCheckOutData((curr) => ({
-                ...curr,
-                sessionId: undefined,
-                entryFullImageUrl: '',
-                entryCroppedPlateUrl: '',
-                checkInDate: '--',
-                checkInTime: '--:--:--',
-                assignedSlot: '--',
-                totalDuration: '--',
-                estimatedFee: 0,
-                feeUnavailable: false,
-              }));
-            }
-          }, 350);
-        } else {
-          next.sessionId = undefined;
-          next.entryFullImageUrl = '';
-          next.entryCroppedPlateUrl = '';
-        }
+    if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+    const requestId = ++checkoutRequestRef.current;
+    setCheckOutData((curr) => ({
+      ...curr,
+      ...patch,
+      sessionId: undefined,
+      reservationId: undefined,
+      ticketType: undefined,
+      entryFullImageUrl: '',
+      entryCroppedPlateUrl: '',
+      checkInDate: '--',
+      checkInTime: '--:--:--',
+      assignedSlot: '--',
+      totalDuration: '--',
+      estimatedFee: 0,
+      feeUnavailable: false,
+      isParkedInOtherLot: false,
+    }));
+
+    if (plate.length < 5) return;
+    lookupTimerRef.current = setTimeout(async () => {
+      const found = await checkinService.lookupActiveSessionByPlate(plate, effectiveLotId);
+      if (!found || requestId !== checkoutRequestRef.current) return;
+      setCheckOutData((curr) => ({
+        ...curr,
+        sessionId: found.id,
+        reservationId: found.reservationId,
+        ticketType: found.ticketType,
+        entryLicensePlate: found.entryLicensePlate,
+        entryFullImageUrl: found.entryFullImageUrl,
+        entryCroppedPlateUrl: found.entryCroppedPlateUrl,
+        checkInDate: found.checkInDate,
+        checkInTime: found.checkInTime,
+        assignedSlot: found.assignedSlotCode,
+        totalDuration: found.totalDuration,
+        // Active lookup has no amount due. Use the checkout result when there is no recognition quote.
+        feeUnavailable: true,
+      }));
+    }, 350);
+  };
+
+  // Khi nhân viên sửa biển số ở Làn Vào -> tự động tra cứu xem xe có Booking / Vé tháng đang hiệu lực không
+  const handleCheckInFormChange = (patch: Partial<RecognitionResult>) => {
+    const clearOtherLot = patch.licensePlate !== undefined
+      ? { isParkedInOtherLot: undefined, activeLotName: undefined }
+      : {};
+    setCheckInData((prev) => ({ ...prev, ...patch, ...clearOtherLot }));
+    if (patch.licensePlate === undefined) return;
+
+    if (checkInLookupTimerRef.current) clearTimeout(checkInLookupTimerRef.current);
+    const trimmed = patch.licensePlate.trim();
+    latestCheckInPlateRef.current = trimmed;
+    if (trimmed.length < 5) {
+      setCheckInData((curr) => ({
+        ...curr,
+        ticketType: 'Vãng lai',
+        reservationId: undefined,
+      }));
+      return;
+    }
+    if (!effectiveLotId || typeof checkinService.lookupBookingForCheckIn !== 'function') {
+      return;
+    }
+
+    checkInLookupTimerRef.current = setTimeout(async () => {
+      const lookup = await checkinService.lookupBookingForCheckIn(trimmed, effectiveLotId);
+      if (!lookup || latestCheckInPlateRef.current !== trimmed) return;
+
+      if (lookup.isParkedInOtherLot) {
+        setCheckInData((curr) => ({
+          ...curr,
+          isParkedInOtherLot: true,
+          activeLotName: lookup.activeLotName || undefined,
+          ticketType: 'Vãng lai',
+          reservationId: undefined,
+        }));
+        toast.error(
+          formatOtherLotMessage(trimmed, lookup.activeLotName, lookup.activeSlotCode),
+          { duration: 6000 }
+        );
+      } else if (lookup.hasActiveBooking) {
+        setCheckInData((curr) => ({
+          ...curr,
+          ticketType: lookup.ticketType || 'Đặt trước',
+          assignedSlot: lookup.slotCode || curr.assignedSlot,
+          reservationId: lookup.reservationId || undefined,
+          isParkedInOtherLot: false,
+          activeLotName: undefined,
+        }));
+      } else {
+        setCheckInData((curr) => ({
+          ...curr,
+          ticketType: 'Vãng lai',
+          reservationId: undefined,
+          isParkedInOtherLot: false,
+          activeLotName: undefined,
+        }));
       }
-      return next;
-    });
+    }, 300);
   };
 
   // Prefill the check-in lane from a looked-up paid booking; the staff still reviews and confirms.
@@ -480,7 +568,10 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       ...EMPTY_RESULT,
       licensePlate: b.licensePlate,
       assignedSlot: b.slotCode,
-      ticketType: 'Đặt trước',
+      ticketType: b.bookingType === 'monthly' ? 'Vé tháng' : 'Đặt trước',
+      reservationId: b.id,
+      isParkedInOtherLot: undefined,
+      activeLotName: undefined,
       checkInDate: `${p2(now.getDate())}-${p2(now.getMonth() + 1)}-${now.getFullYear()}`,
       checkInTime: `${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`,
       status: 'needs_review',
@@ -575,11 +666,15 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           return next;
         });
         toast.success(res.message);
-        // Quay trở lại trạng thái upload ảnh ban đầu
-        setCheckOutState('empty');
-        setCheckOutFile(null);
-        setCheckOutRawFile(null);
-        setCheckOutData(EMPTY_RESULT);
+        const session = res.session;
+        setCheckoutReceipt(session && session.totalFee > 0 ? {
+          sessionId: session.id,
+          plate: checkOutData.licensePlate,
+          amount: session.totalFee,
+          lotId: effectiveLotId,
+          paid: false,
+        } : null);
+        clearCheckOutLane();
       } else {
         toast.error(res.message);
       }
@@ -695,7 +790,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                 className="h-full bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-md shadow-xs flex flex-col overflow-hidden min-h-0"
               >
                 {/* Thanh tiêu đề LÀN VÀO tràn sát 2 bên và tràn bên trên */}
-                <div className="w-full py-1.5 px-3 bg-[var(--status-avail)] text-[var(--on-primary)] font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs shrink-0">
+                <div className="w-full py-1.5 px-3 bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs shrink-0">
                   <LogIn className="size-4" />
                   <span>LÀN VÀO</span>
                 </div>
@@ -715,12 +810,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                       isProcessing={checkInState === 'processing'}
                       onFileSelect={handleUploadCheckIn}
                       onReprocess={handleReprocessCheckIn}
-                      onClear={() => {
-                        setCheckInState('empty');
-                        setCheckInFile(null);
-                        setCheckInRawFile(null);
-                        setCheckInData(EMPTY_RESULT);
-                      }}
+                      onClear={clearCheckInLane}
                     />
 
                     {checkInState !== 'empty' && Boolean(checkInData.fullImageUrl) && (
@@ -738,33 +828,21 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     mode="checkin"
                     uiState={checkInState}
                     data={checkInData}
-                    onChange={(patch) =>
-                      setCheckInData((prev) => ({ ...prev, ...patch }))
-                    }
+                    onChange={handleCheckInFormChange}
                     fileName={checkInFile}
                     onReprocess={handleReprocessCheckIn}
                     onSelectNew={() => uploadZoneInRef.current?.triggerPicker()}
-                    onClear={() => {
-                      setCheckInState('empty');
-                      setCheckInFile(null);
-                      setCheckInRawFile(null);
-                      setCheckInData(EMPTY_RESULT);
-                    }}
+                    onClear={clearCheckInLane}
                     isAlreadyInLot={checkInAlreadyInLot}
                   />
 
                   <ActionBar
                     mode="checkin"
                     uiState={checkInState}
-                    canConfirm={Boolean(checkInData.licensePlate.trim()) && !checkInAlreadyInLot}
+                    canConfirm={Boolean(checkInData.licensePlate.trim()) && !checkInAlreadyInLot && !checkInData.isParkedInOtherLot}
                     isSubmitting={submittingIn}
                     onConfirm={handleConfirmCheckIn}
-                    onCancel={() => {
-                      setCheckInState('empty');
-                      setCheckInFile(null);
-                      setCheckInRawFile(null);
-                      setCheckInData(EMPTY_RESULT);
-                    }}
+                    onCancel={clearCheckInLane}
                   />
                 </div>
               </section>
@@ -776,7 +854,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                 className="h-full bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-md shadow-xs flex flex-col overflow-hidden min-h-0"
               >
                 {/* Thanh tiêu đề LÀN RA tràn sát 2 bên và tràn bên trên */}
-                <div className="w-full py-1.5 px-3 bg-[var(--status-res)] text-[var(--on-primary)] font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs shrink-0">
+                <div className="w-full py-1.5 px-3 bg-[var(--staff-exit-lane-bg)] text-[var(--on-primary)] font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs shrink-0">
                   <LogOut className="size-4" />
                   <span>LÀN RA</span>
                 </div>
@@ -796,12 +874,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                       isProcessing={checkOutState === 'processing'}
                       onFileSelect={handleUploadCheckOut}
                       onReprocess={handleReprocessCheckOut}
-                      onClear={() => {
-                        setCheckOutState('empty');
-                        setCheckOutFile(null);
-                        setCheckOutRawFile(null);
-                        setCheckOutData(EMPTY_RESULT);
-                      }}
+                      onClear={clearCheckOutLane}
                     />
 
                     {checkOutState !== 'empty' &&
@@ -828,49 +901,41 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     fileName={checkOutFile}
                     onReprocess={handleReprocessCheckOut}
                     onSelectNew={() => uploadZoneOutRef.current?.triggerPicker()}
-                    onClear={() => {
-                      setCheckOutState('empty');
-                      setCheckOutFile(null);
-                      setCheckOutRawFile(null);
-                      setCheckOutData(EMPTY_RESULT);
-                    }}
+                    onClear={clearCheckOutLane}
                   />
 
-                  {checkOutData.sessionId && checkOutData.estimatedFee > 0 && !checkOutData.feeUnavailable && (
-                    <div className="flex items-center justify-between gap-2 shrink-0">
-                      {cashPaidSessionIds.has(checkOutData.sessionId) ? (
-                        <span role="status" className="text-xs font-semibold text-emerald-600">
-                          Đã thu tiền mặt {checkOutData.estimatedFee.toLocaleString('vi-VN')} đ
-                        </span>
-                      ) : (
+                  {checkOutState === 'empty' && receiptAtCurrentLot ? (
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 shrink-0">
+                      <span role="status" className="text-xs font-semibold text-[var(--text-main)]">
+                        {receiptAtCurrentLot.plate} · {receiptAtCurrentLot.paid ? 'Đã thu tiền mặt' : 'Phí gửi xe'}{' '}
+                        {receiptAtCurrentLot.amount.toLocaleString('vi-VN')} ₫
+                      </span>
+                      {!receiptAtCurrentLot.paid && (
                         <CashPaymentButton
-                          orderReferenceId={checkOutData.sessionId}
+                          key={receiptAtCurrentLot.sessionId}
+                          orderReferenceId={receiptAtCurrentLot.sessionId}
                           paymentType="SessionFee"
-                          amount={checkOutData.estimatedFee}
-                          lotId={effectiveLotId}
-                          description={`phí gửi xe ${checkOutData.licensePlate}`}
-                          onPaid={() => {
-                            const id = checkOutData.sessionId!;
-                            setCashPaidSessionIds((prev) => new Set(prev).add(id));
-                          }}
+                          amount={receiptAtCurrentLot.amount}
+                          lotId={receiptAtCurrentLot.lotId}
+                          description={`phí gửi xe ${receiptAtCurrentLot.plate}`}
+                          onPaid={() => setCheckoutReceipt((current) =>
+                            current && current.sessionId === receiptAtCurrentLot.sessionId
+                              ? { ...current, paid: true }
+                              : current
+                          )}
                         />
                       )}
                     </div>
+                  ) : (
+                    <ActionBar
+                      mode="checkout"
+                      uiState={checkOutState}
+                      canConfirm={Boolean(checkOutData.licensePlate.trim())}
+                      isSubmitting={submittingOut}
+                      onConfirm={() => handleConfirmCheckOut()}
+                      onCancel={clearCheckOutLane}
+                    />
                   )}
-
-                  <ActionBar
-                    mode="checkout"
-                    uiState={checkOutState}
-                    canConfirm={Boolean(checkOutData.licensePlate.trim())}
-                    isSubmitting={submittingOut}
-                    onConfirm={() => handleConfirmCheckOut()}
-                    onCancel={() => {
-                      setCheckOutState('empty');
-                      setCheckOutFile(null);
-                      setCheckOutRawFile(null);
-                      setCheckOutData(EMPTY_RESULT);
-                    }}
-                  />
                 </div>
               </section>
             </div>

@@ -17,6 +17,8 @@
   --color-surface-dim: var(--bg-surface-2);
   --color-surface-bright: var(--bg-surface-3);
   --color-surface-variant: var(--bg-surface-2);
+  --color-modal: var(--bg-modal);
+  --color-dropdown: var(--bg-dropdown);
   --color-background: var(--bg-page);
   --color-on-background: var(--text-main);
   --color-on-surface: var(--text-main);
@@ -124,29 +126,57 @@
 
 :root,
 [data-theme="dark"] {
-  /* CHẾ ĐỘ TỐI: Nền đen carbon, panel xám đen, nút xanh lá dạ quang, chữ đen trên nút xanh lá */
-  --bg-page: #0b0e0c;
-  --bg-surface: #0B0F17;
-  --bg-surface-2: #161F30;
-  --bg-surface-3: #1E293B;
-  --bg-surface-hover: #223049;
+  /* CHẾ ĐỘ TỐI (Facebook Dark Mode neutral charcoal + SPACEIN Emerald Green) */
+  --bg-page: #18191A;
+  --bg-main: var(--bg-page);
+  --bg-surface: #242526;
+  --bg-surface-2: #2E3032;
+  --bg-input: #2E3032;
+  --bg-surface-3: #303133;
+  --bg-modal: #242526;
+  --bg-dropdown: #242526;
+  --bg-surface-hover: #3A3B3C;
 
-  --border-main: rgba(255, 255, 255, 0.06);
-  --border-subtle: rgba(255, 255, 255, 0.04);
-  --border-accent: rgba(16, 185, 129, 0.4);
+  --border-subtle: #323436;
+  --border-divider: #36383A;
+  --border-main: #36383A;
+  --border-strong: #4E4F50;
+  --border-hover: #4E4F50;
+  --border-accent: rgba(16, 185, 129, 0.45);
 
-  --text-main: #F8FAFC;
-  --text-muted: #94A3B8;
-  --text-dim: #64748B;
+  --text-main: #E4E6EB;
+  --text-muted: #B0B3B8;
+  --text-dim: #8A8D91;
+  --text-placeholder: #8A8D91;
+  --text-disabled: #606366;
 
-  --primary: #10B981;
-  --primary-hover: #059669;
+  --primary: #059669;
+  --primary-hover: #047857;
+  --primary-pressed: #065F46;
+  --primary-text: #10B981;
+  --primary-disabled: #264A3E;
+  --primary-subtle: #1D352D;
   --primary-soft: rgba(16, 185, 129, 0.15);
-  --primary-glow: rgba(16, 185, 129, 0.35);
+  --primary-glow: rgba(5, 150, 105, 0.28);
   --on-primary: #FFFFFF;
+  --on-primary-cta: #FFFFFF;
 
   --secondary: #34D399;
   --tertiary: #059669;
+
+  /* Semantic Status (tách biệt Success với Brand Primary) */
+  --status-success: #4ADE80;
+  --status-success-bg: #142E20;
+  --status-success-border: #225438;
+  --status-warning: #FBBF24;
+  --status-warning-bg: #262115;
+  --status-warning-border: #544218;
+  --status-error: #F87171;
+  --status-error-bg: #2C191B;
+  --status-error-border: #5C282C;
+  --status-info: #38BDF8;
+  --status-info-bg: #142834;
+  --status-info-border: #1E4963;
 
   --status-avail: #047857; /* emerald-700: 5.5:1 with white text */
   --status-occ: #F43F5E;
@@ -154,6 +184,7 @@
   /* Text on dark surfaces keeps the bright tones; badge fills above carry white text. */
   --status-avail-text: #10B981;
   --status-res-text: #F59E0B;
+  --staff-exit-lane-bg: #991B1B;
   --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
   --status-unavail: #475569;
 
@@ -169,11 +200,16 @@
   --slot-hover-stroke: #38BDF8;
   --slot-pending-stroke: #F59E0B;
 
-  /* Quy định an toàn (Warning card): Nền #1C1917, viền #F59E0B, chữ #FDE68A */
-  --warning-card-bg: #1C1917;
-  --warning-card-border: rgba(245, 158, 11, 0.5);
-  --warning-card-title: #F59E0B;
+  /* Quy định an toàn (Warning card): Nền #262115, viền #544218, tiêu đề #FBBF24, chữ #FDE68A */
+  --warning-card-bg: #262115;
+  --warning-card-border: #544218;
+  --warning-card-title: #FBBF24;
   --warning-card-text: #FDE68A;
+
+  /* Surface-based elevation shadows for dark theme */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--border-main);
+  --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border-main);
+  --shadow-dropdown: 0 10px 28px rgba(0, 0, 0, 0.40), 0 0 0 1px var(--border-strong);
 
   /* Nền 3D tòa nhà đồng bộ tone slate/navy */
   --scene-bg: #151D2C;
@@ -183,28 +219,55 @@
 [data-theme="light"] {
   /* CHẾ ĐỘ SÁNG: Nền trắng, chữ đen, các nút màu xanh ngọc lục bảo (Emerald), chữ trắng trên nút xanh lá */
   --bg-page: #f8fafc;
+  --bg-main: var(--bg-page);
   --bg-surface: #ffffff;
   --bg-surface-2: #f1f5f9;
+  --bg-input: #ffffff;
   --bg-surface-3: #ffffff;
+  --bg-modal: #ffffff;
+  --bg-dropdown: #ffffff;
   --bg-surface-hover: #e2e8f0;
 
-  --border-main: #e2e8f0;
   --border-subtle: #f1f5f9;
-  --border-accent: rgba(0, 135, 90, 0.3);
+  --border-divider: #e2e8f0;
+  --border-main: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-hover: #cbd5e1;
+  --border-accent: rgba(0, 135, 90, 0.35);
 
   --text-main: #0f172a;
   --text-muted: #475569;
   --text-dim: #64748b;
+  --text-placeholder: #64748b;
+  --text-disabled: #94a3b8;
 
   --primary: #00875a;
   /* Xanh ngọc lục bảo chuẩn ảnh mẫu Image 1 */
   --primary-hover: #00734c;
+  --primary-pressed: #005c3d;
+  --primary-disabled: #cbd5e1;
+  --primary-subtle: #e6f4ef;
   --primary-soft: rgba(0, 135, 90, 0.10);
   --primary-glow: rgba(0, 135, 90, 0.20);
   --on-primary: #ffffff;
+  --on-primary-cta: #ffffff;
   /* Chữ trắng trên nền nút xanh lục bảo */
   --secondary: #059669;
   --tertiary: #047857;
+
+  /* Semantic Status (Light Mode) */
+  --status-success: #15803d;
+  --status-success-bg: #ecfdf5;
+  --status-success-border: #a7f3d0;
+  --status-warning: #b45309;
+  --status-warning-bg: #fef3c7;
+  --status-warning-border: #fcd34d;
+  --status-error: #dc2626;
+  --status-error-bg: #fef2f2;
+  --status-error-border: #fecaca;
+  --status-info: #0284c7;
+  --status-info-bg: #f0f9ff;
+  --status-info-border: #bae6fd;
 
   --status-avail: #047857; /* emerald-700: 5.5:1 with white text */
   --status-occ: #F43F5E;
@@ -232,9 +295,43 @@
   --warning-card-title: #B45309;
   --warning-card-text: #92400E;
 
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border-main);
+  --shadow-modal: 0 20px 48px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--border-main);
+  --shadow-dropdown: 0 10px 25px rgba(15, 23, 42, 0.12), 0 0 0 1px var(--border-main);
+
   /* Nền 3D tòa nhà luôn giữ màu xám nguyên bản của mô hình */
   --scene-bg: #38393e;
   --wallet-card-bg: linear-gradient(135deg, #00A859 0%, #00934C 55%, #007D40 100%);
+}
+
+/* Giữ nguyên mã màu sáng ban đầu cho các ô đỗ xe (slot), chú giải và thanh trạng thái slot */
+.slot-status-palette {
+  --status-avail: #10B981;
+  --status-res: #F59E0B;
+  --status-avail-text: #10B981;
+  --status-res-text: #F59E0B;
+}
+
+[data-theme="light"] .slot-status-palette {
+  --status-avail: #10B981;
+  --status-res: #F59E0B;
+  --status-avail-text: #047857;
+  --status-res-text: #B45309;
+}
+
+/* Đậm hóa màu button xanh lá ở Dark Mode mà vẫn giữ chữ/icon xanh rõ trên nền tối */
+[data-theme="dark"] .bg-\[var\(--primary\)\] {
+  background-color: #047857;
+}
+
+[data-theme="dark"] .bg-\[var\(--primary\)\]:hover,
+[data-theme="dark"] .hover\:bg-\[var\(--primary-hover\)\]:hover {
+  background-color: #065F46;
+}
+
+[data-theme="dark"] .text-\[var\(--primary\)\],
+[data-theme="dark"] .dark\:text-\[var\(--primary\)\] {
+  color: var(--primary-text);
 }
 
 :root {
@@ -288,13 +385,13 @@ textarea {
   font-family: inherit;
 }
 
-/* Ensure inputs always render dark text on light cards across light/dark OS modes */
+/* Ensure inputs keep dark ink on light cards (.auth-container / .bg-white), while Dark Mode inputs follow --text-main */
 input,
 select,
 textarea {
   color: #0b3b2c !important;
   -webkit-text-fill-color: #0b3b2c !important;
-  caret-color: #10b981 !important;
+  caret-color: var(--primary) !important;
 }
 
 input:focus,
@@ -303,6 +400,74 @@ select:focus,
 select:active,
 textarea:focus,
 textarea:active {
+  color: #0b3b2c !important;
+  -webkit-text-fill-color: #0b3b2c !important;
+}
+
+[data-theme="dark"] input:not(.bg-white),
+[data-theme="dark"] select:not(.bg-white),
+[data-theme="dark"] textarea:not(.bg-white),
+[data-theme="dark"] input:not(.bg-white):focus,
+[data-theme="dark"] input:not(.bg-white):active,
+[data-theme="dark"] select:not(.bg-white):focus,
+[data-theme="dark"] select:not(.bg-white):active,
+[data-theme="dark"] textarea:not(.bg-white):focus,
+[data-theme="dark"] textarea:not(.bg-white):active {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  caret-color: var(--primary) !important;
+}
+
+[data-theme="dark"] .auth-container {
+  color-scheme: dark !important;
+  background-color: var(--bg-surface) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-main) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45) !important;
+}
+
+[data-theme="dark"] .auth-container h2,
+[data-theme="dark"] .auth-container h3,
+[data-theme="dark"] .auth-container label,
+[data-theme="dark"] .auth-container strong {
+  color: var(--text-main) !important;
+}
+
+[data-theme="dark"] .auth-container p,
+[data-theme="dark"] .auth-container label span {
+  color: var(--text-muted) !important;
+}
+
+[data-theme="dark"] .auth-container input:not([type="checkbox"]),
+[data-theme="dark"] .auth-container select,
+[data-theme="dark"] .auth-container textarea,
+[data-theme="dark"] .auth-container input:not([type="checkbox"]):focus,
+[data-theme="dark"] .auth-container select:focus,
+[data-theme="dark"] .auth-container textarea:focus {
+  color-scheme: dark !important;
+  background-color: var(--bg-input) !important;
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  caret-color: var(--primary) !important;
+  border-color: var(--border-main) !important;
+}
+
+[data-theme="dark"] .auth-container .bg-white {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-muted) !important;
+}
+
+[data-theme="dark"] .auth-container .bg-\[\#f7fdf9\] {
+  background-color: var(--bg-surface-2) !important;
+  border-color: var(--border-main) !important;
+}
+
+[data-theme="dark"] .bg-white input,
+[data-theme="dark"] .bg-white select,
+[data-theme="dark"] .bg-white textarea,
+[data-theme="dark"] .bg-white input:focus,
+[data-theme="dark"] .bg-white select:focus,
+[data-theme="dark"] .bg-white textarea:focus {
   color: #0b3b2c !important;
   -webkit-text-fill-color: #0b3b2c !important;
 }
@@ -328,9 +493,23 @@ textarea:active {
 
 input::placeholder,
 textarea::placeholder {
+  color: var(--text-placeholder) !important;
+  -webkit-text-fill-color: var(--text-placeholder) !important;
+  opacity: 1 !important;
+}
+
+.bg-white input::placeholder,
+.bg-white textarea::placeholder,
+input.bg-white::placeholder,
+textarea.bg-white::placeholder {
   color: #94a3b8 !important;
   -webkit-text-fill-color: #94a3b8 !important;
-  opacity: 1 !important;
+}
+
+[data-theme="dark"] .auth-container input::placeholder,
+[data-theme="dark"] .auth-container textarea::placeholder {
+  color: var(--text-placeholder) !important;
+  -webkit-text-fill-color: var(--text-placeholder) !important;
 }
 
 /* Hide native Edge / IE eye reveal icon for password inputs */

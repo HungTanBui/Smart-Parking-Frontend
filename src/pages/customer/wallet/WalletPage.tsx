@@ -87,7 +87,7 @@ export const WalletPage: React.FC = () => {
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] transition-colors duration-300">
       <LotDetailHeader activeTab="profile" />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-12">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-12">
         {/* Page Title & Status */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
           <div>

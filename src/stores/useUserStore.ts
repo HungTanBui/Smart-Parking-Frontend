@@ -7,6 +7,9 @@ import { authService } from '@/services/api/auth.service';
 import { useWalletStore } from './useWalletStore';
 import { useNotificationStore } from './useNotificationStore';
 
+let inFlightFetchProfile: Promise<void> | null = null;
+let inFlightFetchAssignedLots: Promise<void> | null = null;
+
 export type UserRole = 'guest' | 'user' | 'manager' | 'staff' | 'admin' | 'customer';
 
 export interface AssignedLot {
@@ -53,11 +56,12 @@ const parseKnownAuthenticatedRole = (raw: unknown): UserRole | null => {
   return null;
 };
 
-/**
- * Trích xuất vai trò từ payload của JWT (3 phần header.payload.signature).
- * Nếu token không phải JWT hợp lệ hoặc không chứa claim role (ví dụ token giả trong unit test), trả về null.
- */
-export const extractRoleFromJwt = (token?: string | null): UserRole | null => {
+const JWT_EMAIL_CLAIM_KEYS = [
+  'email',
+  'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress',
+] as const;
+
+const decodeJwtPayload = (token?: string | null): Record<string, unknown> | null => {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 3 || !parts[1]) return null;
@@ -70,30 +74,88 @@ export const extractRoleFromJwt = (token?: string | null): UserRole | null => {
       Array.from(binary, (ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`).join('')
     );
     const payload = JSON.parse(jsonText) as Record<string, unknown>;
-    if (!payload || typeof payload !== 'object') return null;
-
-    const candidates: UserRole[] = [];
-    for (const key of JWT_ROLE_CLAIM_KEYS) {
-      const claim = payload[key];
-      if (Array.isArray(claim)) {
-        for (const item of claim) {
-          const parsed = parseKnownAuthenticatedRole(item);
-          if (parsed) candidates.push(parsed);
-        }
-      } else {
-        const parsed = parseKnownAuthenticatedRole(claim);
-        if (parsed) candidates.push(parsed);
-      }
-    }
-
-    if (candidates.length === 0) return null;
-    if (candidates.includes('admin')) return 'admin';
-    if (candidates.includes('manager')) return 'manager';
-    if (candidates.includes('staff')) return 'staff';
-    return candidates[0];
+    return payload && typeof payload === 'object' ? payload : null;
   } catch {
     return null;
   }
+};
+
+/**
+ * Trích xuất email từ payload của JWT accessToken.
+ */
+export const extractEmailFromJwt = (token?: string | null): string | null => {
+  const payload = decodeJwtPayload(token);
+  if (!payload) return null;
+  for (const key of JWT_EMAIL_CLAIM_KEYS) {
+    const val = payload[key];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return null;
+};
+
+/**
+ * Trích xuất session ID (sid / sessionId) từ payload của JWT accessToken.
+ */
+export const extractSessionIdFromJwt = (token?: string | null): string | null => {
+  const payload = decodeJwtPayload(token);
+  if (!payload) return null;
+  const sid = payload.sid ?? payload.sessionId;
+  return typeof sid === 'string' && sid.trim() ? sid.trim() : null;
+};
+
+/**
+ * Trả về email đầy đủ chưa bị che (không chứa '*'), ưu tiên ứng viên hợp lệ, sau đó JWT claim và email dự phòng.
+ */
+export const resolveUnmaskedEmail = (
+  candidate?: string | null,
+  fallbackEmail?: string | null,
+  token?: string | null
+): string | null => {
+  if (typeof candidate === 'string' && candidate.trim() && !candidate.includes('*')) {
+    return candidate.trim();
+  }
+  const jwtEmail = extractEmailFromJwt(token);
+  if (jwtEmail && !jwtEmail.includes('*')) {
+    return jwtEmail;
+  }
+  if (typeof fallbackEmail === 'string' && fallbackEmail.trim() && !fallbackEmail.includes('*')) {
+    return fallbackEmail.trim();
+  }
+  return (typeof candidate === 'string' && candidate.trim())
+    || (typeof fallbackEmail === 'string' && fallbackEmail.trim())
+    || jwtEmail
+    || null;
+};
+
+/**
+ * Trích xuất vai trò từ payload của JWT (3 phần header.payload.signature).
+ * Nếu token không phải JWT hợp lệ hoặc không chứa claim role (ví dụ token giả trong unit test), trả về null.
+ */
+export const extractRoleFromJwt = (token?: string | null): UserRole | null => {
+  const payload = decodeJwtPayload(token);
+  if (!payload) return null;
+
+  const candidates: UserRole[] = [];
+  for (const key of JWT_ROLE_CLAIM_KEYS) {
+    const claim = payload[key];
+    if (Array.isArray(claim)) {
+      for (const item of claim) {
+        const parsed = parseKnownAuthenticatedRole(item);
+        if (parsed) candidates.push(parsed);
+      }
+    } else {
+      const parsed = parseKnownAuthenticatedRole(claim);
+      if (parsed) candidates.push(parsed);
+    }
+  }
+
+  if (candidates.length === 0) return null;
+  if (candidates.includes('admin')) return 'admin';
+  if (candidates.includes('manager')) return 'manager';
+  if (candidates.includes('staff')) return 'staff';
+  return candidates[0];
 };
 
 /**
@@ -185,18 +247,19 @@ const readSessionSnapshot = () => {
   if (savedUser && savedLogin) {
     try {
       const parsed = JSON.parse(savedUser);
+      if (parsed.email) email = resolveUnmaskedEmail(parsed.email, null, savedAccessToken);
+      else email = resolveUnmaskedEmail(null, null, savedAccessToken);
       if (parsed.fullName) fullName = parsed.fullName;
       if (parsed.name) userName = parsed.name;
       else if (parsed.fullName) userName = parsed.fullName;
-      else if (parsed.email) userName = parsed.email.split('@')[0];
-      if (parsed.email) email = parsed.email;
+      else if (email) userName = email.split('@')[0];
       if (typeof parsed.phoneNumber === 'string') phoneNumber = parsed.phoneNumber;
       if (parsed.userId) userId = parsed.userId;
       role = resolveAuthenticatedRole(parsed.role || parsed.roleName, savedAccessToken);
       if (parsed.avatarUrl) avatarUrl = parsed.avatarUrl;
 
-      if (parsed.role !== role && typeof window !== 'undefined') {
-        localStorage.setItem('spacein_user', JSON.stringify({ ...parsed, role }));
+      if ((parsed.role !== role || (email && parsed.email !== email)) && typeof window !== 'undefined') {
+        localStorage.setItem('spacein_user', JSON.stringify({ ...parsed, role, ...(email ? { email } : {}) }));
       }
     } catch {
       // Ignore corrupted localStorage JSON
@@ -272,71 +335,86 @@ export const useUserStore = create<UserState>((set) => ({
   fetchProfile: async () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
     if (!token) return;
-    try {
-      const res = await userService.getProfile();
-      if (res.data) {
-        const u = res.data as typeof res.data & { role?: string; roleName?: string };
-        const rawRole = u.roleName || u.role;
-        const targetRole = rawRole ? resolveAuthenticatedRole(rawRole, null) : undefined;
-        if (typeof window !== 'undefined') {
-          try {
-            const cur = localStorage.getItem('spacein_user');
-            const parsed = cur ? JSON.parse(cur) : {};
-            localStorage.setItem(
-              'spacein_user',
-              JSON.stringify({
-                ...parsed,
-                email: u.email || parsed.email || null,
-                phoneNumber: u.phoneNumber?.trim() || null,
-                name: u.fullName || parsed.name,
-                fullName: u.fullName || parsed.fullName || null,
-                avatarUrl: u.avatarUrl || null,
-                role: targetRole || parsed.role || 'user',
-              })
-            );
-          } catch {}
+    if (inFlightFetchProfile) return inFlightFetchProfile;
+    inFlightFetchProfile = (async () => {
+      try {
+        const res = await userService.getProfile();
+        if (res.data) {
+          const u = res.data as typeof res.data & { role?: string; roleName?: string };
+          const rawRole = u.roleName || u.role;
+          const targetRole = rawRole ? resolveAuthenticatedRole(rawRole, null) : undefined;
+          let resolvedEmail = resolveUnmaskedEmail(u.email, null, token);
+          if (typeof window !== 'undefined') {
+            try {
+              const cur = localStorage.getItem('spacein_user');
+              const parsed = cur ? JSON.parse(cur) : {};
+              resolvedEmail = resolveUnmaskedEmail(u.email, parsed.email, token);
+              localStorage.setItem(
+                'spacein_user',
+                JSON.stringify({
+                  ...parsed,
+                  email: resolvedEmail,
+                  phoneNumber: u.phoneNumber?.trim() || null,
+                  name: u.fullName || parsed.name,
+                  fullName: u.fullName || parsed.fullName || null,
+                  avatarUrl: u.avatarUrl || null,
+                  role: targetRole || parsed.role || 'user',
+                })
+              );
+            } catch {}
+          }
+          set((state) => ({
+            email: resolveUnmaskedEmail(resolvedEmail, state.email, token),
+            phoneNumber: u.phoneNumber?.trim() || null,
+            userName: u.fullName || state.userName,
+            fullName: u.fullName || state.fullName || null,
+            avatarUrl: u.avatarUrl || null,
+            role: targetRole || state.role,
+          }));
         }
-        set((state) => ({
-          email: u.email || state.email,
-          phoneNumber: u.phoneNumber?.trim() || null,
-          userName: u.fullName || state.userName,
-          fullName: u.fullName || state.fullName || null,
-          avatarUrl: u.avatarUrl || null,
-          role: targetRole || state.role,
-        }));
+      } catch {
+        // Ignore background fetch error
       }
-    } catch {
-      // Ignore background fetch error
-    }
+    })().finally(() => {
+      inFlightFetchProfile = null;
+    });
+    return inFlightFetchProfile;
   },
 
   fetchAssignedLots: async () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
     if (!token) return;
-    try {
-      const assignedRes = await staffAssignmentService.getMyAssignedLots();
-      if (assignedRes.data?.assignedLots) {
-        const mappedLots: AssignedLot[] = assignedRes.data.assignedLots.map((l) => ({
-          id: l.lotId,
-          name: l.lotName,
-          code: l.lotCode,
-          address: l.lotAddress,
-        }));
-        set({ assignedLots: mappedLots });
+    if (inFlightFetchAssignedLots) return inFlightFetchAssignedLots;
+    inFlightFetchAssignedLots = (async () => {
+      try {
+        const assignedRes = await staffAssignmentService.getMyAssignedLots();
+        if (assignedRes.data?.assignedLots) {
+          const mappedLots: AssignedLot[] = assignedRes.data.assignedLots.map((l) => ({
+            id: l.lotId,
+            name: l.lotName,
+            code: l.lotCode,
+            address: l.lotAddress,
+          }));
+          set({ assignedLots: mappedLots });
 
-        // Tự động gán activeLotId sang bãi được phân công đầu tiên nếu chưa gán hoặc bãi hiện tại không hợp lệ
-        const currentLotId = useParkingLotStore.getState().activeLotId;
-        if (mappedLots.length > 0 && (!currentLotId || !mappedLots.some((l) => l.id === currentLotId))) {
-          useParkingLotStore.getState().setActiveLot(mappedLots[0]);
+          // Tự động gán activeLotId sang bãi được phân công đầu tiên nếu chưa gán hoặc bãi hiện tại không hợp lệ
+          const currentLotId = useParkingLotStore.getState().activeLotId;
+          if (mappedLots.length > 0 && (!currentLotId || !mappedLots.some((l) => l.id === currentLotId))) {
+            useParkingLotStore.getState().setActiveLot(mappedLots[0]);
+          }
         }
+      } catch {
+        // Bỏ qua lỗi nếu dịch vụ phân công chưa kết nối
       }
-    } catch {
-      // Bỏ qua lỗi nếu dịch vụ phân công chưa kết nối
-    }
+    })().finally(() => {
+      inFlightFetchAssignedLots = null;
+    });
+    return inFlightFetchAssignedLots;
   },
 
   login: (userData) => {
-    const displayName = userData.fullName || userData.name || (userData.email ? userData.email.split('@')[0] : 'Khách hàng');
+    const resolvedEmail = resolveUnmaskedEmail(userData.email, null, userData.accessToken);
+    const displayName = userData.fullName || userData.name || (resolvedEmail ? resolvedEmail.split('@')[0] : 'Khách hàng');
     const resolvedFullName = userData.fullName || userData.name || null;
     const targetRole = resolveAuthenticatedRole(userData.role || (userData as any).roleName, userData.accessToken);
     const resolvedUserId = userData.userId || 'USR-001';
@@ -348,6 +426,7 @@ export const useUserStore = create<UserState>((set) => ({
         'spacein_user',
         JSON.stringify({
           ...userData,
+          email: resolvedEmail || userData.email || null,
           userId: resolvedUserId,
           name: displayName,
           fullName: resolvedFullName,
@@ -367,7 +446,7 @@ export const useUserStore = create<UserState>((set) => ({
       userId: resolvedUserId,
       userName: displayName,
       fullName: resolvedFullName,
-      email: userData.email || null,
+      email: resolvedEmail,
       phoneNumber: userData.phoneNumber?.trim() || null,
       avatarUrl,
       role: targetRole,

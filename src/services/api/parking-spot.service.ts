@@ -120,6 +120,8 @@ export interface ParkingFacilityInfoDto {
 }
 
 export class ParkingSpotService {
+  private static inFlightFacilityRequests = new Map<string, Promise<ParkingFacilityInfoDto | null>>();
+
   static async getSlots(floorNumber?: number | null, lotId?: string | null): Promise<ParkingSlotApiDto[]> {
     try {
       let endpoint: string;
@@ -145,17 +147,30 @@ export class ParkingSpotService {
   }
 
   static async getFacilityInfo(lotId?: string | null): Promise<ParkingFacilityInfoDto | null> {
-    try {
-      const qs = lotId ? `?lotId=${encodeURIComponent(lotId)}` : '';
-      const url = `${PARKING_API_URL}/slots/facility-info${qs}`;
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const json = await res.json();
-      return json.data || null;
-    } catch (err) {
-      console.warn('[ParkingSpotService] Lỗi khi tải thông tin bãi đỗ xe:', err);
-      return null;
+    const key = (lotId ?? '').trim().toLowerCase();
+    const existing = this.inFlightFacilityRequests.get(key);
+    if (existing) {
+      return existing;
     }
+
+    const pending = (async () => {
+      try {
+        const qs = lotId ? `?lotId=${encodeURIComponent(lotId)}` : '';
+        const url = `${PARKING_API_URL}/slots/facility-info${qs}`;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const json = await res.json();
+        return json.data || null;
+      } catch (err) {
+        console.warn('[ParkingSpotService] Lỗi khi tải thông tin bãi đỗ xe:', err);
+        return null;
+      }
+    })().finally(() => {
+      this.inFlightFacilityRequests.delete(key);
+    });
+
+    this.inFlightFacilityRequests.set(key, pending);
+    return pending;
   }
 
   static async updateSlotStatus(

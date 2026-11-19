@@ -11,6 +11,7 @@ vi.mock('@/services/realtime/signalr.service', () => ({
   SignalRService: {
     onSlotStatusChanged: vi.fn(() => () => {}),
     onFloorCapacityChanged: vi.fn(() => () => {}),
+    onReconnected: vi.fn(() => () => {}),
   },
 }));
 vi.mock('@/services/api/parking-spot.service', () => ({

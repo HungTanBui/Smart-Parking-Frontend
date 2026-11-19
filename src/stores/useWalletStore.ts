@@ -18,6 +18,9 @@ import {
 } from '@/domain/entities/wallet.entity';
 import { walletService } from '@/services/api/wallet.service';
 
+let inFlightFetchWallet: Promise<void> | null = null;
+const inFlightFetchTransactions = new Map<string, Promise<void>>();
+
 interface WalletState {
   wallet: WalletInfo | null;
   transactions: WalletTransaction[];
@@ -108,37 +111,52 @@ export const useWalletStore = create<WalletState>((set, get) => {
     activeTopupSession: null,
 
     fetchWallet: async () => {
-      set({ isLoading: true, error: null });
-      try {
-        const res = await walletService.getWallet();
-        if (res.ok) {
-          set({ wallet: res.data, isLoading: false });
-        } else {
-          set({ error: res.error.message, isLoading: false });
+      if (inFlightFetchWallet) return inFlightFetchWallet;
+      inFlightFetchWallet = (async () => {
+        set({ isLoading: true, error: null });
+        try {
+          const res = await walletService.getWallet();
+          if (res.ok) {
+            set({ wallet: res.data, isLoading: false });
+          } else {
+            set({ error: res.error.message, isLoading: false });
+          }
+        } catch (err: any) {
+          set({ error: err.message || 'Không thể tải thông tin ví', isLoading: false });
         }
-      } catch (err: any) {
-        set({ error: err.message || 'Không thể tải thông tin ví', isLoading: false });
-      }
+      })().finally(() => {
+        inFlightFetchWallet = null;
+      });
+      return inFlightFetchWallet;
     },
 
     fetchTransactions: async (query?: TransactionQuery) => {
-      set({ isLoading: true, error: null });
-      try {
-        const res = await walletService.getTransactions(query);
-        if (res.ok) {
-          set({
-            transactions: res.data.items,
-            totalTransactionsCount: res.data.totalCount,
-            currentPage: res.data.page,
-            totalPages: res.data.totalPages,
-            isLoading: false,
-          });
-        } else {
-          set({ error: res.error.message, isLoading: false });
+      const key = JSON.stringify(query ?? {});
+      const existing = inFlightFetchTransactions.get(key);
+      if (existing) return existing;
+      const pending = (async () => {
+        set({ isLoading: true, error: null });
+        try {
+          const res = await walletService.getTransactions(query);
+          if (res.ok) {
+            set({
+              transactions: res.data.items,
+              totalTransactionsCount: res.data.totalCount,
+              currentPage: res.data.page,
+              totalPages: res.data.totalPages,
+              isLoading: false,
+            });
+          } else {
+            set({ error: res.error.message, isLoading: false });
+          }
+        } catch (err: any) {
+          set({ error: err.message || 'Không thể tải lịch sử giao dịch', isLoading: false });
         }
-      } catch (err: any) {
-        set({ error: err.message || 'Không thể tải lịch sử giao dịch', isLoading: false });
-      }
+      })().finally(() => {
+        inFlightFetchTransactions.delete(key);
+      });
+      inFlightFetchTransactions.set(key, pending);
+      return pending;
     },
 
     initiateTopup: async (amount, method, bonusAmount = 0) => {

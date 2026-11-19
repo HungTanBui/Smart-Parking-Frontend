@@ -121,14 +121,14 @@ describe('Admin Portal Pages & Components', () => {
   });
 
   describe('AdminHeader', () => {
-    it('shows the lot owner menu (dashboard, my lots, layout editor, profile) to a manager', () => {
+    it('shows the lot owner navigation without a profile tab', () => {
       useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
       renderWithRouter(<AdminHeader activeTab="overview" />);
       expect(screen.getByRole('link', { name: /Tổng quan/ }).getAttribute('href')).toBe('/manager');
-      expect(screen.getByRole('link', { name: /Bãi của tôi/ }).getAttribute('href')).toBe('/manager/lots');
-      expect(screen.getByRole('link', { name: /Xem & Chỉnh sửa/ }).getAttribute('href')).toBe('/manager/layout-editor');
+      expect(screen.getByRole('link', { name: 'Bãi đỗ' }).getAttribute('href')).toBe('/manager/lots');
+      expect(screen.getByRole('link', { name: 'Sơ đồ' }).getAttribute('href')).toBe('/manager/layout-editor');
       expect(screen.getByRole('link', { name: /Bảng giá/ }).getAttribute('href')).toBe('/manager/pricing');
-      expect(screen.getByRole('link', { name: /Hồ sơ của tôi/ }).getAttribute('href')).toBe('/profile');
+      expect(screen.queryByRole('link', { name: 'Hồ sơ của tôi' })).not.toBeInTheDocument();
       useUserStore.getState().logout();
     });
 

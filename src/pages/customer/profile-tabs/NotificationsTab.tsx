@@ -164,13 +164,10 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
   };
 
   return (
-    <section className="content-section flex flex-col gap-6" id="section-notifications" aria-labelledby="notifications-heading">
+    <section className="content-section flex flex-col gap-4" id="section-notifications">
       <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="notifications-heading" className="text-lg font-bold text-[var(--text-main)]">
-            Trung tâm thông báo
-          </h2>
-          <p className="text-sm text-[var(--text-muted)] mt-1">Thông báo về đặt chỗ, thanh toán và lượt gửi xe của bạn.</p>
+          <p className="text-sm text-[var(--text-muted)]">Thông báo về đặt chỗ, thanh toán và lượt gửi xe của bạn.</p>
         </div>
         <div className="flex flex-col items-end gap-1">
           <button

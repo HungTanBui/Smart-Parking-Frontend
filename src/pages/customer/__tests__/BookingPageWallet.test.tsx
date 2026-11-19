@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
-import { BookingPage } from '../BookingPage';
+import { BookingPage, markLotTermsAccepted } from '../BookingPage';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { bookingService } from '@/services/api/booking.service';
@@ -117,10 +117,15 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     useUserStore.setState({
       isLoggedIn: true,
       role: 'user',
+      userId: null,
+      email: '',
       userName: 'Nguyễn Văn A',
       fullName: 'Nguyễn Văn A',
       phoneNumber: '0988123456',
     });
+    for (const lot of ['bai-xe-nguyen-hue', 'lot-outdoor', 'lot-underground', 'lot-diagonal']) {
+      markLotTermsAccepted('Nguyễn Văn A', lot);
+    }
 
     useWalletStore.setState({
       wallet: {
