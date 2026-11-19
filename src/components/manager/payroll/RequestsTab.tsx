@@ -18,24 +18,30 @@ type Reviewing =
   | { kind: 'leave'; item: LeaveRequest }
   | { kind: 'swap'; item: ShiftSwap };
 
+/** Loại đơn trong tab Đơn từ. */
+export type RequestKind = 'overtime' | 'leave' | 'swaps';
+
 interface RequestsTabProps {
   lotId: string;
   version: number;
   onChanged: (message: string) => void;
+  /** Chỉ hiện một loại đơn (trong tab "Cần duyệt"); không truyền thì hiện cả ba. */
+  only?: RequestKind;
 }
 
 /**
- * Tab "Đơn từ" của chủ bãi: đơn làm thêm giờ (trần 40 giờ/tháng, 200 giờ/năm), đơn nghỉ (duyệt thì gỡ ca chưa
- * bắt đầu trong những ngày nghỉ) và yêu cầu đổi ca đồng nghiệp đã nhận.
+ * Đơn từ của chủ bãi: đơn làm thêm giờ (trần 40 giờ/tháng, 200 giờ/năm), đơn nghỉ (duyệt thì gỡ ca chưa bắt đầu
+ * trong những ngày nghỉ) và yêu cầu đổi ca đồng nghiệp đã nhận. Có thể chỉ hiện (và chỉ tải) một loại.
  */
-export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChanged }) => {
+export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChanged, only }) => {
+  const show = (kind: RequestKind) => !only || only === kind;
   const [local, setLocal] = useState(0);
   const [reviewing, setReviewing] = useState<Reviewing | null>(null);
   const v = version + local;
   const reload = () => setLocal((x) => x + 1);
-  const overtime = useApiQuery([lotId], fetchOvertime, v, 'Không tải được đơn làm thêm giờ.');
-  const leave = useApiQuery([lotId], fetchLeave, v, 'Không tải được đơn nghỉ.');
-  const swaps = useApiQuery([lotId], fetchSwaps, v, 'Không tải được yêu cầu đổi ca.');
+  const overtime = useApiQuery(show('overtime') ? [lotId] : null, fetchOvertime, v, 'Không tải được đơn làm thêm giờ.');
+  const leave = useApiQuery(show('leave') ? [lotId] : null, fetchLeave, v, 'Không tải được đơn nghỉ.');
+  const swaps = useApiQuery(show('swaps') ? [lotId] : null, fetchSwaps, v, 'Không tải được yêu cầu đổi ca.');
 
   const review = async (target: Reviewing, approve: boolean, note: string) => {
     if (target.kind === 'overtime') await PayrollService.reviewOvertime(lotId, target.item.id, approve, note);
@@ -63,6 +69,7 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
         </SecondaryButton>
       </div>
 
+      {show('overtime') && (
       <div className="flex flex-col gap-2">
         <h2 className="flex items-center gap-2 text-sm font-bold">
           <Clock4 size={16} className="text-[var(--text-muted)]" aria-hidden="true" />
@@ -103,7 +110,9 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
           </TableCard>
         )}
       </div>
+      )}
 
+      {show('leave') && (
       <div className="flex flex-col gap-2">
         <h2 className="flex items-center gap-2 text-sm font-bold">
           <CalendarOff size={16} className="text-[var(--text-muted)]" aria-hidden="true" />
@@ -149,7 +158,9 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
           </TableCard>
         )}
       </div>
+      )}
 
+      {show('swaps') && (
       <div className="flex flex-col gap-2">
         <h2 className="flex items-center gap-2 text-sm font-bold">
           <ArrowLeftRight size={16} className="text-[var(--text-muted)]" aria-hidden="true" />
@@ -187,6 +198,7 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
           </TableCard>
         )}
       </div>
+      )}
 
       {reviewing && (
         <ReviewDialog

@@ -11,7 +11,6 @@ import type {
   PayGrade,
   PayGradeFormValues,
   PayrollPeriod,
-  PayrollPeriodStatus,
   PayrollPeriodSummary,
   PayrollRuleValues,
   Payslip,
@@ -63,7 +62,10 @@ async function download(path: string, fallbackName: string): Promise<DownloadedF
   return { blob: await response.blob(), fileName: match ? decodeURIComponent(match[1]) : fallbackName };
 }
 
-/** Lương của nhân viên bãi (chủ bãi), cấu hình và duyệt lương (admin), phiếu lương và đơn từ (nhân viên). */
+/**
+ * Lương: quản lý bãi tự vận hành lương của bãi (thang lương, vùng, ngày nghỉ, bảng lương); admin chỉ quản lý tham số
+ * luật và ngày lễ quốc gia; nhân viên xem phiếu lương và gửi đơn từ.
+ */
 export class PayrollService {
   // ── Chủ bãi ──────────────────────────────────────────────────────────────────────────────
 
@@ -71,8 +73,37 @@ export class PayrollService {
     return unwrap(await workforceApiClient.get<LotPayrollSetting>(`${lotPayroll(lotId)}/settings`), 'Không tải được thiết lập lương của bãi.');
   }
 
-  static async getGrades(lotId: string): Promise<PayGrade[]> {
-    return unwrap(await workforceApiClient.get<PayGrade[]>(`${lotPayroll(lotId)}/grades`), 'Không tải được bậc lương.');
+  /** Quản lý bãi đổi vùng lương tối thiểu và ngày nghỉ hằng tuần của bãi (hệ thống ghi lại ai đổi). */
+  static async saveLotSetting(lotId: string, region: number, weeklyRestDay: WeekDay): Promise<LotPayrollSetting> {
+    return unwrap(
+      await workforceApiClient.put<LotPayrollSetting>(`${lotPayroll(lotId)}/settings`, { region, weeklyRestDay }),
+      'Không lưu được thiết lập lương của bãi.'
+    );
+  }
+
+  /** Thang lương riêng của bãi (lần đầu, hệ thống chép thang mặc định cho bãi). */
+  static async getGrades(lotId: string, includeInactive = false): Promise<PayGrade[]> {
+    return unwrap(await workforceApiClient.get<PayGrade[]>(`${lotPayroll(lotId)}/grades${query({ includeInactive })}`), 'Không tải được bậc lương.');
+  }
+
+  static async saveGrade(lotId: string, values: PayGradeFormValues, gradeId?: string): Promise<PayGrade> {
+    const res = gradeId
+      ? await workforceApiClient.put<PayGrade>(`${lotPayroll(lotId)}/grades/${id(gradeId)}`, values)
+      : await workforceApiClient.post<PayGrade>(`${lotPayroll(lotId)}/grades`, values);
+    return unwrap(res, 'Không lưu được bậc lương.');
+  }
+
+  /** Ngày lễ quốc gia và ngày nghỉ riêng của bãi trong một năm. */
+  static async getLotHolidays(lotId: string, year: number): Promise<Holiday[]> {
+    return unwrap(await workforceApiClient.get<Holiday[]>(`${lotPayroll(lotId)}/holidays${query({ year })}`), 'Không tải được ngày nghỉ.');
+  }
+
+  static async addLotHoliday(lotId: string, date: string, name: string): Promise<Holiday> {
+    return unwrap(await workforceApiClient.post<Holiday>(`${lotPayroll(lotId)}/holidays`, { date, name }), 'Không thêm được ngày nghỉ.');
+  }
+
+  static async deleteLotHoliday(lotId: string, holidayId: string): Promise<void> {
+    await workforceApiClient.delete(`${lotPayroll(lotId)}/holidays/${id(holidayId)}`);
   }
 
   static async getLotProfiles(lotId: string): Promise<LotStaffPay[]> {
@@ -121,10 +152,7 @@ export class PayrollService {
     paidOn?: string
   ): Promise<PayrollPeriodSummary> {
     return unwrap(
-      await workforceApiClient.post<PayrollPeriodSummary>(
-        `${lotPayroll(lotId)}/periods/${id(periodId)}/${action}`,
-        action === 'mark-paid' ? { paidOn } : {}
-      ),
+      await workforceApiClient.post<PayrollPeriodSummary>(`${lotPayroll(lotId)}/periods/${id(periodId)}/${action}`, action === 'mark-paid' ? { paidOn } : {}),
       'Không cập nhật được bảng lương.'
     );
   }
@@ -176,17 +204,6 @@ export class PayrollService {
     return unwrap(await workforceApiClient.post<RuleSet>(`${ADMIN}/rule-sets`, values), 'Không thêm được bộ tham số.');
   }
 
-  static async getAllGrades(includeInactive = true): Promise<PayGrade[]> {
-    return unwrap(await workforceApiClient.get<PayGrade[]>(`${ADMIN}/grades${query({ includeInactive })}`), 'Không tải được bậc lương.');
-  }
-
-  static async saveGrade(values: PayGradeFormValues, gradeId?: string): Promise<PayGrade> {
-    const res = gradeId
-      ? await workforceApiClient.put<PayGrade>(`${ADMIN}/grades/${id(gradeId)}`, values)
-      : await workforceApiClient.post<PayGrade>(`${ADMIN}/grades`, values);
-    return unwrap(res, 'Không lưu được bậc lương.');
-  }
-
   static async getHolidays(year: number): Promise<Holiday[]> {
     return unwrap(await workforceApiClient.get<Holiday[]>(`${ADMIN}/holidays${query({ year })}`), 'Không tải được ngày lễ.');
   }
@@ -197,34 +214,6 @@ export class PayrollService {
 
   static async deleteHoliday(holidayId: string): Promise<void> {
     await workforceApiClient.delete(`${ADMIN}/holidays/${id(holidayId)}`);
-  }
-
-  static async getAdminLotSetting(lotId: string): Promise<LotPayrollSetting> {
-    return unwrap(await workforceApiClient.get<LotPayrollSetting>(`${ADMIN}/lot-settings/${id(lotId)}`), 'Không tải được thiết lập của bãi.');
-  }
-
-  static async saveLotSetting(lotId: string, region: number, weeklyRestDay: WeekDay): Promise<LotPayrollSetting> {
-    return unwrap(
-      await workforceApiClient.put<LotPayrollSetting>(`${ADMIN}/lot-settings/${id(lotId)}`, { region, weeklyRestDay }),
-      'Không lưu được thiết lập của bãi.'
-    );
-  }
-
-  /** Admin chỉ xem bảng lương của các bãi (mỗi bãi do quản lý bãi đó tự vận hành). */
-  static async getPeriods(filter: { lotId?: string; status?: PayrollPeriodStatus } = {}): Promise<PayrollPeriodSummary[]> {
-    return unwrap(await workforceApiClient.get<PayrollPeriodSummary[]>(`${ADMIN}/periods${query(filter)}`), 'Không tải được bảng lương.');
-  }
-
-  static async getPeriod(periodId: string): Promise<PayrollPeriod> {
-    return unwrap(await workforceApiClient.get<PayrollPeriod>(`${ADMIN}/periods/${id(periodId)}`), 'Không tải được bảng lương.');
-  }
-
-  static async getPayslip(periodId: string, payslipId: string): Promise<Payslip> {
-    return unwrap(await workforceApiClient.get<Payslip>(`${ADMIN}/periods/${id(periodId)}/payslips/${id(payslipId)}`), 'Không tải được phiếu lương.');
-  }
-
-  static downloadPeriod(periodId: string): Promise<DownloadedFile> {
-    return download(`${ADMIN}/periods/${id(periodId)}/export.csv`, 'bang-luong.csv');
   }
 
   // ── Nhân viên ────────────────────────────────────────────────────────────────────────────

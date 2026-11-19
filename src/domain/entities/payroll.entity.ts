@@ -80,6 +80,8 @@ export interface Holiday {
   id: string;
   date: string;
   name: string;
+  /** Ngày nghỉ riêng của bãi (quản lý bãi xoá được); false là ngày lễ quốc gia. */
+  isLotDay?: boolean;
 }
 
 export interface LotPayrollSetting {
@@ -87,6 +89,10 @@ export interface LotPayrollSetting {
   region: number;
   weeklyRestDay: WeekDay;
   isDefault: boolean;
+  /** Ai đổi vùng / ngày nghỉ lần cuối (null khi hệ thống đặt). */
+  updatedBy?: string | null;
+  updatedByName?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface SalaryProfile {

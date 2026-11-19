@@ -16,6 +16,26 @@ import {
 } from '@/domain/entities/payroll.entity';
 import { formatMoney } from '@/services/api/payroll.service';
 
+// TODO(global-css): index.css forces dark text (#0b3b2c, !important) on every input and select, so they are unreadable
+// on dark surfaces; fix it there (owned by the shared UI) and remove these wrappers.
+/** Keeps the text of payroll inputs readable in the dark theme despite the global input colour. */
+const readable = '![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]';
+
+/** {@link TextInput} whose text follows the theme. */
+export const ReadableInput: React.FC<React.ComponentProps<typeof TextInput>> = ({ className = '', ...props }) => (
+  <TextInput {...props} className={`${readable} ${className}`} />
+);
+
+/** {@link TextArea} whose text follows the theme. */
+export const ReadableTextArea: React.FC<React.ComponentProps<typeof TextArea>> = ({ className = '', ...props }) => (
+  <TextArea {...props} className={`${readable} ${className}`} />
+);
+
+/** {@link SelectInput} whose text follows the theme. */
+export const ReadableSelect: React.FC<React.ComponentProps<typeof SelectInput>> = ({ className = '', ...props }) => (
+  <SelectInput {...props} className={`${readable} ${className}`} />
+);
+
 /** Bảng có khung, dùng chung cho các bảng lương / đơn từ. */
 export const TableCard: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
@@ -189,40 +209,40 @@ export const SalaryProfileDialog: React.FC<{
       <div className="flex flex-col gap-3">
         {error && <Notice type="error" text={error} />}
         <Field label="Loại hợp đồng" htmlFor="sp-contract" required>
-          <SelectInput id="sp-contract" value={values.contractType} onChange={(e) => set('contractType', e.target.value as ContractType)}>
+          <ReadableSelect id="sp-contract" value={values.contractType} onChange={(e) => set('contractType', e.target.value as ContractType)}>
             {(Object.keys(CONTRACT_LABELS) as ContractType[]).map((c) => (
               <option key={c} value={c}>
                 {CONTRACT_LABELS[c]}
               </option>
             ))}
-          </SelectInput>
+          </ReadableSelect>
         </Field>
         <Field label="Bậc lương" htmlFor="sp-grade" required>
-          <SelectInput id="sp-grade" value={values.payGradeId} onChange={(e) => set('payGradeId', e.target.value)}>
+          <ReadableSelect id="sp-grade" value={values.payGradeId} onChange={(e) => set('payGradeId', e.target.value)}>
             {grades.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.title} – {formatMoney(g.monthlySalary)}
               </option>
             ))}
-          </SelectInput>
+          </ReadableSelect>
         </Field>
         {hourly && (
           <Field label="Đơn giá giờ (đ)" htmlFor="sp-hourly" required hint="Không thấp hơn lương tối thiểu giờ của vùng.">
-            <TextInput id="sp-hourly" type="number" min={0} value={values.hourlyRate} onChange={(e) => set('hourlyRate', num(e.target.value))} />
+            <ReadableInput id="sp-hourly" type="number" min={0} value={values.hourlyRate} onChange={(e) => set('hourlyRate', num(e.target.value))} />
           </Field>
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Phụ cấp trách nhiệm/tháng" htmlFor="sp-resp">
-            <TextInput id="sp-resp" type="number" min={0} value={values.responsibilityAllowance} onChange={(e) => set('responsibilityAllowance', num(e.target.value))} />
+            <ReadableInput id="sp-resp" type="number" min={0} value={values.responsibilityAllowance} onChange={(e) => set('responsibilityAllowance', num(e.target.value))} />
           </Field>
           <Field label="Tiền ăn ca/tháng" htmlFor="sp-meal" hint="Miễn thuế tới 730.000 đ.">
-            <TextInput id="sp-meal" type="number" min={0} value={values.mealAllowance} onChange={(e) => set('mealAllowance', num(e.target.value))} />
+            <ReadableInput id="sp-meal" type="number" min={0} value={values.mealAllowance} onChange={(e) => set('mealAllowance', num(e.target.value))} />
           </Field>
           <Field label="Người phụ thuộc" htmlFor="sp-dep" hint="Giảm trừ 6.200.000 đ/người.">
-            <TextInput id="sp-dep" type="number" min={0} max={20} value={values.dependents} onChange={(e) => set('dependents', num(e.target.value))} />
+            <ReadableInput id="sp-dep" type="number" min={0} max={20} value={values.dependents} onChange={(e) => set('dependents', num(e.target.value))} />
           </Field>
           <Field label="Ngày bắt đầu làm" htmlFor="sp-start">
-            <TextInput id="sp-start" type="date" value={values.employmentStartDate} onChange={(e) => set('employmentStartDate', e.target.value)} />
+            <ReadableInput id="sp-start" type="date" value={values.employmentStartDate} onChange={(e) => set('employmentStartDate', e.target.value)} />
           </Field>
         </div>
         <Checkbox
@@ -286,7 +306,7 @@ export const ReviewDialog: React.FC<{
         {summary}
         {error && <Notice type="error" text={error} />}
         <Field label="Ghi chú (bắt buộc khi từ chối)" htmlFor="review-note">
-          <TextArea id="review-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <ReadableTextArea id="review-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
     </Modal>

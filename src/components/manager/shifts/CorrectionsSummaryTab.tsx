@@ -30,10 +30,14 @@ interface CorrectionsSummaryTabProps {
   lotId: string;
   version: number;
   onChanged: (message: string) => void;
+  /** Chỉ hiện giải trình chờ duyệt, hoặc chỉ tổng hợp công và kỳ công; không truyền thì hiện cả hai. */
+  part?: 'corrections' | 'summary';
 }
 
-/** Tab "Giải trình & Tổng hợp": duyệt giải trình, tổng hợp công, tải CSV và chốt kỳ công. */
-export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lotId, version, onChanged }) => {
+/** Giải trình & tổng hợp: duyệt giải trình, tổng hợp công, tải CSV và chốt kỳ công (có thể chỉ hiện một phần). */
+export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lotId, version, onChanged, part }) => {
+  const showCorrections = part !== 'summary';
+  const showSummary = part !== 'corrections';
   const [range, setRange] = useState(() => currentMonthRange());
   const [localVersion, setLocalVersion] = useState(0);
   const [reviewing, setReviewing] = useState<Correction | null>(null);
@@ -46,14 +50,19 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
   const rangeErr = rangeError(range.from, range.to);
   const reload = () => setLocalVersion((v) => v + 1);
 
-  const correctionsQuery = useApiQuery([lotId, correctionPage], fetchPendingCorrections, version + localVersion, 'Không tải được danh sách giải trình.');
+  const correctionsQuery = useApiQuery(
+    showCorrections ? [lotId, correctionPage] : null,
+    fetchPendingCorrections,
+    version + localVersion,
+    'Không tải được danh sách giải trình.'
+  );
   const summaryQuery = useApiQuery(
-    rangeErr ? null : [lotId, range.from, range.to],
+    rangeErr || !showSummary ? null : [lotId, range.from, range.to],
     fetchSummary,
     version + localVersion,
     'Không tải được bảng tổng hợp công.'
   );
-  const locksQuery = useApiQuery([lotId], fetchLocks, version + localVersion, 'Không tải được danh sách kỳ công.');
+  const locksQuery = useApiQuery(showSummary ? [lotId] : null, fetchLocks, version + localVersion, 'Không tải được danh sách kỳ công.');
 
   const corrections = correctionsQuery.data?.items ?? [];
   const correctionTotal = correctionsQuery.data?.totalCount ?? corrections.length;
@@ -100,7 +109,16 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
   };
 
   return (
-    <section className="flex flex-col gap-5" aria-label="Giải trình và tổng hợp">
+    <section className="flex flex-col gap-5" aria-label={part === 'corrections' ? 'Giải trình chờ duyệt' : part === 'summary' ? 'Tổng hợp công' : 'Giải trình và tổng hợp'}>
+      {!showSummary && (
+        <div className="flex justify-end">
+          <SecondaryButton onClick={reload} disabled={correctionsQuery.loading}>
+            <RefreshCw size={15} className={correctionsQuery.loading ? 'animate-spin' : ''} aria-hidden="true" />
+            Làm mới
+          </SecondaryButton>
+        </div>
+      )}
+      {showSummary && (
       <div className="flex flex-wrap items-end gap-2.5 p-4 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
         <label className="flex flex-col gap-1 text-[11px] font-semibold text-[var(--text-muted)]">
           Từ ngày
@@ -140,10 +158,12 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
           </div>
         )}
       </div>
+      )}
 
       {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
 
       {/* Giải trình đang chờ */}
+      {showCorrections && (
       <div className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-sm font-bold">
           <FileText size={16} className="text-[var(--text-muted)]" aria-hidden="true" />
@@ -212,6 +232,10 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
         )}
       </div>
 
+      )}
+
+      {showSummary && (
+      <>
       {/* Tổng hợp công */}
       <div className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-sm font-bold">
@@ -330,6 +354,9 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
           </ul>
         )}
       </div>
+
+      </>
+      )}
 
       {openLock && <LockedPeriodDialog lotId={lotId} lock={openLock} onClose={() => setOpenLock(null)} />}
       {reviewing && (

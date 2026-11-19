@@ -45,6 +45,27 @@ describe('PayrollTab', () => {
     mockApi();
   });
 
+  it('switches to the lot payroll settings and back, and reloads after a settings change', async () => {
+    vi.spyOn(PayrollService, 'getLotHolidays').mockResolvedValue([]);
+    const saveSetting = vi.spyOn(PayrollService, 'saveLotSetting').mockResolvedValue({ parkingLotId: 'lot-a', region: 1, weeklyRestDay: 'Monday', isDefault: false });
+    const { onChanged } = setup();
+    await payrollTable();
+    expect(screen.getByRole('tab', { name: 'Bảng lương' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Cài đặt lương' }));
+    expect(screen.queryByRole('table', { name: 'Bảng lương' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Bậc lương của bãi' })).toBeInTheDocument();
+    const lotsBefore = vi.mocked(PayrollService.getLotPeriods).mock.calls.length;
+    fireEvent.change(screen.getByLabelText('Nghỉ hằng tuần'), { target: { value: 'Monday' } });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Vùng lương và ngày nghỉ tuần' })).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã lưu vùng lương và ngày nghỉ của bãi.'));
+    expect(saveSetting).toHaveBeenCalledWith('lot-a', 1, 'Monday');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Bảng lương' }));
+    expect(await payrollTable()).toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(PayrollService.getLotPeriods).mock.calls.length).toBeGreaterThan(lotsBefore));
+  });
+
   it('shows the latest period, the lot setting, missing profiles and the staff profiles', async () => {
     setup();
 
@@ -55,7 +76,7 @@ describe('PayrollTab', () => {
     expect(within(table).getByText('Toàn thời gian')).toBeInTheDocument();
     expect(within(table).getByText(formatMoney(7_979_500))).toBeInTheDocument();
     expect(await screen.findByText('Chủ nhật')).toBeInTheDocument();
-    expect(screen.getByText(/mặc định, Admin có thể đổi/)).toBeInTheDocument();
+    expect(screen.getByText(/mặc định; đổi trong Cài đặt lương/)).toBeInTheDocument();
     expect(screen.getByText(/Chưa có hồ sơ lương nên chưa tính: s9, Lê Chi/)).toBeInTheDocument();
 
     const profiles = await screen.findByRole('table', { name: 'Hồ sơ lương' });
@@ -80,7 +101,7 @@ describe('PayrollTab', () => {
     expect(screen.queryByRole('button', { name: 'Tính lại' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Điều chỉnh lương/ })).not.toBeInTheDocument();
     expect(screen.getByText('Thứ Bảy')).toBeInTheDocument();
-    expect(screen.queryByText(/mặc định, Admin có thể đổi/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/mặc định; đổi trong Cài đặt lương/)).not.toBeInTheDocument();
   });
 
   it('lets the manager approve a draft of the lot', async () => {

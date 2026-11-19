@@ -26,7 +26,31 @@ interface Case {
 
 const cases: Case[] = [
   { name: 'getLotSetting', call: () => PayrollService.getLotSetting('lot 1'), method: 'get', url: `${LOT}/settings` },
-  { name: 'getGrades', call: () => PayrollService.getGrades('lot 1'), method: 'get', url: `${LOT}/grades` },
+  {
+    name: 'saveLotSetting',
+    call: () => PayrollService.saveLotSetting('lot 1', 2, 'Sunday'),
+    method: 'put',
+    url: `${LOT}/settings`,
+    body: { region: 2, weeklyRestDay: 'Sunday' },
+  },
+  { name: 'getGrades (active only)', call: () => PayrollService.getGrades('lot 1'), method: 'get', url: `${LOT}/grades?includeInactive=false` },
+  { name: 'getGrades (all)', call: () => PayrollService.getGrades('lot 1', true), method: 'get', url: `${LOT}/grades?includeInactive=true` },
+  { name: 'saveGrade (create)', call: () => PayrollService.saveGrade('lot 1', { code: 'S1' } as never), method: 'post', url: `${LOT}/grades`, body: { code: 'S1' } },
+  {
+    name: 'saveGrade (update)',
+    call: () => PayrollService.saveGrade('lot 1', { code: 'S1' } as never, 'g/1'),
+    method: 'put',
+    url: `${LOT}/grades/g%2F1`,
+    body: { code: 'S1' },
+  },
+  { name: 'getLotHolidays', call: () => PayrollService.getLotHolidays('lot 1', 2026), method: 'get', url: `${LOT}/holidays?year=2026` },
+  {
+    name: 'addLotHoliday',
+    call: () => PayrollService.addLotHoliday('lot 1', '2026-06-01', 'Thành lập bãi'),
+    method: 'post',
+    url: `${LOT}/holidays`,
+    body: { date: '2026-06-01', name: 'Thành lập bãi' },
+  },
   { name: 'getLotProfiles', call: () => PayrollService.getLotProfiles('lot 1'), method: 'get', url: `${LOT}/profiles` },
   { name: 'saveLotProfile', call: () => PayrollService.saveLotProfile('lot 1', 'u/1', profile), method: 'put', url: `${LOT}/profiles/u%2F1`, body: profile },
   { name: 'getLotPeriods', call: () => PayrollService.getLotPeriods('lot 1'), method: 'get', url: `${LOT}/periods` },
@@ -69,10 +93,6 @@ const cases: Case[] = [
   { name: 'reviewSwap', call: () => PayrollService.reviewSwap('lot 1', 'w-1', true), method: 'post', url: `${LOT}/swaps/w-1/review`, body: { approve: true, note: null } },
   { name: 'getRuleSets', call: () => PayrollService.getRuleSets(), method: 'get', url: '/admin/payroll/rule-sets' },
   { name: 'addRuleSet', call: () => PayrollService.addRuleSet({ effectiveFrom: '2027-01-01' } as never), method: 'post', url: '/admin/payroll/rule-sets', body: { effectiveFrom: '2027-01-01' } },
-  { name: 'getAllGrades (default)', call: () => PayrollService.getAllGrades(), method: 'get', url: '/admin/payroll/grades?includeInactive=true' },
-  { name: 'getAllGrades (active only)', call: () => PayrollService.getAllGrades(false), method: 'get', url: '/admin/payroll/grades?includeInactive=false' },
-  { name: 'saveGrade (create)', call: () => PayrollService.saveGrade({ code: 'S1' } as never), method: 'post', url: '/admin/payroll/grades', body: { code: 'S1' } },
-  { name: 'saveGrade (update)', call: () => PayrollService.saveGrade({ code: 'S1' } as never, 'g-1'), method: 'put', url: '/admin/payroll/grades/g-1', body: { code: 'S1' } },
   { name: 'getHolidays', call: () => PayrollService.getHolidays(2026), method: 'get', url: '/admin/payroll/holidays?year=2026' },
   {
     name: 'addHoliday',
@@ -81,23 +101,6 @@ const cases: Case[] = [
     url: '/admin/payroll/holidays',
     body: { date: '2026-09-02', name: 'Quốc khánh' },
   },
-  { name: 'getAdminLotSetting', call: () => PayrollService.getAdminLotSetting('lot-1'), method: 'get', url: '/admin/payroll/lot-settings/lot-1' },
-  {
-    name: 'saveLotSetting',
-    call: () => PayrollService.saveLotSetting('lot-1', 2, 'Sunday'),
-    method: 'put',
-    url: '/admin/payroll/lot-settings/lot-1',
-    body: { region: 2, weeklyRestDay: 'Sunday' },
-  },
-  { name: 'getPeriods (no filter)', call: () => PayrollService.getPeriods(), method: 'get', url: '/admin/payroll/periods' },
-  {
-    name: 'getPeriods (filter skips empty values)',
-    call: () => PayrollService.getPeriods({ lotId: '', status: 'Approved' }),
-    method: 'get',
-    url: '/admin/payroll/periods?status=Approved',
-  },
-  { name: 'getPeriod', call: () => PayrollService.getPeriod('p-1'), method: 'get', url: '/admin/payroll/periods/p-1' },
-  { name: 'getPayslip', call: () => PayrollService.getPayslip('p-1', 's-1'), method: 'get', url: '/admin/payroll/periods/p-1/payslips/s-1' },
   {
     name: 'changeLotPeriod (approve)',
     call: () => PayrollService.changeLotPeriod('lot 1', 'p-1', 'approve'),
@@ -176,6 +179,13 @@ describe('PayrollService', () => {
     expect(spy).toHaveBeenCalledWith('/admin/payroll/holidays/h%201');
   });
 
+  it('deleteLotHoliday calls DELETE on the lot and returns nothing', async () => {
+    const spy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValue(ok(undefined) as never);
+
+    await expect(PayrollService.deleteLotHoliday('lot 1', 'h 1')).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledWith(`${LOT}/holidays/h%201`);
+  });
+
   it('throws an ApiError with the server message, errors and code when the call fails', async () => {
     vi.spyOn(workforceApiClient, 'get').mockResolvedValue({
       success: false,
@@ -185,7 +195,7 @@ describe('PayrollService', () => {
       errorCode: 'PAYROLL_LOCKED',
     } as never);
 
-    const error = await PayrollService.getPeriod('p-1').catch((e: unknown) => e);
+    const error = await PayrollService.getLotPeriod('lot 1', 'p-1').catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ message: 'Bảng lương đã chốt.', status: 400, errors: { period: ['locked'] }, code: 'PAYROLL_LOCKED' });
@@ -226,23 +236,23 @@ describe('PayrollService', () => {
       const fetchMock = csv({});
       vi.stubGlobal('fetch', fetchMock);
 
-      const file = await PayrollService.downloadPeriod('p-1');
+      const file = await PayrollService.downloadLotPeriod('lot 1', 'p-1');
 
       expect(file.fileName).toBe('bang-luong.csv');
-      expect(fetchMock.mock.calls[0][0]).toMatch(/\/admin\/payroll\/periods\/p-1\/export\.csv$/);
+      expect(fetchMock.mock.calls[0][0]).toMatch(/\/payroll\/periods\/p-1\/export\.csv$/);
       expect(fetchMock.mock.calls[0][1].headers).toEqual({});
     });
 
     it('throws the server message on an error response', async () => {
       vi.stubGlobal('fetch', csv({}, 404, { message: 'Không tìm thấy bảng lương.', errorCode: 'NOT_FOUND' }));
 
-      await expect(PayrollService.downloadPeriod('p-1')).rejects.toMatchObject({ message: 'Không tìm thấy bảng lương.', status: 404, code: 'NOT_FOUND' });
+      await expect(PayrollService.downloadLotPeriod('lot 1', 'p-1')).rejects.toMatchObject({ message: 'Không tìm thấy bảng lương.', status: 404, code: 'NOT_FOUND' });
     });
 
     it('throws a generic message when the error body is not JSON', async () => {
       vi.stubGlobal('fetch', csv({}, 500));
 
-      await expect(PayrollService.downloadPeriod('p-1')).rejects.toMatchObject({ message: 'Lỗi máy chủ (500)', status: 500, code: undefined });
+      await expect(PayrollService.downloadLotPeriod('lot 1', 'p-1')).rejects.toMatchObject({ message: 'Lỗi máy chủ (500)', status: 500, code: undefined });
     });
   });
 });

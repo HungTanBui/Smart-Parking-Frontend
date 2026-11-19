@@ -10,11 +10,12 @@ import {
   Map,
   ScanLine,
   CalendarClock,
+  FileText,
 } from 'lucide-react';
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
-export type BottomNavTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'checkin' | 'shifts';
+export type BottomNavTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'checkin' | 'shifts' | 'requests';
 
 export interface BottomNavItem {
   id: BottomNavTab;
@@ -49,6 +50,7 @@ export const BottomNavigationBar: React.FC = () => {
       if (pathname === '/staff/history') return 'history';
       if (pathname === '/staff/map') return 'map';
       if (pathname === '/staff/shifts') return 'shifts';
+      if (pathname === '/staff/requests') return 'requests';
       return 'checkin';
     }
 
@@ -70,6 +72,7 @@ export const BottomNavigationBar: React.FC = () => {
         { id: 'history', label: 'Lịch sử', icon: History, path: '/staff/history' },
         { id: 'map', label: 'Sơ đồ bãi', icon: Map, path: '/staff/map' },
         { id: 'shifts', label: 'Ca làm', icon: CalendarClock, path: '/staff/shifts' },
+        { id: 'requests', label: 'Đơn & lương', icon: FileText, path: '/staff/requests' },
       ]
     : [
         { id: 'home', label: 'Trang chủ', icon: Home, path: '/' },
