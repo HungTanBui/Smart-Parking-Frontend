@@ -1,6 +1,30 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
+import {
+  Car,
+  Zap,
+  Leaf,
+  Plus,
+  RefreshCw,
+  Camera,
+  Trash2,
+  Pencil,
+  UserPlus,
+  CheckCircle2,
+  Ban,
+  CalendarCheck,
+  Receipt,
+  ArrowRight,
+  ShieldCheck,
+  Navigation,
+  LogOut,
+  X,
+  AlertTriangle,
+  Info,
+  Share2,
+  Clock,
+} from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
 import AddVehicleModal from '@/components/vehicle/AddVehicleModal';
@@ -11,7 +35,6 @@ import EditNicknameModal, { EditVehiclePayload } from '@/components/vehicle/Edit
 import {
   Vehicle,
   getVehicleTypeLabel,
-  getVehicleCategoryLabel
 } from '@/domain/entities/vehicle.entity';
 import {
   vehicleService,
@@ -22,6 +45,30 @@ import { bookingService } from '@/services/api/booking.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import StaffVehicleLookupView from '@/components/vehicle/StaffVehicleLookupView';
 import ManagerVehicleApprovalView from '@/components/vehicle/ManagerVehicleApprovalView';
+
+const renderEngineIcon = (type?: string, className = 'size-4') => {
+  switch (type) {
+    case 'ev':
+      return <Zap className={className} />;
+    case 'hybrid':
+      return <Leaf className={className} />;
+    default:
+      return <Car className={className} />;
+  }
+};
+
+const getVehiclePrimaryName = (v: Vehicle): string => {
+  const brandModel = [v.brand, v.model].filter(Boolean).join(' ').trim();
+  if (v.nickname && v.nickname !== brandModel) return v.nickname;
+  return brandModel || 'Xe ô tô';
+};
+
+const getVehicleSecondaryMeta = (v: Vehicle): string => {
+  const brandModel = [v.brand, v.model].filter(Boolean).join(' ').trim();
+  const primary = getVehiclePrimaryName(v);
+  const parts = primary === brandModel ? [v.color] : [brandModel, v.color];
+  return parts.filter(Boolean).join(' · ');
+};
 
 export const VehiclesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -39,7 +86,6 @@ export const VehiclesPage: React.FC = () => {
   const [notice, setNotice] = useState<{ text: string; type: 'info' | 'warning' } | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [vehicleImageMap, setVehicleImageMap] = useState<Record<string, string>>({});
-  const [hasCopiedCode, setHasCopiedCode] = useState(false);
   const [isUpdatingAutoPayment, setIsUpdatingAutoPayment] = useState(false);
 
   // Modals state
@@ -84,6 +130,7 @@ export const VehiclesPage: React.FC = () => {
 
   // Hidden quick file upload ref
   const quickFileInputRef = useRef<HTMLInputElement>(null);
+  const requestedImageIdsRef = useRef<Set<string>>(new Set());
 
   // Show auto-dismiss toast
   const showToast = (msg: string, type?: 'success' | 'error' | 'info') => {
@@ -101,6 +148,7 @@ export const VehiclesPage: React.FC = () => {
     setIsLoading(true);
     try {
       const res = await vehicleService.getMyVehicles();
+      requestedImageIdsRef.current.clear();
       if (res.vehicles && res.vehicles.length > 0) {
         setVehicles(res.vehicles);
         setSelectedVehicleId((prev) => {
@@ -125,7 +173,8 @@ export const VehiclesPage: React.FC = () => {
   // Pre-load images for vehicles that have images
   useEffect(() => {
     vehicles.forEach((v) => {
-      if (v.hasImage && !vehicleImageMap[v.id]) {
+      if (v.hasImage && !vehicleImageMap[v.id] && !requestedImageIdsRef.current.has(v.id)) {
+        requestedImageIdsRef.current.add(v.id);
         vehicleService.getVehicleImageBlobUrl(v.id).then((url) => {
           if (url) {
             setVehicleImageMap((prev) => ({ ...prev, [v.id]: url }));
@@ -188,6 +237,9 @@ export const VehiclesPage: React.FC = () => {
       setSelectedVehicleId(res.vehicle.id);
       setActiveTab('mine');
       showToast(`Đã thêm thành công phương tiện ${res.vehicle.licensePlate}!`);
+      if (res.imageError) {
+        toast.warning(res.imageError);
+      }
     }
   };
 
@@ -276,15 +328,6 @@ export const VehiclesPage: React.FC = () => {
     } finally {
       setIsUpdatingAutoPayment(false);
     }
-  };
-
-  // Copy Vehicle Code
-  const handleCopyCode = (code: string) => {
-    if (!code) return;
-    navigator.clipboard.writeText(code);
-    setHasCopiedCode(true);
-    setTimeout(() => setHasCopiedCode(false), 2000);
-    showToast(`Đã sao chép mã xe "${code}" vào bộ nhớ tạm!`);
   };
 
   // Quick Photo Upload (PUT /api/vehicles/{id}/image) - Owner only
@@ -448,7 +491,7 @@ export const VehiclesPage: React.FC = () => {
       />
 
       {/* Main Container */}
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-6">
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-10">
 
         {isStaffView ? (
           <StaffVehicleLookupView />
@@ -458,79 +501,82 @@ export const VehiclesPage: React.FC = () => {
           <>
             {/* Notice Banner */}
             {notice && (
-              <div className={`w-full mb-6 p-4 rounded-2xl shadow-sm flex items-center justify-between border ${notice.type === 'warning'
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] text-[var(--text-main)]'
+              <div className={`w-full mb-5 p-3.5 rounded-2xl flex items-center justify-between gap-3 border ${notice.type === 'warning'
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-300'
+                : 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--text-main)]'
                 }`}>
-                <div className="flex items-center gap-3">
-                  <span className={`material-symbols-outlined text-[22px] ${notice.type === 'warning' ? 'text-amber-500' : 'text-[var(--primary)]'
-                    }`}>
-                    {notice.type === 'warning' ? 'warning' : 'info'}
-                  </span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {notice.type === 'warning' ? (
+                    <AlertTriangle className="size-4.5 text-amber-500 shrink-0" />
+                  ) : (
+                    <Info className="size-4.5 text-[var(--primary)] shrink-0" />
+                  )}
                   <span className="text-xs sm:text-sm font-medium">{notice.text}</span>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setNotice(null)}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-lg"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-lg cursor-pointer"
+                  aria-label="Đóng thông báo"
                 >
-                  <span className="material-symbols-outlined text-[18px]">close</span>
+                  <X className="size-4" />
                 </button>
               </div>
             )}
 
             {/* EMPTY STATE VIEW */}
             {vehicles.length === 0 ? (
-              <div className="w-full flex flex-col items-center justify-center py-20 px-4 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-3xl shadow-sm text-center">
-            <div className="w-20 h-20 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center justify-center mb-5 shadow-[0_0_30px_rgba(16,185,129,0.25)]">
-              <span className="material-symbols-outlined text-[42px]">directions_car</span>
-            </div>
-            <h3 className="text-xl sm:text-2xl font-bold text-[var(--text-main)] mb-2">
-              Chưa có phương tiện nào
-            </h3>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mb-6 leading-relaxed">
-              Đăng ký biển số xe để bắt đầu tự động quét bãi, đặt chỗ thông minh và thanh toán không dừng trên toàn quốc.
-            </p>
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="px-6 py-3 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm transition-all shadow-[0_0_20px_rgba(16,185,129,0.35)] flex items-center gap-2 cursor-pointer hover:scale-105"
-            >
-              <span className="material-symbols-outlined text-[20px]">add_circle</span>
-              <span>Thêm xe đầu tiên ngay</span>
-            </button>
-          </div>
-        ) : (
-          /* TWO-COLUMN WORKSPACE */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-            {/* LEFT COLUMN: Vehicle List Dock (4 cols) */}
-            <aside className="lg:col-span-4 flex flex-col gap-5">
-
-              {/* Dock Header Card */}
-              <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <h2 className="text-lg font-bold text-[var(--text-main)]">Xe của tôi</h2>
-                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
-                      <span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" />
-                      <span className="text-xs font-bold text-[var(--text-main)]">
+              <div className="w-full flex flex-col items-center justify-center py-16 sm:py-20 px-4 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl shadow-xs text-center">
+                <div className="w-14 h-14 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center justify-center mb-4">
+                  <Car className="size-7" />
+                </div>
+                <h1 className="text-lg sm:text-xl font-semibold text-[var(--text-main)] mb-1.5">
+                  Chưa có xe nào
+                </h1>
+                <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-sm mb-6 leading-relaxed">
+                  Thêm biển số xe để đặt chỗ nhanh và tự động thanh toán khi ra vào bãi.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(true)}
+                  className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-sm transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="size-4" />
+                  <span>Thêm xe đầu tiên ngay</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {/* Clean Page Header Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] tracking-tight">
+                        Xe của tôi
+                      </h1>
+                      <span className="text-xs font-medium text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-main)] px-2.5 py-0.5 rounded-full tabular-nums">
                         {vehicles.length}/10 xe
                       </span>
                     </div>
+                    <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+                      Quản lý thông tin xe, thanh toán tự động và chia sẻ quyền ra vào bãi
+                    </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={loadVehicles}
                       disabled={isLoading}
-                      className="p-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer disabled:opacity-50"
-                      title="Làm mới danh sách xe từ máy chủ"
+                      className="p-2 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer disabled:opacity-50"
+                      title="Làm mới danh sách xe"
+                      aria-label="Làm mới danh sách xe"
                     >
-                      <span className={`material-symbols-outlined text-[18px] block ${isLoading ? 'animate-spin text-[var(--primary)]' : ''}`}>
-                        refresh
-                      </span>
+                      <RefreshCw className={`size-4 ${isLoading ? 'animate-spin text-[var(--primary)]' : ''}`} />
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => {
                         if (personalVehicles.length >= 10) {
                           toast.error('Tài khoản đã đạt mức tối đa 10/10 xe (Theo quy định BR-VEH-01).');
@@ -538,774 +584,619 @@ export const VehiclesPage: React.FC = () => {
                         }
                         setIsAddModalOpen(true);
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
+                      className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs sm:text-sm font-semibold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
                     >
-                      <span className="material-symbols-outlined text-[16px]">add</span>
+                      <Plus className="size-4" />
                       <span>Thêm xe</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Tab Selection Pills */}
-                <div className="grid grid-cols-2 p-1 bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-main)]">
-                  <button
-                    onClick={() => setActiveTab('mine')}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${activeTab === 'mine'
-                      ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs border border-[var(--border-main)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                      }`}
-                  >
-                    Xe cá nhân ({personalVehicles.length})
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('shared')}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${activeTab === 'shared'
-                      ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs border border-[var(--border-main)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                      }`}
-                  >
-                    Được chia sẻ ({sharedVehicles.length})
-                  </button>
-                </div>
-              </div>
+                {/* TWO-COLUMN WORKSPACE */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-              {/* Vehicle Cards Stack */}
-              <div className="flex flex-col gap-3">
-                {displayedVehicles.map((vehicle) => {
-                  const isSelected = selectedVehicle?.id === vehicle.id;
-                  const isParked = vehicle.status === 'parked';
-                  const isReserved = vehicle.status === 'reserved';
-                  const vehicleImg = vehicleImageMap[vehicle.id];
-
-                  return (
-                    <div
-                      key={vehicle.id}
-                      onClick={() => setSelectedVehicleId(vehicle.id)}
-                      className={`cursor-pointer p-4 rounded-2xl border transition-all relative overflow-hidden group select-none ${isSelected
-                        ? 'bg-[var(--bg-surface-2)] border-[var(--primary)] shadow-md'
-                        : 'bg-[var(--bg-surface)] border-[var(--border-main)] hover:border-[var(--primary)]/50 hover:bg-[var(--bg-surface-2)]/60'
-                        }`}
-                    >
-                      {/* Left accent bar if selected */}
-                      {isSelected && (
-                        <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[var(--primary)]" />
-                      )}
-
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex items-center gap-3 min-w-0">
-                          {vehicleImg ? (
-                            <img
-                              src={vehicleImg}
-                              alt={vehicle.model}
-                              className="w-12 h-12 rounded-xl object-cover border border-[var(--border-main)] shrink-0 shadow-xs"
-                            />
-                          ) : (
-                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border ${isSelected
-                              ? 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--border-accent)]'
-                              : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]'
-                              }`}>
-                              <span className="material-symbols-outlined text-[24px]">
-                                {getVehicleCategoryLabel(vehicle.vehicleType) === 'Xe máy'
-                                  ? (vehicle.type === 'ev' ? 'electric_moped' : 'two_wheeler')
-                                  : (vehicle.type === 'ev' ? 'electric_car' : vehicle.type === 'diesel' ? 'oil_barrel' : vehicle.type === 'hybrid' ? 'eco' : vehicle.isShared ? 'swap_horiz' : 'directions_car')}
-                              </span>
-                            </div>
-                          )}
-
-                          <div className="min-w-0">
-                            <span className="font-bold tracking-wider text-sm text-[var(--text-main)] uppercase font-sans block leading-none">
-                              {vehicle.licensePlate}
-                            </span>
-                            <p className="text-xs text-[var(--text-muted)] truncate max-w-[170px] mt-1">
-                              {vehicle.brand} {vehicle.model} • {vehicle.color}
-                            </p>
-                            <p className="text-[11px] font-semibold text-[var(--primary)] truncate max-w-[170px]">
-                              {vehicle.nickname || vehicle.customName || `${vehicle.brand} ${vehicle.model}`}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Right: Vehicle Type & Auto-Pay (+ Status Pills) */}
-                        <div className="shrink-0 flex flex-col items-end gap-1.5">
-                          <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                            <span className="inline-flex items-center h-5 px-1.5 rounded text-[10px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] leading-none whitespace-nowrap">
-                              {getVehicleCategoryLabel(vehicle.vehicleType)} • {getVehicleTypeLabel(vehicle.type)}
-                            </span>
-                            {vehicle.autoPayment && (
-                              <span className="inline-flex items-center gap-0.5 h-5 px-1.5 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 leading-none whitespace-nowrap" title="Đã kích hoạt tự động thanh toán qua Ví">
-                                <span className="material-symbols-outlined text-[11px] leading-none">bolt</span>
-                                <span>Auto-Pay</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {isParked && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[10px] font-bold border border-[var(--border-accent)]">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-ping" />
-                              <span>Đang đỗ</span>
-                            </span>
-                          )}
-
-                          {isReserved && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[10px] font-bold border border-amber-500/20">
-                              <span className="material-symbols-outlined text-[12px]">schedule</span>
-                              <span>Đặt chỗ • 14:00</span>
-                            </span>
-                          )}
-
-                          {vehicle.isShared && !isParked && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-muted)] text-[10px] font-semibold border border-[var(--border-main)]">
-                              <span>Được chia sẻ</span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Sub-details row with Vehicle Code */}
-                      <div className="mt-2.5 pt-2 border-t border-[var(--border-main)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                        <span className="font-sans text-[10px] text-[var(--text-muted)] truncate max-w-[150px]">
-                          {vehicle.vehicleCode || `veh-${vehicle.id.slice(0, 8)}`}
-                        </span>
-                        <span className="text-[10px] font-semibold text-[var(--text-main)]">
-                          {vehicle.accessRole === 'Owner' || !vehicle.isShared ? 'Chủ sở hữu' : 'Được chia sẻ'}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Quick Telemetry & e-Mobility Widget */}
-              <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[var(--primary)] text-[18px]">bolt</span>
-                    <span>Hệ sinh thái Smart Parking</span>
-                  </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--primary-soft)] text-[var(--primary)] font-bold">
-                    LPR &amp; Auto-Pay
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                  Nhận diện biển số tự động qua camera AI và mở barie không dừng với dịch vụ trừ ví trực tiếp.
-                </p>
-              </div>
-            </aside>
-
-            {/* RIGHT COLUMN: Vehicle Profile Detail (8 cols) */}
-            {selectedVehicle ? (
-              <section className="lg:col-span-8 flex flex-col gap-6">
-
-                {/* 1. Header & Profile Identity Card (Redesigned with Photo & Dataset attributes) */}
-                <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-main)] shadow-xs overflow-hidden flex flex-col">
-
-                  {/* Vehicle Hero / Photo Showcase Banner */}
-                  {selectedVehicle.hasImage && vehicleImageMap[selectedVehicle.id] ? (
-                    <div className="relative w-full h-56 sm:h-64 bg-slate-900 overflow-hidden group">
-                      <img
-                        src={vehicleImageMap[selectedVehicle.id]}
-                        alt={selectedVehicle.model}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-transparent to-black/40" />
-
-                      {/* Photo action controls (Owner only) */}
-                      {!selectedVehicle.isShared && (
-                        <div className="absolute top-4 right-4 flex items-center gap-2">
-                          <button
-                            onClick={() => quickFileInputRef.current?.click()}
-                            className="px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
-                            title="Thay đổi ảnh xe"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">photo_camera</span>
-                            <span>Đổi ảnh</span>
-                          </button>
-                          <button
-                            onClick={handleQuickImageDelete}
-                            className="p-1.5 rounded-xl bg-black/60 hover:bg-red-500/80 backdrop-blur-md border border-white/20 text-white hover:text-white text-xs transition-all cursor-pointer shadow-lg"
-                            title="Xóa ảnh"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">delete</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : !selectedVehicle.isShared ? (
-                    <div className="w-full p-6 bg-gradient-to-r from-[var(--bg-surface-2)] via-[var(--bg-surface)] to-[var(--bg-surface-2)] border-b border-[var(--border-main)] flex items-center justify-between gap-4 flex-wrap">
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center justify-center">
-                          <span className="material-symbols-outlined text-[28px]">directions_car</span>
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-[var(--text-main)]">Ảnh phương tiện</h3>
-                          <p className="text-xs text-[var(--text-muted)]">Tải ảnh xe lên để nhận diện trực quan trong danh mục và quản lý</p>
-                        </div>
-                      </div>
-
+                  {/* LEFT COLUMN: Filter Tabs + Vehicle List (4 cols) */}
+                  <aside className="lg:col-span-4 flex flex-col gap-3">
+                    <div className="grid grid-cols-2 p-1 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-main)]">
                       <button
-                        onClick={() => quickFileInputRef.current?.click()}
-                        className="px-4 py-2 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-bold text-[var(--primary)] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+                        type="button"
+                        onClick={() => setActiveTab('mine')}
+                        className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors text-center cursor-pointer ${activeTab === 'mine'
+                          ? 'bg-[var(--bg-surface-2)] text-[var(--text-main)] shadow-xs border border-[var(--border-main)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                          }`}
                       >
-                        <span className="material-symbols-outlined text-[18px]">add_photo_alternate</span>
-                        <span>+ Thêm ảnh xe</span>
+                        Xe cá nhân ({personalVehicles.length})
                       </button>
-                    </div>
-                  ) : null}
-
-                  {/* Main Identity Information Row */}
-                  <div className="p-6 flex flex-col gap-6">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
-
-                        {/* Authentic Vietnamese License Plate Mockup */}
-                        <div className="px-4 py-2 rounded-xl bg-slate-50 text-slate-950 border-2 border-slate-900 shadow-md flex items-center gap-2.5 select-none ring-1 ring-slate-200">
-                          <div className="w-2 h-2 rounded-full border border-slate-400 bg-slate-300 shrink-0" title="Đinh tán biển số" />
-                          <span className="text-lg sm:text-xl font-black tracking-widest uppercase font-sans">
-                            {selectedVehicle.licensePlate}
-                          </span>
-                          <div className="w-2 h-2 rounded-full border border-slate-400 bg-slate-300 shrink-0" title="Đinh tán biển số" />
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h1 className="inline-flex items-center px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-base sm:text-lg font-bold shadow-sm leading-none">
-                              {selectedVehicle.brand} {selectedVehicle.model}
-                            </h1>
-                            <span className="inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] gap-1 leading-none">
-                              <span className="material-symbols-outlined text-[15px] leading-none">
-                                {getVehicleCategoryLabel(selectedVehicle.vehicleType) === 'Xe máy' ? 'two_wheeler' : 'directions_car'}
-                              </span>
-                              <span>{getVehicleCategoryLabel(selectedVehicle.vehicleType)}</span>
-                              <span>•</span>
-                              <span>{selectedVehicle.typeLabel || getVehicleTypeLabel(selectedVehicle.type)}</span>
-                            </span>
-                            <span className={`inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-bold border leading-none ${selectedVehicle.accessRole === 'Owner' || !selectedVehicle.isShared
-                                ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                                : 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-                              }`}>
-                              {selectedVehicle.accessRole === 'Owner' || !selectedVehicle.isShared ? 'Chủ sở hữu' : 'Được chia sẻ'}
-                            </span>
-                          </div>
-                          <p className="text-xs text-[var(--text-muted)] mt-1 font-medium flex items-center gap-2">
-                            <span>{selectedVehicle.nickname || selectedVehicle.customName || `${selectedVehicle.brand} ${selectedVehicle.model}`}</span>
-                            <span>•</span>
-                            <span>{selectedVehicle.color || 'Màu tiêu chuẩn'}</span>
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div className="flex items-center gap-2">
-                        {selectedVehicle.isShared ? (
-                          <div className="px-3.5 py-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-300 font-medium flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-[16px]">share</span>
-                            <span>Được chia sẻ bởi {selectedVehicle.sharedBy || 'chủ sở hữu'}</span>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => setIsEditModalOpen(true)}
-                            className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">edit_note</span>
-                            <span>Chỉnh sửa thông tin</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* DATASET SPECIFICATION GRID (Mapped from Backend VehicleResponse) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[var(--border-main)]">
-
-                      {/* 1. Vehicle Code */}
-                      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
-                        <span className="text-[11px] text-[var(--text-muted)] flex items-center justify-between">
-                          <span>Mã định danh xe</span>
-                          <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)]">tag</span>
-                        </span>
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="font-sans text-xs font-bold text-[var(--text-main)] truncate">
-                            {selectedVehicle.vehicleCode || `veh-${selectedVehicle.id.slice(0, 8)}`}
-                          </span>
-                          <button
-                            onClick={() => handleCopyCode(selectedVehicle.vehicleCode || selectedVehicle.id)}
-                            className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--bg-surface-3)] transition-colors cursor-pointer"
-                            title="Sao chép mã xe"
-                          >
-                            <span className="material-symbols-outlined text-[14px]">
-                              {hasCopiedCode ? 'check' : 'content_copy'}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* 2. License Plate & Province */}
-                      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
-                        <span className="text-[11px] text-[var(--text-muted)] flex items-center justify-between">
-                          <span>Biển số xe &amp; Khu vực</span>
-                          <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)]">pin</span>
-                        </span>
-                        <div>
-                          <span className="font-sans text-sm font-black text-[var(--text-main)] block">
-                            {selectedVehicle.licensePlate}
-                          </span>
-                          <span className="text-[10px] text-[var(--text-muted)] block mt-0.5">
-                            {selectedVehicle.provinceName || 'Việt Nam'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* 3. Auto Payment Interactive Box */}
-                      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-[var(--text-muted)]">Tự động thanh toán</span>
-                          <button
-                            type="button"
-                            disabled={isUpdatingAutoPayment || selectedVehicle.isShared}
-                            onClick={() => handleToggleAutoPayment(selectedVehicle)}
-                            className={`w-9 h-5 rounded-full transition-colors relative p-0.5 shrink-0 ${
-                              selectedVehicle.isShared
-                                ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed opacity-50'
-                                : selectedVehicle.autoPayment
-                                ? 'bg-[var(--primary)] cursor-pointer'
-                                : 'bg-slate-700 cursor-pointer'
-                            }`}
-                            title={
-                              selectedVehicle.isShared
-                                ? 'Chỉ chủ sở hữu xe mới có quyền cấu hình Tự động thanh toán'
-                                : 'Nhấp để bật/tắt tự động thanh toán qua ví'
-                            }
-                          >
-                            <div
-                              className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                                !selectedVehicle.isShared && selectedVehicle.autoPayment ? 'translate-x-4' : 'translate-x-0'
-                              }`}
-                            />
-                          </button>
-                        </div>
-                        <div>
-                          <span
-                            className={`text-xs font-bold flex items-center gap-1 ${
-                              !selectedVehicle.isShared && selectedVehicle.autoPayment
-                                ? 'text-emerald-400'
-                                : 'text-[var(--text-muted)]'
-                            }`}
-                          >
-                            <span className="material-symbols-outlined text-[14px]">
-                              {!selectedVehicle.isShared && selectedVehicle.autoPayment
-                                ? 'check_circle'
-                                : 'do_not_disturb_on'}
-                            </span>
-                            <span>
-                              {selectedVehicle.isShared
-                                ? 'Tắt (Không áp dụng)'
-                                : selectedVehicle.autoPayment
-                                ? 'Đang bật (Auto-Pay)'
-                                : 'Tắt (Thủ công)'}
-                            </span>
-                          </span>
-                          <span className="text-[10px] text-[var(--text-muted)] block mt-0.5">
-                            {selectedVehicle.isShared
-                              ? 'Không áp dụng cho người dùng được chia sẻ'
-                              : selectedVehicle.autoPayment
-                              ? 'Tự động trừ ví qua cổng'
-                              : 'Cần xác nhận thanh toán'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* 4. Engine & Vehicle Type */}
-                      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
-                        <span className="text-[11px] text-[var(--text-muted)] flex items-center justify-between">
-                          <span>Phân loại &amp; Động cơ</span>
-                          <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)]">
-                            {getVehicleCategoryLabel(selectedVehicle.vehicleType) === 'Xe máy' ? 'two_wheeler' : 'directions_car'}
-                          </span>
-                        </span>
-                        <div>
-                          <span className="text-xs font-bold text-[var(--text-main)] block">
-                            {getVehicleCategoryLabel(selectedVehicle.vehicleType)} • {getVehicleTypeLabel(selectedVehicle.type)}
-                          </span>
-                          <span className="text-[10px] text-[var(--text-muted)] block mt-0.5">
-                            Màu sơn: {selectedVehicle.color || 'Màu tiêu chuẩn'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* 5. Custom Name */}
-                      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
-                        <span className="text-[11px] text-[var(--text-muted)]">Tên gợi nhớ</span>
-                        <span className="text-xs font-bold text-[var(--text-main)] truncate">
-                          {selectedVehicle.nickname || selectedVehicle.customName || 'Chưa đặt tên gợi nhớ'}
-                        </span>
-                      </div>
-
-                      {/* 6. Access Role */}
-                      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
-                        <span className="text-[11px] text-[var(--text-muted)]">Quyền hạn tài khoản</span>
-                        <span className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-[16px] text-[var(--primary)]">verified_user</span>
-                          <span>{selectedVehicle.accessRole === 'Owner' || !selectedVehicle.isShared ? 'Chủ sở hữu (Owner)' : 'Được chia sẻ (Shared)'}</span>
-                        </span>
-                      </div>
-
-                      {/* 7. Registration Date */}
-                      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
-                        <span className="text-[11px] text-[var(--text-muted)]">Ngày tạo trên hệ thống</span>
-                        <span className="text-xs font-bold text-[var(--text-main)]">
-                          {selectedVehicle.createdAt ? new Date(selectedVehicle.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : selectedVehicle.registrationDate}
-                        </span>
-                      </div>
-
-                      {/* 8. Last Updated */}
-                      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex flex-col justify-between gap-2">
-                        <span className="text-[11px] text-[var(--text-muted)]">Cập nhật lần cuối</span>
-                        <span className="text-xs font-bold text-[var(--text-muted)]">
-                          {selectedVehicle.updatedAt ? new Date(selectedVehicle.updatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : 'Chưa chỉnh sửa'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. REALTIME ACTIVE PARKING LIVE CARD (When parked) */}
-                {selectedVehicle.activeParking && (
-                  <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-accent)] shadow-[0_0_24px_-4px_rgba(16,185,129,0.25)] flex flex-col gap-5 relative overflow-hidden">
-                    <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-[var(--primary)]/10 blur-3xl pointer-events-none" />
-                    <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                      UNIMPLEMENTED
-                    </span>
-                    {/* Live Header */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 relative z-10">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-black text-lg border border-[var(--border-accent)]">
-                          P
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-bold text-[var(--primary)] uppercase tracking-wider block">
-                            PHIÊN ĐỖ ĐANG DIỄN RA
-                          </span>
-                          <h3 className="text-lg font-bold text-[var(--text-main)]">
-                            {selectedVehicle.activeParking.lotName}
-                          </h3>
-                        </div>
-                      </div>
-
-                      <div className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center gap-2">
-                        <span className="text-xs text-[var(--text-muted)]">Vị trí đỗ:</span>
-                        <span className="text-sm font-black text-[var(--primary)] tracking-wide">
-                          {selectedVehicle.activeParking.slotCode}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Live Telemetry Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 relative z-10">
-                      <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
-                        <span className="text-[11px] text-[var(--text-muted)] block">Thời gian vào</span>
-                        <span className="text-xs font-bold text-[var(--text-main)] mt-1 block">
-                          {selectedVehicle.activeParking.entryTime}
-                        </span>
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
-                        <span className="text-[11px] text-[var(--text-muted)] block">Thời lượng đỗ</span>
-                        <span className="text-xs font-extrabold text-[var(--primary)] mt-1 block">
-                          {selectedVehicle.activeParking.durationFormatted}
-                        </span>
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
-                        <span className="text-[11px] text-[var(--text-muted)] block">Phí tạm tính</span>
-                        <span className="text-xs font-black text-[var(--text-main)] mt-1 block">
-                          {selectedVehicle.activeParking.currentFee.toLocaleString('vi-VN')} ₫
-                        </span>
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
-                        <span className="text-[11px] text-[var(--text-muted)] block">Cổng nhận diện</span>
-                        <span className="text-xs font-bold text-[var(--text-main)] mt-1 block">
-                          {selectedVehicle.activeParking.gateLpr}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Footer Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-main)] relative z-10">
-                      <span className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-[16px] text-[var(--primary)]">verified_user</span>
-                        <span>{selectedVehicle.activeParking.securityNote}</span>
-                      </span>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => navigate('/lots/lot-central/map')}
-                          className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-bold text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">navigation</span>
-                          <span>Tìm xe trong bãi</span>
-                        </button>
-
-                        <button
-                          onClick={handleCheckoutParking}
-                          className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">exit_to_app</span>
-                          <span>Thanh toán &amp; Ra bãi</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 3. SHARING MANAGER SECTION (BR-VEH-03) */}
-                {!selectedVehicle.isShared && (
-                  <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-col gap-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h3 className="text-base font-bold text-[var(--text-main)]">
-                          Người dùng được cấp quyền
-                        </h3>
-                        <p className="text-xs text-[var(--text-muted)]">
-                          Cho phép thành viên gia đình sử dụng xe và tự động mở barie
-                        </p>
-                      </div>
                       <button
-                        onClick={() => setIsShareModalOpen(true)}
-                        className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-bold text-[var(--primary)] transition-all flex items-center gap-1.5 cursor-pointer"
+                        type="button"
+                        onClick={() => setActiveTab('shared')}
+                        className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors text-center cursor-pointer ${activeTab === 'shared'
+                          ? 'bg-[var(--bg-surface-2)] text-[var(--text-main)] shadow-xs border border-[var(--border-main)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                          }`}
                       >
-                        <span className="material-symbols-outlined text-[16px]">person_add</span>
-                        <span>+ Chia sẻ cho người khác</span>
+                        Được chia sẻ ({sharedVehicles.length})
                       </button>
                     </div>
 
-                    {/* Shared members list */}
-                    <div className="flex flex-col gap-2.5">
-                      {selectedVehicle.sharedUsers.length === 0 ? (
-                        <p className="text-xs text-[var(--text-muted)] py-3 text-center">
-                          Chưa có ai được chia sẻ xe này. Bấm nút trên để thêm người thân hoặc tài xế.
-                        </p>
-                      ) : (
-                        selectedVehicle.sharedUsers.map((user) => (
-                          <div
-                            key={user.id}
-                            className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between gap-3"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full bg-[var(--bg-surface-3)] text-[var(--primary)] border border-[var(--border-main)] flex items-center justify-center font-bold text-xs">
-                                {user.avatarInitials}
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold text-[var(--text-main)]">{user.name}</span>
-                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${user.status === 'active'
-                                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
-                                    : 'bg-amber-500/15 text-amber-400 border border-amber-500/20'
-                                    }`}>
-                                    {user.status === 'active' ? 'Đang hoạt động' : 'Đang chờ xác nhận'}
-                                  </span>
-                                </div>
-                                <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
-                                  {user.email} • {user.permissions || 'Quyền ra/vào bãi'}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-1.5">
-                              {user.status === 'pending' && (
-                                <button
-                                  onClick={() => handleResendInvite(user.id, user.name)}
-                                  className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface-3)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[11px] text-[var(--text-main)] font-semibold cursor-pointer"
-                                >
-                                  Gửi lại
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleRevokeUser(user.id, user.name)}
-                                className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-                                title="Hủy quyền"
-                              >
-                                <span className="material-symbols-outlined text-[18px]">close</span>
-                              </button>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* 4. LỊCH SỬ ĐẶT CHỖ & ĐỖ GẦN NHẤT (LC-05, BR-PAY) */}
-                <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-base font-bold text-[var(--text-main)]">
-                      Lịch sử đặt chỗ &amp; đỗ gần nhất
-                    </h3>
-
-                    <button
-                      onClick={() => navigate('/profile?tab=transactions')}
-                      className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Xem tất cả biên lai</span>
-                      <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-                    </button>
-                  </div>
-                  <div className="flex flex-col gap-2.5">
-                    {vehicleBookings.length === 0 && selectedVehicle.parkingHistory.length === 0 ? (
-                      <p className="text-xs text-[var(--text-muted)] py-3 text-center">
-                        Chưa có lượt đặt chỗ hoặc gửi xe nào được ghi nhận cho xe này.
-                      </p>
+                    {displayedVehicles.length === 0 ? (
+                      <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
+                        {activeTab === 'shared'
+                          ? 'Chưa có xe nào được chia sẻ với bạn.'
+                          : 'Bạn chưa có xe cá nhân nào.'}
+                      </div>
                     ) : (
-                      <>
-                        {/* Synchronized booking reservations */}
-                        {vehicleBookings.map((b) => (
-                          <div
-                            key={b.id}
-                            className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-3"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-xs border border-emerald-500/20">
-                                <span className="material-symbols-outlined text-[18px]">bookmark</span>
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold text-[var(--text-main)]">
-                                    {b.lotName} • Ô {b.slotCode}
+                      <div className="flex lg:flex-col overflow-x-auto lg:overflow-x-visible gap-2.5 pb-2 lg:pb-0 snap-x snap-mandatory filter-chip-scrollbar">
+                        {displayedVehicles.map((vehicle) => {
+                          const isSelected = selectedVehicle?.id === vehicle.id;
+                          const isParked = vehicle.status === 'parked';
+                          const isReserved = vehicle.status === 'reserved';
+                          const vehicleImg = vehicleImageMap[vehicle.id];
+                          const primaryName = getVehiclePrimaryName(vehicle);
+                          const secondaryMeta = getVehicleSecondaryMeta(vehicle);
+
+                          return (
+                            <button
+                              key={vehicle.id}
+                              type="button"
+                              onClick={() => setSelectedVehicleId(vehicle.id)}
+                              className={`min-w-[235px] sm:min-w-[255px] lg:min-w-0 w-full text-left shrink-0 snap-start p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${isSelected
+                                ? 'bg-[var(--bg-surface)] border-[var(--primary)] ring-1 ring-[var(--border-accent)] shadow-xs'
+                                : 'bg-[var(--bg-surface)]/70 border-[var(--border-main)] hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface)]'
+                                }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                {vehicleImg ? (
+                                  <img
+                                    src={vehicleImg}
+                                    alt={vehicle.model || vehicle.brand}
+                                    className="w-11 h-11 rounded-xl object-cover border border-[var(--border-main)] shrink-0"
+                                  />
+                                ) : (
+                                  <div
+                                    className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${isSelected
+                                      ? 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--border-accent)]'
+                                      : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]'
+                                      }`}
+                                  >
+                                    {renderEngineIcon(vehicle.type, 'size-5')}
+                                  </div>
+                                )}
+
+                                <div className="min-w-0">
+                                  <span className="font-semibold tracking-wider text-sm text-[var(--text-main)] uppercase font-sans tabular-nums block leading-snug">
+                                    {vehicle.licensePlate}
                                   </span>
-                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface-3)] text-[var(--text-muted)]">
-                                    {b.bookingCode}
-                                  </span>
+                                  <p className="text-xs font-medium text-[var(--text-main)] truncate mt-0.5">
+                                    {primaryName}
+                                  </p>
+                                  {secondaryMeta && (
+                                    <p className="text-[11px] text-[var(--text-muted)] truncate">
+                                      {secondaryMeta}
+                                    </p>
+                                  )}
                                 </div>
-                                <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
-                                  {b.startDate} {b.startTime} - {b.endDate || b.startDate} {b.endTime}
+                              </div>
+
+                              <div className="shrink-0 flex flex-col items-end gap-1">
+                                {isParked ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[10px] font-semibold border border-[var(--border-accent)]">
+                                    Đang đỗ
+                                  </span>
+                                ) : isReserved ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 text-[10px] font-semibold border border-amber-500/20">
+                                    Đã đặt chỗ
+                                  </span>
+                                ) : vehicle.isShared ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-muted)] text-[10px] font-medium border border-[var(--border-main)]">
+                                    Chia sẻ
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-muted)] text-[10px] font-medium">
+                                    {getVehicleTypeLabel(vehicle.type)}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </aside>
+
+                  {/* RIGHT COLUMN: Vehicle Detail (8 cols) */}
+                  {selectedVehicle && (
+                    <section className="lg:col-span-8 flex flex-col gap-5">
+
+                      {/* 1. Primary Vehicle Card */}
+                      <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-main)] shadow-xs overflow-hidden">
+                        <div className="p-5 sm:p-6 flex flex-col sm:flex-row gap-5 items-start">
+
+                          {/* Vehicle Photo Slot (Clean proportioned frame) */}
+                          {selectedVehicle.hasImage && vehicleImageMap[selectedVehicle.id] ? (
+                            <div className="relative w-full sm:w-52 h-44 sm:h-36 rounded-xl overflow-hidden border border-[var(--border-main)] bg-[var(--bg-surface-2)] shrink-0">
+                              <img
+                                src={vehicleImageMap[selectedVehicle.id]}
+                                alt={selectedVehicle.model || selectedVehicle.brand}
+                                className="w-full h-full object-cover"
+                              />
+                              {!selectedVehicle.isShared && (
+                                <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => quickFileInputRef.current?.click()}
+                                    className="px-2.5 py-1 rounded-lg bg-black/65 hover:bg-black/80 backdrop-blur-sm border border-white/15 text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                                    title="Thay đổi ảnh xe"
+                                  >
+                                    <Camera className="size-3.5" />
+                                    <span>Đổi ảnh</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={handleQuickImageDelete}
+                                    className="p-1.5 rounded-lg bg-black/65 hover:bg-rose-600 backdrop-blur-sm border border-white/15 text-white transition-colors cursor-pointer"
+                                    title="Xóa ảnh"
+                                  >
+                                    <Trash2 className="size-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ) : !selectedVehicle.isShared ? (
+                            <button
+                              type="button"
+                              onClick={() => quickFileInputRef.current?.click()}
+                              className="w-full sm:w-44 h-32 rounded-xl border border-dashed border-[var(--border-main)] hover:border-[var(--primary)] bg-[var(--bg-surface-2)]/50 hover:bg-[var(--bg-surface-hover)] flex flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-pointer shrink-0 p-3"
+                            >
+                              <div className="w-9 h-9 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)]">
+                                <Camera className="size-4.5" />
+                              </div>
+                              <span className="text-xs font-medium text-[var(--text-main)]">+ Thêm ảnh xe</span>
+                              <span className="text-[10px] text-[var(--text-muted)]">JPG, PNG ≤ 5MB</span>
+                            </button>
+                          ) : (
+                            <div className="w-full sm:w-36 h-28 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
+                              {renderEngineIcon(selectedVehicle.type, 'size-8 opacity-60')}
+                            </div>
+                          )}
+
+                          {/* Identity & Controls */}
+                          <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
+                            <div className="space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xl sm:text-2xl font-semibold tracking-wider text-[var(--text-main)] uppercase font-sans tabular-nums">
+                                  {selectedVehicle.licensePlate}
+                                </span>
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
+                                  {renderEngineIcon(selectedVehicle.type, 'size-3')}
+                                  <span>{selectedVehicle.typeLabel || getVehicleTypeLabel(selectedVehicle.type)}</span>
                                 </span>
                               </div>
+
+                              <h2 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
+                                {getVehiclePrimaryName(selectedVehicle)}
+                              </h2>
+
+                              <p className="text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span>{getVehicleSecondaryMeta(selectedVehicle) || selectedVehicle.color || 'Chưa cập nhật màu'}</span>
+                                <span>•</span>
+                                <span>{selectedVehicle.provinceName || 'Việt Nam'}</span>
+                              </p>
                             </div>
 
-                            <div className="flex items-center gap-3">
-                              <div className="text-right">
-                                <span className="text-xs font-extrabold text-[var(--text-main)] block">
-                                  {b.totalFee.toLocaleString('vi-VN')} ₫
+                            {/* Action Row */}
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              {selectedVehicle.isShared ? (
+                                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs text-[var(--text-muted)] font-medium">
+                                  <Share2 className="size-3.5 text-[var(--primary)]" />
+                                  <span>Được chia sẻ bởi {selectedVehicle.sharedBy || 'chủ sở hữu'}</span>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsEditModalOpen(true)}
+                                    className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Pencil className="size-3.5" />
+                                    <span>Chỉnh sửa</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsShareModalOpen(true)}
+                                    className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <UserPlus className="size-3.5" />
+                                    <span>Chia sẻ xe</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsDeleteModalOpen(true)}
+                                    className="px-3.5 py-1.5 rounded-xl hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 text-xs font-medium text-rose-500 transition-colors flex items-center gap-1.5 cursor-pointer sm:ml-auto"
+                                  >
+                                    <Trash2 className="size-3.5" />
+                                    <span>Xóa xe</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Auto-Pay Strip + Secondary Metadata Footer */}
+                        <div className="border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 px-5 sm:px-6 py-4 space-y-3.5">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">
+                                  Tự động thanh toán
                                 </span>
                                 <span
-                                  className={`text-[10px] font-semibold block ${
-                                    b.status === 'confirmed' || b.paymentStatus === 'paid'
-                                      ? 'text-emerald-500'
-                                      : b.status === 'canceled' || b.status === 'cancelled'
-                                      ? 'text-rose-500'
-                                      : 'text-amber-500'
+                                  className={`inline-flex items-center gap-1 text-xs font-medium ${
+                                    !selectedVehicle.isShared && selectedVehicle.autoPayment
+                                      ? 'text-[var(--primary)]'
+                                      : 'text-[var(--text-muted)]'
                                   }`}
                                 >
-                                  {b.status === 'confirmed' || b.paymentStatus === 'paid'
-                                    ? 'Đã thanh toán (VietQR)'
-                                    : b.status === 'canceled' || b.status === 'cancelled'
-                                    ? 'Đã hủy'
-                                    : 'Chờ thanh toán'}
+                                  {!selectedVehicle.isShared && selectedVehicle.autoPayment ? (
+                                    <CheckCircle2 className="size-3.5" />
+                                  ) : (
+                                    <Ban className="size-3.5" />
+                                  )}
+                                  <span>
+                                    {selectedVehicle.isShared
+                                      ? 'Tắt (Không áp dụng)'
+                                      : selectedVehicle.autoPayment
+                                      ? 'Đang bật (Auto-Pay)'
+                                      : 'Tắt (Thủ công)'}
+                                  </span>
                                 </span>
                               </div>
-
-                              <button
-                                onClick={() => navigate('/booking?tab=history')}
-                                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-3)] transition-colors cursor-pointer"
-                                title="Xem lịch sử đặt chỗ & giao dịch"
-                              >
-                                <span className="material-symbols-outlined text-[18px]">receipt_long</span>
-                              </button>
+                              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                                {selectedVehicle.isShared
+                                  ? 'Không áp dụng cho người dùng được chia sẻ'
+                                  : selectedVehicle.autoPayment
+                                  ? 'Tự động trừ tiền qua ví khi xe ra khỏi bãi'
+                                  : 'Cần xác nhận thanh toán cho mỗi lượt gửi xe'}
+                              </p>
                             </div>
+
+                            <button
+                              type="button"
+                              disabled={isUpdatingAutoPayment || selectedVehicle.isShared}
+                              onClick={() => handleToggleAutoPayment(selectedVehicle)}
+                              className={`w-11 h-6 rounded-full transition-colors relative p-0.5 shrink-0 ${
+                                selectedVehicle.isShared
+                                  ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed opacity-50'
+                                  : selectedVehicle.autoPayment
+                                  ? 'bg-[var(--primary)] cursor-pointer'
+                                  : 'bg-slate-300 dark:bg-slate-700 cursor-pointer'
+                              }`}
+                              title={
+                                selectedVehicle.isShared
+                                  ? 'Chỉ chủ sở hữu xe mới có quyền cấu hình Tự động thanh toán'
+                                  : 'Nhấp để bật/tắt tự động thanh toán qua ví'
+                              }
+                            >
+                              <div
+                                className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                                  !selectedVehicle.isShared && selectedVehicle.autoPayment ? 'translate-x-5' : 'translate-x-0'
+                                }`}
+                              />
+                            </button>
                           </div>
-                        ))}
-                      </>
-                    )}
-                    {selectedVehicle.parkingHistory.length > 0 &&
-                      selectedVehicle.parkingHistory.map((item) => (
-                        <div
-                          key={item.id}
-                          className="p-3.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-3"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-xs border border-[var(--border-accent)]">
-                              P
-                            </div>
-                            <div>
-                              <span className="text-xs font-bold text-[var(--text-main)] block">
-                                {item.lotName}
-                              </span>
-                              <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
-                                {item.timeRange} ({item.duration})
-                              </span>
-                            </div>
-                          </div>
 
-                          <div className="flex items-center gap-3">
-                            <div className="text-right">
-                              <span className="text-xs font-extrabold text-[var(--text-main)] block">
-                                {item.fee.toLocaleString('vi-VN')} ₫
+                          <div className="pt-2.5 border-t border-[var(--border-main)]/70 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-[var(--text-muted)]">
+                            <span>
+                              Ngày thêm: <span className="font-medium text-[var(--text-main)]">{selectedVehicle.createdAt ? new Date(selectedVehicle.createdAt).toLocaleDateString('vi-VN') : selectedVehicle.registrationDate}</span>
+                            </span>
+                            {selectedVehicle.updatedAt && (
+                              <span>
+                                Cập nhật: <span className="font-medium text-[var(--text-main)]">{new Date(selectedVehicle.updatedAt).toLocaleDateString('vi-VN')}</span>
                               </span>
-                              <span className="text-[10px] text-[var(--primary)] font-semibold block">
-                                {item.paymentStatus} ({item.paymentMethod})
-                              </span>
-                            </div>
-
-                            {item.hasVatInvoice && (
-                              <button
-                                onClick={() => toast.info(`Đang mở hóa đơn điện tử VAT cho giao dịch ${item.id}`)}
-                                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-3)] transition-colors cursor-pointer"
-                                title="Xem hóa đơn VAT"
-                              >
-                                <span className="material-symbols-outlined text-[18px]">receipt_long</span>
-                              </button>
                             )}
                           </div>
                         </div>
-                      ))
-                    }
-                  </div>
+                      </div>
+
+                      {/* 2. ACTIVE PARKING SESSION (When parked) */}
+                      {selectedVehicle.activeParking && (
+                        <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-accent)] shadow-xs flex flex-col gap-4">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--border-accent)]">
+                                <Clock className="size-4.5" />
+                              </div>
+                              <div>
+                                <span className="text-[11px] font-medium text-[var(--primary)] block">
+                                  Đang gửi xe
+                                </span>
+                                <h3 className="text-base font-semibold text-[var(--text-main)]">
+                                  {selectedVehicle.activeParking.lotName}
+                                </h3>
+                              </div>
+                            </div>
+
+                            <span className="px-3 py-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs text-[var(--text-muted)]">
+                              Ô đỗ: <span className="font-semibold text-[var(--primary)]">{selectedVehicle.activeParking.slotCode}</span>
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)]">
+                              <span className="text-[11px] text-[var(--text-muted)] block">Giờ vào</span>
+                              <span className="text-xs font-semibold text-[var(--text-main)] mt-0.5 block tabular-nums">
+                                {selectedVehicle.activeParking.entryTime}
+                              </span>
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)]">
+                              <span className="text-[11px] text-[var(--text-muted)] block">Thời lượng</span>
+                              <span className="text-xs font-semibold text-[var(--primary)] mt-0.5 block tabular-nums">
+                                {selectedVehicle.activeParking.durationFormatted}
+                              </span>
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)]">
+                              <span className="text-[11px] text-[var(--text-muted)] block">Tạm tính</span>
+                              <span className="text-xs font-semibold text-[var(--text-main)] mt-0.5 block tabular-nums">
+                                {selectedVehicle.activeParking.currentFee.toLocaleString('vi-VN')} ₫
+                              </span>
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)]">
+                              <span className="text-[11px] text-[var(--text-muted)] block">Cổng vào</span>
+                              <span className="text-xs font-semibold text-[var(--text-main)] mt-0.5 block">
+                                {selectedVehicle.activeParking.gateLpr}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-main)]">
+                            <span className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
+                              <ShieldCheck className="size-4 text-[var(--primary)] shrink-0" />
+                              <span>{selectedVehicle.activeParking.securityNote}</span>
+                            </span>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => navigate('/lots/lot-central/map')}
+                                className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Navigation className="size-3.5" />
+                                <span>Tìm xe trong bãi</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={handleCheckoutParking}
+                                className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-semibold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <LogOut className="size-3.5" />
+                                <span>Thanh toán &amp; Ra bãi</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 3. SHARING MANAGER SECTION (BR-VEH-03) */}
+                      {!selectedVehicle.isShared && (
+                        <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-col gap-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <h3 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
+                                Người dùng được chia sẻ
+                              </h3>
+                              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                                Cho phép người thân hoặc tài xế ra vào bãi bằng xe này
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setIsShareModalOpen(true)}
+                              className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--primary)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <UserPlus className="size-3.5" />
+                              <span>Thêm người</span>
+                            </button>
+                          </div>
+
+                          <div className="flex flex-col gap-2">
+                            {selectedVehicle.sharedUsers.length === 0 ? (
+                              <p className="text-xs text-[var(--text-muted)] py-3 text-center bg-[var(--bg-surface-2)]/40 rounded-xl border border-dashed border-[var(--border-main)]">
+                                Chưa chia sẻ xe này cho ai.
+                              </p>
+                            ) : (
+                              selectedVehicle.sharedUsers.map((user) => (
+                                <div
+                                  key={user.id}
+                                  className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] flex items-center justify-between gap-3"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-8 h-8 rounded-full bg-[var(--bg-surface)] text-[var(--primary)] border border-[var(--border-main)] flex items-center justify-center font-semibold text-xs shrink-0">
+                                      {user.avatarInitials}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-xs font-semibold text-[var(--text-main)] truncate">{user.name}</span>
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${user.status === 'active'
+                                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                          : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+                                          }`}>
+                                          {user.status === 'active' ? 'Đang hoạt động' : 'Chờ xác nhận'}
+                                        </span>
+                                      </div>
+                                      <span className="text-[11px] text-[var(--text-muted)] block truncate">
+                                        {user.email} • {user.permissions || 'Quyền ra/vào bãi'}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {user.status === 'pending' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleResendInvite(user.id, user.name)}
+                                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[11px] text-[var(--text-main)] font-medium cursor-pointer"
+                                      >
+                                        Gửi lại
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRevokeUser(user.id, user.name)}
+                                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                      title="Hủy quyền"
+                                      aria-label="Hủy quyền"
+                                    >
+                                      <X className="size-4" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 4. RECENT BOOKINGS & PARKING HISTORY */}
+                      <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-col gap-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
+                            Lịch sử đặt chỗ gần đây
+                          </h3>
+
+                          <button
+                            type="button"
+                            onClick={() => navigate('/bookings')}
+                            className="text-xs font-medium text-[var(--primary)] hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>Xem tất cả</span>
+                            <ArrowRight className="size-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          {vehicleBookings.length === 0 && selectedVehicle.parkingHistory.length === 0 ? (
+                            <p className="text-xs text-[var(--text-muted)] py-3 text-center bg-[var(--bg-surface-2)]/40 rounded-xl border border-dashed border-[var(--border-main)]">
+                              Chưa có lượt đặt chỗ hoặc gửi xe nào cho xe này.
+                            </p>
+                          ) : (
+                            <>
+                              {vehicleBookings.map((b) => (
+                                <div
+                                  key={b.id}
+                                  className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] transition-colors flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--border-accent)] shrink-0">
+                                      <CalendarCheck className="size-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-xs font-semibold text-[var(--text-main)]">
+                                          {b.lotName} • Ô {b.slotCode}
+                                        </span>
+                                        <span className="text-[10px] font-sans tabular-nums px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--text-muted)]">
+                                          {b.bookingCode}
+                                        </span>
+                                      </div>
+                                      <span className="text-[11px] text-[var(--text-muted)] block mt-0.5 tabular-nums">
+                                        {b.startDate} {b.startTime} - {b.endDate || b.startDate} {b.endTime}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-3">
+                                    <div className="text-right">
+                                      <span className="text-xs font-semibold text-[var(--text-main)] block tabular-nums">
+                                        {b.totalFee.toLocaleString('vi-VN')} ₫
+                                      </span>
+                                      <span
+                                        className={`text-[10px] font-medium block ${
+                                          b.status === 'confirmed' || b.paymentStatus === 'paid'
+                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                            : b.status === 'canceled' || b.status === 'cancelled'
+                                            ? 'text-rose-500'
+                                            : 'text-amber-500'
+                                        }`}
+                                      >
+                                        {b.status === 'confirmed' || b.paymentStatus === 'paid'
+                                          ? 'Đã thanh toán'
+                                          : b.status === 'canceled' || b.status === 'cancelled'
+                                          ? 'Đã hủy'
+                                          : 'Chờ thanh toán'}
+                                      </span>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => navigate('/bookings')}
+                                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
+                                      title="Xem chi tiết đặt chỗ"
+                                    >
+                                      <Receipt className="size-4" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+
+                              {selectedVehicle.parkingHistory.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] transition-colors flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-semibold text-xs border border-[var(--border-accent)] shrink-0">
+                                      P
+                                    </div>
+                                    <div className="min-w-0">
+                                      <span className="text-xs font-semibold text-[var(--text-main)] block">
+                                        {item.lotName}
+                                      </span>
+                                      <span className="text-[11px] text-[var(--text-muted)] block mt-0.5 tabular-nums">
+                                        {item.timeRange} ({item.duration})
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-3">
+                                    <div className="text-right">
+                                      <span className="text-xs font-semibold text-[var(--text-main)] block tabular-nums">
+                                        {item.fee.toLocaleString('vi-VN')} ₫
+                                      </span>
+                                      <span className="text-[10px] text-[var(--primary)] font-medium block">
+                                        {item.paymentStatus} ({item.paymentMethod})
+                                      </span>
+                                    </div>
+
+                                    {item.hasVatInvoice && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toast.info(`Đang mở hóa đơn điện tử VAT cho giao dịch ${item.id}`)}
+                                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
+                                        title="Xem hóa đơn VAT"
+                                      >
+                                        <Receipt className="size-4" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  )}
                 </div>
-
-                {/* 5. DANGER ZONE FOOTER CARD (OR-USER-08) */}
-                {!selectedVehicle.isShared && (
-                  <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <span className="text-sm font-bold text-red-400 block">Khu vực quản lý xóa</span>
-                      <span className="text-xs text-[var(--text-muted)]">
-                        Gỡ phương tiện khỏi tài khoản cá nhân. Không ảnh hưởng đến dữ liệu hóa đơn cũ.
-                      </span>
-                    </div>
-
-                    <button
-                      onClick={() => setIsDeleteModalOpen(true)}
-                      className="px-4 py-2 rounded-xl bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/20 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">delete_forever</span>
-                      <span>Xóa xe khỏi tài khoản</span>
-                    </button>
-                  </div>
-                )}
-              </section>
-            ) : null}
-          </div>
-        )}
-            {/* Mobile Floating Action Button (FAB) Thêm xe */}
-            {!isStaffView && !isManagerView && (
-              <div className="md:hidden fixed bottom-20 right-4 z-30">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (personalVehicles.length >= 10) {
-                      toast.error('Tài khoản đã đạt mức tối đa 10/10 xe (Theo quy định BR-VEH-01).');
-                      return;
-                    }
-                    setIsAddModalOpen(true);
-                  }}
-                  className="flex items-center gap-2 px-4 py-3 rounded-full bg-[var(--primary)] text-[var(--on-primary)] shadow-2xl font-bold text-sm transition-all active:scale-95 cursor-pointer"
-                  title="Thêm xe mới"
-                >
-                  <span className="material-symbols-outlined text-[20px]">add</span>
-                  <span>Thêm xe</span>
-                </button>
               </div>
             )}
-        </>
-      )}
+          </>
+        )}
       </main>
 
       {/* MODALS */}

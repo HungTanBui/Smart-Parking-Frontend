@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { User, Sun, Moon, ChevronDown, LogOut, UserCheck, Shield, Building2, Wallet, Clock } from 'lucide-react';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { useThemeStore } from '@/stores/useThemeStore';
@@ -7,11 +7,12 @@ import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
-export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'shifts' | 'requests';
+export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'reservations' | 'vehicles' | 'profile' | 'map' | 'shifts' | 'requests';
 
 export interface LotDetailHeaderProps {
   activeTab?: HeaderTab;
   onTabChange?: (tab: HeaderTab) => void;
+  hideCenterNav?: boolean;
 }
 
 const getInitials = (name?: string): string => {
@@ -27,8 +28,10 @@ let lastLotDetailTabRect: { left: number; width: number } | null = null;
 export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   activeTab: propActiveTab,
   onTabChange,
+  hideCenterNav = false,
 }) => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { theme, toggleTheme } = useThemeStore();
   const rememberedLotPath = useParkingLotStore((s) => s.rememberedLotPath);
   const { userName, role: storeRole, accessToken, avatarUrl, isLoggedIn, fetchProfile, fetchAssignedLots, logout } = useUserStore();
@@ -44,12 +47,17 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
   useEffect(() => {
     if (isLoggedIn) {
       fetchProfile();
-      fetchWallet();
-      if (role === 'staff' || role === 'admin') {
-        fetchAssignedLots();
+      if (!useWalletStore.getState().wallet) {
+        fetchWallet();
       }
     }
-  }, [isLoggedIn, role, fetchProfile, fetchAssignedLots, fetchWallet]);
+  }, [isLoggedIn, fetchProfile, fetchWallet]);
+
+  useEffect(() => {
+    if (isLoggedIn && (role === 'staff' || role === 'admin')) {
+      fetchAssignedLots();
+    }
+  }, [isLoggedIn, role, fetchAssignedLots]);
 
   const currentTab = propActiveTab || activeTab;
 
@@ -65,6 +73,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     ? [
       { id: 'home' as const, label: 'Soát vé', visible: true },
       { id: 'history' as const, label: 'Lịch sử', visible: true },
+      { id: 'reservations' as const, label: 'Đặt chỗ', visible: true },
       { id: 'map' as const, label: 'Sơ đồ bãi', visible: true },
       { id: 'shifts' as const, label: 'Ca làm', visible: true },
       { id: 'requests' as const, label: 'Đơn từ & Lương', visible: true },
@@ -72,7 +81,6 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     : [
       { id: 'home' as const, label: 'Trang chủ', visible: true },
       { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
-      { id: 'booking' as const, label: 'Đặt chỗ', visible: isUserOrAdmin },
       { id: 'vehicles' as const, label: 'Xe', visible: isUser },
       { id: 'profile' as const, label: 'Tôi', visible: true },
     ].filter((item) => item.visible);
@@ -152,11 +160,13 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         navigate(isStaff ? '/check-in-out' : '/');
       }
     } else if (itemId === 'find') {
-      navigate(rememberedLotPath || '/find');
+      navigate(matchPath('/lots/:lotId/*', pathname) ? '/find' : rememberedLotPath || '/find');
     } else if (itemId === 'booking') {
       navigate('/booking');
     } else if (itemId === 'history') {
       navigate(isStaff ? '/staff/history' : '/history');
+    } else if (itemId === 'reservations') {
+      navigate('/staff/reservations');
     } else if (itemId === 'vehicles') {
       navigate('/vehicles');
     } else if (itemId === 'profile') {
@@ -189,56 +199,58 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       </div>
 
       {/* 2. Center: Navigation Tabs with Smooth Animated Sliding Indicator */}
-      <nav ref={navRef} className="hidden md:flex items-center gap-5 sm:gap-7 md:gap-9 absolute left-1/2 -translate-x-1/2">
-        {navItems.map((item) => {
-          const isActive = currentTab === item.id;
-          return (
-            <button
-              key={item.id}
-              data-tab-id={item.id}
-              data-active={isActive ? 'true' : undefined}
-              onClick={() => handleTabClick(item.id)}
-              className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex flex-col items-center cursor-pointer ${isActive
-                ? 'text-[var(--text-main)] font-bold'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
-            >
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+      {!hideCenterNav && (
+        <nav ref={navRef} className="hidden lg:flex items-center gap-5 sm:gap-7 md:gap-9 absolute left-1/2 -translate-x-1/2">
+          {navItems.map((item) => {
+            const isActive = currentTab === item.id;
+            return (
+              <button
+                key={item.id}
+                data-tab-id={item.id}
+                data-active={isActive ? 'true' : undefined}
+                onClick={() => handleTabClick(item.id)}
+                className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex flex-col items-center cursor-pointer ${isActive
+                  ? 'text-[var(--text-main)] font-bold'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+              >
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
 
-        {/* Thanh màu xanh có animation chuyển đổi mượt mà giữa các tab */}
-        <span
-          data-testid="header-tab-indicator"
-          className="absolute -bottom-2 h-[2.5px] bg-[var(--primary)] rounded-full pointer-events-none"
-          style={{
-            transform: `translateX(${indicatorStyle.left}px)`,
-            width: `${indicatorStyle.width}px`,
-            opacity: indicatorStyle.opacity,
-            transition: hasMounted
-              ? 'transform 300ms cubic-bezier(0.4, 0, 0.2, 1), width 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease'
-              : 'opacity 150ms ease',
-          }}
-        />
-      </nav>
+          {/* Thanh màu xanh có animation chuyển đổi mượt mà giữa các tab */}
+          <span
+            data-testid="header-tab-indicator"
+            className="absolute -bottom-2 h-[2.5px] bg-[var(--primary)] rounded-full pointer-events-none"
+            style={{
+              transform: `translateX(${indicatorStyle.left}px)`,
+              width: `${indicatorStyle.width}px`,
+              opacity: indicatorStyle.opacity,
+              transition: hasMounted
+                ? 'transform 300ms cubic-bezier(0.4, 0, 0.2, 1), width 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease'
+                : 'opacity 150ms ease',
+            }}
+          />
+        </nav>
+      )}
 
       {/* 3. Right: Bell Notification, Profile & Theme Toggle */}
-      <div className="flex items-center gap-3 md:gap-4">
+      <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
         {/* Wallet Balance Pill */}
         {isLoggedIn && !isStaff && (
           <button
             type="button"
             onClick={() => navigate('/wallet')}
-            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-all shadow-xs cursor-pointer group"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-all shadow-xs cursor-pointer group"
             title="SPACEIN PAY"
           >
-            <div className="w-5 h-5 rounded-lg bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center">
+            <div className="w-5 h-5 rounded-lg bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
               <Wallet size={12} />
             </div>
             <div className="flex flex-col text-left leading-none">
-              <span className="text-[10px] text-[var(--text-muted)] font-medium">Số dư ví</span>
-              <span className="text-xs font-bold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors tabular-nums">
+              <span className="hidden sm:block text-[10px] text-[var(--text-muted)] font-medium">Số dư ví</span>
+              <span className="text-[11px] sm:text-xs font-bold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors tabular-nums">
                 {wallet ? `${wallet.balance.toLocaleString('vi-VN')} ₫` : '...'}
               </span>
             </div>
@@ -269,7 +281,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         {isGuest && (
           <Link
             to="/login"
-            className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs cursor-pointer"
           >
             <User size={13} />
             <span>Đăng nhập</span>
@@ -314,7 +326,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
 
           {/* User Dropdown Menu */}
           {isRoleMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-dropdown,var(--bg-surface))] border border-[var(--border-main)] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="px-3 py-2 border-b border-[var(--border-main)] mb-1 flex items-center gap-2.5">
                 <div className={`w-7 h-7 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ${isGuest ? 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]' : 'bg-[var(--primary)] text-[var(--on-primary)]'
                   }`}>
@@ -393,7 +405,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
                       <button
                         onClick={() => {
                           setIsRoleMenuOpen(false);
-                          navigate('/booking?tab=history');
+                          navigate('/profile?tab=bookings');
                         }}
                         className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
                       >

@@ -1,34 +1,5 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, matchPath } from 'react-router-dom';
-import LandingPage from './pages/customer/LandingPage';
-import UserProfilePage from './pages/customer/UserProfilePage';
-import VehiclesPage from './pages/customer/VehiclesPage';
-import LotOverviewPage from './pages/customer/LotOverviewPage';
-import AdminLotsPage from './pages/admin/AdminLotsPage';
-import LotManagementPage from './pages/admin/LotManagementPage';
-import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
-import ManagerPricingPage from './pages/manager/ManagerPricingPage';
-import ManagerPolicyPage from './pages/manager/ManagerPolicyPage';
-import ManagerStaffPage from './pages/manager/ManagerStaffPage';
-import ManagerShiftsPage from './pages/manager/ManagerShiftsPage';
-import AdminPayrollPage from './pages/admin/AdminPayrollPage';
-import StaffManagementPage from './pages/admin/StaffManagementPage';
-import LotAdminDetailPage from './pages/admin/LotAdminDetailPage';
-import LotLayoutEditorPage from './pages/admin/LotLayoutEditorPage';
-import UserManagementPage from './pages/admin/UserManagementPage';
-import LoginPage from './pages/customer/LoginPage';
-import RegisterPage from './pages/customer/RegisterPage';
-import FindParkingPage from './pages/customer/FindParkingPage';
-import BookingPage from './pages/customer/BookingPage';
-import StaffCheckInOutPage from './pages/staff/StaffCheckInOutPage';
-import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
-import StaffLotMapPage from './pages/staff/StaffLotMapPage';
-import StaffShiftsPage from './pages/staff/StaffShiftsPage';
-import StaffRequestsPage from './pages/staff/StaffRequestsPage';
-import VneidCallbackPage from './pages/customer/VneidCallbackPage';
-import VnpayReturnPage from './pages/customer/VnpayReturnPage';
-import PayosReturnPage from './pages/customer/PayosReturnPage';
-import WalletPage from './pages/customer/wallet/WalletPage';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 
 import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useUserStore';
@@ -38,19 +9,50 @@ import NaviChatbot from './components/landing/NaviChatbot';
 import BottomNavigationBar from './components/common/BottomNavigationBar';
 import NotificationListener from './components/notifications/NotificationListener';
 
+const LandingPage = lazy(() => import('./pages/customer/LandingPage'));
+const UserProfilePage = lazy(() => import('./pages/customer/UserProfilePage'));
+const VehiclesPage = lazy(() => import('./pages/customer/VehiclesPage'));
+const LotOverviewPage = lazy(() => import('./pages/customer/LotOverviewPage'));
+const AdminLotsPage = lazy(() => import('./pages/admin/AdminLotsPage'));
+const LotManagementPage = lazy(() => import('./pages/admin/LotManagementPage'));
+const ManagerDashboardPage = lazy(() => import('./pages/manager/ManagerDashboardPage'));
+const ManagerPricingPage = lazy(() => import('./pages/manager/ManagerPricingPage'));
+const ManagerPolicyPage = lazy(() => import('./pages/manager/ManagerPolicyPage'));
+const ManagerStaffPage = lazy(() => import('./pages/manager/ManagerStaffPage'));
+const ManagerShiftsPage = lazy(() => import('./pages/manager/ManagerShiftsPage'));
+const AdminPayrollPage = lazy(() => import('./pages/admin/AdminPayrollPage'));
+const StaffManagementPage = lazy(() => import('./pages/admin/StaffManagementPage'));
+const LotAdminDetailPage = lazy(() => import('./pages/admin/LotAdminDetailPage'));
+const LotLayoutEditorPage = lazy(() => import('./pages/admin/LotLayoutEditorPage'));
+const UserManagementPage = lazy(() => import('./pages/admin/UserManagementPage'));
+const LoginPage = lazy(() => import('./pages/customer/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/customer/RegisterPage'));
+const FindParkingPage = lazy(() => import('./pages/customer/FindParkingPage'));
+const BookingPage = lazy(() => import('./pages/customer/BookingPage'));
+const BookingsPage = lazy(() => import('./pages/customer/BookingsPage'));
+const StaffCheckInOutPage = lazy(() => import('./pages/staff/StaffCheckInOutPage'));
+const StaffSessionHistoryPage = lazy(() => import('./pages/staff/StaffSessionHistoryPage'));
+const StaffReservationsPage = lazy(() => import('./pages/staff/StaffReservationsPage'));
+const StaffLotMapPage = lazy(() => import('./pages/staff/StaffLotMapPage'));
+const StaffShiftsPage = lazy(() => import('./pages/staff/StaffShiftsPage'));
+const StaffRequestsPage = lazy(() => import('./pages/staff/StaffRequestsPage'));
+const VneidCallbackPage = lazy(() => import('./pages/customer/VneidCallbackPage'));
+const VnpayReturnPage = lazy(() => import('./pages/customer/VnpayReturnPage'));
+const PayosReturnPage = lazy(() => import('./pages/customer/PayosReturnPage'));
+const WalletPage = lazy(() => import('./pages/customer/wallet/WalletPage'));
 const Lot3DViewerPage = lazy(() => import('./pages/customer/Lot3DViewerPage'));
 
 /**
  * Điều hướng trang Lịch sử:
  * - Nếu là Staff: Hiển thị trang lịch sử xe vào ra (StaffSessionHistoryPage).
- * - Nếu là Khách hàng / Admin: chuyển sang tab lịch sử của trang đặt chỗ (/booking?tab=history).
+ * - Nếu là Khách hàng / Admin: chuyển sang trang đơn đặt chỗ (/bookings).
  */
 const HistoryRoute: React.FC = () => {
   const { role } = useUserStore();
   if (role === 'staff') {
     return <StaffSessionHistoryPage />;
   }
-  return <Navigate to="/booking?tab=history" replace />;
+  return <Navigate to="/bookings" replace />;
 };
 
 const LotsIndexRoute: React.FC = () => {
@@ -139,6 +141,14 @@ export const AppRoutes: React.FC = () => (
       }
     />
     <Route
+      path="/staff/reservations"
+      element={
+        <ProtectedRoute allowedRoles={['staff']}>
+          <StaffReservationsPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
       path="/staff/map"
       element={
         <ProtectedRoute allowedRoles={['staff', 'manager', 'admin']}>
@@ -201,6 +211,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['admin', 'user', 'guest']}>
           <BookingPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/bookings"
+      element={
+        <ProtectedRoute allowedRoles={['admin', 'user']}>
+          <BookingsPage />
         </ProtectedRoute>
       }
     />
@@ -391,9 +409,9 @@ function App() {
         </div>
       }>
         <AppRoutes />
-        <GlobalNavi />
-        <BottomNavigationBar />
       </Suspense>
+      <GlobalNavi />
+      <BottomNavigationBar />
     </BrowserRouter>
   );
 }

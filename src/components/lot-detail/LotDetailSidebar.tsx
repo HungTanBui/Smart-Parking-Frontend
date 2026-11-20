@@ -149,7 +149,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
         className={`${
           isCollapsed
             ? 'hidden lg:flex'
-            : 'fixed inset-x-0 bottom-0 top-16 z-50 flex flex-col justify-end lg:static lg:inset-auto'
+            : 'fixed inset-x-0 bottom-15 lg:bottom-0 top-15 z-50 flex flex-col justify-end lg:static lg:inset-auto'
         } lg:relative lg:h-full lg:shrink-0 lg:flex lg:z-30`}
       >
         <aside
@@ -161,6 +161,8 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
         >
           {/* Scrollable Content */}
           <div className="w-full max-w-full lg:max-w-[410px] xl:max-w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
+            {/* Mobile sheet handle bar */}
+            <div className="w-10 h-1 bg-[var(--border-main)] rounded-full mx-auto -mt-1 mb-1 lg:hidden shrink-0" />
             {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -427,7 +429,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 </div>
 
                 {/* Thanh tiến độ 4 màu */}
-                <div className="w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-surface-2)]">
+                <div className="slot-status-palette w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-surface-2)]">
                   <div style={{ width: `${availPercent}%` }} className="bg-[var(--status-avail)] h-full" title={`Còn trống: ${availableSlots}`} />
                   <div style={{ width: `${occPercent}%` }} className="bg-[var(--status-occ)] h-full" title={`Đang đỗ: ${occupiedSlots}`} />
                   <div style={{ width: `${resPercent}%` }} className="bg-[var(--status-res)] h-full" title={`Đã đặt trước: ${reservedSlots}`} />
@@ -435,7 +437,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 </div>
 
                 {/* 4 trạng thái nhỏ gọn */}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] pt-0.5">
+                <div className="slot-status-palette grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] pt-0.5">
                   <div className="flex items-center justify-between text-[var(--text-muted)]">
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[var(--status-avail)] shrink-0" />

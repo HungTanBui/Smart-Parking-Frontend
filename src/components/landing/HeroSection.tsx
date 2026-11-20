@@ -98,7 +98,7 @@ export const HeroSection: React.FC = () => {
   };
 
   const handleRegisterClick = () => {
-    navigate('/booking');
+    navigate('/find');
   };
 
   const quickLocations = ['Quận 1', 'Sân bay TSN', 'Landmark 81', 'Vincom Đồng Khởi', 'Quận 3'];
@@ -109,11 +109,15 @@ export const HeroSection: React.FC = () => {
       className="hero-launch-bay w-full relative min-h-[500px] sm:min-h-[540px] lg:min-h-[580px] flex flex-col justify-between pt-20 sm:pt-24 pb-0 overflow-hidden bg-black"
     >
       {/* 1. Full-width Background Image with Parallax */}
-      <img
-        src="/landing/hero-bg.jpg"
-        alt="Mạng lưới đỗ xe thông minh SPACEIN"
-        className="hero-bg-img absolute inset-0 w-full h-full object-cover object-[center_right] select-none pointer-events-none"
-      />
+      <picture>
+        <source media="(max-width: 767px)" srcSet="/landing/hero-bg-960.webp" />
+        <img
+          src="/landing/hero-bg-1920.webp"
+          alt="Mạng lưới đỗ xe thông minh SPACEIN"
+          fetchPriority="high"
+          className="hero-bg-img absolute inset-0 w-full h-full object-cover object-[center_right] select-none pointer-events-none"
+        />
+      </picture>
 
       {/* 2. Dark Gradient Overlay on the Left: distinct smooth black vignette behind text */}
       <div className="absolute inset-y-0 left-0 w-full sm:w-[70%] lg:w-[58%] bg-gradient-to-r from-black/85 via-black/55 to-transparent pointer-events-none z-[1]" />
@@ -144,22 +148,22 @@ export const HeroSection: React.FC = () => {
           <div className="hero-actions flex flex-wrap items-center gap-3 pt-0.5 w-full">
             <button
               onClick={handleRegisterClick}
-              className="btn-landing-green-sweep-white px-7 py-3 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer group shadow-lg"
+              className="btn-landing-green-sweep-white flex-1 sm:flex-initial px-5 sm:px-7 py-3 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer group shadow-lg whitespace-nowrap"
             >
               <span>Đặt chỗ ngay</span>
             </button>
 
             <button
               onClick={() => navigate('/find')}
-              className="btn-landing-sweep-white px-5 sm:px-6 py-3 rounded-[12px] bg-white/15 hover:bg-white/25 border border-white/30 hover:border-white/50 text-white font-semibold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 group shadow-md transition-all"
+              className="btn-landing-sweep-white flex-1 sm:flex-initial px-4 sm:px-6 py-3 rounded-[12px] bg-white/15 hover:bg-white/25 border border-white/30 hover:border-white/50 text-white font-semibold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 group shadow-md transition-all whitespace-nowrap"
             >
-              <MapPin size={16} className="text-[#4ade80]" />
+              <MapPin size={16} className="text-[#4ade80] shrink-0" />
               <span>Xem bản đồ bãi đỗ</span>
             </button>
           </div>
 
           {/* Search Bar matching Image 1: Longer width with pill shape */}
-          <div className="hero-search-box w-[720px]  max-w-[1200px] pt-3">
+          <div className="hero-search-box w-full max-w-[720px] pt-3">
             <form
               onSubmit={handleSearchSubmit}
               className="p-1 sm:p-1 pl-5 sm:pl-7 rounded-2xl bg-white flex items-center gap-2 sm:gap-3 shadow-[0_12px_40px_rgba(0,0,0,0.45)] border border-white/80"

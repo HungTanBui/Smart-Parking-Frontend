@@ -117,19 +117,19 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
 
   return (
     <div
-      className={`p-3.5 sm:p-4 rounded-2xl bg-[var(--bg-surface)] border shadow-xs transition-colors ${
+      className={`p-2.5 sm:p-3 rounded-xl bg-[var(--bg-surface)] border shadow-xs transition-colors ${
         error
           ? 'border-rose-500/60 ring-1 ring-rose-500/25 bg-rose-500/[0.02]'
           : 'border-[var(--border-main)]'
       } ${className}`}
     >
       {/* Single Row: Header on the left, Space in the middle, Inputs on the right */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
         {/* Left: Icon and Header Label */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-8 h-8 rounded-lg  flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
             {label.toLowerCase().includes('bắt đầu') ? (
-              <LogIn className="size-5" />
+              <LogIn className="size-4" />
             ) : (
               <LogOut className="size-4" />
             )}
@@ -138,8 +138,8 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
         </div>
 
         {/* Right: Date & Time Inputs on the same line, aligned right */}
-        <div className="flex flex-wrap items-center justify-start md:justify-end gap-x-2 sm:gap-x-2.5 gap-y-2">
-          <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-start md:justify-end gap-x-2 sm:gap-x-2.5 gap-y-1.5">
+          <div className="flex flex-col gap-0.5">
             <label
               htmlFor={`${idPrefix}-date`}
               className="text-[10px] font-semibold text-[var(--text-muted)] tracking-wider uppercase"
@@ -163,7 +163,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
           </div>
 
         {/* Vertical Divider between Date and Time */}
-        <div className="hidden sm:block h-10 w-[1px] bg-[var(--border-main)] mx-1 self-center" />
+        <div className="hidden sm:block h-9 w-[1px] bg-[var(--border-main)] mx-1 self-center" />
 
         {/* Time Group: 24-hour [Giờ] : [Phút] */}
         <div className="flex items-center gap-1 sm:gap-1.5">
@@ -196,12 +196,12 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
 
           {/* Separator : vertically aligned with input boxes */}
           <div className="flex flex-col items-center justify-center">
-            <div className="text-[10px] uppercase mb-1 opacity-0 select-none">:</div>
-            <div className="h-5 mb-1" aria-hidden="true" />
-            <div className="h-9 flex items-center justify-center">
-              <span className="font-sans font-bold text-slate-900 dark:text-white select-none text-base">:</span>
+            <div className="text-[10px] uppercase mb-0.5 opacity-0 select-none">:</div>
+            <div className="h-4.5 mb-0.5" aria-hidden="true" />
+            <div className="h-8 flex items-center justify-center">
+              <span className="font-sans font-bold text-slate-900 dark:text-white select-none text-sm">:</span>
             </div>
-            <div className="h-5 mt-1" aria-hidden="true" />
+            <div className="h-4.5 mt-0.5" aria-hidden="true" />
           </div>
 
           <BlendedStepperBlock

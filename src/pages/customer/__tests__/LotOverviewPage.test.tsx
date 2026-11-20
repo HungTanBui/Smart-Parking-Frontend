@@ -487,6 +487,109 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       fireEvent.click(screen.getByRole('button', { name: /Xem trực tiếp/i }));
       expect(screen.queryByTestId('time-filter-active-summary')).not.toBeInTheDocument();
     });
+
+    it('highlights upcoming confirmed bookings on the live customer map even before applying time filter', async () => {
+      const previousUser = useUserStore.getState();
+      useUserStore.setState({ role: 'user', isLoggedIn: true });
+
+      const futureStart = new Date(Date.now() + 30 * 60_000);
+      const futureEnd = new Date(Date.now() + 3.5 * 60 * 60_000);
+      const localDate = `${futureStart.getFullYear()}-${String(futureStart.getMonth() + 1).padStart(2, '0')}-${String(futureStart.getDate()).padStart(2, '0')}`;
+      const endDate = `${futureEnd.getFullYear()}-${String(futureEnd.getMonth() + 1).padStart(2, '0')}-${String(futureEnd.getDate()).padStart(2, '0')}`;
+      const startTimeLocal = `${String(futureStart.getHours()).padStart(2, '0')}:${String(futureStart.getMinutes()).padStart(2, '0')}`;
+      const endTimeLocal = `${String(futureEnd.getHours()).padStart(2, '0')}:${String(futureEnd.getMinutes()).padStart(2, '0')}`;
+
+      vi.spyOn(bookingService, 'getSlotSchedules').mockResolvedValue([
+        {
+          slotCode: 'A02',
+          normalizedSlotCode: 'A02',
+          startTime: futureStart.toISOString(),
+          endTime: futureEnd.toISOString(),
+          startDate: localDate,
+          startTimeLocal,
+          endDate,
+          endTimeLocal,
+        },
+      ]);
+
+      render(
+        <MemoryRouter initialEntries={['/lots/lot-central?view=2d']}>
+          <Routes>
+            <Route path="/lots/:lotId" element={<LotOverviewPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        const mapEl = screen.getByTestId('mock-indoor-svg-map');
+        const overrides = JSON.parse(mapEl.getAttribute('data-overrides') || '{}');
+        expect(overrides['A02']).toBe('reserved_if_available');
+      });
+
+      useUserStore.setState({
+        role: previousUser.role,
+        isLoggedIn: previousUser.isLoggedIn,
+      });
+    });
+
+    it('highlights upcoming bookings on the live staff map and shows booked time badges on click', async () => {
+      const previousUser = useUserStore.getState();
+      useUserStore.setState({
+        role: 'staff',
+        isLoggedIn: true,
+        assignedLots: [{ id: 'lot-central', code: 'bai-xe-nguyen-hue', name: 'Bãi xe nhiều tầng A' }],
+      });
+
+      const futureStart = new Date(Date.now() + 45 * 60_000);
+      const futureEnd = new Date(Date.now() + 2.5 * 60 * 60_000);
+      const localDate = `${futureStart.getFullYear()}-${String(futureStart.getMonth() + 1).padStart(2, '0')}-${String(futureStart.getDate()).padStart(2, '0')}`;
+      const endDate = `${futureEnd.getFullYear()}-${String(futureEnd.getMonth() + 1).padStart(2, '0')}-${String(futureEnd.getDate()).padStart(2, '0')}`;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const startTimeLocal = `${pad(futureStart.getHours())}:${pad(futureStart.getMinutes())}`;
+      const endTimeLocal = `${pad(futureEnd.getHours())}:${pad(futureEnd.getMinutes())}`;
+
+      vi.spyOn(bookingService, 'getSlotSchedules').mockResolvedValue([
+        {
+          slotCode: 'A02',
+          normalizedSlotCode: 'A02',
+          startTime: futureStart.toISOString(),
+          endTime: futureEnd.toISOString(),
+          startDate: localDate,
+          startTimeLocal,
+          endDate,
+          endTimeLocal,
+        },
+      ]);
+
+      render(
+        <MemoryRouter initialEntries={['/staff/map']}>
+          <Routes>
+            <Route path="/staff/map" element={<LotOverviewPage isStaffView={true} staffLotId="lot-central" />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        const mapEl = screen.getByTestId('mock-indoor-svg-map');
+        const overrides = JSON.parse(mapEl.getAttribute('data-overrides') || '{}');
+        expect(overrides['A02']).toBe('reserved_if_available');
+      });
+
+      act(() => {
+        selectSlotOnPage({ lotCode: 'bai-xe-nguyen-hue', slotCode: 'A02', floorNumber: 0 });
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('selected-spot-schedules')).toBeInTheDocument();
+      });
+      expect(screen.getByText(new RegExp(`${startTimeLocal}.*${endTimeLocal}`))).toBeInTheDocument();
+
+      useUserStore.setState({
+        role: previousUser.role,
+        isLoggedIn: previousUser.isLoggedIn,
+        assignedLots: previousUser.assignedLots,
+      });
+    });
   });
 
   describe('Remember Selected Lot Across Page Switches', () => {

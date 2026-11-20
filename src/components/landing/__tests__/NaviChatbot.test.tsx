@@ -275,7 +275,7 @@ describe('NaviChatbot quiet slot suggestion', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán' }));
 
     // Assert
-    expect(navigate).toHaveBeenCalledWith('/booking?tab=history');
+    expect(navigate).toHaveBeenCalledWith('/bookings');
     expect(document.querySelector('a[href*="evil.example"]')).toBeNull();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument());
   });
@@ -283,19 +283,16 @@ describe('NaviChatbot quiet slot suggestion', () => {
   it('lifts the launcher above the lot page bottom bar', () => {
     render(<NaviChatbot launcherLifted />);
 
-    expect(screen.getByTitle('Kéo để di chuyển Navi')).toHaveClass('bottom-24');
+    expect(screen.getByTitle('Kéo để di chuyển Navi')).toHaveClass('lg:bottom-24');
   });
 });
 
 describe('NaviChatbot suggestions', () => {
   it.each([
-    '📅 Đặt chỗ trước',
-    '🗑️ Huỷ chỗ đã đặt',
-    '⏱️ Giữ chỗ 15 phút',
-    '🚗 Xe tôi đang đỗ ở đâu',
-    '💳 Số dư ví của tôi',
-    '🧾 Lịch sử thanh toán',
-    '🔔 Tôi có thông báo mới không?',
+    'Bãi đỗ gần tôi',
+    'Gợi ý chỗ đỗ tối ưu',
+    'Bảng giá gửi xe',
+    'Đặt chỗ trước',
   ])('can send "%s"', (label) => {
     setPhoneWidth(false);
     render(<NaviChatbot />);
@@ -304,12 +301,28 @@ describe('NaviChatbot suggestions', () => {
     expect(screen.getByRole('button', { name: label })).toBeEnabled();
   });
 
-  it('keeps the monthly pass suggestion pending until its API lands', () => {
+  it('hides suggestions once conversation starts beyond the welcome message', async () => {
+    vi.mocked(assistantService.chat).mockResolvedValue({
+      success: true,
+      message: 'Success',
+      data: {
+        conversationId: 'c1',
+        reply: 'Hiện có Bãi A đang còn nhiều chỗ.',
+        isAiGenerated: false,
+        degraded: false,
+        actions: [],
+      },
+    });
     setPhoneWidth(false);
     render(<NaviChatbot />);
     openChat();
 
-    expect(screen.getByRole('button', { name: /Vé tháng/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Bãi đỗ gần tôi' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Hiện có Bãi A đang còn nhiều chỗ.')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Bảng giá gửi xe' })).not.toBeInTheDocument();
   });
 });
 
@@ -324,9 +337,8 @@ describe('NaviChatbot lot suggestions', () => {
     render(<NaviChatbot />);
     openChat();
 
-    expect(chipQuery('✨ Chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe ngầm C');
-    expect(chipQuery('🏢 Tầng còn nhiều chỗ')).toBe('Tầng nào ở Bãi xe ngầm C còn nhiều chỗ nhất?');
-    expect(chipQuery('⚡ Ô sạc xe điện')).toBe('Bãi xe ngầm C có trụ sạc xe điện không?');
+    expect(chipQuery('Gợi ý chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe ngầm C');
+    expect(chipQuery('Bảng giá gửi xe')).toBe('Bảng giá Bãi xe ngầm C');
   });
 
   it('names no lot without one on screen, so Navi asks which lot', () => {
@@ -334,8 +346,8 @@ describe('NaviChatbot lot suggestions', () => {
     render(<NaviChatbot />);
     openChat();
 
-    expect(chipQuery('✨ Chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình');
-    expect(chipQuery('🏢 Tầng còn nhiều chỗ')).toBe('Tầng nào còn nhiều chỗ nhất?');
+    expect(chipQuery('Gợi ý chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình');
+    expect(chipQuery('Bảng giá gửi xe')).toBe('Bảng giá các bãi');
     expect(screen.queryByRole('button', { name: /So sánh giá/ })).toBeNull();
   });
 });

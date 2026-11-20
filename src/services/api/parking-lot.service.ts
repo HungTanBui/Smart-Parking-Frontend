@@ -216,14 +216,9 @@ export class ParkingLotService {
       const itemCode = item.code?.trim().toLowerCase();
       const itemName = item.name?.trim().toLowerCase() || '';
       if (itemCode === cleanCode || item.id?.trim().toLowerCase() === cleanCode) return true;
-      if (
-        (cleanCode === 'lot-diagonal' || cleanCode === 'lot-outdoor-d' || cleanCode === 'lot-d') &&
-        (itemName.includes('ngoài trời d') || itemName.includes('diagonal'))
-      ) {
-        return true;
-      }
       if ((cleanCode === 'lot-outdoor' || cleanCode === 'lot-b') && itemName.includes('ngoài trời') && !itemName.includes('ngoài trời d')) return true;
       if ((cleanCode === 'lot-underground' || cleanCode === 'lot-c') && itemName.includes('ngầm')) return true;
+      if ((cleanCode === 'lot-diagonal' || cleanCode === 'lot-outdoor-d' || cleanCode === 'lot-d') && (itemName.includes('ngoài trời d') || itemName.includes('diagonal'))) return true;
       if (
         (cleanCode === 'bai-xe-nguyen-hue' || cleanCode === 'lot-central' || cleanCode === 'lot-a') &&
         (itemName.includes('nhiều tầng') || itemName.includes('nguyễn huệ'))

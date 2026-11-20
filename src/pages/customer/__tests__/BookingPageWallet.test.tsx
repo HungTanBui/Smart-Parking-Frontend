@@ -6,6 +6,7 @@ import { BookingPage } from '../BookingPage';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { bookingService } from '@/services/api/booking.service';
+import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import { useUserStore } from '@/stores/useUserStore';
 
 vi.mock('@/components/lot-detail/LotDetailHeader', () => ({
@@ -117,10 +118,13 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     useUserStore.setState({
       isLoggedIn: true,
       role: 'user',
+      userId: null,
+      email: '',
       userName: 'Nguyễn Văn A',
       fullName: 'Nguyễn Văn A',
       phoneNumber: '0988123456',
     });
+    vi.spyOn(parkingPolicyService, 'getLotPolicy').mockRejectedValue(new Error('policy API offline'));
 
     useWalletStore.setState({
       wallet: {

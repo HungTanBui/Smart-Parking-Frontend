@@ -98,7 +98,7 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   };
 
   return (
-    <div className="p-3 md:px-5 md:py-3 flex flex-wrap items-center justify-between gap-3 bg-[var(--bg-surface)] border-b border-[var(--border-main)] shrink-0 select-none z-10 transition-colors">
+    <div className="px-2.5 py-2 md:px-5 md:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 bg-[var(--bg-surface)] border-b border-[var(--border-main)] shrink-0 select-none z-10 transition-colors">
       {/* Left: View Mode (3D/2D) & Interactive Tools */}
       <div className="flex items-center gap-2 flex-wrap">
 
@@ -153,9 +153,9 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
 
             {/* Danh sách công cụ (Có hiệu ứng trượt đưa ra / thu vào mượt mà 60fps) */}
             <div
-              className={`overflow-hidden transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[max-width,opacity] ${isToolsExpanded
-                ? 'max-w-[800px] opacity-100'
-                : 'max-w-0 opacity-0 pointer-events-none'
+              className={`transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[max-width,opacity] ${isToolsExpanded
+                ? 'max-w-[calc(100vw-8rem)] sm:max-w-[800px] overflow-x-auto opacity-100'
+                : 'max-w-0 overflow-hidden opacity-0 pointer-events-none'
                 }`}
             >
               <div className="flex items-center gap-1.5 w-max py-0.5">

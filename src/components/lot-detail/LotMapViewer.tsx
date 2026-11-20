@@ -1,11 +1,12 @@
-import React from 'react';
-import ParkingCanvas from '@/three-engine/ParkingCanvas';
+import React, { lazy, Suspense } from 'react';
 import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
 import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
 import UndergroundParkingSVGMap from '@/components/lot-detail/UndergroundParkingSVGMap';
 import DiagonalParkingSVGMap from '@/components/lot-detail/DiagonalParkingSVGMap';
 import { LayoutGridSpot } from '@/domain/entities';
 import { LotLayoutKind, resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
+
+const ParkingCanvas = lazy(() => import('@/three-engine/ParkingCanvas'));
 
 export interface LotMapViewerProps {
   viewMode: '2d' | '3d' | 'sky';
@@ -61,27 +62,33 @@ export const LotMapViewer: React.FC<LotMapViewerProps> = ({
 
   if (viewMode === '3d' || viewMode === 'sky') {
     return (
-      <div className={className}>
-        <ParkingCanvas
-          focusSlot={focusSlot}
-          lotId={effectiveLotCode}
-          isOutdoor={kind === 'outdoor'}
-          floorId={effectiveFloor}
-          theme={theme}
-          ui="embedded"
-          isActive={true}
-          className="w-full h-full"
-          showSlotStatusColors={showSlotStatusColors}
-          slotStatusOverrides={slotStatusOverrides}
-          isEditable={isEditable}
-          onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
-        />
+      <div className={`slot-status-palette ${className || ''}`.trim()}>
+        <Suspense fallback={
+          <div role="status" className="grid h-full place-items-center text-sm text-[var(--text-muted)]">
+            Đang tải sơ đồ 3D…
+          </div>
+        }>
+          <ParkingCanvas
+            focusSlot={focusSlot}
+            lotId={effectiveLotCode}
+            isOutdoor={kind === 'outdoor'}
+            floorId={effectiveFloor}
+            theme={theme}
+            ui="embedded"
+            isActive={true}
+            className="w-full h-full"
+            showSlotStatusColors={showSlotStatusColors}
+            slotStatusOverrides={slotStatusOverrides}
+            isEditable={isEditable}
+            onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
+          />
+        </Suspense>
       </div>
     );
   }
 
   return (
-    <div className={className}>
+    <div className={`slot-status-palette ${className || ''}`.trim()}>
       {kind === 'diagonal' ? (
         <DiagonalParkingSVGMap
           lotId={effectiveLotCode}

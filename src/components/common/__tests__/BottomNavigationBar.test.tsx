@@ -43,7 +43,7 @@ describe('BottomNavigationBar', () => {
     expect(screen.queryByText('Xe')).not.toBeInTheDocument();
   });
 
-  it('renders all customer navigation tabs when user is signed in', () => {
+  it('renders customer navigation tabs without booking tab when user is signed in', () => {
     useUserStore.getState().login({
       name: 'Nguyen Van A',
       email: 'user@example.com',
@@ -54,7 +54,7 @@ describe('BottomNavigationBar', () => {
 
     expect(screen.getByText('Trang chủ')).toBeInTheDocument();
     expect(screen.getByText('Tìm bãi')).toBeInTheDocument();
-    expect(screen.getByText('Đặt chỗ')).toBeInTheDocument();
+    expect(screen.queryByText('Đặt chỗ')).not.toBeInTheDocument();
     expect(screen.getByText('Xe')).toBeInTheDocument();
     expect(screen.getByText('Tôi')).toBeInTheDocument();
 
@@ -75,11 +75,23 @@ describe('BottomNavigationBar', () => {
     fireEvent.click(screen.getByText('Xe'));
     expect(mockNavigate).toHaveBeenCalledWith('/vehicles');
 
-    fireEvent.click(screen.getByText('Đặt chỗ'));
-    expect(mockNavigate).toHaveBeenCalledWith('/booking');
-
     fireEvent.click(screen.getByText('Tôi'));
     expect(mockNavigate).toHaveBeenCalledWith('/profile');
+  });
+
+  it('hides completely on booking checkout routes and highlights profile on /bookings', () => {
+    useUserStore.getState().login({
+      name: 'Nguyen Van A',
+      email: 'user@example.com',
+      role: 'user',
+    });
+
+    renderAt('/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01');
+    expect(screen.queryByTestId('bottom-nav')).not.toBeInTheDocument();
+
+    renderAt('/bookings');
+    const profileTab = screen.getByTestId('bottom-nav').querySelector('[data-tab-id="profile"]');
+    expect(profileTab).toHaveAttribute('data-active', 'true');
   });
 
   it('renders staff specific navigation tabs when staff is signed in', () => {
@@ -89,6 +101,8 @@ describe('BottomNavigationBar', () => {
 
     expect(screen.getByText('Soát vé')).toBeInTheDocument();
     expect(screen.getByText('Lịch sử')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt chỗ' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/reservations');
     expect(screen.getByText('Sơ đồ bãi')).toBeInTheDocument();
     expect(screen.queryByText('Tìm bãi')).not.toBeInTheDocument();
   });
@@ -135,6 +149,34 @@ describe('BottomNavigationBar', () => {
 
     fireEvent.click(screen.getByText('Tìm bãi'));
     expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-diagonal?view=2d');
+  });
+
+  it('returns to the search map when tapping Tìm bãi on the remembered lot detail', () => {
+    useParkingLotStore.getState().setRememberedLotPath('/lots/lot-diagonal?view=2d');
+    renderAt('/lots/lot-diagonal?view=2d');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm bãi' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/find');
+  });
+
+  it('fills active tab icon color without a rounded pill background', () => {
+    useUserStore.getState().login({
+      name: 'Nguyen Van A',
+      email: 'user@example.com',
+      role: 'user',
+    });
+
+    renderAt('/find');
+
+    const nav = screen.getByTestId('bottom-nav');
+    const findTab = nav.querySelector('[data-tab-id="find"]');
+    const homeTab = nav.querySelector('[data-tab-id="home"]');
+
+    expect(findTab).toHaveAttribute('data-active', 'true');
+    expect(findTab).toHaveClass('text-[var(--primary)]');
+    expect(findTab?.querySelector('.rounded-full.bg-\\[var\\(--primary-soft\\)\\]')).toBeNull();
+    expect(findTab?.querySelector('svg')).toHaveAttribute('fill', 'currentColor');
+    expect(homeTab?.querySelector('svg')).toHaveAttribute('fill', 'none');
   });
 });
 

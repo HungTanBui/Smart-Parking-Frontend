@@ -99,11 +99,48 @@ function refreshAccessToken(): Promise<string | null> {
   return refreshing;
 }
 
+const inFlightGetRequests = new Map<string, Promise<ApiResponse<any>>>();
+
+function resolveRequestUrl(endpoint: string, targetBaseUrl: string): string {
+  if (endpoint.startsWith('http')) return endpoint;
+  const baseClean = targetBaseUrl.replace(/\/+$/, '');
+  let cleanEndpoint = endpoint;
+  if (baseClean.endsWith('/api/v1')) {
+    if (cleanEndpoint.startsWith('/api/v1/')) cleanEndpoint = cleanEndpoint.slice(7);
+    else if (cleanEndpoint.startsWith('api/v1/')) cleanEndpoint = cleanEndpoint.slice(6);
+    else if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
+    else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
+  } else {
+    if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
+    else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
+  }
+  const slashEndpoint = cleanEndpoint.startsWith('/') ? cleanEndpoint : `/${cleanEndpoint}`;
+  return `${baseClean}${slashEndpoint}`;
+}
+
 export async function request<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<ApiResponse<T>> {
-  return send<T>(endpoint, options, storedAccessToken(), false);
+  const token = storedAccessToken();
+  const method = (options.method ?? 'GET').toUpperCase();
+
+  if (method === 'GET' && !options.signal) {
+    const targetBaseUrl = options.baseUrl || API_BASE_URL;
+    const url = resolveRequestUrl(endpoint, targetBaseUrl);
+    const dedupKey = `${method}:${url}:${options.responseType ?? 'json'}:${token ?? ''}`;
+    const existing = inFlightGetRequests.get(dedupKey);
+    if (existing) {
+      return existing as Promise<ApiResponse<T>>;
+    }
+    const pending = send<T>(endpoint, options, token, false).finally(() => {
+      inFlightGetRequests.delete(dedupKey);
+    });
+    inFlightGetRequests.set(dedupKey, pending);
+    return pending;
+  }
+
+  return send<T>(endpoint, options, token, false);
 }
 
 async function send<T>(
@@ -121,22 +158,7 @@ async function send<T>(
   };
 
   const targetBaseUrl = options.baseUrl || API_BASE_URL;
-  let url = endpoint;
-  if (!endpoint.startsWith('http')) {
-    const baseClean = targetBaseUrl.replace(/\/+$/, '');
-    let cleanEndpoint = endpoint;
-    if (baseClean.endsWith('/api/v1')) {
-      if (cleanEndpoint.startsWith('/api/v1/')) cleanEndpoint = cleanEndpoint.slice(7);
-      else if (cleanEndpoint.startsWith('api/v1/')) cleanEndpoint = cleanEndpoint.slice(6);
-      else if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
-      else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
-    } else {
-      if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
-      else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
-    }
-    const slashEndpoint = cleanEndpoint.startsWith('/') ? cleanEndpoint : `/${cleanEndpoint}`;
-    url = `${baseClean}${slashEndpoint}`;
-  }
+  const url = resolveRequestUrl(endpoint, targetBaseUrl);
 
   try {
     const response = await fetch(url, {

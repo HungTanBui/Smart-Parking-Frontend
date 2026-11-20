@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -13,11 +13,13 @@ vi.mock('react-router-dom', async () => {
 });
 
 import BookingPage from '../BookingPage';
+import BookingsPage from '../BookingsPage';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService } from '@/services/api/payment.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
+import { usePendingBookingStore } from '@/stores/usePendingBookingStore';
 import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import type { CustomerLotPolicy } from '@/domain/entities/parking-policy.entity';
 import { toast } from 'sonner';
@@ -110,7 +112,10 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockNavigate.mockReset();
     localStorage.clear();
+    sessionStorage.clear();
+    usePendingBookingStore.getState().clearPendingBooking();
     mockBookings = [];
     mockVehiclesResponse = {
       status: 200,
@@ -118,6 +123,9 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       vehicles: [...mockVehicles] as any,
     };
     vi.spyOn(vehicleService, 'getMyVehicles').mockImplementation(async () => mockVehiclesResponse);
+    vi.spyOn(bookingService, 'getBookingById').mockImplementation(async (id: string) => {
+      return mockBookings.find((b) => b.id === id) || null;
+    });
     // Policy API offline by default: the page shows the SPACEIN fallback and never blocks.
     vi.spyOn(parkingPolicyService, 'getLotPolicy').mockRejectedValue(new Error('policy API offline'));
 
@@ -201,6 +209,8 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     useUserStore.setState({
       isLoggedIn: true,
       role: 'user',
+      userId: null,
+      email: '',
       userName: 'Nguyễn Văn A',
       fullName: 'Nguyễn Văn A',
       phoneNumber: '0988123456',
@@ -280,7 +290,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     });
   });
 
-  it('resumes a pending booking from history in the payment step without creating another booking', async () => {
+  it('resumes a pending booking via ?resume=id in the payment step without creating another booking', async () => {
     mockBookings = [{
       id: 'pending-booking-1',
       bookingCode: 'RES-20261113-123456',
@@ -303,15 +313,13 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     }];
 
     render(
-      <MemoryRouter initialEntries={['/booking?tab=history']}>
+      <MemoryRouter initialEntries={['/booking?resume=pending-booking-1']}>
         <BookingPage />
       </MemoryRouter>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục thanh toán/i }));
-
     expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
-    expect(screen.getByText('Mã đặt chỗ:')).toBeInTheDocument();
+    expect(screen.getByText(/Mã đặt chỗ:/i)).toBeInTheDocument();
     expect(screen.getByText('RES-20261113-123456')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(bookingService.createBooking).not.toHaveBeenCalled();
@@ -351,7 +359,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     );
     expect(screen.queryByText('Giá đỗ xe')).not.toBeInTheDocument();
     expect(screen.getByText('Tổng cộng')).toBeInTheDocument();
-    expect(screen.getByText('50.000 VND')).toBeInTheDocument();
+    expect(screen.getAllByText('50.000 VND').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Phí giữ chỗ & bảo lưu vị trí/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeInTheDocument();
 
@@ -488,7 +496,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       /1 giờ 30 phút tiếp theo \(tính tròn 2 giờ\):\s*20\.000 VND/
     );
     expect(screen.queryByText('Giá đỗ xe')).not.toBeInTheDocument();
-    expect(screen.getByText('50.000 VND')).toBeInTheDocument();
+    expect(screen.getAllByText('50.000 VND').length).toBeGreaterThanOrEqual(1);
 
     expect(screen.getByTestId('stepper-step-1')).toBeInTheDocument();
 
@@ -687,6 +695,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(screen.getAllByText('51K-999.99').length).toBeGreaterThanOrEqual(1);
     });
     fireEvent.click(screen.getAllByText('51K-999.99')[0]);
+    expect(screen.getByText('A-01')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
     // The slot line lives in the Step 2 summary; Step 1 only shows the slot code.
@@ -829,7 +838,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     expect(screen.queryByText(/Thanh toán giữ chỗ qua cổng/i)).not.toBeInTheDocument();
   });
 
-  it('displays cancelled bookings with status Đã hủy and hides payment buttons in history tab', async () => {
+  it('displays cancelled bookings with status Đã hủy and hides payment buttons on BookingsPage', async () => {
     const booking = await bookingService.createBooking({
       lotId: 'bai-xe-nguyen-hue',
       floorNumber: 0,
@@ -845,8 +854,10 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     await bookingService.cancelBooking(booking.id);
 
     render(
-      <MemoryRouter initialEntries={['/booking?tab=history']}>
-        <BookingPage />
+      <MemoryRouter initialEntries={['/bookings']}>
+        <Routes>
+          <Route path="/bookings" element={<BookingsPage />} />
+        </Routes>
       </MemoryRouter>
     );
 
@@ -858,37 +869,86 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     expect(screen.queryByRole('button', { name: /Thanh toán VNPay/i })).not.toBeInTheDocument();
   });
 
-  it('allows switching to history tab via Lịch sử đặt button', async () => {
+  it('redirects /booking?tab=history to /bookings for backward compatibility', async () => {
     render(
-      <MemoryRouter initialEntries={['/booking']}>
-        <BookingPage />
+      <MemoryRouter initialEntries={['/booking?tab=history']}>
+        <Routes>
+          <Route path="/booking" element={<BookingPage />} />
+          <Route path="/bookings" element={<div data-testid="bookings-redirected">Bookings Page</div>} />
+        </Routes>
       </MemoryRouter>
     );
 
-    const historyTabBtn = screen.getByRole('button', { name: /Lịch sử đặt/i });
-    fireEvent.click(historyTabBtn);
-
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText(/Tìm theo mã đặt chỗ, ô đỗ, biển số xe.../i)).toBeInTheDocument();
-    });
+    expect(await screen.findByTestId('bookings-redirected')).toBeInTheDocument();
   });
 
-  it('direct access to /booking without lot or slot automatically assigns default lot and slot', async () => {
+  it('redirects direct access to /booking without lotId or resume back to /find', async () => {
     render(
       <MemoryRouter initialEntries={['/booking']}>
+        <Routes>
+          <Route path="/booking" element={<BookingPage />} />
+          <Route path="/find" element={<div data-testid="find-redirected">Find Parking</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByTestId('find-redirected')).toBeInTheDocument();
+  });
+
+  it('shows random slot assignment instead of a fake A-01 when slotCode is omitted', async () => {
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
         <BookingPage />
       </MemoryRouter>
     );
 
-    // Defaults to default lot without showing a lot picker card
     await waitFor(() => {
       expect(screen.getAllByText(/Bãi xe nhiều tầng A/i).length).toBeGreaterThanOrEqual(1);
     });
 
-    // Has [Đổi] button next to slot-name to change slot
-    expect(screen.getByRole('button', { name: /^\[Đổi\]$/i })).toBeInTheDocument();
-    // No lot picker card
-    expect(screen.queryByText('Chọn bãi đỗ xe bạn muốn đặt chỗ')).not.toBeInTheDocument();
+    expect(screen.getByText('Ô ngẫu nhiên')).toBeInTheDocument();
+    expect(screen.getByText('Hệ thống tự phân ô phù hợp khi xác nhận')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^\[Chọn ô\]$/i })).toBeInTheDocument();
+    expect(screen.queryByText('A-01')).not.toBeInTheDocument();
+  });
+
+  it('shows exit confirmation dialog when leaving Step 2 with an active held reservation', async () => {
+    mockBookings = [{
+      id: 'pending-hold-1',
+      bookingCode: 'RES-HOLD-01',
+      lotId: 'bai-xe-nguyen-hue',
+      lotName: 'Bãi xe nhiều tầng A',
+      floorName: 'Tầng G',
+      slotCode: 'A-01',
+      slotType: 'standard',
+      licensePlate: '51H-888.88',
+      vehicleModel: 'Mercedes-Benz C200',
+      startDate: '2026-11-13',
+      endDate: '2026-11-13',
+      startTime: '09:00',
+      endTime: '12:00',
+      totalFee: 120000,
+      status: 'pending_payment',
+      paymentStatus: 'unpaid',
+      paymentExpiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      remainingSeconds: 600,
+    }];
+
+    render(
+      <MemoryRouter initialEntries={['/booking?resume=pending-hold-1']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Quay lại bãi xe/i }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Đơn đặt chỗ đang được giữ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ở lại thanh toán/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thoát, xem đơn của tôi/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hủy đơn đặt chỗ/i })).toBeInTheDocument();
   });
 
   it('initializes schedule from URL query params and preserves them when clicking [Đổi]', async () => {
@@ -1211,11 +1271,10 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       }];
 
       render(
-        <MemoryRouter initialEntries={['/booking?tab=history']}>
+        <MemoryRouter initialEntries={['/booking?resume=pending-booking-2']}>
           <BookingPage />
         </MemoryRouter>
       );
-      fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục thanh toán/i }));
 
       expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
       expect(screen.getByText('RES-20261117-000001')).toBeInTheDocument();

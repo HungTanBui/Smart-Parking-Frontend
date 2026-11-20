@@ -94,32 +94,32 @@ export const BOOKING_STATUS_CONFIG: Record<
 > = {
   pending_payment: {
     label: 'Chờ thanh toán',
-    badgeClass: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
+    badgeClass: 'bg-[var(--status-warning-bg)] text-[var(--status-warning)]',
     borderClass: 'border-amber-500/30',
   },
   confirmed: {
     label: 'Chờ gửi xe',
-    badgeClass: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
+    badgeClass: 'bg-[var(--status-success-bg)] text-[var(--status-success)]',
     borderClass: 'border-amber-500/30',
   },
   active: {
     label: 'Đang gửi xe',
-    badgeClass: 'bg-blue-500/10 text-blue-500 border border-blue-500/20',
+    badgeClass: 'bg-[var(--status-info-bg)] text-[var(--status-info)]',
     borderClass: 'border-blue-500/30',
   },
   canceled: {
     label: 'Đã hủy',
-    badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
+    badgeClass: 'bg-[var(--status-error-bg)] text-[var(--status-error)]',
     borderClass: 'border-rose-500/30',
   },
   cancelled: {
     label: 'Đã hủy',
-    badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
+    badgeClass: 'bg-[var(--status-error-bg)] text-[var(--status-error)]',
     borderClass: 'border-rose-500/30',
   },
   expired: {
     label: 'Hết hạn',
-    badgeClass: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/20',
+    badgeClass: 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]',
     borderClass: 'border-slate-500/30',
   },
 };

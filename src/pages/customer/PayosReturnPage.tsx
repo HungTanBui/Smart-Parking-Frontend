@@ -230,7 +230,7 @@ export const PayosReturnPage: React.FC = () => {
     } else if (transaction?.paymentType === 'WalletTopup') {
       navigate('/wallet', { replace: true });
     } else {
-      navigate('/booking?tab=history', { replace: true });
+      navigate('/bookings', { replace: true });
     }
   };
 
@@ -243,8 +243,8 @@ export const PayosReturnPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
-      <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 relative overflow-hidden">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+      <div className="w-full max-w-lg bg-[var(--bg-surface)] rounded-3xl shadow-xl border border-[var(--border-main)] p-6 sm:p-8 relative overflow-hidden">
         {/* Top ambient color bar */}
         <div
           className={`absolute top-0 left-0 right-0 h-2.5 transition-colors duration-500 ${
@@ -465,7 +465,7 @@ export const PayosReturnPage: React.FC = () => {
               </button>
 
               <Link
-                to="/booking?tab=history"
+                to="/bookings"
                 className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 font-medium text-sm transition-colors"
               >
                 <Home className="w-4 h-4" />

@@ -330,6 +330,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   }, [handleClearSelection]);
 
   // 4. Lấy dữ liệu toàn bộ bãi đỗ từ Database API ngay khi mount (bỏ qua nếu Manager truyền spots trực tiếp)
+  const prevFloorSyncRef = useRef<{ lotId: string; floorIndex: number } | null>(null);
   useEffect(() => {
     if (spots && spots.length > 0) return;
     let isCancelled = false;
@@ -355,6 +356,14 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   // Làm mới tầng hiện tại khi activeFloorIndex thay đổi
   useEffect(() => {
     if (spots && spots.length > 0) return;
+    if (!prevFloorSyncRef.current || prevFloorSyncRef.current.lotId !== lotId) {
+      prevFloorSyncRef.current = { lotId, floorIndex: activeFloorIndex };
+      return;
+    }
+    if (prevFloorSyncRef.current.floorIndex === activeFloorIndex) {
+      return;
+    }
+    prevFloorSyncRef.current = { lotId, floorIndex: activeFloorIndex };
     let isCancelled = false;
     ParkingSpotService.getSlots(activeFloorIndex, lotId).then((apiSlots) => {
       if (isCancelled || !apiSlots || apiSlots.length === 0) return;

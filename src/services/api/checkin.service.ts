@@ -36,6 +36,19 @@ export interface RecognitionResult {
   barrierOpened?: boolean;
   barrierMessage?: string;
   barrierTrigger?: string;
+  reservationId?: string;
+  activeLotName?: string;
+  isParkedInOtherLot?: boolean;
+}
+
+export interface BookingCheckInLookupResult {
+  hasActiveBooking: boolean;
+  reservationId?: string | null;
+  slotCode?: string | null;
+  ticketType?: string | null;
+  isParkedInOtherLot?: boolean;
+  activeLotName?: string | null;
+  activeSlotCode?: string | null;
 }
 
 export interface CheckInRequestPayload {
@@ -91,6 +104,7 @@ export interface ParkingSessionSummary {
   status: string;
   /** Set when the session was opened from a booking. */
   reservationId?: string;
+  ticketType?: string;
 }
 
 export interface SessionHistoryItem {
@@ -201,6 +215,7 @@ function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
     totalFee: s.totalFeeVnd ?? s.totalFee ?? 0,
     status: s.status,
     reservationId: s.reservationId ?? undefined,
+    ticketType: s.ticketType ?? undefined,
   };
 }
 
@@ -244,11 +259,36 @@ export const checkinService = {
     const data = response.data;
     return {
       ...data,
+      ticketType: data.ticketType || (data.reservationId ? 'Đặt trước' : 'Vãng lai'),
       fullImageUrl: resolveSessionImageUrl(data.fullImageUrl),
       croppedPlateUrl: resolveSessionImageUrl(data.croppedPlateUrl),
       entryFullImageUrl: resolveSessionImageUrl(data.entryFullImageUrl),
       entryCroppedPlateUrl: resolveSessionImageUrl(data.entryCroppedPlateUrl),
     };
+  },
+
+  /**
+   * Tra cứu đặt chỗ đang hiệu lực (Booking / Vé tháng) theo biển số ở Làn Vào
+   * [GET /api/v1/sessions/booking-lookup?plate=...&lotId=...]
+   */
+  async lookupBookingForCheckIn(
+    plate: string,
+    lotId?: string
+  ): Promise<BookingCheckInLookupResult | null> {
+    const trimmed = plate?.trim();
+    if (!trimmed || !lotId) return null;
+    try {
+      const q = new URLSearchParams({ plate: trimmed, lotId });
+      const response = await sessionApiClient.get<BookingCheckInLookupResult>(
+        `/api/v1/sessions/booking-lookup?${q.toString()}`
+      );
+      if (response.success && response.data) {
+        return response.data;
+      }
+    } catch {
+      // Không tìm thấy hoặc Booking Service ngoại tuyến
+    }
+    return null;
   },
 
   /**
@@ -433,7 +473,7 @@ export const checkinService = {
         success: response.success,
         message:
           response.message || `Đã cho xe ${payload.exitLicensePlate} ra bãi`,
-        session: response.data,
+        session: response.data ? mapActiveSession(response.data) : undefined,
       };
     } catch (err) {
       if (err instanceof ApiError && err.code === 'PLATE_MISMATCH') {

@@ -32,13 +32,12 @@ const ADMIN_NAV = [
 
 const MANAGER_NAV = [
   { id: 'overview' as const, label: 'Tổng quan', path: '/manager' },
-  { id: 'lots' as const, label: 'Bãi của tôi', path: '/manager/lots' },
-  { id: 'staff' as const, label: 'Nhân viên', path: '/manager/staff' },
-  { id: 'shifts' as const, label: 'Ca & chấm công', path: '/manager/shifts' },
-  { id: 'layout-editor' as const, label: 'Xem & Chỉnh sửa', path: '/manager/layout-editor' },
+  { id: 'lots' as const, label: 'Bãi đỗ', path: '/manager/lots' },
+  { id: 'layout-editor' as const, label: 'Sơ đồ', path: '/manager/layout-editor' },
   { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing' },
   { id: 'policy' as const, label: 'Chính sách', path: '/manager/policy' },
-  { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
+  { id: 'staff' as const, label: 'Nhân viên', path: '/manager/staff' },
+  { id: 'shifts' as const, label: 'Ca làm', path: '/manager/shifts' },
 ];
 
 const getInitials = (name?: string): string => {
@@ -175,7 +174,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-40 h-15 px-4 md:px-10 flex items-center justify-between gap-4 border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors font-['Be_Vietnam_Pro',sans-serif]"
+      className={`sticky top-0 z-40 h-15 px-4 flex items-center justify-between gap-4 border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors font-['Be_Vietnam_Pro',sans-serif] ${isManager ? 'lg:px-6 xl:px-10' : 'md:px-10'}`}
     >
       {/* 1. Left: SPACEIN Brand (synced with LotDetailHeader) */}
       <div className="flex items-center gap-3 shrink-0">
@@ -195,7 +194,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
       {/* 2. Center: Single-line Navigation Tabs matching LotDetailHeader (normal flex flow prevents wrapping) */}
       <nav
         aria-label="Điều hướng chính"
-        className="hidden lg:flex flex-1 min-w-0 items-center justify-center"
+        className={`hidden flex-1 min-w-0 items-center justify-center ${isManager ? 'md:flex' : 'lg:flex'}`}
       >
         <div
           ref={navRef}
@@ -208,6 +207,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
                 key={item.id}
                 data-tab-id={item.id}
                 data-active={isActive ? 'true' : undefined}
+                aria-current={isActive ? 'page' : undefined}
                 aria-label={item.label}
                 title={item.label}
                 to={item.path}
@@ -270,7 +270,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
             className="flex items-center gap-2.5 pl-1 py-1 rounded-xl hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer text-left"
             title="Tài khoản quản trị"
           >
-            <div className="hidden sm:flex flex-col text-right leading-tight">
+            <div className={`hidden flex-col text-right leading-tight ${isManager ? 'lg:flex' : 'sm:flex'}`}>
               <span className="text-xs md:text-sm font-bold text-[var(--text-main)] truncate max-w-[120px]">
                 {userName || (isManager ? 'Chủ bãi đỗ' : 'Quản trị viên')}
               </span>
@@ -299,7 +299,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
           {/* User Dropdown Menu */}
           {isUserMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-dropdown,var(--bg-surface))] border border-[var(--border-main)] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="px-3 py-2 border-b border-[var(--border-main)] mb-1 flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden bg-[var(--primary)] text-[var(--on-primary)]">
                   {avatarUrl ? (
@@ -382,7 +382,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
             }}
             aria-expanded={isMobileMenuOpen}
             aria-label={isMobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
-            className="lg:hidden p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs cursor-pointer"
+            className={`p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs cursor-pointer ${isManager ? 'md:hidden' : 'lg:hidden'}`}
           >
             {isMobileMenuOpen ? <X size={15} /> : <Menu size={15} />}
           </button>
@@ -391,19 +391,21 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
       {/* Responsive Mobile / Tablet Navigation Drawer */}
       {isMobileMenuOpen && navItems.length > 0 && (
-        <div
+        <nav
+          aria-label="Điều hướng di động"
           data-testid="admin-header-mobile-menu"
-          className="lg:hidden absolute left-0 right-0 top-full border-b border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xl px-4 py-3 z-50"
+          className={`absolute left-0 right-0 top-full border-b border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xl px-4 py-3 z-50 ${isManager ? 'md:hidden' : 'lg:hidden'}`}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          <div className={`grid gap-1.5 ${isManager ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
             {navItems.map((item) => {
               const isActive = currentTab === item.id;
               return (
                 <Link
                   key={item.id}
                   to={item.path}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm whitespace-nowrap transition-colors ${
+                  className={`flex min-h-11 items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm whitespace-nowrap transition-colors ${
                     isActive
                       ? 'bg-[var(--bg-surface-hover)] text-[var(--primary)] font-bold'
                       : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] font-semibold'
@@ -415,7 +417,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
               );
             })}
           </div>
-        </div>
+        </nav>
       )}
     </header>
   );

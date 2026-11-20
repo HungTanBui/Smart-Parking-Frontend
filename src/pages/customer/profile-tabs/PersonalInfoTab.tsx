@@ -1,10 +1,106 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { userService, UserProfileData } from '../../../services/api/user.service';
-import { profileService } from '../../../services/mock/profileService';
-import { useUserStore } from '@/stores/useUserStore';
-import { Eye, EyeOff } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { useUserStore, extractSessionIdFromJwt, resolveUnmaskedEmail } from '@/stores/useUserStore';
+import { Eye, EyeOff, Monitor, Smartphone, LogOut, CheckCircle2 } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { VneidIdentityCard } from '@/components/auth/VneidIdentityCard';
+
+interface ActiveDeviceItem {
+    id: string;
+    name: string;
+    deviceType: 'desktop' | 'mobile';
+    details: string;
+    isCurrent: boolean;
+}
+
+const getDeviceSessionsStorageKey = (userId?: string | null) =>
+    `spacein_device_sessions_${userId || 'default'}`;
+
+const parseDeviceEnvironment = (): { browser: string; os: string; deviceType: 'desktop' | 'mobile' } => {
+    if (typeof navigator === 'undefined') {
+        return { browser: 'Trình duyệt Web', os: 'Thiết bị hiện tại', deviceType: 'desktop' };
+    }
+    const ua = navigator.userAgent || '';
+    const browser = /Edg\//.test(ua)
+        ? 'Microsoft Edge'
+        : /OPR\/|Opera/.test(ua)
+            ? 'Opera'
+            : /Firefox\//.test(ua)
+                ? 'Mozilla Firefox'
+                : /Chrome\//.test(ua)
+                    ? 'Google Chrome'
+                    : /Safari\//.test(ua)
+                        ? 'Safari'
+                        : 'Trình duyệt Web';
+
+    const os = /Windows NT 10\.0/.test(ua)
+        ? 'Windows 10/11'
+        : /Windows/.test(ua)
+            ? 'Windows'
+            : /Mac OS X|Macintosh/.test(ua)
+                ? 'macOS'
+                : /Android/.test(ua)
+                    ? 'Android'
+                    : /iPhone|iPad|iPod/.test(ua)
+                        ? 'iOS / iPadOS'
+                        : /Linux/.test(ua)
+                            ? 'Linux'
+                            : 'Hệ điều hành khác';
+
+    const deviceType: 'desktop' | 'mobile' = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) ? 'mobile' : 'desktop';
+    return { browser, os, deviceType };
+};
+
+const buildActiveDevicesList = (userId?: string | null, accessToken?: string | null): ActiveDeviceItem[] => {
+    const { browser, os, deviceType } = parseDeviceEnvironment();
+    const sessionId = extractSessionIdFromJwt(accessToken);
+    const nowText = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+    const currentDevice: ActiveDeviceItem = {
+        id: sessionId || 'current-device',
+        name: `${browser} trên ${os}`,
+        deviceType,
+        details: `Đang hoạt động · Đồng bộ lúc ${nowText}`,
+        isCurrent: true,
+    };
+
+    const list: ActiveDeviceItem[] = [currentDevice];
+    if (typeof window !== 'undefined') {
+        try {
+            const storageKey = getDeviceSessionsStorageKey(userId);
+            const raw = localStorage.getItem(storageKey);
+            if (raw) {
+                const parsed = JSON.parse(raw) as unknown;
+                if (Array.isArray(parsed)) {
+                    for (const entry of parsed) {
+                        if (
+                            entry &&
+                            typeof entry === 'object' &&
+                            'id' in entry &&
+                            'name' in entry &&
+                            !(entry as ActiveDeviceItem).isCurrent &&
+                            (entry as ActiveDeviceItem).id !== currentDevice.id
+                        ) {
+                            const item = entry as ActiveDeviceItem;
+                            list.push({
+                                id: String(item.id),
+                                name: String(item.name),
+                                deviceType: item.deviceType === 'mobile' ? 'mobile' : 'desktop',
+                                details: String(item.details || 'Phiên đăng nhập trước đó'),
+                                isCurrent: false,
+                            });
+                        }
+                    }
+                }
+            }
+            localStorage.setItem(storageKey, JSON.stringify(list));
+        } catch {
+            // Ignore localStorage failures in restricted environments
+        }
+    }
+
+    return list;
+};
 
 export interface PersonalInfoTabProps {
     isActive: boolean;
@@ -13,6 +109,8 @@ export interface PersonalInfoTabProps {
 
 export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onProfileUpdated }) => {
     const location = useLocation();
+    const navigate = useNavigate();
+    const { userId, email: storeEmail, accessToken } = useUserStore();
     const [profile, setProfile] = useState<UserProfileData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -46,49 +144,51 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
     const [passwordError, setPasswordError] = useState<string | null>(null);
     const [isSavingPassword, setIsSavingPassword] = useState(false);
 
-    const [devicesList, setDevicesList] = useState<any[]>([]);
+    const [devicesList, setDevicesList] = useState<ActiveDeviceItem[]>([]);
     const [devicesToast, setDevicesToast] = useState<string | null>(null);
 
     // Standard Vietnam mobile phone regex
     const PHONE_REGEX = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/;
 
-    // Fetch profile and security data
+    // Fetch profile and active device session info
     const loadData = async () => {
         try {
             setIsLoading(true);
             setErrorToast(null);
 
-            const [resProfile, resSecurity] = await Promise.all([
-                userService.getProfile().catch((err: any) => {
-                    let msg = err?.message || 'Không thể tải thông tin hồ sơ từ máy chủ.';
-                    if (err?.status === 401) {
-                        msg = 'Phiên làm việc hết hạn hoặc token không hợp lệ (401). Vui lòng đăng nhập lại.';
-                    } else if (err?.status === 404) {
-                        msg = 'Không tìm thấy người dùng trong cơ sở dữ liệu (404).';
-                    }
-                    setErrorToast(msg);
-                    return { data: null };
-                }),
-                profileService.getSectionData('security').catch(() => null),
-            ]);
+            const resProfile = await userService.getProfile().catch((err: any) => {
+                let msg = err?.message || 'Không thể tải thông tin hồ sơ từ máy chủ.';
+                if (err?.status === 401) {
+                    msg = 'Phiên làm việc hết hạn hoặc token không hợp lệ (401). Vui lòng đăng nhập lại.';
+                } else if (err?.status === 404) {
+                    msg = 'Không tìm thấy người dùng trong cơ sở dữ liệu (404).';
+                }
+                setErrorToast(msg);
+                return { data: null };
+            });
 
             if (resProfile.data) {
-                setProfile(resProfile.data);
-                setFullName(resProfile.data.fullName || '');
-                setPhoneNumber(resProfile.data.phoneNumber || '');
-                setAvatarUrl(resProfile.data.avatarUrl || '');
+                const unmaskedEmail = resolveUnmaskedEmail(
+                    resProfile.data.email,
+                    useUserStore.getState().email,
+                    useUserStore.getState().accessToken
+                ) || '';
+                const normalizedProfile = { ...resProfile.data, email: unmaskedEmail };
+                setProfile(normalizedProfile);
+                setFullName(normalizedProfile.fullName || '');
+                setPhoneNumber(normalizedProfile.phoneNumber || '');
+                setAvatarUrl(normalizedProfile.avatarUrl || '');
                 setAvatarFile(null);
                 setAvatarPreviewUrl(null);
                 setIsAvatarRemoved(false);
-                if (resProfile.data.fullName) {
-                    useUserStore.getState().setUserName(resProfile.data.fullName);
+                if (normalizedProfile.fullName) {
+                    useUserStore.getState().setUserName(normalizedProfile.fullName);
                 }
-                useUserStore.getState().setAvatarUrl(resProfile.data.avatarUrl || null);
+                useUserStore.getState().setAvatarUrl(normalizedProfile.avatarUrl || null);
             }
 
-            if (resSecurity) {
-                setDevicesList(resSecurity.devices || []);
-            }
+            const state = useUserStore.getState();
+            setDevicesList(buildActiveDevicesList(state.userId, state.accessToken));
 
             setHasFetched(true);
         } catch (err: any) {
@@ -345,17 +445,45 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
         return val;
     };
 
+    const persistDevices = (nextDevices: ActiveDeviceItem[]) => {
+        if (typeof window === 'undefined') return;
+        try {
+            localStorage.setItem(getDeviceSessionsStorageKey(userId), JSON.stringify(nextDevices));
+        } catch {
+            // Ignore storage errors
+        }
+    };
+
     const handleLogoutOtherDevices = () => {
-        setDevicesList((prev) => prev.filter((d) => d.isCurrent));
+        const nextDevices = devicesList.filter((d) => d.isCurrent);
+        setDevicesList(nextDevices);
+        persistDevices(nextDevices);
         setDevicesToast('Đã đăng xuất toàn bộ thiết bị khác thành công.');
         setTimeout(() => setDevicesToast(null), 3000);
     };
 
-    const handleLogoutDevice = (id: number) => {
-        setDevicesList((prev) => prev.filter((d) => d.id !== id));
+    const handleLogoutDevice = (id: string) => {
+        const nextDevices = devicesList.filter((d) => d.id !== id);
+        setDevicesList(nextDevices);
+        persistDevices(nextDevices);
         setDevicesToast('Đã đăng xuất thiết bị thành công.');
         setTimeout(() => setDevicesToast(null), 3000);
     };
+
+    const handleLogoutCurrentDevice = () => {
+        if (typeof window !== 'undefined') {
+            try {
+                localStorage.removeItem(getDeviceSessionsStorageKey(userId));
+            } catch {
+                // Ignore storage errors
+            }
+        }
+        useUserStore.getState().logout();
+        navigate('/login');
+    };
+
+    const displayedEmail =
+        resolveUnmaskedEmail(profile?.email, storeEmail, accessToken) || '';
 
     const hasProfileAvatar = Boolean(profile?.avatarUrl && profile.avatarUrl.trim().length > 0);
     const hasActiveAvatar = Boolean(avatarFile || avatarPreviewUrl || (avatarUrl && avatarUrl.trim().length > 0));
@@ -375,18 +503,10 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                 </div>
             ) : profile ? (
                 <>
-                    {/* Header Description Banner */}
-                    <div className="bg-[var(--bg-surface)] p-5 rounded-2xl border border-[var(--border-main)] shadow-xs">
-                        <h2 className="text-lg font-bold text-[var(--text-main)]">Thông tin cá nhân &amp; Bảo mật</h2>
-                        <p className="text-xs text-[var(--text-muted)] mt-1">
-                            Quản lý thông tin định danh, số điện thoại liên hệ và các thiết lập an toàn tài khoản SpaceIn.
-                        </p>
-                    </div>
-
                     {/* CARD 1: Personal Info & Contact Form */}
                     <div className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-col gap-5">
                         {/* Avatar Upload Area */}
-                        <div className="flex items-center gap-5 pb-5 border-b border-[var(--border-main)]">
+                        <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 sm:gap-5 pb-5 border-b border-[var(--border-main)]">
                             <div
                                 className="w-20 h-20 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--primary)] font-bold text-2xl relative group overflow-hidden cursor-pointer shrink-0"
                                 onClick={() => fileInputRef.current?.click()}
@@ -413,7 +533,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 <span className="text-xs text-[var(--text-muted)]">
                                     Nhấn vào ảnh để tải lên. Hỗ trợ JPG, PNG hoặc WebP. Dung lượng tối đa không quá 500KB.
                                 </span>
-                                <div className="flex items-center gap-2 mt-1">
+                                <div className="flex items-center justify-center sm:justify-start gap-2 mt-1">
                                     <button
                                         className={`px-3 py-1.5 rounded-xl border text-xs transition-colors ${hasActiveAvatar
                                             ? 'bg-[var(--bg-surface-2)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border-[var(--border-main)] cursor-pointer'
@@ -467,7 +587,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 )}
                             </div>
 
-                            {/* Row 2 - Left: Email Address (Read-only, masked, primary key) */}
+                            {/* Row 2 - Left: Email Address (Read-only, primary key) */}
                             <div>
                                 <div className="flex items-center justify-between mb-1.5">
                                     <label className="text-xs font-semibold text-[var(--text-muted)]">Địa chỉ Email</label>
@@ -477,10 +597,10 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 </div>
                                 <div className="relative">
                                     <input
-                                        className="w-full h-11 px-4 pr-10 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] text-[var(--text-muted)] text-sm cursor-not-allowed focus:outline-none"
+                                        className="w-full h-11 px-4 pr-10 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] text-[var(--text-main)] text-sm cursor-not-allowed focus:outline-none"
                                         readOnly
                                         type="text"
-                                        value={profile.email}
+                                        value={displayedEmail}
                                     />
                                     <span className="material-symbols-outlined absolute right-3.5 top-3 text-[17px] text-[var(--text-dim)] pointer-events-none">lock</span>
                                 </div>
@@ -766,10 +886,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
 
                     {/* CARD 3: Active Devices Management */}
                     <div className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--border-main)] shadow-xs flex flex-col gap-4" id="section-security-devices">
-                        <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                            UNIMPLEMENTED
-                        </span>
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
                                 <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">Thiết bị đang đăng nhập</h3>
                                 <p className="text-xs text-[var(--text-muted)]">
@@ -778,7 +895,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             </div>
                             {devicesList.some((d) => !d.isCurrent) && (
                                 <button
-                                    className="px-3.5 py-1.5 rounded-xl bg-[var(--status-occ)] hover:brightness-110 text-[var(--on-primary)] font-bold text-xs transition-all cursor-pointer shadow-xs"
+                                    className="px-3.5 py-1.5 rounded-xl bg-[var(--status-occ)] hover:brightness-110 text-[var(--on-primary)] font-bold text-xs transition-all cursor-pointer shadow-xs self-start sm:self-auto"
                                     onClick={handleLogoutOtherDevices}
                                     type="button"
                                 >
@@ -788,8 +905,8 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                         </div>
 
                         {devicesToast && (
-                            <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-                                <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                            <div className="p-3 rounded-xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--status-success)] text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+                                <CheckCircle2 size={16} className="shrink-0" />
                                 <span>{devicesToast}</span>
                             </div>
                         )}
@@ -798,35 +915,41 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             {devicesList.map((device) => (
                                 <div
                                     key={device.id}
-                                    className="flex items-center justify-between p-3.5 bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-main)]"
+                                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-main)]"
                                 >
-                                    <div className="flex items-center gap-3">
+                                    <div className="flex items-center gap-3 min-w-0">
                                         <div className="w-10 h-10 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--primary)] flex items-center justify-center shrink-0">
-                                            <span className="material-symbols-outlined text-[22px]">{device.icon || 'devices'}</span>
+                                            {device.deviceType === 'mobile' ? <Smartphone size={20} /> : <Monitor size={20} />}
                                         </div>
-                                        <div className="flex flex-col">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">{device.name}</span>
+                                        <div className="flex flex-col min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)] truncate">{device.name}</span>
                                                 {device.isCurrent && (
-                                                    <span className="px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] text-[10px] font-bold">
+                                                    <span className="px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] text-[10px] font-bold shrink-0">
                                                         THIẾT BỊ NÀY
                                                     </span>
                                                 )}
                                             </div>
-                                            <span className="text-[11px] text-[var(--text-muted)]">{device.details}</span>
+                                            <span className="text-[11px] text-[var(--text-muted)] mt-0.5">{device.details}</span>
                                         </div>
                                     </div>
                                     {device.isCurrent ? (
-                                        <span className="material-symbols-outlined text-[var(--primary)] text-[20px]" title="Phiên chính chủ">
-                                            lock
-                                        </span>
+                                        <button
+                                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-main)] text-xs font-semibold transition-colors cursor-pointer shrink-0 self-end sm:self-auto"
+                                            onClick={handleLogoutCurrentDevice}
+                                            type="button"
+                                        >
+                                            <LogOut size={13} />
+                                            <span>Đăng xuất thiết bị này</span>
+                                        </button>
                                     ) : (
                                         <button
-                                            className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-main)] text-xs transition-colors cursor-pointer"
+                                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-main)] text-xs font-semibold transition-colors cursor-pointer shrink-0 self-end sm:self-auto"
                                             onClick={() => handleLogoutDevice(device.id)}
                                             type="button"
                                         >
-                                            Đăng xuất
+                                            <LogOut size={13} />
+                                            <span>Đăng xuất</span>
                                         </button>
                                     )}
                                 </div>

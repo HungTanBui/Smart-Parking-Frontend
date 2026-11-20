@@ -22,6 +22,7 @@ export class SignalRService {
   private static connection: signalR.HubConnection | null = null;
   private static slotListeners = new Set<SlotStatusListener>();
   private static capacityListeners = new Set<FloorCapacityListener>();
+  private static reconnectListeners = new Set<() => void>();
   private static staffListeners = new Set<StaffAssignmentListener>();
   private static isConnecting = false;
 
@@ -90,6 +91,7 @@ export class SignalRService {
 
         this.connection.onreconnected((connectionId) => {
           console.info('[SignalRService] Đã kết nối lại thành công, connectionId:', connectionId);
+          this.reconnectListeners.forEach((listener) => listener());
         });
 
         this.connection.onclose((err) => {
@@ -134,6 +136,13 @@ export class SignalRService {
     this.startConnection();
     return () => {
       this.capacityListeners.delete(listener);
+    };
+  }
+
+  public static onReconnected(listener: () => void): () => void {
+    this.reconnectListeners.add(listener);
+    return () => {
+      this.reconnectListeners.delete(listener);
     };
   }
 

@@ -104,7 +104,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
   const isBlockedForTimeFilter = Boolean(isTimeFilterActive && (isReserved || isConflictingWithFilter));
 
   return (
-    <div className="flex flex-col border-t border-[var(--border-main)] shrink-0 select-none transition-all z-10">
+    <div className="slot-status-palette flex flex-col border-t border-[var(--border-main)] shrink-0 select-none transition-all z-10">
       {/* 1. Dòng chú thích trạng thái & hướng dẫn tương tác (Màu nền: bg-surface-2) */}
       <div className="h-10 px-4 md:px-6 flex items-center justify-between text-[11px] overflow-x-auto gap-4 transition-colors bg-[var(--bg-surface-2)]">
         {/* Trái: Chú thích màu sắc */}
@@ -241,7 +241,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
             )}
 
             {/* Lịch đã đặt trong ngày của ô đang chọn */}
-            {!isStaff && (
+            {(!isStaff || (selectedSpotSchedules && selectedSpotSchedules.length > 0)) && (
               <div className="flex items-center gap-1.5 flex-wrap" data-testid="selected-spot-schedules">
                 {isLoadingSchedules ? (
                   <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1">
@@ -290,10 +290,10 @@ export const MapLegend: React.FC<MapLegendProps> = ({
           )}
 
           {/* Nhóm nút hành động: Hủy & (nếu user) Xác nhận đặt */}
-          <div className="flex items-center gap-2.5">
+          <div className="w-full sm:w-auto flex items-center justify-end gap-2">
             <button
               onClick={onClearSpot}
-              className="px-3.5 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+              className="flex-1 sm:flex-initial justify-center px-3.5 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
               title="Bỏ chọn ô này"
             >
               <X size={14} />
@@ -304,10 +304,11 @@ export const MapLegend: React.FC<MapLegendProps> = ({
               <button
                 onClick={() => onConfirmSpot?.(selectedSpot.id)}
                 disabled={isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter}
-                className={`px-4.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter
-                  ? 'bg-[var(--bg-surface-2)] text-[var(--text-dim)] border border-[var(--border-main)] cursor-not-allowed opacity-60'
-                  : 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer shadow-[var(--primary-glow)] hover:scale-[1.02] active:scale-[0.98]'
-                  }`}
+                className={`flex-1 sm:flex-initial justify-center px-4.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
+                  isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter
+                    ? 'bg-[var(--bg-surface-2)] text-[var(--text-dim)] border border-[var(--border-main)] cursor-not-allowed opacity-60'
+                    : 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer shadow-[var(--primary-glow)] hover:scale-[1.02] active:scale-[0.98]'
+                }`}
               >
                 <Check size={14} className="stroke-[2.5]" />
                 <span>Xác nhận đặt</span>

@@ -39,7 +39,7 @@ export const AdminPayrollPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)]">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)]">
       <AdminHeader activeTab="payroll" />
       <main className="mx-auto max-w-7xl px-4 py-6 flex flex-col gap-4">
         <h1 className="text-xl font-bold">Lương</h1>

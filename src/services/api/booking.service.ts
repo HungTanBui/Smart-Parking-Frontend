@@ -594,7 +594,7 @@ export const bookingService = {
     // Resolve slotId via availability endpoint if not provided as Guid
     let resolvedSlotId: string | null = (dto as any).slotId || null;
 
-    if (!resolvedSlotId && dto.slotCode && resolvedLotId) {
+    if (!resolvedSlotId && dto.slotCode?.trim() && resolvedLotId) {
       const availRes = await apiClient.get<BookableSlotDto[] | { data?: BookableSlotDto[] }>(
         `/reservations/availability?lotId=${encodeURIComponent(resolvedLotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`
       );
@@ -611,7 +611,7 @@ export const bookingService = {
       resolvedSlotId = matched.id;
     }
 
-    if (!resolvedSlotId) {
+    if (!resolvedSlotId && dto.slotCode?.trim()) {
       throw new Error('Không tìm thấy thông tin ô đỗ xe hợp lệ.');
     }
 
@@ -794,6 +794,18 @@ export const bookingService = {
     else if (query.plate) params.set('plate', query.plate);
     const res = await apiClient.get<BackendReservationDto[]>(`/reservations/lookup?${params.toString()}`);
     return (res.data || []).map(toBooking);
+  },
+
+  /** Lists reservations for the staff member's current duty lot. */
+  async getStaffReservations(lotId: string, page: number, search: string, signal?: AbortSignal) {
+    const params = new URLSearchParams({ lotId, page: String(page) });
+    if (search.trim()) params.set('search', search.trim());
+    const response = await apiClient.get<{
+      items: BackendReservationDto[];
+      totalCount: number;
+      totalPages: number;
+    }>(`/reservations/staff?${params.toString()}`, { signal });
+    return response.data ?? null;
   },
 
   /**

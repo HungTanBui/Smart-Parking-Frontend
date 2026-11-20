@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { resolveEffectiveSlotData, setSlotOverrideKeys } from '../slotTimeOverride';
+
+describe('slotTimeOverride', () => {
+  describe('setSlotOverrideKeys & floor scoping', () => {
+    it('scopes floor-prefixed slot codes to their floor without leaking onto floor 0', () => {
+      const overrides: Record<string, string> = {};
+      setSlotOverrideKeys(overrides, '1-A01', 'reserved_if_available', 1);
+
+      expect(overrides['1-A01']).toBe('reserved_if_available');
+      expect(overrides['1:A01']).toBe('reserved_if_available');
+      expect(overrides['A01']).toBeUndefined();
+
+      expect(resolveEffectiveSlotData({ status: 'available' }, overrides, 'A01', 1)).toEqual({
+        status: 'reserved',
+        plate: null,
+      });
+      expect(resolveEffectiveSlotData({ status: 'available' }, overrides, 'A01', 0)).toEqual({
+        status: 'available',
+      });
+    });
+  });
+
+  describe('resolveEffectiveSlotData with reserved_if_available', () => {
+    it('marks physically available or unloaded slots as reserved', () => {
+      const overrides: Record<string, string> = {};
+      setSlotOverrideKeys(overrides, 'A02', 'reserved_if_available');
+
+      expect(resolveEffectiveSlotData({ status: 'available', plate: null }, overrides, 'A02', 0)).toEqual({
+        status: 'reserved',
+        plate: null,
+      });
+      expect(resolveEffectiveSlotData(undefined, overrides, 'A02', 0)).toEqual({
+        status: 'reserved',
+        plate: null,
+      });
+    });
+
+    it('preserves physical occupied, maintenance, unavailable, and reserved states', () => {
+      const overrides: Record<string, string> = {};
+      setSlotOverrideKeys(overrides, 'A02', 'reserved_if_available');
+
+      expect(
+        resolveEffectiveSlotData({ status: 'occupied', plate: '30F-883.68' }, overrides, 'A02', 0)
+      ).toEqual({
+        status: 'occupied',
+        plate: '30F-883.68',
+      });
+      expect(resolveEffectiveSlotData({ status: 'maintenance', plate: null }, overrides, 'A02', 0)).toEqual({
+        status: 'maintenance',
+        plate: null,
+      });
+      expect(resolveEffectiveSlotData({ status: 'unavailable', plate: null }, overrides, 'A02', 0)).toEqual({
+        status: 'unavailable',
+        plate: null,
+      });
+      expect(resolveEffectiveSlotData({ status: 'reserved', plate: null }, overrides, 'A02', 0)).toEqual({
+        status: 'reserved',
+        plate: null,
+      });
+    });
+
+    it('keeps strict time-filter overrides able to preview occupied slots as available', () => {
+      const overrides: Record<string, string> = {};
+      setSlotOverrideKeys(overrides, 'A02', 'available');
+
+      expect(
+        resolveEffectiveSlotData({ status: 'occupied', plate: '30F-883.68' }, overrides, 'A02', 0)
+      ).toEqual({
+        status: 'available',
+        plate: null,
+      });
+    });
+  });
+});
