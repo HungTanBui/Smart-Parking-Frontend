@@ -159,21 +159,12 @@ describe('StaffShiftsPage', () => {
     vi.useRealTimers();
   });
 
-  it('shows the payslips and requests section and offers this week and past shifts once each for overtime', async () => {
-    vi.spyOn(PayrollService, 'getMyOvertime').mockResolvedValue([]);
-    vi.spyOn(ShiftService, 'getMyAttendance').mockResolvedValue([finishedShift(), { ...finishedShift(), id: 'asg-old', workDate: '2026-10-20' }]);
+  it('leaves payslips and requests to the "Đơn từ & Lương" page', async () => {
     renderPage();
 
-    const section = await screen.findByRole('region', { name: 'Đơn từ và lương' });
-    expect(await within(section).findByText('Chưa có phiếu lương nào được chốt.')).toBeInTheDocument();
-    await waitFor(() => expect(ShiftService.getMyAttendance).toHaveBeenCalled());
-
-    fireEvent.click(within(section).getByRole('tab', { name: 'Làm thêm giờ' }));
-    await waitFor(() => expect(within(section).getByRole('button', { name: 'Xin làm thêm' })).toBeEnabled());
-    fireEvent.click(within(section).getByRole('button', { name: 'Xin làm thêm' }));
-
-    const options = within(within(screen.getByRole('dialog', { name: 'Xin làm thêm giờ' })).getByLabelText('Ca *')).getAllByRole('option');
-    expect(options.map((o) => o.getAttribute('value'))).toEqual(['asg-open', 'asg-finished', 'asg-old']);
+    expect(await screen.findByRole('region', { name: 'Ca làm tuần này' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Đơn từ và lương' })).not.toBeInTheDocument();
+    expect(PayrollService.getMyPayslips).not.toHaveBeenCalled();
   });
 
   it('opens the shift details when a cell of the week calendar is clicked', async () => {

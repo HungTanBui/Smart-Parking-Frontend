@@ -1,7 +1,7 @@
 /** Loại hợp đồng lao động (quyết định cách tính lương, bảo hiểm, thuế). */
 export type ContractType = 'FullTime' | 'PartTime' | 'Probation' | 'Seasonal';
 
-export type PayGradeCategory = 'Staff' | 'ShiftLead' | 'Manager';
+export type PayGradeCategory = 'Staff' | 'ShiftLead';
 
 export type PayrollPeriodStatus = 'Draft' | 'Approved' | 'Finalized' | 'Paid';
 
@@ -80,6 +80,12 @@ export interface Holiday {
   id: string;
   date: string;
   name: string;
+  /** Ngày nghỉ riêng của bãi (quản lý bãi xoá được); false là ngày lễ quốc gia. */
+  isLotDay?: boolean;
+  /** Lặp lại cùng ngày tháng mỗi năm, bắt đầu từ {@link firstYear}; `date` là ngày rơi vào năm đang xem. */
+  repeatsYearly?: boolean;
+  /** Năm bắt đầu của ngày lặp lại hằng năm. */
+  firstYear?: number;
 }
 
 export interface LotPayrollSetting {
@@ -87,6 +93,10 @@ export interface LotPayrollSetting {
   region: number;
   weeklyRestDay: WeekDay;
   isDefault: boolean;
+  /** Ai đổi vùng / ngày nghỉ lần cuối (null khi hệ thống đặt). */
+  updatedBy?: string | null;
+  updatedByName?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface SalaryProfile {
@@ -124,7 +134,7 @@ export interface LotStaffPay {
 
 export interface PayrollPeriodSummary {
   id: string;
-  parkingLotId: string | null;
+  parkingLotId: string;
   year: number;
   month: number;
   status: PayrollPeriodStatus;
@@ -304,5 +314,4 @@ export const WEEKDAY_LABELS: Record<WeekDay, string> = {
 export const CATEGORY_LABELS: Record<PayGradeCategory, string> = {
   Staff: 'Nhân viên',
   ShiftLead: 'Trưởng ca',
-  Manager: 'Quản lý',
 };

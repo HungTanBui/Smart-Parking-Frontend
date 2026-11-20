@@ -192,6 +192,9 @@ const setup = (url = '/manager/shifts') => {
   vi.spyOn(ShiftService, 'getSummary').mockResolvedValue([summaryRow()]);
   vi.spyOn(ShiftService, 'getLocks').mockResolvedValue([lock()]);
   vi.spyOn(ShiftService, 'getFaceEnrollments').mockResolvedValue(paged([enrollment()]));
+  vi.spyOn(PayrollService, 'getLotOvertime').mockResolvedValue([]);
+  vi.spyOn(PayrollService, 'getLotLeave').mockResolvedValue([]);
+  vi.spyOn(PayrollService, 'getLotSwaps').mockResolvedValue([]);
   renderPage(url);
 };
 
@@ -212,18 +215,23 @@ describe('ManagerShiftsPage', () => {
     vi.useRealTimers();
   });
 
-  it('renders the lot selector and every tab, switching tab content', async () => {
+  it('renders the lot selector and the five tabs, switching tab content', async () => {
     setup();
 
     expect(await screen.findByRole('heading', { name: /Ca & chấm công/ })).toBeInTheDocument();
     expect(document.title).toBe('Ca & chấm công – SPACEIN');
     expect(screen.getByLabelText('Chọn bãi')).toHaveValue('lot-a');
 
-    for (const label of [/Ca làm/, /Vị trí/, /Lịch phân công/, /Chấm công/, /Giải trình & Tổng hợp/, /Duyệt khuôn mặt/]) {
-      expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
-    }
+    const main = screen.getByRole('tablist', { name: 'Ca và chấm công' });
+    expect(within(main).getAllByRole('tab').map((t) => t.textContent?.replace(/\d+$/, ''))).toEqual([
+      'Thiết lập ca',
+      'Lịch phân công',
+      'Chấm công',
+      'Cần duyệt',
+      'Lương',
+    ]);
 
-    // Ca làm is the default tab
+    // Thiết lập ca → Ca làm is the default
     expect(await screen.findByRole('columnheader', { name: 'Tên ca' })).toBeInTheDocument();
     expect(screen.getByText('Ca sáng')).toBeInTheDocument();
     expect(screen.getByText('06:00–14:00')).toBeInTheDocument();
@@ -319,7 +327,7 @@ describe('ManagerShiftsPage', () => {
   });
 
   it('requires a note before rejecting a correction', async () => {
-    setup('/manager/shifts?lotId=lot-a&tab=summary');
+    setup('/manager/shifts?lotId=lot-a&tab=approvals&view=corrections');
     const reject = vi.spyOn(ShiftService, 'rejectCorrection').mockResolvedValue(correction({ status: 'Rejected' }));
 
     await screen.findByRole('columnheader', { name: 'Giờ đề nghị' });
@@ -507,17 +515,67 @@ describe('ManagerShiftsPage', () => {
     expect(within(box).getByText(/Làm 56 giờ trong tuần/)).toBeInTheDocument();
   });
 
+  it('switches the parts of a tab, keeping them in the link, and opens old links in the right place', async () => {
+    setup();
+    await screen.findByText('Ca sáng');
+
+    const setupParts = screen.getByRole('tablist', { name: 'Phần của Thiết lập ca' });
+    fireEvent.click(within(setupParts).getByRole('tab', { name: /Vị trí/ }));
+    expect(await screen.findByText('Trực quầy')).toBeInTheDocument();
+    expect(within(setupParts).getByRole('tab', { name: /Vị trí/ })).toHaveAttribute('aria-selected', 'true');
+
+    await openTab(/^Chấm công$/);
+    const attendanceParts = screen.getByRole('tablist', { name: 'Phần của Chấm công' });
+    expect(within(attendanceParts).getByRole('tab', { name: /Bảng chấm công/ })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(within(attendanceParts).getByRole('tab', { name: /Tổng hợp & chốt kỳ/ }));
+    expect(await screen.findByRole('button', { name: 'Chốt kỳ công' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xem & xử lý' })).not.toBeInTheDocument();
+  });
+
+  it('opens an old summary link on the attendance summary, and an unknown view on the first part', async () => {
+    setup('/manager/shifts?lotId=lot-a&tab=summary');
+    expect(await screen.findByRole('button', { name: 'Chốt kỳ công' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Chấm công$/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens the first part when the view in the link is unknown', async () => {
+    setup('/manager/shifts?lotId=lot-a&tab=setup&view=nope');
+    expect(await screen.findByText('Ca sáng')).toBeInTheDocument();
+  });
+
+  it('counts what waits for the manager on the approvals tab and each of its parts', async () => {
+    setup();
+    vi.mocked(PayrollService.getLotOvertime).mockResolvedValue([{ id: 'o-1' }, { id: 'o-2' }] as never);
+    vi.mocked(PayrollService.getLotSwaps).mockRejectedValue(new Error('down'));
+
+    const approvals = await screen.findByRole('tab', { name: /Cần duyệt/ });
+    // 1 correction + 1 face enrollment (the overtime mock above lands on the next reload)
+    await waitFor(() => expect(within(approvals).getByLabelText(/đang chờ/)).toBeInTheDocument());
+    fireEvent.click(approvals);
+    const parts = screen.getByRole('tablist', { name: 'Loại việc cần duyệt' });
+    expect(within(parts).getByRole('tab', { name: /Giải trình/ })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('button', { name: 'Xem & xử lý' })).toBeInTheDocument();
+    expect(PayrollService.getLotOvertime).toHaveBeenCalledWith('lot-a', 'Pending');
+    expect(PayrollService.getLotSwaps).toHaveBeenCalledWith('lot-a', 'Accepted');
+
+    fireEvent.click(within(parts).getByRole('tab', { name: /Khuôn mặt/ }));
+    expect(await screen.findByAltText('Ảnh đăng ký khuôn mặt 1 của Nguyễn An')).toBeInTheDocument();
+    fireEvent.click(within(parts).getByRole('tab', { name: /Nghỉ phép/ }));
+    expect(await screen.findByText('Chưa có đơn nghỉ.')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có đơn làm thêm giờ.')).not.toBeInTheDocument();
+    fireEvent.click(within(parts).getByRole('tab', { name: /Đổi ca/ }));
+    expect(await screen.findByText(/Chưa có yêu cầu đổi ca/)).toBeInTheDocument();
+  });
+
   it('opens the requests and payroll tabs of the selected lot', async () => {
-    vi.spyOn(PayrollService, 'getLotOvertime').mockResolvedValue([]);
-    vi.spyOn(PayrollService, 'getLotLeave').mockResolvedValue([]);
-    vi.spyOn(PayrollService, 'getLotSwaps').mockResolvedValue([]);
     vi.spyOn(PayrollService, 'getLotPeriods').mockResolvedValue([]);
     vi.spyOn(PayrollService, 'getLotProfiles').mockResolvedValue([]);
     vi.spyOn(PayrollService, 'getGrades').mockResolvedValue([]);
     vi.spyOn(PayrollService, 'getLotSetting').mockResolvedValue({ parkingLotId: 'lot-a', region: 1, weeklyRestDay: 'Sunday', isDefault: true });
     setup();
 
-    await openTab(/Đơn từ/);
+    await openTab(/Cần duyệt/);
+    fireEvent.click(within(screen.getByRole('tablist', { name: 'Loại việc cần duyệt' })).getByRole('tab', { name: /Làm thêm giờ/ }));
     expect(await screen.findByText('Chưa có đơn làm thêm giờ.')).toBeInTheDocument();
     expect(PayrollService.getLotOvertime).toHaveBeenCalledWith('lot-a');
 

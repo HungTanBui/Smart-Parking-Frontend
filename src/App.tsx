@@ -24,6 +24,7 @@ import StaffCheckInOutPage from './pages/staff/StaffCheckInOutPage';
 import StaffSessionHistoryPage from './pages/staff/StaffSessionHistoryPage';
 import StaffLotMapPage from './pages/staff/StaffLotMapPage';
 import StaffShiftsPage from './pages/staff/StaffShiftsPage';
+import StaffRequestsPage from './pages/staff/StaffRequestsPage';
 import VneidCallbackPage from './pages/customer/VneidCallbackPage';
 import VnpayReturnPage from './pages/customer/VnpayReturnPage';
 import PayosReturnPage from './pages/customer/PayosReturnPage';
@@ -150,6 +151,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['staff']}>
           <StaffShiftsPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/staff/requests"
+      element={
+        <ProtectedRoute allowedRoles={['staff']}>
+          <StaffRequestsPage />
         </ProtectedRoute>
       }
     />

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { ArrowLeftRight, CalendarOff, Clock4, Receipt } from 'lucide-react';
-import { Field, Modal, Notice, PrimaryButton, SecondaryButton, SelectInput, TextArea, TextInput } from '@/components/admin/AdminUi';
+import { Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
-import { Empty, PayslipDetail, StatusBadge, vnDate, vnTime } from '@/components/payroll/PayrollUi';
+import { Empty, PayslipDetail, StatusBadge, vnDate, vnTime, ReadableInput, ReadableSelect, ReadableTextArea, pendingFirst } from '@/components/payroll/PayrollUi';
 import { LEAVE_TYPE_LABELS, type LeaveType, type SwapShift } from '@/domain/entities/payroll.entity';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { PayrollService, currentUserId, formatMoney } from '@/services/api/payroll.service';
@@ -134,7 +134,7 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
             <Empty text="Chưa có đơn làm thêm giờ." />
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--border-main)] text-xs">
-              {overtime.data!.map((o) => (
+              {pendingFirst(overtime.data!, (o) => o.status === 'Pending', (o) => o.workDate).map((o) => (
                 <li key={o.id} className="flex items-center justify-between gap-2 py-2">
                   <span>
                     {vnDate(o.workDate)} · {vnTime(o.startsAt)}–{vnTime(o.endsAt)}
@@ -176,7 +176,7 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
             <Empty text="Chưa có đơn nghỉ." />
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--border-main)] text-xs">
-              {leave.data!.requests.map((l) => (
+              {pendingFirst(leave.data!.requests, (l) => l.status === 'Pending', (l) => l.fromDate).map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-2 py-2">
                   <span>
                     {LEAVE_TYPE_LABELS[l.type]} · {vnDate(l.fromDate)} – {vnDate(l.toDate)} ({l.days} ngày)
@@ -208,7 +208,7 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
             <Empty text="Chưa có yêu cầu đổi ca." />
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--border-main)] text-xs">
-              {swaps.data!.map((s) => {
+              {pendingFirst(swaps.data!, (s) => s.status === 'Pending' || s.status === 'Accepted', (s) => s.requesterShift?.workDate ?? s.createdAt).map((s) => {
                 const incoming = s.colleagueId === me && s.status === 'Pending';
                 const outgoing = s.requesterId === me && (s.status === 'Pending' || s.status === 'Accepted');
                 return (
@@ -315,24 +315,24 @@ export const OvertimeDialog: React.FC<{ shifts: ShiftAssignment[]; onClose: () =
       onSubmit={() => PayrollService.submitOvertime(assignmentId, vnIso(shift!.workDate, from), vnIso(shift!.workDate, to), reason.trim())}
     >
       <Field label="Ca" htmlFor="ot-shift" required>
-        <SelectInput id="ot-shift" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)}>
+        <ReadableSelect id="ot-shift" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)}>
           {shifts.map((s) => (
             <option key={s.id} value={s.id}>
               {shiftLabel(s)}
             </option>
           ))}
-        </SelectInput>
+        </ReadableSelect>
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Từ" htmlFor="ot-from" required hint="Ngay trước giờ vào hoặc sau giờ ra ca.">
-          <TextInput id="ot-from" type="time" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <ReadableInput id="ot-from" type="time" value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label="Đến" htmlFor="ot-to" required>
-          <TextInput id="ot-to" type="time" value={to} onChange={(e) => setTo(e.target.value)} />
+          <ReadableInput id="ot-to" type="time" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
       <Field label="Lý do" htmlFor="ot-reason" required>
-        <TextArea id="ot-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <ReadableTextArea id="ot-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </RequestDialog>
   );
@@ -353,24 +353,24 @@ export const LeaveDialog: React.FC<{ onClose: () => void; onDone: () => void }> 
       onSubmit={() => PayrollService.submitLeave(type, from, to, reason.trim())}
     >
       <Field label="Loại nghỉ" htmlFor="lv-type" required>
-        <SelectInput id="lv-type" value={type} onChange={(e) => setType(e.target.value as LeaveType)}>
+        <ReadableSelect id="lv-type" value={type} onChange={(e) => setType(e.target.value as LeaveType)}>
           {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => (
             <option key={t} value={t}>
               {LEAVE_TYPE_LABELS[t]}
             </option>
           ))}
-        </SelectInput>
+        </ReadableSelect>
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Từ ngày" htmlFor="lv-from" required>
-          <TextInput id="lv-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <ReadableInput id="lv-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label="Đến ngày" htmlFor="lv-to" required>
-          <TextInput id="lv-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <ReadableInput id="lv-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
       <Field label="Lý do" htmlFor="lv-reason" required>
-        <TextArea id="lv-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <ReadableTextArea id="lv-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </RequestDialog>
   );
@@ -394,17 +394,17 @@ export const SwapDialog: React.FC<{ shifts: ShiftAssignment[]; onClose: () => vo
     >
       {candidates.error && <Notice type="error" text={candidates.error} />}
       <Field label="Ca của bạn" htmlFor="sw-mine" required>
-        <SelectInput id="sw-mine" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)}>
+        <ReadableSelect id="sw-mine" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)}>
           {shifts.length === 0 && <option value="">Không có ca sắp tới</option>}
           {shifts.map((s) => (
             <option key={s.id} value={s.id}>
               {shiftLabel(s)}
             </option>
           ))}
-        </SelectInput>
+        </ReadableSelect>
       </Field>
       <Field label="Đồng nghiệp" htmlFor="sw-colleague" required>
-        <SelectInput
+        <ReadableSelect
           id="sw-colleague"
           value={colleagueId}
           onChange={(e) => {
@@ -418,20 +418,20 @@ export const SwapDialog: React.FC<{ shifts: ShiftAssignment[]; onClose: () => vo
               {c.fullName ?? 'Không rõ tên'}
             </option>
           ))}
-        </SelectInput>
+        </ReadableSelect>
       </Field>
       <Field label="Nhận lại ca của đồng nghiệp" htmlFor="sw-theirs" hint="Bỏ trống để chỉ nhường ca.">
-        <SelectInput id="sw-theirs" value={theirShift} onChange={(e) => setTheirShift(e.target.value)} disabled={!colleague}>
+        <ReadableSelect id="sw-theirs" value={theirShift} onChange={(e) => setTheirShift(e.target.value)} disabled={!colleague}>
           <option value="">Chỉ nhường ca</option>
           {(colleague?.shifts ?? []).map((s) => (
             <option key={s.assignmentId} value={s.assignmentId}>
               {shiftLabel(s)}
             </option>
           ))}
-        </SelectInput>
+        </ReadableSelect>
       </Field>
       <Field label="Lời nhắn" htmlFor="sw-message">
-        <TextInput id="sw-message" maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} />
+        <ReadableInput id="sw-message" maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} />
       </Field>
     </RequestDialog>
   );

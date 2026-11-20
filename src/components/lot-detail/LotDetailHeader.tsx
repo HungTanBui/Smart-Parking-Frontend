@@ -7,7 +7,7 @@ import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
-export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'shifts';
+export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'vehicles' | 'profile' | 'map' | 'shifts' | 'requests';
 
 export interface LotDetailHeaderProps {
   activeTab?: HeaderTab;
@@ -67,6 +67,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       { id: 'history' as const, label: 'Lịch sử', visible: true },
       { id: 'map' as const, label: 'Sơ đồ bãi', visible: true },
       { id: 'shifts' as const, label: 'Ca làm', visible: true },
+      { id: 'requests' as const, label: 'Đơn từ & Lương', visible: true },
     ]
     : [
       { id: 'home' as const, label: 'Trang chủ', visible: true },
@@ -142,6 +143,8 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       navigate('/staff/map');
     } else if (itemId === 'shifts') {
       navigate('/staff/shifts');
+    } else if (itemId === 'requests') {
+      navigate('/staff/requests');
     } else if (itemId === 'home') {
       if (isAdminOrManager) {
         navigate(homePathForRole(role));
