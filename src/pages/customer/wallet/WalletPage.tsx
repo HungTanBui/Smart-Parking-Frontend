@@ -22,7 +22,6 @@ import { TransferModal } from './components/TransferModal';
 import { WalletQrModal } from './components/WalletQrModal';
 import { WalletSettingsModal } from './components/WalletSettingsModal';
 import { TransactionReceiptModal } from './components/TransactionReceiptModal';
-import { MonthlyPassModal } from './components/MonthlyPassModal';
 import { VoucherModal } from './components/VoucherModal';
 import { ScanQrModal } from './components/ScanQrModal';
 import { SetWalletPinModal } from './components/SetWalletPinModal';
@@ -47,7 +46,6 @@ export const WalletPage: React.FC = () => {
   const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isMonthlyPassOpen, setIsMonthlyPassOpen] = useState(false);
   const [isVoucherOpen, setIsVoucherOpen] = useState(false);
   const [isScanQrOpen, setIsScanQrOpen] = useState(false);
   const [isRedeemOpen, setIsRedeemOpen] = useState(false);
@@ -176,7 +174,7 @@ export const WalletPage: React.FC = () => {
           <div className="lg:col-span-7 flex flex-col">
             <WalletUtilitiesGrid
               onOpenScanQr={() => requirePin(() => setIsScanQrOpen(true))}
-              onOpenMonthlyPass={() => requirePin(() => setIsMonthlyPassOpen(true))}
+              onOpenMonthlyPass={() => navigate('/subscriptions')}
               onNavigateBooking={() => navigate('/find')}
               onOpenVouchers={() => setIsVoucherOpen(true)}
               onOpenRedeem={() => requirePin(() => setIsRedeemOpen(true))}
@@ -216,7 +214,6 @@ export const WalletPage: React.FC = () => {
         userName={userName || 'Khách hàng SPACEIN'}
       />
       <WalletSettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-      <MonthlyPassModal isOpen={isMonthlyPassOpen} onClose={() => setIsMonthlyPassOpen(false)} />
       <VoucherModal isOpen={isVoucherOpen} onClose={() => setIsVoucherOpen(false)} />
       <ScanQrModal isOpen={isScanQrOpen} onClose={() => setIsScanQrOpen(false)} />
       <TransactionReceiptModal transaction={selectedTx} onClose={() => setSelectedTx(null)} />

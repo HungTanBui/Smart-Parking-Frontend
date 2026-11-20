@@ -7,7 +7,7 @@ import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
-export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'reservations' | 'vehicles' | 'profile' | 'map' | 'shifts' | 'requests';
+export type HeaderTab = 'home' | 'find' | 'booking' | 'history' | 'reservations' | 'subscriptions' | 'vehicles' | 'profile' | 'map' | 'shifts' | 'requests';
 
 export interface LotDetailHeaderProps {
   activeTab?: HeaderTab;
@@ -81,6 +81,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
     : [
       { id: 'home' as const, label: 'Trang chủ', visible: true },
       { id: 'find' as const, label: 'Tìm bãi', visible: isUserOrAdmin || isGuest },
+      { id: 'subscriptions' as const, label: 'Vé tháng', visible: isUser },
       { id: 'vehicles' as const, label: 'Xe', visible: isUser },
       { id: 'profile' as const, label: 'Tôi', visible: true },
     ].filter((item) => item.visible);
@@ -167,6 +168,8 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       navigate(isStaff ? '/staff/history' : '/history');
     } else if (itemId === 'reservations') {
       navigate('/staff/reservations');
+    } else if (itemId === 'subscriptions') {
+      navigate('/subscriptions');
     } else if (itemId === 'vehicles') {
       navigate('/vehicles');
     } else if (itemId === 'profile') {
