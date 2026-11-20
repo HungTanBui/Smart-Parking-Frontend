@@ -8,6 +8,7 @@ import AdminLotsPage from './pages/admin/AdminLotsPage';
 import LotManagementPage from './pages/admin/LotManagementPage';
 import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
 import ManagerPricingPage from './pages/manager/ManagerPricingPage';
+import ManagerPolicyPage from './pages/manager/ManagerPolicyPage';
 import ManagerStaffPage from './pages/manager/ManagerStaffPage';
 import ManagerShiftsPage from './pages/manager/ManagerShiftsPage';
 import AdminPayrollPage from './pages/admin/AdminPayrollPage';
@@ -324,6 +325,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['manager']}>
           <ManagerPricingPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/manager/policy"
+      element={
+        <ProtectedRoute allowedRoles={['manager']}>
+          <ManagerPolicyPage />
         </ProtectedRoute>
       }
     />
