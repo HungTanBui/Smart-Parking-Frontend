@@ -5,11 +5,8 @@ import {
   AlertCircle,
   CheckCircle2,
   Sparkles,
-  Ticket,
   Wallet,
   ArrowRight,
-  Copy,
-  Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -24,38 +21,47 @@ interface RewardOption {
   title: string;
   description: string;
   pointsCost: number;
-  type: 'voucher' | 'balance';
+  bonusVnd: number;
   valueText: string;
   badge: string;
 }
 
-const REWARDS: RewardOption[] = [
+const REWARD_PACKAGES: RewardOption[] = [
   {
-    id: 'park20k',
-    title: 'Voucher giảm 20.000 đ đỗ xe',
-    description: 'Áp dụng cho mọi bãi đỗ xe thuộc hệ thống SPACEIN',
+    id: 'redeem-100',
+    title: 'Đổi 10.000 đ vào Ví SPACEIN',
+    description: 'Quy đổi 100 điểm thưởng thành 10.000 đ số dư khả dụng trong ví',
+    pointsCost: 100,
+    bonusVnd: 10000,
+    valueText: '10.000 đ',
+    badge: 'Khởi đầu',
+  },
+  {
+    id: 'redeem-200',
+    title: 'Đổi 20.000 đ vào Ví SPACEIN',
+    description: 'Quy đổi 200 điểm thưởng thành 20.000 đ dùng thanh toán gửi xe & vé tháng',
     pointsCost: 200,
-    type: 'voucher',
+    bonusVnd: 20000,
     valueText: '20.000 đ',
     badge: 'Phổ biến nhất',
   },
   {
-    id: 'park50k',
-    title: 'Voucher giảm 50.000 đ đỗ xe',
-    description: 'Áp dụng cho vé ngày hoặc lượt đỗ từ 3 giờ trở lên',
+    id: 'redeem-500',
+    title: 'Đổi 50.000 đ vào Ví SPACEIN',
+    description: 'Quy đổi 500 điểm thưởng thành 50.000 đ vào số dư ví ngay lập tức',
     pointsCost: 500,
-    type: 'voucher',
+    bonusVnd: 50000,
     valueText: '50.000 đ',
-    badge: 'Tiết kiệm cao',
+    badge: 'Tiết kiệm',
   },
   {
-    id: 'wallet100k',
-    title: 'Nạp 100.000 đ vào Ví SPACEIN',
-    description: 'Cộng trực tiếp vào số dư khả dụng dùng thanh toán mọi dịch vụ',
+    id: 'redeem-1000',
+    title: 'Đổi 100.000 đ vào Ví SPACEIN',
+    description: 'Quy đổi 1.000 điểm thưởng thành 100.000 đ cộng trực tiếp vào ví',
     pointsCost: 1000,
-    type: 'balance',
+    bonusVnd: 100000,
     valueText: '100.000 đ',
-    badge: 'Quy đổi tiền mặt',
+    badge: 'Giá trị cao',
   },
 ];
 
@@ -63,11 +69,10 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { wallet, redeemReward, isActionLoading } = useWalletStore();
+  const { wallet, redeemPoints, isActionLoading, error } = useWalletStore();
   const [selectedReward, setSelectedReward] = useState<RewardOption | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [successResult, setSuccessResult] = useState<{ voucherCode?: string; reward: RewardOption } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [successReward, setSuccessReward] = useState<RewardOption | null>(null);
 
   if (!isOpen) return null;
 
@@ -75,7 +80,7 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
 
   const handleSelectReward = (reward: RewardOption) => {
     if (currentPoints < reward.pointsCost) {
-      toast.error('Số điểm tích lũy của bạn không đủ để đổi ưu đãi này.');
+      toast.error('Số điểm tích lũy của bạn không đủ để đổi gói này.');
       return;
     }
     setSelectedReward(reward);
@@ -85,36 +90,20 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
   const handleConfirmRedeem = async () => {
     if (!selectedReward) return;
 
-    const res = await redeemReward({
-      id: selectedReward.id,
-      title: selectedReward.title,
-      points: selectedReward.pointsCost,
-    });
-
-    if (res.success) {
-      toast.success(`Đổi thành công ${selectedReward.title}!`);
-      setSuccessResult({
-        voucherCode: res.voucherCode,
-        reward: selectedReward,
-      });
+    const ok = await redeemPoints(selectedReward.pointsCost);
+    if (ok) {
+      toast.success(`Đã đổi ${selectedReward.pointsCost} điểm nhận ${selectedReward.valueText} vào ví!`);
+      setSuccessReward(selectedReward);
       setIsConfirming(false);
     } else {
-      toast.error(res.error || 'Đổi ưu đãi thất bại, vui lòng thử lại.');
+      toast.error(error || 'Quy đổi điểm thưởng thất bại.');
     }
   };
 
-  const handleCopyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopied(true);
-    toast.success('Đã sao chép mã ưu đãi!');
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleClose = () => {
+  const handleResetAndClose = () => {
     setSelectedReward(null);
     setIsConfirming(false);
-    setSuccessResult(null);
-    setCopied(false);
+    setSuccessReward(null);
     onClose();
   };
 
@@ -125,185 +114,128 @@ export const RedeemConfirmModal: React.FC<RedeemConfirmModalProps> = ({
       aria-labelledby="redeem-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-lg rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-5 sm:p-6 shadow-2xl text-[var(--text-main)]">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--border-main)]">
+      <div className="relative w-full max-w-md rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-5 sm:p-6 shadow-2xl text-[var(--text-main)] max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--border-main)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shadow-xs">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)]">
               <Gift size={20} />
             </div>
             <div>
-              <h2 id="redeem-modal-title" className="text-sm sm:text-base font-medium text-[var(--text-main)]">
+              <h3 id="redeem-modal-title" className="font-semibold text-base text-[var(--text-main)]">
                 Đổi ưu đãi điểm thưởng
-              </h2>
+              </h3>
               <p className="text-xs text-[var(--text-muted)]">
-                Dùng điểm tích lũy SPACEIN Points nhận voucher &amp; quà tặng
+                Tỷ lệ: 100 điểm = 10.000 đ • Hiện có:{' '}
+                <strong className="text-[var(--primary)] tabular-nums">
+                  {currentPoints.toLocaleString('vi-VN')} pts
+                </strong>
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={handleClose}
-            className="p-1.5 rounded-full hover:bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+            onClick={handleResetAndClose}
+            className="p-2 rounded-xl hover:bg-[var(--bg-surface-2)] text-[var(--text-muted)] cursor-pointer transition-colors"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Success View */}
-        {successResult ? (
+        {successReward ? (
           <div className="py-6 text-center space-y-4">
-            <div className="w-16 h-16 rounded-3xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 flex items-center justify-center mx-auto shadow-md">
-              <CheckCircle2 size={32} />
+            <div className="w-14 h-14 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center mx-auto">
+              <CheckCircle2 size={30} />
             </div>
             <div>
-              <h3 className="text-base font-medium text-[var(--text-main)]">
-                Đổi ưu đãi thành công!
-              </h3>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
-                Bạn đã đổi thành công <span className="font-medium text-[var(--text-main)]">{successResult.reward.title}</span>
+              <h4 className="font-semibold text-base text-[var(--text-main)]">Quy đổi điểm thành công!</h4>
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Đã cộng <strong className="text-emerald-500">{successReward.valueText}</strong> vào số dư Ví SPACEIN của bạn.
               </p>
             </div>
-
-            {successResult.voucherCode && (
-              <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] max-w-xs mx-auto">
-                <span className="text-[11px] text-[var(--text-muted)] block mb-1">Mã ưu đãi của bạn</span>
-                <div className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] px-3 py-2 rounded-xl border border-[var(--border-main)]">
-                  <span className="font-semibold text-sm sm:text-sm text-[var(--primary)] tracking-wider">
-                    {successResult.voucherCode}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyCode(successResult.voucherCode!)}
-                    className="p-1.5 rounded-lg hover:bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors cursor-pointer"
-                    title="Sao chép mã"
-                  >
-                    {copied ? <Check size={16} className="text-emerald-500" /> : <Copy size={16} />}
-                  </button>
-                </div>
-              </div>
-            )}
-
             <button
               type="button"
-              onClick={handleClose}
-              className="w-full py-2.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-sm transition-all cursor-pointer shadow-md"
+              onClick={handleResetAndClose}
+              className="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-sm font-semibold cursor-pointer"
             >
               Hoàn tất
             </button>
           </div>
         ) : isConfirming && selectedReward ? (
-          /* Confirmation Dialog Step */
-          <div className="py-4 space-y-4">
-            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
+          <div className="py-5 space-y-4">
+            <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25">
               <AlertCircle size={20} className="text-amber-500 shrink-0 mt-0.5" />
-              <div className="text-xs sm:text-sm text-[var(--text-main)] leading-relaxed">
-                <span className="font-medium block mb-1">Xác nhận đổi ưu đãi</span>
-                Bạn có chắc chắn muốn dùng <span className="font-medium text-amber-500">{selectedReward.pointsCost} điểm</span> để đổi{' '}
-                <span className="font-medium">{selectedReward.title}</span> không? Điểm sau khi đổi sẽ được trừ trực tiếp vào số dư điểm thưởng và không hoàn lại.
+              <div className="space-y-1">
+                <h4 className="font-semibold text-sm text-[var(--text-main)]">Xác nhận đổi ưu đãi</h4>
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                  Bạn có chắc chắn muốn dùng{' '}
+                  <strong className="text-[var(--text-main)] tabular-nums">
+                    {selectedReward.pointsCost} điểm
+                  </strong>{' '}
+                  để nhận <strong className="text-[var(--primary)]">{selectedReward.valueText}</strong> vào Ví SPACEIN?
+                </p>
               </div>
             </div>
 
-            {/* Summary calculation card */}
-            <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2 text-xs">
-              <div className="flex justify-between items-center text-[var(--text-muted)]">
-                <span>Số điểm hiện tại:</span>
-                <span className="font-medium text-[var(--text-main)] tabular-nums">{currentPoints.toLocaleString('vi-VN')} pts</span>
-              </div>
-              <div className="flex justify-between items-center text-rose-500 font-medium">
-                <span>Điểm trừ để đổi quà:</span>
-                <span className="tabular-nums">-{selectedReward.pointsCost.toLocaleString('vi-VN')} pts</span>
-              </div>
-              <div className="pt-2 border-t border-[var(--border-main)] flex justify-between items-center font-medium text-[var(--text-main)]">
-                <span>Điểm còn lại sau đổi:</span>
-                <span className="text-amber-500 tabular-nums">{(currentPoints - selectedReward.pointsCost).toLocaleString('vi-VN')} pts</span>
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex gap-2.5">
               <button
                 type="button"
-                onClick={() => setIsConfirming(false)}
                 disabled={isActionLoading}
-                className="flex-1 py-2.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] font-medium text-xs sm:text-sm transition-colors cursor-pointer"
+                onClick={() => setIsConfirming(false)}
+                className="flex-1 py-2.5 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface-2)] text-sm font-medium cursor-pointer"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
-                onClick={handleConfirmRedeem}
                 disabled={isActionLoading}
-                className="flex-1 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+                onClick={handleConfirmRedeem}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
                 {isActionLoading ? 'Đang xử lý...' : 'Xác nhận đổi'}
               </button>
             </div>
           </div>
         ) : (
-          /* Selection Step */
-          <div className="py-4 space-y-4">
-            {/* User points bar */}
-            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-[var(--bg-surface-2)] to-emerald-500/10 border border-amber-500/25 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles size={16} className="text-amber-500" />
-                <span className="text-xs text-[var(--text-muted)] font-medium">Điểm hiện có của bạn:</span>
-              </div>
-              <div className="flex items-baseline gap-1">
-                <span className="text-base font-semibold text-[var(--text-main)] tabular-nums">{currentPoints.toLocaleString('vi-VN')}</span>
-                <span className="text-xs font-medium text-amber-500">pts</span>
-              </div>
-            </div>
-
-            {/* Rewards list */}
-            <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-              {REWARDS.map((item) => {
-                const canAfford = currentPoints >= item.pointsCost;
-                return (
-                  <div
-                    key={item.id}
-                    className={`p-3.5 sm:p-4 rounded-2xl border transition-all duration-200 flex items-center justify-between gap-3 ${canAfford
-                        ? 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-2)] border-[var(--border-main)] hover:border-amber-500/50 shadow-xs'
-                        : 'bg-[var(--bg-surface-2)]/50 border-[var(--border-main)] opacity-60'
-                      }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0 mt-0.5">
-                        {item.type === 'voucher' ? <Ticket size={20} /> : <Wallet size={20} />}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-xs sm:text-sm text-[var(--text-main)]">
-                            {item.title}
-                          </span>
-
-                        </div>
-                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                          {item.description}
-                        </p>
-                      </div>
+          <div className="py-4 space-y-2.5 overflow-y-auto">
+            {REWARD_PACKAGES.map((reward) => {
+              const canAfford = currentPoints >= reward.pointsCost;
+              return (
+                <button
+                  key={reward.id}
+                  type="button"
+                  onClick={() => handleSelectReward(reward)}
+                  className={`w-full p-3.5 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                    canAfford
+                      ? 'bg-[var(--bg-surface-2)] border-[var(--border-main)] hover:border-[var(--primary)]'
+                      : 'bg-[var(--bg-surface-2)]/50 border-[var(--border-main)] opacity-60'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
+                      <Wallet size={18} />
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSelectReward(item)}
-                      disabled={!canAfford}
-                      className={`shrink-0 px-3 py-1.5 rounded-xl font-medium text-xs flex items-center gap-1 transition-all cursor-pointer ${canAfford
-                          ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-xs'
-                          : 'bg-slate-500/20 text-[var(--text-muted)] cursor-not-allowed'
-                        }`}
-                    >
-                      <span>{item.pointsCost} pts</span>
-                      <ArrowRight size={13} />
-                    </button>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-sm">{reward.title}</span>
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-[var(--primary)]/15 text-[var(--primary)] inline-flex items-center gap-0.5">
+                          <Sparkles size={10} /> {reward.badge}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)]">{reward.description}</p>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
+                  <div className="text-right shrink-0 flex items-center gap-1.5">
+                    <span className="px-2.5 py-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] text-xs font-bold text-[var(--primary)] tabular-nums">
+                      {reward.pointsCost} pts
+                    </span>
+                    <ArrowRight size={14} className="text-[var(--text-muted)]" />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
     </div>
   );
 };
-

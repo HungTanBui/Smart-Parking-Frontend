@@ -1,13 +1,11 @@
 import React from 'react';
-import { Award, SlidersHorizontal } from 'lucide-react';
+import { Award } from 'lucide-react';
 import { WalletInfo, WalletTier } from '@/domain/entities/wallet.entity';
 
 interface LoyaltyPointCardProps {
   wallet: WalletInfo | null;
   onRedeemPoints: () => void;
   onViewHistory?: () => void;
-  onAdjustPoints?: (delta: number) => void;
-  onSetPoints?: (points: number) => void;
 }
 
 interface TierLuxuryStyle {
@@ -103,19 +101,18 @@ const TIER_LUXURY_CONFIG: Record<WalletTier, TierLuxuryStyle> = {
 export const LoyaltyPointCard: React.FC<LoyaltyPointCardProps> = ({
   wallet,
   onViewHistory,
-  onAdjustPoints,
-  onSetPoints,
 }) => {
-  const currentTier: WalletTier = wallet?.tier || 'Gold';
-  const tierStyle = TIER_LUXURY_CONFIG[currentTier] || TIER_LUXURY_CONFIG.Gold;
+  const currentTier: WalletTier = wallet?.tier || 'Standard';
+  const tierStyle = TIER_LUXURY_CONFIG[currentTier] || TIER_LUXURY_CONFIG.Standard;
   // Nội dung bên phải và phía dưới: Chỉ có Bạc và Vàng là chữ đen, còn lại là chữ trắng
   const isDarkContent = currentTier === 'Silver' || currentTier === 'Gold';
-  const points = wallet?.points ?? 5000;
+  const points = wallet?.points ?? 0;
+  const lifetimePoints = wallet?.lifetimePoints ?? points;
 
   // Tính tiến độ thăng hạng: Khi đến đúng mốc chuẩn thì về mặc định (0%) chứ không để dư
   const currentLevelBase = TIER_LEVEL_BASE[currentTier] ?? 0;
   const tierRange = tierStyle.targetPoints - currentLevelBase;
-  const pointsInCurrentTier = Math.max(0, points - currentLevelBase);
+  const pointsInCurrentTier = Math.max(0, lifetimePoints - currentLevelBase);
   const progressPercent =
     tierRange > 0
       ? Math.min(100, Math.max(0, Math.round((pointsInCurrentTier / tierRange) * 100)))
@@ -250,99 +247,12 @@ export const LoyaltyPointCard: React.FC<LoyaltyPointCardProps> = ({
         </div>
       </div>
 
-      {/* Simulation Toolbar for testing UI (Standard, Silver, Gold, Premium) */}
-      <div className="pt-2 mt-2 border-t border-[var(--border-main)] flex flex-col gap-1.5">
-        <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] font-semibold">
-          <span className="flex items-center gap-1">
-            <SlidersHorizontal size={11} />
-            <span>Giả lập điểm &amp; xem giao diện các hạng thẻ:</span>
-          </span>
-          <span className="text-[10px] font-bold text-[var(--primary)] uppercase">
-            {currentTier} ({points.toLocaleString('vi-VN')} pts)
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-1 sm:gap-1.5 flex-wrap">
-          {/* Nút điều chỉnh tăng giảm */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onAdjustPoints && onAdjustPoints(-500)}
-              className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-[var(--text-main)] border border-[var(--border-main)] transition-colors cursor-pointer"
-              title="Giảm 500 điểm"
-            >
-              -500
-            </button>
-            <button
-              type="button"
-              onClick={() => onAdjustPoints && onAdjustPoints(-100)}
-              className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-[var(--text-main)] border border-[var(--border-main)] transition-colors cursor-pointer"
-              title="Giảm 100 điểm"
-            >
-              -100
-            </button>
-            <button
-              type="button"
-              onClick={() => onAdjustPoints && onAdjustPoints(100)}
-              className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-[var(--text-main)] border border-[var(--border-main)] transition-colors cursor-pointer"
-              title="Tăng 100 điểm"
-            >
-              +100
-            </button>
-            <button
-              type="button"
-              onClick={() => onAdjustPoints && onAdjustPoints(500)}
-              className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-[var(--text-main)] border border-[var(--border-main)] transition-colors cursor-pointer"
-              title="Tăng 500 điểm"
-            >
-              +500
-            </button>
-          </div>
-
-          {/* Nút nhảy nhanh đến các mốc thẻ */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onSetPoints && onSetPoints(0)}
-              className={`px-1.5 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${currentTier === 'Standard'
-                  ? 'bg-zinc-800 text-white font-black shadow-xs'
-                  : 'bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-[var(--text-main)] border border-[var(--border-main)]'
-                }`}
-            >
-              Standard
-            </button>
-            <button
-              type="button"
-              onClick={() => onSetPoints && onSetPoints(500)}
-              className={`px-1.5 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${currentTier === 'Silver'
-                  ? 'bg-slate-300 text-slate-950 font-black shadow-xs'
-                  : 'bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-[var(--text-main)] border border-[var(--border-main)]'
-                }`}
-            >
-              Silver
-            </button>
-            <button
-              type="button"
-              onClick={() => onSetPoints && onSetPoints(1000)}
-              className={`px-1.5 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${currentTier === 'Gold'
-                  ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
-                  : 'bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-[var(--text-main)] border border-[var(--border-main)]'
-                }`}
-            >
-              Gold
-            </button>
-            <button
-              type="button"
-              onClick={() => onSetPoints && onSetPoints(2000)}
-              className={`px-1.5 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${currentTier === 'Premium' || currentTier === 'Platinum'
-                  ? 'bg-rose-700 text-white font-black shadow-xs'
-                  : 'bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-[var(--text-main)] border border-[var(--border-main)]'
-                }`}
-            >
-              Premium
-            </button>
-          </div>
-        </div>
+      {/* Real Loyalty Policy Summary */}
+      <div className="pt-2 mt-2 border-t border-[var(--border-main)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+        <span>Tích điểm: 10.000 đ = 1 điểm • Quy đổi: 100 điểm = 10.000 đ</span>
+        <span className="font-semibold text-[var(--primary)] tabular-nums">
+          {lifetimePoints.toLocaleString('vi-VN')} pts tích lũy
+        </span>
       </div>
     </div>
   );

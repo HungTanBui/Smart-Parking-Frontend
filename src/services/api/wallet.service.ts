@@ -18,6 +18,7 @@ import {
   TopupPackage,
   PointTransaction,
   WalletErrorCode,
+  WalletTier,
 } from '@/domain/entities/wallet.entity';
 import { paymentApiClient, ApiResponse, ApiError } from './apiClient';
 import { getVnpayReturnUrl } from './paymentReturn';
@@ -57,6 +58,9 @@ export interface WalletDto {
   todaySpent: number;
   isLowBalance: boolean;
   createdAt: string;
+  loyaltyPoints?: number;
+  lifetimeLoyaltyPoints?: number;
+  loyaltyTier?: string;
 }
 
 export interface WalletTransactionDto {
@@ -1719,11 +1723,73 @@ export class ApiWalletService implements WalletService {
   }
 
   public async redeemPoints(points: number): Promise<WalletResult<{ redeemedPoints: number; addedBonus: number; newBalance: number }>> {
-    return this.mockService.redeemPoints(points);
+    if (walletMockEnabled()) {
+      return this.mockService.redeemPoints(points);
+    }
+    try {
+      const res = await paymentApiClient.post<{
+        redeemedPoints: number;
+        addedBonusVnd: number;
+        remainingPoints: number;
+        lifetimePoints: number;
+        tier: string;
+        newWalletBalance: number;
+      }>('/wallet/loyalty/redeem', { points });
+
+      if (!res.success || !res.data) {
+        return {
+          ok: false,
+          error: { code: 'UNKNOWN', message: res.message || 'Quy đổi điểm thất bại.' },
+        };
+      }
+
+      return {
+        ok: true,
+        data: {
+          redeemedPoints: res.data.redeemedPoints,
+          addedBonus: Number(res.data.addedBonusVnd),
+          newBalance: Number(res.data.newWalletBalance),
+        },
+      };
+    } catch (err) {
+      return walletUnavailable(err);
+    }
   }
 
   public async getPointHistory(): Promise<PointTransaction[]> {
-    return this.mockService.getPointHistory();
+    if (walletMockEnabled()) {
+      return this.mockService.getPointHistory();
+    }
+    try {
+      const res = await paymentApiClient.get<{
+        items: Array<{
+          id: string;
+          transactionType: string;
+          pointsDelta: number;
+          balanceAfter: number;
+          description: string;
+          referenceId?: string | null;
+          createdAt: string;
+        }>;
+      }>('/wallet/loyalty/history?page=1&pageSize=30');
+
+      if (!res.success || !res.data?.items) {
+        return [];
+      }
+
+      return res.data.items.map((item) => ({
+        id: item.id,
+        type: item.transactionType.toLowerCase() === 'redeem' ? 'redeem' : 'earn',
+        points: item.pointsDelta,
+        title: item.transactionType === 'Redeem' ? 'Đổi điểm thưởng' : item.transactionType === 'Clawback' ? 'Thu hồi điểm' : 'Tích điểm đỗ xe',
+        description: item.description,
+        balanceAfter: item.balanceAfter,
+        timestamp: item.createdAt,
+        referenceId: item.referenceId ?? undefined,
+      }));
+    } catch {
+      return [];
+    }
   }
 
   public async redeemReward(reward: { id: string; title: string; points: number }): Promise<WalletResult<{ voucherCode: string; newPoints: number }>> {
@@ -1752,8 +1818,9 @@ export class ApiWalletService implements WalletService {
       userId: dto.id,
       balance: balanceNum,
       withdrawableBalance: balanceNum,
-      points: currentMock.points || 1250,
-      tier: currentMock.tier || 'Gold',
+      points: dto.loyaltyPoints ?? 0,
+      lifetimePoints: dto.lifetimeLoyaltyPoints ?? dto.loyaltyPoints ?? 0,
+      tier: (dto.loyaltyTier as WalletTier) || 'Standard',
       cardNumber: this.formatCardNumber(dto.id),
       status: dto.status?.toLowerCase() === 'locked' ? 'locked' : 'active',
       hasPin: dto.hasPin ?? false,

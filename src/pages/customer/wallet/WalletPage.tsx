@@ -37,8 +37,6 @@ export const WalletPage: React.FC = () => {
     fetchWallet,
     fetchTransactions,
     toggleHideBalance,
-    adjustPoints,
-    setPoints,
   } = useWalletStore();
 
   const [isTopupOpen, setIsTopupOpen] = useState(false);
@@ -187,8 +185,6 @@ export const WalletPage: React.FC = () => {
               wallet={wallet}
               onRedeemPoints={() => requirePin(() => setIsRedeemOpen(true))}
               onViewHistory={() => setIsPointHistoryOpen(true)}
-              onAdjustPoints={adjustPoints}
-              onSetPoints={setPoints}
             />
           </div>
         </div>

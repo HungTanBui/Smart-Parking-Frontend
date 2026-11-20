@@ -66,6 +66,7 @@ export interface WalletInfo {
   balance: number;                       // Số dư khả dụng (VNĐ)
   withdrawableBalance: number;           // Số dư được phép rút (balance - bonus)
   points: number;                        // Điểm thưởng SPACEIN Points
+  lifetimePoints?: number;               // Tổng điểm tích lũy xét hạng
   tier: WalletTier;
   cardNumber: string;                    // 16 chữ số hiển thị thẻ ví (VD: 8899 •••• •••• 2026)
   status: 'active' | 'locked';
