@@ -4,11 +4,19 @@ import { toast } from 'sonner';
 import { WalletTransaction } from '@/domain/entities/wallet.entity';
 import { paymentService } from '@/services/api/payment.service';
 import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
+import { calculateInclusiveVat, STANDARD_VAT_RATE } from '@/utils/vat';
 
 interface TransactionReceiptModalProps {
   transaction: WalletTransaction | null;
   onClose: () => void;
 }
+
+const VAT_ELIGIBLE_TYPES = new Set([
+  'parking_fee',
+  'reservation_fee',
+  'subscription_fee',
+  'penalty',
+]);
 
 export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = ({
   transaction,
@@ -20,6 +28,13 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
 
   if (!transaction) return null;
 
+  const isTopup = transaction.type === 'topup';
+  const isVatEligible = !isTopup && VAT_ELIGIBLE_TYPES.has(transaction.type);
+  const targetPaymentId = transaction.paymentId || transaction.referenceCode || transaction.id;
+  const vatBreakdown = isVatEligible
+    ? calculateInclusiveVat(Math.abs(transaction.amount), transaction.vat?.rate || STANDARD_VAT_RATE)
+    : null;
+
   const handleCopyCode = () => {
     navigator.clipboard.writeText(transaction.code);
     setCopied(true);
@@ -30,8 +45,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
   const handlePrint = async () => {
     setIsPrinting(true);
     try {
-      const targetId = transaction.referenceCode || transaction.id;
-      const res = await paymentService.getReceiptHtml(targetId).catch(() => null);
+      const res = await paymentService.getReceiptHtml(targetPaymentId).catch(() => null);
       if (res && res.success && res.data) {
         const printWindow = window.open('', '_blank');
         if (printWindow) {
@@ -190,19 +204,37 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             </div>
           </div>
 
-          {/* VAT breakdown if present */}
-          {transaction.vat && (
+          {/* VAT 10% breakdown for service payments (omitted for WalletTopup) */}
+          {isTopup ? (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300">
+              Nạp tiền vào ví thành công. Giao dịch nạp ví không áp dụng thuế VAT và không gửi hóa đơn qua email.
+            </div>
+          ) : vatBreakdown ? (
             <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] text-[11px] space-y-1.5">
               <div className="flex items-center justify-between text-[var(--text-muted)]">
-                <span>Thuế GTGT (VAT {(transaction.vat.rate * 100).toFixed(0)}%):</span>
-                <span className="tabular-nums">{transaction.vat.amount.toLocaleString('vi-VN')} ₫</span>
+                <span>Tiền trước thuế:</span>
+                <span className="tabular-nums font-medium text-[var(--text-main)]">
+                  {vatBreakdown.preTaxAmount.toLocaleString('vi-VN')} ₫
+                </span>
               </div>
               <div className="flex items-center justify-between text-[var(--text-muted)]">
-                <span>Số hóa đơn điện tử:</span>
-                <span>{transaction.vat.invoiceNo}</span>
+                <span>Thuế VAT ({(vatBreakdown.vatRate * 100).toFixed(0)}%):</span>
+                <span className="tabular-nums font-medium text-[var(--text-main)]">
+                  {(transaction.vat?.amount ?? vatBreakdown.vatAmount).toLocaleString('vi-VN')} ₫
+                </span>
               </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-[var(--border-main)] font-semibold text-[var(--text-main)]">
+                <span>Tổng cộng:</span>
+                <span className="tabular-nums">{vatBreakdown.totalAmount.toLocaleString('vi-VN')} ₫</span>
+              </div>
+              {transaction.vat?.invoiceNo && (
+                <div className="flex items-center justify-between text-[var(--text-muted)] pt-1">
+                  <span>Số hóa đơn điện tử:</span>
+                  <span>{transaction.vat.invoiceNo}</span>
+                </div>
+              )}
             </div>
-          )}
+          ) : null}
 
           {/* Action buttons */}
           <div className="space-y-2 pt-2 print:hidden">
@@ -227,21 +259,23 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsVatModalOpen(true)}
-              className="w-full py-2.5 rounded-xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Building2 size={15} />
-              <span>{transaction.vat ? 'Xem hóa đơn GTGT (VAT)' : 'Xuất hóa đơn điện tử VAT'}</span>
-            </button>
+            {isVatEligible && (
+              <button
+                type="button"
+                onClick={() => setIsVatModalOpen(true)}
+                className="w-full py-2.5 rounded-xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Building2 size={15} />
+                <span>{transaction.vat ? 'Xem hóa đơn GTGT (VAT)' : 'Xuất hóa đơn điện tử VAT'}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {isVatModalOpen && (
+      {isVatModalOpen && isVatEligible && (
         <VatInvoiceModal
-          paymentId={transaction.referenceCode || transaction.id}
+          paymentId={targetPaymentId}
           isOpen={isVatModalOpen}
           onClose={() => setIsVatModalOpen(false)}
         />

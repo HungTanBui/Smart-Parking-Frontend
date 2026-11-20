@@ -417,6 +417,7 @@ describe('paymentService', () => {
 
     it('createVatInvoice should POST /payments/:id/vat-invoice with invoice request', async () => {
       const requestPayload = {
+        invoiceType: 'Corporate' as const,
         buyerCompanyName: 'FPT Software',
         buyerTaxCode: '0101248141',
         buyerAddress: 'Khu CNC Hoa Lac, Ha Noi',
@@ -429,7 +430,12 @@ describe('paymentService', () => {
           id: 'inv-1',
           invoiceNumber: '0000001',
           invoiceSerial: '1C26TMM',
+          invoiceType: 'Corporate',
           buyerCompanyName: 'FPT Software',
+          preTaxAmount: 100000,
+          vatRate: 0.1,
+          vatAmount: 10000,
+          totalAmount: 110000,
           status: 'Issued'
         }
       };
@@ -439,6 +445,40 @@ describe('paymentService', () => {
 
       expect(postSpy).toHaveBeenCalledWith(`/payments/${paymentId}/vat-invoice`, requestPayload);
       expect(result.data?.invoiceSerial).toBe('1C26TMM');
+    });
+
+    it('createVatInvoice supports simplified Individual invoice without tax code or address', async () => {
+      const requestPayload = {
+        invoiceType: 'Individual' as const,
+        buyerPhone: '0901234567',
+        buyerEmail: 'khach@example.com',
+        buyerName: 'Nguyen Van Khach',
+        buyerCitizenId: '079099001234',
+      };
+      const mockRes: ApiResponse<any> = {
+        success: true,
+        message: 'Invoice created',
+        data: {
+          id: 'inv-ind-1',
+          invoiceNumber: '0000002',
+          invoiceSerial: '1C26TML',
+          invoiceType: 'Individual',
+          buyerPhone: '0901234567',
+          buyerEmail: 'khach@example.com',
+          preTaxAmount: 50000,
+          vatRate: 0.1,
+          vatAmount: 5000,
+          totalAmount: 55000,
+          status: 'Issued',
+        },
+      };
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.createVatInvoice(paymentId, requestPayload);
+
+      expect(postSpy).toHaveBeenCalledWith(`/payments/${paymentId}/vat-invoice`, requestPayload);
+      expect(result.data?.invoiceType).toBe('Individual');
+      expect(result.data?.invoiceSerial).toBe('1C26TML');
     });
 
     it('getVatInvoice should GET /payments/:id/vat-invoice', async () => {

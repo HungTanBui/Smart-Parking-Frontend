@@ -47,6 +47,7 @@ export interface WalletTransaction {
   timestamp: string;                     // ISO string
   relatedTransactionId?: string;         // Refund trỏ về giao dịch gốc
   referenceCode?: string;                // Mã đơn hàng / mã giữ chỗ
+  paymentId?: string;                    // PaymentTransaction GUID để tra cứu biên lai / xuất VAT
   lotName?: string;                      // Tên bãi đỗ xe liên quan
   plateNumber?: string;                  // Biển số xe áp dụng
   paymentMethod?: string;                // Kênh nạp / thanh toán

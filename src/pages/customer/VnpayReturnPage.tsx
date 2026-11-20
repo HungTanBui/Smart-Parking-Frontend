@@ -23,6 +23,7 @@ import {
 } from '@/services/api/payment.service';
 import { bookingService } from '@/services/api/booking.service';
 import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
+import { calculateInclusiveVat, isWalletTopupPaymentType } from '@/utils/vat';
 
 type ReturnPhase = 'verifying' | 'success' | 'failed' | 'tampered';
 
@@ -235,20 +236,25 @@ export const VnpayReturnPage: React.FC = () => {
         )}
 
         {/* 2. SUCCESS PHASE */}
-        {phase === 'success' && (
+        {phase === 'success' && (() => {
+          const isTopup = isWalletTopupPaymentType(transaction?.paymentType ?? savedContext?.paymentType);
+          const vatBreakdown = !isTopup && transaction?.amount ? calculateInclusiveVat(transaction.amount) : null;
+          return (
           <div className="space-y-6">
             <div className="text-center space-y-3">
               <div className="mx-auto w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm border border-emerald-200 dark:border-emerald-800/80">
                 <CheckCircle2 className="w-10 h-10" />
               </div>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                <ShieldCheck className="w-3.5 h-3.5" /> Giao dịch hợp lệ & thành công
+                <ShieldCheck className="w-3.5 h-3.5" /> Giao dịch hợp lệ &amp; thành công
               </span>
               <h2 className="text-2xl font-black text-slate-900 dark:text-white">
-                Thanh toán thành công!
+                {isTopup ? 'Nạp tiền vào ví thành công!' : 'Thanh toán thành công!'}
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Giao dịch của bạn đã được ghi nhận trên hệ thống Smart Parking.
+                {isTopup
+                  ? 'Số dư ví SPACEIN PAY của bạn đã được cập nhật. Giao dịch nạp ví không áp dụng VAT và không gửi hóa đơn qua email.'
+                  : 'Giao dịch của bạn đã được ghi nhận trên hệ thống Smart Parking.'}
               </p>
             </div>
 
@@ -262,7 +268,7 @@ export const VnpayReturnPage: React.FC = () => {
             {/* Amount display */}
             <div className="bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl p-5 text-center border border-emerald-100 dark:border-emerald-900/40">
               <span className="text-xs font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                Số tiền thanh toán
+                {isTopup ? 'Số tiền nạp ví' : 'Số tiền thanh toán'}
               </span>
               <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
                 {formatCurrency(transaction?.amount)}
@@ -279,6 +285,27 @@ export const VnpayReturnPage: React.FC = () => {
                   VNPay Sandbox
                 </span>
               </div>
+
+              {vatBreakdown && (
+                <div className="space-y-2 pb-3 border-b border-slate-200/80 dark:border-slate-700/60 text-xs">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span>Tiền trước thuế</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-200 tabular-nums">
+                      {formatCurrency(vatBreakdown.preTaxAmount)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span>Thuế VAT (10%)</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-200 tabular-nums">
+                      {formatCurrency(vatBreakdown.vatAmount)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                    <span>Tổng cộng</span>
+                    <span className="tabular-nums">{formatCurrency(vatBreakdown.totalAmount)}</span>
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Mã giao dịch</span>
@@ -334,7 +361,7 @@ export const VnpayReturnPage: React.FC = () => {
             </div>
 
             {/* E-Receipt and VAT Invoice Quick Actions */}
-            <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className={`grid ${isTopup ? 'grid-cols-1' : 'grid-cols-2'} gap-3 pt-1`}>
               <button
                 type="button"
                 onClick={handlePrintReceipt}
@@ -345,14 +372,16 @@ export const VnpayReturnPage: React.FC = () => {
                 <span>{isPrintingReceipt ? 'Đang chuẩn bị...' : 'In biên lai'}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setIsVatModalOpen(true)}
-                className="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-semibold text-xs transition-colors border border-blue-200 dark:border-blue-800/60 cursor-pointer"
-              >
-                <Building2 className="w-4 h-4 text-blue-500" />
-                <span>Xuất hóa đơn VAT</span>
-              </button>
+              {!isTopup && (
+                <button
+                  type="button"
+                  onClick={() => setIsVatModalOpen(true)}
+                  className="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-semibold text-xs transition-colors border border-blue-200 dark:border-blue-800/60 cursor-pointer"
+                >
+                  <Building2 className="w-4 h-4 text-blue-500" />
+                  <span>Xuất hóa đơn VAT</span>
+                </button>
+              )}
             </div>
 
             {/* Actions */}
@@ -365,7 +394,7 @@ export const VnpayReturnPage: React.FC = () => {
                 <span>
                   {savedContext?.sourceTitle
                     ? `Quay lại ${savedContext.sourceTitle}`
-                    : transaction?.paymentType === 'WalletTopup'
+                    : isTopup
                     ? 'Về ví của tôi'
                     : 'Xem lịch sử / Chi tiết phiên đỗ'}
                 </span>
@@ -381,7 +410,8 @@ export const VnpayReturnPage: React.FC = () => {
               </Link>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* 3. FAILED / CANCELLED PHASE */}
         {phase === 'failed' && (
