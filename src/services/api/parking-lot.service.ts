@@ -121,8 +121,8 @@ export class ParkingLotService {
   /**
    * Lấy danh sách bãi đỗ xe có phân trang và bộ lọc nâng cao (US-3.2)
    */
-  static async getParkingLots(params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
-    return this.fetchLotList('/parking-lots', params);
+  static async getParkingLots(params?: ParkingLotListParams, options?: { throwOnError: boolean }): Promise<ParkingLotListResponse> {
+    return this.fetchLotList('/parking-lots', params, options?.throwOnError);
   }
 
   /** Bãi do tài khoản Manager đang đăng nhập quản lý (kể cả bãi đã bị Admin ngừng hoạt động). Backend cho tối đa 50 / trang. */
@@ -130,7 +130,7 @@ export class ParkingLotService {
     return this.fetchLotList(MANAGER_LOTS, { pageSize: 50, ...params });
   }
 
-  private static async fetchLotList(base: string, params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
+  private static async fetchLotList(base: string, params?: ParkingLotListParams, throwOnError = false): Promise<ParkingLotListResponse> {
     try {
       const queryParams = new URLSearchParams();
       if (params?.search) queryParams.set('search', params.search);
@@ -175,6 +175,7 @@ export class ParkingLotService {
 
       return { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 };
     } catch (err) {
+      if (throwOnError) throw err;
       console.warn('[ParkingLotService] getParkingLots error:', err);
       return { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 };
     }

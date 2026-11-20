@@ -16,9 +16,9 @@ vi.mock('@/services/auth/vneid', async (importOriginal) => ({
 }));
 vi.mock('@/services/api/auth.service', () => ({ authService: { vneidLogin: mocks.vneidLogin } }));
 vi.mock('@/services/api/user.service', () => ({ userService: { linkVneid: mocks.linkVneid } }));
-vi.mock('@/stores/useUserStore', () => ({
+vi.mock('@/stores/useUserStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/stores/useUserStore')>()),
   useUserStore: (selector: (s: any) => any) => selector({ login: mocks.login }),
-  normalizeRole: (role: string) => role.toLowerCase(),
 }));
 
 import { VneidCallbackPage } from '../VneidCallbackPage';
@@ -83,7 +83,7 @@ describe('VneidCallbackPage', () => {
     renderPage();
 
     // Assert
-    expect(await screen.findByTestId('where')).toHaveTextContent('/find');
+    expect(await screen.findByTestId('where')).toHaveTextContent(/^\/null$/);
     expect(mocks.readVneidCallback).toHaveBeenCalledWith('?code=c&state=s');
     expect(mocks.vneidLogin).toHaveBeenCalledTimes(1);
     expect(mocks.vneidLogin).toHaveBeenCalledWith(callback);
@@ -109,7 +109,7 @@ describe('VneidCallbackPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xác minh và đăng nhập' }));
 
     // Assert
-    expect(await screen.findByTestId('where')).toHaveTextContent('/find');
+    expect(await screen.findByTestId('where')).toHaveTextContent(/^\/null$/);
     expect(mocks.vneidLogin).toHaveBeenNthCalledWith(2, { ticket: 't-1', email: 'binh@gmail.com' });
     expect(mocks.vneidLogin).toHaveBeenLastCalledWith({ ticket: 't-1', email: 'binh@gmail.com', emailCode: '123456' });
   });

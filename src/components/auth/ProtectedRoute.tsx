@@ -123,7 +123,7 @@ interface PublicOnlyRouteProps {
 /**
  * Route guard cho các trang đăng nhập/đăng ký:
  * Nếu đã đăng nhập rồi thì không cần vào lại form login, chuyển hướng thẳng vào bên trong.
- * Admin -> /admin, Manager -> /manager, Staff -> /check-in-out, User -> /find
+ * Admin -> /admin, Manager -> /manager, Staff -> /check-in-out, User -> /
  */
 export const PublicOnlyRoute: React.FC<PublicOnlyRouteProps> = ({ children }) => {
   const { isLoggedIn, role, accessToken } = useUserStore();
