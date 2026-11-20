@@ -57,6 +57,25 @@ describe('RequestsTab', () => {
     expect(screen.getAllByRole('button', { name: /^Xử lý/ })).toHaveLength(3);
   });
 
+  it('lists the requests waiting for the manager first, then the handled ones newest first', async () => {
+    vi.spyOn(PayrollService, 'getLotOvertime').mockResolvedValue([
+      overtime({ id: 'o-old', staffName: 'Cũ', status: 'Approved', workDate: '2026-09-17' }),
+      overtime({ id: 'o-new', staffName: 'Mới duyệt', status: 'Rejected', workDate: '2026-11-19' }),
+      overtime({ id: 'o-wait', staffName: 'Đang chờ', status: 'Pending', workDate: '2026-11-20' }),
+    ]);
+    vi.spyOn(PayrollService, 'getLotSwaps').mockResolvedValue([
+      swap({ id: 'w-done', requesterName: 'Xong', status: 'Approved' }),
+      swap({ id: 'w-open', requesterName: 'Chờ duyệt', status: 'Accepted' }),
+    ]);
+    setup();
+
+    const ot = await screen.findByRole('table', { name: 'Đơn làm thêm giờ' });
+    const names = within(ot).getAllByRole('rowheader').map((r) => r.textContent);
+    expect(names).toEqual(['Đang chờ', 'Mới duyệt', 'Cũ']);
+    const sw = screen.getByRole('table', { name: 'Yêu cầu đổi ca' });
+    expect(within(sw).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['Chờ duyệt', 'Xong']);
+  });
+
   it('shows empty states and load errors', async () => {
     vi.spyOn(PayrollService, 'getLotOvertime').mockRejectedValue(new ApiError('Lỗi OT', 400));
     vi.spyOn(PayrollService, 'getLotLeave').mockRejectedValue(new Error(''));

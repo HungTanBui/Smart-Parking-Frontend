@@ -27,7 +27,7 @@ const mockApi = () => {
     { staffUserId: 's2', fullName: 'Trần Bình', profile: profile({ staffUserId: 's2', contractType: 'PartTime', hourlyRate: 30_000, dependents: 1 }) },
     { staffUserId: 's3', fullName: null, profile: null },
   ]);
-  vi.spyOn(PayrollService, 'getGrades').mockResolvedValue([grade(), grade({ id: 'g-m', title: 'Quản lý bậc 1', category: 'Manager' })]);
+  vi.spyOn(PayrollService, 'getGrades').mockResolvedValue([grade(), grade({ id: 'g-l', title: 'Trưởng ca bậc 1', category: 'ShiftLead' })]);
   vi.spyOn(PayrollService, 'getLotSetting').mockResolvedValue({ parkingLotId: 'lot-a', region: 1, weeklyRestDay: 'Sunday', isDefault: true });
 };
 
@@ -45,6 +45,27 @@ describe('PayrollTab', () => {
     mockApi();
   });
 
+  it('switches to the lot payroll settings and back, and reloads after a settings change', async () => {
+    vi.spyOn(PayrollService, 'getLotHolidays').mockResolvedValue([]);
+    const saveSetting = vi.spyOn(PayrollService, 'saveLotSetting').mockResolvedValue({ parkingLotId: 'lot-a', region: 1, weeklyRestDay: 'Monday', isDefault: false });
+    const { onChanged } = setup();
+    await payrollTable();
+    expect(screen.getByRole('tab', { name: 'Bảng lương' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Cài đặt lương' }));
+    expect(screen.queryByRole('table', { name: 'Bảng lương' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Bậc lương của bãi' })).toBeInTheDocument();
+    const lotsBefore = vi.mocked(PayrollService.getLotPeriods).mock.calls.length;
+    fireEvent.change(screen.getByLabelText('Nghỉ hằng tuần'), { target: { value: 'Monday' } });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Vùng lương và ngày nghỉ tuần' })).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã lưu vùng lương và ngày nghỉ của bãi.'));
+    expect(saveSetting).toHaveBeenCalledWith('lot-a', 1, 'Monday');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Bảng lương' }));
+    expect(await payrollTable()).toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(PayrollService.getLotPeriods).mock.calls.length).toBeGreaterThan(lotsBefore));
+  });
+
   it('shows the latest period, the lot setting, missing profiles and the staff profiles', async () => {
     setup();
 
@@ -54,8 +75,7 @@ describe('PayrollTab', () => {
     expect(screen.getByText(/27 ngày công chuẩn · 1 phiếu/)).toBeInTheDocument();
     expect(within(table).getByText('Toàn thời gian')).toBeInTheDocument();
     expect(within(table).getByText(formatMoney(7_979_500))).toBeInTheDocument();
-    expect(await screen.findByText('Chủ nhật')).toBeInTheDocument();
-    expect(screen.getByText(/mặc định, Admin có thể đổi/)).toBeInTheDocument();
+    expect(screen.queryByText(/mặc định; đổi trong Cài đặt lương/)).not.toBeInTheDocument();
     expect(screen.getByText(/Chưa có hồ sơ lương nên chưa tính: s9, Lê Chi/)).toBeInTheDocument();
 
     const profiles = await screen.findByRole('table', { name: 'Hồ sơ lương' });
@@ -67,18 +87,77 @@ describe('PayrollTab', () => {
     await waitFor(() => expect(within(profiles).getByRole('button', { name: 'Lập hồ sơ' })).toBeEnabled());
   });
 
-  it('locks an approved period: no recalculation and no adjustment', async () => {
-    vi.spyOn(PayrollService, 'getLotSetting').mockResolvedValue({ parkingLotId: 'lot-a', region: 2, weeklyRestDay: 'Saturday', isDefault: false });
+  it('locks a paid period: no recalculation, no adjustment and no more workflow step', async () => {
     setup();
     await payrollTable();
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Bảng lương' }), { target: { value: 'p-0' } });
 
-    expect(await screen.findByText('Bảng lương đã được Admin duyệt nên không sửa được nữa.')).toBeInTheDocument();
+    expect(await screen.findByText('Đã trả lương. Sai sót thì điều chỉnh ở tháng sau.')).toBeInTheDocument();
+    const steps = screen.getByRole('group', { name: 'Duyệt và trả lương' });
+    expect(within(steps).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tính lại' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Điều chỉnh lương/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Thứ Bảy')).toBeInTheDocument();
-    expect(screen.queryByText(/mặc định, Admin có thể đổi/)).not.toBeInTheDocument();
+  });
+
+  it('lets the manager approve a draft of the lot', async () => {
+    const change = vi.spyOn(PayrollService, 'changeLotPeriod').mockResolvedValue(OCT);
+    const { onChanged } = setup();
+    await payrollTable();
+
+    expect(screen.queryByText(/Bản nháp/)).not.toBeInTheDocument();
+    expect(PayrollService.getLotSetting).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã duyệt bảng lương: không sửa được nữa.'));
+    expect(change).toHaveBeenCalledWith('lot-a', 'p-1', 'approve', undefined);
+  });
+
+  it('reopens or finalizes an approved period, and shows a refused step', async () => {
+    const approved = summary({ status: 'Approved' });
+    vi.spyOn(PayrollService, 'getLotPeriods').mockResolvedValue([approved]);
+    vi.spyOn(PayrollService, 'getLotPeriod').mockResolvedValue(period({ period: approved }));
+    const change = vi.spyOn(PayrollService, 'changeLotPeriod').mockResolvedValue(approved);
+    const { onChanged } = setup();
+    await payrollTable();
+
+    expect(screen.queryByRole('button', { name: /Điều chỉnh lương/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã mở lại bảng lương về nháp.'));
+    expect(change).toHaveBeenCalledWith('lot-a', 'p-1', 'reopen', undefined);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chốt' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã chốt: nhân viên đã xem được phiếu lương.'));
+    expect(change).toHaveBeenCalledWith('lot-a', 'p-1', 'finalize', undefined);
+
+    change.mockRejectedValueOnce(new ApiError('Bảng lương không ở trạng thái cho phép thao tác này.', 400));
+    fireEvent.click(screen.getByRole('button', { name: 'Chốt' }));
+    expect(await screen.findByText('Bảng lương không ở trạng thái cho phép thao tác này.')).toBeInTheDocument();
+  });
+
+  it('records the payment date of a finalized period', async () => {
+    const finalized = summary({ status: 'Finalized' });
+    vi.spyOn(PayrollService, 'getLotPeriods').mockResolvedValue([finalized]);
+    vi.spyOn(PayrollService, 'getLotPeriod').mockResolvedValue(period({ period: finalized }));
+    const change = vi.spyOn(PayrollService, 'changeLotPeriod').mockResolvedValue(summary({ status: 'Paid' }));
+    const { onChanged } = setup();
+    await payrollTable();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đã trả lương' }));
+    let dialog = screen.getByRole('dialog', { name: 'Ngày trả lương' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đã trả lương' }));
+    dialog = screen.getByRole('dialog', { name: 'Ngày trả lương' });
+    fireEvent.change(within(dialog).getByLabelText('Ngày trả'), { target: { value: '' } });
+    expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Ngày trả'), { target: { value: '2026-11-05' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã ghi nhận ngày trả lương.'));
+    expect(change).toHaveBeenCalledWith('lot-a', 'p-1', 'mark-paid', '2026-11-05');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('recalculates a draft and shows a closable error when it fails', async () => {
@@ -153,7 +232,7 @@ describe('PayrollTab', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Bảng lương' })).toHaveValue('p-0'));
   });
 
-  it('edits a staff profile with only staff and shift-lead grades', async () => {
+  it('edits a staff profile', async () => {
     const save = vi.spyOn(PayrollService, 'saveLotProfile').mockResolvedValue(profile());
     const { onChanged } = setup();
     const profiles = await screen.findByRole('table', { name: 'Hồ sơ lương' });
@@ -161,7 +240,6 @@ describe('PayrollTab', () => {
 
     fireEvent.click(within(profiles).getByRole('button', { name: 'Lập hồ sơ' }));
     const dialog = screen.getByRole('dialog', { name: 'Hồ sơ lương – nhân viên' });
-    expect(within(dialog).queryByText(/Quản lý bậc 1/)).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã lưu hồ sơ lương.'));
@@ -207,9 +285,9 @@ describe('CreatePeriodDialog', () => {
   it('defaults to the previous month, even across a new year', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 0, 15));
-    render(<CreatePeriodDialog onCreate={vi.fn()} onClose={vi.fn()} title="Lương quản lý" />);
+    render(<CreatePeriodDialog onCreate={vi.fn()} onClose={vi.fn()} />);
 
-    expect(screen.getByRole('dialog', { name: 'Lương quản lý' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Tính lương tháng' })).toBeInTheDocument();
     expect(screen.getByLabelText('Tháng')).toHaveValue('2025-12');
   });
 

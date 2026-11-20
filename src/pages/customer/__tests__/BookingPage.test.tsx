@@ -12,7 +12,7 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
-import BookingPage, { markLotTermsAccepted } from '../BookingPage';
+import BookingPage from '../BookingPage';
 import BookingsPage from '../BookingsPage';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { bookingService } from '@/services/api/booking.service';
@@ -20,6 +20,9 @@ import { paymentService } from '@/services/api/payment.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
 import { usePendingBookingStore } from '@/stores/usePendingBookingStore';
+import { parkingPolicyService } from '@/services/api/parking-policy.service';
+import type { CustomerLotPolicy } from '@/domain/entities/parking-policy.entity';
+import { toast } from 'sonner';
 
 vi.mock('@/services/realtime/signalr.service', () => ({
   SignalRService: {
@@ -123,6 +126,8 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     vi.spyOn(bookingService, 'getBookingById').mockImplementation(async (id: string) => {
       return mockBookings.find((b) => b.id === id) || null;
     });
+    // Policy API offline by default: the page shows the SPACEIN fallback and never blocks.
+    vi.spyOn(parkingPolicyService, 'getLotPolicy').mockRejectedValue(new Error('policy API offline'));
 
     vi.spyOn(bookingService, 'createBooking').mockImplementation(async (dto: any) => {
       const booking = {
@@ -210,9 +215,6 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       fullName: 'Nguyễn Văn A',
       phoneNumber: '0988123456',
     });
-    for (const lot of ['bai-xe-nguyen-hue', 'lot-outdoor', 'lot-underground', 'lot-diagonal']) {
-      markLotTermsAccepted('Nguyễn Văn A', lot);
-    }
   });
 
   it('uses the profile phone in local format and blocks payment when no phone is available', async () => {
@@ -422,68 +424,6 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     await waitFor(() => {
       expect(screen.queryByText(/8 điều khoản bắt buộc/i)).not.toBeInTheDocument();
     });
-  });
-
-  it('requires accepting lot terms once per user and per parking lot on entering BookingPage', async () => {
-    localStorage.clear();
-
-    const firstRender = render(
-      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
-        <BookingPage />
-      </MemoryRouter>
-    );
-
-    const acceptBtn = await screen.findByTestId('accept-lot-regulations-btn');
-    const dialog = screen.getByRole('dialog');
-    expect(acceptBtn).toHaveTextContent(/Tôi đồng ý & Tiếp tục/i);
-    expect(within(dialog).getByRole('button', { name: /Quay lại bãi xe/i })).toBeInTheDocument();
-
-    // Verify modal cannot be dismissed without accepting (Escape / backdrop)
-    fireEvent.keyDown(document, { key: 'Escape' });
-    if (dialog.parentElement) {
-      fireEvent.click(dialog.parentElement);
-    }
-    expect(screen.getByTestId('accept-lot-regulations-btn')).toBeInTheDocument();
-
-    // Accept terms for bai-xe-nguyen-hue (lot-central)
-    fireEvent.click(acceptBtn);
-
-    await waitFor(() => {
-      expect(screen.queryByTestId('accept-lot-regulations-btn')).not.toBeInTheDocument();
-      expect(screen.getByText(/Đã đồng ý điều khoản/i)).toBeInTheDocument();
-    });
-    firstRender.unmount();
-
-    // Re-entering the same lot as the same user does not auto-open the modal
-    const sameLotRender = render(
-      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-02']}>
-        <BookingPage />
-      </MemoryRouter>
-    );
-    await waitFor(() => {
-      expect(screen.getByText(/Đã đồng ý điều khoản/i)).toBeInTheDocument();
-    });
-    expect(screen.queryByTestId('accept-lot-regulations-btn')).not.toBeInTheDocument();
-    sameLotRender.unmount();
-
-    // Entering a different parking lot as the same user requires separate acceptance
-    const otherLotRender = render(
-      <MemoryRouter initialEntries={['/booking?lotId=lot-underground&slotCode=B1-01']}>
-        <BookingPage />
-      </MemoryRouter>
-    );
-    expect(await screen.findByTestId('accept-lot-regulations-btn')).toBeInTheDocument();
-    otherLotRender.unmount();
-
-    // Entering the already-accepted lot as another user requires that user's acceptance
-    useUserStore.setState({ userId: 'other-user' });
-    const otherUserRender = render(
-      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
-        <BookingPage />
-      </MemoryRouter>
-    );
-    expect(await screen.findByTestId('accept-lot-regulations-btn')).toBeInTheDocument();
-    otherUserRender.unmount();
   });
 
   it('allows user to configure date & time directly in Step 1 (Xem lại) and splits vehicles into regular/EV', async () => {
@@ -758,7 +698,8 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     expect(screen.getByText('A-01')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
-    expect(screen.getByText(/\(1x\) Ô tiêu chuẩn A-01/)).toBeInTheDocument();
+    // The slot line lives in the Step 2 summary; Step 1 only shows the slot code.
+    expect(await screen.findByText(/\(1x\) Ô tiêu chuẩn A-01/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Thanh toán & Hiển thị mã QR/i }));
 
     await waitFor(() => {
@@ -1103,6 +1044,266 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     await waitFor(() => {
       expect(screen.getByText('Chưa có lịch đặt trùng trong ngày')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).not.toBeDisabled();
+    });
+  });
+
+  describe('lot parking policy consent', () => {
+    const lotPolicy = (overrides: Partial<CustomerLotPolicy> = {}): CustomerLotPolicy => ({
+      policyVersionId: 'policy-v2',
+      lotId: 'lot-guid-1',
+      isDefault: false,
+      versionNumber: 2,
+      title: 'Nội quy bãi A',
+      clauses: [
+        { title: 'Giờ mở cửa', body: 'Mở cửa **6:00 – 22:00**.' },
+        { title: 'Hàng cấm', body: 'Không mang chất cháy nổ.' },
+        { title: 'Phí', body: 'Theo bảng giá.' },
+      ],
+      publishedAt: '2026-11-15T03:00:00Z',
+      accepted: false,
+      acceptedAt: null,
+      ...overrides,
+    });
+
+    const CONSENT_LABEL = 'Tôi đã đọc và đồng ý chính sách bãi đỗ';
+    const CONSENT_HINT = 'Vui lòng đồng ý chính sách bãi đỗ để tiếp tục';
+
+    const renderBooking = async () => {
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&lotName=B%C3%A3i%20A']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+      await waitFor(() => {
+        expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+      });
+    };
+
+    it('blocks Tiếp tục until the customer ticks the policy, then records consent and opens step 2', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+      const acceptSpy = vi
+        .spyOn(parkingPolicyService, 'acceptLotPolicy')
+        .mockResolvedValue({ policyVersionId: 'policy-v2', accepted: true, acceptedAt: '2026-11-17T02:00:00Z' });
+
+      await renderBooking();
+
+      const checkbox = await screen.findByLabelText(CONSENT_LABEL);
+      expect(checkbox).not.toBeChecked();
+      expect(screen.getByText('Phiên bản 2')).toBeInTheDocument();
+      expect(screen.getByText(CONSENT_HINT)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
+      expect(screen.getByTestId('stepper-step-2')).toBeDisabled();
+      // The important-notes box shows the first clauses of the lot's own policy
+      expect(screen.getByText('6:00 – 22:00').tagName).toBe('STRONG');
+
+      fireEvent.click(checkbox);
+      expect(screen.queryByText(CONSENT_HINT)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+
+      expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+      expect(acceptSpy).toHaveBeenCalledWith('bai-xe-nguyen-hue', 'policy-v2');
+    });
+
+    it('ticks the box from the policy dialog and titles it with the lot name', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+
+      await renderBooking();
+      await screen.findByLabelText(CONSENT_LABEL);
+      fireEvent.click(screen.getByRole('button', { name: /Đọc tất cả/i }));
+
+      expect(screen.getByText('Quy định bãi đỗ xe – Bãi A')).toBeInTheDocument();
+      expect(screen.getByText(/3 điều khoản bắt buộc/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /^Đồng ý$/i }));
+
+      expect(screen.queryByText(/3 điều khoản bắt buộc/i)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(CONSENT_LABEL)).toBeChecked();
+      expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeEnabled();
+    });
+
+    it('opens the policy dialog from "Đọc chính sách" in the consent frame without ticking the box', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+
+      await renderBooking();
+      const checkbox = await screen.findByLabelText(CONSENT_LABEL);
+      expect(checkbox).toHaveAccessibleDescription('Bắt buộc trước khi đặt chỗ lần đầu tại bãi này. Đọc chính sách');
+      fireEvent.click(screen.getByRole('button', { name: 'Đọc chính sách' }));
+
+      expect(screen.getByRole('dialog', { name: 'Quy định bãi đỗ xe – Bãi A' })).toBeInTheDocument();
+      expect(screen.getByLabelText(CONSENT_LABEL)).not.toBeChecked();
+      expect(screen.getByText(CONSENT_HINT)).toBeInTheDocument();
+    });
+
+    it('hides the checkbox once the policy was accepted and shows the date in Vietnam time', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(
+        lotPolicy({ accepted: true, acceptedAt: '2026-11-16T18:30:00Z' })
+      );
+      const acceptSpy = vi.spyOn(parkingPolicyService, 'acceptLotPolicy');
+
+      await renderBooking();
+
+      expect(await screen.findByText('Bạn đã đồng ý chính sách này ngày 17/11/2026')).toBeInTheDocument();
+      expect(screen.queryByLabelText(CONSENT_LABEL)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+      expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+      expect(acceptSpy).not.toHaveBeenCalled();
+    });
+
+    it('stays on step 1, reloads the policy and unticks the box on POLICY_VERSION_OUTDATED', async () => {
+      const getSpy = vi
+        .spyOn(parkingPolicyService, 'getLotPolicy')
+        .mockResolvedValueOnce(lotPolicy())
+        .mockResolvedValue(lotPolicy({ policyVersionId: 'policy-v3', versionNumber: 3 }));
+      vi.spyOn(parkingPolicyService, 'acceptLotPolicy').mockRejectedValue(
+        new ApiError(
+          'Chính sách bãi đỗ vừa được cập nhật. Vui lòng đọc lại và đồng ý phiên bản mới.',
+          400,
+          undefined,
+          'POLICY_VERSION_OUTDATED'
+        )
+      );
+      const toastSpy = vi.spyOn(toast, 'error');
+
+      await renderBooking();
+      fireEvent.click(await screen.findByLabelText(CONSENT_LABEL));
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+
+      await waitFor(() => {
+        expect(toastSpy).toHaveBeenCalledWith('Chính sách bãi đỗ vừa được cập nhật. Vui lòng đọc lại và đồng ý phiên bản mới.');
+        expect(getSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(screen.getByLabelText(CONSENT_LABEL)).not.toBeChecked();
+      expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
+      expect(screen.queryByText('Bạn muốn thanh toán thế nào?')).not.toBeInTheDocument();
+    });
+
+    it('does not block the customer when the policy cannot be loaded (SPACEIN fallback)', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockRejectedValue(new Error('offline'));
+      const acceptSpy = vi.spyOn(parkingPolicyService, 'acceptLotPolicy');
+
+      await renderBooking();
+
+      expect(screen.queryByLabelText(CONSENT_LABEL)).not.toBeInTheDocument();
+      expect(screen.getAllByText(/dưới 5 km\/h/i).length).toBeGreaterThanOrEqual(1);
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+      expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+      expect(acceptSpy).not.toHaveBeenCalled();
+    });
+
+    it('locks Tiếp tục and the step 2 stepper while the policy is still loading', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockReturnValue(new Promise<CustomerLotPolicy>(() => {}));
+
+      await renderBooking();
+
+      expect(screen.getByText('Đang tải chính sách…')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
+      expect(screen.getByTestId('stepper-step-2')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('stepper-step-2'));
+      expect(screen.queryByText('Bạn muốn thanh toán thế nào?')).not.toBeInTheDocument();
+    });
+
+    it('stays on step 1 with a toast when recording consent fails for another reason', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+      vi.spyOn(parkingPolicyService, 'acceptLotPolicy').mockRejectedValue(new ApiError('Lỗi máy chủ (500)', 500));
+      const toastSpy = vi.spyOn(toast, 'error');
+
+      await renderBooking();
+      fireEvent.click(await screen.findByLabelText(CONSENT_LABEL));
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+
+      await waitFor(() => expect(toastSpy).toHaveBeenCalledWith('Lỗi máy chủ (500)'));
+      expect(screen.queryByText('Bạn muốn thanh toán thế nào?')).not.toBeInTheDocument();
+      // The tick is kept so the customer can simply retry
+      expect(screen.getByLabelText(CONSENT_LABEL)).toBeChecked();
+    });
+
+    it('records consent too when moving on with the step 2 stepper', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+      const acceptSpy = vi
+        .spyOn(parkingPolicyService, 'acceptLotPolicy')
+        .mockResolvedValue({ policyVersionId: 'policy-v2', accepted: true, acceptedAt: '2026-11-17T02:00:00Z' });
+
+      await renderBooking();
+      fireEvent.click(await screen.findByLabelText(CONSENT_LABEL));
+      fireEvent.click(screen.getByTestId('stepper-step-2'));
+
+      expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+      expect(acceptSpy).toHaveBeenCalledWith('bai-xe-nguyen-hue', 'policy-v2');
+    });
+
+    it('closes the policy dialog with Esc and focuses its main button when it opens', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+
+      await renderBooking();
+      await screen.findByLabelText(CONSENT_LABEL);
+      fireEvent.click(screen.getByRole('button', { name: /Đọc tất cả/i }));
+
+      const dialog = screen.getByRole('dialog', { name: 'Quy định bãi đỗ xe – Bãi A' });
+      expect(within(dialog).getByRole('button', { name: /^Đồng ý$/i })).toHaveFocus();
+      // The shared AccessibleDialog listens on the dialog itself (where focus is), not on the document.
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: 'Quy định bãi đỗ xe – Bãi A' })).not.toBeInTheDocument();
+      expect(screen.getByLabelText(CONSENT_LABEL)).not.toBeChecked();
+    });
+
+    it('still resumes a pending booking in step 2 at a lot whose policy is not accepted yet', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+      const acceptSpy = vi.spyOn(parkingPolicyService, 'acceptLotPolicy');
+      mockBookings = [{
+        id: 'pending-booking-2',
+        bookingCode: 'RES-20261117-000001',
+        lotId: 'bai-xe-nguyen-hue',
+        lotName: 'Bãi A',
+        floorName: 'Tầng G',
+        slotCode: 'A-01',
+        slotType: 'standard',
+        licensePlate: '51H-888.88',
+        vehicleModel: 'Mercedes-Benz C200',
+        startDate: '2026-11-17',
+        endDate: '2026-11-17',
+        startTime: '09:00',
+        endTime: '12:00',
+        totalFee: 120000,
+        status: 'pending_payment',
+        paymentStatus: 'unpaid',
+        paymentExpiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        remainingSeconds: 600,
+      }];
+
+      render(
+        <MemoryRouter initialEntries={['/booking?resume=pending-booking-2']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+      expect(screen.getByText('RES-20261117-000001')).toBeInTheDocument();
+      expect(acceptSpy).not.toHaveBeenCalled();
+      expect(bookingService.createBooking).not.toHaveBeenCalled();
+    });
+
+    it('returns to step 1 and asks again when creating the booking fails with POLICY_NOT_ACCEPTED', async () => {
+      const getSpy = vi
+        .spyOn(parkingPolicyService, 'getLotPolicy')
+        .mockResolvedValueOnce(lotPolicy({ accepted: true, acceptedAt: '2026-11-16T18:30:00Z' }))
+        .mockResolvedValue(lotPolicy());
+      vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({ success: false, message: 'x' } as any);
+      vi.mocked(bookingService.createBooking).mockRejectedValueOnce(
+        new ApiError('Vui lòng đọc và đồng ý chính sách bãi đỗ trước khi đặt chỗ.', 400, undefined, 'POLICY_NOT_ACCEPTED')
+      );
+      const toastSpy = vi.spyOn(toast, 'error');
+
+      await renderBooking();
+      await screen.findByText(/Bạn đã đồng ý chính sách này/);
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Thanh toán & Hiển thị mã QR/i }));
+
+      await waitFor(() => {
+        expect(toastSpy).toHaveBeenCalledWith('Vui lòng đọc và đồng ý chính sách bãi đỗ trước khi đặt chỗ.');
+      });
+      expect(await screen.findByLabelText(CONSENT_LABEL)).not.toBeChecked();
+      expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
+      expect(getSpy).toHaveBeenCalledTimes(2);
     });
   });
 });

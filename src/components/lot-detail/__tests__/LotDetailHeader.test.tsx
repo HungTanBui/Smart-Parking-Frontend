@@ -49,6 +49,21 @@ describe('LotDetailHeader', () => {
     expect(screen.getByText('Tôi')).toBeInTheDocument();
   });
 
+  it('gives staff a "Đơn từ & Lương" tab that opens /staff/requests', () => {
+    useUserStore.getState().login({ name: 'Nhân viên', email: 'staff@gmail.com', role: 'staff' });
+    const onTabChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <LotDetailHeader activeTab="requests" onTabChange={onTabChange} />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByText('Đơn từ & Lương'));
+
+    expect(onTabChange).toHaveBeenCalledWith('requests');
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/requests');
+  });
+
   it('should navigate to corresponding routes on tab click', () => {
     // Arrange
     useUserStore.getState().login({

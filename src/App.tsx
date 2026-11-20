@@ -17,6 +17,7 @@ const AdminLotsPage = lazy(() => import('./pages/admin/AdminLotsPage'));
 const LotManagementPage = lazy(() => import('./pages/admin/LotManagementPage'));
 const ManagerDashboardPage = lazy(() => import('./pages/manager/ManagerDashboardPage'));
 const ManagerPricingPage = lazy(() => import('./pages/manager/ManagerPricingPage'));
+const ManagerPolicyPage = lazy(() => import('./pages/manager/ManagerPolicyPage'));
 const ManagerStaffPage = lazy(() => import('./pages/manager/ManagerStaffPage'));
 const ManagerShiftsPage = lazy(() => import('./pages/manager/ManagerShiftsPage'));
 const AdminPayrollPage = lazy(() => import('./pages/admin/AdminPayrollPage'));
@@ -34,6 +35,7 @@ const StaffSessionHistoryPage = lazy(() => import('./pages/staff/StaffSessionHis
 const StaffReservationsPage = lazy(() => import('./pages/staff/StaffReservationsPage'));
 const StaffLotMapPage = lazy(() => import('./pages/staff/StaffLotMapPage'));
 const StaffShiftsPage = lazy(() => import('./pages/staff/StaffShiftsPage'));
+const StaffRequestsPage = lazy(() => import('./pages/staff/StaffRequestsPage'));
 const VneidCallbackPage = lazy(() => import('./pages/customer/VneidCallbackPage'));
 const VnpayReturnPage = lazy(() => import('./pages/customer/VnpayReturnPage'));
 const PayosReturnPage = lazy(() => import('./pages/customer/PayosReturnPage'));
@@ -159,6 +161,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['staff']}>
           <StaffShiftsPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/staff/requests"
+      element={
+        <ProtectedRoute allowedRoles={['staff']}>
+          <StaffRequestsPage />
         </ProtectedRoute>
       }
     />
@@ -342,6 +352,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['manager']}>
           <ManagerPricingPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/manager/policy"
+      element={
+        <ProtectedRoute allowedRoles={['manager']}>
+          <ManagerPolicyPage />
         </ProtectedRoute>
       }
     />

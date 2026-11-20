@@ -107,6 +107,19 @@ describe('BottomNavigationBar', () => {
     expect(screen.queryByText('Tìm bãi')).not.toBeInTheDocument();
   });
 
+  it('gives staff a "Đơn & lương" tab, active on its page, that opens /staff/requests', () => {
+    useUserStore.setState({ isLoggedIn: true, role: 'staff', accessToken: null });
+
+    renderAt('/staff/requests');
+
+    const tab = screen.getByText('Đơn & lương').closest('button')!;
+    expect(tab).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(screen.getByText('Ca làm'));
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/shifts');
+    fireEvent.click(tab);
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/requests');
+  });
+
   it('hides completely on admin and manager routes or roles', () => {
     // Hidden on /admin
     renderAt('/admin');

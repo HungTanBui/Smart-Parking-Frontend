@@ -187,6 +187,8 @@
   --staff-exit-lane-bg: #991B1B;
   --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
   --status-unavail: #475569;
+  /* Readable error text on the surfaces (>= 4.5:1), status-occ is too light for small text on white */
+  --danger-text: #FB7185;
 
   /* Đồng bộ mã màu ô đỗ xe trên toàn bộ hệ thống (Dark Theme) */
   --slot-avail-text: #ECFDF5;
@@ -276,6 +278,8 @@
   --status-res-text: #B45309;
   --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
   --status-unavail: #475569;
+  /* Readable error text on the surfaces (>= 4.5:1), status-occ is too light for small text on white */
+  --danger-text: #BE123C;
 
   /* Đồng bộ mã màu ô đỗ xe trên toàn bộ hệ thống (Light Theme - Chuẩn ảnh mẫu Image 1 & Image 2) */
   --slot-avail-text: var(--text-main, #1E293B);
