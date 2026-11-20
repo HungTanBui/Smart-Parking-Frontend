@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, CalendarCheck2, CarFront, Clock3, Ticket } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck2, CarFront, Clock3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BookingReservation } from '@/domain/entities/booking.entity';
 import { bookingService, getBookingTimeRangeMs } from '@/services/api/booking.service';
@@ -46,8 +46,10 @@ export function HomeReservations() {
           <p><CarFront size={14} /> {item.licensePlate}{item.slotCode && ' · Ô ' + item.slotCode}</p></div>
       </article>)}
       {!upcoming.length && (!pending || state !== 'ready') && <div className="home-ticket empty-ticket">
-        <span className="ticket-icon"><Ticket /></span><div><h3>{state === 'loading' ? 'Đang tải lượt đặt…' : state === 'error' ? 'Chưa tải được lượt đặt' : 'Bạn chưa có lượt đặt sắp tới'}</h3>
-        <p>{state === 'error' ? 'Mở danh sách lượt đặt để kiểm tra lại.' : state === 'ready' ? 'Lượt đặt đã xác nhận sẽ xuất hiện tại đây.' : ''}</p></div>
+        <div>
+          <h3>{state === 'loading' ? 'Đang tải lượt đặt…' : state === 'error' ? 'Chưa tải được lượt đặt' : 'Bạn chưa có lượt đặt sắp tới'}</h3>
+          {state !== 'loading' && <p>{state === 'error' ? 'Mở danh sách lượt đặt để kiểm tra lại.' : 'Lượt đặt đã xác nhận sẽ xuất hiện tại đây.'}</p>}
+        </div>
       </div>}
     </div>
   </section>;

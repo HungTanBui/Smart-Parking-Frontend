@@ -68,7 +68,8 @@
 .ticket-status { color: var(--home-accent); font-weight: 650; font-size: .75rem; }
 .home-ticket h3 { font-size: .97rem; font-weight: 650; }
 .home-ticket p { flex-wrap: wrap; gap: 6px; color: var(--text-muted); font-size: .8rem; margin-top: 3px; }
-.empty-ticket { align-items: center; }
+.empty-ticket { align-items: center; justify-content: center; text-align: center; }
+.empty-ticket p { display: block; }
 .home-notice { font-size: .87rem; color: var(--text-muted); }
 .home-notice > svg { flex-shrink: 0; color: var(--home-accent); }
 .home-notice button { color: var(--home-accent); font-weight: 650; cursor: pointer; }
