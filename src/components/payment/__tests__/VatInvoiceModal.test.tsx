@@ -33,7 +33,7 @@ describe('VatInvoiceModal', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders form when no existing invoice found', async () => {
+  it('renders Individual (retail) form by default when no existing invoice found', async () => {
     vi.mocked(paymentService.getVatInvoice).mockResolvedValue({
       success: false,
       message: 'Not found',
@@ -43,12 +43,94 @@ describe('VatInvoiceModal', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Yêu cầu xuất hóa đơn điện tử VAT')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText(/CÔNG TY TNHH/i)).toBeInTheDocument();
-      expect(screen.getByPlaceholderText(/0318999888/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Khách lẻ \(Cá nhân\)/i })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByPlaceholderText(/0901234567/i)).toBeInTheDocument();
+      expect(screen.getByPlaceholderText(/canhan@example.com/i)).toBeInTheDocument();
+      expect(screen.getByPlaceholderText(/12 chữ số/i)).toBeInTheDocument();
+    });
+
+    // Individual form must NOT require Tax Code or Company Address
+    expect(screen.queryByPlaceholderText(/0318999888/i)).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/CÔNG TY TNHH/i)).not.toBeInTheDocument();
+  });
+
+  it('submits Individual form with optional CCCD and renders simplified retail invoice view', async () => {
+    vi.mocked(paymentService.getVatInvoice).mockResolvedValue({
+      success: false,
+      message: 'Not found',
+    } as any);
+
+    const createdRetail: VatInvoiceDto = {
+      id: 'inv-ind-1',
+      invoiceNumber: '0000012',
+      invoiceSerial: '1C26TML',
+      invoiceType: 'Individual',
+      paymentId,
+      sellerName: 'CÔNG TY CP SMART PARKING',
+      sellerTaxCode: '0318999888',
+      sellerAddress: 'Khu CNC, TP. Thủ Đức',
+      sellerPhone: '1900 8888',
+      buyerCompanyName: null,
+      buyerTaxCode: null,
+      buyerAddress: null,
+      buyerEmail: 'khach@example.com',
+      buyerName: 'Nguyễn Văn A',
+      buyerPhone: '0901234567',
+      buyerCitizenId: '079099001234',
+      preTaxAmount: 45455,
+      vatRate: 0.1,
+      vatAmount: 4545,
+      totalAmount: 50000,
+      amountInWords: 'Năm mươi nghìn đồng chẵn',
+      status: 'Issued',
+      issuedAtUtc: '2026-11-20T09:00:00Z',
+    };
+
+    vi.mocked(paymentService.createVatInvoice).mockResolvedValue({
+      success: true,
+      message: 'Created',
+      data: createdRetail,
+    });
+
+    render(<VatInvoiceModal paymentId={paymentId} isOpen={true} onClose={onClose} />);
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/0901234567/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/0901234567/i), {
+      target: { value: '0901234567' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/canhan@example.com/i), {
+      target: { value: 'khach@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Nguyễn Văn A/i), {
+      target: { value: 'Nguyễn Văn A' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/12 chữ số/i), {
+      target: { value: '079099001234' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+
+    await waitFor(() => {
+      expect(paymentService.createVatInvoice).toHaveBeenCalledWith(paymentId, {
+        invoiceType: 'Individual',
+        buyerPhone: '0901234567',
+        buyerEmail: 'khach@example.com',
+        buyerName: 'Nguyễn Văn A',
+        buyerCitizenId: '079099001234',
+      });
+      expect(screen.getByText('1C26TML')).toBeInTheDocument();
+      expect(screen.getByText('0000012')).toBeInTheDocument();
+      expect(screen.getByText('079099001234')).toBeInTheDocument();
+      expect(screen.getByText('45.455 ₫')).toBeInTheDocument();
+      expect(screen.getByText('4.545 ₫')).toBeInTheDocument();
+      expect(screen.getByText('50.000 ₫')).toBeInTheDocument();
     });
   });
 
-  it('validates invalid tax code and shows error message', async () => {
+  it('validates invalid CCCD on Individual tab without calling API', async () => {
     vi.mocked(paymentService.getVatInvoice).mockResolvedValue({
       success: false,
       message: 'Not found',
@@ -57,33 +139,22 @@ describe('VatInvoiceModal', () => {
     render(<VatInvoiceModal paymentId={paymentId} isOpen={true} onClose={onClose} />);
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText(/CÔNG TY TNHH/i)).toBeInTheDocument();
+      expect(screen.getByPlaceholderText(/0901234567/i)).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByPlaceholderText(/CÔNG TY TNHH/i), {
-      target: { value: 'Công ty ABC' },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/0318999888/i), {
-      target: { value: '123' }, // invalid tax code (too short)
-    });
-    fireEvent.change(screen.getByPlaceholderText(/Tòa nhà Bitexco/i), {
-      target: { value: '123 Đường ABC, Q1, HCM' },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/ketoan@congty.com/i), {
-      target: { value: 'acc@abc.com' },
-    });
+    fireEvent.change(screen.getByPlaceholderText(/0901234567/i), { target: { value: '0901234567' } });
+    fireEvent.change(screen.getByPlaceholderText(/canhan@example.com/i), { target: { value: 'khach@example.com' } });
+    fireEvent.change(screen.getByPlaceholderText(/12 chữ số/i), { target: { value: '12345' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/Mã số thuế không hợp lệ/i)
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Số CCCD không hợp lệ/i)).toBeInTheDocument();
     });
     expect(paymentService.createVatInvoice).not.toHaveBeenCalled();
   });
 
-  it('submits valid form, creates invoice, and displays invoice view', async () => {
+  it('switches to Corporate tab, validates tax code, and submits corporate invoice', async () => {
     vi.mocked(paymentService.getVatInvoice).mockResolvedValue({
       success: false,
       message: 'Not found',
@@ -93,8 +164,8 @@ describe('VatInvoiceModal', () => {
       id: 'inv-1',
       invoiceNumber: '0000001',
       invoiceSerial: '1C26TMM',
+      invoiceType: 'Corporate',
       paymentId,
-      transactionReference: 'TXN123',
       sellerName: 'CÔNG TY CP SMART PARKING',
       sellerTaxCode: '0318999888',
       sellerAddress: 'Khu CNC, TP. Thủ Đức',
@@ -103,13 +174,13 @@ describe('VatInvoiceModal', () => {
       buyerTaxCode: '0101248141',
       buyerAddress: '123 Duy Tân, Hà Nội',
       buyerEmail: 'acc@x.com',
-      amountBeforeTax: 46296,
-      vatRate: 0.08,
-      vatAmount: 3704,
-      totalAmount: 50000,
-      amountInWords: 'Năm mươi nghìn đồng chẵn',
+      preTaxAmount: 50000,
+      vatRate: 0.1,
+      vatAmount: 5000,
+      totalAmount: 55000,
+      amountInWords: 'Năm mươi lăm nghìn đồng chẵn',
       status: 'Issued',
-      issuedAt: '2026-11-10T12:00:00Z',
+      issuedAtUtc: '2026-11-20T12:00:00Z',
     };
 
     vi.mocked(paymentService.createVatInvoice).mockResolvedValue({
@@ -121,14 +192,16 @@ describe('VatInvoiceModal', () => {
     render(<VatInvoiceModal paymentId={paymentId} isOpen={true} onClose={onClose} />);
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText(/CÔNG TY TNHH/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Doanh nghiệp \(Công ty\)/i })).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole('button', { name: /Doanh nghiệp \(Công ty\)/i }));
 
     fireEvent.change(screen.getByPlaceholderText(/CÔNG TY TNHH/i), {
       target: { value: 'Công ty TNHH Phần Mềm X' },
     });
     fireEvent.change(screen.getByPlaceholderText(/0318999888/i), {
-      target: { value: '0101248141' },
+      target: { value: '123' },
     });
     fireEvent.change(screen.getByPlaceholderText(/Tòa nhà Bitexco/i), {
       target: { value: '123 Duy Tân, Hà Nội' },
@@ -140,26 +213,39 @@ describe('VatInvoiceModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
 
     await waitFor(() => {
+      expect(screen.getByText(/Mã số thuế không hợp lệ/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/0318999888/i), {
+      target: { value: '0101248141' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+
+    await waitFor(() => {
       expect(paymentService.createVatInvoice).toHaveBeenCalledWith(paymentId, {
+        invoiceType: 'Corporate',
         buyerCompanyName: 'Công ty TNHH Phần Mềm X',
         buyerTaxCode: '0101248141',
         buyerAddress: '123 Duy Tân, Hà Nội',
         buyerEmail: 'acc@x.com',
         buyerName: undefined,
+        buyerPhone: undefined,
       });
       expect(screen.getByText('1C26TMM')).toBeInTheDocument();
       expect(screen.getByText('0000001')).toBeInTheDocument();
-      expect(screen.getByText(/Năm mươi nghìn đồng chẵn/i)).toBeInTheDocument();
+      expect(screen.getByText('50.000 ₫')).toBeInTheDocument();
+      expect(screen.getByText('5.000 ₫')).toBeInTheDocument();
+      expect(screen.getByText('55.000 ₫')).toBeInTheDocument();
     });
   });
 
-  it('renders invoice details directly when initialVatInvoice is provided', () => {
+  it('renders invoice details directly when initialVatInvoice uses canonical preTaxAmount and issuedAtUtc', () => {
     const initialInvoice: VatInvoiceDto = {
       id: 'inv-existing',
       invoiceNumber: '0000099',
       invoiceSerial: '1C26TMM',
+      invoiceType: 'Corporate',
       paymentId,
-      transactionReference: 'TXN999',
       sellerName: 'CÔNG TY CP SMART PARKING',
       sellerTaxCode: '0318999888',
       sellerAddress: 'Khu CNC, TP. Thủ Đức',
@@ -168,13 +254,13 @@ describe('VatInvoiceModal', () => {
       buyerTaxCode: '0301122334',
       buyerAddress: '456 Lê Duẩn, Q1, HCM',
       buyerEmail: 'alpha@corp.vn',
-      amountBeforeTax: 92593,
-      vatRate: 0.08,
-      vatAmount: 7407,
-      totalAmount: 100000,
-      amountInWords: 'Một trăm nghìn đồng chẵn',
+      preTaxAmount: 100000,
+      vatRate: 0.1,
+      vatAmount: 10000,
+      totalAmount: 110000,
+      amountInWords: 'Một trăm mười nghìn đồng chẵn',
       status: 'Issued',
-      issuedAt: '2026-11-10T12:00:00Z',
+      issuedAtUtc: '2026-11-20T12:00:00Z',
     };
 
     render(
@@ -188,7 +274,10 @@ describe('VatInvoiceModal', () => {
 
     expect(screen.getByText('0000099')).toBeInTheDocument();
     expect(screen.getByText('Công ty Cổ Phần Alpha')).toBeInTheDocument();
-    expect(screen.getByText(/Một trăm nghìn đồng chẵn/i)).toBeInTheDocument();
+    expect(screen.getByText('100.000 ₫')).toBeInTheDocument();
+    expect(screen.getByText('10.000 ₫')).toBeInTheDocument();
+    expect(screen.getByText('110.000 ₫')).toBeInTheDocument();
+    expect(screen.queryByText('—')).not.toBeInTheDocument();
   });
 
   it('calls onClose when clicking close button or complete button', () => {
@@ -196,8 +285,8 @@ describe('VatInvoiceModal', () => {
       id: 'inv-1',
       invoiceNumber: '0000001',
       invoiceSerial: '1C26TMM',
+      invoiceType: 'Corporate',
       paymentId,
-      transactionReference: 'TXN123',
       sellerName: 'Smart Parking',
       sellerTaxCode: '0318999888',
       sellerAddress: 'HCM',
@@ -205,13 +294,13 @@ describe('VatInvoiceModal', () => {
       buyerTaxCode: '0301122334',
       buyerAddress: 'HCM',
       buyerEmail: 'b@co.com',
-      amountBeforeTax: 50000,
-      vatRate: 0.08,
-      vatAmount: 4000,
-      totalAmount: 54000,
-      amountInWords: 'Năm mươi tư nghìn đồng',
+      preTaxAmount: 50000,
+      vatRate: 0.1,
+      vatAmount: 5000,
+      totalAmount: 55000,
+      amountInWords: 'Năm mươi lăm nghìn đồng',
       status: 'Issued',
-      issuedAt: '2026-11-10T12:00:00Z',
+      issuedAtUtc: '2026-11-20T12:00:00Z',
     };
 
     render(
@@ -230,4 +319,3 @@ describe('VatInvoiceModal', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
-

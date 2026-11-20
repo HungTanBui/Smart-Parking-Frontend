@@ -46,9 +46,46 @@ describe('PayosReturnPage', () => {
 
     expect(statusSpy).toHaveBeenCalledWith('99887766');
     expect(confirmSpy).toHaveBeenCalledWith('res-guid-001');
-    expect(screen.getByText(/645\.000 đ/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/645\.000 đ/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Tiền trước thuế')).toBeInTheDocument();
+    expect(screen.getByText('Thuế VAT (10%)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i })).toBeInTheDocument();
     expect(screen.getByText('99887766')).toBeInTheDocument();
     expect(screen.getByText('FT263149988')).toBeInTheDocument();
+  });
+
+  it('hides VAT breakdown and VAT invoice button when paymentType is WalletTopup', async () => {
+    vi.spyOn(paymentService, 'getPayosPaymentStatus').mockResolvedValue({
+      success: true,
+      message: 'OK',
+      data: {
+        id: 'pay-topup-001',
+        userId: 'user-01',
+        amount: 100000,
+        currency: 'VND',
+        paymentMethod: 'PayOS',
+        paymentType: 'WalletTopup',
+        status: 'Completed',
+        transactionReference: '99887788',
+        createdAt: '2026-11-20T07:30:00Z',
+        completedAt: '2026-11-20T07:31:00Z',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/payment/payos-return?orderCode=99887788&status=PAID&cancel=false&code=00']}>
+        <PayosReturnPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Nạp tiền vào ví thành công!')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/không áp dụng VAT và không gửi hóa đơn qua email/i)).toBeInTheDocument();
+    expect(screen.queryByText('Tiền trước thuế')).not.toBeInTheDocument();
+    expect(screen.queryByText('Thuế VAT (10%)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xuất hóa đơn VAT/i })).not.toBeInTheDocument();
   });
 
   it('renders cancelled state immediately when status=CANCELLED or cancel=true', async () => {
@@ -125,7 +162,7 @@ describe('PayosReturnPage', () => {
       expect(screen.getByTestId('payos-return-success')).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/40\.000 đ/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/40\.000 đ/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('179436879062227')).toBeInTheDocument();
   });
 

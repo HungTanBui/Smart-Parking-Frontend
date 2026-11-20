@@ -2,18 +2,23 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { profileService, UserData } from '../../../services/mock/profileService';
 import { bookingService } from '@/services/api/booking.service';
+import { paymentService, PaymentTransactionResult } from '@/services/api/payment.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import { formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
+import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
+import { isWalletTopupPaymentType } from '@/utils/vat';
 
 interface TransactionItem {
   id: string;
+  paymentId?: string;
   date: string;
   location: string;
   plate: string;
   amount: number;
   status: string;
   isDebt: boolean;
-  hasVat: boolean;
+  canIssueVat: boolean;
+  isTopup: boolean;
 }
 
 export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
@@ -21,53 +26,128 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
   const [isLoading, setIsLoading] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
   const [filterTab, setFilterTab] = useState<'all' | 'paid' | 'debt' | 'refunded'>('all');
+  const [bookingList, setBookingList] = useState<BookingReservation[]>([]);
+  const [paymentHistory, setPaymentHistory] = useState<PaymentTransactionResult[]>([]);
+  const [selectedVatPaymentId, setSelectedVatPaymentId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isActive && !hasFetched) {
       setIsLoading(true);
-      profileService.getSectionData('transactions').then(res => {
-        setData(res);
-        setHasFetched(true);
-      }).finally(() => setIsLoading(false));
+      profileService
+        .getSectionData('transactions')
+        .then((res) => {
+          setData(res);
+          setHasFetched(true);
+        })
+        .finally(() => setIsLoading(false));
     }
   }, [isActive, hasFetched]);
 
-  const [bookingList, setBookingList] = useState<BookingReservation[]>([]);
-
   useEffect(() => {
-    if (isActive) {
-      bookingService.getMyBookings({ pageSize: 50 }).then((res) => {
+    if (!isActive) return;
+
+    bookingService
+      .getMyBookings({ pageSize: 50 })
+      .then((res) => {
         setBookingList(res.items || []);
-      }).catch(() => {
+      })
+      .catch(() => {
         setBookingList([]);
       });
-    }
+
+    paymentService
+      .getPaymentHistory({ page: 1, pageSize: 50 })
+      .then((res) => {
+        setPaymentHistory(res.data?.items || []);
+      })
+      .catch(() => {
+        setPaymentHistory([]);
+      });
   }, [isActive]);
 
-  // Synchronize bookings from booking service into user transactions
+  const paymentByOrderRef = useMemo(() => {
+    const map = new Map<string, PaymentTransactionResult>();
+    for (const p of paymentHistory) {
+      if (p.orderReferenceId && (p.status === 'Completed' || p.status === 'Success')) {
+        map.set(p.orderReferenceId, p);
+      }
+    }
+    return map;
+  }, [paymentHistory]);
+
+  const realPaymentTransactions = useMemo<TransactionItem[]>(() => {
+    if (!isActive) return [];
+    return paymentHistory.map((p) => {
+      const isCompleted = p.status === 'Completed' || p.status === 'Success';
+      const isCancelled = p.status === 'Cancelled' || p.status === 'Canceled' || p.status === 'Failed' || p.status === 'Expired';
+      const isTopup = isWalletTopupPaymentType(p.paymentType);
+      const rawDate = p.completedAt || p.createdAt || '';
+      const formattedDate = rawDate
+        ? new Date(rawDate).toLocaleString('vi-VN', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : '—';
+
+      return {
+        id: p.transactionReference || p.id,
+        paymentId: p.id,
+        date: formattedDate,
+        location: p.orderInfo || (isTopup ? 'Nạp tiền vào ví SPACEIN PAY' : 'Thanh toán dịch vụ Smart Parking'),
+        plate: '—',
+        amount: p.amount,
+        status: isCompleted ? 'Đã thanh toán' : isCancelled ? 'Đã hủy' : 'Chờ thanh toán',
+        isDebt: !isCompleted && !isCancelled,
+        canIssueVat: isCompleted && !isTopup,
+        isTopup,
+      };
+    });
+  }, [isActive, paymentHistory]);
+
   const bookingTransactions = useMemo<TransactionItem[]>(() => {
     if (!isActive) return [];
-      return bookingList.map((b) => {
-        const isPaid = b.status === 'confirmed' || b.paymentStatus === 'paid';
-        const isCancelled = b.status === 'canceled' || b.status === 'cancelled';
-        const statusText = isPaid ? 'Đã thanh toán' : isCancelled ? 'Đã hủy' : 'Chờ thanh toán';
-        const formattedDate = b.startDate ? formatToDdMmYy(b.startDate) : (b.createdAt ? formatToDdMmYy(b.createdAt.split('T')[0]) : '');
+    return bookingList.map((b) => {
+      const matchedPayment = paymentByOrderRef.get(b.id);
+      const isPaid = b.status === 'confirmed' || b.paymentStatus === 'paid';
+      const isCancelled = b.status === 'canceled' || b.status === 'cancelled';
+      const statusText = isPaid ? 'Đã thanh toán' : isCancelled ? 'Đã hủy' : 'Chờ thanh toán';
+      const formattedDate = b.startDate
+        ? formatToDdMmYy(b.startDate)
+        : b.createdAt
+        ? formatToDdMmYy(b.createdAt.split('T')[0])
+        : '';
 
-        return {
-          id: b.bookingCode,
-          date: `${formattedDate} ${b.startTime || ''}`.trim(),
-          location: `${b.lotName} (Ô ${b.slotCode})`,
-          plate: b.licensePlate,
-          amount: b.totalFee,
-          status: statusText,
-          isDebt: b.paymentStatus === 'unpaid' && !isCancelled,
-          hasVat: isPaid,
-        };
-      });
-  }, [isActive, bookingList]);
+      return {
+        id: b.bookingCode,
+        paymentId: matchedPayment?.id,
+        date: `${formattedDate} ${b.startTime || ''}`.trim(),
+        location: `${b.lotName} (Ô ${b.slotCode})`,
+        plate: b.licensePlate,
+        amount: b.totalFee,
+        status: statusText,
+        isDebt: b.paymentStatus === 'unpaid' && !isCancelled,
+        canIssueVat: isPaid && Boolean(matchedPayment?.id),
+        isTopup: false,
+      };
+    });
+  }, [isActive, bookingList, paymentByOrderRef]);
 
   const allTransactions = useMemo<TransactionItem[]>(() => {
-    const baseTxs: TransactionItem[] = (data?.transactions || []).map((t: any) => ({
+    if (realPaymentTransactions.length > 0 || bookingTransactions.length > 0) {
+      const coveredPaymentIds = new Set(
+        bookingTransactions.map((b) => b.paymentId).filter((id): id is string => Boolean(id))
+      );
+      const unmatchedPayments = realPaymentTransactions.filter(
+        (p) => !p.paymentId || !coveredPaymentIds.has(p.paymentId)
+      );
+      return [...bookingTransactions, ...unmatchedPayments];
+    }
+
+    return (data?.transactions || []).map((t: any) => ({
       id: t.id,
       date: t.date,
       location: t.location,
@@ -75,10 +155,10 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
       amount: t.amount || 0,
       status: t.status || (t.isDebt ? 'Chưa thanh toán' : 'Thành công'),
       isDebt: Boolean(t.isDebt),
-      hasVat: Boolean(t.hasVat),
+      canIssueVat: false,
+      isTopup: false,
     }));
-    return [...bookingTransactions, ...baseTxs];
-  }, [bookingTransactions, data?.transactions]);
+  }, [bookingTransactions, realPaymentTransactions, data?.transactions]);
 
   const filteredTransactions = useMemo(() => {
     if (filterTab === 'paid') {
@@ -113,10 +193,16 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
           <div className="bg-surface-container p-space-md rounded-xl shadow-md flex items-center justify-between">
             <div>
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Giao dịch &amp; Xuất hoá đơn VAT</h2>
-              <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">Lịch sử thanh toán trạm đỗ, đối soát công nợ tự động và xuất hóa đơn điện tử.</p>
+              <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                Lịch sử thanh toán trạm đỗ, đối soát công nợ tự động và xuất hóa đơn điện tử (VAT 10%).
+              </p>
             </div>
-            <button className="px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-body-sm text-body-sm flex items-center gap-1" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">
-              <span className="material-symbols-outlined text-[18px]">download</span> Xuất Excel
+            <button
+              className="px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-body-sm text-body-sm flex items-center gap-1 cursor-pointer"
+              onClick={() => toast.info('Vui lòng chọn từng giao dịch đã thanh toán để xem hoặc in hóa đơn VAT.')}
+              type="button"
+            >
+              <span className="material-symbols-outlined text-[18px]">receipt_long</span> Hướng dẫn VAT
             </button>
           </div>
           {/* Outstanding Balance Banner */}
@@ -130,7 +216,11 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                 <div className="font-label-numeric text-[24px] text-error">{(totalDebt || 0).toLocaleString('vi-VN')} ₫</div>
               </div>
             </div>
-            <button className="px-space-lg py-2.5 rounded-lg bg-primary-container text-on-primary-container font-body-md text-body-md font-semibold hover:opacity-95 shadow-md cursor-pointer" onClick={() => toast.info('Vui lòng chọn giao dịch cụ thể để thanh toán qua VietQR!')} type="button">
+            <button
+              className="px-space-lg py-2.5 rounded-lg bg-primary-container text-on-primary-container font-body-md text-body-md font-semibold hover:opacity-95 shadow-md cursor-pointer"
+              onClick={() => toast.info('Vui lòng chọn giao dịch cụ thể để thanh toán qua VietQR!')}
+              type="button"
+            >
               Tất toán ngay qua VietQR
             </button>
           </div>
@@ -138,40 +228,44 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setFilterTab('all')}
-              className={`px-4 py-1.5 rounded-full font-body-sm font-semibold transition-colors cursor-pointer ${filterTab === 'all'
+              className={`px-4 py-1.5 rounded-full font-body-sm font-semibold transition-colors cursor-pointer ${
+                filterTab === 'all'
                   ? 'bg-primary/20 text-primary border border-primary/30'
                   : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
-                }`}
+              }`}
               type="button"
             >
               Tất cả ({allTransactions.length})
             </button>
             <button
               onClick={() => setFilterTab('paid')}
-              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${filterTab === 'paid'
+              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${
+                filterTab === 'paid'
                   ? 'bg-primary/20 text-primary border border-primary/30 font-semibold'
                   : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
-                }`}
+              }`}
               type="button"
             >
               Đã thanh toán ({allTransactions.filter((t) => !t.isDebt && t.status !== 'Đã hủy').length})
             </button>
             <button
               onClick={() => setFilterTab('debt')}
-              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${filterTab === 'debt'
+              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${
+                filterTab === 'debt'
                   ? 'bg-rose-500/20 text-rose-500 border border-rose-500/30 font-semibold'
                   : 'bg-surface-container text-error hover:bg-surface-container-high'
-                }`}
+              }`}
               type="button"
             >
               Công nợ ({allTransactions.filter((t) => t.isDebt).length})
             </button>
             <button
               onClick={() => setFilterTab('refunded')}
-              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${filterTab === 'refunded'
+              className={`px-4 py-1.5 rounded-full font-body-sm transition-colors cursor-pointer ${
+                filterTab === 'refunded'
                   ? 'bg-slate-500/20 text-[var(--text-main)] border border-slate-500/30 font-semibold'
                   : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
-                }`}
+              }`}
               type="button"
             >
               Đã hủy ({allTransactions.filter((t) => t.status === 'Đã hủy' || t.status.toLowerCase().includes('hoàn')).length})
@@ -184,7 +278,7 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                 <thead className="bg-surface-container-high text-outline font-label-badge uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="p-space-md">Thời gian / Mã đơn</th>
-                    <th className="p-space-md">Địa điểm bãi đỗ</th>
+                    <th className="p-space-md">Nội dung / Bãi đỗ</th>
                     <th className="p-space-md">Biển số</th>
                     <th className="p-space-md text-right">Số tiền</th>
                     <th className="p-space-md text-center">Trạng thái</th>
@@ -200,7 +294,7 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                     </tr>
                   ) : (
                     filteredTransactions.map((tx) => (
-                      <tr key={tx.id} className="hover:bg-surface-container-high/40 transition-colors">
+                      <tr key={tx.paymentId || tx.id} className="hover:bg-surface-container-high/40 transition-colors">
                         <td className="p-space-md">
                           <div className="font-semibold text-on-surface">{tx.date}</div>
                           <div className="font-label-code text-[11px] text-outline">{tx.id}</div>
@@ -212,24 +306,32 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                         </td>
                         <td className="p-space-md text-center">
                           {tx.isDebt ? (
-                            <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error font-label-badge text-[11px]">{tx.status || 'Chưa thanh toán'}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error font-label-badge text-[11px]">
+                              {tx.status || 'Chưa thanh toán'}
+                            </span>
                           ) : tx.status === 'Đã hủy' ? (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 border border-rose-500/25 font-label-badge text-[11px]">{tx.status}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 border border-rose-500/25 font-label-badge text-[11px]">
+                              {tx.status}
+                            </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary font-label-badge text-[11px]">{tx.status || 'Thành công'}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary font-label-badge text-[11px]">
+                              {tx.status || 'Thành công'}
+                            </span>
                           )}
                         </td>
                         <td className="p-space-md text-right">
-                          {tx.hasVat ? (
+                          {tx.canIssueVat && tx.paymentId ? (
                             <button
-                              onClick={() => toast.success(`Hóa đơn điện tử VAT cho đơn ${tx.id} đã được gửi về email của bạn.`)}
+                              onClick={() => setSelectedVatPaymentId(tx.paymentId!)}
                               className="text-primary hover:underline font-medium cursor-pointer"
                               type="button"
                             >
-                              Xem VAT
+                              Xuất / Xem VAT
                             </button>
+                          ) : tx.isTopup ? (
+                            <span className="text-[11px] text-outline">Không áp dụng VAT</span>
                           ) : (
-                            <button className="text-primary hover:underline font-medium cursor-pointer" onClick={() => toast.info('Chức năng này hiện chưa được triển khai!')} type="button">Xuất VAT</button>
+                            <span className="text-[11px] text-outline">—</span>
                           )}
                         </td>
                       </tr>
@@ -241,6 +343,14 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
           </div>
         </>
       ) : null}
+
+      {selectedVatPaymentId && (
+        <VatInvoiceModal
+          paymentId={selectedVatPaymentId}
+          isOpen={Boolean(selectedVatPaymentId)}
+          onClose={() => setSelectedVatPaymentId(null)}
+        />
+      )}
     </section>
   );
 };

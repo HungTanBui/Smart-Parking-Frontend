@@ -58,7 +58,9 @@ describe('VnpayReturnPage', () => {
     expect(screen.getByText('SPP_TEST_123')).toBeInTheDocument();
     expect(screen.getByText('VN12345678')).toBeInTheDocument();
     expect(screen.getByText('NCB')).toBeInTheDocument();
-    expect(screen.getByText('50.000 đ')).toBeInTheDocument();
+    expect(screen.getByText('45.455 đ')).toBeInTheDocument();
+    expect(screen.getByText('4.545 đ')).toBeInTheDocument();
+    expect(screen.getAllByText('50.000 đ').length).toBeGreaterThanOrEqual(2);
 
     // Verify quick action buttons exist
     const printBtn = screen.getByRole('button', { name: /In biên lai/i });
@@ -167,7 +169,38 @@ describe('VnpayReturnPage', () => {
     });
 
     expect(screen.getByText('261110091712_9079')).toBeInTheDocument();
-    expect(screen.getByText('100.000 đ')).toBeInTheDocument();
+    expect(screen.getAllByText('100.000 đ').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('hides VAT breakdown and VAT invoice button when paymentType is WalletTopup', async () => {
+    vi.mocked(paymentService.processVnpayReturn).mockResolvedValue({
+      success: true,
+      message: 'Success',
+      data: {
+        id: 'pay-vnpay-topup',
+        transactionReference: 'SPP_TOPUP_1',
+        amount: 200000,
+        paymentType: 'WalletTopup',
+        paymentMethod: 'Vnpay',
+        status: 'Completed',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/payment/vnpay-return?vnp_Amount=20000000&vnp_ResponseCode=00&vnp_TxnRef=SPP_TOPUP_1']}>
+        <Routes>
+          <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Nạp tiền vào ví thành công!')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/không áp dụng VAT và không gửi hóa đơn qua email/i)).toBeInTheDocument();
+    expect(screen.queryByText('Tiền trước thuế')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xuất hóa đơn VAT/i })).not.toBeInTheDocument();
   });
 
   it('shows failure when no search query parameters are provided', async () => {

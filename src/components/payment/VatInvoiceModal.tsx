@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   Building2,
+  User,
   Printer,
   AlertCircle,
   Loader2,
   Mail,
+  Phone,
+  IdCard,
   FileText,
   ShieldCheck,
   Check,
@@ -15,8 +18,10 @@ import { toast } from 'sonner';
 import {
   paymentService,
   VatInvoiceDto,
+  VatInvoiceType,
   CreateVatInvoiceRequest,
 } from '@/services/api/payment.service';
+import { calculateInclusiveVat, STANDARD_VAT_RATE } from '@/utils/vat';
 
 interface VatInvoiceModalProps {
   paymentId: string;
@@ -28,7 +33,12 @@ interface VatInvoiceModalProps {
   defaultTaxCode?: string;
   defaultAddress?: string;
   defaultBuyerName?: string;
+  defaultPhone?: string;
 }
+
+const VIETNAMESE_PHONE_REGEX = /^(0|\+84)[0-9]{9}$/;
+const TAX_CODE_REGEX = /^[0-9]{10}(-[0-9]{3})?$/;
+const CITIZEN_ID_REGEX = /^[0-9]{12}$/;
 
 export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
   paymentId,
@@ -40,18 +50,23 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
   defaultTaxCode = '',
   defaultAddress = '',
   defaultBuyerName = '',
+  defaultPhone = '',
 }) => {
   const [invoice, setInvoice] = useState<VatInvoiceDto | null>(initialVatInvoice);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
-  // Form states
+  const [invoiceType, setInvoiceType] = useState<VatInvoiceType>(
+    defaultCompanyName || defaultTaxCode ? 'Corporate' : 'Individual'
+  );
   const [companyName, setCompanyName] = useState<string>(defaultCompanyName);
   const [taxCode, setTaxCode] = useState<string>(defaultTaxCode);
   const [address, setAddress] = useState<string>(defaultAddress);
   const [email, setEmail] = useState<string>(defaultEmail);
   const [buyerName, setBuyerName] = useState<string>(defaultBuyerName);
+  const [phone, setPhone] = useState<string>(defaultPhone);
+  const [citizenId, setCitizenId] = useState<string>('');
   const [formError, setFormError] = useState<string>('');
 
   useEffect(() => {
@@ -62,7 +77,6 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
       return;
     }
 
-    // Try fetching existing VAT invoice for this payment
     setIsLoading(true);
     setFormError('');
     paymentService
@@ -75,7 +89,6 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
         }
       })
       .catch(() => {
-        // Not yet issued or error: fallback to form mode
         setInvoice(null);
       })
       .finally(() => {
@@ -85,47 +98,80 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
 
   if (!isOpen) return null;
 
-  const validateTaxCode = (mst: string): boolean => {
-    const clean = mst.trim();
-    // Vietnamese Tax Code: 10 digits or 10 digits-3 digits
-    const mstRegex = /^[0-9]{10}(-[0-9]{3})?$/;
-    return mstRegex.test(clean);
+  const normalizePhone = (raw: string): string => raw.replace(/[\s-]/g, '').trim();
+
+  const handleSelectType = (nextType: VatInvoiceType) => {
+    setInvoiceType(nextType);
+    setFormError('');
   };
 
   const handleIssueInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
-    if (!companyName.trim()) {
-      setFormError('Vui lòng nhập tên công ty hoặc đơn vị mua hàng.');
-      return;
-    }
-
-    if (!taxCode.trim() || !validateTaxCode(taxCode)) {
-      setFormError('Mã số thuế không hợp lệ (gồm 10 số hoặc 13 số dạng xxxxxxxxxx-xxx).');
-      return;
-    }
-
-    if (!address.trim()) {
-      setFormError('Vui lòng nhập địa chỉ trụ sở công ty.');
-      return;
-    }
-
-    if (!email.trim() || !email.includes('@')) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
       setFormError('Vui lòng nhập địa chỉ email hợp lệ để nhận hóa đơn điện tử.');
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const payload: CreateVatInvoiceRequest = {
+    let payload: CreateVatInvoiceRequest;
+
+    if (invoiceType === 'Individual') {
+      const cleanPhone = normalizePhone(phone);
+      if (!cleanPhone || !VIETNAMESE_PHONE_REGEX.test(cleanPhone)) {
+        setFormError('Số điện thoại không hợp lệ (gồm 10 chữ số, VD: 0901234567 hoặc +84901234567).');
+        return;
+      }
+
+      const cleanCitizenId = citizenId.trim();
+      if (cleanCitizenId && !CITIZEN_ID_REGEX.test(cleanCitizenId)) {
+        setFormError('Số CCCD không hợp lệ (nếu nhập phải gồm đúng 12 chữ số).');
+        return;
+      }
+
+      payload = {
+        invoiceType: 'Individual',
+        buyerPhone: cleanPhone,
+        buyerEmail: trimmedEmail,
+        buyerName: buyerName.trim() || undefined,
+        buyerCitizenId: cleanCitizenId || undefined,
+      };
+    } else {
+      if (!companyName.trim()) {
+        setFormError('Vui lòng nhập tên công ty hoặc đơn vị mua hàng.');
+        return;
+      }
+
+      if (!taxCode.trim() || !TAX_CODE_REGEX.test(taxCode.trim())) {
+        setFormError('Mã số thuế không hợp lệ (gồm 10 số hoặc 13 số dạng xxxxxxxxxx-xxx).');
+        return;
+      }
+
+      if (!address.trim()) {
+        setFormError('Vui lòng nhập địa chỉ trụ sở công ty.');
+        return;
+      }
+
+      const cleanPhone = normalizePhone(phone);
+      if (cleanPhone && !VIETNAMESE_PHONE_REGEX.test(cleanPhone)) {
+        setFormError('Số điện thoại liên hệ không hợp lệ (VD: 0901234567).');
+        return;
+      }
+
+      payload = {
+        invoiceType: 'Corporate',
         buyerCompanyName: companyName.trim(),
         buyerTaxCode: taxCode.trim(),
         buyerAddress: address.trim(),
-        buyerEmail: email.trim(),
+        buyerEmail: trimmedEmail,
         buyerName: buyerName.trim() || undefined,
+        buyerPhone: cleanPhone || undefined,
       };
+    }
 
+    setIsSubmitting(true);
+    try {
       const res = await paymentService.createVatInvoice(paymentId, payload);
       if (res.success && res.data) {
         setInvoice(res.data);
@@ -173,7 +219,7 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
   };
 
   const formatCurrency = (val?: number) => {
-    if (typeof val !== 'number') return '0 ₫';
+    if (typeof val !== 'number' || Number.isNaN(val)) return '0 ₫';
     return `${val.toLocaleString('vi-VN')} ₫`;
   };
 
@@ -192,6 +238,20 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
       return dateStr;
     }
   };
+
+  const isIndividualView = Boolean(
+    invoice &&
+      (invoice.invoiceType === 'Individual' ||
+        (!invoice.buyerCompanyName && !invoice.buyerTaxCode && invoice.buyerPhone))
+  );
+
+  const fallbackVat = invoice
+    ? calculateInclusiveVat(invoice.totalAmount, invoice.vatRate || STANDARD_VAT_RATE)
+    : null;
+  const resolvedPreTax =
+    invoice?.preTaxAmount ?? invoice?.amountBeforeTax ?? fallbackVat?.preTaxAmount ?? 0;
+  const resolvedIssuedAt = invoice?.issuedAtUtc ?? invoice?.issuedAt;
+  const resolvedVatRatePct = Math.round(((invoice?.vatRate ?? STANDARD_VAT_RATE) || STANDARD_VAT_RATE) * 100);
 
   return (
     <div
@@ -213,7 +273,7 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
                 {invoice ? 'Hóa đơn điện tử GTGT (VAT Invoice)' : 'Yêu cầu xuất hóa đơn điện tử VAT'}
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Chuẩn Nghị định 123/2020/NĐ-CP &amp; Thông tư 78/2021/TT-BTC
+                Áp dụng VAT 10% • Chuẩn Nghị định 123/2020/NĐ-CP &amp; Thông tư 78/2021/TT-BTC
               </p>
             </div>
           </div>
@@ -238,29 +298,39 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
             /* ================= VIEW INVOICE MODE ================= */
             <div className="space-y-5">
               {/* Top Banner */}
-              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-emerald-400 font-bold">
                   <ShieldCheck size={18} />
-                  <span>Hóa đơn điện tử hợp lệ &amp; đã phát hành</span>
+                  <span>
+                    {isIndividualView
+                      ? 'Phiếu VAT Khách lẻ hợp lệ & đã phát hành'
+                      : 'Hóa đơn VAT Doanh nghiệp hợp lệ & đã phát hành'}
+                  </span>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase tracking-wider">
-                  {invoice.status}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 font-semibold text-[10px] uppercase tracking-wider">
+                    {isIndividualView ? 'Khách lẻ' : 'Doanh nghiệp'}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase tracking-wider">
+                    {invoice.status}
+                  </span>
+                </div>
               </div>
 
-              {/* Invoice Meta Grid */}
+              {/* Invoice Meta Grid (Invoice No. only — no reference code) */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
                 <div>
                   <span className="text-[var(--text-muted)] block text-[11px]">Ký hiệu mẫu (Serial):</span>
                   <span className="font-bold text-[var(--text-main)] text-sm">{invoice.invoiceSerial}</span>
                 </div>
                 <div>
-                  <span className="text-[var(--text-muted)] block text-[11px]">Số hóa đơn:</span>
+                  <span className="text-[var(--text-muted)] block text-[11px]">Số hóa đơn (Invoice No.):</span>
                   <div className="flex items-center gap-1.5">
                     <span className="font-bold text-[var(--primary)] text-sm tabular-nums">
                       {invoice.invoiceNumber}
                     </span>
                     <button
+                      type="button"
                       onClick={handleCopyInvoiceNumber}
                       className="p-1 rounded hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--primary)] cursor-pointer"
                       title="Sao chép số HĐ"
@@ -271,7 +341,7 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   <span className="text-[var(--text-muted)] block text-[11px]">Ngày lập:</span>
-                  <span className="font-medium text-[var(--text-main)]">{formatDateTime(invoice.issuedAt)}</span>
+                  <span className="font-medium text-[var(--text-main)]">{formatDateTime(resolvedIssuedAt)}</span>
                 </div>
               </div>
 
@@ -292,20 +362,57 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
                   )}
                 </div>
 
-                {/* Buyer */}
+                {/* Buyer (Individual vs Corporate) */}
                 <div className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] space-y-2">
                   <span className="text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase block">
-                    Đơn vị mua hàng
+                    {isIndividualView ? 'Thông tin khách lẻ' : 'Đơn vị mua hàng'}
                   </span>
-                  <div className="font-bold text-[var(--text-main)] leading-snug">{invoice.buyerCompanyName}</div>
-                  <div className="text-[var(--text-muted)]">
-                    MST: <span className="font-bold text-[var(--text-main)] tabular-nums">{invoice.buyerTaxCode}</span>
-                  </div>
-                  <div className="text-[var(--text-muted)] leading-relaxed">{invoice.buyerAddress}</div>
-                  <div className="text-[var(--text-muted)] flex items-center gap-1.5 pt-1">
-                    <Mail size={12} className="text-[var(--primary)]" />
-                    <span className="font-medium text-[var(--text-main)]">{invoice.buyerEmail}</span>
-                  </div>
+
+                  {isIndividualView ? (
+                    <>
+                      <div className="font-bold text-[var(--text-main)] leading-snug">
+                        {invoice.buyerName || 'Khách lẻ'}
+                      </div>
+                      {invoice.buyerPhone && (
+                        <div className="text-[var(--text-muted)] flex items-center gap-1.5">
+                          <Phone size={12} className="text-[var(--primary)]" />
+                          <span className="font-medium text-[var(--text-main)] tabular-nums">{invoice.buyerPhone}</span>
+                        </div>
+                      )}
+                      {invoice.buyerCitizenId && (
+                        <div className="text-[var(--text-muted)] flex items-center gap-1.5">
+                          <IdCard size={12} className="text-[var(--primary)]" />
+                          <span>
+                            CCCD: <strong className="text-[var(--text-main)] tabular-nums">{invoice.buyerCitizenId}</strong>
+                          </span>
+                        </div>
+                      )}
+                      <div className="text-[var(--text-muted)] flex items-center gap-1.5 pt-1">
+                        <Mail size={12} className="text-[var(--primary)]" />
+                        <span className="font-medium text-[var(--text-main)]">{invoice.buyerEmail}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="font-bold text-[var(--text-main)] leading-snug">{invoice.buyerCompanyName}</div>
+                      <div className="text-[var(--text-muted)]">
+                        MST: <span className="font-bold text-[var(--text-main)] tabular-nums">{invoice.buyerTaxCode}</span>
+                      </div>
+                      <div className="text-[var(--text-muted)] leading-relaxed">{invoice.buyerAddress}</div>
+                      {invoice.buyerName && (
+                        <div className="text-[var(--text-muted)]">
+                          Đại diện: <span className="font-medium text-[var(--text-main)]">{invoice.buyerName}</span>
+                        </div>
+                      )}
+                      {invoice.buyerPhone && (
+                        <div className="text-[var(--text-muted)]">SĐT: {invoice.buyerPhone}</div>
+                      )}
+                      <div className="text-[var(--text-muted)] flex items-center gap-1.5 pt-1">
+                        <Mail size={12} className="text-[var(--primary)]" />
+                        <span className="font-medium text-[var(--text-main)]">{invoice.buyerEmail}</span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -313,19 +420,19 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
               <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] overflow-hidden">
                 <div className="p-4 space-y-2.5">
                   <div className="flex items-center justify-between text-[var(--text-muted)]">
-                    <span>Tổng tiền chưa thuế:</span>
+                    <span>Tiền trước thuế:</span>
                     <span className="font-medium text-[var(--text-main)] tabular-nums">
-                      {formatCurrency(invoice.amountBeforeTax)}
+                      {formatCurrency(resolvedPreTax)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[var(--text-muted)]">
-                    <span>Thuế suất GTGT ({(invoice.vatRate * 100).toFixed(0)}%):</span>
+                    <span>Thuế VAT ({resolvedVatRatePct}%):</span>
                     <span className="font-medium text-[var(--text-main)] tabular-nums">
                       {formatCurrency(invoice.vatAmount)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-main)]">
-                    <span className="font-bold text-sm text-[var(--text-main)]">Tổng tiền thanh toán (đã có thuế):</span>
+                    <span className="font-bold text-sm text-[var(--text-main)]">Tổng cộng (đã có VAT):</span>
                     <span className="font-black text-base text-[var(--primary)] tabular-nums">
                       {formatCurrency(invoice.totalAmount)}
                     </span>
@@ -344,7 +451,7 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
                   className="flex-1 py-3 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Printer size={16} />
-                  <span>In hóa đơn A4</span>
+                  <span>{isIndividualView ? 'In phiếu VAT' : 'In hóa đơn A4'}</span>
                 </button>
 
                 <button
@@ -358,9 +465,42 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
             </div>
           ) : (
             /* ================= CREATE INVOICE FORM ================= */
-            <form onSubmit={handleIssueInvoice} className="space-y-4">
+            <form onSubmit={handleIssueInvoice} noValidate className="space-y-4">
+              {/* Classification Switcher */}
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
+                <button
+                  type="button"
+                  onClick={() => handleSelectType('Individual')}
+                  aria-pressed={invoiceType === 'Individual'}
+                  className={`py-2.5 px-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    invoiceType === 'Individual'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  <User size={15} />
+                  <span>Khách lẻ (Cá nhân)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectType('Corporate')}
+                  aria-pressed={invoiceType === 'Corporate'}
+                  className={`py-2.5 px-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    invoiceType === 'Corporate'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  <Building2 size={15} />
+                  <span>Doanh nghiệp (Công ty)</span>
+                </button>
+              </div>
+
               <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-[11px] leading-relaxed">
-                Hóa đơn giá trị gia tăng điện tử sẽ được khởi tạo trực tiếp từ mã giao dịch thanh toán hợp lệ và tự động chuyển đến email kế toán của quý công ty.
+                {invoiceType === 'Individual'
+                  ? 'Phiếu VAT rút gọn cho khách lẻ (VAT 10%): không cần Mã số thuế hay Địa chỉ công ty, chỉ dùng Số hóa đơn (Invoice No.) và thông tin liên hệ. CCCD là tùy chọn nếu cần thanh toán công tác phí.'
+                  : 'Hóa đơn GTGT đầy đủ chuẩn Thông tư 78 (VAT 10%) dành cho tổ chức/doanh nghiệp kê khai thuế.'}
               </div>
 
               {formError && (
@@ -370,78 +510,156 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
                 </div>
               )}
 
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
-                    Tên doanh nghiệp / Đơn vị mua hàng <span className="text-rose-400">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                    placeholder="VD: CÔNG TY TNHH CÔNG NGHỆ XANH VIỆT NAM"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
-                    required
-                  />
-                </div>
+              {invoiceType === 'Individual' ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                        Số điện thoại <span className="text-rose-400">*</span>
+                      </label>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="VD: 0901234567"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                        required
+                      />
+                    </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                        Email nhận hóa đơn <span className="text-rose-400">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="canhan@example.com"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                        Họ và tên người mua (tùy chọn)
+                      </label>
+                      <input
+                        type="text"
+                        value={buyerName}
+                        onChange={(e) => setBuyerName(e.target.value)}
+                        placeholder="VD: Nguyễn Văn A"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                        Số CCCD (tùy chọn — dùng cho công tác phí)
+                      </label>
+                      <input
+                        type="text"
+                        value={citizenId}
+                        onChange={(e) => setCitizenId(e.target.value)}
+                        placeholder="12 chữ số (VD: 079099001234)"
+                        maxLength={12}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
                   <div>
                     <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
-                      Mã số thuế (MST) <span className="text-rose-400">*</span>
+                      Tên doanh nghiệp / Đơn vị mua hàng <span className="text-rose-400">*</span>
                     </label>
                     <input
                       type="text"
-                      value={taxCode}
-                      onChange={(e) => setTaxCode(e.target.value)}
-                      placeholder="VD: 0318999888"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
-                      Email nhận hóa đơn điện tử <span className="text-rose-400">*</span>
-                    </label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="ketoan@congty.com"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="VD: CÔNG TY TNHH CÔNG NGHỆ XANH VIỆT NAM"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
                       required
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
-                    Địa chỉ trụ sở công ty <span className="text-rose-400">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="VD: Tòa nhà Bitexco, Số 2 Hải Triều, P. Bến Nghé, Quận 1, TP. HCM"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
-                    required
-                  />
-                </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                        Mã số thuế (MST) <span className="text-rose-400">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={taxCode}
+                        onChange={(e) => setTaxCode(e.target.value)}
+                        placeholder="VD: 0318999888"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                        required
+                      />
+                    </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
-                    Người liên hệ / Đại diện mua hàng (không bắt buộc)
-                  </label>
-                  <input
-                    type="text"
-                    value={buyerName}
-                    onChange={(e) => setBuyerName(e.target.value)}
-                    placeholder="VD: Nguyễn Văn A"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
-                  />
+                    <div>
+                      <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                        Email nhận hóa đơn điện tử <span className="text-rose-400">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="ketoan@congty.com"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                      Địa chỉ trụ sở công ty <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="VD: Tòa nhà Bitexco, Số 2 Hải Triều, P. Bến Nghé, Quận 1, TP. HCM"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+                      required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                        Người liên hệ / Đại diện (tùy chọn)
+                      </label>
+                      <input
+                        type="text"
+                        value={buyerName}
+                        onChange={(e) => setBuyerName(e.target.value)}
+                        placeholder="VD: Nguyễn Văn A"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-[var(--text-main)] mb-1">
+                        Số điện thoại liên hệ (tùy chọn)
+                      </label>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="VD: 0901234567"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                      />
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Submit Buttons */}
               <div className="flex items-center gap-3 pt-3">
@@ -478,4 +696,3 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
     </div>
   );
 };
-

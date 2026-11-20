@@ -68,6 +68,7 @@ export interface WalletTransactionDto {
   status: string;
   description: string;
   referenceId?: string | null;
+  paymentId?: string | null;
   bankName?: string | null;
   bankAccountNumber?: string | null;
   bankAccountHolder?: string | null;
@@ -1834,6 +1835,7 @@ export class ApiWalletService implements WalletService {
       balanceAfter: Number(dto.balanceAfter),
       timestamp: dto.createdAt,
       referenceCode: dto.referenceId || undefined,
+      paymentId: dto.paymentId || undefined,
       paymentMethod: dto.bankName ? `${dto.bankName} - ${dto.bankAccountNumber}` : (type === 'topup' ? 'Cổng thanh toán / Ngân hàng' : 'Ví SPACEIN'),
     };
   }

@@ -176,6 +176,11 @@ export function getVnpayResponseDescription(code?: string | null): string {
 export type ReceiptStatus = 'Issued' | 'Cancelled' | 'Expired';
 
 /**
+ * Phân loại hóa đơn VAT: Doanh nghiệp hoặc Khách lẻ (Cá nhân)
+ */
+export type VatInvoiceType = 'Corporate' | 'Individual';
+
+/**
  * Biên nhận thanh toán điện tử (Payment Receipt DTO)
  */
 export interface PaymentReceiptDto {
@@ -183,15 +188,24 @@ export interface PaymentReceiptDto {
   receiptNumber: string;
   paymentId: string;
   transactionReference: string;
+  orderReferenceId?: string | null;
+  preTaxAmount: number;
+  vatRate: number;
+  vatAmount: number;
   amount: number;
+  paymentMethod?: PaymentMethod | string;
+  paymentType?: PaymentType | string;
   payerName?: string | null;
   licensePlate?: string | null;
   parkingLotName?: string | null;
-  issuedAt: string;
+  issuedAtUtc: string;
+  /** Backward compatibility alias */
+  issuedAt?: string;
   status: ReceiptStatus;
   cancellationReason?: string | null;
   cancelledAt?: string | null;
   notes?: string | null;
+  receiptUrl?: string;
 }
 
 /**
@@ -210,42 +224,55 @@ export interface CreateReceiptRequest {
 export type VatInvoiceStatus = 'Issued' | 'Adjusted' | 'Replaced' | 'Cancelled';
 
 /**
- * Chi tiết hóa đơn điện tử GTGT chuẩn Nghị định 123 / Thông tư 78
+ * Chi tiết hóa đơn điện tử GTGT chuẩn Nghị định 123 / Thông tư 78 (Doanh nghiệp & Khách lẻ)
  */
 export interface VatInvoiceDto {
   id: string;
   invoiceNumber: string;
   invoiceSerial: string;
+  invoiceType?: VatInvoiceType;
   paymentId: string;
-  transactionReference: string;
+  receiptId?: string | null;
+  userId?: string | null;
+  /** Optional backward compatibility alias */
+  transactionReference?: string;
   sellerName: string;
   sellerTaxCode: string;
   sellerAddress: string;
   sellerPhone?: string | null;
-  buyerCompanyName: string;
-  buyerTaxCode: string;
-  buyerAddress: string;
+  buyerCompanyName?: string | null;
+  buyerTaxCode?: string | null;
+  buyerAddress?: string | null;
   buyerEmail: string;
   buyerName?: string | null;
-  amountBeforeTax: number;
+  buyerPhone?: string | null;
+  buyerCitizenId?: string | null;
+  preTaxAmount?: number;
+  /** Backward compatibility alias */
+  amountBeforeTax?: number;
   vatRate: number;
   vatAmount: number;
   totalAmount: number;
   amountInWords: string;
   status: VatInvoiceStatus;
-  issuedAt: string;
+  issuedAtUtc?: string;
+  /** Backward compatibility alias */
+  issuedAt?: string;
+  invoiceUrl?: string;
 }
 
 /**
- * Yêu cầu xuất hóa đơn điện tử GTGT
+ * Yêu cầu xuất hóa đơn điện tử GTGT (hỗ trợ cả Khách lẻ và Doanh nghiệp)
  */
 export interface CreateVatInvoiceRequest {
-  buyerCompanyName: string;
-  buyerTaxCode: string;
-  buyerAddress: string;
+  invoiceType: VatInvoiceType;
+  buyerCompanyName?: string;
+  buyerTaxCode?: string;
+  buyerAddress?: string;
   buyerEmail: string;
   buyerName?: string;
-  vatRate?: number;
+  buyerPhone?: string;
+  buyerCitizenId?: string;
 }
 
 /**
