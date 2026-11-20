@@ -190,7 +190,7 @@ describe('AuthContainer – remaining flows (AAA Pattern)', () => {
       typeOtp('123456');
 
       // Assert
-      await waitFor(() => expect(path()).toBe('/find'), { timeout: 3000 });
+      await waitFor(() => expect(path()).toBe('/'), { timeout: 3000 });
     });
 
     it.each([
@@ -338,7 +338,7 @@ describe('AuthContainer – remaining flows (AAA Pattern)', () => {
       signIn();
 
       // Assert
-      await waitFor(() => expect(path()).toBe('/find'), { timeout: 3000 });
+      await waitFor(() => expect(path()).toBe('/'), { timeout: 3000 });
       expect(onClose).toHaveBeenCalledOnce();
     });
 

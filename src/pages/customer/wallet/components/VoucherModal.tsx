@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Copy, Check, TicketPercent } from 'lucide-react';
 import { toast } from 'sonner';
+import { mockParkingVouchers } from '../mockParkingVouchers';
 
 interface VoucherModalProps {
   isOpen: boolean;
@@ -11,30 +12,6 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   if (!isOpen) return null;
-
-  const vouchers = [
-    {
-      code: 'SPACEIN20K',
-      discount: 'Giảm 20.000 ₫',
-      desc: 'Áp dụng cho lượt gửi xe đầu tuần tại tất cả các bãi đỗ SPACEIN',
-      expiry: 'Hạn dùng: 30/11/2026',
-      minOrder: 'Đơn từ 40.000 ₫',
-    },
-    {
-      code: 'HAMC50',
-      discount: 'Giảm 50%',
-      desc: 'Ưu đãi dành riêng cho khách hàng gửi xe tại Bãi xe ngầm C (Lê Duẩn)',
-      expiry: 'Hạn dùng: 15/12/2026',
-      minOrder: 'Tối đa giảm 30.000 ₫',
-    },
-    {
-      code: 'VNPAY5K',
-      discount: 'Giảm 5.000 ₫',
-      desc: 'Giảm trực tiếp khi thanh toán tiền giữ xe bằng SPACEIN PAY',
-      expiry: 'Hạn dùng: Vô thời hạn',
-      minOrder: 'Mọi đơn đặt chỗ',
-    },
-  ];
 
   const handleCopy = (code: string) => {
     navigator.clipboard.writeText(code);
@@ -67,7 +44,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
 
         {/* Voucher List */}
         <div className="p-4 sm:p-5 space-y-3 overflow-y-auto">
-          {vouchers.map((v) => (
+          {mockParkingVouchers.map((v) => (
             <div
               key={v.code}
               className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between gap-3 relative overflow-hidden group hover:border-[var(--primary)] transition-all"

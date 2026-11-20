@@ -179,12 +179,13 @@ export const isUserRole = (role?: string | null): boolean => {
   return lower === 'user';
 };
 
-/** Trang chủ theo vai trò: Admin → /admin, Manager (chủ bãi) → /manager (dashboard), Staff → /check-in-out, còn lại → trang tìm bãi (/find). */
+/** Trang mặc định sau đăng nhập theo vai trò. */
 export const homePathForRole = (role?: string | null): string => {
   const lower = role?.toLowerCase();
   if (lower === 'admin') return '/admin';
   if (lower === 'manager') return '/manager';
   if (lower === 'staff') return '/check-in-out';
+  if (lower === 'user') return '/';
   return '/find';
 };
 

@@ -10,6 +10,7 @@ import BottomNavigationBar from './components/common/BottomNavigationBar';
 import NotificationListener from './components/notifications/NotificationListener';
 
 const LandingPage = lazy(() => import('./pages/customer/LandingPage'));
+const CustomerHomePage = lazy(() => import('./pages/customer/CustomerHomePage'));
 const UserProfilePage = lazy(() => import('./pages/customer/UserProfilePage'));
 const VehiclesPage = lazy(() => import('./pages/customer/VehiclesPage'));
 const LotOverviewPage = lazy(() => import('./pages/customer/LotOverviewPage'));
@@ -63,7 +64,7 @@ const LotsIndexRoute: React.FC = () => {
 /**
  * Route khởi động cho trang gốc (/):
  * - Admin đã đăng nhập → /admin; Manager (chủ bãi) → /manager (dashboard); Staff → /check-in-out.
- * - Khách vãng lai hoặc khách hàng: Hiển thị LandingPage giới thiệu dịch vụ.
+ * - Khách hàng: trang chủ đặt chỗ. Khách vãng lai: trang giới thiệu dịch vụ.
  */
 const StartupRoute: React.FC = () => {
   const { isLoggedIn, role, accessToken } = useUserStore();
@@ -74,7 +75,7 @@ const StartupRoute: React.FC = () => {
   if (isLoggedIn && effectiveRole === 'staff') {
     return <Navigate to="/check-in-out" replace />;
   }
-  return <LandingPage />;
+  return effectiveRole === 'user' ? <CustomerHomePage /> : <LandingPage />;
 };
 
 // Navi is mounted once for every customer/guest page so the chat survives navigation; management areas and staff/admin/manager accounts never see it.
