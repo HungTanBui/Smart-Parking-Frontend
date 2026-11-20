@@ -128,37 +128,16 @@ describe('LoyaltyPointCard Component', () => {
     expect(progressBarSilver).toBeInTheDocument();
   });
 
-  it('triggers points simulation adjustments and quick tier jumps', () => {
-    const onAdjust = vi.fn();
-    const onSet = vi.fn();
-
+  it('renders real loyalty policy summary without simulation controls', () => {
     render(
       <LoyaltyPointCard
         wallet={mockWallet}
         onRedeemPoints={vi.fn()}
-        onAdjustPoints={onAdjust}
-        onSetPoints={onSet}
       />
     );
 
-    // Click +100
-    fireEvent.click(screen.getByRole('button', { name: '+100' }));
-    expect(onAdjust).toHaveBeenCalledWith(100);
-
-    // Click -500
-    fireEvent.click(screen.getByRole('button', { name: '-500' }));
-    expect(onAdjust).toHaveBeenCalledWith(-500);
-
-    // Click quick preset Silver
-    fireEvent.click(screen.getByRole('button', { name: 'Silver' }));
-    expect(onSet).toHaveBeenCalledWith(500);
-
-    // Click quick preset Gold
-    fireEvent.click(screen.getByRole('button', { name: 'Gold' }));
-    expect(onSet).toHaveBeenCalledWith(1000);
-
-    // Click quick preset Premium
-    fireEvent.click(screen.getByRole('button', { name: 'Premium' }));
-    expect(onSet).toHaveBeenCalledWith(2000);
+    expect(screen.getByText(/10\.000 đ = 1 điểm/)).toBeInTheDocument();
+    expect(screen.getByText(/1\.250 pts tích lũy/)).toBeInTheDocument();
+    expect(screen.queryByText(/Giả lập điểm/)).not.toBeInTheDocument();
   });
 });

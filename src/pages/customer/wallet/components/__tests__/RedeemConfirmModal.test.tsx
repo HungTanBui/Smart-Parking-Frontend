@@ -18,8 +18,8 @@ describe('RedeemConfirmModal Component', () => {
     render(<RedeemConfirmModal isOpen={true} onClose={vi.fn()} />);
 
     expect(screen.getByText('Đổi ưu đãi điểm thưởng')).toBeInTheDocument();
-    expect(screen.getByText('Voucher giảm 20.000 đ đỗ xe')).toBeInTheDocument();
-    expect(screen.getByText('Voucher giảm 50.000 đ đỗ xe')).toBeInTheDocument();
+    expect(screen.getByText('Đổi 20.000 đ vào Ví SPACEIN')).toBeInTheDocument();
+    expect(screen.getByText('Đổi 50.000 đ vào Ví SPACEIN')).toBeInTheDocument();
   });
 
   it('prompts confirmation dialog before executing point redemption', () => {

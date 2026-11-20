@@ -66,7 +66,7 @@ describe('WalletPage Integration', () => {
     fireEvent.click(redeemBtn);
 
     expect(await screen.findByText('Đổi ưu đãi điểm thưởng')).toBeInTheDocument();
-    expect(screen.getByText('Voucher giảm 20.000 đ đỗ xe')).toBeInTheDocument();
+    expect(screen.getByText('Đổi 20.000 đ vào Ví SPACEIN')).toBeInTheDocument();
 
     // Select reward 200 pts
     const selectBtn = screen.getByRole('button', { name: /200 pts/ });
