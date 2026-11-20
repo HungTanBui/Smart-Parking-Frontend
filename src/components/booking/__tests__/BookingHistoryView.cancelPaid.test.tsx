@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import BookingHistoryView from '../BookingHistoryView';
 import { bookingService } from '@/services/api/booking.service';
+import { paymentService } from '@/services/api/payment.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import { useUserStore } from '@/stores/useUserStore';
+import { useWalletStore } from '@/stores/useWalletStore';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const p = (n: number) => String(n).padStart(2, '0');
 const at = (offsetMs: number) => {
@@ -24,10 +26,16 @@ const mk = (over: Partial<BookingReservation> = {}): BookingReservation => ({
   totalFee: 50000, status: 'confirmed', paymentStatus: 'paid', ...at(5 * 3600_000), ...over,
 });
 
-const load = (items: BookingReservation[]) =>
-  vi.spyOn(bookingService, 'getMyBookings').mockResolvedValue({
-    items, totalCount: items.length, page: 1, pageSize: 10, totalPages: 1,
+const load = (items: BookingReservation[], totalCount = items.length, page = 1, totalPages = 1) => {
+  vi.spyOn(bookingService, 'getMyBookingSummary').mockResolvedValue(null);
+  return vi.spyOn(bookingService, 'getMyBookings').mockResolvedValue({
+    items,
+    totalCount,
+    page,
+    pageSize: 10,
+    totalPages,
   } as never);
+};
 
 describe('BookingHistoryView paid-booking cancellation', () => {
   beforeEach(() => {
@@ -82,5 +90,397 @@ describe('BookingHistoryView paid-booking cancellation', () => {
     render(<BookingHistoryView onContinuePayment={vi.fn()} />);
     await screen.findByText('RES-1');
     expect(screen.queryByRole('button', { name: 'Huỷ vé RES-1' })).toBeNull();
+  });
+});
+
+describe('BookingHistoryView status-based actions and modals', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    useUserStore.setState({ isLoggedIn: true, role: 'user' });
+  });
+
+  it('shows pay, cancel, and live countdown clock for pending_payment without paid Huỷ vé or demo controls', async () => {
+    const onContinuePayment = vi.fn();
+    load([
+      mk({
+        id: 'p1',
+        bookingCode: 'RES-PAY',
+        status: 'pending_payment',
+        paymentStatus: 'unpaid',
+        paymentExpiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    ]);
+
+    render(<BookingHistoryView onContinuePayment={onContinuePayment} />);
+    const payBtn = await screen.findByRole('button', { name: /Tiếp tục thanh toán/i });
+    expect(payBtn).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Hủy đặt chỗ RES-PAY' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /huỷ vé/i })).toBeNull();
+    expect(screen.queryByText(/Demo:/i)).toBeNull();
+    expect(screen.getByTestId('payment-countdown').textContent).toMatch(/Còn \d{2}:\d{2}/);
+
+    fireEvent.click(payBtn);
+    expect(onContinuePayment).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Invoice and Huỷ vé (without QR) for confirmed booking and opens Invoice dialog', async () => {
+    load([mk({ id: 'c1', bookingCode: 'RES-CONF', status: 'confirmed', paymentStatus: 'paid' })]);
+    render(<BookingHistoryView onContinuePayment={vi.fn()} />);
+
+    const invBtn = await screen.findByRole('button', { name: 'Xem hoá đơn RES-CONF' });
+    expect(screen.getByRole('button', { name: 'Huỷ vé RES-CONF' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Xem mã QR RES-CONF' })).toBeNull();
+
+    fireEvent.click(invBtn);
+    expect(screen.getByRole('dialog', { name: /Hoá đơn đặt chỗ RES-CONF/i })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows QR and Invoice actions (without Extend or Huỷ vé) for active booking and opens QR dialog', async () => {
+    load([mk({ id: 'a1', bookingCode: 'RES-ACT', status: 'active', paymentStatus: 'paid', ...at(-30 * 60_000) })]);
+
+    render(<BookingHistoryView onContinuePayment={vi.fn()} />);
+
+    const qrBtn = await screen.findByRole('button', { name: 'Xem mã QR RES-ACT' });
+    expect(screen.getByRole('button', { name: 'Xem hoá đơn RES-ACT' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Gia hạn/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /huỷ vé/i })).toBeNull();
+
+    fireEvent.click(qrBtn);
+    expect(screen.getByRole('dialog', { name: /Vé QR check-in RES-ACT/i })).toBeDefined();
+  });
+
+  it('removes Hoàn thành filter and shows Invoice + Rebook for paid expired vs Rebook only for canceled', async () => {
+    const onRebook = vi.fn();
+    load([
+      mk({ id: 'x1', bookingCode: 'RES-CAN', status: 'canceled', paymentStatus: 'unpaid' }),
+      mk({ id: 'e1', bookingCode: 'RES-EXP', status: 'expired', paymentStatus: 'paid', ...at(-6 * 3600_000) }),
+    ]);
+
+    render(<BookingHistoryView onContinuePayment={vi.fn()} onRebook={onRebook} />);
+
+    const rebookCanBtn = await screen.findByRole('button', { name: 'Đặt lại RES-CAN' });
+    expect(screen.queryByRole('button', { name: 'Hoàn thành' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem hoá đơn RES-EXP' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Đặt lại RES-EXP' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Xem chi tiết/i })).toBeNull();
+    expect(screen.getByText('Chưa thanh toán')).toBeDefined();
+
+    fireEvent.click(rebookCanBtn);
+    expect(onRebook).toHaveBeenCalledWith(expect.objectContaining({ id: 'x1' }));
+  });
+
+  it('renders separate EV tags for EV slots vs EV vehicles without mislabeling gas cars on EV slots', async () => {
+    load([
+      mk({
+        id: 'ev1',
+        bookingCode: 'RES-EV-SLOT-GAS',
+        slotCode: 'EV-01',
+        slotType: 'ev',
+        licensePlate: '51H-111.11',
+        vehicleModel: 'Toyota Camry',
+      }),
+      mk({
+        id: 'ev2',
+        bookingCode: 'RES-STD-SLOT-EV',
+        slotCode: 'A-02',
+        slotType: 'standard',
+        licensePlate: '51K-999.99',
+      }),
+    ]);
+
+    render(
+      <BookingHistoryView
+        onContinuePayment={vi.fn()}
+        vehicles={[
+          {
+            id: 'v-ev',
+            userId: 'u1',
+            licensePlate: '51K-999.99',
+            type: 'ev',
+            brand: 'VinFast',
+            model: 'VF 8',
+          } as any,
+        ]}
+      />
+    );
+
+    await screen.findByText('RES-EV-SLOT-GAS');
+    expect(screen.getAllByText('Ô sạc EV')).toHaveLength(1);
+    expect(screen.getAllByText('Xe điện EV')).toHaveLength(1);
+    expect(screen.getByText('VinFast VF 8')).toBeDefined();
+  });
+
+  it('shows green Đã hủy đơn (đã hoàn tiền) vs green Đã hủy đơn + red (không hoàn tiền) for paid cancellations', async () => {
+    const futureStart = at(5 * 3600_000);
+    const soonStart = at(30 * 60_000);
+    load([
+      mk({
+        id: 'c-ref',
+        bookingCode: 'RES-CANCEL-REF',
+        status: 'canceled',
+        paymentStatus: 'refunded',
+        cancellationRefundPercent: 100,
+        confirmedAt: new Date(Date.now() - 3600_000).toISOString(),
+        ...futureStart,
+      }),
+      mk({
+        id: 'c-noref',
+        bookingCode: 'RES-CANCEL-NOREF',
+        status: 'canceled',
+        paymentStatus: 'paid',
+        cancellationRefundPercent: 0,
+        confirmedAt: new Date(Date.now() - 3600_000).toISOString(),
+        ...soonStart,
+      }),
+    ]);
+
+    render(<BookingHistoryView onContinuePayment={vi.fn()} />);
+
+    const refundedLabel = await screen.findByText('Đã hủy đơn (đã hoàn tiền)');
+    expect(refundedLabel.className).toContain('text-emerald-600');
+
+    const partialGreen = screen.getByText('Đã hủy đơn');
+    const partialRed = screen.getByText('(không hoàn tiền)');
+    expect(partialGreen.className).toContain('text-emerald-600');
+    expect(partialRed.className).toContain('text-rose-600');
+  });
+
+  it('filters strictly by effective lifecycle status across all 5 status tabs', async () => {
+    const mixed = [
+      mk({
+        id: 'f-pend',
+        bookingCode: 'RES-F-PEND',
+        status: 'pending_payment',
+        paymentStatus: 'unpaid',
+        paymentExpiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+        ...at(2 * 3600_000),
+      }),
+      mk({
+        id: 'f-conf',
+        bookingCode: 'RES-F-CONF',
+        status: 'confirmed',
+        paymentStatus: 'paid',
+        ...at(3 * 3600_000),
+      }),
+      mk({
+        id: 'f-act',
+        bookingCode: 'RES-F-ACT',
+        status: 'active',
+        paymentStatus: 'paid',
+        ...at(-30 * 60_000),
+      }),
+      mk({
+        id: 'f-exp-paid',
+        bookingCode: 'RES-F-EXP-PAID',
+        status: 'confirmed',
+        paymentStatus: 'paid',
+        ...at(-8 * 3600_000),
+      }),
+      mk({
+        id: 'f-can',
+        bookingCode: 'RES-F-CAN',
+        status: 'canceled',
+        paymentStatus: 'unpaid',
+        ...at(-12 * 3600_000),
+      }),
+      mk({
+        id: 'f-exp-unpaid',
+        bookingCode: 'RES-F-EXP-UNPAID',
+        status: 'expired',
+        paymentStatus: 'unpaid',
+        ...at(-14 * 3600_000),
+      }),
+    ];
+    load(mixed);
+
+    render(<BookingHistoryView onContinuePayment={vi.fn()} />);
+    await screen.findByText('RES-F-PEND');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chờ gửi xe' }));
+    await waitFor(() => expect(screen.queryByText('RES-F-EXP-PAID')).toBeNull());
+    expect(screen.getByText('RES-F-CONF')).toBeDefined();
+    expect(screen.queryByText('RES-F-ACT')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đang hoạt động' }));
+    await waitFor(() => expect(screen.queryByText('RES-F-CONF')).toBeNull());
+    expect(screen.getByText('RES-F-ACT')).toBeDefined();
+    expect(screen.queryByText('RES-F-EXP-PAID')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hết hạn' }));
+    await waitFor(() => expect(screen.queryByText('RES-F-ACT')).toBeNull());
+    expect(screen.getByText('RES-F-EXP-PAID')).toBeDefined();
+    expect(screen.queryByText('RES-F-EXP-UNPAID')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đã hủy' }));
+    await waitFor(() => expect(screen.queryByText('RES-F-EXP-PAID')).toBeNull());
+    expect(screen.getByText('RES-F-CAN')).toBeDefined();
+    expect(screen.getByText('RES-F-EXP-UNPAID')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chờ thanh toán' }));
+    await waitFor(() => expect(screen.queryByText('RES-F-CAN')).toBeNull());
+    expect(screen.getByText('RES-F-PEND')).toBeDefined();
+  });
+
+  it('uses getMyBookingSummary for KPI totals and reports Wallet vs CashCounter cancel settlement', async () => {
+    const fetchWallet = vi.fn().mockResolvedValue(undefined);
+    const fetchTransactions = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(useWalletStore, 'getState').mockReturnValue({
+      ...useWalletStore.getState(),
+      fetchWallet,
+      fetchTransactions,
+    });
+
+    vi.spyOn(bookingService, 'getMyBookingSummary').mockResolvedValue({
+      total: 12,
+      pendingPayment: 2,
+      confirmed: 3,
+      active: 1,
+      expired: 4,
+      cancelled: 2,
+    });
+    const listSpy = vi.spyOn(bookingService, 'getMyBookings').mockResolvedValue({
+      items: [
+        mk({ id: 'w1', bookingCode: 'RES-WALLET', totalFee: 70000 }),
+        mk({ id: 'c1', bookingCode: 'RES-CASH', totalFee: 90000 }),
+      ],
+      totalCount: 2,
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    } as never);
+
+    vi.spyOn(bookingService, 'cancelBooking')
+      .mockResolvedValueOnce(
+        mk({
+          id: 'w1',
+          bookingCode: 'RES-WALLET',
+          status: 'canceled',
+          cancellationRefundPercent: 100,
+          refundAmount: 70000,
+          refundChannel: 'Wallet',
+        })
+      )
+      .mockResolvedValueOnce(
+        mk({
+          id: 'c1',
+          bookingCode: 'RES-CASH',
+          status: 'canceled',
+          cancellationRefundPercent: 100,
+          refundAmount: 90000,
+          refundChannel: 'CashCounter',
+        })
+      );
+
+    render(<BookingHistoryView onContinuePayment={vi.fn()} />);
+
+    await screen.findByText('RES-WALLET');
+    expect(screen.getByText('12')).toBeDefined();
+    expect(screen.getByText('4')).toBeDefined(); // 3 confirmed + 1 active
+    expect(screen.getByText('6')).toBeDefined(); // 4 expired + 2 cancelled
+
+    fireEvent.click(screen.getByRole('button', { name: 'Huỷ vé RES-WALLET' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
+    expect((await screen.findByRole('status')).textContent).toMatch(/70\.000 đ đã được hoàn vào ví SPACEIN/);
+    expect(fetchWallet).toHaveBeenCalledTimes(1);
+    expect(fetchTransactions).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Huỷ vé RES-CASH' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
+    expect((await screen.findByRole('status')).textContent).toMatch(/hoàn tiền mặt 90\.000 đ tại quầy/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đang hoạt động' }));
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ status: 'active', page: 1, pageSize: 10 }))
+    );
+  });
+
+  it('looks up payment by reservation id before bookingCode for VAT invoice and renders ellipsis pagination', async () => {
+    load(
+      Array.from({ length: 10 }, (_, idx) =>
+        mk({ id: `guid-${idx + 1}`, bookingCode: `RES-P-${idx + 1}`, totalFee: 30000 })
+      ),
+      120,
+      1,
+      12
+    );
+
+    const getPayRef = vi
+      .spyOn(paymentService, 'getPaymentByReference')
+      .mockRejectedValueOnce(new Error('404'));
+
+    render(<BookingHistoryView onContinuePayment={vi.fn()} />);
+
+    await screen.findByText('RES-P-1');
+    expect(screen.getByRole('button', { name: '12' })).toBeDefined();
+    expect(screen.getByText('…')).toBeDefined();
+    expect(screen.queryByRole('button', { name: '8' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem hoá đơn RES-P-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hoá đơn VAT' }));
+
+    await waitFor(() => expect(getPayRef.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(getPayRef.mock.calls[0][0]).toBe('guid-1');
+    expect(getPayRef.mock.calls[1][0]).toBe('RES-P-1');
+  });
+
+  it('splits layout into left history region and right stats/sort sidebar, reorders by sort, and resets filters', async () => {
+    const listSpy = load([
+      mk({ id: 's1', bookingCode: 'RES-MID', totalFee: 50000 }),
+      mk({ id: 's2', bookingCode: 'RES-LOW', totalFee: 20000 }),
+      mk({ id: 's3', bookingCode: 'RES-HIGH', totalFee: 120000 }),
+    ]);
+
+    render(<BookingHistoryView onContinuePayment={vi.fn()} />);
+
+    const listRegion = await screen.findByRole('region', { name: 'Danh sách lịch sử đặt chỗ' });
+    const sidebar = screen.getByRole('complementary', { name: 'Thống kê và bộ lọc đặt chỗ' });
+
+    expect(within(sidebar).getByText('Thống kê đặt chỗ')).toBeDefined();
+    expect(within(sidebar).getByText('Bộ lọc & Sắp xếp')).toBeDefined();
+    expect(within(listRegion).getAllByRole('article').map((el) => el.textContent)).toEqual([
+      expect.stringContaining('RES-MID'),
+      expect.stringContaining('RES-LOW'),
+      expect.stringContaining('RES-HIGH'),
+    ]);
+
+    const sortSelect = within(sidebar).getByRole('combobox', {
+      name: 'Sắp xếp lịch sử đặt chỗ',
+    }) as HTMLSelectElement;
+
+    fireEvent.change(sortSelect, { target: { value: 'fee_desc' } });
+    expect(within(listRegion).getAllByRole('article').map((el) => el.textContent)).toEqual([
+      expect.stringContaining('RES-HIGH'),
+      expect.stringContaining('RES-MID'),
+      expect.stringContaining('RES-LOW'),
+    ]);
+
+    fireEvent.change(sortSelect, { target: { value: 'fee_asc' } });
+    expect(within(listRegion).getAllByRole('article').map((el) => el.textContent)).toEqual([
+      expect.stringContaining('RES-LOW'),
+      expect.stringContaining('RES-MID'),
+      expect.stringContaining('RES-HIGH'),
+    ]);
+
+    const searchInput = within(sidebar).getByPlaceholderText(
+      'Tìm theo mã đặt chỗ, ô đỗ, biển số xe...'
+    ) as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: 'RES-HIGH' } });
+    fireEvent.click(within(sidebar).getByRole('button', { name: 'Chờ gửi xe' }));
+
+    const resetBtn = within(sidebar).getByRole('button', { name: 'Đặt lại bộ lọc' });
+    fireEvent.click(resetBtn);
+
+    expect(sortSelect.value).toBe('newest');
+    expect(searchInput.value).toBe('');
+    expect(
+      within(sidebar).getByRole('button', { name: 'Tất cả' }).getAttribute('aria-pressed')
+    ).toBe('true');
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: 'all', search: '', page: 1 })
+      )
+    );
   });
 });

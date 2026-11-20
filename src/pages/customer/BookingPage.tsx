@@ -1000,6 +1000,7 @@ const BookingCheckoutView: React.FC = () => {
           vehicleModel: selectedVehicle
             ? `${selectedVehicle.brand || ''} ${selectedVehicle.model || ''}`.trim() || selectedVehicle.nickname
             : undefined,
+          isEvVehicle: selectedVehicle ? isEvVehicle(selectedVehicle) : false,
           date: bookingDate,
           endDate,
           startTime,

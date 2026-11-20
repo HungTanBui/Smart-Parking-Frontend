@@ -12,6 +12,17 @@ export const BookingsPage: React.FC = () => {
     navigate(`/booking?resume=${encodeURIComponent(booking.id)}`);
   };
 
+  const handleRebook = (booking: BookingReservation) => {
+    const params = new URLSearchParams();
+    params.set('lotId', booking.lotId);
+    if (booking.lotName) params.set('lotName', booking.lotName);
+    if (booking.floorNumber !== undefined) params.set('floor', String(booking.floorNumber));
+    if (booking.floorName) params.set('floorName', booking.floorName);
+    if (booking.slotCode) params.set('slotCode', booking.slotCode);
+    if (booking.slotType) params.set('slotType', booking.slotType);
+    navigate(`/booking?${params.toString()}`);
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors font-sans">
       <LotDetailHeader activeTab="profile" />
@@ -39,6 +50,7 @@ export const BookingsPage: React.FC = () => {
         <BookingHistoryView
           onNewBookingClick={() => navigate('/find')}
           onContinuePayment={handleContinuePayment}
+          onRebook={handleRebook}
         />
       </main>
     </div>
