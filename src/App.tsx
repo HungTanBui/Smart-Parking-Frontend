@@ -31,6 +31,7 @@ const RegisterPage = lazy(() => import('./pages/customer/RegisterPage'));
 const FindParkingPage = lazy(() => import('./pages/customer/FindParkingPage'));
 const BookingPage = lazy(() => import('./pages/customer/BookingPage'));
 const BookingsPage = lazy(() => import('./pages/customer/BookingsPage'));
+const MonthlySubscriptionsPage = lazy(() => import('./pages/customer/MonthlySubscriptionsPage'));
 const StaffCheckInOutPage = lazy(() => import('./pages/staff/StaffCheckInOutPage'));
 const StaffSessionHistoryPage = lazy(() => import('./pages/staff/StaffSessionHistoryPage'));
 const StaffReservationsPage = lazy(() => import('./pages/staff/StaffReservationsPage'));
@@ -220,6 +221,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute allowedRoles={['admin', 'user']}>
           <BookingsPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/subscriptions"
+      element={
+        <ProtectedRoute allowedRoles={['admin', 'user']}>
+          <MonthlySubscriptionsPage />
         </ProtectedRoute>
       }
     />

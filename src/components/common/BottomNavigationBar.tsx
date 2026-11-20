@@ -15,7 +15,7 @@ import {
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
-export type BottomNavTab = 'home' | 'find' | 'history' | 'reservations' | 'vehicles' | 'profile' | 'map' | 'checkin' | 'shifts' | 'requests';
+export type BottomNavTab = 'home' | 'find' | 'history' | 'reservations' | 'subscriptions' | 'vehicles' | 'profile' | 'map' | 'checkin' | 'shifts' | 'requests';
 
 export interface BottomNavItem {
   id: BottomNavTab;
@@ -63,6 +63,7 @@ export const BottomNavigationBar: React.FC = () => {
 
     if (pathname === '/' || pathname === '/landing') return 'home';
     if (pathname.startsWith('/find') || pathname.startsWith('/lots')) return 'find';
+    if (pathname.startsWith('/subscriptions')) return 'subscriptions';
     if (pathname.startsWith('/history')) return 'history';
     if (pathname.startsWith('/vehicles') || pathname.startsWith('/cars')) return 'vehicles';
     if (pathname.startsWith('/profile') || pathname.startsWith('/wallet') || pathname.startsWith('/bookings')) return 'profile';
@@ -85,7 +86,10 @@ export const BottomNavigationBar: React.FC = () => {
         { id: 'home', label: 'Trang chủ', icon: Home, path: '/' },
         { id: 'find', label: 'Tìm bãi', icon: Compass, path: findPath },
         ...(isUser
-          ? [{ id: 'vehicles' as const, label: 'Xe', icon: Car, path: '/vehicles' }]
+          ? [
+              { id: 'subscriptions' as const, label: 'Vé tháng', icon: CalendarCheck, path: '/subscriptions' },
+              { id: 'vehicles' as const, label: 'Xe', icon: Car, path: '/vehicles' },
+            ]
           : []),
         { id: 'profile', label: 'Tôi', icon: User, path: '/profile' },
       ];
