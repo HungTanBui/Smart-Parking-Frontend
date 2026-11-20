@@ -6,20 +6,10 @@ export type BookingStatus =
   | 'canceled'
   | 'cancelled';
 
-export interface BookingPaymentInfo {
-  bankName: string;
-  accountName: string;
-  accountNumber: string;
-  amount: number;
-  transferContent: string;
-  qrUrl: string;
-}
-
 export interface BookingReservation {
   id: string;
   bookingCode: string;
   userId?: string;
-  userName?: string;
   lotId: string;
   lotName?: string;
   lotAddress?: string;
@@ -36,19 +26,21 @@ export interface BookingReservation {
   endDate?: string; // YYYY-MM-DD (end date)
   startTime: string; // HH:mm
   endTime: string; // HH:mm
+  startTimeIso?: string; // Exact ISO 8601 UTC start timestamp from BE
+  endTimeIso?: string; // Exact ISO 8601 UTC end timestamp from BE
   durationHours?: number;
-  estimatedParkingFee?: number;
   totalFee: number;
   status?: BookingStatus;
   paymentStatus?: 'unpaid' | 'paid' | 'refunded';
   paymentMethod?: 'VietQR' | 'ePass' | 'MoMo' | string;
   paymentExpiresAt?: string; // ISO 8601 string (15 mins from creation)
   remainingSeconds?: number; // Countdown seconds from backend (e.g. 900)
-  payment?: BookingPaymentInfo;
   createdAt?: string; // ISO 8601 string
   confirmedAt?: string; // ISO 8601 string
   cancelledAt?: string; // ISO 8601 string
-  qrCheckinCode?: string; // Voucher check-in code
+  cancellationRefundPercent?: number | null;
+  refundAmount?: number | null;
+  refundChannel?: 'Wallet' | 'CashCounter' | 'WalletAndCash' | 'None' | string | null;
 }
 
 export interface CreateBookingDto {
@@ -61,7 +53,7 @@ export interface CreateBookingDto {
   slotType?: 'standard' | 'ev';
   vehicleId: string;
   licensePlate: string;
-  contactPhone: string;
+  contactPhone?: string;
   vehicleModel?: string;
   isEvVehicle?: boolean;
   bookingType?: 'hourly' | 'monthly';
@@ -70,6 +62,15 @@ export interface CreateBookingDto {
   endDate?: string; // End date
   startTime: string;
   endTime: string;
+}
+
+export interface BookingHistorySummary {
+  total: number;
+  pendingPayment: number;
+  confirmed: number;
+  active: number;
+  expired: number;
+  cancelled: number;
 }
 
 export interface BookingHistoryFilter {
@@ -94,32 +95,32 @@ export const BOOKING_STATUS_CONFIG: Record<
 > = {
   pending_payment: {
     label: 'Chờ thanh toán',
-    badgeClass: 'bg-[var(--status-warning-bg)] text-[var(--status-warning)]',
+    badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
     borderClass: 'border-amber-500/30',
   },
   confirmed: {
     label: 'Chờ gửi xe',
-    badgeClass: 'bg-[var(--status-success-bg)] text-[var(--status-success)]',
-    borderClass: 'border-amber-500/30',
+    badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
+    borderClass: 'border-emerald-500/30',
   },
   active: {
-    label: 'Đang gửi xe',
-    badgeClass: 'bg-[var(--status-info-bg)] text-[var(--status-info)]',
+    label: 'Đang hoạt động',
+    badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',
     borderClass: 'border-blue-500/30',
   },
   canceled: {
     label: 'Đã hủy',
-    badgeClass: 'bg-[var(--status-error-bg)] text-[var(--status-error)]',
+    badgeClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',
     borderClass: 'border-rose-500/30',
   },
   cancelled: {
     label: 'Đã hủy',
-    badgeClass: 'bg-[var(--status-error-bg)] text-[var(--status-error)]',
+    badgeClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',
     borderClass: 'border-rose-500/30',
   },
   expired: {
     label: 'Hết hạn',
-    badgeClass: 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]',
+    badgeClass: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/20',
     borderClass: 'border-slate-500/30',
   },
 };

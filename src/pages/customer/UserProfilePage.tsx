@@ -396,6 +396,16 @@ const UserProfilePage: React.FC = () => {
                   <BookingHistoryView
                     onNewBookingClick={() => navigate('/find')}
                     onContinuePayment={(booking) => navigate(`/booking?resume=${encodeURIComponent(booking.id)}`)}
+                    onRebook={(booking) => {
+                      const params = new URLSearchParams();
+                      params.set('lotId', booking.lotId);
+                      if (booking.lotName) params.set('lotName', booking.lotName);
+                      if (booking.floorNumber !== undefined) params.set('floor', String(booking.floorNumber));
+                      if (booking.floorName) params.set('floorName', booking.floorName);
+                      if (booking.slotCode) params.set('slotCode', booking.slotCode);
+                      if (booking.slotType) params.set('slotType', booking.slotType);
+                      navigate(`/booking?${params.toString()}`);
+                    }}
                   />
                 )}
                 {canViewNotifications && <NotificationsTab isActive={activeSection === 'notifications'} />}

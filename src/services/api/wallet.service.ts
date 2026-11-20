@@ -1517,7 +1517,15 @@ export class ApiWalletService implements WalletService {
   }
 
   public async refund(txId: string, reason: string): Promise<WalletResult<WalletTransaction>> {
-    return this.mockService.refund(txId, reason);
+    return walletMockEnabled()
+      ? this.mockService.refund(txId, reason)
+      : {
+          ok: false,
+          error: {
+            code: 'UNKNOWN',
+            message: 'Hoàn tiền được xử lý tự động qua hệ thống khi huỷ đặt chỗ.',
+          },
+        };
   }
 
   public async withdraw(input: WithdrawInput): Promise<WalletResult<WalletTransaction>> {

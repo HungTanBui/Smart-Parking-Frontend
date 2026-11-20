@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { profileService, UserData } from '../../../services/mock/profileService';
-import { bookingService } from '@/services/api/booking.service';
+import { bookingService, getPaidCancellationRefundOutcome } from '@/services/api/booking.service';
 import { paymentService, PaymentTransactionResult } from '@/services/api/payment.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import { formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
@@ -112,9 +112,22 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
     if (!isActive) return [];
     return bookingList.map((b) => {
       const matchedPayment = paymentByOrderRef.get(b.id);
-      const isPaid = b.status === 'confirmed' || b.paymentStatus === 'paid';
       const isCancelled = b.status === 'canceled' || b.status === 'cancelled';
-      const statusText = isPaid ? 'Đã thanh toán' : isCancelled ? 'Đã hủy' : 'Chờ thanh toán';
+      const paidOutcome =
+        isCancelled && typeof getPaidCancellationRefundOutcome === 'function'
+          ? getPaidCancellationRefundOutcome(b)
+          : null;
+      const isRefunded = b.paymentStatus === 'refunded' || paidOutcome === 'refunded';
+      const isPaid = !isCancelled && (b.status === 'confirmed' || b.status === 'active' || b.paymentStatus === 'paid');
+      const statusText = isRefunded
+        ? 'Đã hoàn tiền'
+        : isCancelled
+        ? paidOutcome === 'no_refund'
+          ? 'Đã hủy (không hoàn tiền)'
+          : 'Đã hủy'
+        : isPaid
+        ? 'Đã thanh toán'
+        : 'Chờ thanh toán';
       const formattedDate = b.startDate
         ? formatToDdMmYy(b.startDate)
         : b.createdAt
@@ -162,7 +175,13 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
 
   const filteredTransactions = useMemo(() => {
     if (filterTab === 'paid') {
-      return allTransactions.filter((t) => !t.isDebt && t.status !== 'Đã hủy');
+      return allTransactions.filter(
+        (t) =>
+          !t.isDebt &&
+          t.status !== 'Đã hủy' &&
+          t.status !== 'Đã hoàn tiền' &&
+          !t.status.toLowerCase().includes('không hoàn')
+      );
     }
     if (filterTab === 'debt') {
       return allTransactions.filter((t) => t.isDebt);
@@ -246,7 +265,7 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
               }`}
               type="button"
             >
-              Đã thanh toán ({allTransactions.filter((t) => !t.isDebt && t.status !== 'Đã hủy').length})
+              Đã thanh toán ({allTransactions.filter((t) => !t.isDebt && t.status !== 'Đã hủy' && t.status !== 'Đã hoàn tiền' && !t.status.toLowerCase().includes('không hoàn')).length})
             </button>
             <button
               onClick={() => setFilterTab('debt')}
@@ -309,8 +328,12 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                             <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error font-label-badge text-[11px]">
                               {tx.status || 'Chưa thanh toán'}
                             </span>
-                          ) : tx.status === 'Đã hủy' ? (
+                          ) : tx.status === 'Đã hủy' || tx.status.toLowerCase().includes('không hoàn') ? (
                             <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 border border-rose-500/25 font-label-badge text-[11px]">
+                              {tx.status}
+                            </span>
+                          ) : tx.status === 'Đã hoàn tiền' ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 font-label-badge text-[11px]">
                               {tx.status}
                             </span>
                           ) : (

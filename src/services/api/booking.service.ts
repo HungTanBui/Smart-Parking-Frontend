@@ -1,11 +1,12 @@
 import { bookingApiClient as apiClient } from './apiClient';
 import { ParkingLotService } from './parking-lot.service';
-import { ParkingSpotService, normalizeSlotStatus } from './parking-spot.service';
+import { ParkingSpotService, normalizeSlotStatus, normalizeSlotType } from './parking-spot.service';
 import {
   BookingReservation,
   BookingStatus,
   CreateBookingDto,
   BookingHistoryFilter,
+  BookingHistorySummary,
   PagedBookingResult,
 } from '@/domain/entities/booking.entity';
 import { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
@@ -81,6 +82,14 @@ export function normalizeBookingSlotCode(slotCode?: string | null): string {
     .replace(/^(\d+|G|F\d+|B\d+)-/i, '')
     .replace(/[-\s]+/g, '')
     .toUpperCase();
+}
+
+/**
+ * Returns whether a slot code follows the EV charging bay naming convention (e.g., "EV-01", "EV02", "G-EV01").
+ */
+export function isEvSlotCode(slotCode?: string | null): boolean {
+  if (!slotCode) return false;
+  return /^EV\d*/i.test(normalizeBookingSlotCode(slotCode));
 }
 
 /**
@@ -172,6 +181,10 @@ export interface BackendReservationDto {
   totalAmount: number;
   confirmedAt?: string | null;
   cancelledAt?: string | null;
+  cancellationRefundPercent?: number | null;
+  createdAt?: string | null;
+  refundAmount?: number | null;
+  refundChannel?: string | null;
   bookingType?: string; // "Hourly" | "Monthly"
 }
 
@@ -201,28 +214,66 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
   const start = formatLocalDateTime(dto.startTime);
   const end = formatLocalDateTime(dto.endTime);
 
-  const rawStatus = (dto.status || '').toLowerCase();
+  const rawStatus = (dto.status || '').trim().toLowerCase();
   let status: BookingStatus = 'pending_payment';
   let paymentStatus: 'unpaid' | 'paid' | 'refunded' = 'unpaid';
+  let cancellationRefundPercent: number | null | undefined = dto.cancellationRefundPercent;
 
-  if (rawStatus === 'pending') {
+  if (
+    rawStatus === 'pending' ||
+    rawStatus === 'pending_payment' ||
+    rawStatus === 'payment_pending' ||
+    rawStatus === 'pendingpayment' ||
+    rawStatus === 'paymentpending'
+  ) {
     status = 'pending_payment';
     paymentStatus = 'unpaid';
-  } else if (rawStatus === 'confirmed') {
+  } else if (
+    rawStatus === 'confirmed' ||
+    rawStatus === 'parking_pending' ||
+    rawStatus === 'parkingpending'
+  ) {
     status = 'confirmed';
     paymentStatus = 'paid';
   } else if (rawStatus === 'cancelled' || rawStatus === 'canceled') {
     status = 'canceled';
-    paymentStatus = 'unpaid';
+    if (dto.confirmedAt) {
+      let resolvedRefundPercent: number;
+      if (typeof dto.cancellationRefundPercent === 'number') {
+        resolvedRefundPercent = dto.cancellationRefundPercent;
+      } else {
+        const startMs = Date.parse(dto.startTime);
+        const cancelledMs = dto.cancelledAt ? Date.parse(dto.cancelledAt) : Number.NaN;
+        resolvedRefundPercent =
+          Number.isFinite(startMs) && Number.isFinite(cancelledMs) && startMs - cancelledMs > ONE_HOUR_MS
+            ? 100
+            : 0;
+      }
+      paymentStatus = resolvedRefundPercent > 0 ? 'refunded' : 'paid';
+      cancellationRefundPercent = resolvedRefundPercent;
+    } else if ((dto.refundAmount ?? 0) > 0) {
+      paymentStatus = 'refunded';
+    } else {
+      paymentStatus = 'unpaid';
+    }
   } else if (rawStatus === 'expired') {
+    if (dto.confirmedAt) {
+      status = 'expired';
+      paymentStatus = 'paid';
+    } else {
+      status = 'canceled';
+      paymentStatus = (dto.refundAmount ?? 0) > 0 ? 'refunded' : 'unpaid';
+    }
+  } else if (rawStatus === 'completed') {
     status = 'expired';
-    paymentStatus = 'unpaid';
-  } else if (rawStatus === 'completed' || rawStatus === 'active') {
+    paymentStatus = 'paid';
+  } else if (rawStatus === 'active') {
     status = 'active';
     paymentStatus = 'paid';
   }
 
   const isMonthly = (dto.bookingType || '').toLowerCase() === 'monthly';
+  const normalizedVehicleType = (dto.vehicleType || '').trim().toLowerCase();
 
   return {
     id: dto.id,
@@ -230,11 +281,15 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
     lotId: dto.parkingLotId,
     lotName: dto.parkingLotName || undefined,
     slotCode: dto.slotCode,
+    slotType: isEvSlotCode(dto.slotCode) ? 'ev' : 'standard',
     licensePlate: dto.plateNumber,
+    isEvVehicle: normalizedVehicleType === 'ev' ? true : undefined,
     startDate: start.date,
     startTime: start.time,
     endDate: end.date,
     endTime: end.time,
+    startTimeIso: dto.startTime || undefined,
+    endTimeIso: dto.endTime || undefined,
     durationHours: bookingService.calculateDurationHoursWithDates(
       start.date,
       start.time,
@@ -247,8 +302,12 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
     paymentStatus,
     totalFee: dto.totalAmount,
     bookingType: isMonthly ? 'monthly' : 'hourly',
+    createdAt: dto.createdAt || undefined,
     confirmedAt: dto.confirmedAt || undefined,
     cancelledAt: dto.cancelledAt || undefined,
+    cancellationRefundPercent,
+    refundAmount: dto.refundAmount ?? null,
+    refundChannel: dto.refundChannel ?? null,
   };
 }
 
@@ -349,6 +408,8 @@ export const getBookingTimeRangeMs = (item: {
   endDate?: string;
   startTime?: string;
   endTime?: string;
+  startTimeIso?: string;
+  endTimeIso?: string;
   date?: string;
 }): { startMs: number; endMs: number; openMs: number } => {
   const parseDateTimeToMs = (dateStr?: string, timeStr?: string): number => {
@@ -367,8 +428,14 @@ export const getBookingTimeRangeMs = (item: {
     return new Date(`${isoDate}T${time}:00`).getTime();
   };
 
-  const startMs = parseDateTimeToMs(item.startDate || (item as any).date, item.startTime);
-  const endMs = parseDateTimeToMs(item.endDate || item.startDate || (item as any).date, item.endTime);
+  const isoStartMs = item.startTimeIso ? Date.parse(item.startTimeIso) : NaN;
+  const isoEndMs = item.endTimeIso ? Date.parse(item.endTimeIso) : NaN;
+  const startMs = Number.isFinite(isoStartMs)
+    ? isoStartMs
+    : parseDateTimeToMs(item.startDate || (item as any).date, item.startTime);
+  const endMs = Number.isFinite(isoEndMs)
+    ? isoEndMs
+    : parseDateTimeToMs(item.endDate || item.startDate || (item as any).date, item.endTime);
   const openMs = isNaN(startMs) ? NaN : startMs - 10 * 60 * 1000; // 10 minutes before start time
 
   return { startMs, endMs, openMs };
@@ -376,11 +443,11 @@ export const getBookingTimeRangeMs = (item: {
 
 /**
  * Returns the effective lifecycle status for history display:
- * - 'canceled': user canceled OR overdue payment (unpaid after 15m)
- * - 'confirmed': payment confirmed, before the active window
- * - 'active': payment confirmed and the reserved slot is occupied after check-in
- * - 'expired': payment confirmed and over end time of booking
- * - 'pending_payment': unpaid and within 15m payment countdown
+ * - 'pending_payment': unpaid and within payment expiry countdown
+ * - 'confirmed': payment confirmed, before the scheduled start time
+ * - 'active': paid booking currently within [startTime, endTime]
+ * - 'expired': expired or finished paid booking (past end time)
+ * - 'canceled': user canceled OR overdue/expired unpaid payment hold
  */
 export const getEffectiveBookingStatus = (
   item: BookingReservation,
@@ -390,22 +457,27 @@ export const getEffectiveBookingStatus = (
     return 'canceled';
   }
   const expiresAtMs = item.paymentExpiresAt ? new Date(item.paymentExpiresAt).getTime() : 0;
-  const isUnpaidExpired = item.paymentStatus === 'unpaid' && expiresAtMs > 0 && expiresAtMs < nowMs;
+  const isUnpaidExpired =
+    item.paymentStatus === 'unpaid' &&
+    (item.status === 'expired' || (expiresAtMs > 0 && expiresAtMs <= nowMs));
   if (isUnpaidExpired) {
     return 'canceled';
   }
 
-  if (item.paymentStatus === 'unpaid') {
+  if (item.paymentStatus === 'unpaid' || item.status === 'pending_payment') {
     return 'pending_payment';
   }
 
-  if (item.status === 'active') {
-    return 'active';
+  if (item.status === 'expired') {
+    return 'expired';
   }
 
-  const { endMs } = getBookingTimeRangeMs(item);
+  const { startMs, endMs } = getBookingTimeRangeMs(item);
   if (!isNaN(endMs) && nowMs > endMs) {
     return 'expired';
+  }
+  if (item.status === 'active' || (!isNaN(startMs) && nowMs >= startMs)) {
+    return 'active';
   }
   return 'confirmed';
 };
@@ -431,6 +503,41 @@ export const isPaidBookingCancellable = (item: BookingReservation, nowMs = Date.
   const { startMs } = getBookingTimeRangeMs(item);
   return !isNaN(startMs) && startMs - nowMs > CANCEL_CUTOFF_MS;
 };
+
+/**
+ * Determines whether a cancelled booking was paid beforehand and whether it qualified for a refund
+ * ('refunded' vs 'no_refund'). Returns null for unpaid bookings or non-cancelled bookings.
+ */
+export function getPaidCancellationRefundOutcome(
+  item: BookingReservation
+): 'refunded' | 'no_refund' | null {
+  if (item.status !== 'canceled' && item.status !== 'cancelled') {
+    return null;
+  }
+  const wasPaid =
+    item.paymentStatus === 'refunded' ||
+    item.paymentStatus === 'paid' ||
+    Boolean(item.confirmedAt);
+  if (!wasPaid) {
+    return null;
+  }
+  if (
+    item.paymentStatus === 'refunded' ||
+    (typeof item.cancellationRefundPercent === 'number' && item.cancellationRefundPercent > 0)
+  ) {
+    return 'refunded';
+  }
+  if (item.cancellationRefundPercent === 0) {
+    return 'no_refund';
+  }
+  if (item.cancelledAt) {
+    const cancelledAtMs = Date.parse(item.cancelledAt);
+    if (Number.isFinite(cancelledAtMs)) {
+      return getCancelRefundRule(item, cancelledAtMs).refundPercent > 0 ? 'refunded' : 'no_refund';
+    }
+  }
+  return 'no_refund';
+}
 
 export const bookingService = {
   /**
@@ -616,17 +723,12 @@ export const bookingService = {
     }
 
     const isMonthly = dto.bookingType === 'monthly';
-    const contactPhoneDigits = dto.contactPhone.replace(/\D/g, '');
-    const contactPhone = contactPhoneDigits.startsWith('84')
-      ? `0${contactPhoneDigits.slice(2)}`
-      : contactPhoneDigits;
 
     const requestBody = {
       parkingLotId: resolvedLotId,
       slotId: resolvedSlotId,
       plateNumber: dto.licensePlate.trim().toUpperCase(),
-      contactPhone,
-      vehicleType: null,
+      vehicleType: dto.isEvVehicle ? 'ev' : null,
       startTime: startTimeUtc,
       endTime: endTimeUtc,
       bookingType: isMonthly ? 'Monthly' : 'Hourly',
@@ -647,16 +749,15 @@ export const bookingService = {
     if (filter.page) query.set('page', String(filter.page));
     if (filter.pageSize) query.set('pageSize', String(filter.pageSize));
 
-    // Status filter mapping for BE enum: Pending, Confirmed, Cancelled, Expired, Completed
+    // Status filter mapping aligned with BE lifecycle query values: Pending, Confirmed, Active, Cancelled, Expired
     if (filter.status && filter.status !== 'all') {
       const s = filter.status.toLowerCase();
       let beStatus: string | undefined;
       if (s === 'pending_payment' || s === 'pending') beStatus = 'Pending';
       else if (s === 'confirmed') beStatus = 'Confirmed';
+      else if (s === 'active') beStatus = 'Active';
       else if (s === 'canceled' || s === 'cancelled') beStatus = 'Cancelled';
       else if (s === 'expired') beStatus = 'Expired';
-      else if (s === 'completed') beStatus = 'Completed';
-      else if (s === 'active') beStatus = 'Confirmed';
 
       if (beStatus) {
         query.set('status', beStatus);
@@ -687,7 +788,7 @@ export const bookingService = {
     const rawItems = res.data.items || [];
     const slotMetadataById = new Map<
       string,
-      { floorNumber?: number; floorName?: string; status: string }
+      { floorNumber?: number; floorName?: string; status: string; slotType: 'standard' | 'ev' }
     >();
     const lotIds = [...new Set(rawItems.map((item) => item.parkingLotId).filter(Boolean))];
 
@@ -701,10 +802,12 @@ export const bookingService = {
 
         for (const slot of slots) {
           const floor = floorsById.get(slot.floorId);
+          const isEvSlot = normalizeSlotType(slot.slotType) === 'ev' || isEvSlotCode(slot.slotCode);
           slotMetadataById.set(slot.id, {
             floorNumber: floor?.floorNumber,
             floorName: floor?.name,
             status: normalizeSlotStatus(slot.status),
+            slotType: isEvSlot ? 'ev' : 'standard',
           });
         }
       })
@@ -715,13 +818,22 @@ export const bookingService = {
       const slot = slotMetadataById.get(dto.slotId);
       if (!slot) return booking;
 
+      const nowMs = Date.now();
+      const startMs = Date.parse(dto.startTime);
+      const endMs = Date.parse(dto.endTime);
+      const inBookedWindow =
+        Number.isFinite(startMs) && Number.isFinite(endMs)
+          ? nowMs >= startMs && nowMs <= endMs
+          : false;
+
       return {
         ...booking,
         floorNumber: slot.floorNumber,
         floorName: slot.floorName,
-        // An occupied slot only means "parked" once the booking has started; before that another car is on it
-        // and the driver must still be able to cancel.
-        status: booking.status === 'confirmed' && slot.status === 'occupied' && Date.now() >= new Date(dto.startTime).getTime()
+        slotType: slot.slotType,
+        // An occupied slot only means "parked" while the booking is currently inside [startTime, endTime];
+        // before startTime another car is on the slot, and after endTime the booking has expired.
+        status: booking.status === 'confirmed' && slot.status === 'occupied' && inBookedWindow
           ? 'active'
           : booking.status,
       };
@@ -738,6 +850,23 @@ export const bookingService = {
       pageSize,
       totalPages,
     };
+  },
+
+  /**
+   * 2.2b Lấy thống kê tổng quan lịch sử đặt chỗ theo 5 trạng thái vòng đời (GET /api/v1/reservations/mine/summary)
+   */
+  async getMyBookingSummary(search?: string): Promise<BookingHistorySummary | null> {
+    try {
+      const query = new URLSearchParams();
+      if (search && search.trim()) {
+        query.set('search', search.trim());
+      }
+      const endpoint = `/reservations/mine/summary${query.toString() ? `?${query.toString()}` : ''}`;
+      const res = await apiClient.get<BookingHistorySummary>(endpoint);
+      return res.data ?? null;
+    } catch {
+      return null;
+    }
   },
 
   /**
