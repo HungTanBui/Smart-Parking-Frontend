@@ -214,4 +214,27 @@ describe('MapToolbar', () => {
     expect(screen.getByLabelText('Nhìn từ trên trời xuống')).toBeInTheDocument();
     expect(screen.getByLabelText('Bật tắt hiển thị xe 3D')).toBeInTheDocument();
   });
+
+  it('should show and toggle Giả lập IoT button when canSimulateIoT is enabled', () => {
+    const onToggleIoTSimulator = vi.fn();
+    const { rerender } = render(
+      <MapToolbar viewMode="3d" onViewModeChange={vi.fn()} canSimulateIoT={false} />
+    );
+    expect(screen.queryByRole('button', { name: /Giả lập IoT/i })).not.toBeInTheDocument();
+
+    rerender(
+      <MapToolbar
+        viewMode="3d"
+        onViewModeChange={vi.fn()}
+        canSimulateIoT
+        isIoTSimulatorOpen={false}
+        onToggleIoTSimulator={onToggleIoTSimulator}
+      />
+    );
+
+    const iotBtn = screen.getByRole('button', { name: /Giả lập IoT/i });
+    expect(iotBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(iotBtn);
+    expect(onToggleIoTSimulator).toHaveBeenCalledTimes(1);
+  });
 });

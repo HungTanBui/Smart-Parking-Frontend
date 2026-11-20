@@ -7,6 +7,7 @@ export interface ActionBarProps {
   uiState: RecognitionState;
   canConfirm: boolean;
   isSubmitting: boolean;
+  confirmLabelOverride?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -16,6 +17,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   uiState,
   canConfirm,
   isSubmitting,
+  confirmLabelOverride,
   onConfirm,
 }) => {
   const isDisabled =
@@ -25,7 +27,8 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     isSubmitting;
 
   const confirmButtonLabel =
-    mode === 'checkin' ? 'Xác nhận Check-in' : 'Xác nhận Check-out';
+    confirmLabelOverride ||
+    (mode === 'checkin' ? 'Xác nhận Check-in' : 'Xác nhận Check-out');
 
   return (
     <div className="mt-auto pt-1 flex items-center justify-end gap-2.5 shrink-0">

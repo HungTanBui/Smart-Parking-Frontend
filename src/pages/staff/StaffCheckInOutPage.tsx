@@ -10,6 +10,7 @@ import ActionBar from '@/components/checkin/ActionBar';
 import { ConfirmDialog } from '@/components/admin/AdminUi';
 import { CashPaymentButton } from '@/components/checkin/CashPaymentButton';
 import { ReservationLookupPanel } from '@/components/checkin/ReservationLookupPanel';
+import { GateCameraSimulatorBar } from '@/components/checkin/GateCameraSimulatorBar';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import {
   checkinService,
@@ -159,6 +160,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const clearCheckInLane = () => {
     if (checkInLookupTimerRef.current) clearTimeout(checkInLookupTimerRef.current);
     latestCheckInPlateRef.current = '';
+    setAutoCreatedSession(null);
+    setCheckInAlreadyInLot(false);
     setCheckInState('empty');
     setCheckInFile(null);
     setCheckInRawFile(null);
@@ -174,6 +177,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   // Danh sách các xe đang ở trong bãi (để tự động đổi trạng thái thành "Đã ở trong bãi")
   const [activePlatesInLot, setActivePlatesInLot] = useState<Set<string>>(initialActivePlates);
   const [checkInAlreadyInLot, setCheckInAlreadyInLot] = useState(false);
+  const [autoCreatedSession, setAutoCreatedSession] = useState<{ sessionId: string; plate: string } | null>(null);
+  const [simulatorRefreshTick, setSimulatorRefreshTick] = useState(0);
 
   // Lưu lại phiên vừa check-in thành công trên trình duyệt để phòng trường hợp tra cứu nhanh
   const lastConfirmedEntryRef = useRef<{
@@ -240,6 +245,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       return;
     }
 
+    // US-5.5: If this scan just auto-created a walk-in session, do not flag it as "Đã ở trong bãi".
+    if (autoCreatedSession && autoCreatedSession.plate.toUpperCase() === plate.toUpperCase()) {
+      setCheckInAlreadyInLot(false);
+      return;
+    }
+
     let isMounted = true;
     const checkLot = async () => {
       try {
@@ -266,7 +277,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [checkInData.licensePlate, checkInState, activePlatesInLot, effectiveLotId]);
+  }, [checkInData.licensePlate, checkInState, activePlatesInLot, effectiveLotId, autoCreatedSession]);
 
 
   // Upload ảnh Làn Vào -> [POST /api/v1/sessions/recognize]
@@ -274,6 +285,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     const localUrl = URL.createObjectURL(file);
     setCheckInFile(file.name);
     setCheckInRawFile(file);
+    setAutoCreatedSession(null);
+    setCheckInAlreadyInLot(false);
     setCheckInState('processing');
     setCheckInData({
       ...EMPTY_RESULT,
@@ -291,6 +304,14 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         fullImageUrl: localUrl,
         croppedPlateUrl: res.croppedPlateUrl || localUrl,
       });
+
+      const isWalkInAutoCreated = Boolean(res.barrierOpened && res.sessionId && resolvedTicketType === 'Vãng lai');
+      if (isWalkInAutoCreated && res.licensePlate) {
+        const normPlate = res.licensePlate.trim().toUpperCase();
+        setAutoCreatedSession({ sessionId: res.sessionId!, plate: normPlate });
+        setActivePlatesInLot((prev) => new Set(prev).add(normPlate));
+        setSimulatorRefreshTick((t) => t + 1);
+      }
 
       if (!res.licensePlate || res.confidence === 0) {
         setCheckInState('error');
@@ -586,12 +607,29 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       toast.error('Vui lòng chọn hoặc nhập ô đỗ hợp lệ trước khi xác nhận.');
       return;
     }
+
+    const plateTrimmed = checkInData.licensePlate.trim();
+    // US-5.5: Walk-in session was already persisted during recognize; avoid duplicate /check-in (409 Conflict).
+    if (autoCreatedSession && autoCreatedSession.plate.toUpperCase() === plateTrimmed.toUpperCase()) {
+      lastConfirmedEntryRef.current = {
+        plate: plateTrimmed,
+        fullImageUrl: checkInData.fullImageUrl,
+        croppedPlateUrl: checkInData.croppedPlateUrl,
+      };
+      setActivePlatesInLot((prev) => new Set(prev).add(plateTrimmed.toUpperCase()));
+      setSimulatorRefreshTick((t) => t + 1);
+      toast.success(`Xe ${plateTrimmed} đã vào bãi (Ô ${checkInData.assignedSlot}). Sẵn sàng đón xe tiếp theo.`);
+      clearCheckInLane();
+      setLaneResetTick((n) => n + 1);
+      return;
+    }
+
     setSubmittingIn(true);
     const { fullName, userName } = useUserStore.getState();
     const staffFullName = fullName || (userName && userName !== 'Khách hàng' && userName !== 'Khách vãng lai' ? userName : undefined);
     try {
       const res = await checkinService.confirmCheckIn({
-        licensePlate: checkInData.licensePlate.trim(),
+        licensePlate: plateTrimmed,
         checkInTime: `${checkInData.checkInDate} ${checkInData.checkInTime}`,
         assignedSlot: checkInData.assignedSlot.trim(),
         confidence: checkInData.confidence,
@@ -604,15 +642,16 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       if (res.success) {
         lastConfirmedEntryRef.current = {
           plate:
-            res.session?.entryLicensePlate || checkInData.licensePlate.trim(),
+            res.session?.entryLicensePlate || plateTrimmed,
           fullImageUrl:
             res.session?.entryFullImageUrl || checkInData.fullImageUrl,
           croppedPlateUrl:
             res.session?.entryCroppedPlateUrl || checkInData.croppedPlateUrl,
         };
         setActivePlatesInLot((prev) =>
-          new Set(prev).add(checkInData.licensePlate.trim().toUpperCase())
+          new Set(prev).add(plateTrimmed.toUpperCase())
         );
+        setSimulatorRefreshTick((t) => t + 1);
         setCheckInAlreadyInLot(true);
         toast.success(res.message);
         // Quay trở lại trạng thái upload ảnh ban đầu
@@ -665,6 +704,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           next.delete(checkOutData.entryLicensePlate.trim().toUpperCase());
           return next;
         });
+        setSimulatorRefreshTick((t) => t + 1);
         toast.success(res.message);
         const session = res.session;
         setCheckoutReceipt(session && session.totalFee > 0 ? {
@@ -750,6 +790,16 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
               </div>
             )}
             <ReservationLookupPanel lotId={effectiveLotId} onUseForCheckIn={handleUseBookingForCheckIn} />
+            <GateCameraSimulatorBar
+              lotId={effectiveLotId}
+              lotName={currentLot?.name}
+              activePlatesInLot={Array.from(activePlatesInLot)}
+              refreshTrigger={simulatorRefreshTick}
+              isBusyIn={checkInState === 'processing' || submittingIn}
+              isBusyOut={checkOutState === 'processing' || submittingOut}
+              onSimulateCheckInFile={handleUploadCheckIn}
+              onSimulateCheckOutFile={handleUploadCheckOut}
+            />
             <CashRefundPanel lotId={effectiveLotId} />
             {/* Thanh chuyển nhanh giữa 2 làn trên thiết bị di động / máy tính bảng (< lg) */}
             <div className="flex lg:hidden items-center justify-center gap-2 p-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-main)] shrink-0 shadow-xs">
@@ -841,6 +891,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     uiState={checkInState}
                     canConfirm={Boolean(checkInData.licensePlate.trim()) && !checkInAlreadyInLot && !checkInData.isParkedInOtherLot}
                     isSubmitting={submittingIn}
+                    confirmLabelOverride={
+                      autoCreatedSession &&
+                      checkInData.licensePlate?.trim().toUpperCase() === autoCreatedSession.plate
+                        ? 'Hoàn tất & Đón xe tiếp theo'
+                        : undefined
+                    }
                     onConfirm={handleConfirmCheckIn}
                     onCancel={clearCheckInLane}
                   />

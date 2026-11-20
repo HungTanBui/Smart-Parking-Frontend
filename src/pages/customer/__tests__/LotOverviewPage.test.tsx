@@ -9,6 +9,7 @@ import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { bookingService } from '@/services/api/booking.service';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { sensorService } from '@/services/api/sensor.service';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 
@@ -146,10 +147,10 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
     expect(screen.getByText('Tầng 3')).toBeInTheDocument();
   });
 
-  it('renders 3D ParkingCanvas when mode is set to 3D for outdoor lot', () => {
+  it('renders 3D ParkingCanvas when mode is set to 3D for outdoor lot', async () => {
     renderWithLotId('lot-outdoor', '?view=3d');
 
-    expect(screen.getByTestId('mock-parking-canvas')).toBeInTheDocument();
+    expect(await screen.findByTestId('mock-parking-canvas')).toBeInTheDocument();
   });
 
   it('opens in 2D mode by default when viewing underground lot C and allows switching to 3D', () => {
@@ -692,5 +693,40 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
         isLoggedIn: previousUser.isLoggedIn,
       });
     });
+  });
+
+  it('shows Giả lập IoT button for Manager and toggles IoTSimulatorPanel', async () => {
+    const previousUser = useUserStore.getState();
+    const statusSpy = vi.spyOn(sensorService, 'getStatus').mockResolvedValue({
+      enabled: true,
+      isConnected: false,
+      brokerHost: 'localhost',
+      brokerPort: 1883,
+      topicFilter: 'smartparking/+/+/sensors/+',
+      autoSimulationEnabled: false,
+      autoSimulationIntervalSeconds: 5,
+      messagesProcessed: 0,
+      isSubscribed: false,
+    });
+    const feedSpy = vi.spyOn(sensorService, 'getTelemetryFeed').mockResolvedValue([]);
+
+    useUserStore.setState({ isLoggedIn: true, role: 'manager' });
+    try {
+      renderWithLotId('lot-outdoor', '?view=2d');
+
+      const toggleBtn = await screen.findByRole('button', { name: /Giả lập IoT/i });
+      expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(toggleBtn);
+      expect(await screen.findByLabelText('Bảng điều khiển giả lập cảm biến IoT')).toBeInTheDocument();
+      expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      statusSpy.mockRestore();
+      feedSpy.mockRestore();
+      useUserStore.setState({
+        role: previousUser.role,
+        isLoggedIn: previousUser.isLoggedIn,
+      });
+    }
   });
 });
