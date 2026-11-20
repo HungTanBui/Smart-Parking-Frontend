@@ -12,6 +12,7 @@ import TimeRangeFilterBar from '@/components/lot-detail/TimeRangeFilterBar';
 import { type SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import MapLegend from '@/components/lot-detail/MapLegend';
 import LotMapViewer from '@/components/lot-detail/LotMapViewer';
+import IoTSimulatorPanel from '@/components/lot-detail/IoTSimulatorPanel';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
@@ -269,6 +270,8 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     return 0;
   });
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1024);
+  const [isIoTSimulatorOpen, setIsIoTSimulatorOpen] = useState(false);
+  const canSimulateIoT = Boolean(isStaff || (isLoggedIn && (role === 'admin' || role === 'manager')));
 
   // Navi's lot chips ask about the lot on screen; staff keep their assigned lot in the store, so only customers and guests.
   const isCentral =
@@ -1056,6 +1059,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={() => setIsSidebarCollapsed(false)}
             isStaff={isStaff}
+            canSimulateIoT={canSimulateIoT}
+            isIoTSimulatorOpen={isIoTSimulatorOpen}
+            onToggleIoTSimulator={() => setIsIoTSimulatorOpen((prev) => !prev)}
           />
 
           {/* Thanh lọc chỗ trống theo ngày & khung giờ cho khách */}
@@ -1093,8 +1099,24 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             />
           )}
 
-          {/* 3D / 2D Map Area */}
+            {/* 3D / 2D Map Area */}
           <div className="flex-1 relative w-full h-full overflow-hidden bg-[var(--scene-bg)]">
+            {canSimulateIoT && isIoTSimulatorOpen && (
+              <IoTSimulatorPanel
+                lotId={facilityInfo?.id || staffMatchedLot?.id}
+                lotCode={facilityInfo?.code || lotCode}
+                lotName={facilityInfo?.name || lotName}
+                currentFloor={currentFloor}
+                selectedSlotCode={selectedSpot?.id}
+                isStaffOnly={isStaff && role === 'staff'}
+                onClose={() => setIsIoTSimulatorOpen(false)}
+                onLotDataUpdated={() => {
+                  ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
+                    if (info) setFacilityInfo(info);
+                  });
+                }}
+              />
+            )}
 
             {/* Đổi bãi trực nếu nhân viên được phân công nhiều bãi */}
             {isStaff && assignedLots && assignedLots.length > 1 && (

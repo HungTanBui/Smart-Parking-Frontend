@@ -11,6 +11,7 @@ import {
   Play,
   Pause,
   ChevronRight,
+  Cpu,
 } from 'lucide-react';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
@@ -22,6 +23,9 @@ interface MapToolbarProps {
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   isStaff?: boolean;
+  canSimulateIoT?: boolean;
+  isIoTSimulatorOpen?: boolean;
+  onToggleIoTSimulator?: () => void;
 }
 
 export const MapToolbar: React.FC<MapToolbarProps> = ({
@@ -31,6 +35,9 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   isSidebarCollapsed = false,
   onToggleSidebar,
   isStaff = false,
+  canSimulateIoT = false,
+  isIoTSimulatorOpen = false,
+  onToggleIoTSimulator,
 }) => {
   const is3D = viewMode === '3d' || viewMode === 'sky';
   const [showVehicles, setShowVehicles] = useState(true);
@@ -268,6 +275,23 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
           >
             <Sparkles size={14} />
             Chỗ tối ưu (AI)
+          </button>
+        )}
+
+        {canSimulateIoT && onToggleIoTSimulator && (
+          <button
+            type="button"
+            aria-pressed={Boolean(isIoTSimulatorOpen)}
+            onClick={onToggleIoTSimulator}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all shrink-0 cursor-pointer ${
+              isIoTSimulatorOpen
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs'
+                : 'bg-[var(--bg-surface-2)] text-[var(--text-main)] border-[var(--border-main)] hover:border-[var(--border-accent)]'
+            }`}
+            title="Mở bảng điều khiển giả lập cảm biến IoT"
+          >
+            <Cpu size={14} />
+            <span>Giả lập IoT</span>
           </button>
         )}
       </div>

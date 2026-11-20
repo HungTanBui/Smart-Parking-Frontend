@@ -202,6 +202,46 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
       )
     );
   });
+
+  it('handles US-5.5 auto-created walk-in session without 409 duplicate check-in or false already-in-lot lockup', async () => {
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockResolvedValue({
+      ...MOCK_SCENARIOS.success.checkin,
+      licensePlate: '30H-777.88',
+      confidence: 96,
+      status: 'auto_accepted',
+      ticketType: 'Vãng lai',
+      assignedSlot: 'G-A01',
+      sessionId: 'sess-auto-55',
+      barrierOpened: true,
+      barrierMessage: 'Barrier tự động mở cho xe vãng lai',
+      isParkedInOtherLot: false,
+    });
+    vi.spyOn(checkinService, 'lookupActiveSessionByPlate').mockResolvedValue({
+      sessionId: 'sess-auto-55',
+      entryLicensePlate: '30H-777.88',
+      slotCode: 'G-A01',
+      status: 'Active',
+    } as any);
+    const confirmSpy = vi.spyOn(checkinService, 'confirmCheckIn');
+
+    const { container } = renderPage();
+    const inputs = container.querySelectorAll('input[type="file"]');
+    const checkinInput = inputs[0] as HTMLInputElement;
+    URL.createObjectURL = vi.fn(() => 'blob:in');
+    fireEvent.change(checkinInput, {
+      target: { files: [new File(['x'], 'sim-in.jpg', { type: 'image/jpeg' })] },
+    });
+
+    const completeBtn = await screen.findByRole('button', { name: /Hoàn tất & Đón xe tiếp theo/i });
+    expect(completeBtn).not.toBeDisabled();
+    expect(screen.queryByText(/Đã ở trong bãi/i)).toBeNull();
+
+    fireEvent.click(completeBtn);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByText(/Ảnh Làn Vào: Kéo thả hoặc bấm chọn ảnh/i)).toBeDefined()
+    );
+  });
 });
 
 function EMPTY_CHECKOUT_MOCK() {
