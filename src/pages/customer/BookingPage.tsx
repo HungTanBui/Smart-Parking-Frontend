@@ -31,6 +31,7 @@ import {
   BadgePercent,
   Pencil,
   CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
@@ -48,13 +49,17 @@ import {
   normalizeBookingSlotCode,
   slotCodeMatchesTarget,
   doTimeIntervalsOverlap,
+  type ReservationQuote,
 } from '@/services/api/booking.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 import AddVehicleModal from '@/components/vehicle/AddVehicleModal';
 import { DateTimeCombinedBlockPicker, formatToDdMmYy } from '@/components/booking/DateTimeCombinedBlockPicker';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
-import { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+import { LotPricingPolicy, type PeakWindow } from '@/domain/entities/pricing-policy.entity';
+import { effectivePeakWindows, formatDays, weekSegments } from '@/components/admin/peakSchedule';
+import { DEFAULT_PEAK_MULTIPLIER } from '@/hooks/useDynamicPricing';
+import { formatPeakLines, surchargePercent, type FeeBlock, type PeakLine } from '@/services/api/pricing.types';
 import { paymentService, PaymentType } from '@/services/api/payment.service';
 import { toast } from 'sonner';
 import { ApiError } from '@/services/api/apiClient';
@@ -121,6 +126,130 @@ const LOT_ROUTE_ID_BY_CODE: Record<string, string> = {
 };
 
 const DRAFT_TTL_MS = 30 * 60 * 1000;
+const QUOTE_DEBOUNCE_MS = 300;
+// apiClient has no request timeout: a hung quote would keep Tiếp tục locked, so it falls back to the estimate.
+const QUOTE_TIMEOUT_MS = 8000;
+
+/** Server-side price parts; baseAmount + overnightAmount + peakSurcharge equals the total charged. */
+interface ServerPriceBreakdown {
+  baseAmount: number;
+  overnightAmount: number;
+  peakSurcharge: number;
+  peakLines: PeakLine[];
+  blocks: FeeBlock[];
+  peakMinutes: number;
+}
+
+/**
+ * Splits a pending booking's total with the surcharge locked on the booking, so step 2 never shows a stale quote.
+ * The reservation DTO carries no lines: the quote is reused only when it matches the booking, otherwise the
+ * overnight part is taken from the quote or the local estimate and the surcharge is shown as one line.
+ * @param booking Pending booking (its total and surcharge are what will be charged).
+ * @param quote Server quote on screen, or null.
+ * @param localOvernightFee Overnight fee of the local estimate, used when no quote is on screen.
+ * @returns Price parts adding up to the booking's total.
+ */
+const derivePendingBookingBreakdown = (
+  booking: BookingReservation,
+  quote: ReservationQuote | null,
+  localOvernightFee: number
+): ServerPriceBreakdown => {
+  const totalFee = Math.max(0, booking.totalFee);
+  const peakSurcharge = Math.min(totalFee, Math.max(0, booking.peakSurcharge ?? 0));
+  if (quote && quote.totalAmount === totalFee && quote.peakSurcharge === peakSurcharge) {
+    return {
+      baseAmount: quote.baseAmount,
+      overnightAmount: quote.overnightAmount,
+      peakSurcharge,
+      peakLines: quote.peakLines,
+      blocks: quote.blocks,
+      peakMinutes: quote.peakMinutes,
+    };
+  }
+  const overnightAmount = Math.min(totalFee - peakSurcharge, Math.max(0, quote?.overnightAmount ?? localOvernightFee));
+  return {
+    baseAmount: totalFee - peakSurcharge - overnightAmount,
+    overnightAmount,
+    peakSurcharge,
+    peakLines: [],
+    blocks: [],
+    peakMinutes: Math.max(0, booking.peakMinutes ?? 0),
+  };
+};
+
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// A booking longer than this is not scanned for the hint; the server lines still show every window.
+const MAX_HINT_DAYS = 62;
+
+/**
+ * Finds the lot's peak windows that share time with a booking, in Vietnam time whatever the device time zone.
+ * Only a hint: the charged surcharge always comes from the server quote.
+ * @param pricing Current tariff of the lot, or null while it loads.
+ * @param start Booking start.
+ * @param end Booking end.
+ * @returns Each window met once, in schedule order, with its multiplier capped like the backend.
+ */
+const findPeakWindowsInRange = (
+  pricing: LotPricingPolicy | null,
+  start: Date,
+  end: Date
+): { window: PeakWindow; multiplier: number }[] => {
+  if (!pricing || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return [];
+  const windows = effectivePeakWindows(pricing);
+  const segments = weekSegments(windows, pricing.peakMultiplier ?? DEFAULT_PEAK_MULTIPLIER);
+  const startVn = start.getTime() + VIETNAM_OFFSET_MS;
+  const endVn = end.getTime() + VIETNAM_OFFSET_MS;
+  const hit = new Set<number>();
+  const firstDay = Math.floor(startVn / DAY_MS);
+  const lastDay = Math.min(Math.floor((endVn - 1) / DAY_MS), firstDay + MAX_HINT_DAYS);
+  for (let day = firstDay; day <= lastDay; day++) {
+    const weekday = new Date(day * DAY_MS).getUTCDay();
+    const isoDay = weekday === 0 ? 7 : weekday;
+    for (const s of segments) {
+      if (s.day !== isoDay || hit.has(s.windowIndex)) continue;
+      const from = day * DAY_MS + s.from * 60_000;
+      const to = day * DAY_MS + s.to * 60_000;
+      if (Math.max(from, startVn) < Math.min(to, endVn)) hit.add(s.windowIndex);
+    }
+  }
+  const cap = pricing.maxDynamicMultiplier > 0 ? pricing.maxDynamicMultiplier : Number.POSITIVE_INFINITY;
+  return windows
+    .map((window, index) => ({
+      index,
+      window,
+      multiplier: Math.min(window.multiplier ?? pricing.peakMultiplier ?? DEFAULT_PEAK_MULTIPLIER, cap),
+    }))
+    .filter((w) => hit.has(w.index) && w.multiplier > 1)
+    .map(({ window, multiplier }) => ({ window, multiplier }));
+};
+
+/**
+ * Formats a peak window's hours compactly for short notes.
+ * @param window Peak window of the schedule.
+ * @returns Text such as "17:00–19:00".
+ */
+const formatPeakWindowHours = (window: PeakWindow): string => `${window.start}–${window.end}`;
+
+/**
+ * Base fee rows from the server blocks: first block, then the hourly and 12-hour blocks grouped.
+ * @param blocks Blocks of the whole stay (price only).
+ * @returns Rows adding up to the blocks' prices.
+ */
+const blockFeeDetails = (blocks: FeeBlock[]): { label: string; amount: number }[] => {
+  const details: { label: string; amount: number }[] = [];
+  const first = blocks.find((b) => b.kind === 'FirstBlock');
+  if (first) details.push({ label: `${first.minutes} phút đầu`, amount: first.price });
+  const hourly = blocks.filter((b) => b.kind === 'Hourly');
+  if (hourly.length > 0) {
+    details.push({ label: `${hourly.length} giờ tiếp theo`, amount: hourly.reduce((sum, b) => sum + b.price, 0) });
+  }
+  const extended = blocks.filter((b) => b.kind === 'Extended');
+  if (extended.length > 0) {
+    details.push({ label: `${extended.length} khối 12 giờ vượt quá 24 giờ`, amount: extended.reduce((sum, b) => sum + b.price, 0) });
+  }
+  return details;
+};
 
 interface BookingDraft {
   bookingType: 'hourly' | 'monthly';
@@ -586,6 +715,10 @@ const BookingCheckoutView: React.FC = () => {
     if (diffMinutes < 15) {
       return `Thời gian đặt chỗ tối thiểu là 15 phút (hiện tại: ${diffMinutes} phút). Vui lòng chọn giờ kết thúc muộn hơn.`;
     }
+    // Early hint only: the server quote stays the source of truth for the 24h hourly limit.
+    if (diffMinutes > 24 * 60) {
+      return 'Lượt đặt theo giờ tối đa 24 giờ. Vui lòng chọn giờ kết thúc sớm hơn hoặc chuyển sang gói tháng.';
+    }
     return null;
   }, [bookingType, currentTime, startDateTimeObj, diffMs, diffMinutes, startTime, endTime]);
 
@@ -792,6 +925,89 @@ const BookingCheckoutView: React.FC = () => {
       bookingType
     );
   }, [durationHours, slotType, lotPricing, bookingDate, startTime, endDate, endTime, bookingType]);
+
+  // The peak-hour surcharge depends on the lot's peak schedule, which only the Booking API applies,
+  // so the hourly total shown must come from the server quote; the local fees stay as a fallback.
+  const quoteStartUtc = Number.isNaN(startDateTimeObj.getTime()) ? '' : startDateTimeObj.toISOString();
+  const quoteEndUtc = Number.isNaN(endDateTimeObj.getTime()) ? '' : endDateTimeObj.toISOString();
+  const quoteKey = bookingType === 'hourly' && lotId && quoteStartUtc && quoteEndUtc && !timeErrorNotice
+    ? `${lotId}|${quoteStartUtc}|${quoteEndUtc}`
+    : null;
+  const [quoteState, setQuoteState] = useState<{
+    key: string;
+    // 'invalid' = the server rejected the window (400); 'error' = network/timeout/5xx.
+    status: 'ready' | 'error' | 'invalid';
+    quote: ReservationQuote | null;
+    message?: string;
+  } | null>(null);
+
+  // The first quote is fetched at once (Tiếp tục waits for it); later input changes are debounced.
+  const hasQuoteResultRef = useRef(false);
+  useEffect(() => {
+    if (!quoteKey) return;
+    const controller = new AbortController();
+    let debounceTimer: number | undefined;
+    let timeoutTimer: number | undefined;
+    const fetchQuote = () => {
+      timeoutTimer = window.setTimeout(() => {
+        // The aborted request is ignored below; A1 still checks the server total before any payment.
+        controller.abort();
+        console.warn('[BookingPage] Reservation quote timed out, showing the local estimate.');
+        hasQuoteResultRef.current = true;
+        setQuoteState({ key: quoteKey, status: 'error', quote: null });
+      }, QUOTE_TIMEOUT_MS);
+      bookingService
+        .getReservationQuote(lotId, quoteStartUtc, quoteEndUtc, 'hourly', controller.signal)
+        .then((quote) => {
+          window.clearTimeout(timeoutTimer);
+          if (controller.signal.aborted) return;
+          hasQuoteResultRef.current = true;
+          setQuoteState({ key: quoteKey, status: quote ? 'ready' : 'error', quote });
+        })
+        .catch((err) => {
+          window.clearTimeout(timeoutTimer);
+          if (controller.signal.aborted) return;
+          hasQuoteResultRef.current = true;
+          if (err instanceof ApiError && err.status === 400) {
+            setQuoteState({ key: quoteKey, status: 'invalid', quote: null, message: err.message });
+            return;
+          }
+          console.warn('[BookingPage] Reservation quote unavailable, showing the local estimate:', err);
+          setQuoteState({ key: quoteKey, status: 'error', quote: null });
+        });
+    };
+    if (hasQuoteResultRef.current) {
+      debounceTimer = window.setTimeout(fetchQuote, QUOTE_DEBOUNCE_MS);
+    } else {
+      fetchQuote();
+    }
+    return () => {
+      window.clearTimeout(debounceTimer);
+      window.clearTimeout(timeoutTimer);
+      controller.abort();
+    };
+  }, [quoteKey, lotId, quoteStartUtc, quoteEndUtc]);
+
+  // Set when the booking's total is above the total shown at the press: payment waits for a second press.
+  const [priceChange, setPriceChange] = useState<{
+    bookingId: string;
+    from: number;
+    to: number;
+    includesPeak: boolean;
+  } | null>(null);
+  const priceChangeNoteRef = useRef<HTMLParagraphElement>(null);
+
+  const isQuoteCurrent = Boolean(quoteKey && quoteState?.key === quoteKey);
+  const isQuoteLoading = Boolean(quoteKey && !isQuoteCurrent);
+  const isQuoteFailed = isQuoteCurrent && quoteState?.status === 'error';
+  // A rejected window has no valid price at all, so no estimate is shown and Tiếp tục stays locked.
+  const quoteInvalidReason = isQuoteCurrent && quoteState?.status === 'invalid'
+    ? quoteState.message?.trim() || 'Khoảng thời gian đã chọn không hợp lệ. Vui lòng chọn lại.'
+    : null;
+  // While a new quote loads, keep showing the previous server quote instead of jumping to the local estimate.
+  const displayedQuote = quoteKey && quoteState?.status === 'ready' && (isQuoteCurrent || isQuoteLoading)
+    ? quoteState.quote
+    : null;
   const firstBlockMinutes = lotPricing?.firstBlockMinutes && lotPricing.firstBlockMinutes > 0
     ? lotPricing.firstBlockMinutes
     : 90;
@@ -892,13 +1108,13 @@ const BookingCheckoutView: React.FC = () => {
       ? 'Số điện thoại không hợp lệ (ví dụ: 0988 123 456).'
       : null;
   const canProceedToPaymentStep =
-    !timeErrorNotice && !slotConflictInterval && !contactPhoneError && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone && policyConsentOk;
+    !timeErrorNotice && !quoteInvalidReason && !slotConflictInterval && !contactPhoneError && Boolean(selectedVehicle) && !isRegularVehicleOnEvZone && policyConsentOk;
   const isContactFormOpen = isContactExpanded || Boolean(contactPhoneError);
 
   // Step 1 → 2. A first-time (or updated) policy is accepted on the server here, not when ticking,
   // so the customer can still untick before continuing.
   const goToPaymentStep = async (scrollToTop: boolean) => {
-    if (!canProceedToPaymentStep || isAcceptingPolicy) return;
+    if (!canProceedToPaymentStep || isAcceptingPolicy || isTotalUpdating) return;
     if (lotPolicy && !lotPolicy.accepted) {
       setIsAcceptingPolicy(true);
       try {
@@ -939,7 +1155,76 @@ const BookingCheckoutView: React.FC = () => {
     fetchWallet();
   }, [fetchWallet]);
 
-  const displayedTotalFee = pendingPaymentBooking?.totalFee ?? fees.totalFee;
+  const displayedTotalFee = pendingPaymentBooking?.totalFee ?? displayedQuote?.totalAmount ?? fees.totalFee;
+  const showQuoteFallbackNote = !pendingPaymentBooking && isQuoteFailed;
+  const showQuoteInvalidNote = !pendingPaymentBooking && Boolean(quoteInvalidReason);
+  // A quote for the current inputs is loading: the total is labelled as not final and Tiếp tục waits for it.
+  const isTotalUpdating = !pendingPaymentBooking && isQuoteLoading;
+  // The breakdown still holds the previous window's server numbers, so it is replaced by a recalculating note.
+  const isBreakdownStale = isTotalUpdating && Boolean(displayedQuote);
+  const formattedDisplayedTotal = `${displayedTotalFee.toLocaleString('vi-VN')} VND`;
+  // A rejected or locally invalid window (e.g. over 24h) has no price, so the estimate must not be shown.
+  const hasNoValidTotal = showQuoteInvalidNote || (!pendingPaymentBooking && Boolean(timeErrorNotice));
+  const totalAmountText = hasNoValidTotal ? '—' : formattedDisplayedTotal;
+
+  const localOvernightFee = fees.isOvernightApplied ? fees.overnightFee : 0;
+  const serverPriceBreakdown: ServerPriceBreakdown | null = bookingType !== 'hourly'
+    ? null
+    : pendingPaymentBooking
+      ? derivePendingBookingBreakdown(pendingPaymentBooking, displayedQuote, localOvernightFee)
+      : displayedQuote
+        ? {
+            baseAmount: displayedQuote.baseAmount,
+            overnightAmount: displayedQuote.overnightAmount,
+            peakSurcharge: displayedQuote.peakSurcharge,
+            peakLines: displayedQuote.peakLines,
+            blocks: displayedQuote.blocks,
+            peakMinutes: displayedQuote.peakMinutes,
+          }
+        : null;
+  // Keep the local first-block split when it adds up to the server base; else the server blocks; else one line.
+  const localTimeFeeSum = hourlyPriceDetails.reduce((sum, detail) => sum + detail.amount, 0);
+  const serverBlockDetails = serverPriceBreakdown ? blockFeeDetails(serverPriceBreakdown.blocks) : [];
+  const serverBlockSum = serverBlockDetails.reduce((sum, detail) => sum + detail.amount, 0);
+  const timeFeeDetails = !serverPriceBreakdown || localTimeFeeSum === serverPriceBreakdown.baseAmount
+    ? hourlyPriceDetails
+    : serverBlockDetails.length > 0 && serverBlockSum === serverPriceBreakdown.baseAmount
+      ? serverBlockDetails
+      : [{ label: 'Phí gửi xe', amount: serverPriceBreakdown.baseAmount }];
+  const overnightLineAmount = serverPriceBreakdown ? serverPriceBreakdown.overnightAmount : localOvernightFee;
+  const peakSurchargeAmount = serverPriceBreakdown?.peakSurcharge ?? 0;
+  // One row per server line; a pending booking without matching lines shows its locked surcharge as one row.
+  const peakSurchargeRows = !serverPriceBreakdown || peakSurchargeAmount <= 0
+    ? []
+    : serverPriceBreakdown.peakLines.length > 0
+      ? formatPeakLines(serverPriceBreakdown.peakLines)
+      : [{
+          key: 'peak-total',
+          label: `Phụ thu giờ cao điểm${serverPriceBreakdown.peakMinutes > 0 ? ` (${serverPriceBreakdown.peakMinutes} phút)` : ''}`,
+          amount: peakSurchargeAmount,
+        }];
+  // The reason belongs to the quote's window, so it is hidden while a newer window is being priced.
+  const peakReasonText = peakSurchargeAmount > 0 && !isBreakdownStale
+    ? `Đã gồm phụ thu giờ cao điểm +${peakSurchargeAmount.toLocaleString('vi-VN')} VND`
+    : null;
+  // The current server quote wins: no hint when it says this window carries no surcharge.
+  const isQuoteWithoutPeak = isQuoteCurrent && Boolean(displayedQuote) && (displayedQuote?.peakSurcharge ?? 0) <= 0;
+  const peakTimeHints = bookingType === 'hourly' && !isQuoteWithoutPeak
+    ? findPeakWindowsInRange(lotPricing, startDateTimeObj, endDateTimeObj).map(({ window, multiplier }) =>
+        `Phần thời gian trong ${formatPeakWindowHours(window)} (${formatDays(window.days).replace(/ – /g, '–')}) tính thêm ${surchargePercent(multiplier)}%.`
+      )
+    : [];
+  const peakHintDescribedBy = peakTimeHints.length > 0
+    ? peakTimeHints.map((_, index) => `booking-peak-time-hint-${index}`).join(' ')
+    : undefined;
+  const totalAnnouncement = timeErrorNotice
+    ? timeErrorNotice
+    : showQuoteInvalidNote
+      ? quoteInvalidReason ?? ''
+      : isTotalUpdating
+    ? 'Đang tính giá…'
+    : `Tổng thanh toán ${formattedDisplayedTotal}${peakReasonText ? `. ${peakReasonText}` : ''}`;
+  const activePriceChange = priceChange && pendingPaymentBooking?.id === priceChange.bookingId ? priceChange : null;
   const hasSufficientBalance = (wallet?.balance ?? 0) >= displayedTotalFee;
   const missingAmount = Math.max(0, displayedTotalFee - (wallet?.balance ?? 0));
   const topupDefaultAmount = Math.max(10000, missingAmount);
@@ -947,8 +1232,17 @@ const BookingCheckoutView: React.FC = () => {
     wallet && wallet.limits.perTransaction > 0 && displayedTotalFee > wallet.limits.perTransaction
   );
 
+  // Move focus to the price change note so screen reader and keyboard users meet it before paying.
+  useEffect(() => {
+    if (activePriceChange) priceChangeNoteRef.current?.focus();
+  }, [activePriceChange]);
+
   // Create the reservation once, then immediately start the selected payment method.
   const handleProceedToPayment = async () => {
+    if (!pendingPaymentBooking && quoteInvalidReason) {
+      toast.error(quoteInvalidReason);
+      return;
+    }
     if (!pendingPaymentBooking && isRegularVehicleOnEvZone) {
       toast.error('Ô đỗ này dành riêng cho xe điện (EV). Vui lòng chọn xe điện hoặc đổi sang ô đỗ tiêu chuẩn.');
       return;
@@ -982,6 +1276,9 @@ const BookingCheckoutView: React.FC = () => {
       return;
     }
 
+    // The amount on screen at the press; a booking that costs more is never paid without a second press.
+    const shownTotal = displayedTotalFee;
+    setPriceChange(null);
     setIsSubmitting(true);
     try {
       const booking = pendingPaymentBooking ?? await bookingService.createBooking(
@@ -1033,6 +1330,18 @@ const BookingCheckoutView: React.FC = () => {
         next.set('resume', booking.id);
         return next;
       }, { replace: true });
+
+      if (booking.totalFee > shownTotal) {
+        // The booking holds the place; the screen now shows its higher total and the customer confirms by pressing again.
+        // A lower or equal total is paid at once: the customer never pays more than they saw.
+        setPriceChange({
+          bookingId: booking.id,
+          from: shownTotal,
+          to: booking.totalFee,
+          includesPeak: (booking.peakSurcharge ?? 0) > 0,
+        });
+        return;
+      }
 
       if (paymentMethod === 'wallet') {
         if ((wallet?.balance ?? 0) < booking.totalFee) {
@@ -1428,13 +1737,20 @@ const BookingCheckoutView: React.FC = () => {
    * PRICE BREAKDOWN SIDEBAR BOX
    */
   const renderPriceBreakdownDetails = () => (
-    <div className="space-y-2 text-xs font-sans">
+    <div className="space-y-2 text-xs font-sans" aria-busy={isBreakdownStale}>
+      {isBreakdownStale ? (
+        <p data-testid="booking-price-recalculating" className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+          <Loader2 aria-hidden="true" className="size-3 motion-safe:animate-spin" />
+          Đang tính lại…
+        </p>
+      ) : (
+      <>
       {bookingType === 'hourly' ? (
         <div
           data-testid="booking-hourly-tariff-note"
           className="space-y-1 text-[11px] text-[var(--text-muted)]"
         >
-          {hourlyPriceDetails.map(({ label, amount }) => (
+          {timeFeeDetails.map(({ label, amount }) => (
             <div key={label} className="flex justify-between gap-3">
               <span>{label}:</span>
               <span className="font-semibold text-[var(--text-main)]">
@@ -1457,14 +1773,55 @@ const BookingCheckoutView: React.FC = () => {
         </div>
       )}
 
-      {fees.isOvernightApplied && fees.overnightFee > 0 && (
+      {bookingType === 'hourly' && peakSurchargeRows.map((row) => (
+        <div
+          key={row.key}
+          data-testid="booking-peak-surcharge"
+          className="flex justify-between items-center gap-3 text-[11px] text-[var(--text-muted)]"
+        >
+          <span>{row.label}:</span>
+          <span className="font-semibold text-[var(--text-main)] whitespace-nowrap">
+            +{row.amount.toLocaleString('vi-VN')} VND
+          </span>
+        </div>
+      ))}
+
+      {overnightLineAmount > 0 && (
         <div className="flex justify-between items-center text-rose-400 dark:text-purple-400 text-[11px]">
           <span>Phụ phí gửi qua đêm:</span>
-          <span className="font-semibold">+{fees.overnightFee.toLocaleString('vi-VN')} VND</span>
+          <span className="font-semibold">+{overnightLineAmount.toLocaleString('vi-VN')} VND</span>
         </div>
+      )}
+      </>
       )}
     </div>
   );
+
+  const renderTotalPendingNote = () =>
+    isTotalUpdating ? (
+      <p data-testid="booking-total-pending-note" className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+        <Loader2 aria-hidden="true" className="size-3 motion-safe:animate-spin" />
+        Đang tính giá…
+      </p>
+    ) : null;
+
+  const renderPeakReasonNote = (testId: string) =>
+    peakReasonText ? (
+      <p data-testid={testId} className="text-[11px] text-[var(--text-muted)]">
+        {peakReasonText}
+      </p>
+    ) : null;
+
+  const renderQuoteFallbackNote = () =>
+    showQuoteInvalidNote ? (
+      <p data-testid="booking-quote-invalid-note" className="text-[11px] font-medium text-[var(--warning-card-title)]">
+        {quoteInvalidReason}
+      </p>
+    ) : showQuoteFallbackNote ? (
+      <p data-testid="booking-quote-fallback-note" className="text-[11px] text-[var(--text-muted)]">
+        Giá tạm tính, chưa gồm phụ thu giờ cao điểm. Giá cuối cùng sẽ được xác nhận khi đặt chỗ.
+      </p>
+    ) : null;
 
   const renderPriceBreakdownSidebarBox = () => (
     <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs overflow-hidden">
@@ -1493,16 +1850,22 @@ const BookingCheckoutView: React.FC = () => {
           <span className="text-[11px] text-[var(--text-muted)]">1 ô đỗ, {durationText}</span>
         </div>
         <div className="text-right">
-          <div className="text-lg sm:text-xl font-extrabold text-[#f96d01] tracking-tight tabular-nums">
-            {displayedTotalFee.toLocaleString('vi-VN')} VND
+          <div
+            data-testid="booking-total-amount"
+            className="text-lg sm:text-xl font-extrabold text-[#f96d01] tracking-tight tabular-nums"
+          >
+            {totalAmountText}
           </div>
+          {renderTotalPendingNote()}
+          {renderPeakReasonNote('booking-total-peak-reason')}
+          {renderQuoteFallbackNote()}
         </div>
       </div>
 
       <div className="p-3.5 sm:p-4 space-y-2.5">
         <button
           type="button"
-          disabled={!canProceedToPaymentStep || isAcceptingPolicy}
+          disabled={!canProceedToPaymentStep || isAcceptingPolicy || isTotalUpdating}
           onClick={() => {
             void goToPaymentStep(true);
           }}
@@ -1665,8 +2028,11 @@ const BookingCheckoutView: React.FC = () => {
           <div className="flex justify-between items-baseline">
             <span className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-200">Tổng giá tiền</span>
             <div className="flex items-center gap-1">
-              <span className="font-extrabold text-xl text-[#f96d01] tabular-nums">
-                {displayedTotalFee.toLocaleString('vi-VN')} VND
+              <span
+                data-testid="booking-payment-total-amount"
+                className="font-extrabold text-xl text-[#f96d01] tabular-nums"
+              >
+                {totalAmountText}
               </span>
               <button
                 type="button"
@@ -1680,6 +2046,27 @@ const BookingCheckoutView: React.FC = () => {
               </button>
             </div>
           </div>
+          {renderTotalPendingNote()}
+          {peakReasonText && (
+            <p data-testid="booking-payment-peak-included" className="text-[11px] text-[var(--text-muted)] text-right">
+              {peakReasonText}
+            </p>
+          )}
+          {/* Not a live region: the note takes focus, so a live region would make screen readers read it twice. */}
+          <div data-testid="booking-price-change-region">
+            {activePriceChange && (
+              <p
+                ref={priceChangeNoteRef}
+                tabIndex={-1}
+                data-testid="booking-price-updated-note"
+                className="rounded-lg border border-[var(--warning-card-border)] bg-[var(--warning-card-bg)] px-3 py-2 text-xs font-medium text-[var(--warning-card-title)]"
+              >
+                Giá đã được cập nhật: {activePriceChange.from.toLocaleString('vi-VN')} VND → {activePriceChange.to.toLocaleString('vi-VN')} VND
+                {activePriceChange.includesPeak ? ' (gồm phụ thu giờ cao điểm)' : ''}. Vui lòng kiểm tra và bấm thanh toán lại.
+              </p>
+            )}
+          </div>
+          {renderQuoteFallbackNote()}
           <div
             id="booking-payment-price-details"
             className={`border-t border-[var(--border-main)] pt-2.5 ${isStep2PriceExpanded ? '' : 'hidden'}`}
@@ -2309,6 +2696,7 @@ const BookingCheckoutView: React.FC = () => {
                               }
                             }}
                             onTimeChange={(t) => setStartTime(t)}
+                            describedBy={peakHintDescribedBy}
                           />
 
                           <DateTimeCombinedBlockPicker
@@ -2326,9 +2714,16 @@ const BookingCheckoutView: React.FC = () => {
                               setSavedHourlyEndTime(t);
                             }}
                             error={timeErrorNotice}
+                            describedBy={peakHintDescribedBy}
                             onAutoAdvanceEndDate={handleAutoAdvanceEndDate}
                             onResetTimePlusOneHour={handleResetTimePlusOneHour}
                           />
+                          {peakTimeHints.map((hint, index) => (
+                            <p key={hint} id={`booking-peak-time-hint-${index}`} data-testid="booking-peak-time-hint" className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                              <Clock aria-hidden="true" className="size-3.5 shrink-0 text-[var(--warning-card-title)]" />
+                              {hint}
+                            </p>
+                          ))}
                         </div>
                       )}
 
@@ -3026,6 +3421,11 @@ const BookingCheckoutView: React.FC = () => {
         )}
       </main>
 
+      {/* The only live region for the total: the desktop column and the mobile bar can both be on screen. */}
+      <div data-testid="booking-total-live" className="sr-only" aria-live="polite" aria-atomic="true">
+        {isLoadingResume ? '' : totalAnnouncement}
+      </div>
+
       {/* Mobile Sticky Checkout CTA Bar (replaces BottomNavigationBar on /booking) */}
       {!isLoadingResume && (
         <div
@@ -3033,10 +3433,25 @@ const BookingCheckoutView: React.FC = () => {
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-xl border-t border-[var(--border-main)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.12)] flex items-center justify-between gap-3"
         >
           <div className="min-w-0">
-            <span className="text-[11px] text-[var(--text-muted)] block">Tổng thanh toán</span>
-            <span className="text-base font-extrabold text-[#f96d01] tabular-nums truncate block">
-              {displayedTotalFee.toLocaleString('vi-VN')} VND
+            <span data-testid="mobile-checkout-total-label" className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
+              {isTotalUpdating ? (
+                <>
+                  <Loader2 aria-hidden="true" className="size-3 motion-safe:animate-spin" />
+                  Đang tính giá…
+                </>
+              ) : 'Tổng thanh toán'}
             </span>
+            <span
+              data-testid="mobile-checkout-total-amount"
+              className="text-base font-extrabold text-[#f96d01] tabular-nums truncate block"
+            >
+              {totalAmountText}
+            </span>
+            {peakReasonText && (
+              <span data-testid="mobile-checkout-peak-reason" className="text-[11px] text-[var(--text-muted)] break-words block">
+                {peakReasonText}
+              </span>
+            )}
           </div>
 
           {currentStep === 1 ? (
@@ -3044,9 +3459,9 @@ const BookingCheckoutView: React.FC = () => {
               type="button"
               data-testid="mobile-checkout-next-btn"
               aria-label="Tiếp tục thanh toán (di động)"
-              disabled={!canProceedToPaymentStep}
+              disabled={!canProceedToPaymentStep || isTotalUpdating}
               onClick={() => {
-                if (canProceedToPaymentStep) {
+                if (canProceedToPaymentStep && !isTotalUpdating) {
                   setCurrentStep(2);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }

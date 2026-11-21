@@ -14,6 +14,8 @@ export interface DateTimeCombinedBlockPickerProps {
   disabled?: boolean;
   className?: string;
   error?: string | null;
+  /** Space-separated ids of hints that describe the time inputs. */
+  describedBy?: string;
   onAutoAdvanceEndDate?: () => void;
   onResetTimePlusOneHour?: () => void;
 }
@@ -43,6 +45,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
   disabled = false,
   className = '',
   error,
+  describedBy,
   onAutoAdvanceEndDate,
   onResetTimePlusOneHour,
 }) => {
@@ -191,6 +194,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
             disabled={disabled}
             ariaLabel="Giờ"
             id={`${idPrefix}-hour`}
+            describedBy={describedBy}
             maxLength={2}
           />
 
@@ -229,6 +233,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
             disabled={disabled}
             ariaLabel="Phút"
             id={`${idPrefix}-minute`}
+            describedBy={describedBy}
             maxLength={2}
           />
 

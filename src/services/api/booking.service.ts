@@ -10,6 +10,7 @@ import {
   PagedBookingResult,
 } from '@/domain/entities/booking.entity';
 import { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+import { normalizeFeeBlocks, normalizePeakLines, type FeeBlock, type PeakLine } from './pricing.types';
 
 /**
  * Slimmed bookable slot metadata returned directly as an unwrapped array
@@ -186,6 +187,75 @@ export interface BackendReservationDto {
   refundAmount?: number | null;
   refundChannel?: string | null;
   bookingType?: string; // "Hourly" | "Monthly"
+  peakSurcharge?: number | null; // peak surcharge already in totalAmount; null or missing = booked under the old rule
+  peakMinutes?: number | null;
+}
+
+/**
+ * Raw quote returned by GET /api/v1/reservations/quote.
+ * The peak fields are optional so an older Booking API (without peak pricing) still maps.
+ */
+export interface BackendReservationQuoteDto {
+  parkingLotId: string;
+  startTime: string;
+  endTime: string;
+  bookingType?: string;
+  totalAmount: number;
+  totalHours?: number;
+  hourlyRate?: number;
+  baseAmount?: number | null;
+  peakSurcharge?: number | null;
+  overnightAmount?: number | null;
+  peakMinutes?: number | null;
+  overnightPeriods?: number | null;
+  peakLines?: PeakLine[] | null;
+  blocks?: FeeBlock[] | null;
+}
+
+/** Server-side price quote for a reservation; totalAmount is the amount the booking will charge. */
+export interface ReservationQuote {
+  parkingLotId: string;
+  startTime: string;
+  endTime: string;
+  bookingType: 'hourly' | 'monthly';
+  totalAmount: number;
+  totalHours: number;
+  hourlyRate: number;
+  baseAmount: number;
+  peakSurcharge: number;
+  overnightAmount: number;
+  peakMinutes: number;
+  peakLines: PeakLine[];
+  blocks: FeeBlock[];
+}
+
+const toFiniteNumber = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+/**
+ * Maps the quote DTO, defaulting the peak fields so a missing field never shows a surcharge.
+ * The surcharge is taken as the server sent it: only the server knows the winning 15-minute mark.
+ */
+export function toReservationQuote(dto: BackendReservationQuoteDto): ReservationQuote {
+  const totalAmount = toFiniteNumber(dto.totalAmount, 0);
+  const peakSurcharge = Math.max(0, toFiniteNumber(dto.peakSurcharge, 0));
+  const overnightAmount = Math.max(0, toFiniteNumber(dto.overnightAmount, 0));
+  return {
+    parkingLotId: dto.parkingLotId,
+    startTime: dto.startTime,
+    endTime: dto.endTime,
+    bookingType: (dto.bookingType || '').toLowerCase() === 'monthly' ? 'monthly' : 'hourly',
+    totalAmount,
+    totalHours: toFiniteNumber(dto.totalHours, 0),
+    hourlyRate: toFiniteNumber(dto.hourlyRate, 0),
+    baseAmount: toFiniteNumber(dto.baseAmount, totalAmount - peakSurcharge - overnightAmount),
+    peakSurcharge,
+    overnightAmount,
+    peakMinutes: Math.max(0, toFiniteNumber(dto.peakMinutes, 0)),
+    // Lines only explain a surcharge that exists; a zero surcharge never shows a line.
+    peakLines: peakSurcharge > 0 ? normalizePeakLines(dto.peakLines) : [],
+    blocks: normalizeFeeBlocks(dto.blocks),
+  };
 }
 
 /**
@@ -301,6 +371,13 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
     status,
     paymentStatus,
     totalFee: dto.totalAmount,
+    // null = booked before segmented pricing (no surcharge info): left undefined so nothing is shown.
+    peakSurcharge: typeof dto.peakSurcharge === 'number' && Number.isFinite(dto.peakSurcharge)
+      ? Math.max(0, dto.peakSurcharge)
+      : undefined,
+    peakMinutes: typeof dto.peakMinutes === 'number' && Number.isFinite(dto.peakMinutes)
+      ? Math.max(0, dto.peakMinutes)
+      : undefined,
     bookingType: isMonthly ? 'monthly' : 'hourly',
     createdAt: dto.createdAt || undefined,
     confirmedAt: dto.confirmedAt || undefined,
@@ -739,6 +816,36 @@ export const bookingService = {
       throw new Error(res.message || 'Không thể tạo đơn đặt chỗ.');
     }
     return toBooking(res.data);
+  },
+
+  /**
+   * Server price quote (GET /api/v1/reservations/quote). The server total includes the peak surcharge,
+   * so the page must prefer it over the local estimate. Returns null when the lot id cannot be resolved.
+   */
+  async getReservationQuote(
+    lotId: string,
+    startTimeUtc: string,
+    endTimeUtc: string,
+    bookingType: 'hourly' | 'monthly' = 'hourly',
+    signal?: AbortSignal
+  ): Promise<ReservationQuote | null> {
+    const resolvedLotId = await tryResolveLotGuid(lotId);
+    if (!resolvedLotId) return null;
+
+    const params = new URLSearchParams({
+      lotId: resolvedLotId,
+      startTime: startTimeUtc,
+      endTime: endTimeUtc,
+      bookingType: bookingType === 'monthly' ? 'Monthly' : 'Hourly',
+    });
+    const res = await apiClient.get<BackendReservationQuoteDto>(
+      `/reservations/quote?${params.toString()}`,
+      signal ? { signal } : undefined
+    );
+    if (!res?.data || typeof res.data.totalAmount !== 'number') {
+      throw new Error(res?.message || 'Không lấy được báo giá đặt chỗ.');
+    }
+    return toReservationQuote(res.data);
   },
 
   /**

@@ -148,7 +148,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
         endDate: dto.endDate || dto.date || '2026-11-05',
         startTime: dto.startTime || '09:00',
         endTime: dto.endTime || '12:00',
-        totalFee: 75000,
+        totalFee: 50000,
         status: 'pending_payment',
         paymentStatus: 'unpaid',
         paymentMethod: 'VietQR',
@@ -159,7 +159,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
           bankName: 'Ngân hàng TMCP Quân đội (MB)',
           accountName: 'SPACEIN PARKING SYSTEM',
           accountNumber: '090912345678',
-          amount: 75000,
+          amount: 50000,
           transferContent: 'SPACEIN BK-123456',
           qrUrl: 'https://img.vietqr.io/image/MBBANK-090912345678-compact2.png',
         },
@@ -575,7 +575,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     await waitFor(() => {
       expect(payosSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          amount: 75000,
+          amount: 50000,
           orderReferenceId: expect.any(String),
           returnUrl: expect.stringContaining('/payment/payos-return'),
           cancelUrl: expect.stringContaining('/payment/payos-return?status=CANCELLED'),
@@ -669,7 +669,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     await waitFor(() => {
       expect(vnpaySpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          amount: 75000,
+          amount: 50000,
           orderReferenceId: expect.any(String),
           returnUrl: expect.stringContaining('/payment/vnpay-return'),
         })

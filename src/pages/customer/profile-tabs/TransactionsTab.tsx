@@ -15,6 +15,8 @@ interface TransactionItem {
   location: string;
   plate: string;
   amount: number;
+  /** Peak surcharge already in amount (bookings only). */
+  peakSurcharge?: number;
   status: string;
   isDebt: boolean;
   canIssueVat: boolean;
@@ -141,6 +143,7 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
         location: `${b.lotName} (Ô ${b.slotCode})`,
         plate: b.licensePlate,
         amount: b.totalFee,
+        peakSurcharge: b.peakSurcharge,
         status: statusText,
         isDebt: b.paymentStatus === 'unpaid' && !isCancelled,
         canIssueVat: isPaid && Boolean(matchedPayment?.id),
@@ -322,6 +325,11 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
                         <td className="p-space-md font-label-code text-on-surface font-semibold">{tx.plate}</td>
                         <td className={`p-space-md text-right font-label-numeric font-bold ${tx.isDebt ? 'text-error' : 'text-on-surface'}`}>
                           {(tx.amount || 0).toLocaleString('vi-VN')} ₫
+                          {(tx.peakSurcharge ?? 0) > 0 && (
+                            <div data-testid="transaction-peak-surcharge" className="text-[11px] font-normal text-outline">
+                              Đã gồm phụ thu giờ cao điểm {(tx.peakSurcharge ?? 0).toLocaleString('vi-VN')} ₫
+                            </div>
+                          )}
                         </td>
                         <td className="p-space-md text-center">
                           {tx.isDebt ? (

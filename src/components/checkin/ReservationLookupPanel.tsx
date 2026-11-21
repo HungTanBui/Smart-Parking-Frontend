@@ -109,6 +109,11 @@ export const ReservationLookupPanel: React.FC<ReservationLookupPanelProps> = ({ 
                         {b.startDate} {b.startTime} – {b.endDate} {b.endTime} · {status} ·{' '}
                         {b.totalFee.toLocaleString('vi-VN')} đ · {unpaid ? 'Chưa thanh toán' : 'Đã thanh toán'}
                       </span>
+                      {(b.peakSurcharge ?? 0) > 0 && (
+                        <span data-testid="lookup-peak-surcharge" className="text-[var(--text-muted)]">
+                          Đã gồm phụ thu giờ cao điểm {(b.peakSurcharge ?? 0).toLocaleString('vi-VN')} ₫
+                        </span>
+                      )}
                     </div>
                     {unpaid ? (
                       <CashPaymentButton
