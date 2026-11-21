@@ -5,7 +5,7 @@
 export type LotStatus = 'Open' | 'Closed' | 'Maintenance';
 export type LotAmenity = 'EvCharging' | 'AccessibleSlots' | 'Security24h' | 'Camera';
 export type SlotStatusName = 'Available' | 'Reserved' | 'Occupied' | 'Maintenance';
-export type SlotTypeName = 'Standard' | 'VIP' | 'Handicap' | 'EV' | 'SubscriptionOnly';
+export type SlotTypeName = 'Standard' | 'EV';
 
 export interface LotSlotStats {
   total: number;
@@ -179,10 +179,7 @@ export const AMENITY_LABELS: Record<LotAmenity, string> = {
 
 export const SLOT_TYPE_LABELS: Record<SlotTypeName, string> = {
   Standard: 'Tiêu chuẩn',
-  VIP: 'VIP',
-  Handicap: 'Người khuyết tật',
   EV: 'Sạc điện (EV)',
-  SubscriptionOnly: 'Thuê bao tháng',
 };
 
 export const SLOT_STATUS_LABELS: Record<SlotStatusName, string> = {

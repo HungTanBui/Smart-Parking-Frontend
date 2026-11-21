@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
+import { Tag } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Card, Notice, Spinner } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
@@ -36,8 +37,21 @@ export const ManagerPricingPage: React.FC = () => {
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col">
       <AdminHeader activeTab="pricing" />
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 flex flex-col gap-4">
-        <h1 className="text-xl font-bold">Bảng giá</h1>
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+        <div className="flex items-center gap-3 pb-4 border-b border-[var(--border-main)]">
+          <div
+            className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <Tag size={20} />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Bảng giá</h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+              Xem giá đang áp dụng, tạo phiên bản giá mới hoặc hẹn giờ áp dụng.
+            </p>
+          </div>
+        </div>
 
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
 

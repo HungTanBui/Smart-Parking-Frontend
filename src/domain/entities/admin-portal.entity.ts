@@ -31,7 +31,6 @@ export interface AdminParkingLot {
   vehicleBreakdown: {
     car: { total: number; occupied: number };
     evCharging: { total: number; occupied: number };
-    handicap: { total: number; occupied: number };
   };
   pricing: {
     hourlyCar: number;
@@ -66,7 +65,6 @@ export const DEFAULT_ADMIN_LOT: AdminParkingLot = {
   vehicleBreakdown: {
     car: { total: 0, occupied: 0 },
     evCharging: { total: 0, occupied: 0 },
-    handicap: { total: 0, occupied: 0 },
   },
   pricing: {
     hourlyCar: 0,
@@ -89,7 +87,7 @@ export interface LayoutGridSpot {
   code: string;
   row: number;
   col: number;
-  type: 'car' | 'ev' | 'handicap';
+  type: 'car' | 'ev';
   status: 'available' | 'occupied' | 'reserved' | 'maintenance' | 'unavailable';
   lotState?: LotOperationalState;
   lotStatus?: LotOccupancyStatus;
@@ -110,8 +108,6 @@ export interface LayoutGridSpot {
   positionZ?: number;
   rotationY?: number;
   isNearElevator?: boolean;
-  isVIP?: boolean;
-  isHandicap?: boolean;
 }
 
 export interface PendingVehicleApproval {

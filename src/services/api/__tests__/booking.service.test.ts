@@ -537,6 +537,47 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         expect(res.slotCode).toBe('A-03');
       });
 
+      it('sends vehicleType=hybrid in createBooking and maps hybrid with dual privileges in toBooking', async () => {
+        const lotGuid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: {
+            id: 'res-hybrid-1',
+            reservationCode: 'RES-20261121-HYB01',
+            parkingLotId: lotGuid,
+            parkingLotName: 'Bãi A',
+            slotId: 'slot-ev-1',
+            slotCode: 'EV-01',
+            plateNumber: '51G-777.77',
+            vehicleType: 'hybrid',
+            startTime: '2026-11-21T02:00:00.000Z',
+            endTime: '2026-11-21T05:00:00.000Z',
+            status: 'Pending',
+            totalAmount: 50000,
+          },
+        });
+
+        const res = await bookingService.createBooking({
+          lotId: lotGuid,
+          slotCode: '',
+          vehicleId: 'veh-hyb',
+          licensePlate: '51G-777.77',
+          vehicleEngineType: 'hybrid',
+          isEvVehicle: true,
+          date: '2026-11-21',
+          startTime: '09:00',
+          endTime: '12:00',
+        });
+
+        expect(postSpy).toHaveBeenCalledWith('/reservations/pending', expect.objectContaining({
+          vehicleType: 'hybrid',
+        }));
+        expect(res.vehicleEngineType).toBe('hybrid');
+        expect(res.isEvVehicle).toBe(true);
+        expect(res.slotType).toBe('ev');
+      });
+
       it('retrieves my bookings via GET /reservations/mine with mapped status enum', async () => {
         vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
           success: true,

@@ -20,7 +20,7 @@ export interface VehicleResponse {
   licensePlate: string;
   normalizedLicensePlate: string;
   vehicleType: string;
-  engineType: string; // 'ev' | 'gas/oil' | 'hybrid' | 'diesel'
+  engineType: string; // 'ev' | 'gas/oil' | 'hybrid'
   vehicleBrand: string;
   vehicleModel: string;
   customName: string;
@@ -40,7 +40,7 @@ export interface VehicleResponse {
 export interface CreateVehicleRequest {
   licensePlate: string;
   vehicleType?: string; // "Car" (default)
-  engineType?: VehicleType | string; // "ev" | "gas/oil" (default) | "hybrid" | "diesel"
+  engineType?: VehicleType | string; // "ev" | "gas/oil" (default) | "hybrid"
   vehicleBrand: string;
   vehicleModel?: string;
   customName?: string;
@@ -55,7 +55,7 @@ export interface CreateVehicleRequest {
 export interface UpdateVehicleRequest {
   licensePlate: string;
   vehicleType: string; // "Car"
-  engineType: VehicleType | string; // "ev" | "gas/oil" | "hybrid" | "diesel"
+  engineType: VehicleType | string; // "ev" | "gas/oil" | "hybrid"
   vehicleBrand: string;
   vehicleModel: string;
   customName: string;
@@ -141,13 +141,17 @@ export function mapApiVehicleToDomain(raw: any, existingVehicle?: Vehicle): Vehi
 
   const rawEngineType = String(raw.engineType || raw['engine type'] || raw.type || existingVehicle?.type || 'gas/oil').toLowerCase();
   let engineType: VehicleType = 'gas/oil';
-  if (rawEngineType.includes('ev') || rawEngineType.includes('electric') || rawEngineType === 'điện') {
-    engineType = 'ev';
-  } else if (rawEngineType.includes('hybrid')) {
+  if (rawEngineType.includes('hybrid')) {
     engineType = 'hybrid';
-  } else if (rawEngineType.includes('diesel') || rawEngineType.includes('dầu')) {
-    engineType = 'diesel';
-  } else if (rawEngineType.includes('gas') || rawEngineType.includes('oil') || rawEngineType.includes('xăng')) {
+  } else if (rawEngineType.includes('ev') || rawEngineType.includes('electric') || rawEngineType === 'điện') {
+    engineType = 'ev';
+  } else if (
+    rawEngineType.includes('gas') ||
+    rawEngineType.includes('oil') ||
+    rawEngineType.includes('diesel') ||
+    rawEngineType.includes('xăng') ||
+    rawEngineType.includes('dầu')
+  ) {
     engineType = 'gas/oil';
   }
 
@@ -345,10 +349,14 @@ export const vehicleService = {
     try {
       const brandTrimmed = payload.vehicleBrand.trim();
       const modelTrimmed = payload.vehicleModel?.trim() || '';
+      const normalizeOutgoingEngineType = (val?: string): VehicleType => {
+        if (val === 'ev' || val === 'hybrid' || val === 'gas/oil') return val;
+        return 'gas/oil';
+      };
       const requestBody = {
         licensePlate: payload.licensePlate,
         vehicleType: payload.vehicleType || 'Car',
-        engineType: payload.engineType && payload.engineType !== 'unspecify' ? payload.engineType : 'gas/oil',
+        engineType: normalizeOutgoingEngineType(payload.engineType),
         vehicleBrand: brandTrimmed,
         vehicleModel: modelTrimmed || undefined,
         customName: payload.customName?.trim() || (modelTrimmed ? `Xe ${brandTrimmed} ${modelTrimmed}` : `Xe ${brandTrimmed}`),
@@ -400,10 +408,15 @@ export const vehicleService = {
     const existing = _inMemoryVehicles.find((v) => v.id === vehicleId);
 
     try {
+      const requestedEngine = payload.engineType;
+      const resolvedEngineType: VehicleType =
+        requestedEngine === 'ev' || requestedEngine === 'hybrid' || requestedEngine === 'gas/oil'
+          ? requestedEngine
+          : existing?.type || 'gas/oil';
       const requestBody: UpdateVehicleRequest = {
         licensePlate: payload.licensePlate || existing?.licensePlate || '',
         vehicleType: payload.vehicleType || existing?.vehicleType || 'Car',
-        engineType: (payload.engineType && payload.engineType !== 'unspecify' ? payload.engineType : existing?.type) || 'gas/oil',
+        engineType: resolvedEngineType,
         vehicleBrand: payload.vehicleBrand || existing?.brand || '',
         vehicleModel: payload.vehicleModel || existing?.model || '',
         customName: payload.customName !== undefined ? payload.customName.trim() : (existing?.nickname || ''),

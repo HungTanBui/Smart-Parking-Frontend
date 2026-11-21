@@ -21,9 +21,27 @@ export const lastDaysRange = (days: number, now: Date = new Date()): { from: str
   return { from: addDays(to, -(days - 1)), to };
 };
 
+/** Tháng hiện tại theo giờ Việt Nam, dạng 'yyyy-MM'. */
+export const currentMonthVn = (now: Date = new Date()): string => todayVn(now).slice(0, 7);
+
+/** Khoảng ngày trọn một tháng dương lịch từ chuỗi 'yyyy-MM' (rơi về tháng hiện tại VN nếu không hợp lệ). */
+export const monthRange = (yearMonth: string, now: Date = new Date()): { from: string; to: string } => {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(yearMonth.trim());
+  if (!match) {
+    return monthRange(currentMonthVn(now), now);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const lastDay = String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0');
+  return { from: `${match[1]}-${match[2]}-01`, to: `${match[1]}-${match[2]}-${lastDay}` };
+};
+
 const numberFormat = new Intl.NumberFormat('vi-VN');
+/** Định dạng số nguyên theo chuẩn vi-VN (ví dụ: 1200 -> "1.200"). */
 export const formatNumber = (value: number): string => numberFormat.format(value);
+/** Định dạng số tiền VND (ví dụ: 20000 -> "20.000đ"). */
 export const formatVnd = (value: number): string => `${numberFormat.format(value)}đ`;
+/** Định dạng phần trăm làm tròn (ví dụ: 40.6 -> "41%"). */
 export const formatPercent = (value: number): string => `${Math.round(value)}%`;
 
 /** 95 → "1g 35p"; 40 → "40p"; null → "–". */
@@ -43,8 +61,42 @@ export const formatHourRange = (hour: number | null): string =>
 /** '2026-10-27' → '27/10'. */
 export const formatShortDate = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
+/** Chuyển mã loại ô đỗ (Standard, EV, ...) sang nhãn tiếng Việt. */
 export const slotTypeLabel = (type: string): string => SLOT_TYPE_LABELS[type as SlotTypeName] ?? type;
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  Wallet: 'Ví SPACEIN',
+  PayOs: 'PayOS',
+  Vnpay: 'VNPay',
+  Cash: 'Tiền mặt',
+};
+
+const PAYMENT_TYPE_LABELS: Record<string, string> = {
+  BookingDeposit: 'Đặt chỗ',
+  SessionFee: 'Phí gửi xe',
+  MonthlySubscription: 'Vé tháng',
+  DebtSettlement: 'Thanh toán nợ',
+};
+
+/** Nhãn tiếng Việt thân thiện cho phương thức thanh toán. */
+export const paymentMethodLabel = (method: string): string => PAYMENT_METHOD_LABELS[method] ?? method;
+
+/** Nhãn tiếng Việt thân thiện cho loại thanh toán. */
+export const paymentTypeLabel = (type: string): string => PAYMENT_TYPE_LABELS[type] ?? type;
+
+/** Chuyển chuỗi ISO UTC sang giờ Việt Nam (UTC+7) ngắn gọn: '20/11 14:30'. */
+export const formatVnDateTimeShort = (isoUtc: string): string => {
+  const parsed = new Date(isoUtc);
+  if (Number.isNaN(parsed.getTime())) return '–';
+  const vn = new Date(parsed.getTime() + VN_OFFSET_MS);
+  const dd = String(vn.getUTCDate()).padStart(2, '0');
+  const mm = String(vn.getUTCMonth() + 1).padStart(2, '0');
+  const hh = String(vn.getUTCHours()).padStart(2, '0');
+  const min = String(vn.getUTCMinutes()).padStart(2, '0');
+  return `${dd}/${mm} ${hh}:${min}`;
+};
+
+/** Escape một ô CSV theo RFC 4180 (bọc ngoặc kép nếu chứa dấu phẩy, xuống dòng hoặc ngoặc kép). */
 const csvCell = (value: string | number | null | undefined): string => {
   const text = value === null || value === undefined ? '' : String(value);
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -69,7 +121,14 @@ export const dashboardToCsv = (d: LotDashboard): string => {
     ['Lượt ra', d.checkOuts],
     ['Giờ cao điểm', formatHourRange(d.peakHour)],
     ['Thời gian đỗ TB (phút)', d.averageParkingMinutes === null ? null : Math.round(d.averageParkingMinutes)],
-    ['Doanh thu', d.revenue === null ? 'Chờ module thanh toán' : String(d.revenue)],
+    ...(d.revenue === null
+      ? [['Doanh thu', 'Chờ module thanh toán']]
+      : [
+          ['Tổng doanh thu (VND)', d.revenue.totalRevenue],
+          ['Doanh thu tháng (VND)', d.revenue.monthlyRevenue],
+          ['Doanh thu hôm nay (VND)', d.revenue.dailyRevenue],
+          ['Doanh thu theo kỳ (VND)', d.revenue.rangeRevenue],
+        ]),
     [],
     ['Giờ', 'Lượt vào', 'Lượt ra'],
     ...d.hourly.map((h) => [formatHourRange(h.hour), h.checkIns, h.checkOuts]),
@@ -82,6 +141,23 @@ export const dashboardToCsv = (d: LotDashboard): string => {
     [],
     ['Loại ô', 'Tổng', 'Đang dùng'],
     ...d.slotTypes.map((s) => [slotTypeLabel(s.slotType), s.total, s.inUse]),
+    ...(d.revenue
+      ? [
+          [],
+          ['Phương thức', 'Doanh thu (VND)', 'Số giao dịch'],
+          ...d.revenue.byMethod.map((m) => [paymentMethodLabel(m.method), m.amount, m.count]),
+          [],
+          ['Mã giao dịch', 'Phương thức', 'Loại', 'Số tiền (VND)', 'Hoàn tiền (VND)', 'Thời gian (VN)'],
+          ...d.revenue.recentPayments.map((p) => [
+            p.transactionReference,
+            paymentMethodLabel(p.paymentMethod),
+            paymentTypeLabel(p.paymentType),
+            p.amount,
+            p.refundedAmount,
+            formatVnDateTimeShort(p.paidAtUtc),
+          ]),
+        ]
+      : []),
   ];
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 };

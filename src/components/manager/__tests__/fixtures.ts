@@ -1,6 +1,46 @@
-import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
+import type { DashboardRevenue, LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 
-export const sampleDashboard = (): LotDashboard => ({
+export const sampleRevenue = (overrides?: Partial<DashboardRevenue>): DashboardRevenue => ({
+  totalRevenue: 450000,
+  monthlyRevenue: 250000,
+  dailyRevenue: 90000,
+  rangeRevenue: 250000,
+  totalRefunded: 20000,
+  totalTransactions: 4,
+  byMethod: [
+    { method: 'Wallet', amount: 200000, count: 2 },
+    { method: 'PayOs', amount: 150000, count: 1 },
+    { method: 'Cash', amount: 100000, count: 1 },
+    { method: 'Vnpay', amount: 0, count: 0 },
+  ],
+  recentPayments: [
+    {
+      id: 'pay-1',
+      transactionReference: 'TXN-20261120-01',
+      amount: 100000,
+      refundedAmount: 10000,
+      paymentMethod: 'Wallet',
+      paymentType: 'BookingDeposit',
+      orderReferenceId: 'RES-101',
+      paidAtUtc: '2026-11-20T03:30:00Z',
+      orderInfo: 'Đặt chỗ G-A01',
+    },
+    {
+      id: 'pay-2',
+      transactionReference: 'TXN-20261120-02',
+      amount: 150000,
+      refundedAmount: 0,
+      paymentMethod: 'PayOs',
+      paymentType: 'SessionFee',
+      orderReferenceId: 'SES-202',
+      paidAtUtc: '2026-11-19T18:15:00Z',
+      orderInfo: 'Phí gửi xe 51A-12345',
+    },
+  ],
+  ...overrides,
+});
+
+export const sampleDashboard = (overrides?: Partial<LotDashboard>): LotDashboard => ({
   lotId: 'lot-1',
   lotName: 'Bãi Đông Á, "Quận 1"',
   lotStatus: 'Open',
@@ -26,6 +66,7 @@ export const sampleDashboard = (): LotDashboard => ({
     { slotType: 'EV', total: 2, inUse: 1 },
   ],
   pricing: { version: 2, firstBlockMinutes: 60, firstBlockPrice: 20000, hourlyPrice: 10000, overnightFee: 50000, monthlyFee: 1500000, maxDynamicMultiplier: 1.5 },
-  revenue: null,
-  revenueNote: 'Doanh thu và kênh thanh toán sẽ có khi module thanh toán hoàn thành.',
+  revenue: sampleRevenue(),
+  revenueNote: 'Doanh thu được tổng hợp trực tiếp từ Payment Service (đã trừ hoàn tiền).',
+  ...overrides,
 });

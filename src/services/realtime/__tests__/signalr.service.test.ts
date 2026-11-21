@@ -76,8 +76,14 @@ describe('SignalRService', () => {
     // Reset static state
     (SignalRService as any).connection = null;
     (SignalRService as any).isConnecting = false;
+    (SignalRService as any).startPromise = null;
     (SignalRService as any).slotListeners = new Set();
+    (SignalRService as any).slotsBatchListeners = new Set();
     (SignalRService as any).capacityListeners = new Set();
+    (SignalRService as any).floorLayoutListeners = new Set();
+    (SignalRService as any).dashboardUpdatedListeners = new Set();
+    (SignalRService as any).reconnectListeners = new Set();
+    (SignalRService as any).staffListeners = new Set();
   });
 
   it('startConnection should build connection, bind events, and start successfully', async () => {
@@ -91,7 +97,11 @@ describe('SignalRService', () => {
     expect(conn).toBe(mockConnection);
     expect(mockConnection.start).toHaveBeenCalledTimes(1);
     expect(eventHandlers['SlotStatusChanged']).toBeDefined();
+    expect(eventHandlers['SlotsBatchUpdated']).toBeDefined();
     expect(eventHandlers['FloorCapacityChanged']).toBeDefined();
+    expect(eventHandlers['FloorLayoutUpdated']).toBeDefined();
+    expect(eventHandlers['DashboardUpdated']).toBeDefined();
+    expect(SignalRService.isConnected()).toBe(true);
 
     // Trigger reconnected & close callbacks to cover listeners
     getReconnectedCb()?.('conn-new-1');
@@ -226,5 +236,41 @@ describe('SignalRService', () => {
     await expect(SignalRService.leaveLotGroup('lot-1')).resolves.not.toThrow();
     await expect(SignalRService.joinFloorGroup('fl-1')).resolves.not.toThrow();
     await expect(SignalRService.leaveFloorGroup('fl-1')).resolves.not.toThrow();
+  });
+
+  it('onSlotsBatchUpdated, onFloorLayoutUpdated, and onDashboardUpdated subscribe, unsubscribe, and isolate errors', async () => {
+    const batchListener = vi.fn();
+    const layoutListener = vi.fn();
+    const dashboardListener = vi.fn();
+    const buggyDashboardListener = vi.fn(() => {
+      throw new Error('Bug in dashboard listener');
+    });
+
+    const unsubBatch = SignalRService.onSlotsBatchUpdated(batchListener);
+    const unsubLayout = SignalRService.onFloorLayoutUpdated(layoutListener);
+    const unsubDash = SignalRService.onDashboardUpdated(dashboardListener);
+    SignalRService.onDashboardUpdated(buggyDashboardListener);
+    await SignalRService.startConnection();
+
+    const slotsPayload = [{ id: 's1', slotCode: 'A-01' }] as any;
+    eventHandlers['SlotsBatchUpdated']('lot-1', 'fl-1', slotsPayload);
+    eventHandlers['FloorLayoutUpdated']('lot-1', 'fl-1');
+    expect(() => eventHandlers['DashboardUpdated']('lot-1', 'revenue')).not.toThrow();
+
+    expect(batchListener).toHaveBeenCalledWith('lot-1', 'fl-1', slotsPayload);
+    expect(layoutListener).toHaveBeenCalledWith('lot-1', 'fl-1');
+    expect(dashboardListener).toHaveBeenCalledWith('lot-1', 'revenue');
+
+    unsubBatch();
+    unsubLayout();
+    unsubDash();
+
+    eventHandlers['SlotsBatchUpdated']('lot-1', 'fl-1', slotsPayload);
+    eventHandlers['FloorLayoutUpdated']('lot-1', 'fl-1');
+    eventHandlers['DashboardUpdated']('lot-1', 'slot');
+
+    expect(batchListener).toHaveBeenCalledTimes(1);
+    expect(layoutListener).toHaveBeenCalledTimes(1);
+    expect(dashboardListener).toHaveBeenCalledTimes(1);
   });
 });

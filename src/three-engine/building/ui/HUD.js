@@ -614,8 +614,6 @@ export class HUD {
 
         const tags = [];
         if (s.isEV) tags.push('<span class="sri-tag tag-ev">⚡ EV</span>');
-        if (s.isVIP) tags.push('<span class="sri-tag tag-vip">⭐ VIP</span>');
-        if (s.isHandicap) tags.push('<span class="sri-tag tag-hc">♿ Ưu tiên</span>');
 
         return `
           <div class="search-result-item ${isHighlight ? 'active-highlight' : ''}" data-slot-id="${s.id}">

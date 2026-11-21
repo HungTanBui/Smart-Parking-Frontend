@@ -166,7 +166,7 @@ export const LotManagementPage: React.FC = () => {
 
   
 
-  const showStatusFeedback = (_lotId: string, msg: string) => {
+  const showStatusFeedback = (msg: string) => {
     if (msg.includes('Không đổi được') || msg.toLowerCase().includes('lỗi')) {
       toast.error(msg);
     } else {
@@ -249,7 +249,6 @@ export const LotManagementPage: React.FC = () => {
                 vehicleBreakdown: {
                   car: { total, occupied },
                   evCharging: { total: 0, occupied: 0 },
-                  handicap: { total: 0, occupied: 0 },
                 },
                 pricing: {
                   hourlyCar,
@@ -278,7 +277,7 @@ export const LotManagementPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isUnauthorizedLoggedIn]);
 
   // Filter lots
   const filteredLots = lots.filter((lot) => {
@@ -296,7 +295,7 @@ export const LotManagementPage: React.FC = () => {
     return matchesSearch && matchesStatus && matchesDistrict;
   });
 
-  // Handle Status Change (Mở cửa, Đóng cửa, Bảo trì)
+  // Handle Status Change (Mở cửa, Đóng cửa, Bảo trì): chỉ báo thành công sau khi backend xác nhận.
   const handleToggleStatus = async (lotId: string, newStatus: 'active' | 'closed' | 'maintenance') => {
     const previousStatus = lots.find((l) => l.id === lotId)?.status;
     setLots((prev) =>
@@ -307,14 +306,17 @@ export const LotManagementPage: React.FC = () => {
 
     const statusText =
       newStatus === 'active' ? 'Mở cửa' : newStatus === 'closed' ? 'Đóng cửa' : 'Bảo trì';
-    showStatusFeedback(lotId, `Đã cập nhật trạng thái bãi đỗ thành "${statusText}".`);
-
     const backendStatus = newStatus === 'active' ? 'Open' : newStatus === 'closed' ? 'Closed' : 'Maintenance';
     const updated = await ParkingLotService.changeLotStatus(lotId, backendStatus);
-    if (!updated && previousStatus) {
-      setLots((prev) => prev.map((l) => (l.id === lotId ? { ...l, status: previousStatus } : l)));
-      showStatusFeedback(lotId, 'Không đổi được trạng thái. Vui lòng thử lại.');
+    if (!updated) {
+      if (previousStatus) {
+        setLots((prev) => prev.map((l) => (l.id === lotId ? { ...l, status: previousStatus } : l)));
+      }
+      showStatusFeedback('Không đổi được trạng thái. Vui lòng thử lại.');
+      return;
     }
+
+    showStatusFeedback(`Đã cập nhật trạng thái bãi đỗ thành "${statusText}".`);
   };
 
   return (
@@ -323,16 +325,24 @@ export const LotManagementPage: React.FC = () => {
       <AdminHeader activeTab="lots" />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
         {/* Top Header Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border-main)]">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)]">
-              Bãi của tôi
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Đổi trạng thái Mở / Đóng / Bảo trì, xem sức chứa, sửa sơ đồ và bảng giá.
-            </p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <Building2 size={20} />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)]">
+                Bãi của tôi
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+                Đổi trạng thái Mở / Đóng / Bảo trì, xem sức chứa, sửa sơ đồ và bảng giá.
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -368,7 +378,9 @@ export const LotManagementPage: React.FC = () => {
               <select
                 aria-label="Lọc theo trạng thái bãi đỗ"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as 'all' | 'active' | 'maintenance' | 'closed' | 'inactive')
+                }
                 className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--primary)]/50 focus:border-[var(--primary)] text-xs font-semibold text-[var(--text-main)] outline-none cursor-pointer transition-all shadow-2xs"
               >
                 <option value="all">Tất cả trạng thái</option>
@@ -658,15 +670,13 @@ export const LotManagementPage: React.FC = () => {
                           {lot.status === 'inactive' ? (
                             <span className="text-xs text-[var(--text-muted)]">Ngừng hoạt động (liên hệ Admin)</span>
                           ) : (
-                            <>
-                              <Link
-                                to={`/manager/layout-editor?lotId=${lot.id}`}
-                                className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-bold hover:brightness-110 text-xs inline-flex items-center gap-1.5 shadow-xs"
-                              >
-                                <Grid3X3 size={13} />
-                                <span>Xem &amp; Chỉnh sửa</span>
-                              </Link>
-                            </>
+                            <Link
+                              to={`/manager/layout-editor?lotId=${lot.id}`}
+                              className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-bold hover:brightness-110 text-xs inline-flex items-center gap-1.5 shadow-xs"
+                            >
+                              <Grid3X3 size={13} />
+                              <span>Xem &amp; Chỉnh sửa</span>
+                            </Link>
                           )}
                         </div>
                       </td>
