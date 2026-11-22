@@ -79,6 +79,10 @@ export interface CheckOutRequestPayload {
   lotId?: string;
   /** Set after the staff confirmed a PLATE_MISMATCH prompt. */
   confirmPlateMismatch?: boolean;
+  /** US-5.5: walk-in ticket number or monthly pass code shown at the exit (whole code or last 6 characters). */
+  exitTicketCode?: string;
+  /** US-5.5: why the driver leaves without the code; used instead of the code. */
+  lostTicketReason?: string;
 }
 
 export interface ParkingSessionSummary {
@@ -491,6 +495,7 @@ export const checkinService = {
     message: string;
     session?: ParkingSessionSummary;
     plateMismatch?: boolean;
+    exitCodeProblem?: boolean;
   }> {
     try {
       const formData = new FormData();
@@ -502,6 +507,12 @@ export const checkinService = {
       formData.append('confidence', String(payload.confidence ?? 0));
       if (payload.confirmPlateMismatch) {
         formData.append('confirmPlateMismatch', 'true');
+      }
+      if (payload.exitTicketCode?.trim()) {
+        formData.append('exitTicketCode', payload.exitTicketCode.trim());
+      }
+      if (payload.lostTicketReason?.trim()) {
+        formData.append('lostTicketReason', payload.lostTicketReason.trim());
       }
       if (payload.fullImageFile) {
         formData.append('fullImage', payload.fullImageFile);
@@ -534,6 +545,9 @@ export const checkinService = {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'PLATE_MISMATCH') {
         return { success: false, message: err.message, plateMismatch: true };
+      }
+      if (err instanceof ApiError && (err.code === 'EXIT_CODE_REQUIRED' || err.code === 'EXIT_CODE_MISMATCH')) {
+        return { success: false, message: err.message, exitCodeProblem: true };
       }
       return {
         success: false,

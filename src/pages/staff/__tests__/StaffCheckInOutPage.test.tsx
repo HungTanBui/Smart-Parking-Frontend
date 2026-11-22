@@ -300,7 +300,9 @@ describe('StaffCheckInOutPage walk-in ticket (US-5.5)', () => {
       checkInDate: '22-11-2026',
       checkInTime: '08:30:00',
       totalDuration: '1 giờ',
+      ticketType: 'Vãng lai',
     } as never);
+    const checkOut = vi.spyOn(checkinService, 'confirmCheckOut').mockResolvedValue({ success: true, message: 'Đã cho xe ra' });
     Element.prototype.scrollIntoView = vi.fn();
     useParkingLotStore.setState({ activeLotId: 'lot-b' });
     renderPage();
@@ -313,7 +315,37 @@ describe('StaffCheckInOutPage walk-in ticket (US-5.5)', () => {
     await waitFor(() => expect(byPlate).toHaveBeenCalledWith('51K-882.99', 'lot-b'));
     expect(checkinService.lookupActiveSessionByTicket).toHaveBeenCalledWith('a1b2c3', 'lot-b');
     await waitFor(() => expect(screen.getByRole('button', { name: /Xác nhận Check-out/i })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận Check-out/i }));
+    await waitFor(() => expect(checkOut).toHaveBeenCalledWith(expect.objectContaining({ exitTicketCode: 'SES-20261122-A1B2C3' })));
     useParkingLotStore.setState({ activeLotId: null });
+  });
+
+  it('needs the ticket of a walk-in at the exit, or a lost-ticket reason', async () => {
+    const checkOut = vi
+      .spyOn(checkinService, 'confirmCheckOut')
+      .mockResolvedValueOnce({ success: false, message: 'Số vé không khớp với xe này.', exitCodeProblem: true })
+      .mockResolvedValueOnce({ success: true, message: 'Đã cho xe ra' });
+    renderPage({ initialCheckOutState: 'success', initialCheckOutData: { ...MOCK_SCENARIOS.success.checkout, ticketType: 'Vãng lai' } });
+    const confirm = screen.getByRole('button', { name: /Xác nhận Check-out/i });
+
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText(/6 ký tự cuối/), { target: { value: 'zzzzzz' } });
+    expect(confirm).not.toBeDisabled();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(checkOut).toHaveBeenCalledWith(expect.objectContaining({ exitTicketCode: 'zzzzzz', lostTicketReason: undefined })));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Khách mất vé' }));
+    fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Đã xem CCCD' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cho xe ra' }));
+    await waitFor(() => expect(checkOut).toHaveBeenLastCalledWith(expect.objectContaining({ lostTicketReason: 'Đã xem CCCD', exitTicketCode: undefined })));
+    expect(screen.queryByRole('dialog', { name: 'Khách mất vé' })).not.toBeInTheDocument();
+  });
+
+  it('does not ask a booked car for a code', () => {
+    renderPage({ initialCheckOutState: 'success', initialCheckOutData: { ...MOCK_SCENARIOS.success.checkout, ticketType: 'Đặt trước' } });
+
+    expect(screen.queryByRole('button', { name: 'Khách mất vé' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xác nhận Check-out/i })).not.toBeDisabled();
   });
 });
 

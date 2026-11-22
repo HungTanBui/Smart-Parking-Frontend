@@ -139,7 +139,7 @@ describe('WalkInTicket', () => {
       expect(screen.getByText(/Vãng lai\. Đối chiếu biển số thật/)).toBeInTheDocument();
       expect(checkinService.lookupActiveSessionByTicket).toHaveBeenCalledWith('a1b2c3', 'lot-b');
       fireEvent.click(screen.getByRole('button', { name: 'Đưa sang làn ra' }));
-      expect(onUseForCheckOut).toHaveBeenCalledWith('51K-882.99');
+      expect(onUseForCheckOut).toHaveBeenCalledWith('51K-882.99', 'SES-20261122-A1B2C3');
     });
 
     it('says when no car has that ticket, and shows a lookup error', async () => {

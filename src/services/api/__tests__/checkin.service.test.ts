@@ -59,6 +59,26 @@ describe('checkinService', () => {
       expect((post.mock.calls[0][1] as FormData).get('confirmPlateMismatch')).toBe('true');
     });
 
+    it('sends the exit ticket code or the lost-ticket reason, trimmed, and nothing when blank (US-5.5)', async () => {
+      const post = vi
+        .spyOn(sessionApiClient, 'post')
+        .mockResolvedValue({ success: true, message: 'ok', data: undefined } as never);
+      await checkinService.confirmCheckOut({ ...checkoutPayload, exitTicketCode: ' a1b2c3 ' });
+      await checkinService.confirmCheckOut({ ...checkoutPayload, exitTicketCode: '  ', lostTicketReason: ' Đã xem CCCD ' });
+      const first = post.mock.calls[0][1] as FormData;
+      const second = post.mock.calls[1][1] as FormData;
+      expect(first.get('exitTicketCode')).toBe('a1b2c3');
+      expect(first.has('lostTicketReason')).toBe(false);
+      expect(second.has('exitTicketCode')).toBe(false);
+      expect(second.get('lostTicketReason')).toBe('Đã xem CCCD');
+    });
+
+    it.each(['EXIT_CODE_REQUIRED', 'EXIT_CODE_MISMATCH'])('flags %s (400) with the backend message', async (code) => {
+      vi.spyOn(sessionApiClient, 'post').mockRejectedValue(new ApiError('Số vé không khớp với xe này.', 400, undefined, code));
+      const res = await checkinService.confirmCheckOut(checkoutPayload);
+      expect(res).toEqual({ success: false, message: 'Số vé không khớp với xe này.', exitCodeProblem: true });
+    });
+
     it('flags PLATE_MISMATCH (400) so the page can ask for confirmation', async () => {
       vi.spyOn(sessionApiClient, 'post').mockRejectedValue(
         new ApiError('Biển số không khớp', 400, undefined, 'PLATE_MISMATCH')

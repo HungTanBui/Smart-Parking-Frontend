@@ -180,7 +180,7 @@ export interface WalkInTicketPanelProps {
   issued: IssuedTicket[];
   onOpenTicket: (sessionId: string) => void;
   /** Đưa biển số của xe tìm được sang làn ra để làm thủ tục ra. */
-  onUseForCheckOut: (plate: string) => void;
+  onUseForCheckOut: (plate: string, ticketNumber?: string) => void;
 }
 
 /**
@@ -268,7 +268,7 @@ export const WalkInTicketPanel: React.FC<WalkInTicketPanelProps> = ({ lotId, iss
               </div>
               <button
                 type="button"
-                onClick={() => onUseForCheckOut(found.entryLicensePlate)}
+                onClick={() => onUseForCheckOut(found.entryLicensePlate, found.sessionCode)}
                 className="self-start px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 border border-emerald-500/30 font-bold cursor-pointer"
               >
                 Đưa sang làn ra
