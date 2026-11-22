@@ -6,6 +6,7 @@ import { MOCK_SCENARIOS } from '@/test/fixtures/checkinScenarios';
 import { checkinService } from '@/services/api/checkin.service';
 import { ApiError } from '@/services/api/apiClient';
 import { toast } from 'sonner';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 const renderPage = (props?: StaffCheckInOutPageProps) =>
   render(
@@ -223,6 +224,7 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
       status: 'Active',
     } as any);
     const confirmSpy = vi.spyOn(checkinService, 'confirmCheckIn');
+    const ticketSpy = vi.spyOn(checkinService, 'getSessionTicket').mockResolvedValue(walkInTicket('sess-auto-55', '30H-777.88'));
 
     const { container } = renderPage();
     const inputs = container.querySelectorAll('input[type="file"]');
@@ -231,6 +233,12 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
     fireEvent.change(checkinInput, {
       target: { files: [new File(['x'], 'sim-in.jpg', { type: 'image/jpeg' })] },
     });
+
+    // US-5.5: the walk-in gets a ticket as soon as the session is created.
+    expect(await screen.findByRole('article', { name: 'Vé gửi xe SES-20261122-A1B2C3' })).toBeDefined();
+    expect(ticketSpy).toHaveBeenCalledWith('sess-auto-55');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đóng' })[0]);
+    expect(screen.getByRole('button', { name: /Vé xe vãng lai \(1\)/ })).toBeDefined();
 
     const completeBtn = await screen.findByRole('button', { name: /Hoàn tất & Đón xe tiếp theo/i });
     expect(completeBtn).not.toBeDisabled();
@@ -243,6 +251,92 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
     );
   });
 });
+
+describe('StaffCheckInOutPage walk-in ticket (US-5.5)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('issues a ticket after a manual walk-in check-in, but not for a booked car', async () => {
+    vi.spyOn(checkinService, 'lookupActiveSessionByPlate').mockResolvedValue(null);
+    vi.spyOn(checkinService, 'lookupBookingForCheckIn').mockResolvedValue(null as never);
+    const confirm = vi.spyOn(checkinService, 'confirmCheckIn').mockResolvedValue({
+      success: true,
+      message: 'Đã cho xe vào',
+      session: { id: 'sess-9', entryLicensePlate: '51K-882.99' } as never,
+    });
+    const ticketSpy = vi.spyOn(checkinService, 'getSessionTicket').mockResolvedValue(walkInTicket('sess-9', '51K-882.99'));
+    const { unmount } = renderPage({ initialCheckInState: 'success', initialCheckInData: MOCK_SCENARIOS.success.checkin });
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận Check-in/i }));
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(await screen.findByRole('article', { name: /Vé gửi xe/ })).toBeDefined();
+    expect(ticketSpy).toHaveBeenCalledWith('sess-9');
+    unmount();
+
+    ticketSpy.mockClear();
+    renderPage({
+      initialCheckInState: 'success',
+      initialCheckInData: { ...MOCK_SCENARIOS.success.checkin, reservationId: 'res-1', ticketType: 'Đặt trước' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận Check-in/i }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+    expect(ticketSpy).not.toHaveBeenCalled();
+  });
+
+  it('finds a car by ticket number and puts it on the exit lane ready to confirm', async () => {
+    vi.spyOn(checkinService, 'lookupActiveSessionByTicket').mockResolvedValue({
+      id: 'sess-9',
+      sessionCode: 'SES-20261122-A1B2C3',
+      entryLicensePlate: '51K-882.99',
+      assignedSlotCode: 'B-A07',
+      checkInDate: '22-11-2026',
+      checkInTime: '08:30:00',
+    } as never);
+    const byPlate = vi.spyOn(checkinService, 'lookupActiveSessionByPlate').mockResolvedValue({
+      id: 'sess-9',
+      entryLicensePlate: '51K-882.99',
+      assignedSlotCode: 'B-A07',
+      checkInDate: '22-11-2026',
+      checkInTime: '08:30:00',
+      totalDuration: '1 giờ',
+    } as never);
+    Element.prototype.scrollIntoView = vi.fn();
+    useParkingLotStore.setState({ activeLotId: 'lot-b' });
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /Vé xe vãng lai/ }));
+    fireEvent.change(screen.getByLabelText('Số vé'), { target: { value: 'a1b2c3' } });
+    fireEvent.submit(screen.getByRole('search', { name: 'Tìm xe theo số vé' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Đưa sang làn ra' }));
+
+    await waitFor(() => expect(byPlate).toHaveBeenCalledWith('51K-882.99', 'lot-b'));
+    expect(checkinService.lookupActiveSessionByTicket).toHaveBeenCalledWith('a1b2c3', 'lot-b');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Xác nhận Check-out/i })).not.toBeDisabled());
+    useParkingLotStore.setState({ activeLotId: null });
+  });
+});
+
+function walkInTicket(sessionId: string, plate: string) {
+  return {
+    sessionId,
+    ticketNumber: 'SES-20261122-A1B2C3',
+    shortNumber: 'A1B2C3',
+    parkingLotId: 'lot-b',
+    parkingLotName: 'Bãi xe ngoài trời B',
+    licensePlate: plate,
+    slotCode: 'G-A01',
+    entryTimeUtc: '2026-11-22T01:30:00Z',
+    entryDate: '22-11-2026',
+    entryTime: '08:30:00',
+    ticketType: 'Vãng lai',
+    status: 'Active',
+    firstBlockMinutes: 90,
+    firstBlockPriceVnd: 30000,
+    hourlyPriceVnd: 10000,
+    overnightFeeVnd: 50000,
+  };
+}
 
 function EMPTY_CHECKOUT_MOCK() {
   return {

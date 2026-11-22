@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/admin/AdminUi';
 import { CashPaymentButton } from '@/components/checkin/CashPaymentButton';
 import { ReservationLookupPanel } from '@/components/checkin/ReservationLookupPanel';
 import { GateCameraSimulatorBar } from '@/components/checkin/GateCameraSimulatorBar';
+import { WALK_IN, WalkInTicketDialog, WalkInTicketPanel, type IssuedTicket } from '@/components/checkin/WalkInTicket';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import {
   checkinService,
@@ -178,6 +179,13 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [activePlatesInLot, setActivePlatesInLot] = useState<Set<string>>(initialActivePlates);
   const [checkInAlreadyInLot, setCheckInAlreadyInLot] = useState(false);
   const [autoCreatedSession, setAutoCreatedSession] = useState<{ sessionId: string; plate: string } | null>(null);
+  // US-5.5: vé xuất cho xe vãng lai trong ca này (mới nhất trước) và vé đang mở để xem / in.
+  const [issuedTickets, setIssuedTickets] = useState<IssuedTicket[]>([]);
+  const [ticketDialog, setTicketDialog] = useState<{ sessionId: string; onlyWalkIn: boolean } | null>(null);
+  const issueWalkInTicket = (sessionId: string, plate: string) => {
+    setIssuedTickets((prev) => [{ sessionId, plate }, ...prev.filter((t) => t.sessionId !== sessionId)].slice(0, 5));
+    setTicketDialog({ sessionId, onlyWalkIn: true });
+  };
   const [simulatorRefreshTick, setSimulatorRefreshTick] = useState(0);
 
   // Lưu lại phiên vừa check-in thành công trên trình duyệt để phòng trường hợp tra cứu nhanh
@@ -309,6 +317,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       if (isWalkInAutoCreated && res.licensePlate) {
         const normPlate = res.licensePlate.trim().toUpperCase();
         setAutoCreatedSession({ sessionId: res.sessionId!, plate: normPlate });
+        issueWalkInTicket(res.sessionId!, normPlate);
         setActivePlatesInLot((prev) => new Set(prev).add(normPlate));
         setSimulatorRefreshTick((t) => t + 1);
       }
@@ -518,6 +527,32 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     }, 350);
   };
 
+  // US-5.5: xe tìm được bằng số vé -> đưa biển số lúc vào sang làn ra (khi AI đọc sai hoặc chưa chụp ảnh làn ra).
+  const handleUseTicketForCheckOut = (plate: string) => {
+    if (checkOutState === 'empty' || checkOutState === 'error') {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date());
+      const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+      setCheckOutState('low_confidence');
+      setCheckOutData((curr) => ({
+        ...curr,
+        checkOutDate: `${part('day')}-${part('month')}-${part('year')}`,
+        checkOutTime: `${part('hour')}:${part('minute')}:${part('second')}`,
+      }));
+    }
+    handleCheckOutFormChange({ licensePlate: plate });
+    laneCheckOutRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast.info(`Đã đưa xe ${plate} sang làn ra. Đối chiếu biển số thật của xe trước khi xác nhận.`);
+  };
+
   // Khi nhân viên sửa biển số ở Làn Vào -> tự động tra cứu xem xe có Booking / Vé tháng đang hiệu lực không
   const handleCheckInFormChange = (patch: Partial<RecognitionResult>) => {
     const clearOtherLot = patch.licensePlate !== undefined
@@ -640,6 +675,9 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         lotId: effectiveLotId,
       });
       if (res.success) {
+        if (res.session?.id && !checkInData.reservationId && (checkInData.ticketType || WALK_IN) === WALK_IN) {
+          issueWalkInTicket(res.session.id, res.session.entryLicensePlate || plateTrimmed);
+        }
         lastConfirmedEntryRef.current = {
           plate:
             res.session?.entryLicensePlate || plateTrimmed,
@@ -790,6 +828,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
               </div>
             )}
             <ReservationLookupPanel lotId={effectiveLotId} onUseForCheckIn={handleUseBookingForCheckIn} />
+            <WalkInTicketPanel
+              lotId={effectiveLotId}
+              issued={issuedTickets}
+              onOpenTicket={(sessionId) => setTicketDialog({ sessionId, onlyWalkIn: false })}
+              onUseForCheckOut={handleUseTicketForCheckOut}
+            />
             <GateCameraSimulatorBar
               lotId={effectiveLotId}
               lotName={currentLot?.name}
@@ -998,6 +1042,14 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           </>
         )}
       </main>
+      {ticketDialog && (
+        <WalkInTicketDialog
+          key={ticketDialog.sessionId}
+          sessionId={ticketDialog.sessionId}
+          onlyWalkIn={ticketDialog.onlyWalkIn}
+          onClose={() => setTicketDialog(null)}
+        />
+      )}
       {plateMismatchPrompt && (
         <ConfirmDialog
           title="Biển số không khớp"

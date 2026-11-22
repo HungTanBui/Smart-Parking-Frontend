@@ -107,6 +107,29 @@ export interface ParkingSessionSummary {
   ticketType?: string;
 }
 
+/** Vé gửi xe của một phiên, để hiện hoặc in cho khách vãng lai lúc vào (US-5.5). */
+export interface SessionTicket {
+  sessionId: string;
+  /** Số vé đầy đủ (mã phiên SES-yyyyMMdd-XXXXXX). */
+  ticketNumber: string;
+  /** 6 ký tự cuối của số vé, đủ để tìm xe lúc ra. */
+  shortNumber: string;
+  parkingLotId: string;
+  parkingLotName: string | null;
+  licensePlate: string;
+  slotCode: string;
+  entryTimeUtc: string;
+  entryDate: string;
+  entryTime: string;
+  /** "Vãng lai", "Đặt trước" hoặc "Vé tháng". */
+  ticketType: string;
+  status: string;
+  firstBlockMinutes: number;
+  firstBlockPriceVnd: number;
+  hourlyPriceVnd: number;
+  overnightFeeVnd: number;
+}
+
 export interface SessionHistoryItem {
   id: string;
   sessionCode: string;
@@ -335,6 +358,39 @@ export const checkinService = {
       // Không tìm thấy hoặc dịch vụ ngoại tuyến
     }
     return null;
+  },
+
+  /**
+   * Tra cứu phiên gửi xe đang hoạt động theo số vé (cả mã hoặc 6 ký tự cuối) [GET /api/v1/sessions/active-lookup?ticket=...].
+   * Trả về null khi không có xe nào đang gửi với số vé này.
+   */
+  async lookupActiveSessionByTicket(
+    ticket: string,
+    lotId?: string
+  ): Promise<ParkingSessionSummary | null> {
+    const trimmed = ticket?.trim();
+    if (!trimmed) return null;
+    const q = new URLSearchParams();
+    q.append('ticket', trimmed);
+    if (lotId) q.append('lotId', lotId);
+    try {
+      const response = await sessionApiClient.get<any>(`/api/v1/sessions/active-lookup?${q.toString()}`);
+      return response.success && response.data ? mapActiveSession(response.data) : null;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  },
+
+  /**
+   * Lấy vé gửi xe của một phiên [GET /api/v1/sessions/{id}/ticket].
+   */
+  async getSessionTicket(sessionId: string): Promise<SessionTicket> {
+    const response = await sessionApiClient.get<SessionTicket>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/ticket`);
+    if (!response.success || !response.data) {
+      throw new ApiError(response.message || 'Không lấy được vé gửi xe.');
+    }
+    return response.data;
   },
 
   /**
