@@ -1,4 +1,4 @@
-import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
+import type { DashboardPaymentItem, LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 import { SLOT_TYPE_LABELS, type SlotTypeName } from '@/domain/entities/parking-lot-management.entity';
 
 // Hàm thuần cho trang dashboard chủ bãi: khoảng ngày (giờ VN), định dạng số, xuất CSV.
@@ -78,11 +78,80 @@ const PAYMENT_TYPE_LABELS: Record<string, string> = {
   DebtSettlement: 'Thanh toán nợ',
 };
 
+const TRANSACTION_TYPE_LABELS: Record<string, string> = {
+  HourlyBooking: 'Đặt chỗ theo giờ',
+  MonthlyBooking: 'Đặt chỗ tháng',
+  MonthlySubscription: 'Vé tháng',
+  MonthlyRenewal: 'Gia hạn vé tháng',
+  HourlySession: 'Gửi theo giờ',
+  ManualHourly: 'Theo giờ (NV nhập)',
+  OvernightSession: 'Gửi qua đêm',
+  DebtSettlement: 'Thanh toán nợ',
+};
+
+const VEHICLE_TYPE_LABELS: Record<string, string> = {
+  ev: 'Ô tô · Điện',
+  electric: 'Ô tô · Điện',
+  hybrid: 'Ô tô · Hybrid',
+  'gas/oil': 'Ô tô · Xăng',
+  gas: 'Ô tô · Xăng',
+  petrol: 'Ô tô · Xăng',
+  gasoline: 'Ô tô · Xăng',
+  car4: 'Ô tô 4 chỗ',
+  car7: 'Ô tô 7 chỗ',
+  suv: 'Ô tô SUV',
+  sedan: 'Ô tô Sedan',
+  hatchback: 'Ô tô Hatchback',
+  mpv: 'Ô tô MPV',
+  pickup: 'Ô tô bán tải',
+  car: 'Ô tô',
+  oto: 'Ô tô',
+  'ô tô': 'Ô tô',
+  motorbike: 'Xe máy',
+  motorcycle: 'Xe máy',
+  moto: 'Xe máy',
+};
+
+const VIETNAMESE_PLATE_REGEX = /\b\d{2}(?:[A-Z]{1,2}-|-[A-Z]{1,2}\d\s)(?:\d{3}\.\d{2}|\d{4,5})\b/i;
+
 /** Nhãn tiếng Việt thân thiện cho phương thức thanh toán. */
 export const paymentMethodLabel = (method: string): string => PAYMENT_METHOD_LABELS[method] ?? method;
 
 /** Nhãn tiếng Việt thân thiện cho loại thanh toán. */
 export const paymentTypeLabel = (type: string): string => PAYMENT_TYPE_LABELS[type] ?? type;
+
+/** Nhãn phân loại giao dịch chi tiết (đặt chỗ theo giờ/tháng, vé tháng, gửi theo giờ/qua đêm, nhân viên nhập tay). */
+export const transactionTypeLabel = (transactionType?: string | null, paymentType?: string | null): string => {
+  const normalizedTx = transactionType?.trim();
+  if (normalizedTx) {
+    return TRANSACTION_TYPE_LABELS[normalizedTx] ?? PAYMENT_TYPE_LABELS[normalizedTx] ?? normalizedTx;
+  }
+  const normalizedPay = paymentType?.trim();
+  if (normalizedPay) {
+    return PAYMENT_TYPE_LABELS[normalizedPay] ?? normalizedPay;
+  }
+  return '–';
+};
+
+/** Nhãn tiếng Việt thân thiện cho loại phương tiện / động cơ từ Booking hoặc Session. */
+export const vehicleTypeLabel = (vehicleType?: string | null): string => {
+  const normalized = vehicleType?.trim().toLowerCase();
+  if (!normalized) return '';
+  return VEHICLE_TYPE_LABELS[normalized] ?? vehicleType!.trim();
+};
+
+/** Lấy biển số hiển thị cho dòng giao dịch (ưu tiên trường riêng, fallback trích từ orderInfo). */
+export const resolvePaymentPlate = (payment: Pick<DashboardPaymentItem, 'vehiclePlate' | 'orderInfo'>): string => {
+  const direct = payment.vehiclePlate?.trim();
+  if (direct) return direct;
+
+  if (payment.orderInfo) {
+    const matched = VIETNAMESE_PLATE_REGEX.exec(payment.orderInfo);
+    if (matched) return matched[0].toUpperCase();
+  }
+
+  return '–';
+};
 
 /** Chuyển chuỗi ISO UTC sang giờ Việt Nam (UTC+7) ngắn gọn: '20/11 14:30'. */
 export const formatVnDateTimeShort = (isoUtc: string): string => {

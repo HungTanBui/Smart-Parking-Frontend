@@ -11,7 +11,10 @@ import {
   monthRange,
   paymentMethodLabel,
   paymentTypeLabel,
+  resolvePaymentPlate,
   todayVn,
+  transactionTypeLabel,
+  vehicleTypeLabel,
 } from '../dashboardData';
 import { sampleDashboard } from './fixtures';
 
@@ -75,5 +78,23 @@ describe('dashboardData', () => {
 
   it('builds an ASCII file name', () => {
     expect(dashboardCsvFileName(sampleDashboard())).toBe('dashboard-bai-dong-a-quan-1-2026-10-21-2026-10-27.csv');
+  });
+
+  it('formats transaction types, vehicle types, and fallback plates consistently', () => {
+    expect(transactionTypeLabel('HourlyBooking', 'BookingDeposit')).toBe('Đặt chỗ theo giờ');
+    expect(transactionTypeLabel('ManualHourly', 'SessionFee')).toBe('Theo giờ (NV nhập)');
+    expect(transactionTypeLabel('MonthlyRenewal', 'MonthlySubscription')).toBe('Gia hạn vé tháng');
+    expect(transactionTypeLabel('', 'MonthlySubscription')).toBe('Vé tháng');
+    expect(transactionTypeLabel('', '')).toBe('–');
+
+    expect(vehicleTypeLabel('ev')).toBe('Ô tô · Điện');
+    expect(vehicleTypeLabel('hybrid')).toBe('Ô tô · Hybrid');
+    expect(vehicleTypeLabel('gas/oil')).toBe('Ô tô · Xăng');
+    expect(vehicleTypeLabel('car4')).toBe('Ô tô 4 chỗ');
+    expect(vehicleTypeLabel('')).toBe('');
+
+    expect(resolvePaymentPlate({ vehiclePlate: '51A-842.19', orderInfo: 'ignored' })).toBe('51A-842.19');
+    expect(resolvePaymentPlate({ vehiclePlate: '', orderInfo: 'Thu thủ công tại cổng ra 51G-661.20 · Ô tô (Xăng)' })).toBe('51G-661.20');
+    expect(resolvePaymentPlate({ vehiclePlate: '', orderInfo: 'Không có biển số' })).toBe('–');
   });
 });

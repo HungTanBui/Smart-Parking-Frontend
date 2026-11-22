@@ -62,6 +62,9 @@ export interface DashboardPaymentItem {
   orderReferenceId: string;
   paidAtUtc: string;
   orderInfo: string;
+  vehiclePlate?: string;
+  vehicleType?: string;
+  transactionType?: string;
 }
 
 export interface DashboardRevenue {

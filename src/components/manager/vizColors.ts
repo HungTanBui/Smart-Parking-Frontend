@@ -1,13 +1,15 @@
 import { useThemeStore } from '@/stores/useThemeStore';
 
-// Màu biểu đồ đồng bộ với token trạng thái SPACEIN (light / dark).
+// Màu biểu đồ đồng bộ 1:1 với hệ thống token trạng thái ô đỗ (`.slot-status-palette` trong index.css).
 
-/** Đọc giá trị CSS custom property từ `:root`, dùng fallback nếu biến chưa sẵn sàng (SSR/test). */
-const readCssVar = (name: string, fallback: string): string => {
-  if (typeof window === 'undefined' || !window.getComputedStyle) return fallback;
-  const val = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return val || fallback;
-};
+/** Token màu chuẩn cho 5 trạng thái chỗ đỗ trên toàn hệ thống SPACEIN. */
+export const SLOT_STATUS_VIZ_COLORS = {
+  available: 'var(--status-avail, #10B981)',
+  occupied: 'var(--status-occ, #F43F5E)',
+  reserved: 'var(--status-res, #F59E0B)',
+  maintenance: 'var(--status-maint, #94A3B8)',
+  unavailable: 'var(--status-unavail, #475569)',
+} as const;
 
 /** Bảng màu ngữ nghĩa dùng cho biểu đồ lưu lượng, tình trạng ô đỗ và phân bổ phương thức. */
 export interface VizColors {
@@ -24,25 +26,18 @@ export interface VizColors {
 
 /** Hook trả về bảng màu biểu đồ thích ứng theo theme Sáng / Tối hiện tại. */
 export const useVizColors = (): VizColors => {
-  const isDark = useThemeStore((s) => s.theme) === 'dark';
-
-  const primary = readCssVar('--primary', isDark ? '#10b981' : '#059669');
-  const occupied = readCssVar('--status-occ', isDark ? '#3b82f6' : '#2563eb');
-  const reserved = readCssVar('--status-res-text', isDark ? '#fbbf24' : '#d97706');
-  const available = readCssVar('--status-avail-text', isDark ? '#34d399' : '#059669');
-  const maintenance = readCssVar('--status-maint', isDark ? '#fb923c' : '#f97316');
-  const unavailable = readCssVar('--status-unavail', isDark ? '#94a3b8' : '#64748b');
-  const outflow = readCssVar('--status-info', isDark ? '#38bdf8' : '#0284c7');
+  // Đăng ký theme hiện tại để component re-render khi đổi Light / Dark mode.
+  useThemeStore((s) => s.theme);
 
   return {
-    s1: primary,
-    s2: outflow,
+    s1: 'var(--primary, #059669)',
+    s2: 'var(--status-info, #0284c7)',
     surface: 'var(--bg-surface)',
-    primary,
-    occupied,
-    reserved,
-    available,
-    maintenance,
-    unavailable,
+    primary: 'var(--primary, #059669)',
+    occupied: SLOT_STATUS_VIZ_COLORS.occupied,
+    reserved: SLOT_STATUS_VIZ_COLORS.reserved,
+    available: SLOT_STATUS_VIZ_COLORS.available,
+    maintenance: SLOT_STATUS_VIZ_COLORS.maintenance,
+    unavailable: SLOT_STATUS_VIZ_COLORS.unavailable,
   };
 };
