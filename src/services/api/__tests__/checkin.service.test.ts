@@ -59,6 +59,26 @@ describe('checkinService', () => {
       expect((post.mock.calls[0][1] as FormData).get('confirmPlateMismatch')).toBe('true');
     });
 
+    it('sends the exit ticket code or the lost-ticket reason, trimmed, and nothing when blank (US-5.5)', async () => {
+      const post = vi
+        .spyOn(sessionApiClient, 'post')
+        .mockResolvedValue({ success: true, message: 'ok', data: undefined } as never);
+      await checkinService.confirmCheckOut({ ...checkoutPayload, exitTicketCode: ' a1b2c3 ' });
+      await checkinService.confirmCheckOut({ ...checkoutPayload, exitTicketCode: '  ', lostTicketReason: ' Đã xem CCCD ' });
+      const first = post.mock.calls[0][1] as FormData;
+      const second = post.mock.calls[1][1] as FormData;
+      expect(first.get('exitTicketCode')).toBe('a1b2c3');
+      expect(first.has('lostTicketReason')).toBe(false);
+      expect(second.has('exitTicketCode')).toBe(false);
+      expect(second.get('lostTicketReason')).toBe('Đã xem CCCD');
+    });
+
+    it.each(['EXIT_CODE_REQUIRED', 'EXIT_CODE_MISMATCH'])('flags %s (400) with the backend message', async (code) => {
+      vi.spyOn(sessionApiClient, 'post').mockRejectedValue(new ApiError('Số vé không khớp với xe này.', 400, undefined, code));
+      const res = await checkinService.confirmCheckOut(checkoutPayload);
+      expect(res).toEqual({ success: false, message: 'Số vé không khớp với xe này.', exitCodeProblem: true });
+    });
+
     it('flags PLATE_MISMATCH (400) so the page can ask for confirmation', async () => {
       vi.spyOn(sessionApiClient, 'post').mockRejectedValue(
         new ApiError('Biển số không khớp', 400, undefined, 'PLATE_MISMATCH')
@@ -129,6 +149,40 @@ describe('checkinService', () => {
 
     it('does not throw on an undefined plate', async () => {
       expect(await checkinService.lookupActiveSessionByPlate(undefined as unknown as string)).toBeNull();
+    });
+  });
+
+  describe('walk-in ticket', () => {
+    it('looks a car up by ticket number in the lot, and returns null for an unknown number', async () => {
+      const get = vi
+        .spyOn(sessionApiClient, 'get')
+        .mockResolvedValueOnce({ success: true, message: '', data: sessionDto } as never)
+        .mockRejectedValueOnce(new ApiError('Không tìm thấy phiên đỗ xe đang hoạt động.', 404));
+
+      const found = await checkinService.lookupActiveSessionByTicket(' a1b2c3 ', 'lot-1');
+      expect(found?.assignedSlotCode).toBe('A-01');
+      expect(String(get.mock.calls[0][0])).toBe('/api/v1/sessions/active-lookup?ticket=a1b2c3&lotId=lot-1');
+      expect(await checkinService.lookupActiveSessionByTicket('ZZZZZZ', 'lot-1')).toBeNull();
+      expect(await checkinService.lookupActiveSessionByTicket('   ')).toBeNull();
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets other lookup errors through so the staff sees them', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockRejectedValue(new ApiError('Mất kết nối.', 503));
+      await expect(checkinService.lookupActiveSessionByTicket('A1B2C3', 'lot-1')).rejects.toThrow('Mất kết nối.');
+    });
+
+    it('gets the ticket of a session, and fails with the server message', async () => {
+      const get = vi
+        .spyOn(sessionApiClient, 'get')
+        .mockResolvedValueOnce({ success: true, message: '', data: { ticketNumber: 'SES-20261122-A1B2C3' } } as never)
+        .mockResolvedValueOnce({ success: false, message: 'Không tìm thấy vé gửi xe.', data: null } as never)
+        .mockResolvedValueOnce({ success: false, message: '', data: null } as never);
+
+      expect((await checkinService.getSessionTicket('s/1')).ticketNumber).toBe('SES-20261122-A1B2C3');
+      expect(get.mock.calls[0][0]).toBe('/api/v1/sessions/s%2F1/ticket');
+      await expect(checkinService.getSessionTicket('s-2')).rejects.toThrow('Không tìm thấy vé gửi xe.');
+      await expect(checkinService.getSessionTicket('s-3')).rejects.toThrow('Không lấy được vé gửi xe.');
     });
   });
 
