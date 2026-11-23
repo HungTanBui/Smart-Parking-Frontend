@@ -68,6 +68,8 @@ import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import { POLICY_ERROR_CODES, type CustomerLotPolicy } from '@/domain/entities/parking-policy.entity';
 import { ParkingPolicyContent, PolicyRichText, DEFAULT_PARKING_POLICY } from '@/components/booking/ParkingPolicyContent';
 import { formatPolicyDate } from '@/utils/parkingPolicyText';
+import { EndTimeQuickPicks } from '@/components/booking/EndTimeQuickPicks';
+import { MAX_HOURLY_BOOKING_MINUTES, formatBookedInterval } from '@/utils/bookingDuration';
 
 const WEEKDAY_VI = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const toLocalDateString = (date: Date): string => {
@@ -587,8 +589,12 @@ const BookingCheckoutView: React.FC = () => {
     if (diffMinutes < 15) {
       return `Thời gian đặt chỗ tối thiểu là 15 phút (hiện tại: ${diffMinutes} phút). Vui lòng chọn giờ kết thúc muộn hơn.`;
     }
+    if (diffMinutes > MAX_HOURLY_BOOKING_MINUTES) {
+      return `Mỗi lượt đặt theo giờ tối đa ${MAX_HOURLY_BOOKING_MINUTES / 1440} ngày. Bấm "+1 tuần" bên dưới hoặc chọn giờ kết thúc sớm hơn; gửi lâu hơn hãy chọn gói vé tháng.`;
+    }
     return null;
   }, [bookingType, currentTime, startDateTimeObj, diffMs, diffMinutes, startTime, endTime]);
+  const isOverMaxDuration = bookingType !== 'monthly' && diffMinutes > MAX_HOURLY_BOOKING_MINUTES;
 
   const handleAutoAdvanceEndDate = () => {
     const startD = new Date(bookingDate);
@@ -971,7 +977,7 @@ const BookingCheckoutView: React.FC = () => {
       return;
     }
     if (!pendingPaymentBooking && slotConflictInterval) {
-      toast.error(`Ô ${slotCode} đã có lịch đặt từ ${slotConflictInterval.startTimeLocal} đến ${slotConflictInterval.endTimeLocal}. Vui lòng đổi giờ hoặc chọn ô trống khác.`);
+      toast.error(`Ô ${slotCode} đã có lịch đặt ${formatBookedInterval(slotConflictInterval)}. Vui lòng đổi giờ hoặc chọn ô trống khác.`);
       return;
     }
     if (!pendingPaymentBooking && contactPhoneError) {
@@ -2341,8 +2347,22 @@ const BookingCheckoutView: React.FC = () => {
                               setSavedHourlyEndTime(t);
                             }}
                             error={timeErrorNotice}
-                            onAutoAdvanceEndDate={handleAutoAdvanceEndDate}
-                            onResetTimePlusOneHour={handleResetTimePlusOneHour}
+                            // Both fixes lengthen or ignore the stay, so they only fit the "end before start" errors.
+                            onAutoAdvanceEndDate={isOverMaxDuration ? undefined : handleAutoAdvanceEndDate}
+                            onResetTimePlusOneHour={isOverMaxDuration ? undefined : handleResetTimePlusOneHour}
+                          />
+
+                          <EndTimeQuickPicks
+                            startDate={bookingDate}
+                            startTime={startTime}
+                            endDate={endDate}
+                            endTime={endTime}
+                            onPick={(d, t) => {
+                              setEndDate(d);
+                              setEndTime(t);
+                              setSavedHourlyEndDate(d);
+                              setSavedHourlyEndTime(t);
+                            }}
                           />
                         </div>
                       )}
@@ -2374,7 +2394,7 @@ const BookingCheckoutView: React.FC = () => {
                                     key={`${interval.startTime}-${idx}`}
                                     className="px-2 py-0.5 rounded-md font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 tabular-nums"
                                   >
-                                    {interval.startTimeLocal} – {interval.endTimeLocal}
+                                    {formatBookedInterval(interval)}
                                   </span>
                                 ))}
                               </div>
@@ -2386,7 +2406,7 @@ const BookingCheckoutView: React.FC = () => {
                               <div className="flex items-start gap-2 font-medium">
                                 <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-500" />
                                 <span>
-                                  Khung giờ bạn chọn bị trùng với lịch đã đặt ({slotConflictInterval.startTimeLocal} – {slotConflictInterval.endTimeLocal}). Vui lòng điều chỉnh giờ hoặc chọn ô trống khác:
+                                  Khung giờ bạn chọn bị trùng với lịch đã đặt ({formatBookedInterval(slotConflictInterval)}). Vui lòng điều chỉnh giờ hoặc chọn ô trống khác:
                                 </span>
                               </div>
 

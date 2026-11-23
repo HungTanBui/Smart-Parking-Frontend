@@ -2,6 +2,7 @@ import React from 'react';
 import { MousePointer, RotateCw, Check, X, ShieldAlert, Eye, Car, Clock, AlertTriangle } from 'lucide-react';
 import { SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import { SlotBookedInterval } from '@/services/api/booking.service';
+import { formatBookedInterval } from '@/utils/bookingDuration';
 
 export interface MapLegendProps {
   selectedSpot?: SpotInfo | null;
@@ -21,16 +22,6 @@ export interface MapLegendProps {
   isTimeFilterActive?: boolean;
   /** True when the selected spot overlaps a booking in the active time filter. */
   isConflictingWithFilter?: boolean;
-}
-
-function formatScheduleBadge(interval: SlotBookedInterval): string {
-  const sameDay = interval.startDate && interval.startDate === interval.endDate;
-  if (sameDay) {
-    return `${interval.startTimeLocal} – ${interval.endTimeLocal}`;
-  }
-  const shortStart = interval.startDate ? `${interval.startDate.slice(8, 10)}/${interval.startDate.slice(5, 7)} ` : '';
-  const shortEnd = interval.endDate ? `${interval.endDate.slice(8, 10)}/${interval.endDate.slice(5, 7)} ` : '';
-  return `${shortStart}${interval.startTimeLocal} – ${shortEnd}${interval.endTimeLocal}`;
 }
 
 /**
@@ -259,7 +250,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
                         key={`${interval.startTime}-${idx}`}
                         className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 tabular-nums"
                       >
-                        {formatScheduleBadge(interval)}
+                        {formatBookedInterval(interval)}
                       </span>
                     ))}
                     {selectedSpotSchedules.length > 4 && (
