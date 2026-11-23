@@ -420,8 +420,6 @@ export function generateBuildingSlots() {
 
       const status = 'available';
       const vehicle = null;
-      const isHandicap = (def.rowCode === 'W' && def.colNum <= 2);
-      const isVIP = (def.rowCode === 'S' && def.colNum <= 2);
 
       slots.push({
         id: slotId,
@@ -439,12 +437,10 @@ export function generateBuildingSlots() {
         width: 2.5,
         length: 5.0,
         status,
-        isHandicap,
-        isVIP,
         vehicle,
         reservedBy: null,
         reservedUntil: null,
-        hourlyRate: isVIP ? '$4.00/hr' : '$2.00/hr'
+        hourlyRate: '$2.00/hr'
       });
     });
   });

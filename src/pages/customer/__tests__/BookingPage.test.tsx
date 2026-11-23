@@ -1306,4 +1306,105 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(getSpy).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe('Hybrid Vehicle Dual Privileges (EV + Standard Slots)', () => {
+    const hybridVehicle = {
+      id: 'veh-hybrid-01',
+      vehicleCode: 'veh-hyb',
+      licensePlate: '51G-777.77',
+      normalizedPlate: '51G77777',
+      provinceCode: '51',
+      provinceName: 'TP. Hồ Chí Minh',
+      vehicleType: 'Car',
+      brand: 'Toyota',
+      model: 'Corolla Cross',
+      nickname: 'Toyota Corolla Cross',
+      color: 'Bạc',
+      type: 'hybrid' as const,
+      typeLabel: 'Hybrid',
+      isPrimary: false,
+      isShared: false,
+      accessRole: 'Owner',
+      autoPayment: true,
+    };
+
+    beforeEach(() => {
+      mockVehiclesResponse = {
+        status: 200,
+        success: true,
+        vehicles: [...mockVehicles, hybridVehicle] as any,
+      };
+    });
+
+    it('allows Hybrid vehicle on EV charging slot without warning and passes vehicleEngineType=hybrid', async () => {
+      const createSpy = vi.mocked(bookingService.createBooking);
+      vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
+        success: false,
+        message: 'Không thể tạo liên kết PayOS.',
+      } as any);
+
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotType=ev&slotCode=EV-01']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      });
+
+      // Gas-only default vehicle triggers warning; Hybrid clears it
+      expect(screen.getByTestId('ev-zone-warning')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('51G-777.77'));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('ev-zone-warning')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeEnabled();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Thanh toán & Hiển thị mã QR/i }));
+
+      await waitFor(() => {
+        expect(createSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            slotType: 'ev',
+            licensePlate: '51G-777.77',
+            isEvVehicle: true,
+            vehicleEngineType: 'hybrid',
+          }),
+          expect.any(String)
+        );
+      });
+    });
+
+    it('includes Hybrid in both Standard and EV filter tabs without duplicating in All tab', async () => {
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotType=standard&slotCode=A-01']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Tất cả \(3\)/i })).toBeInTheDocument();
+      });
+
+      // Both gas+hybrid (2) and ev+hybrid (2) include Hybrid
+      expect(screen.getByRole('button', { name: /Xe tiêu chuẩn \(2\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xe điện EV \(2\)/i })).toBeInTheDocument();
+
+      // In 'All', each vehicle appears only once
+      expect(screen.getAllByText('51G-777.77')).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /Xe tiêu chuẩn \(2\)/i }));
+      expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      expect(screen.getByText('51H-888.88')).toBeInTheDocument();
+      expect(screen.queryByText('51K-999.99')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Xe điện EV \(2\)/i }));
+      expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      expect(screen.getByText('51K-999.99')).toBeInTheDocument();
+      expect(screen.queryByText('51H-888.88')).not.toBeInTheDocument();
+    });
+  });
 });

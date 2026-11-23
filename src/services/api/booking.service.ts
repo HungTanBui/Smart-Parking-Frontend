@@ -274,6 +274,14 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
 
   const isMonthly = (dto.bookingType || '').toLowerCase() === 'monthly';
   const normalizedVehicleType = (dto.vehicleType || '').trim().toLowerCase();
+  const vehicleEngineType: 'gas/oil' | 'ev' | 'hybrid' | undefined =
+    normalizedVehicleType === 'hybrid'
+      ? 'hybrid'
+      : normalizedVehicleType === 'ev'
+        ? 'ev'
+        : normalizedVehicleType === 'gas/oil'
+          ? 'gas/oil'
+          : undefined;
 
   return {
     id: dto.id,
@@ -283,7 +291,8 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
     slotCode: dto.slotCode,
     slotType: isEvSlotCode(dto.slotCode) ? 'ev' : 'standard',
     licensePlate: dto.plateNumber,
-    isEvVehicle: normalizedVehicleType === 'ev' ? true : undefined,
+    isEvVehicle: normalizedVehicleType === 'ev' || normalizedVehicleType === 'hybrid' ? true : undefined,
+    vehicleEngineType,
     startDate: start.date,
     startTime: start.time,
     endDate: end.date,
@@ -728,7 +737,7 @@ export const bookingService = {
       parkingLotId: resolvedLotId,
       slotId: resolvedSlotId,
       plateNumber: dto.licensePlate.trim().toUpperCase(),
-      vehicleType: dto.isEvVehicle ? 'ev' : null,
+      vehicleType: dto.vehicleEngineType === 'hybrid' ? 'hybrid' : dto.isEvVehicle ? 'ev' : null,
       startTime: startTimeUtc,
       endTime: endTimeUtc,
       bookingType: isMonthly ? 'Monthly' : 'Hourly',

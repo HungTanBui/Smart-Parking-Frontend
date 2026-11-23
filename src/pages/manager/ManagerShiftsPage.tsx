@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
-  Building2,
   CalendarClock,
   CalendarOff,
   ClipboardCheck,
@@ -18,6 +17,7 @@ import {
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Notice, Spinner } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
+import LotSelectorCombobox from '@/components/manager/LotSelectorCombobox';
 import AttendanceTab from '@/components/manager/shifts/AttendanceTab';
 import CorrectionsSummaryTab from '@/components/manager/shifts/CorrectionsSummaryTab';
 import FaceEnrollmentTab from '@/components/manager/shifts/FaceEnrollmentTab';
@@ -158,11 +158,11 @@ export const ManagerShiftsPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
       <AdminHeader activeTab="shifts" />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-main)]">
+          <div className="flex items-center gap-3">
             <div
-              className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center"
+              className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
               aria-hidden="true"
             >
               <CalendarClock size={20} />
@@ -173,27 +173,13 @@ export const ManagerShiftsPage: React.FC = () => {
             </div>
           </div>
           {lots.length > 0 && (
-            <div className="flex items-center gap-2">
-              <label htmlFor="shift-lot" className="sr-only">
-                Chọn bãi
-              </label>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)]">
-                <Building2 size={14} className="text-[var(--text-muted)]" aria-hidden="true" />
-                <select
-                  id="shift-lot"
-                  value={lotId ?? ''}
-                  onChange={(e) => selectLot(e.target.value)}
-                  className="bg-transparent text-xs font-semibold ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)] focus:outline-none cursor-pointer"
-                >
-                  {lots.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                      {l.isActive ? '' : ' (ngừng hoạt động)'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            <LotSelectorCombobox
+              lots={lots}
+              value={lotId ?? ''}
+              align="right"
+              onChange={selectLot}
+              className="w-full sm:w-[260px]"
+            />
           )}
         </div>
 

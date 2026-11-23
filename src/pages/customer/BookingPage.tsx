@@ -15,6 +15,7 @@ import {
   FileText,
   MapPin,
   Zap,
+  Leaf,
   XCircle,
   X,
   Wallet,
@@ -38,7 +39,7 @@ import { useWalletStore } from '@/stores/useWalletStore';
 import { usePendingBookingStore, ACTIVE_PENDING_BOOKING_KEY, getRemainingHoldSeconds } from '@/stores/usePendingBookingStore';
 import { TopupModal } from '@/pages/customer/wallet/components/TopupModal';
 import { vehicleService } from '@/services/api/vehicle.service';
-import { Vehicle } from '@/domain/entities/vehicle.entity';
+import { Vehicle, canVehicleUseEvSlot } from '@/domain/entities/vehicle.entity';
 import {
   bookingService,
   addOneMonth,
@@ -708,9 +709,13 @@ const BookingCheckoutView: React.FC = () => {
     contactEmail,
   ]);
 
-  // Vehicle category helpers
-  const isEvVehicle = (v: Vehicle) =>
-    v.type === 'ev' || Boolean(v.model && v.model.toLowerCase().includes('vf'));
+  // Vehicle category helpers: Hybrid carries both EV and gas privileges
+  const isHybridVehicle = (v: Vehicle) => v.type === 'hybrid';
+
+  const isPureEvVehicle = (v: Vehicle) =>
+    v.type === 'ev' || (v.type !== 'hybrid' && Boolean(v.model && v.model.toLowerCase().includes('vf')));
+
+  const isEvVehicle = (v: Vehicle) => canVehicleUseEvSlot(v);
 
   const hasEvVehicles = useMemo(() => {
     return vehicles.some(isEvVehicle);
@@ -721,6 +726,10 @@ const BookingCheckoutView: React.FC = () => {
   }, [vehicles]);
 
   const regularVehicles = useMemo(() => {
+    return vehicles.filter((v) => !isPureEvVehicle(v));
+  }, [vehicles]);
+
+  const gasOnlyVehicles = useMemo(() => {
     return vehicles.filter((v) => !isEvVehicle(v));
   }, [vehicles]);
 
@@ -950,7 +959,7 @@ const BookingCheckoutView: React.FC = () => {
   // Create the reservation once, then immediately start the selected payment method.
   const handleProceedToPayment = async () => {
     if (!pendingPaymentBooking && isRegularVehicleOnEvZone) {
-      toast.error('Ô đỗ này dành riêng cho xe điện (EV). Vui lòng chọn xe điện hoặc đổi sang ô đỗ tiêu chuẩn.');
+      toast.error('Ô đỗ này dành riêng cho xe điện (EV) hoặc xe Hybrid. Vui lòng chọn xe phù hợp hoặc đổi sang ô đỗ tiêu chuẩn.');
       return;
     }
     if (!pendingPaymentBooking && !selectedVehicle) {
@@ -1001,6 +1010,7 @@ const BookingCheckoutView: React.FC = () => {
             ? `${selectedVehicle.brand || ''} ${selectedVehicle.model || ''}`.trim() || selectedVehicle.nickname
             : undefined,
           isEvVehicle: selectedVehicle ? isEvVehicle(selectedVehicle) : false,
+          vehicleEngineType: selectedVehicle?.type,
           date: bookingDate,
           endDate,
           startTime,
@@ -1270,7 +1280,8 @@ const BookingCheckoutView: React.FC = () => {
    */
   const renderVehicleCard = (v: Vehicle) => {
     const isSelected = selectedVehicleId === v.id;
-    const isEv = isEvVehicle(v);
+    const isHybrid = isHybridVehicle(v);
+    const isEv = isPureEvVehicle(v);
     return (
       <div
         key={v.id}
@@ -1297,7 +1308,7 @@ const BookingCheckoutView: React.FC = () => {
               : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
               }`}
           >
-            {isEv ? <Zap className="size-4 text-blue-500" /> : <Car className="size-4" />}
+            {isHybrid ? <Leaf className="size-4 text-emerald-500" /> : isEv ? <Zap className="size-4 text-blue-500" /> : <Car className="size-4" />}
           </div>
           <div className="min-w-0">
             <div className="font-sans font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
@@ -1310,11 +1321,15 @@ const BookingCheckoutView: React.FC = () => {
         </div>
 
         <div className="shrink-0 flex items-center gap-1.5 ml-2">
-          {isEv && (
+          {isHybrid ? (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/25">
+              Hybrid
+            </span>
+          ) : isEv ? (
             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25">
               Điện EV
             </span>
-          )}
+          ) : null}
           <div
             className={`w-4.5 h-4.5 rounded-full flex items-center justify-center border ${isSelected
               ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
@@ -2526,7 +2541,7 @@ const BookingCheckoutView: React.FC = () => {
                                 <div className="space-y-2">
                                   <div className="text-xs font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1.5 uppercase tracking-wide">
                                     <Zap className="size-3.5 text-blue-500" />
-                                    <span>Xe điện (EV)</span>
+                                    <span>Xe điện (EV) &amp; Hybrid</span>
                                   </div>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     {evVehicles.map(renderVehicleCard)}
@@ -2534,14 +2549,14 @@ const BookingCheckoutView: React.FC = () => {
                                 </div>
                               )}
 
-                              {regularVehicles.length > 0 && (
+                              {gasOnlyVehicles.length > 0 && (
                                 <div className="space-y-2">
                                   <div className="text-xs font-bold text-[var(--text-muted)] flex items-center gap-1.5 uppercase tracking-wide">
                                     <Car className="size-3.5" />
-                                    <span>Xe tiêu chuẩn (Xăng / Dầu)</span>
+                                    <span>Xe xăng (Tiêu chuẩn)</span>
                                   </div>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    {regularVehicles.map(renderVehicleCard)}
+                                    {gasOnlyVehicles.map(renderVehicleCard)}
                                   </div>
                                 </div>
                               )}
@@ -2562,7 +2577,7 @@ const BookingCheckoutView: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Red warning if regular vehicle is chosen on EV zone */}
+                      {/* Red warning if gas-only vehicle is chosen on EV zone */}
                       {isRegularVehicleOnEvZone && (
                         <div
                           data-testid="ev-zone-warning"
@@ -2581,11 +2596,11 @@ const BookingCheckoutView: React.FC = () => {
                               </span>
                             </div>
                             <p className="leading-relaxed text-xs text-rose-800/90 dark:text-rose-300/90">
-                              Vị trí ô đỗ <strong className="font-bold text-[var(--primary)]">{slotCode}</strong> là khu vực ưu tiên trạm sạc điện, nhưng xe bạn chọn (<strong className="font-bold">{selectedVehicle?.licensePlate}</strong>) là xe xăng/dầu tiêu chuẩn. Hệ thống không cho phép phương tiện động cơ đốt trong đặt chỗ tại ô sạc EV.
+                              Vị trí ô đỗ <strong className="font-bold text-[var(--primary)]">{slotCode}</strong> là khu vực ưu tiên trạm sạc điện, nhưng xe bạn chọn (<strong className="font-bold">{selectedVehicle?.licensePlate}</strong>) là xe chạy xăng tiêu chuẩn. Hệ thống chỉ cho phép xe điện (EV) hoặc xe Hybrid đặt chỗ tại ô sạc EV.
                             </p>
                             <div className="pt-1 flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-400">
                               <XCircle className="size-3.5 shrink-0" />
-                              <span>Vui lòng chọn xe điện (EV) hoặc quay lại chọn ô đỗ tiêu chuẩn để tiếp tục.</span>
+                              <span>Vui lòng chọn xe điện (EV), xe Hybrid hoặc quay lại chọn ô đỗ tiêu chuẩn để tiếp tục.</span>
                             </div>
                           </div>
                         </div>

@@ -191,12 +191,20 @@ export const ManagerPolicyPage: React.FC = () => {
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col">
       <AdminHeader activeTab="policy" />
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 flex flex-col gap-4">
-        <div>
-          <h1 className="text-xl font-bold">Chính sách bãi đỗ</h1>
-          <p className="text-sm text-[var(--text-muted)] mt-1">
-            Khách đặt chỗ lần đầu tại bãi phải đồng ý chính sách đang áp dụng. Bãi chưa có chính sách riêng dùng chính sách SPACEIN.
-          </p>
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+        <div className="flex items-center gap-3 pb-4 border-b border-[var(--border-main)]">
+          <div
+            className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <ShieldCheck size={20} />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Chính sách bãi đỗ</h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+              Khách đặt chỗ lần đầu tại bãi phải đồng ý chính sách đang áp dụng. Bãi chưa có chính sách riêng dùng chính sách SPACEIN.
+            </p>
+          </div>
         </div>
 
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}

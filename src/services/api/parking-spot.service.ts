@@ -25,8 +25,6 @@ export interface ParkingSlotApiDto {
   pendingStatusReason?: string | null;
   sensorId?: string | null;
   cameraId?: string | null;
-  isVip?: boolean;
-  isHandicap?: boolean;
   physicalRow?: string | null;
   /** Only staff routes still return the plate; public slot DTOs and SignalR events omit it. */
   currentPlateNumber?: string | null;
@@ -36,7 +34,7 @@ export interface ParkingSlotApiDto {
 }
 
 export type SlotStatusType = 'available' | 'reserved' | 'occupied' | 'maintenance' | 'unavailable';
-export type SlotTypeFormat = 'car' | 'vip' | 'handicap' | 'ev' | 'subscription';
+export type SlotTypeFormat = 'car' | 'ev';
 
 export const STATUS_ENUM_TO_STRING: Record<number | string, SlotStatusType> = {
   0: 'available',
@@ -58,20 +56,11 @@ export const STATUS_ENUM_TO_STRING: Record<number | string, SlotStatusType> = {
 
 export const SLOT_TYPE_TO_STRING: Record<number | string, SlotTypeFormat> = {
   0: 'car',
-  1: 'vip',
-  2: 'handicap',
   3: 'ev',
-  4: 'subscription',
   Standard: 'car',
   standard: 'car',
-  VIP: 'vip',
-  vip: 'vip',
-  Handicap: 'handicap',
-  handicap: 'handicap',
   EV: 'ev',
   ev: 'ev',
-  SubscriptionOnly: 'subscription',
-  subscriptiononly: 'subscription',
 };
 
 export function normalizeSlotStatus(status: number | string | undefined | null): SlotStatusType {

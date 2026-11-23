@@ -232,8 +232,6 @@ export function generateUndergroundSlots() {
           width: 2.5,
           length: 5.0,
           status,
-          isHandicap: false,
-          isVIP: false,
           isEV,
           vehicle,
           reservedBy: null,

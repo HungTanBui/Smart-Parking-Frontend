@@ -18,6 +18,7 @@ import {
   Clock,
   Car,
   Zap,
+  Leaf,
   ShieldCheck,
   Printer,
   Building2,
@@ -756,13 +757,19 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                 ? `${matchedVehicle.brand || ''} ${matchedVehicle.model || ''}`.trim() || matchedVehicle.nickname
                 : undefined);
             const isEvSlot = b.slotType === 'ev' || isEvSlotCode(b.slotCode);
+            const isHybridVehicle = Boolean(
+              b.vehicleEngineType === 'hybrid' ||
+              matchedVehicle?.type === 'hybrid'
+            );
             const isEvVehicle = Boolean(
-              b.isEvVehicle ||
-              matchedVehicle?.type === 'ev' ||
-              matchedVehicle?.model?.toLowerCase().includes('vf') ||
-              resolvedVehicleModel?.toLowerCase().includes('vf') ||
-              resolvedVehicleModel?.toLowerCase().includes('vinfast') ||
-              resolvedVehicleModel?.toLowerCase().includes('ev')
+              !isHybridVehicle && (
+                b.isEvVehicle ||
+                matchedVehicle?.type === 'ev' ||
+                matchedVehicle?.model?.toLowerCase().includes('vf') ||
+                resolvedVehicleModel?.toLowerCase().includes('vf') ||
+                resolvedVehicleModel?.toLowerCase().includes('vinfast') ||
+                resolvedVehicleModel?.toLowerCase().includes('ev')
+              )
             );
             const paidCancelOutcome =
               effectiveStatus === 'canceled' ? getPaidCancellationRefundOutcome(b) : null;
@@ -912,12 +919,17 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                         <Car className="size-3 shrink-0" />
                         <span>Phương tiện</span>
                       </span>
-                      {isEvVehicle && (
+                      {isHybridVehicle ? (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/25">
+                          <Leaf className="size-2.5" />
+                          Hybrid
+                        </span>
+                      ) : isEvVehicle ? (
                         <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25">
                           <Zap className="size-2.5" />
                           Xe điện EV
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] font-mono font-bold text-xs text-[var(--text-main)] shrink-0">

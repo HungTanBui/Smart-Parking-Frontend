@@ -24,7 +24,8 @@ import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingLot } from '@/domain/entities/parking-lot.entity';
 import { vehicleService } from '@/services/api/vehicle.service';
-import { Vehicle } from '@/domain/entities/vehicle.entity';
+import { Vehicle, canVehicleUseEvSlot } from '@/domain/entities/vehicle.entity';
+import { SLOT_TYPE_LABELS, type SlotTypeName } from '@/domain/entities/parking-lot-management.entity';
 import { bookingService, BookableSlotDto } from '@/services/api/booking.service';
 import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import { POLICY_ERROR_CODES, type CustomerLotPolicy } from '@/domain/entities/parking-policy.entity';
@@ -279,6 +280,17 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     if (planType === 'Fixed' && !selectedSlotId) {
       toast.error('Vui lòng chọn ô đỗ cố định.');
       return;
+    }
+    if (planType === 'Fixed') {
+      const chosenSlot = availableSlots.find((s) => s.id === selectedSlotId);
+      const isEvFixedSlot = Boolean(chosenSlot && chosenSlot.slotType?.toLowerCase() === 'ev');
+      const matchedVehicle = vehicles.find(
+        (v) => v.licensePlate.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() === plateNumber.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+      );
+      if (isEvFixedSlot && matchedVehicle && !canVehicleUseEvSlot(matchedVehicle)) {
+        toast.error('Ô đỗ sạc điện (EV) chỉ dành cho xe điện (EV) hoặc xe Hybrid. Vui lòng chọn xe phù hợp hoặc đổi sang ô tiêu chuẩn.');
+        return;
+      }
     }
     if (lotPolicy && !lotPolicy.accepted && !policyChecked) {
       toast.error('Vui lòng đọc và đồng ý chính sách bãi đỗ trước khi đăng ký.');
@@ -813,7 +825,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                     >
                       {availableSlots.map((slot) => (
                         <option key={slot.id} value={slot.id}>
-                          Ô {slot.slotCode} (Tầng {slot.floorNumber} • {slot.zoneName} • {slot.slotType})
+                          Ô {slot.slotCode} (Tầng {slot.floorNumber} • {slot.zoneName} • {SLOT_TYPE_LABELS[slot.slotType as SlotTypeName] ?? slot.slotType})
                         </option>
                       ))}
                     </select>

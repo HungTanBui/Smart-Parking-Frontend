@@ -56,11 +56,17 @@ describe('ParkingLotService', () => {
       expect(res.items[0].code).toBe('bai-xe-nguyen-hue');
     });
 
-    it('getMyLots reads the lot owner list; getManagedLot the owner view of one lot', async () => {
+    it('getMyLots reads the lot owner list and throws by default on errors; getManagedLot the owner view of one lot', async () => {
       const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue({ success: true, message: '', data: { items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 } });
 
       await ParkingLotService.getMyLots();
       expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots?pageSize=50');
+
+      getSpy.mockRejectedValueOnce(new Error('503 Unavailable'));
+      await expect(ParkingLotService.getMyLots()).rejects.toThrow('503 Unavailable');
+
+      getSpy.mockRejectedValueOnce(new Error('503 Unavailable'));
+      expect((await ParkingLotService.getMyLots(undefined, { throwOnError: false })).items).toEqual([]);
 
       await ParkingLotService.getManagedLot('lot-1');
       expect(getSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1');
@@ -252,8 +258,8 @@ describe('ParkingLotService', () => {
         message: 'Đã tạo 2 ô đỗ.',
         data: {
           slots: [
-            { id: 's-1', slotCode: 'G-A01', slotNumber: 1, status: 'Available', slotType: 'VIP' },
-            { id: 's-2', slotCode: 'G-A02', slotNumber: 2, status: 'Available', slotType: 'VIP' },
+            { id: 's-1', slotCode: 'G-A01', slotNumber: 1, status: 'Available', slotType: 'EV' },
+            { id: 's-2', slotCode: 'G-A02', slotNumber: 2, status: 'Available', slotType: 'EV' },
           ],
           totalCapacity: 2,
         } as any,
@@ -262,13 +268,13 @@ describe('ParkingLotService', () => {
       const res = await ParkingLotService.bulkCreateSlots('lot-1', 'zone-1', {
         count: 2,
         startNumber: 1,
-        slotType: 'VIP',
+        slotType: 'EV',
       });
 
       expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/zones/zone-1/slots/bulk', {
         count: 2,
         startNumber: 1,
-        slotType: 'VIP',
+        slotType: 'EV',
       });
       expect(res?.slots.length).toBe(2);
       expect(res?.totalCapacity).toBe(2);

@@ -1,6 +1,6 @@
 // Dashboard một bãi cho chủ bãi (Manager): GET /api/v1/manager/parking-lots/{lotId}/dashboard?from=&to=
 // Ngày / giờ theo giờ Việt Nam (UTC+7). Lượt vào / ra lấy từ lịch sử trạng thái ô.
-// revenue luôn null cho tới khi có module thanh toán (revenueNote giải thích).
+// revenue tổng hợp từ Payment Service (hoặc null nếu Payment Service chưa phản hồi; revenueNote giải thích).
 
 import type { LotSlotCounts } from './parking-lot.entity';
 
@@ -31,7 +31,7 @@ export interface FloorOccupancy {
 }
 
 export interface SlotTypeUsage {
-  slotType: string; // 'Standard' | 'VIP' | 'Handicap' | 'EV' | 'SubscriptionOnly'
+  slotType: string; // 'Standard' | 'EV'
   total: number;
   inUse: number;
 }
@@ -44,6 +44,38 @@ export interface DashboardPricing {
   overnightFee: number;
   monthlyFee: number;
   maxDynamicMultiplier: number;
+}
+
+export interface RevenueByMethod {
+  method: string;
+  amount: number;
+  count: number;
+}
+
+export interface DashboardPaymentItem {
+  id: string;
+  transactionReference: string;
+  amount: number;
+  refundedAmount: number;
+  paymentMethod: string;
+  paymentType: string;
+  orderReferenceId: string;
+  paidAtUtc: string;
+  orderInfo: string;
+  vehiclePlate?: string;
+  vehicleType?: string;
+  transactionType?: string;
+}
+
+export interface DashboardRevenue {
+  totalRevenue: number;
+  monthlyRevenue: number;
+  dailyRevenue: number;
+  rangeRevenue: number;
+  totalRefunded: number;
+  totalTransactions: number;
+  byMethod: RevenueByMethod[];
+  recentPayments: DashboardPaymentItem[];
 }
 
 export interface LotDashboard {
@@ -63,6 +95,6 @@ export interface LotDashboard {
   floors: FloorOccupancy[];
   slotTypes: SlotTypeUsage[];
   pricing: DashboardPricing | null;
-  revenue: unknown | null;
+  revenue: DashboardRevenue | null;
   revenueNote: string;
 }
