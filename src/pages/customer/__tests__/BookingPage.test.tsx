@@ -1104,6 +1104,23 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(acceptSpy).toHaveBeenCalledWith('bai-xe-nguyen-hue', 'policy-v2');
     });
 
+    // Review 22/11: the mobile bar used to open step 2 without recording consent on the server.
+    it('records consent from the mobile Tiếp tục button too', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+      const acceptSpy = vi
+        .spyOn(parkingPolicyService, 'acceptLotPolicy')
+        .mockResolvedValue({ policyVersionId: 'policy-v2', accepted: true, acceptedAt: '2026-11-17T02:00:00Z' });
+
+      await renderBooking();
+
+      fireEvent.click(await screen.findByLabelText(CONSENT_LABEL));
+      await waitFor(() => expect(screen.getByTestId('mobile-checkout-next-btn')).toBeEnabled());
+      fireEvent.click(screen.getByTestId('mobile-checkout-next-btn'));
+
+      expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+      expect(acceptSpy).toHaveBeenCalledWith('bai-xe-nguyen-hue', 'policy-v2');
+    });
+
     it('ticks the box from the policy dialog and titles it with the lot name', async () => {
       vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
 

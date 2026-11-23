@@ -399,6 +399,8 @@ describe('BookingPage peak pricing review fixes', () => {
     expect(screen.getByTestId('booking-total-amount')).toHaveTextContent(/^—$/);
     expect(screen.getByTestId('mobile-checkout-total-amount')).toHaveTextContent(/^—$/);
     expect(screen.getByTestId('booking-total-live')).toHaveTextContent('tối đa 24 giờ');
+    expect(screen.queryByTestId('booking-hourly-tariff-note')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('booking-price-unavailable').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
     expect(bookingService.getReservationQuote).not.toHaveBeenCalled();
   });

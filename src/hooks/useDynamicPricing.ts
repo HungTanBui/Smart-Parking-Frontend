@@ -62,7 +62,7 @@ export const DEFAULT_PEAK_MULTIPLIER = 1.2;
 export const DEFAULT_OCCUPANCY_MULTIPLIER = 1.3;
 
 /** Vietnam weekday (1 = Monday … 7 = Sunday) and "HH:mm" now, whatever the device time zone. */
-export const vietnamNow = () => {
+const vietnamNow = () => {
   const vn = new Date(Date.now() + 7 * 60 * 60 * 1000);
   const day = vn.getUTCDay() === 0 ? 7 : vn.getUTCDay();
   const time = `${String(vn.getUTCHours()).padStart(2, '0')}:${String(vn.getUTCMinutes()).padStart(2, '0')}`;

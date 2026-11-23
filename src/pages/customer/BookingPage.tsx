@@ -1743,6 +1743,11 @@ const BookingCheckoutView: React.FC = () => {
           <Loader2 aria-hidden="true" className="size-3 motion-safe:animate-spin" />
           Đang tính lại…
         </p>
+      ) : hasNoValidTotal ? (
+        // Same rule as the total: an invalid window has no price, so its local estimate lines are not shown either.
+        <p data-testid="booking-price-unavailable" className="text-[11px] text-[var(--text-muted)]">
+          Chưa có giá cho khoảng thời gian này.
+        </p>
       ) : (
       <>
       {bookingType === 'hourly' ? (
@@ -3459,12 +3464,10 @@ const BookingCheckoutView: React.FC = () => {
               type="button"
               data-testid="mobile-checkout-next-btn"
               aria-label="Tiếp tục thanh toán (di động)"
-              disabled={!canProceedToPaymentStep || isTotalUpdating}
+              disabled={!canProceedToPaymentStep || isAcceptingPolicy || isTotalUpdating}
               onClick={() => {
-                if (canProceedToPaymentStep && !isTotalUpdating) {
-                  setCurrentStep(2);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
+                // Same path as the desktop button, so the lot policy is accepted on the server before step 2.
+                void goToPaymentStep(true);
               }}
               className="px-6 py-2.5 rounded-full bg-[var(--primary)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--on-primary)] font-semibold text-sm shadow-sm transition-all shrink-0 cursor-pointer"
             >
