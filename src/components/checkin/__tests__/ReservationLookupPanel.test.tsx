@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { ReservationLookupPanel } from '../ReservationLookupPanel';
+import { isTooEarlyForCheckIn } from '@/utils/bookingEntryWindow';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService } from '@/services/api/payment.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
@@ -103,6 +104,32 @@ describe('ReservationLookupPanel', () => {
     submitQuery('RES-200');
     fireEvent.click(await screen.findByRole('button', { name: 'Dùng cho check-in' }));
     expect(use).toHaveBeenCalledWith(confirmed);
+  });
+
+  it('checks the early entry boundary and invalid dates', () => {
+    const now = Date.parse('2026-11-23T10:00:00Z');
+    expect(isTooEarlyForCheckIn('2026-11-23T10:16:00Z', now)).toBe(true);
+    expect(isTooEarlyForCheckIn('2026-11-23T10:15:00Z', now)).toBe(false);
+    expect(isTooEarlyForCheckIn('2026-11-23T10:05:00Z', now)).toBe(false);
+    expect(isTooEarlyForCheckIn(undefined, now)).toBe(false);
+    expect(isTooEarlyForCheckIn('invalid', now)).toBe(false);
+  });
+
+  it('disables paid bookings too early and allows those within the window', async () => {
+    const use = vi.fn();
+    vi.spyOn(bookingService, 'lookupReservations').mockResolvedValue([
+      { ...confirmed, startTimeIso: new Date(Date.now() + 16 * 60_000).toISOString() },
+      { ...confirmed, id: 'r3', startTimeIso: new Date(Date.now() + 5 * 60_000).toISOString() },
+    ]);
+    render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={use} />);
+    open();
+    submitQuery('RES-200');
+    const early = await screen.findByRole('button', { name: 'Chưa tới giờ vào' });
+    expect(early).toBeDisabled();
+    expect(early.getAttribute('title')).toBe(`Xe chỉ được vào sớm tối đa 15 phút trước ${confirmed.startTime} ${confirmed.startDate}`);
+    fireEvent.click(early);
+    expect(use).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Dùng cho check-in' })).toBeEnabled();
   });
 
   it('disables search without a lot', async () => {
