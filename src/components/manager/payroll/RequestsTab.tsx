@@ -3,7 +3,15 @@ import { ArrowLeftRight, CalendarOff, Clock4, RefreshCw } from 'lucide-react';
 import { Notice, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import { Empty, ReviewDialog, StatusBadge, TableCard, cell, headRow, pendingFirst, vnDate, vnTime } from '@/components/payroll/PayrollUi';
-import { LEAVE_TYPE_LABELS, type LeaveRequest, type OvertimeRequest, type ShiftSwap, type SwapShift } from '@/domain/entities/payroll.entity';
+import LeaveReviewDialog from '@/components/manager/payroll/LeaveReviewDialog';
+import {
+  LEAVE_TYPE_LABELS,
+  type LeaveReplacement,
+  type LeaveRequest,
+  type OvertimeRequest,
+  type ShiftSwap,
+  type SwapShift,
+} from '@/domain/entities/payroll.entity';
 import { PayrollService } from '@/services/api/payroll.service';
 
 const fetchOvertime = (lotId: string) => PayrollService.getLotOvertime(lotId);
@@ -45,10 +53,15 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
   const leave = useApiQuery(show('leave') ? [lotId] : null, fetchLeave, v, 'Không tải được đơn nghỉ.');
   const swaps = useApiQuery(show('swaps') ? [lotId] : null, fetchSwaps, v, 'Không tải được yêu cầu đổi ca.');
 
-  const review = async (target: Reviewing, approve: boolean, note: string) => {
+  const review = async (target: Reviewing, approve: boolean, note: string, replacements?: LeaveReplacement[]) => {
     if (target.kind === 'overtime') await PayrollService.reviewOvertime(lotId, target.item.id, approve, note);
-    else if (target.kind === 'leave') await PayrollService.reviewLeave(lotId, target.item.id, approve, note);
-    else await PayrollService.reviewSwap(lotId, target.item.id, approve, note);
+    else if (target.kind === 'leave') {
+      if (approve && replacements && replacements.length > 0) {
+        await PayrollService.reviewLeave(lotId, target.item.id, approve, note, replacements);
+      } else {
+        await PayrollService.reviewLeave(lotId, target.item.id, approve, note);
+      }
+    } else await PayrollService.reviewSwap(lotId, target.item.id, approve, note);
     onChanged(approve ? 'Đã duyệt đơn.' : 'Đã từ chối đơn.');
     reload();
   };
@@ -202,19 +215,23 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({ lotId, version, onChan
       </div>
       )}
 
-      {reviewing && (
+      {reviewing && reviewing.kind === 'leave' && (
+        <LeaveReviewDialog
+          lotId={lotId}
+          item={reviewing.item}
+          onReview={(approve, note, replacements) => review(reviewing, approve, note, replacements)}
+          onClose={() => setReviewing(null)}
+        />
+      )}
+
+      {reviewing && reviewing.kind !== 'leave' && (
         <ReviewDialog
-          title={reviewing.kind === 'overtime' ? 'Đơn làm thêm giờ' : reviewing.kind === 'leave' ? 'Đơn nghỉ' : 'Đổi ca'}
+          title={reviewing.kind === 'overtime' ? 'Đơn làm thêm giờ' : 'Đổi ca'}
           summary={
             reviewing.kind === 'overtime' ? (
               <p>
                 {reviewing.item.staffName} xin làm thêm {hours(reviewing.item.minutes)} ngày {vnDate(reviewing.item.workDate)}: {reviewing.item.reason}. Duyệt
                 được trong giới hạn 40 giờ/tháng và 200 giờ/năm.
-              </p>
-            ) : reviewing.kind === 'leave' ? (
-              <p>
-                {reviewing.item.staffName} xin nghỉ {LEAVE_TYPE_LABELS[reviewing.item.type].toLowerCase()} {reviewing.item.days} ngày làm việc. Duyệt sẽ gỡ các ca
-                chưa bắt đầu trong những ngày nghỉ.
               </p>
             ) : (
               <p>

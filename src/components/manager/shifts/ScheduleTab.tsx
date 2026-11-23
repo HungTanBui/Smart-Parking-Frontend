@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, RefreshCw, Users } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Plus, RefreshCw, Users } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import { staffInitials } from '@/components/manager/staffFormat';
 import AssignShiftsDialog from '@/components/manager/shifts/AssignShiftsDialog';
 import AssignmentDetailDialog from '@/components/manager/shifts/AssignmentDetailDialog';
+import ReplaceStaffDialog from '@/components/manager/shifts/ReplaceStaffDialog';
+import VacancyDialog from '@/components/manager/shifts/VacancyDialog';
 import ManagerDialog from '@/components/manager/ManagerDialog';
 import {
   addDays,
@@ -15,6 +17,7 @@ import {
   formatDate,
   formatTime,
   hoursText,
+  lateMinutesOf,
   shiftBreakLabel,
   shiftHoursLabel,
   shiftTone,
@@ -29,6 +32,7 @@ import {
   type AttendancePhase,
   type ScheduleStaff,
   type ShiftAssignment,
+  type Vacancy,
 } from '@/domain/entities/shift.entity';
 import { ShiftService } from '@/services/api/shift.service';
 import { useAvailableHeight } from '@/components/manager/shifts/useFitRows';
@@ -100,6 +104,9 @@ const navButtonClass =
 const addButtonClass =
   'w-full py-1 rounded-lg border border-dashed border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)]/50 cursor-pointer flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity';
 
+const LATE_CHIP_CLASS = 'bg-[var(--status-error-bg)] border-[var(--status-error)]/60';
+const isLateUnclocked = (a: ShiftAssignment) => Boolean(a.isMissingClockIn) && !a.attendance?.clockInAt && a.phase !== 'Absent';
+
 /**
  * Tab "Lịch phân công". Mặc định "Theo ca": dòng là ca, ô là người trực – thấy ngay ca nào thiếu người.
  * "Theo nhân viên": dòng là người – xem lịch tuần của từng người.
@@ -113,6 +120,8 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
   const gridBox = useAvailableHeight(view === 'shift' ? 130 : 80);
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [selected, setSelected] = useState<SelectedChip | null>(null);
+  const [replacing, setReplacing] = useState<SelectedChip | null>(null);
+  const [selectedVacancy, setSelectedVacancy] = useState<Vacancy | null>(null);
   const [openCell, setOpenCell] = useState<{ row: ShiftRow; date: string } | null>(null);
 
   const dates = useMemo(() => weekDates(monday), [monday]);
@@ -126,6 +135,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
 
   const staff: ScheduleStaff[] = useMemo(() => scheduleQuery.data?.staff ?? [], [scheduleQuery.data]);
   const assignments = useMemo(() => scheduleQuery.data?.assignments ?? [], [scheduleQuery.data]);
+  const vacancies = useMemo(() => scheduleQuery.data?.vacancies ?? [], [scheduleQuery.data]);
   const warnings = scheduleQuery.data?.warnings ?? [];
   const shifts = useMemo(() => shiftsQuery.data ?? [], [shiftsQuery.data]);
   const positions = positionsQuery.data ?? [];
@@ -141,7 +151,22 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
   const byStaffAndDate = useMemo(() => group((a) => `${a.staffUserId}|${a.workDate}`), [assignments]); // eslint-disable-line react-hooks/exhaustive-deps
   const byShiftAndDate = useMemo(() => group((a) => `${a.shiftId}|${a.workDate}`), [assignments]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Ca đang dùng theo giờ bắt đầu, cộng ca đã ngưng nhưng vẫn còn phân công trong tuần. */
+  const vacanciesByShiftAndDate = useMemo(() => {
+    const map = new Map<string, Vacancy[]>();
+    vacancies.forEach((v) => {
+      const key = `${v.shiftId}|${v.workDate}`;
+      map.set(key, [...(map.get(key) ?? []), v]);
+    });
+    return map;
+  }, [vacancies]);
+
+  const vacanciesByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    vacancies.forEach((v) => map.set(v.workDate, (map.get(v.workDate) ?? 0) + 1));
+    return map;
+  }, [vacancies]);
+
+  /** Ca đang dùng theo giờ bắt đầu, cộng ca đã ngưng nhưng vẫn còn phân công hoặc ca trống trong tuần. */
   const shiftRows: ShiftRow[] = useMemo(() => {
     const rows: ShiftRow[] = [...shifts]
       .sort((a, b) => a.startTime.localeCompare(b.startTime))
@@ -164,8 +189,19 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
         inactive: true,
       });
     });
+    vacancies.forEach((v) => {
+      if (rows.some((r) => r.id === v.shiftId)) return;
+      rows.push({
+        id: v.shiftId,
+        name: v.shiftName,
+        hours: assignmentHoursLabel(v),
+        breakLabel: null,
+        tone: shiftTone(formatTime(v.startsAt)),
+        inactive: true,
+      });
+    });
     return rows;
-  }, [shifts, assignments]);
+  }, [shifts, assignments, vacancies]);
 
   const weeklyMinutes = useMemo(() => {
     const map = new Map<string, number>();
@@ -180,8 +216,9 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
     return created.length;
   };
 
-  const remove = async (assignmentId: string) => {
-    await ShiftService.removeAssignment(lotId, assignmentId);
+  const remove = async (assignmentId: string, keepVacancy?: boolean) => {
+    if (keepVacancy) await ShiftService.removeAssignment(lotId, assignmentId, true);
+    else await ShiftService.removeAssignment(lotId, assignmentId);
   };
 
   const today = todayVn();
@@ -192,12 +229,20 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
     `py-3 px-2 text-center font-bold ${date === today ? 'text-[var(--primary)] bg-[var(--primary-soft)]' : ''}`;
   const dayCellClass = (date: string) => `p-1.5 align-top ${date === today ? 'bg-[var(--primary-soft)]/40' : ''}`;
 
-  const dayHeaders = dates.map((date) => (
-    <th key={date} scope="col" className={dayHeaderClass(date)} aria-current={date === today ? 'date' : undefined}>
-      {weekdayDateLabel(date)}
-      {date === today && <span className="block text-[10px] font-semibold normal-case">Hôm nay</span>}
-    </th>
-  ));
+  const dayHeaders = dates.map((date) => {
+    const vacancyCount = vacanciesByDate.get(date) ?? 0;
+    return (
+      <th key={date} scope="col" className={dayHeaderClass(date)} aria-current={date === today ? 'date' : undefined}>
+        {weekdayDateLabel(date)}
+        {date === today && <span className="block text-[10px] font-semibold normal-case">Hôm nay</span>}
+        {vacancyCount > 0 && (
+          <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold normal-case bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning)]">
+            {vacancyCount} ca thiếu người
+          </span>
+        )}
+      </th>
+    );
+  });
 
   const colgroup = (
     <colgroup>
@@ -238,32 +283,43 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
             </th>
             {dates.map((date) => {
               const all = byShiftAndDate.get(`${row.id}|${date}`) ?? [];
+              const cellVacancies = vacanciesByShiftAndDate.get(`${row.id}|${date}`) ?? [];
               return (
                 <td key={date} className={`group ${dayCellClass(date)}`}>
                   <div className="flex flex-col gap-1 min-h-14">
-                    {all.length === 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setSelected({ assignment: all[0], staffName: staffName(all[0].staffUserId) })}
-                        className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[row.tone].chip} ${dimmed(all[0])}`}
-                        aria-label={chipLabel(all[0])}
-                      >
-                        <span className="flex items-center gap-1.5 font-semibold">
-                          <PhaseDot phase={all[0].phase} />
-                          <span className="truncate">{staffName(all[0].staffUserId)}</span>
-                        </span>
-                        <span className="block pl-3.5 text-[10px] text-[var(--text-muted)] truncate">{all[0].position}</span>
-                      </button>
-                    )}
+                    {all.length === 1 && (() => {
+                      const late = isLateUnclocked(all[0]);
+                      const lateMins = late ? lateMinutesOf(all[0]) : 0;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setSelected({ assignment: all[0], staffName: staffName(all[0].staffUserId) })}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${late ? LATE_CHIP_CLASS : TONE_CLASS[row.tone].chip} ${dimmed(all[0])}`}
+                          aria-label={chipLabel(all[0])}
+                        >
+                          <span className="flex items-center gap-1.5 font-semibold">
+                            <PhaseDot phase={all[0].phase} />
+                            <span className="truncate">{staffName(all[0].staffUserId)}</span>
+                          </span>
+                          <span className="block pl-3.5 text-[10px] text-[var(--text-muted)] truncate">{all[0].position}</span>
+                          {late && (
+                            <span className="block pl-3.5 text-[10px] font-bold text-[var(--status-error)]">
+                              Chưa chấm công{lateMins > 0 ? ` (${lateMins} phút)` : ''}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })()}
                     {all.length > 1 && (() => {
                       // Người đang được tô sáng đứng đầu, còn lại gom thành "+N người khác".
                       const first = all.find((a) => a.staffUserId === highlight) ?? all[0];
                       const dim = highlight && !all.some((a) => a.staffUserId === highlight) ? 'opacity-30' : '';
+                      const lateCount = all.filter(isLateUnclocked).length;
                       return (
                         <button
                           type="button"
                           onClick={() => setOpenCell({ row, date })}
-                          className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[row.tone].chip} ${dim}`}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${lateCount > 0 ? LATE_CHIP_CLASS : TONE_CLASS[row.tone].chip} ${dim}`}
                           aria-label={`${row.name} ngày ${formatDate(date)}: ${all.length} người`}
                         >
                           <span className="flex items-center gap-1.5 font-semibold">
@@ -273,10 +329,33 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                           <span className="block pl-3.5 text-[10px] font-semibold text-[var(--text-muted)]">
                             +{all.length - 1} người khác
                           </span>
+                          {lateCount > 0 && (
+                            <span className="block pl-3.5 text-[10px] font-bold text-[var(--status-error)]">
+                              {lateCount} chưa chấm công
+                            </span>
+                          )}
                         </button>
                       );
                     })()}
-                    {all.length === 0 && !row.inactive && (
+                    {cellVacancies.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setSelectedVacancy(v)}
+                        className="w-full text-left px-2 py-1.5 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[11px] leading-tight cursor-pointer hover:brightness-95 transition"
+                        aria-label={`Ca trống ${v.shiftName} ngày ${formatDate(v.workDate)}: ${v.reasonText}`}
+                      >
+                        <span className="flex items-center gap-1.5 font-semibold text-[var(--warning-card-title)]">
+                          <AlertTriangle size={12} className="shrink-0" aria-hidden="true" />
+                          <span className="truncate">Thiếu 1 người</span>
+                        </span>
+                        <span className="block pl-3.5 text-[10px] text-[var(--warning-card-text)] truncate">
+                          Lý do: {v.reasonText}
+                          {v.formerStaffName ? ` (${v.formerStaffName})` : ''}
+                        </span>
+                      </button>
+                    ))}
+                    {all.length === 0 && cellVacancies.length === 0 && !row.inactive && (
                       <span className="text-[10px] text-[var(--text-muted)] italic px-1 group-hover:hidden">Chưa có ai</span>
                     )}
                     {!row.inactive && (
@@ -348,12 +427,14 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                   <div className="flex flex-col gap-1 min-h-14">
                     {cell.map((a) => {
                       const breakLabel = assignmentBreakLabel(a);
+                      const late = isLateUnclocked(a);
+                      const lateMins = late ? lateMinutesOf(a) : 0;
                       return (
                         <button
                           key={a.id}
                           type="button"
                           onClick={() => setSelected({ assignment: a, staffName: staffName(a.staffUserId) })}
-                          className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${TONE_CLASS[shiftTone(formatTime(a.startsAt))].chip}`}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer hover:brightness-95 transition ${late ? LATE_CHIP_CLASS : TONE_CLASS[shiftTone(formatTime(a.startsAt))].chip}`}
                           aria-label={chipLabel(a)}
                         >
                           <span className="flex items-center gap-1.5 font-semibold">
@@ -365,6 +446,11 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                             <span className="block text-[10px] tabular-nums text-[var(--text-muted)]">{breakLabel}</span>
                           )}
                           <span className="block text-[10px] text-[var(--text-muted)] truncate">{a.position}</span>
+                          {late && (
+                            <span className="block text-[10px] font-bold text-[var(--status-error)]">
+                              Chưa chấm công{lateMins > 0 ? ` (${lateMins} phút)` : ''}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -442,7 +528,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
           <RefreshCw size={22} className="animate-spin text-[var(--primary)]" aria-hidden="true" />
           <span className="text-xs text-[var(--text-muted)]">Đang tải lịch phân công...</span>
         </div>
-      ) : staff.length === 0 ? (
+      ) : staff.length === 0 && vacancies.length === 0 ? (
         <div className="p-12 rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center gap-2 text-[var(--text-muted)]">
           <Users size={30} className="opacity-40" aria-hidden="true" />
           <span className="text-sm font-semibold">Bãi chưa có nhân viên nào đang trực.</span>
@@ -497,6 +583,15 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                 {item.label}
               </span>
             ))}
+            <span className="w-px h-3 bg-[var(--border-main)]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`w-3 h-3 rounded border ${LATE_CHIP_CLASS}`} aria-hidden="true" />
+              Chưa chấm công
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]" aria-hidden="true" />
+              Ca thiếu người
+            </span>
           </div>
           </div>
 
@@ -584,8 +679,16 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
                       <span className="block text-[11px] text-[var(--text-muted)] truncate">{a.position}</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] shrink-0">
-                      <PhaseDot phase={a.phase} />
-                      {ATTENDANCE_PHASE_LABELS[a.phase] ?? a.phase}
+                      {isLateUnclocked(a) ? (
+                        <span className="font-bold text-[var(--status-error)]">
+                          Chưa chấm công{lateMinutesOf(a) > 0 ? ` (${lateMinutesOf(a)} phút)` : ''}
+                        </span>
+                      ) : (
+                        <>
+                          <PhaseDot phase={a.phase} />
+                          {ATTENDANCE_PHASE_LABELS[a.phase] ?? a.phase}
+                        </>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -604,7 +707,36 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ lotId, version, onChan
             onChanged(message);
             reload();
           }}
+          onReplace={() => {
+            setReplacing(selected);
+            setSelected(null);
+          }}
           onClose={() => setSelected(null)}
+        />
+      )}
+      {replacing && (
+        <ReplaceStaffDialog
+          lotId={lotId}
+          assignment={replacing.assignment}
+          currentStaffName={replacing.staffName}
+          onReplaced={(message) => {
+            setReplacing(null);
+            onChanged(message);
+            reload();
+          }}
+          onClose={() => setReplacing(null)}
+        />
+      )}
+      {selectedVacancy && (
+        <VacancyDialog
+          lotId={lotId}
+          vacancy={selectedVacancy}
+          onResolved={(message) => {
+            setSelectedVacancy(null);
+            onChanged(message);
+            reload();
+          }}
+          onClose={() => setSelectedVacancy(null)}
         />
       )}
     </section>

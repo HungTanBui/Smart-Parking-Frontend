@@ -165,3 +165,134 @@ it('opens a grouped schedule cell and its assignment', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Sáng 06:00.*An/ }));
   expect(screen.getByRole('dialog', { name: /Chi tiết phân công/ })).toBeInTheDocument();
 });
+
+describe('vacancies, late marks and replacement flow', () => {
+  const shift = {
+    id: 's1',
+    name: 'Sáng',
+    startTime: '06:00',
+    endTime: '14:00',
+    breakMinutes: 0,
+    breakStartTime: null,
+    breakEndTime: null,
+    isOvernight: false,
+    paidMinutes: 480,
+    isActive: true,
+  };
+
+  const baseAssignment = {
+    id: 'a1',
+    shiftId: 's1',
+    shiftName: 'Sáng',
+    staffUserId: 'u1',
+    workDate: '2026-11-18',
+    positionId: 'p1',
+    position: 'Cổng',
+    note: null,
+    startsAt: '2026-11-17T23:00:00Z',
+    endsAt: '2026-11-18T07:00:00Z',
+    breakMinutes: 0,
+    breakStartsAt: null,
+    breakEndsAt: null,
+    lotId: 'lot',
+    lotName: null,
+    attendance: null,
+    phase: 'Upcoming' as const,
+    isLate: false,
+    lateMinutes: 0,
+    isEarlyLeave: false,
+    earlyLeaveMinutes: 0,
+  };
+
+  it('renders vacancy chip, day badge, and resolves a vacancy via VacancyDialog', async () => {
+    const getSchedule = vi.spyOn(ShiftService, 'getSchedule').mockResolvedValue({
+      from: '2026-11-16',
+      to: '2026-11-22',
+      staff: [
+        { staffUserId: 'u1', fullName: 'Nguyễn An' },
+        { staffUserId: 'u2', fullName: 'Trần Bình' },
+      ],
+      assignments: [],
+      vacancies: [
+        {
+          id: 'vac-1',
+          shiftId: 's1',
+          shiftName: 'Sáng',
+          workDate: '2026-11-18',
+          startsAt: '2026-11-17T23:00:00Z',
+          endsAt: '2026-11-18T07:00:00Z',
+          positionId: 'p1',
+          positionName: 'Cổng',
+          formerStaffUserId: 'u1',
+          formerStaffName: 'Nguyễn An',
+          reason: 'Leave',
+          reasonText: 'nghỉ phép',
+        },
+      ],
+    });
+    vi.spyOn(ShiftService, 'getShifts').mockResolvedValue([shift]);
+    vi.spyOn(ShiftService, 'getPositions').mockResolvedValue([{ id: 'p1', name: 'Cổng', sortOrder: 10, isActive: true }]);
+    vi.spyOn(ShiftService, 'getVacancyCandidates').mockResolvedValue([
+      { staffUserId: 'u2', fullName: 'Trần Bình', available: true, reason: null },
+    ]);
+    const fillSpy = vi.spyOn(ShiftService, 'fillVacancy').mockResolvedValue(baseAssignment);
+    const onChanged = vi.fn();
+
+    render(<ScheduleTab lotId="lot" version={0} onChanged={onChanged} />);
+
+    expect(await screen.findByText('1 ca thiếu người')).toBeInTheDocument();
+    expect(screen.getByText('Thiếu 1 người')).toBeInTheDocument();
+    expect(screen.getByText('Lý do: nghỉ phép (Nguyễn An)')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Ca trống Sáng ngày 18\/11\/2026/ }));
+    expect(screen.getByRole('dialog', { name: 'Ca thiếu người' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('radio', { name: /Trần Bình/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xếp người này' }));
+
+    await waitFor(() => expect(fillSpy).toHaveBeenCalledWith('lot', 'vac-1', 'u2'));
+    expect(onChanged).toHaveBeenCalledWith('Đã xếp Trần Bình vào Sáng ngày 18/11/2026.');
+    await waitFor(() => expect(getSchedule).toHaveBeenCalledTimes(2));
+  });
+
+  it('renders late without clock-in chips while keeping Absent chips separate, and replaces unstarted assignment', async () => {
+    const getSchedule = vi.spyOn(ShiftService, 'getSchedule').mockResolvedValue({
+      from: '2026-11-16',
+      to: '2026-11-22',
+      staff: [
+        { staffUserId: 'u1', fullName: 'Nguyễn An' },
+        { staffUserId: 'u2', fullName: 'Trần Bình' },
+        { staffUserId: 'u3', fullName: 'Lê Chi' },
+      ],
+      assignments: [
+        { ...baseAssignment, id: 'a-late', staffUserId: 'u1', workDate: '2026-11-16', phase: 'Open', isMissingClockIn: true, lateMinutes: 20 },
+        { ...baseAssignment, id: 'a-absent', staffUserId: 'u2', workDate: '2026-11-17', phase: 'Absent', isMissingClockIn: true, lateMinutes: 0 },
+        { ...baseAssignment, id: 'a-future', staffUserId: 'u1', workDate: '2026-11-18', phase: 'Upcoming', isLate: false, lateMinutes: 0 },
+      ],
+      vacancies: [],
+    });
+    vi.spyOn(ShiftService, 'getShifts').mockResolvedValue([shift]);
+    vi.spyOn(ShiftService, 'getPositions').mockResolvedValue([{ id: 'p1', name: 'Cổng', sortOrder: 10, isActive: true }]);
+    vi.spyOn(ShiftService, 'getReplacements').mockResolvedValue([
+      { staffUserId: 'u3', fullName: 'Lê Chi', available: true, reason: null },
+    ]);
+    const replaceSpy = vi.spyOn(ShiftService, 'replaceStaff').mockResolvedValue({ ...baseAssignment, staffUserId: 'u3' });
+    const onChanged = vi.fn();
+
+    render(<ScheduleTab lotId="lot" version={0} onChanged={onChanged} />);
+
+    expect(await screen.findByText('Chưa chấm công (20 phút)')).toBeInTheDocument();
+    expect(screen.getAllByText(/^Chưa chấm công \(/)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sáng 06:00–14:00 Cổng ngày 18/11/2026 của Nguyễn An' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi người' }));
+    expect(screen.getByRole('dialog', { name: 'Đổi người trực' })).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Lê Chi/ }));
+    fireEvent.change(screen.getByLabelText(/Lý do đổi/), { target: { value: 'Bận việc riêng' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đổi' }));
+
+    await waitFor(() => expect(replaceSpy).toHaveBeenCalledWith('lot', 'a-future', 'u3', 'Bận việc riêng'));
+    expect(onChanged).toHaveBeenCalledWith('Đã đổi Nguyễn An sang Lê Chi');
+    await waitFor(() => expect(getSchedule).toHaveBeenCalledTimes(2));
+  });
+});

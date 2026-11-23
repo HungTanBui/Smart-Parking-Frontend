@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { RequestsTab } from '../RequestsTab';
 import { PayrollService } from '@/services/api/payroll.service';
+import { ShiftService } from '@/services/api/shift.service';
 import { ApiError } from '@/services/api/apiClient';
 import { leave, overtime, swap } from '@/components/payroll/__tests__/payrollFixtures';
 
@@ -25,6 +26,7 @@ describe('RequestsTab', () => {
       leave(),
       leave({ id: 'l-2', staffName: null, type: 'Sick', isPaid: false, status: 'Approved', reviewNote: 'OK' }),
     ]);
+    vi.spyOn(PayrollService, 'getLeaveImpact').mockResolvedValue([]);
     vi.spyOn(PayrollService, 'getLotSwaps').mockResolvedValue([
       swap(),
       swap({ id: 'w-2', requesterName: null, colleagueName: null, requesterShift: null, colleagueShift: null, status: 'Pending' }),
@@ -146,5 +148,71 @@ describe('RequestsTab', () => {
 
     await waitFor(() => expect(PayrollService.getLotLeave).toHaveBeenCalledTimes(2));
     expect(PayrollService.getLotSwaps).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows impacted shifts in leave review dialog and sends chosen replacements on approve', async () => {
+    vi.spyOn(PayrollService, 'getLeaveImpact').mockResolvedValue([
+      {
+        assignmentId: 'a-1',
+        shiftId: 's-1',
+        shiftName: 'Sáng',
+        workDate: '2026-11-25',
+        startsAt: '2026-11-24T23:00:00Z',
+        endsAt: '2026-11-25T07:00:00Z',
+        positionName: 'Cổng vào',
+      },
+      {
+        assignmentId: 'a-2',
+        shiftId: 's-2',
+        shiftName: 'Chiều',
+        workDate: '2026-11-26',
+        startsAt: '2026-11-26T07:00:00Z',
+        endsAt: '2026-11-26T15:00:00Z',
+        positionName: 'Làn B',
+      },
+    ]);
+    vi.spyOn(ShiftService, 'getReplacements')
+      .mockResolvedValueOnce([
+        { staffUserId: 'u-2', fullName: 'Trần Bình', available: true, reason: null },
+        { staffUserId: 'u-3', fullName: 'Lê Chi', available: false, reason: 'Trùng ca' },
+      ])
+      .mockResolvedValueOnce([{ staffUserId: 'u-4', fullName: 'Phạm Dũng', available: true, reason: null }]);
+    const review = vi.spyOn(PayrollService, 'reviewLeave').mockResolvedValue(leave({ status: 'Approved' }));
+    const { onChanged } = setup();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xử lý đơn nghỉ của Nguyễn An' }));
+    const dialog = screen.getByRole('dialog', { name: 'Đơn nghỉ' });
+
+    expect(await within(dialog).findByText('Đơn này làm trống 2 ca: Sáng 25/11, Chiều 26/11')).toBeInTheDocument();
+    expect(within(dialog).getByText('Ca không chọn người thay sẽ hiện là ca thiếu người trên lịch.')).toBeInTheDocument();
+
+    const selects = await within(dialog).findAllByLabelText('Người thay (không bắt buộc)');
+    expect(selects).toHaveLength(2);
+    expect(within(selects[0]).getByRole('option', { name: 'Để trống ca' })).toBeInTheDocument();
+    expect(within(selects[0]).getByRole('option', { name: 'Trần Bình' })).toBeInTheDocument();
+    expect(within(selects[0]).queryByRole('option', { name: 'Lê Chi' })).not.toBeInTheDocument();
+
+    // Chỉ chọn người thay cho ca 1, ca 2 để trống
+    fireEvent.change(selects[0], { target: { value: 'u-2' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Duyệt' }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã duyệt đơn.'));
+    expect(review).toHaveBeenCalledWith('lot-a', 'l-1', true, '', [{ assignmentId: 'a-1', staffUserId: 'u-2' }]);
+  });
+
+  it('shows nothing extra when leave impact is empty and keeps dialog open on 400 error', async () => {
+    vi.spyOn(PayrollService, 'getLeaveImpact').mockResolvedValue([]);
+    vi.spyOn(PayrollService, 'reviewLeave').mockRejectedValue(new ApiError('Không đủ điều kiện duyệt đơn.', 400));
+    setup();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xử lý đơn nghỉ của Nguyễn An' }));
+    const dialog = screen.getByRole('dialog', { name: 'Đơn nghỉ' });
+
+    await waitFor(() => expect(PayrollService.getLeaveImpact).toHaveBeenCalledWith('lot-a', 'l-1'));
+    expect(within(dialog).queryByText(/Đơn này làm trống/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Duyệt' }));
+    expect(await within(dialog).findByText('Không đủ điều kiện duyệt đơn.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Đơn nghỉ' })).toBeInTheDocument();
   });
 });

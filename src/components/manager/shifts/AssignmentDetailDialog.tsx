@@ -1,30 +1,33 @@
 import React, { useState } from 'react';
-import { MapPin, Trash2 } from 'lucide-react';
-import { Notice, SecondaryButton } from '@/components/admin/AdminUi';
+import { AlertTriangle, ArrowLeftRight, MapPin, Trash2 } from 'lucide-react';
+import { Checkbox, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
 import { errorText } from '@/components/manager/staffFormat';
 import { PhaseBadge, SoftBadge, WarnBadge } from '@/components/manager/shifts/ShiftBadges';
-import { formatDate, formatTime } from '@/components/manager/shifts/shiftFormat';
+import { formatDate, formatTime, lateMinutesOf } from '@/components/manager/shifts/shiftFormat';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { ApiError } from '@/services/api/apiClient';
 
 interface AssignmentDetailDialogProps {
   assignment: ShiftAssignment;
   staffName: string;
-  onRemove: (assignmentId: string) => Promise<void>;
+  onRemove: (assignmentId: string, keepVacancy?: boolean) => Promise<void>;
   onRemoved: (message: string) => void;
+  onReplace?: () => void;
   onClose: () => void;
 }
 
-/** Thông tin một phân công trên lịch, kèm thao tác bỏ phân công (không cho khi đã vào ca). */
+/** Thông tin một phân công trên lịch, kèm thao tác đổi người / bỏ phân công. */
 export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
   assignment,
   staffName,
   onRemove,
   onRemoved,
+  onReplace,
   onClose,
 }) => {
   const [confirming, setConfirming] = useState(false);
+  const [keepVacancy, setKeepVacancy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,7 +35,8 @@ export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
     setBusy(true);
     setError(null);
     try {
-      await onRemove(assignment.id);
+      if (keepVacancy) await onRemove(assignment.id, true);
+      else await onRemove(assignment.id);
       onRemoved(`Đã bỏ phân công ${assignment.shiftName} của ${staffName} ngày ${formatDate(assignment.workDate)}.`);
     } catch (err) {
       setError(
@@ -45,6 +49,16 @@ export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
   };
 
   const clockedIn = Boolean(assignment.attendance?.clockInAt);
+  const notClockedInLate = Boolean(assignment.isMissingClockIn) && !clockedIn && assignment.phase !== 'Absent';
+  const hasStarted =
+    Date.now() >= Date.parse(assignment.startsAt) ||
+    Boolean(assignment.isMissingClockIn) ||
+    assignment.phase === 'Working' ||
+    assignment.phase === 'Finished' ||
+    assignment.phase === 'Absent' ||
+    assignment.phase === 'MissingClockOut';
+  const canReplace = !clockedIn && !hasStarted;
+  const lateMinutes = lateMinutesOf(assignment);
 
   return (
     <ManagerDialog
@@ -54,7 +68,13 @@ export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
       footer={
         confirming ? (
           <>
-            <SecondaryButton onClick={() => setConfirming(false)} disabled={busy}>
+            <SecondaryButton
+              onClick={() => {
+                setConfirming(false);
+                setKeepVacancy(false);
+              }}
+              disabled={busy}
+            >
               Giữ lại
             </SecondaryButton>
             <SecondaryButton
@@ -70,6 +90,12 @@ export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
             <SecondaryButton onClick={onClose} disabled={busy}>
               Đóng
             </SecondaryButton>
+            {canReplace && onReplace && (
+              <PrimaryButton onClick={onReplace} disabled={busy}>
+                <ArrowLeftRight size={15} aria-hidden="true" />
+                Đổi người
+              </PrimaryButton>
+            )}
             <SecondaryButton
               onClick={() => setConfirming(true)}
               disabled={busy || clockedIn}
@@ -111,7 +137,7 @@ export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
         <dt className="text-[var(--text-muted)]">Trạng thái</dt>
         <dd className="flex flex-wrap items-center gap-1.5">
           <PhaseBadge phase={assignment.phase} />
-          {assignment.isLate && <WarnBadge text={`Trễ ${assignment.lateMinutes} phút`} />}
+          {assignment.isLate && clockedIn && <WarnBadge text={`Trễ ${assignment.lateMinutes} phút`} />}
           {assignment.isEarlyLeave && <WarnBadge text={`Về sớm ${assignment.earlyLeaveMinutes} phút`} />}
           {assignment.attendance?.clockInOutsideGeofence && <SoftBadge text="Vào ca ngoài vùng" />}
         </dd>
@@ -127,10 +153,34 @@ export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
         <dd>{assignment.note || '—'}</dd>
       </dl>
 
+      {notClockedInLate && (
+        <div
+          role="status"
+          className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3.5 py-2.5 text-xs flex flex-col gap-1"
+        >
+          <span className="flex items-center gap-1.5 font-bold text-[var(--status-error)]">
+            <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
+            Đã trễ {lateMinutes} phút, chưa chấm công vào
+          </span>
+          <span className="text-[var(--text-muted)]">
+            Gọi nhân viên hoặc gỡ ca và giữ ô trống để tìm người thay.
+          </span>
+        </div>
+      )}
+
       {confirming && (
-        <p className="text-xs text-[var(--status-occ)] leading-relaxed">
-          Bỏ phân công này? Nhân viên sẽ không thấy ca này nữa; thao tác không hoàn tác được.
-        </p>
+        <div className="flex flex-col gap-2.5">
+          <p className="text-xs text-[var(--status-occ)] leading-relaxed">
+            Bỏ phân công này? Nhân viên sẽ không thấy ca này nữa; thao tác không hoàn tác được.
+          </p>
+          <Checkbox
+            id="remove-keep-vacancy"
+            label="Giữ ô trống để tìm người thay"
+            checked={keepVacancy}
+            onChange={setKeepVacancy}
+            disabled={busy}
+          />
+        </div>
       )}
       {clockedIn && !confirming && (
         <p className="text-[11px] text-[var(--text-muted)]">Nhân viên đã vào ca nên không thể bỏ phân công.</p>
