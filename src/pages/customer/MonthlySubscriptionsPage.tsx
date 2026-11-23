@@ -60,6 +60,7 @@ const formatDateVi = (iso: string): string => {
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
+/** Formats an ISO timestamp as date + time (`HH:mm dd/MM/yyyy`) using Vietnamese locale. */
 const formatDateTimeVi = (iso: string): string => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -461,11 +462,13 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     }
   };
 
+  /** Refreshes wallet balance and transaction history without blocking cancellation UX on transient failures. */
   const refreshWalletState = useCallback(() => {
     Promise.resolve(fetchWallet?.()).catch(() => {});
     Promise.resolve(useWalletStore.getState?.()?.fetchTransactions?.()).catch(() => {});
   }, [fetchWallet]);
 
+  /** Cancels a Pending monthly subscription and handles any concurrent payment refund. */
   const handleCancelUnpaid = async (sub: SubscriptionDto) => {
     try {
       const res = await subscriptionService.cancelSubscription(sub.id);
@@ -490,7 +493,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     }
   };
 
-  // Paid subscription: refund is 100% more than 1 hour before start, else 0% (cancel still succeeds).
+  /** Cancels a paid Active subscription using hourly-booking parity (100% > 1h before start, else 0%). */
   const handleCancelPaid = async () => {
     if (!cancelTarget) return;
     const { refundPercent } = getSubscriptionCancelRefundRule(cancelTarget, nowMs);
