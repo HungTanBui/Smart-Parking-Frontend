@@ -71,6 +71,8 @@ import {
 import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import { POLICY_ERROR_CODES, type CustomerLotPolicy } from '@/domain/entities/parking-policy.entity';
 import { ParkingPolicyContent, PolicyRichText, DEFAULT_PARKING_POLICY } from '@/components/booking/ParkingPolicyContent';
+import { PriceTimeline } from '@/components/booking/PriceTimeline';
+import { buildPriceTimeline } from '@/components/booking/priceTimelineModel';
 import { formatPolicyDate } from '@/utils/parkingPolicyText';
 
 const WEEKDAY_VI = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
@@ -1203,6 +1205,17 @@ const BookingCheckoutView: React.FC = () => {
           label: `Phụ thu giờ cao điểm${serverPriceBreakdown.peakMinutes > 0 ? ` (${serverPriceBreakdown.peakMinutes} phút)` : ''}`,
           amount: peakSurchargeAmount,
         }];
+  // Segment view of the same server numbers; null (not shown) when the blocks would not add up to the total.
+  const priceTimeline = serverPriceBreakdown
+    ? buildPriceTimeline({
+        blocks: serverPriceBreakdown.blocks,
+        peakLines: serverPriceBreakdown.peakLines,
+        baseAmount: serverPriceBreakdown.baseAmount,
+        peakSurcharge: serverPriceBreakdown.peakSurcharge,
+        overnightAmount: serverPriceBreakdown.overnightAmount,
+        stayEnd: endDateTimeObj.getTime(),
+      })
+    : null;
   // The reason belongs to the quote's window, so it is hidden while a newer window is being priced.
   const peakReasonText = peakSurchargeAmount > 0 && !isBreakdownStale
     ? `Đã gồm phụ thu giờ cao điểm +${peakSurchargeAmount.toLocaleString('vi-VN')} VND`
@@ -1797,6 +1810,8 @@ const BookingCheckoutView: React.FC = () => {
           <span className="font-semibold">+{overnightLineAmount.toLocaleString('vi-VN')} VND</span>
         </div>
       )}
+
+      {bookingType === 'hourly' && priceTimeline && <PriceTimeline model={priceTimeline} />}
       </>
       )}
     </div>
