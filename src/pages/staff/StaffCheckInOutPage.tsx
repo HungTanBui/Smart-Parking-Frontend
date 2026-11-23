@@ -320,6 +320,9 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         fullImageUrl: localUrl,
         croppedPlateUrl: res.croppedPlateUrl || localUrl,
       });
+      if (res.bookingMessage?.trim() && resolvedTicketType === 'Vãng lai') {
+        toast.warning(res.bookingMessage, { id: 'checkin-booking-reason', duration: 8000 });
+      }
 
       const isWalkInAutoCreated = Boolean(res.barrierOpened && res.sessionId && resolvedTicketType === 'Vãng lai');
       if (isWalkInAutoCreated && res.licensePlate) {
@@ -618,6 +621,9 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           isParkedInOtherLot: false,
           activeLotName: undefined,
         }));
+        if (lookup.bookingMessage?.trim()) {
+          toast.warning(lookup.bookingMessage, { id: 'checkin-booking-reason', duration: 8000 });
+        }
       }
     }, 300);
   };

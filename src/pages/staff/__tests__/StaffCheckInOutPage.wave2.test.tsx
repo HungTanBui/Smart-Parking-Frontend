@@ -8,6 +8,7 @@ import { paymentService } from '@/services/api/payment.service';
 import { checkinService } from '@/services/api/checkin.service';
 import { useUserStore } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { toast } from 'sonner';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
@@ -155,6 +156,25 @@ describe('StaffCheckInOutPage wave 2 (lookup + cash)', () => {
     expect(ticketSelect.value).toBe('Đặt trước');
     expect(ticketSelect.className).toContain('bg-emerald-100');
     expect(ticketSelect.disabled).toBe(true);
+  });
+
+  it('shows the booking reason after a plate lookup', async () => {
+    vi.spyOn(checkinService, 'lookupBookingForCheckIn').mockResolvedValue({ hasActiveBooking: false, bookingMessage: 'X' });
+    renderPage({ initialCheckInState: 'success', initialCheckInData: MOCK_SCENARIOS.success.checkin });
+    fireEvent.change(screen.getAllByLabelText(/Biển số xe vào/i)[0], { target: { value: '51A-888.88' } });
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('X', { id: 'checkin-booking-reason', duration: 8000 }));
+  });
+
+  it('shows the booking reason after walk-in recognition', async () => {
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockResolvedValue({
+      ...MOCK_SCENARIOS.success.checkin, ticketType: 'Vãng lai', bookingMessage: 'X',
+    });
+    vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn(() => 'blob:x') });
+    const { container } = renderPage();
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [new File(['x'], 'cam.jpg', { type: 'image/jpeg' })] },
+    });
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('X', { id: 'checkin-booking-reason', duration: 8000 }));
   });
 
   it('applies distinct ticket-type backgrounds (white walk-in, green booking, blue monthly) and locks manual switching on lookup', async () => {
