@@ -329,7 +329,7 @@ describe('StaffCheckInOutPage walk-in ticket (US-5.5)', () => {
     const confirm = screen.getByRole('button', { name: /Xác nhận Check-out/i });
 
     expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByPlaceholderText(/6 ký tự cuối/), { target: { value: 'zzzzzz' } });
+    fireEvent.change(screen.getByPlaceholderText('6 ký tự cuối của vé gửi xe (SES-...)'), { target: { value: 'zzzzzz' } });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
     await waitFor(() => expect(checkOut).toHaveBeenCalledWith(expect.objectContaining({ exitTicketCode: 'zzzzzz', lostTicketReason: undefined })));

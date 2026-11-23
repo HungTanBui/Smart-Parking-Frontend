@@ -16,6 +16,18 @@ export const LOST_TICKET_REASON_MAX = 200;
  */
 export const needsExitCode = (ticketType?: string): boolean => ticketType === WALK_IN || ticketType === MONTHLY_PASS;
 
+/**
+ * Gợi ý trong ô mã ở làn ra, nói rõ lấy 6 ký tự cuối của mã nào.
+ * @param ticketType Loại vé của phiên, chưa biết thì undefined.
+ * @returns Chữ gợi ý.
+ */
+export const exitCodePlaceholder = (ticketType?: string): string =>
+  ticketType === MONTHLY_PASS
+    ? '6 số cuối của mã vé tháng (SUB-...)'
+    : ticketType === WALK_IN
+      ? '6 ký tự cuối của vé gửi xe (SES-...)'
+      : '6 ký tự cuối của vé gửi xe / mã vé tháng';
+
 export interface ExitCodeFieldProps {
   ticketType?: string;
   value: string;
@@ -41,7 +53,7 @@ export const ExitCodeField: React.FC<ExitCodeFieldProps> = ({ ticketType, value,
           onChange={(e) => onChange(e.target.value)}
           maxLength={32}
           disabled={disabled}
-          placeholder={monthly ? '6 số cuối, ví dụ 123456' : '6 ký tự cuối, ví dụ A1B2C3'}
+          placeholder={exitCodePlaceholder(ticketType)}
           autoComplete="off"
           className="h-8 px-2 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs uppercase ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]"
         />

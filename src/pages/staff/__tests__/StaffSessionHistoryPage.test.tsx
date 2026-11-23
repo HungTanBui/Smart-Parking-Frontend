@@ -91,7 +91,7 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
     expect(screen.getByText('Đang đỗ')).toBeDefined();
     expect(screen.getByText('Đã ra bãi')).toBeDefined();
     expect(
-      screen.getByPlaceholderText(/Tìm theo biển số vào, ra, ô đỗ hoặc mã phiên/i)
+      screen.getByPlaceholderText(/Tìm theo biển số vào, ra, ô đỗ hoặc số vé/i)
     ).toBeDefined();
 
     await waitFor(() => {
@@ -100,6 +100,9 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
       expect(screen.queryByText('Mã phiên')).toBeNull();
       expect(screen.queryByText('Nhân viên trực')).toBeNull();
       expect(screen.queryByText('SES-20261023-A11111')).toBeNull();
+      // US-5.5: the ticket column shows the 6 characters printed big on the ticket, the whole code on hover.
+      expect(screen.getByText('Số vé')).toBeDefined();
+      expect(screen.getByText('A11111').getAttribute('title')).toBe('SES-20261023-A11111');
       expect(screen.getAllByText('51K-882.99').length).toBeGreaterThan(0);
       expect(screen.getByText(/45\.000 ₫/i)).toBeDefined();
     });

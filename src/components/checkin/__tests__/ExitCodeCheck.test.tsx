@@ -15,16 +15,17 @@ describe('ExitCodeCheck (US-5.5)', () => {
     const onLostTicket = vi.fn();
     const { rerender, container } = render(<ExitCodeField ticketType="Vãng lai" value="" onChange={onChange} onLostTicket={onLostTicket} />);
 
+    expect(screen.getByLabelText(/Số vé/)).toHaveAttribute('placeholder', '6 ký tự cuối của vé gửi xe (SES-...)');
     fireEvent.change(screen.getByLabelText(/Số vé/), { target: { value: 'a1b2c3' } });
     expect(onChange).toHaveBeenCalledWith('a1b2c3');
     fireEvent.click(screen.getByRole('button', { name: 'Khách mất vé' }));
     expect(onLostTicket).toHaveBeenCalled();
 
     rerender(<ExitCodeField ticketType="Vé tháng" value="" onChange={onChange} onLostTicket={onLostTicket} />);
-    expect(screen.getByLabelText(/Mã vé tháng/)).toHaveAttribute('placeholder', expect.stringContaining('6 số cuối'));
+    expect(screen.getByLabelText(/Mã vé tháng/)).toHaveAttribute('placeholder', '6 số cuối của mã vé tháng (SUB-...)');
 
     rerender(<ExitCodeField value="" onChange={onChange} onLostTicket={onLostTicket} />);
-    expect(screen.getByLabelText(/Số vé \/ Mã vé tháng/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Số vé \/ Mã vé tháng/)).toHaveAttribute('placeholder', '6 ký tự cuối của vé gửi xe / mã vé tháng');
 
     rerender(<ExitCodeField ticketType="Đặt trước" value="" onChange={onChange} onLostTicket={onLostTicket} />);
     expect(container).toBeEmptyDOMElement();
