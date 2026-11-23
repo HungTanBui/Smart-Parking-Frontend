@@ -34,8 +34,8 @@ export const DEFAULT_PARKING_POLICY: LotPolicy = {
       body: 'Phương tiện đỗ quá khung giờ đã đặt trước sẽ bị tính **phí phạt quá giờ (gấp 2 lần giá giờ gốc)** tính theo block 60 phút và thanh toán tại barrier cổng ra.',
     },
     {
-      title: 'Chính sách hủy đơn & Hoàn tiền vào ví',
-      body: 'Hủy đặt chỗ trước giờ hẹn **tối thiểu 60 phút** sẽ được **hoàn 100% tiền** vào ví. **Không thể hủy** sau khi xe đã vào bãi hoặc trong vòng 1 giờ trước giờ bắt đầu.',
+      title: 'Chính sách hủy đơn & Hoàn tiền',
+      body: 'Áp dụng cho cả đặt chỗ theo giờ và vé tháng. Hủy trước giờ bắt đầu **hơn 60 phút** sẽ được **hoàn 100% tiền** vào ví SPACEIN (thanh toán tiền mặt hoàn tại quầy). Hủy trong khoảng **15 đến 60 phút** trước giờ bắt đầu vẫn được hủy nhưng **không hoàn tiền (0%)**. **Không thể hủy** trong vòng **15 phút** trước giờ bắt đầu, sau giờ bắt đầu hoặc sau khi xe đã vào bãi.',
     },
     {
       title: 'Tính năng Khóa xe thông minh (Lock Vehicle)',

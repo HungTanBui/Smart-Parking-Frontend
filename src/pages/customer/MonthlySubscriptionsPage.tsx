@@ -18,9 +18,11 @@ import {
   ChevronDown,
   ChevronUp,
   FileText,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import { ConfirmDialog } from '@/components/admin/AdminUi';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingLot } from '@/domain/entities/parking-lot.entity';
 import { vehicleService } from '@/services/api/vehicle.service';
@@ -37,6 +39,9 @@ import {
   SubscriptionPlanType,
   SubscriptionQuoteDto,
   SubscriptionStatus,
+  getSubscriptionCancelRefundRule,
+  isActiveSubscriptionCancellable,
+  getPaidSubscriptionCancellationRefundOutcome,
 } from '@/services/api/subscription.service';
 import { walletService } from '@/services/api/wallet.service';
 import { paymentService, PaymentType } from '@/services/api/payment.service';
@@ -54,6 +59,19 @@ const formatDateVi = (iso: string): string => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
+/** Formats an ISO timestamp as date + time (`HH:mm dd/MM/yyyy`) using Vietnamese locale. */
+const formatDateTimeVi = (iso: string): string => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
 };
 
 const getRemainingDaysInfo = (startIso: string, endIso: string, status: string) => {
@@ -131,6 +149,13 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   const [policyChecked, setPolicyChecked] = useState(false);
   const [isPolicyModalOpen, setIsPolicyModalOpen] = useState(false);
 
+  // Paid subscription cancellation & refund dialog state
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [cancelTarget, setCancelTarget] = useState<SubscriptionDto | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelNotice, setCancelNotice] = useState<string | null>(null);
+
   const startIsoUtc = useMemo(() => {
     const [y, m, d] = startDate.split('-').map(Number);
     if (!y || !m || !d) return new Date().toISOString();
@@ -149,6 +174,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
       );
       if (res.success && res.data) {
         setSubscriptions(res.data.items);
+        setNowMs(Date.now());
       }
     } catch {
       toast.error('Không tải được danh sách vé tháng.');
@@ -186,6 +212,25 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   useEffect(() => {
     loadSubscriptions();
   }, [loadSubscriptions]);
+
+  const hasUpcomingActiveSubscription = useMemo(
+    () =>
+      subscriptions.some(
+        (s) =>
+          s.status === 'Active' &&
+          Number.isFinite(Date.parse(s.startDate)) &&
+          Date.parse(s.startDate) > nowMs
+      ),
+    [subscriptions, nowMs]
+  );
+
+  useEffect(() => {
+    if (!hasUpcomingActiveSubscription) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [hasUpcomingActiveSubscription]);
 
   useEffect(() => {
     if (!selectedLotId) {
@@ -429,15 +474,80 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     }
   };
 
-  const handleCancel = async (sub: SubscriptionDto) => {
+  /** Refreshes wallet balance and transaction history without blocking cancellation UX on transient failures. */
+  const refreshWalletState = useCallback(() => {
+    Promise.resolve(fetchWallet?.()).catch(() => {});
+    Promise.resolve(useWalletStore.getState?.()?.fetchTransactions?.()).catch(() => {});
+  }, [fetchWallet]);
+
+  /** Cancels a Pending monthly subscription and handles any concurrent payment refund. */
+  const handleCancelUnpaid = async (sub: SubscriptionDto) => {
     try {
       const res = await subscriptionService.cancelSubscription(sub.id);
       if (res.success) {
-        toast.success('Đã hủy vé tháng.');
+        const cancelled = res.data;
+        if ((cancelled?.refundAmount ?? 0) > 0) {
+          const amountText = cancelled!.refundAmount!.toLocaleString('vi-VN');
+          const msg =
+            cancelled!.refundChannel === 'CashCounter'
+              ? `Đã hủy vé tháng ${sub.subscriptionCode}. Đã tạo yêu cầu hoàn tiền mặt ${amountText} đ tại quầy.`
+              : `Đã hủy vé tháng ${sub.subscriptionCode}. ${amountText} đ đã được hoàn vào ví SPACEIN.`;
+          setCancelNotice(msg);
+          toast.success(msg);
+          refreshWalletState();
+        } else {
+          toast.success('Đã hủy vé tháng.');
+        }
         await loadSubscriptions();
       }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Không thể hủy vé tháng.');
+    }
+  };
+
+  /** Cancels a paid Active subscription using hourly-booking parity (100% > 1h before start, else 0%). */
+  const handleCancelPaid = async () => {
+    if (!cancelTarget) return;
+    const { refundPercent } = getSubscriptionCancelRefundRule(cancelTarget, nowMs);
+    setCancelBusy(true);
+    setCancelError(null);
+    try {
+      const res = await subscriptionService.cancelSubscription(cancelTarget.id);
+      const cancelled = res.data;
+      const actualPercent = cancelled?.cancellationRefundPercent ?? refundPercent;
+      const actualAmount = cancelled?.refundAmount;
+      const actualChannel = cancelled?.refundChannel;
+      const amountText = (actualAmount ?? cancelTarget.totalAmount).toLocaleString('vi-VN');
+
+      let note: string;
+      if (actualPercent === 0) {
+        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. Huỷ trong vòng 1 giờ trước giờ bắt đầu nên không được hoàn tiền.`;
+      } else if (actualChannel === 'Wallet' && (actualAmount ?? 0) > 0) {
+        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. ${amountText} đ đã được hoàn vào ví SPACEIN.`;
+      } else if (actualChannel === 'CashCounter' && (actualAmount ?? 0) > 0) {
+        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. Đã tạo yêu cầu hoàn tiền mặt ${amountText} đ tại quầy.`;
+      } else if (actualChannel === 'WalletAndCash' && (actualAmount ?? 0) > 0) {
+        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. Đã hoàn ${amountText} đ vào ví và quầy thu ngân.`;
+      } else {
+        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. ${cancelTarget.totalAmount.toLocaleString('vi-VN')} đ sẽ được hoàn vào ví trong vài giây (nếu bạn trả tiền mặt, nhận lại tại quầy).`;
+      }
+
+      setCancelNotice(note);
+      toast.success(note);
+      setCancelTarget(null);
+      if (actualPercent > 0 || (actualAmount ?? 0) > 0) {
+        refreshWalletState();
+      }
+      await loadSubscriptions();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : 'Không thể hủy vé tháng.';
+      setCancelError(msg);
+      await loadSubscriptions();
+    } finally {
+      setCancelBusy(false);
     }
   };
 
@@ -542,6 +652,24 @@ export const MonthlySubscriptionsPage: React.FC = () => {
               </button>
             </div>
 
+            {cancelNotice && (
+              <div
+                role="status"
+                className="px-4 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center justify-between gap-2"
+              >
+                <span>{cancelNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setCancelNotice(null)}
+                  className="p-0.5 rounded-md hover:bg-emerald-500/15 transition-colors shrink-0 cursor-pointer"
+                  aria-label="Đóng thông báo"
+                  title="Đóng thông báo"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            )}
+
             {loadingList ? (
               <div className="p-10 text-center text-sm text-[var(--text-muted)] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
                 Đang tải danh sách vé tháng...
@@ -570,6 +698,12 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                     sub.status
                   );
                   const isExpanded = expandedSubId === sub.id;
+                  const canCancelPaid = isActiveSubscriptionCancellable(sub, nowMs);
+                  const { refundPercent } = getSubscriptionCancelRefundRule(sub, nowMs);
+                  const paidCancelOutcome =
+                    sub.status === 'Cancelled'
+                      ? getPaidSubscriptionCancellationRefundOutcome(sub)
+                      : null;
 
                   return (
                     <div
@@ -586,13 +720,30 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                               {sub.parkingLotName || 'Bãi đỗ xe SPACEIN'}
                             </h3>
                           </div>
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ${
-                              STATUS_CLASS[sub.status] || STATUS_CLASS.Cancelled
-                            }`}
-                          >
-                            {STATUS_LABEL[sub.status] || sub.status}
-                          </span>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ${
+                                STATUS_CLASS[sub.status] || STATUS_CLASS.Cancelled
+                              }`}
+                            >
+                              {STATUS_LABEL[sub.status] || sub.status}
+                            </span>
+                            {paidCancelOutcome === 'refunded' && (
+                              <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                Đã hủy vé (đã hoàn tiền)
+                              </span>
+                            )}
+                            {paidCancelOutcome === 'no_refund' && (
+                              <span className="text-[11px] font-medium">
+                                <span className="text-emerald-600 dark:text-emerald-400">
+                                  Đã hủy vé{' '}
+                                </span>
+                                <span className="text-rose-600 dark:text-rose-400">
+                                  (không hoàn tiền)
+                                </span>
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         {/* Metadata */}
@@ -611,7 +762,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                           </div>
                           <div>
                             <span className="text-[var(--text-muted)]">Hiệu lực từ:</span>{' '}
-                            <span className="tabular-nums">{formatDateVi(sub.startDate)}</span>
+                            <span className="tabular-nums">{formatDateTimeVi(sub.startDate)}</span>
                           </div>
                           <div>
                             <span className="text-[var(--text-muted)]">Hết hạn:</span>{' '}
@@ -691,48 +842,78 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                         )}
                       </div>
 
-                      {/* Actions */}
-                      <div className="flex flex-wrap gap-2 pt-3 border-t border-[var(--border-main)]">
-                        {sub.pendingOrderId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const pendingOrd = sub.orders?.find((o) => o.id === sub.pendingOrderId);
-                              setPayingOrder({
-                                orderId: sub.pendingOrderId!,
-                                amount: pendingOrd?.amount ?? sub.totalAmount,
-                                title: `Thanh toán vé tháng ${sub.subscriptionCode}`,
-                              });
-                            }}
-                            className="flex-1 py-2 px-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <CreditCard className="size-3.5" /> Thanh toán ngay
-                          </button>
+                      {/* Actions & Refund Policy Hint */}
+                      <div className="space-y-2 pt-3 border-t border-[var(--border-main)]">
+                        {canCancelPaid && (
+                          <div className="text-[11px] font-medium">
+                            {refundPercent === 100 ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                Hoàn 100% nếu huỷ sớm trước 1h
+                              </span>
+                            ) : (
+                              <span className="text-amber-600 dark:text-amber-400">
+                                Huỷ trong vòng 1 giờ trước giờ bắt đầu: không hoàn tiền (0%)
+                              </span>
+                            )}
+                          </div>
                         )}
-
-                        {(sub.status === 'Active' || (sub.status === 'Expired' && sub.activatedAt)) &&
-                          !sub.pendingOrderId && (
+                        <div className="flex flex-wrap gap-2">
+                          {sub.pendingOrderId && (
                             <button
                               type="button"
                               onClick={() => {
-                                setRenewTarget(sub);
-                                setRenewMonths(1);
+                                const pendingOrd = sub.orders?.find((o) => o.id === sub.pendingOrderId);
+                                setPayingOrder({
+                                  orderId: sub.pendingOrderId!,
+                                  amount: pendingOrd?.amount ?? sub.totalAmount,
+                                  title: `Thanh toán vé tháng ${sub.subscriptionCode}`,
+                                });
                               }}
                               className="flex-1 py-2 px-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                             >
-                              <RefreshCw className="size-3.5" /> Gia hạn vé tháng
+                              <CreditCard className="size-3.5" /> Thanh toán ngay
                             </button>
                           )}
 
-                        {sub.status === 'Pending' && (
-                          <button
-                            type="button"
-                            onClick={() => handleCancel(sub)}
-                            className="py-2 px-3 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface-2)] text-xs font-medium flex items-center gap-1 cursor-pointer"
-                          >
-                            <XCircle className="size-3.5" /> Hủy
-                          </button>
-                        )}
+                          {(sub.status === 'Active' || (sub.status === 'Expired' && sub.activatedAt)) &&
+                            !sub.pendingOrderId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRenewTarget(sub);
+                                  setRenewMonths(1);
+                                }}
+                                className="flex-1 py-2 px-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <RefreshCw className="size-3.5" /> Gia hạn vé tháng
+                              </button>
+                            )}
+
+                          {sub.status === 'Pending' && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelUnpaid(sub)}
+                              aria-label={`Hủy vé tháng ${sub.subscriptionCode}`}
+                              className="py-2 px-3 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface-2)] text-xs font-medium flex items-center gap-1 cursor-pointer"
+                            >
+                              <XCircle className="size-3.5" /> Hủy
+                            </button>
+                          )}
+
+                          {canCancelPaid && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancelError(null);
+                                setCancelTarget(sub);
+                              }}
+                              aria-label={`Huỷ vé ${sub.subscriptionCode}`}
+                              className="py-2 px-3 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            >
+                              <XCircle className="size-3.5" /> Huỷ vé
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -988,6 +1169,13 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                     </div>
                   )}
                 </div>
+
+                <div className="flex items-start gap-2 text-[11px] text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck className="size-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    Huỷ trước giờ bắt đầu hơn 1 giờ: hoàn 100% (tiền mặt hoàn tại quầy). Dưới 1 giờ: không hoàn. Dưới 15 phút: không huỷ được.
+                  </span>
+                </div>
               </div>
 
               <button
@@ -1180,6 +1368,29 @@ export const MonthlySubscriptionsPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Paid Subscription Cancellation Dialog */}
+      {cancelTarget && (
+        <ConfirmDialog
+          title={`Huỷ vé tháng ${cancelTarget.subscriptionCode}`}
+          confirmLabel="Xác nhận huỷ vé"
+          danger
+          busy={cancelBusy}
+          error={cancelError}
+          onConfirm={handleCancelPaid}
+          onClose={() => setCancelTarget(null)}
+          message={
+            <>
+              <p>
+                {getSubscriptionCancelRefundRule(cancelTarget, nowMs).refundPercent === 100
+                  ? 'Huỷ trước giờ bắt đầu hơn 1 giờ: bạn được hoàn 100% vào ví.'
+                  : 'Huỷ trong vòng 1 giờ trước giờ bắt đầu: bạn không được hoàn tiền (0%).'}
+              </p>
+              <p className="mt-2 text-[var(--text-muted)]">Tiền mặt được hoàn tại quầy.</p>
+            </>
+          }
+        />
       )}
     </div>
   );
