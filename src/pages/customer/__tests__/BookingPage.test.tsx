@@ -808,6 +808,43 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     expect(screen.getAllByText(/3 giờ/i).length).toBeGreaterThanOrEqual(1);
   });
 
+  it('sets the end time with one tap and blocks hourly stays longer than 7 days', async () => {
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByRole('group', { name: /Chọn nhanh thời gian gửi xe/ })).toBeInTheDocument());
+
+    const startDate = (screen.getByLabelText('Ngày đặt chỗ - Thời gian bắt đầu') as HTMLInputElement).value;
+    const startHour = (screen.getAllByLabelText('Giờ')[0] as HTMLInputElement).value;
+    const startMinute = (screen.getAllByLabelText('Phút')[0] as HTMLInputElement).value;
+    const endHour = () => (screen.getAllByLabelText('Giờ')[1] as HTMLInputElement).value;
+    const endMinute = () => (screen.getAllByLabelText('Phút')[1] as HTMLInputElement).value;
+
+    fireEvent.click(screen.getByRole('button', { name: '+1 tuần' }));
+    expect(screen.getByRole('button', { name: '+1 tuần' })).toHaveAttribute('aria-pressed', 'true');
+    expect([endHour(), endMinute()]).toEqual([startHour, startMinute]);
+    expect(screen.queryByText(/tối đa 7 ngày/)).not.toBeInTheDocument();
+
+    // One day past the week: the end-date field moves a day further.
+    const endDateInput = screen.getByLabelText('Ngày đặt chỗ - Thời gian kết thúc') as HTMLInputElement;
+    const tooLate = new Date(`${startDate}T00:00:00`);
+    tooLate.setDate(tooLate.getDate() + 8);
+    const tooLateStr = `${tooLate.getFullYear()}-${String(tooLate.getMonth() + 1).padStart(2, '0')}-${String(tooLate.getDate()).padStart(2, '0')}`;
+    fireEvent.change(endDateInput, { target: { value: tooLateStr } });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/tối đa 7 ngày/);
+    expect(within(alert).queryByRole('button', { name: /ngày sau/ })).not.toBeInTheDocument();
+    expect(within(alert).queryByRole('button', { name: /giờ bắt đầu \+1h/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '+2 giờ' }));
+    await waitFor(() => expect(screen.queryByText(/tối đa 7 ngày/)).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '+2 giờ' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('starts the selected payment method without opening a second payment modal', async () => {
     const payosSpy = vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
       success: false,

@@ -238,9 +238,9 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
 
       {/* Time Error Warning Notice with Action Button to auto-advance end date */}
       {error && (
-        <div className="mt-2.5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-500 text-xs flex flex-wrap items-center justify-between gap-2 animate-in fade-in">
+        <div role="alert" className="mt-2.5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs flex flex-wrap items-center justify-between gap-2 animate-in fade-in">
           <div className="flex items-center gap-1.5 font-medium">
-            <AlertTriangle className="size-4 shrink-0 text-rose-500" />
+            <AlertTriangle className="size-4 shrink-0" />
             <span>{error}</span>
           </div>
           <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -248,7 +248,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
               <button
                 type="button"
                 onClick={onResetTimePlusOneHour}
-                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs flex items-center gap-1 shrink-0"
               >
                 <Clock className="size-3" />
                 <span>Đặt lại giờ bắt đầu +1h</span>
@@ -258,7 +258,7 @@ export const DateTimeCombinedBlockPicker: React.FC<DateTimeCombinedBlockPickerPr
               <button
                 type="button"
                 onClick={onAutoAdvanceEndDate}
-                className="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs shrink-0"
               >
                 Đổi sang ngày sau (+1 ngày)
               </button>
