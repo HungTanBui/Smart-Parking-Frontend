@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, startTransition } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CalendarCheck,
-  Car,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -10,10 +10,11 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  Wallet,
   XCircle,
-  ArrowRight,
-  AlertCircle,
+  ArrowLeft,
+  Check,
+  Lock,
+  Tag,
   Plus,
   ChevronDown,
   ChevronUp,
@@ -27,11 +28,18 @@ import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingLot } from '@/domain/entities/parking-lot.entity';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { Vehicle, canVehicleUseEvSlot } from '@/domain/entities/vehicle.entity';
-import { SLOT_TYPE_LABELS, type SlotTypeName } from '@/domain/entities/parking-lot-management.entity';
 import { bookingService, BookableSlotDto } from '@/services/api/booking.service';
 import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import { POLICY_ERROR_CODES, type CustomerLotPolicy } from '@/domain/entities/parking-policy.entity';
 import { ParkingPolicyContent, DEFAULT_PARKING_POLICY } from '@/components/booking/ParkingPolicyContent';
+import { MonthlySubscriptionPayment } from '@/components/booking/MonthlySubscriptionPayment';
+import type { CheckoutPaymentMethod } from '@/components/booking/CheckoutPaymentMethods';
+import { MonthlyCheckoutMobileBar, MonthlyCheckoutSummary, formatCheckoutAmount } from '@/components/booking/MonthlyCheckoutSummary';
+import { BookingVehiclePicker } from '@/components/booking/BookingVehiclePicker';
+import { FixedSubscriptionSlotMap } from '@/components/booking/FixedSubscriptionSlotMap';
+import { VerifiedProfileContactCard } from '@/components/booking/VerifiedProfileContactCard';
+import { ThemedDatePicker } from '@/components/common/ThemedDatePicker';
+import AddVehicleModal from '@/components/vehicle/AddVehicleModal';
 import {
   subscriptionService,
   SubscriptionDto,
@@ -74,6 +82,12 @@ const formatDateTimeVi = (iso: string): string => {
   });
 };
 
+const toSubscriptionStart = (date: string) => {
+  const now = new Date();
+  const chosen = new Date(`${date}T00:00:00`);
+  return (chosen > now ? chosen : now).toISOString();
+};
+
 const getRemainingDaysInfo = (startIso: string, endIso: string, status: string) => {
   const start = new Date(startIso).getTime();
   const end = new Date(endIso).getTime();
@@ -102,41 +116,74 @@ const STATUS_CLASS: Record<string, string> = {
   Failed: 'bg-rose-500/15 text-rose-500 border-rose-500/30',
 };
 
+function MonthlyReviewCard({ title, icon: Icon, children }: { title: string; icon: typeof Clock; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 shadow-xs sm:p-5">
+      <div className="flex items-center gap-2 border-b border-[var(--border-main)] pb-2.5">
+        <span className="grid size-7 shrink-0 place-items-center"><Icon className="size-4" aria-hidden="true" /></span>
+        <h2 className="text-sm font-semibold sm:text-base">{title}</h2>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export const MonthlySubscriptionsPage: React.FC = () => {
   const { wallet, fetchWallet } = useWalletStore();
-  const [activeTab, setActiveTab] = useState<'list' | 'register'>('list');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'register' ? 'register' : 'list';
+  const requestedLot = activeTab === 'register' ? searchParams.get('lotId')?.trim() || '' : '';
+  const requestedSlot = requestedLot ? searchParams.get('slotId')?.trim() || '' : '';
+  const setActiveTab = (tab: 'list' | 'register') => {
+    startTransition(() => {
+      setPayingOrder(null);
+      setSearchParams(tab === 'register' ? { tab } : {});
+    });
+  };
   const [statusFilter, setStatusFilter] = useState<SubscriptionStatus | 'ALL'>('ALL');
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
 
   // Master data
   const [lots, setLots] = useState<ParkingLot[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [isLoadingVehicles, setIsLoadingVehicles] = useState(true);
+  const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
   const [availableSlots, setAvailableSlots] = useState<BookableSlotDto[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
 
   // Registration form
   const [selectedLotId, setSelectedLotId] = useState<string>('');
-  const [planType, setPlanType] = useState<SubscriptionPlanType>('Random');
-  const [selectedSlotId, setSelectedSlotId] = useState<string>('');
-  const [plateNumber, setPlateNumber] = useState<string>('');
-  const [vehicleType, setVehicleType] = useState<string>('car4');
+  const [planType, setPlanType] = useState<SubscriptionPlanType>(() => requestedSlot ? 'Fixed' : 'Random');
+  const [selectedSlotId, setSelectedSlotId] = useState<string>(requestedSlot);
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const selectedVehicle = vehicles.find((vehicle) => vehicle.id === selectedVehicleId);
+  const plateNumber = selectedVehicle?.licensePlate ?? '';
   const [startDate, setStartDate] = useState<string>(() => toLocalDateInput(new Date()));
   const [months, setMonths] = useState<number>(1);
   const [quote, setQuote] = useState<SubscriptionQuoteDto | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // My subscriptions
   const [subscriptions, setSubscriptions] = useState<SubscriptionDto[]>([]);
   const [loadingList, setLoadingList] = useState(false);
 
-  // Payment modal state
+  // Checkout for new subscriptions, renewals and existing unpaid orders.
   const [payingOrder, setPayingOrder] = useState<{
     orderId: string;
     amount: number;
     title: string;
+    lotName?: string | null;
+    lotAddress?: string;
+    orderCode: string;
+    plateNumber?: string;
+    planLabel?: string;
+    startDate?: string;
+    endDate?: string;
+    months?: number;
+    monthlyFee?: number;
   } | null>(null);
-  const [walletPin, setWalletPin] = useState('');
   const [payingAction, setPayingAction] = useState(false);
 
   // Renewal modal state
@@ -156,13 +203,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelNotice, setCancelNotice] = useState<string | null>(null);
 
-  const startIsoUtc = useMemo(() => {
-    const [y, m, d] = startDate.split('-').map(Number);
-    if (!y || !m || !d) return new Date().toISOString();
-    const now = new Date();
-    const chosen = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), 0);
-    return chosen < now ? now.toISOString() : chosen.toISOString();
-  }, [startDate]);
+  const startIsoUtc = useMemo(() => toSubscriptionStart(startDate), [startDate]);
 
   const loadSubscriptions = useCallback(async () => {
     setLoadingList(true);
@@ -183,31 +224,53 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     }
   }, [statusFilter]);
 
+  const loadVehicles = useCallback(async () => {
+    setIsLoadingVehicles(true);
+    try {
+      const response = await vehicleService.getMyVehicles();
+      const vehicleList = Array.isArray(response) ? response : response?.vehicles || [];
+      setVehicles(vehicleList);
+      setSelectedVehicleId((previous) => vehicleList.some((vehicle) => vehicle.id === previous) ? previous : vehicleList[0]?.id || '');
+    } catch {
+      setVehicles([]);
+    } finally {
+      setIsLoadingVehicles(false);
+    }
+  }, []);
+
   useEffect(() => {
-    fetchWallet();
-    (async () => {
+    void fetchWallet();
+    void loadVehicles();
+  }, [fetchWallet, loadVehicles]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
       try {
-        const [lotResp, vehicleResp] = await Promise.all([
-          ParkingLotService.getParkingLots({ pageSize: 50 }),
-          vehicleService.getMyVehicles().catch(() => [] as Vehicle[]),
-        ]);
+        const lotResp = await ParkingLotService.getParkingLots({ pageSize: 50 });
         const lotList = lotResp.items || [];
-        setLots(lotList);
-        if (lotList.length > 0) {
-          setSelectedLotId((prev) => prev || lotList[0].id);
+        const lotKey = requestedLot.toLowerCase();
+        let requested = lotList.find((lot) => lot.id.toLowerCase() === lotKey || lot.code?.toLowerCase() === lotKey);
+        if (requestedLot && !requested) {
+          requested = await ParkingLotService.resolveLotId(requestedLot)
+            .then((id) => ParkingLotService.getLotById(id))
+            .then((lot) => lot ?? undefined)
+            .catch(() => undefined);
         }
-        const vehicleList = Array.isArray(vehicleResp) ? vehicleResp : (vehicleResp?.vehicles || []);
-        setVehicles(vehicleList);
-        if (vehicleList.length > 0) {
-          const def = vehicleList[0];
-          setPlateNumber((prev) => prev || def.licensePlate);
-          setVehicleType(def.vehicleType || 'car4');
+        if (cancelled) return;
+        setLots(requested && !lotList.some((lot) => lot.id === requested.id) ? [requested, ...lotList] : lotList);
+        setSelectedLotId((previous) => requestedLot ? requested?.id || '' : previous || lotList[0]?.id || '');
+        if (requestedLot) {
+          setPlanType(requested && requestedSlot ? 'Fixed' : 'Random');
+          setSelectedSlotId(requested ? requestedSlot : '');
+          if (!requested) toast.error('Không tìm thấy bãi từ liên kết. Vui lòng chọn bãi đỗ xe.');
         }
       } catch {
-        toast.error('Không tải được danh sách bãi đỗ xe.');
+        if (!cancelled) toast.error('Không tải được danh sách bãi đỗ xe.');
       }
     })();
-  }, [fetchWallet]);
+    return () => { cancelled = true; };
+  }, [requestedLot, requestedSlot]);
 
   useEffect(() => {
     loadSubscriptions();
@@ -233,9 +296,9 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   }, [hasUpcomingActiveSubscription]);
 
   useEffect(() => {
+    setLotPolicy(null);
+    setPolicyChecked(false);
     if (!selectedLotId) {
-      setLotPolicy(null);
-      setPolicyChecked(false);
       return;
     }
     let cancelled = false;
@@ -259,18 +322,35 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   }, [selectedLotId]);
 
   useEffect(() => {
-    if (!selectedLotId) return;
+    setQuote(null);
+    setQuoteError(null);
+    if (!selectedLotId || !startDate) {
+      setLoadingQuote(false);
+      return;
+    }
     let cancelled = false;
     setLoadingQuote(true);
     subscriptionService
       .getQuote(selectedLotId, planType, startIsoUtc, months)
       .then((res) => {
-        if (!cancelled && res.success && res.data) {
+        if (cancelled) return;
+        if (res.success && res.data && res.data.monthlyFee > 0) {
           setQuote(res.data);
+          setQuoteError(null);
+        } else {
+          setQuote(null);
+          setQuoteError('Chưa thể tải báo giá vé tháng hiện hành cho bãi đỗ này. Vui lòng thử lại sau.');
         }
       })
-      .catch(() => {
-        if (!cancelled) setQuote(null);
+      .catch((err) => {
+        if (!cancelled) {
+          setQuote(null);
+          setQuoteError(
+            err instanceof ApiError
+              ? err.message
+              : 'Không thể kết nối dịch vụ báo giá vé tháng. Vui lòng thử lại.'
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingQuote(false);
@@ -278,26 +358,29 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedLotId, planType, startIsoUtc, months]);
+  }, [selectedLotId, planType, startIsoUtc, months, startDate]);
 
   useEffect(() => {
     if (!selectedLotId || planType !== 'Fixed') {
       setAvailableSlots([]);
       setSelectedSlotId('');
+      setLoadingSlots(false);
+      return;
+    }
+    if (loadingQuote || !quote) {
+      setAvailableSlots([]);
+      setLoadingSlots(loadingQuote);
       return;
     }
     let cancelled = false;
     setLoadingSlots(true);
-    const startDt = new Date(startIsoUtc);
-    const endDt = new Date(startDt);
-    endDt.setMonth(endDt.getMonth() + months);
 
     bookingService
-      .getAvailability(selectedLotId, startDt.toISOString(), endDt.toISOString())
+      .getAvailability(selectedLotId, startIsoUtc, quote.endDate)
       .then((slots: BookableSlotDto[]) => {
         if (!cancelled) {
           setAvailableSlots(slots);
-          setSelectedSlotId(slots[0]?.id || '');
+          setSelectedSlotId((previous) => slots.some((slot) => slot.id === previous) ? previous : '');
         }
       })
       .catch(() => {
@@ -310,19 +393,20 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedLotId, planType, startIsoUtc, months]);
+  }, [selectedLotId, planType, startIsoUtc, quote, loadingQuote]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || loadingQuote || (planType === 'Fixed' && loadingSlots)) return;
     if (!selectedLotId) {
       toast.error('Vui lòng chọn bãi đỗ xe.');
       return;
     }
     if (!plateNumber.trim()) {
-      toast.error('Vui lòng nhập biển số xe.');
+      toast.error('Vui lòng chọn phương tiện đã đăng ký.');
       return;
     }
-    if (planType === 'Fixed' && !selectedSlotId) {
+    if (planType === 'Fixed' && !availableSlots.some((slot) => slot.id === selectedSlotId)) {
       toast.error('Vui lòng chọn ô đỗ cố định.');
       return;
     }
@@ -339,6 +423,10 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     }
     if (lotPolicy && !lotPolicy.accepted && !policyChecked) {
       toast.error('Vui lòng đọc và đồng ý chính sách bãi đỗ trước khi đăng ký.');
+      return;
+    }
+    if (!quote || quoteError) {
+      toast.error(quoteError || 'Chưa có báo giá vé tháng hợp lệ cho bãi đỗ này. Vui lòng thử lại sau.');
       return;
     }
 
@@ -366,22 +454,34 @@ export const MonthlySubscriptionsPage: React.FC = () => {
         planType,
         slotId: planType === 'Fixed' ? selectedSlotId : null,
         plateNumber: plateNumber.trim().toUpperCase(),
-        vehicleType,
-        startDate: startIsoUtc,
+        vehicleType: selectedVehicle?.vehicleType || 'car4',
+        startDate: toSubscriptionStart(startDate),
         months,
       });
 
       if (res.success && res.data) {
         toast.success(res.message || 'Tạo đơn đăng ký vé tháng thành công!');
-        await loadSubscriptions();
-        setActiveTab('list');
         if (res.data.pendingOrderId) {
           setPayingOrder({
             orderId: res.data.pendingOrderId,
             amount: res.data.totalAmount,
             title: `Thanh toán vé tháng ${res.data.subscriptionCode}`,
+            orderCode: res.data.subscriptionCode,
+            lotName: res.data.parkingLotName || selectedLot?.name,
+            lotAddress: selectedLot?.address,
+            plateNumber: res.data.plateNumber || plateNumber.trim().toUpperCase(),
+            planLabel,
+            startDate: res.data.startDate || startIsoUtc,
+            endDate: res.data.endDate,
+            months: res.data.totalMonths ?? months,
+            monthlyFee: res.data.monthlyFee ?? quote.monthlyFee,
           });
+        } else {
+          setActiveTab('list');
         }
+        void loadSubscriptions();
+      } else {
+        toast.error(res.message || 'Đăng ký vé tháng thất bại.');
       }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Đăng ký vé tháng thất bại.');
@@ -390,19 +490,23 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     }
   };
 
-  const handlePayWithWallet = async () => {
-    if (!payingOrder) return;
+  const handlePayWithWallet = async (pin: string) => {
+    if (!payingOrder || payingAction) return;
     setPayingAction(true);
     try {
       const res = await walletService.apiPayBooking({
         bookingId: payingOrder.orderId,
-        pin: walletPin.trim() || undefined,
+        pin: pin || undefined,
         note: payingOrder.title,
       });
       if (res.success) {
-        toast.success('Thanh toán vé tháng qua ví thành công!');
-        setPayingOrder(null);
-        setWalletPin('');
+        const isConfirming = String(res.data?.status || '').toLowerCase() === 'confirming';
+        if (isConfirming) {
+          toast.info('Đã trừ tiền ví và đang xác nhận vé tháng. Trạng thái sẽ tự động cập nhật trong giây lát.');
+        } else {
+          toast.success('Thanh toán vé tháng qua ví thành công!');
+        }
+        setActiveTab('list');
         await Promise.all([fetchWallet(), loadSubscriptions()]);
       } else {
         toast.error(res.message || 'Thanh toán thất bại.');
@@ -415,18 +519,26 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   };
 
   const handlePayWithGateway = async (method: 'vnpay' | 'payos') => {
-    if (!payingOrder) return;
+    if (!payingOrder || payingAction) return;
     setPayingAction(true);
     try {
+      const context = {
+        orderReferenceId: payingOrder.orderId,
+        paymentType: PaymentType.MonthlySubscription,
+        redirectAfterSuccess: '/subscriptions',
+        sourceTitle: 'Vé tháng của tôi',
+      };
       if (method === 'vnpay') {
         const res = await paymentService.createVnpayPaymentUrl({
           orderReferenceId: payingOrder.orderId,
           amount: payingOrder.amount,
           orderInfo: payingOrder.title,
           paymentType: PaymentType.MonthlySubscription,
+          returnUrl: `${window.location.origin}/payment/vnpay-return`,
         });
         const url = res.data?.paymentUrl;
         if (url) {
+          sessionStorage.setItem('payment_context', JSON.stringify(context));
           window.location.href = url;
           return;
         }
@@ -436,9 +548,12 @@ export const MonthlySubscriptionsPage: React.FC = () => {
           amount: payingOrder.amount,
           orderInfo: payingOrder.title.slice(0, 25),
           paymentType: PaymentType.MonthlySubscription,
+          returnUrl: `${window.location.origin}/payment/payos-return`,
+          cancelUrl: `${window.location.origin}/payment/payos-return?status=CANCELLED`,
         });
         const url = res.data?.paymentUrl;
         if (url) {
+          sessionStorage.setItem('payment_context', JSON.stringify({ ...context, payosOrderCode: res.data?.orderCode }));
           window.location.href = url;
           return;
         }
@@ -450,6 +565,9 @@ export const MonthlySubscriptionsPage: React.FC = () => {
       setPayingAction(false);
     }
   };
+
+  const handleCheckout = (method: CheckoutPaymentMethod, pin: string) =>
+    method === 'wallet' ? handlePayWithWallet(pin) : handlePayWithGateway(method);
 
   const handleRenewSubmit = async () => {
     if (!renewTarget) return;
@@ -465,6 +583,12 @@ export const MonthlySubscriptionsPage: React.FC = () => {
           orderId: order.id,
           amount: order.amount,
           title: `Gia hạn vé tháng ${renewTarget.subscriptionCode} (+${order.months} tháng)`,
+          orderCode: renewTarget.subscriptionCode,
+          lotName: renewTarget.parkingLotName,
+          plateNumber: renewTarget.plateNumber,
+          endDate: order.newEndDate,
+          months: order.months,
+          monthlyFee: order.unitMonthlyFee,
         });
       }
     } catch (err) {
@@ -561,26 +685,77 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     return formatDateVi(next.toISOString());
   }, [renewTarget, renewMonths]);
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-sans transition-colors">
-      <LotDetailHeader activeTab="subscriptions" />
+  const selectedLot = lots.find((lot) => lot.id === selectedLotId);
+  const selectedSlot = availableSlots.find((slot) => slot.id === selectedSlotId);
+  const isCheckout = Boolean(payingOrder || activeTab === 'register');
+  const planLabel = planType === 'Random' ? 'Chỗ linh hoạt' : selectedSlot ? `Ô ${selectedSlot.slotCode}` : 'Chỗ cố định';
+  const totalLabel = loadingQuote ? 'Đang tính…' : quote ? formatCheckoutAmount(quote.totalAmount) : 'Chưa có báo giá';
+  const canOrder = Boolean(selectedLotId && selectedVehicle && !isLoadingVehicles && startDate && quote && !quoteError &&
+    !loadingQuote && !submitting && (planType === 'Random' || (!loadingSlots && selectedSlot)) &&
+    (!lotPolicy || lotPolicy.accepted || policyChecked));
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10 space-y-6">
-        {/* Page Header */}
+  return (
+    <div data-monthly-checkout={isCheckout ? '' : undefined} className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-sans transition-colors">
+      <LotDetailHeader activeTab="subscriptions" hideCenterNav={isCheckout} />
+
+      <main className={`mx-auto w-full flex-1 px-4 sm:px-6 lg:px-8 ${isCheckout
+        ? 'max-w-[1440px] space-y-4 py-4 pb-28 sm:pt-5 lg:pb-8'
+        : 'max-w-[1200px] space-y-6 py-6 pb-24 lg:pb-10'}`}>
+        {isCheckout ? (
+          <div className="flex flex-col gap-3 border-b border-[var(--border-main)] pb-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <button
+                type="button"
+                onClick={() => { setActiveTab('list'); void loadSubscriptions(); }}
+                disabled={submitting || payingAction}
+                className="mt-0.5 flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--bg-surface-hover)] disabled:opacity-50"
+              >
+                <ArrowLeft className="size-3.5" aria-hidden="true" /> Vé tháng của tôi
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-sm font-bold sm:text-base">{payingOrder ? 'Thanh toán vé tháng' : 'Đặt vé tháng'}</h1>
+                <p className="truncate text-[11px] text-[var(--text-muted)] sm:text-xs">
+                  {payingOrder?.lotName || selectedLot?.name || 'Chọn bãi đỗ xe'}
+                  {selectedLot?.address && !payingOrder ? ` · ${selectedLot.address}` : ''}
+                </p>
+              </div>
+            </div>
+            <nav aria-label="Các bước đặt vé tháng" className="flex shrink-0 flex-wrap items-center gap-2 text-xs font-semibold sm:gap-3">
+              <span aria-current={payingOrder ? undefined : 'step'} className={`flex items-center gap-1.5 ${payingOrder ? 'text-[var(--text-muted)]' : 'text-[var(--primary)]'}`}>
+                <span className="grid size-5 place-items-center rounded-full bg-[var(--primary)] font-bold text-[var(--on-primary)]">
+                  {payingOrder ? <Check className="size-3 stroke-[3]" aria-hidden="true" /> : '1'}
+                </span>
+                Xem lại
+              </span>
+              <span className="text-[var(--text-muted)]" aria-hidden="true">──</span>
+              <button
+                type="submit"
+                form="monthly-subscription-review"
+                aria-current={payingOrder ? 'step' : undefined}
+                disabled={Boolean(payingOrder) || !canOrder}
+                className={`flex items-center gap-1.5 ${payingOrder ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-muted)] enabled:cursor-pointer enabled:hover:text-[var(--primary)]'}`}
+              >
+                <span className={`grid size-5 place-items-center rounded-full font-bold ${payingOrder ? 'bg-[var(--primary)] text-[var(--on-primary)] ring-2 ring-[var(--primary)]/20' : 'bg-[var(--bg-surface-2)]'}`}>2</span>
+                Thanh toán
+              </button>
+            </nav>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
           <div>
             <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] flex items-center gap-2.5">
               <CalendarCheck className="size-6 text-[var(--primary)]" />
-              Quản lý Vé tháng
+              Vé tháng của tôi
             </h1>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Đăng ký gói chỗ cố định hoặc chỗ ngẫu nhiên, theo dõi thời hạn hiệu lực và gia hạn trực tuyến
+              Theo dõi vé, thanh toán các đơn đang chờ và gia hạn trực tuyến.
             </p>
           </div>
 
           <div className="inline-flex rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-1">
             <button
               type="button"
+              disabled={submitting || payingAction}
               onClick={() => {
                 setActiveTab('list');
                 loadSubscriptions();
@@ -600,7 +775,8 @@ export const MonthlySubscriptionsPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('register')}
+              disabled={submitting || payingAction}
+              onClick={() => { if (activeTab !== 'register' || payingOrder) setActiveTab('register'); }}
               className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'register'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
@@ -612,8 +788,28 @@ export const MonthlySubscriptionsPage: React.FC = () => {
             </button>
           </div>
         </div>
+        )}
 
-        {activeTab === 'list' ? (
+        {payingOrder ? (
+          <MonthlySubscriptionPayment
+            key={payingOrder.orderId}
+            summary={{
+              orderCode: payingOrder.orderCode,
+              lotName: payingOrder.lotName || undefined,
+              lotAddress: payingOrder.lotAddress,
+              planLabel: payingOrder.planLabel,
+              plateNumber: payingOrder.plateNumber,
+              startDate: payingOrder.startDate ? formatDateVi(payingOrder.startDate) : undefined,
+              endDate: payingOrder.endDate ? formatDateVi(payingOrder.endDate) : undefined,
+              months: payingOrder.months,
+            }}
+            amount={payingOrder.amount}
+            monthlyFee={payingOrder.monthlyFee}
+            wallet={wallet}
+            submitting={payingAction}
+            onPay={(method, pin) => void handleCheckout(method, pin)}
+          />
+        ) : activeTab === 'list' ? (
           <div className="space-y-4">
             {/* Filter bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -867,6 +1063,14 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                                   orderId: sub.pendingOrderId!,
                                   amount: pendingOrd?.amount ?? sub.totalAmount,
                                   title: `Thanh toán vé tháng ${sub.subscriptionCode}`,
+                                  orderCode: sub.subscriptionCode,
+                                  lotName: sub.parkingLotName,
+                                  plateNumber: sub.plateNumber,
+                                  planLabel: sub.slotCode ? `Ô ${sub.slotCode}` : sub.planType === 'Fixed' ? 'Chỗ cố định' : 'Chỗ linh hoạt',
+                                  startDate: pendingOrd?.orderType === 'Renewal' ? undefined : sub.startDate,
+                                  endDate: pendingOrd?.newEndDate || sub.endDate,
+                                  months: pendingOrd?.months ?? sub.totalMonths,
+                                  monthlyFee: pendingOrd?.unitMonthlyFee ?? sub.monthlyFee,
                                 });
                               }}
                               className="flex-1 py-2 px-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
@@ -922,151 +1126,116 @@ export const MonthlySubscriptionsPage: React.FC = () => {
             )}
           </div>
         ) : (
-          /* Registration Form */
-          <form onSubmit={handleRegister} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 space-y-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-5 sm:p-6">
-              <div>
-                <label className="block text-sm font-medium mb-2 flex items-center gap-1.5">
-                  <MapPin className="size-4 text-[var(--primary)]" />
-                  Chọn bãi đỗ xe
-                </label>
-                <select
-                  value={selectedLotId}
-                  onChange={(e) => setSelectedLotId(e.target.value)}
-                  className="w-full rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[var(--primary)]"
-                >
-                  {lots.map((lot) => (
-                    <option key={lot.id} value={lot.id}>
-                      {lot.name} — {lot.address}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-2 flex items-center gap-1.5">
-                  <Layers className="size-4 text-[var(--primary)]" />
-                  Loại gói vé tháng
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setPlanType('Random')}
-                    className={`p-4 rounded-xl border text-left transition cursor-pointer ${
-                      planType === 'Random'
-                        ? 'border-[var(--primary)] bg-[var(--primary)]/10'
-                        : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--text-muted)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm">Chỗ ngẫu nhiên (Random)</span>
-                      <Sparkles className="size-4 text-[var(--primary)]" />
-                    </div>
-                    <p className="text-xs text-[var(--text-muted)] mt-1">
-                      Không khóa cứng 1 ô. Đỗ vào bất kỳ ô trống nào trong bãi khi vào cổng.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPlanType('Fixed')}
-                    className={`p-4 rounded-xl border text-left transition cursor-pointer ${
-                      planType === 'Fixed'
-                        ? 'border-[var(--primary)] bg-[var(--primary)]/10'
-                        : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--text-muted)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm">Chỗ cố định (Fixed)</span>
-                      <ShieldCheck className="size-4 text-[var(--primary)]" />
-                    </div>
-                    <p className="text-xs text-[var(--text-muted)] mt-1">
-                      Khóa cứng riêng 1 vị trí đỗ 24/7 suốt thời hạn gói vé tháng.
-                    </p>
-                  </button>
-                </div>
-              </div>
-
-              {planType === 'Fixed' && (
+          <form id="monthly-subscription-review" onSubmit={handleRegister} className="flex flex-col items-start gap-4 lg:grid lg:grid-cols-12 lg:gap-5">
+            <fieldset disabled={submitting} className="order-2 w-full min-w-0 space-y-4 lg:order-1 lg:col-span-8">
+              <legend className="sr-only">Thông tin đặt vé tháng</legend>
+              <VerifiedProfileContactCard walletTier={wallet?.tier} mode="subscription" />
+              <MonthlyReviewCard title="Bãi đỗ và loại vé" icon={Layers}>
                 <div>
-                  <label className="block text-sm font-medium mb-2">Chọn ô đỗ cố định</label>
-                  {loadingSlots ? (
-                    <div className="text-xs text-[var(--text-muted)] flex items-center gap-2 py-2">
-                      <RefreshCw className="size-3.5 animate-spin" /> Đang tải danh sách ô đỗ trống...
-                    </div>
-                  ) : availableSlots.length === 0 ? (
-                    <div className="text-xs text-rose-500 flex items-center gap-1.5 py-2">
-                      <AlertCircle className="size-4" /> Không có ô đỗ trống khả dụng trong khoảng thời gian này.
-                    </div>
-                  ) : (
-                    <select
-                      value={selectedSlotId}
-                      onChange={(e) => setSelectedSlotId(e.target.value)}
-                      className="w-full rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[var(--primary)]"
-                    >
-                      {availableSlots.map((slot) => (
-                        <option key={slot.id} value={slot.id}>
-                          Ô {slot.slotCode} (Tầng {slot.floorNumber} • {slot.zoneName} • {SLOT_TYPE_LABELS[slot.slotType as SlotTypeName] ?? slot.slotType})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2 flex items-center gap-1.5">
-                    <Car className="size-4 text-[var(--primary)]" />
-                    Biển số xe
+                  <label htmlFor="monthly-parking-lot" className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+                    <MapPin className="size-4 text-[var(--primary)]" />
+                    Chọn bãi đỗ xe
                   </label>
-                  {vehicles.length > 0 && (
-                    <select
-                      value={vehicles.some((v) => v.licensePlate === plateNumber) ? plateNumber : ''}
-                      onChange={(e) => {
-                        const found = vehicles.find((v) => v.licensePlate === e.target.value);
-                        if (found) {
-                          setPlateNumber(found.licensePlate);
-                          setVehicleType(found.vehicleType || 'car4');
-                        }
-                      }}
-                      className="w-full mb-2 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3.5 py-2 text-sm"
-                    >
-                      <option value="">-- Chọn xe đã lưu hoặc nhập bên dưới --</option>
-                      {vehicles.map((v) => (
-                        <option key={v.id} value={v.licensePlate}>
-                          {v.licensePlate} ({v.brand} {v.model})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <input
-                    type="text"
-                    value={plateNumber}
-                    onChange={(e) => setPlateNumber(e.target.value.toUpperCase())}
-                    placeholder="VD: 51A-12345"
-                    className="w-full rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3.5 py-2.5 text-sm uppercase tabular-nums focus:outline-none focus:border-[var(--primary)]"
+                  <select
+                    id="monthly-parking-lot"
+                    value={selectedLotId}
+                    onChange={(e) => { setSelectedLotId(e.target.value); setSelectedSlotId(''); }}
+                    className="w-full rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[var(--primary)]"
                     required
-                  />
+                  >
+                    <option value="" disabled>Chọn bãi đỗ xe</option>
+                    {lots.map((lot) => (
+                      <option key={lot.id} value={lot.id}>
+                        {lot.name} — {lot.address}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2 flex items-center gap-1.5">
+                  <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+                    <Layers className="size-4 text-[var(--primary)]" />
+                    Loại gói vé tháng
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setPlanType('Random')}
+                      aria-pressed={planType === 'Random'}
+                      className={`p-4 rounded-xl border text-left transition cursor-pointer ${
+                        planType === 'Random'
+                          ? 'border-[var(--primary)] bg-[var(--primary)]/10'
+                          : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--text-muted)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-sm">Chỗ linh hoạt</span>
+                        <Sparkles className="size-4 text-[var(--primary)]" />
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)] mt-1">
+                        Bãi phân ô còn trống khi xe vào.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPlanType('Fixed')}
+                      aria-pressed={planType === 'Fixed'}
+                      className={`p-4 rounded-xl border text-left transition cursor-pointer ${
+                        planType === 'Fixed'
+                          ? 'border-[var(--primary)] bg-[var(--primary)]/10'
+                          : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--text-muted)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-sm">Chỗ cố định</span>
+                        <ShieldCheck className="size-4 text-[var(--primary)]" />
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)] mt-1">
+                        Giữ một ô riêng trong suốt thời hạn vé.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
+                {planType === 'Fixed' && selectedLotId && (
+                  <FixedSubscriptionSlotMap
+                    key={selectedLotId}
+                    lotId={selectedLotId}
+                    lotCode={selectedLot?.code}
+                    lotName={selectedLot?.name}
+                    availableSlots={availableSlots}
+                    selectedSlotId={selectedSlotId}
+                    loading={loadingSlots || loadingQuote}
+                    onSelect={setSelectedSlotId}
+                  />
+                )}
+              </MonthlyReviewCard>
+              <MonthlyReviewCard title="Thời gian hiệu lực" icon={Clock}>
+                <div>
+                  <label htmlFor="monthly-start-date" className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
                     <Clock className="size-4 text-[var(--primary)]" />
-                    Ngày bắt đầu & Thời hạn
+                    Ngày bắt đầu
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="date"
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <ThemedDatePicker
+                      id="monthly-start-date"
                       value={startDate}
                       min={toLocalDateInput(new Date())}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3 py-2.5 text-sm"
+                      enforceMinOnChange={true}
+                      inputAriaLabel="Ngày bắt đầu"
+                      buttonAriaLabel="Chọn ngày bắt đầu"
+                      inputClassName="w-full min-w-0 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] pl-3 pr-10 py-2.5 text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] cursor-pointer"
+                      buttonClassName="absolute right-1.5 h-7 w-7 rounded-lg flex items-center justify-center text-black dark:bg-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 cursor-pointer"
+                      iconClassName="size-4 text-black"
+                      dropdownTestId="monthly-start-date-dropdown"
+                      onChange={(nextDate) => setStartDate(nextDate)}
                     />
                     <select
+                      aria-label="Thời hạn vé tháng"
                       value={months}
                       onChange={(e) => setMonths(Number(e.target.value))}
-                      className="rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3 py-2.5 text-sm"
+                      className="w-full min-w-0 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3 py-2.5 text-sm"
                     >
                       {[1, 2, 3, 6, 9, 12].map((m) => (
                         <option key={m} value={m}>
@@ -1076,98 +1245,86 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                     </select>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-5 sm:p-6 flex flex-col justify-between space-y-5">
-              <div className="space-y-3">
-                <h2 className="text-base font-semibold">Chi tiết gói vé tháng</h2>
-                <div className="space-y-2 text-sm border-t border-[var(--border-main)] pt-3">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Hình thức:</span>
-                    <span className="font-medium">
-                      {planType === 'Fixed' ? 'Chỗ cố định' : 'Chỗ ngẫu nhiên'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Thời hạn:</span>
-                    <span className="font-medium tabular-nums">{months} tháng</span>
-                  </div>
-                  {quote && (
-                    <>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Hiệu lực đến:</span>
-                        <span className="font-medium tabular-nums">{formatDateVi(quote.endDate)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Đơn giá/tháng:</span>
-                        <span className="font-medium tabular-nums">
-                          {quote.monthlyFee.toLocaleString('vi-VN')} VND
-                        </span>
-                      </div>
-                      {planType === 'Random' &&
-                        quote.remainingRandomQuota !== null &&
-                        quote.remainingRandomQuota !== undefined && (
-                          <div className="flex justify-between">
-                            <span className="text-[var(--text-muted)]">Hạn mức còn lại:</span>
-                            <span className="font-semibold text-[var(--primary)] tabular-nums">
-                              {quote.remainingRandomQuota} suất
-                            </span>
-                          </div>
-                        )}
-                    </>
-                  )}
-                </div>
-
-                <div className="border-t border-[var(--border-main)] pt-3 flex items-center justify-between">
-                  <span className="text-sm font-semibold">Tổng thanh toán</span>
-                  <span className="text-xl font-bold text-[var(--primary)] tabular-nums">
-                    {loadingQuote
-                      ? '...'
-                      : quote
-                        ? `${quote.totalAmount.toLocaleString('vi-VN')} VND`
-                        : '--'}
-                  </span>
-                </div>
-
-                {/* Parking Policy Consent */}
-                <div className="rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] p-3 space-y-2">
+              </MonthlyReviewCard>
+              <BookingVehiclePicker
+                vehicles={vehicles}
+                selectedVehicleId={selectedVehicleId}
+                isLoadingVehicles={isLoadingVehicles}
+                onSelect={setSelectedVehicleId}
+                onAddVehicle={() => setIsAddVehicleModalOpen(true)}
+              />
+              <MonthlyReviewCard title="Quy định bãi đỗ" icon={ShieldCheck}>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/40 p-3">
                   {lotPolicy?.accepted ? (
-                    <div className="flex items-center justify-between gap-2 text-xs text-emerald-500">
-                      <span className="flex items-center gap-1.5 font-medium">
-                        <CheckCircle2 className="size-4 shrink-0" />
-                        Đã đồng ý chính sách bãi đỗ
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsPolicyModalOpen(true)}
-                        className="text-[var(--primary)] hover:underline font-medium cursor-pointer shrink-0"
-                      >
-                        Xem lại
-                      </button>
-                    </div>
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--status-avail-text)]">
+                      <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" /> Đã đồng ý chính sách bãi đỗ
+                    </p>
                   ) : (
-                    <div className="space-y-2">
-                      <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={policyChecked}
-                          onChange={(e) => setPolicyChecked(e.target.checked)}
-                          className="mt-0.5 rounded border-[var(--border-main)] accent-[var(--primary)] cursor-pointer"
-                        />
-                        <span className="text-[var(--text-main)] leading-relaxed">
-                          Tôi đã đọc và đồng ý với{' '}
-                          <button
-                            type="button"
-                            onClick={() => setIsPolicyModalOpen(true)}
-                            className="text-[var(--primary)] font-semibold hover:underline cursor-pointer"
-                          >
-                            Chính sách bãi đỗ xe
-                          </button>
-                        </span>
-                      </label>
-                    </div>
+                    <label className="flex cursor-pointer items-center gap-2 text-xs">
+                      <input type="checkbox" checked={policyChecked} onChange={(event) => setPolicyChecked(event.target.checked)} className="size-4 shrink-0 accent-[var(--primary)]" />
+                      Tôi đã đọc và đồng ý với chính sách bãi đỗ.
+                    </label>
                   )}
+                  <button type="button" onClick={() => setIsPolicyModalOpen(true)} className="cursor-pointer text-xs font-semibold text-[var(--primary)] hover:underline">
+                    Xem chính sách
+                  </button>
+                </div>
+              </MonthlyReviewCard>
+            </fieldset>
+
+            <aside className="contents lg:sticky lg:top-20 lg:order-2 lg:col-span-4 lg:block lg:space-y-4" aria-label="Thông tin và giá vé tháng">
+              <div className="order-1 w-full overflow-hidden rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+                <MonthlyCheckoutSummary
+                  lotName={selectedLot?.name}
+                  lotAddress={selectedLot?.address}
+                  planLabel={planLabel}
+                  plateNumber={plateNumber}
+                  startDate={startDate ? formatDateVi(startIsoUtc) : undefined}
+                  endDate={quote ? formatDateVi(quote.endDate) : undefined}
+                  months={months}
+                />
+              </div>
+              <div className="order-3 w-full overflow-hidden rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+                <details open className="group p-3.5 sm:p-4">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold [&::-webkit-details-marker]:hidden">
+                    <span className="flex items-center gap-2"><Tag className="size-4" aria-hidden="true" /> Chi tiết giá</span>
+                    <ChevronDown className="size-4 text-[var(--primary)] group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  {quote && (
+                    <dl className="mt-2.5 space-y-2 text-xs text-[var(--text-muted)]">
+                      <div className="flex justify-between gap-2">
+                        <dt>Đơn giá mỗi tháng</dt>
+                        <dd className="font-semibold tabular-nums text-[var(--text-main)]">{formatCheckoutAmount(quote.monthlyFee)}</dd>
+                      </div>
+                      {planType === 'Random' && quote.remainingRandomQuota != null && (
+                        <div className="flex justify-between gap-2">
+                          <dt>Số suất còn lại</dt>
+                          <dd className="font-semibold text-[var(--primary)]">{quote.remainingRandomQuota} suất</dd>
+                        </div>
+                      )}
+                    </dl>
+                  )}
+                </details>
+                <div aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 bg-[var(--primary)]/5 px-4 py-3">
+                  <div>
+                    <span className="block text-xs font-bold sm:text-sm">Tổng cộng</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">1 vé · {months} tháng</span>
+                  </div>
+                  <strong className="text-lg font-extrabold tabular-nums text-[var(--checkout-price)] sm:text-xl">{totalLabel}</strong>
+                </div>
+                <div className="space-y-2.5 p-3.5 sm:p-4">
+                  <button
+                    type="submit"
+                    disabled={!canOrder}
+                    aria-label="Tiếp tục thanh toán"
+                    className="hidden w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-5 py-3 text-sm font-bold text-[var(--on-primary)] shadow-sm hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 lg:flex"
+                  >
+                    {submitting ? <><RefreshCw className="size-4 animate-spin" aria-hidden="true" /> Đang tạo đơn…</> : 'Tiếp tục'}
+                  </button>
+                  {quoteError && <p role="alert" className="text-center text-xs text-[var(--danger-text)]">{quoteError}</p>}
+                  <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[var(--status-avail-text)]">
+                    <Lock className="size-3" aria-hidden="true" /> Thanh toán an toàn
+                  </p>
                 </div>
 
                 <div className="flex items-start gap-2 text-[11px] text-emerald-600 dark:text-emerald-400">
@@ -1177,101 +1334,28 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                   </span>
                 </div>
               </div>
-
-              <button
-                type="submit"
-                disabled={submitting || loadingQuote || (Boolean(lotPolicy && !lotPolicy.accepted) && !policyChecked)}
-                className="w-full py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
-              >
-                {submitting ? (
-                  <>
-                    <RefreshCw className="size-4 animate-spin" /> Đang tạo đơn...
-                  </>
-                ) : (
-                  <>
-                    Đăng ký vé tháng <ArrowRight className="size-4" />
-                  </>
-                )}
-              </button>
-            </div>
+            </aside>
+            <MonthlyCheckoutMobileBar total={totalLabel} action={submitting ? 'Đang tạo đơn…' : 'Tiếp tục'} disabled={!canOrder} />
           </form>
         )}
       </main>
 
-      {/* Payment Modal */}
-      {payingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-base flex items-center gap-2">
-                <CheckCircle2 className="size-5 text-[var(--primary)]" />
-                Thanh toán vé tháng
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPayingOrder(null)}
-                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-
-            <div className="rounded-xl bg-[var(--bg-surface-2)] p-3.5 space-y-1 text-sm">
-              <div className="text-xs text-[var(--text-muted)]">{payingOrder.title}</div>
-              <div className="text-lg font-bold text-[var(--primary)] tabular-nums">
-                {payingOrder.amount.toLocaleString('vi-VN')} VND
-              </div>
-              {wallet && (
-                <div className="text-xs text-[var(--text-muted)]">
-                  Số dư ví SPACEIN:{' '}
-                  <span className="font-medium tabular-nums">
-                    {wallet.balance.toLocaleString('vi-VN')} VND
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs text-[var(--text-muted)]">
-                Mã PIN ví (nếu vượt hạn mức miễn PIN)
-              </label>
-              <input
-                type="password"
-                value={walletPin}
-                onChange={(e) => setWalletPin(e.target.value)}
-                placeholder="Nhập mã PIN ví..."
-                className="w-full rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3 py-2 text-sm"
-              />
-              <button
-                type="button"
-                disabled={payingAction}
-                onClick={handlePayWithWallet}
-                className="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Wallet className="size-4" /> Thanh toán bằng Ví SPACEIN
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border-main)]">
-              <button
-                type="button"
-                disabled={payingAction}
-                onClick={() => handlePayWithGateway('vnpay')}
-                className="py-2 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface-2)] text-xs font-medium cursor-pointer"
-              >
-                VNPay Sandbox
-              </button>
-              <button
-                type="button"
-                disabled={payingAction}
-                onClick={() => handlePayWithGateway('payos')}
-                className="py-2 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface-2)] text-xs font-medium cursor-pointer"
-              >
-                PayOS / VietQR
-              </button>
-            </div>
-          </div>
-        </div>
+      {isAddVehicleModalOpen && (
+        <AddVehicleModal
+          isOpen={isAddVehicleModalOpen}
+          onClose={() => setIsAddVehicleModalOpen(false)}
+          onSubmit={async (dto) => {
+            const result = await vehicleService.registerVehicle(vehicles, dto);
+            if (!result.success) {
+              toast.error(result.error || 'Không thể đăng ký xe.');
+              return;
+            }
+            toast.success('Đăng ký xe thành công!');
+            if (result.imageError) toast.warning(result.imageError);
+            setIsAddVehicleModalOpen(false);
+            void loadVehicles();
+          }}
+        />
       )}
 
       {/* Renewal Modal */}

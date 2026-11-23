@@ -60,13 +60,17 @@ describe('slotTimeOverride', () => {
       });
     });
 
-    it('keeps strict time-filter overrides able to preview occupied slots as available', () => {
+    it('keeps an occupied slot blocked until the live state reports it available', () => {
       const overrides: Record<string, string> = {};
       setSlotOverrideKeys(overrides, 'A02', 'available');
 
       expect(
         resolveEffectiveSlotData({ status: 'occupied', plate: '30F-883.68' }, overrides, 'A02', 0)
       ).toEqual({
+        status: 'occupied',
+        plate: '30F-883.68',
+      });
+      expect(resolveEffectiveSlotData({ status: 'available' }, overrides, 'A02', 0)).toEqual({
         status: 'available',
         plate: null,
       });

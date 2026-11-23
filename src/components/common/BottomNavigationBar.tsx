@@ -100,6 +100,7 @@ export const BottomNavigationBar: React.FC = () => {
 
   return (
     <nav
+      data-bottom-navigation
       data-testid="bottom-nav"
       aria-label="Điều hướng di động"
       className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-[var(--bg-surface)]/95 backdrop-blur-xl border-t border-[var(--border-main)] pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.12)] select-none transition-colors"

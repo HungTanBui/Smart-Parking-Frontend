@@ -17,6 +17,8 @@ import BookingsPage from '../BookingsPage';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService } from '@/services/api/payment.service';
+import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
 import { usePendingBookingStore } from '@/stores/usePendingBookingStore';
@@ -217,7 +219,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     });
   });
 
-  it('uses the profile phone in local format and blocks payment when no phone is available', async () => {
+  it('uses the profile phone in local format, links to /profile, and does not block booking when phone is missing', async () => {
     useUserStore.setState({ phoneNumber: '+84988123456' });
     const { unmount } = render(
       <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
@@ -225,11 +227,13 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByLabelText(/Điện thoại di động/)).toHaveValue('0988123456');
-    expect(screen.queryByText('+84')).not.toBeInTheDocument();
+    const card = screen.getByTestId('verified-profile-contact-card');
+    expect(within(card).getByText('0988123456')).toBeInTheDocument();
+    expect(within(card).queryByText(/\+84/)).not.toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: /Cập nhật hồ sơ/i })).toHaveAttribute('href', '/profile');
 
     act(() => useUserStore.setState({ phoneNumber: '0901234567' }));
-    expect(screen.getByLabelText(/Điện thoại di động/)).toHaveValue('0901234567');
+    expect(within(card).getByText('0901234567')).toBeInTheDocument();
 
     unmount();
     act(() => useUserStore.setState({ phoneNumber: null }));
@@ -239,15 +243,10 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByLabelText(/Điện thoại di động/)).toHaveValue('');
-    expect(screen.getByText(/Vui lòng nhập số điện thoại/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
     await waitFor(() => {
       expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
     });
-    fireEvent.change(screen.getByLabelText(/Điện thoại di động/), {
-      target: { value: '0988 123 456' },
-    });
+    expect(screen.getByTestId('missing-profile-contact-notice')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeEnabled();
   });
 
@@ -744,68 +743,17 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     });
   });
 
-  it('allows choosing monthly subscription option and calculates 1 month reservation with monthly fee', async () => {
+  it('links the monthly pass promotion to subscription checkout with the selected lot and slot', async () => {
     render(
-      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotId=slot-selected']}>
         <BookingPage />
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(screen.getByText(/Thuê bao tháng \(1 tháng\)/i)).toBeInTheDocument();
-    });
-
-    // Switch to monthly subscription in Step 1
-    fireEvent.click(screen.getByText(/Thuê bao tháng \(1 tháng\)/i));
-
-    // Verify 1 month duration text and fixed 30-day badge appear
-    await waitFor(() => {
-      expect(screen.getByText(/Bảo lưu cố định 30 ngày \(24\/7\)/i)).toBeInTheDocument();
-      expect(screen.getAllByText(/1\.600\.000/i).length).toBeGreaterThanOrEqual(1);
-    });
-
-    // Advance to Step 2
-    fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
-
-    // Step 2 shows monthly subscription summary in sidebar
-    await waitFor(() => {
-      expect(screen.getByText(/Tóm tắt đơn đặt chỗ/i)).toBeInTheDocument();
-      expect(screen.getAllByText(/1 tháng \(30 ngày\)/i).length).toBeGreaterThanOrEqual(1);
-    });
-  });
-
-  it('remembers end time when switching back and forth between monthly subscription and hourly booking', async () => {
-    render(
-      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
-        <BookingPage />
-      </MemoryRouter>
-    );
-
-    // In Step 1, initially on hourly booking with start 09:00 and end 12:00
-    await waitFor(() => {
-      expect(screen.getByText('Thời gian kết thúc')).toBeInTheDocument();
-    });
-
-    // Verify no error initially
-    expect(screen.queryByText(/không hợp lệ: nhỏ hơn giờ bắt đầu/i)).not.toBeInTheDocument();
-
-    // Switch to monthly subscription
-    fireEvent.click(screen.getByText(/Thuê bao tháng \(1 tháng\)/i));
-    await waitFor(() => {
-      expect(screen.getByText(/Thời gian kết thúc thuê bao \(1 tháng\):/i)).toBeInTheDocument();
-    });
-
-    // Switch back to hourly booking
-    fireEvent.click(screen.getByText(/Theo giờ \/ Rời bãi dự kiến/i));
-    await waitFor(() => {
-      expect(screen.getByText('Thời gian kết thúc')).toBeInTheDocument();
-    });
-
-    // Verify end time was remembered (12:00) and did not match start time (09:00), causing no validation error
-    expect(screen.queryByText(/không hợp lệ: nhỏ hơn giờ bắt đầu/i)).not.toBeInTheDocument();
-
-    // Verify estimated duration is still ~3 hours
-    expect(screen.getAllByText(/3 giờ/i).length).toBeGreaterThanOrEqual(1);
+    const banner = await screen.findByTestId('monthly-subscription-promo-banner');
+    const link = within(banner).getByRole('link', { name: 'Đặt vé tháng' });
+    expect(link).toHaveAttribute('href', '/subscriptions?tab=register&lotId=bai-xe-nguyen-hue&slotId=slot-selected');
+    expect(screen.getByText('Thời gian kết thúc')).toBeInTheDocument();
   });
 
   it('sets the end time with one tap and blocks hourly stays longer than 7 days', async () => {
@@ -1442,6 +1390,148 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(screen.getByText('51G-777.77')).toBeInTheDocument();
       expect(screen.getByText('51K-999.99')).toBeInTheDocument();
       expect(screen.queryByText('51H-888.88')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('account-scoped drafts and logout reset', () => {
+    it('isolates drafts between accounts, purges legacy unowned drafts, and resets open form on logout', async () => {
+      sessionStorage.setItem(
+        'spacein_booking_draft_bai-xe-nguyen-hue_a-01',
+        JSON.stringify({
+          contactLastName: 'LEGACY',
+          contactFirstName: 'USER',
+          contactEmail: 'legacy@example.com',
+          contactPhone: '0900000000',
+          savedAt: Date.now(),
+        })
+      );
+
+      act(() => {
+        useUserStore.setState({
+          isLoggedIn: true,
+          role: 'user',
+          userId: 'user-a',
+          email: 'a@example.com',
+          fullName: 'Nguyen Van A',
+          userName: 'Nguyen Van A',
+          phoneNumber: '0911111111',
+        });
+      });
+
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      const card = screen.getByTestId('verified-profile-contact-card');
+      expect(within(card).getByText('a@example.com')).toBeInTheDocument();
+      expect(within(card).getByText('Nguyen Van A')).toBeInTheDocument();
+      expect(sessionStorage.getItem('spacein_booking_draft_bai-xe-nguyen-hue_a-01')).toBeNull();
+
+      // Logging out while mounted immediately clears verified profile contact display and all drafts.
+      act(() => {
+        useUserStore.getState().logout({ remote: false });
+      });
+
+      expect(within(card).queryByText('a@example.com')).not.toBeInTheDocument();
+      expect(within(card).queryByText('Nguyen Van A')).not.toBeInTheDocument();
+
+      // Account B opening the same lot and slot sees only Account B's verified profile, never Account A's info.
+      unmount();
+      act(() => {
+        useUserStore.setState({
+          isLoggedIn: true,
+          role: 'user',
+          userId: 'user-b',
+          email: 'b@example.com',
+          fullName: 'Le Thi B',
+          userName: 'Le Thi B',
+          phoneNumber: '0922222222',
+        });
+      });
+
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      const cardB = screen.getByTestId('verified-profile-contact-card');
+      expect(within(cardB).getByText('b@example.com')).toBeInTheDocument();
+      expect(within(cardB).getByText('Le Thi B')).toBeInTheDocument();
+      expect(within(cardB).queryByText('a@example.com')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Wave 3 Item 11 (monthly pricing fail-closed, promo honesty & facility address)', () => {
+    it('fails closed on monthly pricing error and removes fabricated 1.6M/40% promo numbers', async () => {
+      vi.mocked(ParkingLotService.getCurrentPricing).mockRejectedValueOnce(new Error('Pricing down'));
+
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&tab=monthly']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getAllByText(/Chưa có báo giá/i).length).toBeGreaterThanOrEqual(1);
+      });
+      expect(screen.queryByText(/2\.880\.000/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/1\.280\.000/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/1\.600\.000/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
+    });
+
+    it('renders calculated promo comparison from real pricing and facility address from API when URL omits lotAddress', async () => {
+      vi.mocked(ParkingLotService.getCurrentPricing).mockResolvedValueOnce({
+        id: 'p-real',
+        parkingLotId: '00000000-0000-0000-0000-000000000077',
+        version: 1,
+        effectiveFrom: '2026-11-01T00:00:00Z',
+        hourlyPrice: 20000,
+        overnightFee: 50000,
+        graceMinutes: 15,
+        roundingMinutes: 15,
+        firstBlockMinutes: 90,
+        firstBlockPrice: 50000,
+        extendedBlockMinutes: 720,
+        extendedBlockPrice: 75000,
+        overnightStart: '22:00',
+        overnightEnd: '06:00',
+        monthlyFee: 2100000,
+        maxDynamicMultiplier: 1.5,
+      });
+      vi.mocked(ParkingSpotService.getFacilityInfo).mockResolvedValueOnce({
+        id: '00000000-0000-0000-0000-000000000077',
+        name: 'Bãi xe Sandbox',
+        code: 'SANDBOX-LOT',
+        address: '99 Nguyễn Trãi, Thanh Xuân, Hà Nội',
+        totalFloors: 1,
+        totalCapacity: 50,
+        availableSlots: 40,
+        occupiedSlots: 5,
+        reservedSlots: 5,
+        maintenanceSlots: 0,
+        width: 100,
+        depth: 80,
+        floorHeight: 3.5,
+        floors: [],
+      });
+
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=00000000-0000-0000-0000-000000000077&slotCode=A-01']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getAllByText('99 Nguyễn Trãi, Thanh Xuân, Hà Nội').length).toBeGreaterThanOrEqual(1);
+      });
+      expect(screen.queryByText(/332 Tô Hiến Thành/)).not.toBeInTheDocument();
+      const promoBanner = screen.getByTestId('monthly-subscription-promo-banner');
+      expect(within(promoBanner).getByText('2.100.000')).toBeInTheDocument();
+      expect(within(promoBanner).queryByText(/2\.880\.000/)).not.toBeInTheDocument();
     });
   });
 });

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { SessionImage } from './SessionImage';
 import {
   X,
@@ -10,6 +11,9 @@ import {
   Banknote,
   RefreshCw,
   ZoomIn,
+  Ticket,
+  Copy,
+  Check,
 } from 'lucide-react';
 import {
   checkinService,
@@ -36,8 +40,21 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   const [exitFullError, setExitFullError] = useState(false);
   const [exitPlateError, setExitPlateError] = useState(false);
   const [zoomImage, setZoomImage] = useState<{ src: string; title: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    setCopied(false);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     if (!session) {
       setDetail(null);
       return;
@@ -153,6 +170,33 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   const entryPlateSrc = resolveSessionImageUrl(data.entryCroppedPlateUrl);
   const exitFullSrc = resolveSessionImageUrl(data.exitFullImageUrl);
   const exitPlateSrc = resolveSessionImageUrl(data.exitCroppedPlateUrl);
+
+  const handleCopyTicketCode = async () => {
+    const code = data.sessionCode?.trim();
+    if (!code) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (!ok) throw new Error('copy_failed');
+      }
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+      toast.success(`Đã sao chép mã vé ${code}`);
+    } catch {
+      toast.error('Không thể sao chép mã vé.');
+    }
+  };
 
   return (
     <div
@@ -387,6 +431,34 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
             {/* Khung nền trắng với các ô viền đen chỉ chứa nội dung, tiêu đề đặt bên ngoài */}
             <div className="p-3.5 sm:p-5 rounded-md border border-black bg-white text-slate-900 shadow-xs">
+              {/* Mã vé & nút sao chép nhanh */}
+              <div className="flex flex-col gap-1.5 mb-3.5 sm:mb-4">
+                <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                  <Ticket className="size-3.5 text-black shrink-0" aria-hidden="true" />
+                  Mã vé
+                </span>
+                <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center justify-between gap-2">
+                  <span className="font-semibold text-sm sm:text-base text-black tracking-wider tabular-nums truncate">
+                    {data.sessionCode || '--'}
+                  </span>
+                  {data.sessionCode && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyTicketCode()}
+                      aria-label="Sao chép mã vé"
+                      title="Sao chép mã vé"
+                      className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 hover:text-black transition-colors cursor-pointer shrink-0"
+                    >
+                      {copied ? (
+                        <Check className="size-4 text-[var(--primary)]" aria-hidden="true" />
+                      ) : (
+                        <Copy className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                 {/* 1. Biển số xe vào */}
                 <div className="flex flex-col gap-1.5">

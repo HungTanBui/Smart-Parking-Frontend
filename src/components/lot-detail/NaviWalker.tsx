@@ -193,7 +193,7 @@ export const NaviWalker: React.FC<{
 
     const tick = (now: number) => {
       const path = pathRef.current;
-      const ctm = svgRef.current?.getScreenCTM();
+      const ctm = svgRef.current?.getScreenCTM?.();
       const box = boxRef.current;
       const hostEl = box?.parentElement;
       if (path && box && hostEl && ctm) {

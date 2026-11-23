@@ -5,6 +5,7 @@ import { useUserStore } from '@/stores/useUserStore';
 
 export interface SpotInfo {
   id: string;
+  backendSlotId?: string;
   floorName?: string;
   zone?: string;
   slotType?: 'standard' | 'ev';

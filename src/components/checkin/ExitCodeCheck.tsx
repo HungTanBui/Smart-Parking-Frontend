@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Loader2 } from 'lucide-react';
 import { Modal, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { WALK_IN } from './WalkInTicket';
 
@@ -33,39 +33,75 @@ export interface ExitCodeFieldProps {
   value: string;
   onChange: (value: string) => void;
   onLostTicket: () => void;
+  onLookupTicket?: () => void;
+  lookingUp?: boolean;
+  lookupError?: string | null;
+  lostTicketDisabled?: boolean;
   disabled?: boolean;
 }
 
-/** Ô nhập số vé (xe vãng lai) hoặc mã vé tháng ở làn ra, kèm nút Khách mất vé. */
-export const ExitCodeField: React.FC<ExitCodeFieldProps> = ({ ticketType, value, onChange, onLostTicket, disabled }) => {
+/** Ô nhập số vé (xe vãng lai) hoặc mã vé tháng ở làn ra, tự tra cứu khi chưa có xe và kèm nút Khách mất vé. */
+export const ExitCodeField: React.FC<ExitCodeFieldProps> = ({
+  ticketType,
+  value,
+  onChange,
+  onLostTicket,
+  onLookupTicket,
+  lookingUp = false,
+  lookupError,
+  lostTicketDisabled,
+  disabled,
+}) => {
   if (ticketType && !needsExitCode(ticketType)) return null;
   const monthly = ticketType === MONTHLY_PASS;
   const label = monthly ? 'Mã vé tháng' : ticketType === WALK_IN ? 'Số vé' : 'Số vé / Mã vé tháng';
+  const canLookup = Boolean(onLookupTicket && value.trim() && !lookingUp && !disabled);
   return (
-    <div className="shrink-0 flex flex-wrap items-end gap-1.5">
-      <label className="flex-1 min-w-[160px] flex flex-col gap-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
-        <span className="inline-flex items-center gap-1">
-          <KeyRound className="size-3" aria-hidden="true" /> {label}
-          {needsExitCode(ticketType) && <span className="text-[var(--status-occ)]">*</span>}
-        </span>
-        <input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          maxLength={32}
-          disabled={disabled}
-          placeholder={exitCodePlaceholder(ticketType)}
-          autoComplete="off"
-          className="h-8 px-2 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs uppercase ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]"
-        />
-      </label>
-      <button
-        type="button"
-        onClick={onLostTicket}
-        disabled={disabled}
-        className="h-8 px-2.5 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-700 text-xs font-bold disabled:opacity-50 cursor-pointer"
-      >
-        Khách mất vé
-      </button>
+    <div className="shrink-0 flex flex-col gap-1">
+      <div className="flex flex-wrap items-end gap-1.5">
+        <label className="flex-1 min-w-[160px] flex flex-col gap-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+          <span className="inline-flex items-center gap-1">
+            <KeyRound className="size-3" aria-hidden="true" /> {label}
+            {needsExitCode(ticketType) && <span className="text-[var(--status-occ)]">*</span>}
+          </span>
+          <div className="relative">
+            <input
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && canLookup) {
+                  e.preventDefault();
+                  onLookupTicket?.();
+                }
+              }}
+              maxLength={32}
+              disabled={disabled}
+              placeholder={exitCodePlaceholder(ticketType)}
+              autoComplete="off"
+              className="w-full h-8 pl-2 pr-7 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs uppercase ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
+            />
+            {lookingUp && (
+              <Loader2
+                className="size-3.5 animate-spin absolute right-2 top-1/2 -translate-y-1/2 text-[var(--primary)] pointer-events-none"
+                aria-label="Đang tìm xe theo số vé"
+              />
+            )}
+          </div>
+        </label>
+        <button
+          type="button"
+          onClick={onLostTicket}
+          disabled={lostTicketDisabled ?? disabled}
+          className="h-8 px-2.5 rounded-md border border-[var(--status-res)]/40 bg-[var(--status-res)]/10 text-[var(--status-res-text)] text-xs font-bold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+        >
+          Khách mất vé
+        </button>
+      </div>
+      {lookupError && (
+        <p role="alert" className="text-xs text-[var(--status-occ)]">
+          {lookupError}
+        </p>
+      )}
     </div>
   );
 };

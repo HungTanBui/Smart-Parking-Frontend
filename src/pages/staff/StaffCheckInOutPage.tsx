@@ -8,10 +8,11 @@ import ImageResultPair from '@/components/checkin/ImageResultPair';
 import VehicleInfoForm from '@/components/checkin/VehicleInfoForm';
 import ActionBar from '@/components/checkin/ActionBar';
 import { ConfirmDialog } from '@/components/admin/AdminUi';
+import { BookingDetailModal } from '@/components/booking/BookingDetailModal';
 import { CashPaymentButton } from '@/components/checkin/CashPaymentButton';
 import { ReservationLookupPanel } from '@/components/checkin/ReservationLookupPanel';
 import { GateCameraSimulatorBar } from '@/components/checkin/GateCameraSimulatorBar';
-import { WALK_IN, WalkInTicketDialog, WalkInTicketPanel, type IssuedTicket } from '@/components/checkin/WalkInTicket';
+import { WALK_IN, WalkInTicketDialog } from '@/components/checkin/WalkInTicket';
 import { ExitCodeField, LostTicketDialog, needsExitCode } from '@/components/checkin/ExitCodeCheck';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import {
@@ -73,6 +74,81 @@ function formatOtherLotMessage(plate: string, lotName?: string | null, slotCode?
     : `Xe ${plate} hiện đang đỗ ở bãi khác${slotSuffix}.`;
 }
 
+function normalizePlateKey(plate?: string | null): string {
+  return (plate || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+}
+
+const EARLY_ENTRY_GRACE_MINUTES = 15;
+
+function parseBookingStartMs(booking: BookingReservation): number | null {
+  if (booking.startTimeIso) {
+    const parsed = Date.parse(booking.startTimeIso);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  if (booking.startDate && booking.startTime) {
+    const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(booking.startDate.trim());
+    const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(booking.startDate.trim());
+    const hm = /^(\d{2}):(\d{2})/.exec(booking.startTime.trim());
+    if ((dmy || ymd) && hm) {
+      const yyyy = ymd ? ymd[1] : dmy![3];
+      const mm = ymd ? ymd[2] : dmy![2];
+      const dd = ymd ? ymd[3] : dmy![1];
+      const parsed = Date.parse(`${yyyy}-${mm}-${dd}T${hm[1]}:${hm[2]}:00+07:00`);
+      if (!Number.isNaN(parsed)) return parsed;
+    }
+  }
+  return null;
+}
+
+function formatVnDateTimeLabel(ms: number): string {
+  const d = new Date(ms);
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+  const date = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(d);
+  return `${time} ${date}`;
+}
+
+function isBookingTooEarlyForCheckIn(booking: BookingReservation, nowMs = Date.now()): string | null {
+  const startMs = parseBookingStartMs(booking);
+  if (startMs === null) return null;
+  if (startMs - nowMs <= EARLY_ENTRY_GRACE_MINUTES * 60_000) return null;
+  return `Đặt chỗ ${booking.bookingCode} bắt đầu lúc ${formatVnDateTimeLabel(startMs)}; xe chỉ được vào sớm tối đa ${EARLY_ENTRY_GRACE_MINUTES} phút.`;
+}
+
+function isTooEarlyCheckInData(data: Pick<RecognitionResult, 'bookingWarningCode' | 'bookingMessage'>): boolean {
+  return (
+    data.bookingWarningCode === 'TOO_EARLY' ||
+    Boolean(data.bookingMessage && data.bookingMessage.toLowerCase().includes('chỉ được vào sớm'))
+  );
+}
+
+function formatNowVnDateTime(): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  return {
+    date: `${part('day')}-${part('month')}-${part('year')}`,
+    time: `${part('hour')}:${part('minute')}:${part('second')}`,
+  };
+}
+
 export interface StaffCheckInOutPageProps {
   initialCheckInState?: RecognitionState;
   initialCheckInData?: RecognitionResult;
@@ -95,6 +171,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
   const { role, userId, assignedLots, fetchProfile, fetchAssignedLots } = useUserStore();
   const { activeLotId, setActiveLot } = useParkingLotStore();
+
+  const isGateSimulatorEnabled = import.meta.env.VITE_ENABLE_GATE_SIMULATOR !== 'false';
 
   const isStaff = role === 'staff';
   const effectiveLotId = (isStaff ? (activeLotId || assignedLots[0]?.id) : activeLotId) || undefined;
@@ -120,6 +198,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [checkInFile, setCheckInFile] = useState<string | null>(null);
   const [checkInRawFile, setCheckInRawFile] = useState<File | null>(null);
   const [submittingIn, setSubmittingIn] = useState(false);
+  const [earlyBookingConfirmOpen, setEarlyBookingConfirmOpen] = useState(false);
+  const [earlyBookingPreview, setEarlyBookingPreview] = useState<BookingReservation | null>(null);
+  const [earlyBookingDetailTarget, setEarlyBookingDetailTarget] = useState<{
+    reservationId?: string;
+    booking?: BookingReservation | null;
+  } | null>(null);
 
   // State độc lập cho LÀN RA (Check-out) - Mặc định 'empty' chờ xe đến
   const [checkOutState, setCheckOutState] = useState<RecognitionState>(initialCheckOutState);
@@ -128,8 +212,10 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [checkOutRawFile, setCheckOutRawFile] = useState<File | null>(null);
   const [submittingOut, setSubmittingOut] = useState(false);
   const [plateMismatchPrompt, setPlateMismatchPrompt] = useState(false);
-  // US-5.5: số vé / mã vé tháng khách đưa ở làn ra, và hộp thoại Khách mất vé.
+  // US-5.5: số vé / mã vé tháng khách đưa ở làn ra, tìm trực tiếp bằng số vé và hộp thoại Khách mất vé.
   const [exitCode, setExitCode] = useState('');
+  const [lookingUpTicket, setLookingUpTicket] = useState(false);
+  const [ticketLookupError, setTicketLookupError] = useState<string | null>(null);
   const [lostTicketOpen, setLostTicketOpen] = useState(false);
   // Giữ lý do mất vé khi phải xác nhận thêm biển số không khớp.
   const lostTicketReasonRef = useRef<string | undefined>(undefined);
@@ -144,13 +230,16 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   // Bumped after a confirmed check-in; the effect below then moves focus to the lane's first control.
   const [laneResetTick, setLaneResetTick] = useState(0);
   const lookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ticketLookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const checkoutRequestRef = useRef(0);
+  const lotGenerationRef = useRef(0);
   const checkInLookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestCheckInPlateRef = useRef<string>('');
 
   useEffect(() => {
     return () => {
       if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+      if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
       if (checkInLookupTimerRef.current) clearTimeout(checkInLookupTimerRef.current);
     };
   }, []);
@@ -158,11 +247,14 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const clearCheckOutLane = useCallback(() => {
     checkoutRequestRef.current += 1;
     if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+    if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
     setCheckOutState('empty');
     setCheckOutFile(null);
     setCheckOutRawFile(null);
     setCheckOutData(EMPTY_RESULT);
     setExitCode('');
+    setLookingUpTicket(false);
+    setTicketLookupError(null);
     setLostTicketOpen(false);
   }, []);
 
@@ -171,6 +263,9 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     latestCheckInPlateRef.current = '';
     setAutoCreatedSession(null);
     setCheckInAlreadyInLot(false);
+    setEarlyBookingConfirmOpen(false);
+    setEarlyBookingPreview(null);
+    setEarlyBookingDetailTarget(null);
     setCheckInState('empty');
     setCheckInFile(null);
     setCheckInRawFile(null);
@@ -184,24 +279,44 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   }, [laneResetTick]);
 
   // Danh sách các xe đang ở trong bãi (để tự động đổi trạng thái thành "Đã ở trong bãi")
-  const [activePlatesInLot, setActivePlatesInLot] = useState<Set<string>>(initialActivePlates);
+  const [activePlatesInLot, setActivePlatesInLot] = useState<Set<string>>(
+    () => new Set(Array.from(initialActivePlates, normalizePlateKey).filter(Boolean))
+  );
   const [checkInAlreadyInLot, setCheckInAlreadyInLot] = useState(false);
   const [autoCreatedSession, setAutoCreatedSession] = useState<{ sessionId: string; plate: string } | null>(null);
-  // US-5.5: vé xuất cho xe vãng lai trong ca này (mới nhất trước) và vé đang mở để xem / in.
-  const [issuedTickets, setIssuedTickets] = useState<IssuedTicket[]>([]);
+  // US-5.5: hộp thoại xuất/in vé vãng lai sau khi check-in.
   const [ticketDialog, setTicketDialog] = useState<{ sessionId: string; onlyWalkIn: boolean } | null>(null);
-  const issueWalkInTicket = (sessionId: string, plate: string) => {
-    setIssuedTickets((prev) => [{ sessionId, plate }, ...prev.filter((t) => t.sessionId !== sessionId)].slice(0, 5));
+  const issueWalkInTicket = (sessionId: string) => {
     setTicketDialog({ sessionId, onlyWalkIn: true });
   };
   const [simulatorRefreshTick, setSimulatorRefreshTick] = useState(0);
 
   // Lưu lại phiên vừa check-in thành công trên trình duyệt để phòng trường hợp tra cứu nhanh
   const lastConfirmedEntryRef = useRef<{
+    lotId: string;
     plate: string;
     fullImageUrl: string;
     croppedPlateUrl: string;
   } | null>(null);
+
+  const resetLanesAndLotCache = useCallback(() => {
+    lotGenerationRef.current += 1;
+    if (checkInLookupTimerRef.current) clearTimeout(checkInLookupTimerRef.current);
+    latestCheckInPlateRef.current = '';
+    lastConfirmedEntryRef.current = null;
+    setActivePlatesInLot(new Set());
+    setAutoCreatedSession(null);
+    setCheckInAlreadyInLot(false);
+    setEarlyBookingConfirmOpen(false);
+    setEarlyBookingPreview(null);
+    setEarlyBookingDetailTarget(null);
+    setPlateMismatchPrompt(false);
+    setCheckInState('empty');
+    setCheckInFile(null);
+    setCheckInRawFile(null);
+    setCheckInData(EMPTY_RESULT);
+    clearCheckOutLane();
+  }, [clearCheckOutLane]);
 
   // Lắng nghe sự kiện điều chuyển nhân viên Real-time (SignalR Live Transfer)
   useEffect(() => {
@@ -223,13 +338,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
         fetchProfile();
         fetchAssignedLots();
-
-        setCheckInState('empty');
-        setCheckInFile(null);
-        setCheckInRawFile(null);
-        setCheckInData(EMPTY_RESULT);
-
-        clearCheckOutLane();
+        resetLanesAndLotCache();
       }
     });
 
@@ -237,21 +346,16 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       unsub();
       SignalRService.leaveStaffGroup(userId);
     };
-  }, [userId, setActiveLot, fetchProfile, fetchAssignedLots, clearCheckOutLane]);
+  }, [userId, setActiveLot, fetchProfile, fetchAssignedLots, resetLanesAndLotCache]);
 
-  // Reset dữ liệu 2 làn khi bãi trực thay đổi
+  // Reset dữ liệu 2 làn và cache theo bãi khi bãi trực thay đổi
   const prevLotIdRef = useRef<string | undefined>(effectiveLotId);
   useEffect(() => {
     if (prevLotIdRef.current && prevLotIdRef.current !== effectiveLotId) {
-      setCheckInState('empty');
-      setCheckInFile(null);
-      setCheckInRawFile(null);
-      setCheckInData(EMPTY_RESULT);
-
-      clearCheckOutLane();
+      resetLanesAndLotCache();
     }
     prevLotIdRef.current = effectiveLotId;
-  }, [effectiveLotId, clearCheckOutLane]);
+  }, [effectiveLotId, resetLanesAndLotCache]);
 
   // Tự động kiểm tra xe vào xem đã tồn tại phiên đang đỗ trong bãi hay chưa
   useEffect(() => {
@@ -261,28 +365,52 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       return;
     }
 
+    const normalizedPlate = normalizePlateKey(plate);
     // US-5.5: If this scan just auto-created a walk-in session, do not flag it as "Đã ở trong bãi".
-    if (autoCreatedSession && autoCreatedSession.plate.toUpperCase() === plate.toUpperCase()) {
+    if (autoCreatedSession && normalizePlateKey(autoCreatedSession.plate) === normalizedPlate) {
       setCheckInAlreadyInLot(false);
       return;
     }
 
     let isMounted = true;
+    const capturedGen = lotGenerationRef.current;
+    const capturedLotId = effectiveLotId || '';
     const checkLot = async () => {
       try {
-        const active = await checkinService.lookupActiveSessionByPlate(plate, effectiveLotId);
-        if (isMounted && active) {
+        const active = await checkinService.lookupActiveSessionByPlate(
+          plate,
+          effectiveLotId,
+          { throwOnError: true }
+        );
+        if (!isMounted || capturedGen !== lotGenerationRef.current) return;
+        if (active) {
           setCheckInAlreadyInLot(true);
           return;
         }
+        // Backend confirmed 404 (no active session in lot): evict any stale local cache so car can re-enter immediately.
+        setCheckInAlreadyInLot(false);
+        if (
+          lastConfirmedEntryRef.current &&
+          normalizePlateKey(lastConfirmedEntryRef.current.plate) === normalizedPlate
+        ) {
+          lastConfirmedEntryRef.current = null;
+        }
+        setActivePlatesInLot((prev) => {
+          if (!prev.has(normalizedPlate) && !prev.has(plate.toUpperCase())) {
+            return prev;
+          }
+          const next = new Set(prev);
+          next.delete(normalizedPlate);
+          next.delete(plate.toUpperCase());
+          return next;
+        });
       } catch {
-        // ignore
-      }
-
-      if (isMounted) {
+        if (!isMounted || capturedGen !== lotGenerationRef.current) return;
+        // Fallback to lot-scoped local cache only on transient lookup failure (network/5xx), never overriding a 404.
         const inLocal =
-          lastConfirmedEntryRef.current?.plate.toUpperCase() ===
-          plate.toUpperCase() ||
+          (lastConfirmedEntryRef.current?.lotId === capturedLotId &&
+            normalizePlateKey(lastConfirmedEntryRef.current?.plate) === normalizedPlate) ||
+          activePlatesInLot.has(normalizedPlate) ||
           activePlatesInLot.has(plate.toUpperCase());
         setCheckInAlreadyInLot(inLocal);
       }
@@ -298,11 +426,13 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
   // Upload ảnh Làn Vào -> [POST /api/v1/sessions/recognize]
   const handleUploadCheckIn = async (file: File) => {
+    const capturedGen = lotGenerationRef.current;
     const localUrl = URL.createObjectURL(file);
     setCheckInFile(file.name);
     setCheckInRawFile(file);
     setAutoCreatedSession(null);
     setCheckInAlreadyInLot(false);
+    setEarlyBookingPreview(null);
     setCheckInState('processing');
     setCheckInData({
       ...EMPTY_RESULT,
@@ -312,7 +442,13 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
     try {
       const res = await checkinService.recognizeVehiclePlate(file, 'checkin', effectiveLotId);
-      const resolvedTicketType = res.ticketType || 'Vãng lai';
+      if (capturedGen !== lotGenerationRef.current) return;
+      const isTooEarlyBooking = isTooEarlyCheckInData(res);
+      const resolvedTicketType =
+        res.ticketType ||
+        (isTooEarlyBooking
+          ? (res.bookingMessage?.toLowerCase().startsWith('vé tháng') ? 'Vé tháng' : 'Đặt trước')
+          : 'Vãng lai');
       latestCheckInPlateRef.current = res.licensePlate?.trim() || '';
       setCheckInData({
         ...res,
@@ -323,26 +459,36 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
       const isWalkInAutoCreated = Boolean(res.barrierOpened && res.sessionId && resolvedTicketType === 'Vãng lai');
       if (isWalkInAutoCreated && res.licensePlate) {
-        const normPlate = res.licensePlate.trim().toUpperCase();
+        const normPlate = normalizePlateKey(res.licensePlate);
         setAutoCreatedSession({ sessionId: res.sessionId!, plate: normPlate });
-        issueWalkInTicket(res.sessionId!, normPlate);
+        issueWalkInTicket(res.sessionId!);
         setActivePlatesInLot((prev) => new Set(prev).add(normPlate));
         setSimulatorRefreshTick((t) => t + 1);
       }
 
-      if (!res.licensePlate || res.confidence === 0) {
+      const isLowConfidence = res.confidence > 0
+        ? res.confidence < 80
+        : !res.autoAccepted && res.status !== 'valid';
+
+      if (!res.licensePlate) {
         setCheckInState('error');
         toast.warning(
           res.errorMessage ||
           'Chưa đọc rõ biển số tự động, vui lòng kiểm tra hoặc nhập biển số.'
         );
       } else if (res.isParkedInOtherLot) {
-        setCheckInState(res.confidence < 80 ? 'low_confidence' : 'success');
+        setCheckInState(isLowConfidence ? 'low_confidence' : 'success');
         toast.error(
           res.errorMessage || formatOtherLotMessage(res.licensePlate, res.activeLotName),
           { duration: 6000 }
         );
-      } else if (res.barrierOpened) {
+      } else if (isTooEarlyBooking) {
+        setCheckInState('low_confidence');
+        toast.warning('Xe chưa đến giờ booking', {
+          description: res.bookingMessage || 'Xe này đến quá sớm so với giờ đặt chỗ.',
+          duration: 6000,
+        });
+      } else if (res.barrierOpened === true) {
         setCheckInState('success');
         if (res.errorMessage) {
           toast.warning(res.errorMessage);
@@ -351,7 +497,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
             description: `Xe ${res.licensePlate} được phép vào bãi.`,
           });
         }
-      } else if (res.confidence < 80) {
+      } else if (isLowConfidence) {
         setCheckInState('low_confidence');
         toast.warning(
           res.errorMessage || 'Độ tin cậy thấp, vui lòng kiểm tra lại biển số.'
@@ -360,8 +506,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         setCheckInState('success');
         if (res.errorMessage) {
           toast.warning(res.errorMessage);
+        } else if (res.barrierOpened === false && res.barrierMessage) {
+          toast.info(res.barrierMessage, {
+            description: `Xe ${res.licensePlate}${res.assignedSlot ? ` (Ô ${res.assignedSlot})` : ''}`,
+          });
         } else if (resolvedTicketType === 'Đặt trước' || resolvedTicketType === 'Vé tháng') {
-          const ticketLabel = resolvedTicketType === 'Đặt trước' ? 'Booking' : 'Vé tháng';
+          const ticketLabel = resolvedTicketType === 'Đặt trước' ? 'đặt trước' : 'vé tháng';
           toast.success(
             `Đã nhận diện xe ${ticketLabel}: ${res.licensePlate}${res.assignedSlot ? ` (Ô ${res.assignedSlot})` : ''}`
           );
@@ -370,6 +520,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         }
       }
     } catch (err) {
+      if (capturedGen !== lotGenerationRef.current) return;
       const lotMessage = lotAccessErrorMessage(err);
       if (lotMessage) {
         setCheckInState('empty');
@@ -404,10 +555,14 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   // Chỉ hiện ảnh ở phần xe vào nếu phiên xe vào thật sự có tồn tại trong hệ thống
   const handleUploadCheckOut = async (file: File) => {
     if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+    if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
     const requestId = ++checkoutRequestRef.current;
+    const capturedGen = lotGenerationRef.current;
     const localUrl = URL.createObjectURL(file);
     setCheckOutFile(file.name);
     setCheckOutRawFile(file);
+    setCheckoutReceipt(null);
+    setTicketLookupError(null);
     setCheckOutState('processing');
     setCheckOutData({
       ...EMPTY_RESULT,
@@ -419,7 +574,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
     try {
       const res = await checkinService.recognizeVehiclePlate(file, 'checkout', effectiveLotId);
-      if (requestId !== checkoutRequestRef.current) return;
+      if (requestId !== checkoutRequestRef.current || capturedGen !== lotGenerationRef.current) return;
 
       setCheckOutData({
         ...res,
@@ -430,7 +585,11 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         entryCroppedPlateUrl: res.entryCroppedPlateUrl || '',
       });
 
-      if (!res.licensePlate || res.confidence === 0) {
+      const isOutLowConfidence = res.confidence > 0
+        ? res.confidence < 80
+        : !res.autoAccepted && res.status !== 'valid';
+
+      if (!res.licensePlate) {
         setCheckOutState('error');
         toast.warning(
           res.errorMessage ||
@@ -448,7 +607,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           res.errorMessage ||
           `Không tìm thấy dữ liệu xe vào trong bãi cho biển số ${res.licensePlate}.`
         );
-      } else if (res.confidence < 80) {
+      } else if (isOutLowConfidence) {
         setCheckOutState('low_confidence');
         toast.warning(
           res.errorMessage || 'Cần kiểm tra đối chiếu biển số xe ra.'
@@ -458,7 +617,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         toast.success(`Đã đối chiếu khớp biển số xe ra: ${res.licensePlate}`);
       }
     } catch (err) {
-      if (requestId !== checkoutRequestRef.current) return;
+      if (requestId !== checkoutRequestRef.current || capturedGen !== lotGenerationRef.current) return;
       const lotMessage = lotAccessErrorMessage(err);
       if (lotMessage) {
         clearCheckOutLane();
@@ -494,11 +653,30 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       return;
     }
 
+    if (patch.licensePlate !== undefined) {
+      setTicketLookupError(null);
+      if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
+    }
+    if (plate) {
+      setCheckoutReceipt(null);
+    }
+    const becomingActive = checkOutState === 'empty' && Boolean(plate);
+    const nowVn = becomingActive ? formatNowVnDateTime() : null;
+    if (becomingActive) {
+      setCheckOutState('low_confidence');
+    }
+
     if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
     const requestId = ++checkoutRequestRef.current;
     setCheckOutData((curr) => ({
       ...curr,
       ...patch,
+      ...(nowVn
+        ? {
+            checkOutDate: curr.checkOutDate && curr.checkOutDate !== '--' ? curr.checkOutDate : nowVn.date,
+            checkOutTime: curr.checkOutTime && curr.checkOutTime !== '--:--:--' ? curr.checkOutTime : nowVn.time,
+          }
+        : {}),
       sessionId: undefined,
       reservationId: undefined,
       ticketType: undefined,
@@ -514,9 +692,10 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     }));
 
     if (plate.length < 5) return;
+    const capturedGen = lotGenerationRef.current;
     lookupTimerRef.current = setTimeout(async () => {
       const found = await checkinService.lookupActiveSessionByPlate(plate, effectiveLotId);
-      if (!found || requestId !== checkoutRequestRef.current) return;
+      if (!found || requestId !== checkoutRequestRef.current || capturedGen !== lotGenerationRef.current) return;
       setCheckOutData((curr) => ({
         ...curr,
         sessionId: found.id,
@@ -535,39 +714,121 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     }, 350);
   };
 
-  // US-5.5: xe tìm được bằng số vé -> đưa biển số lúc vào sang làn ra (khi AI đọc sai hoặc chưa chụp ảnh làn ra).
-  const handleUseTicketForCheckOut = (plate: string, ticketNumber?: string) => {
-    if (checkOutState === 'empty' || checkOutState === 'error') {
-      const parts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Ho_Chi_Minh',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false,
-      }).formatToParts(new Date());
-      const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
-      setCheckOutState('low_confidence');
+  const hasVehicleInCheckOut = Boolean(
+    checkOutData.sessionId ||
+    checkOutData.entryLicensePlate.trim() ||
+    checkOutData.licensePlate.trim()
+  );
+
+  // US-5.5: Tra cứu trực tiếp tại Làn Ra bằng số vé (6 ký tự cuối hoặc cả mã SES-...)
+  const handleLookupCheckOutByTicket = async (overrideCode?: string) => {
+    if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
+    const code = (overrideCode ?? exitCode).trim();
+    if (!code) return;
+    if (!effectiveLotId) {
+      setTicketLookupError('Chưa chọn bãi đỗ đang trực.');
+      return;
+    }
+
+    if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+    const requestId = ++checkoutRequestRef.current;
+    const capturedGen = lotGenerationRef.current;
+    setLookingUpTicket(true);
+    setTicketLookupError(null);
+
+    try {
+      const found = await checkinService.lookupActiveSessionByTicket(code, effectiveLotId);
+      if (requestId !== checkoutRequestRef.current || capturedGen !== lotGenerationRef.current) return;
+      if (!found) {
+        setTicketLookupError('Không có xe nào đang gửi với số vé này. Kiểm tra lại số vé, hoặc gõ đủ cả mã SES-...');
+        return;
+      }
+
+      const nowVn = formatNowVnDateTime();
+      setCheckoutReceipt(null);
+      if (checkOutState === 'empty' || checkOutState === 'error') {
+        setCheckOutState('low_confidence');
+      }
       setCheckOutData((curr) => ({
         ...curr,
-        checkOutDate: `${part('day')}-${part('month')}-${part('year')}`,
-        checkOutTime: `${part('hour')}:${part('minute')}:${part('second')}`,
+        sessionId: found.id,
+        reservationId: found.reservationId,
+        ticketType: found.ticketType || WALK_IN,
+        licensePlate: found.entryLicensePlate,
+        entryLicensePlate: found.entryLicensePlate,
+        entryFullImageUrl: found.entryFullImageUrl,
+        entryCroppedPlateUrl: found.entryCroppedPlateUrl,
+        checkInDate: found.checkInDate,
+        checkInTime: found.checkInTime,
+        checkOutDate: curr.checkOutDate && curr.checkOutDate !== '--' ? curr.checkOutDate : nowVn.date,
+        checkOutTime: curr.checkOutTime && curr.checkOutTime !== '--:--:--' ? curr.checkOutTime : nowVn.time,
+        assignedSlot: found.assignedSlotCode,
+        totalDuration: found.totalDuration,
+        feeUnavailable: true,
+        isParkedInOtherLot: false,
+        status: 'needs_review',
       }));
+      if (found.sessionCode) {
+        setExitCode(found.sessionCode);
+      }
+      toast.info(`Đã tìm thấy xe ${found.entryLicensePlate} (Ô ${found.assignedSlotCode}). Đối chiếu biển số thật của xe trước khi xác nhận.`);
+    } catch (err) {
+      if (requestId !== checkoutRequestRef.current || capturedGen !== lotGenerationRef.current) return;
+      setTicketLookupError(
+        err instanceof Error && err.message ? err.message : 'Không tìm được xe theo số vé.'
+      );
+    } finally {
+      if (requestId === checkoutRequestRef.current && capturedGen === lotGenerationRef.current) {
+        setLookingUpTicket(false);
+      }
     }
-    handleCheckOutFormChange({ licensePlate: plate });
-    if (ticketNumber) setExitCode(ticketNumber);
-    laneCheckOutRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    toast.info(`Đã đưa xe ${plate} sang làn ra. Đối chiếu biển số thật của xe trước khi xác nhận.`);
+  };
+
+  const handleExitCodeChange = (val: string) => {
+    setExitCode(val);
+    setTicketLookupError(null);
+    if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
+
+    if (hasVehicleInCheckOut || checkOutState === 'processing') return;
+    const trimmed = val.trim();
+    if (trimmed.length < 6 || !effectiveLotId) return;
+
+    ticketLookupTimerRef.current = setTimeout(() => {
+      void handleLookupCheckOutByTicket(trimmed);
+    }, 300);
   };
 
   // Khi nhân viên sửa biển số ở Làn Vào -> tự động tra cứu xem xe có Booking / Vé tháng đang hiệu lực không
   const handleCheckInFormChange = (patch: Partial<RecognitionResult>) => {
+    if (patch.licensePlate !== undefined) {
+      setEarlyBookingPreview(null);
+    }
     const clearOtherLot = patch.licensePlate !== undefined
-      ? { isParkedInOtherLot: undefined, activeLotName: undefined }
+      ? {
+          isParkedInOtherLot: undefined,
+          activeLotName: undefined,
+          bookingWarningCode: undefined,
+          bookingMessage: undefined,
+        }
       : {};
-    setCheckInData((prev) => ({ ...prev, ...patch, ...clearOtherLot }));
+    const hasDirectEntry = Boolean(patch.licensePlate?.trim() || patch.assignedSlot?.trim());
+    const becomingActive = checkInState === 'empty' && hasDirectEntry;
+    const nowVn = becomingActive ? formatNowVnDateTime() : null;
+    if (becomingActive) {
+      setCheckInState('low_confidence');
+    }
+    setCheckInData((prev) => ({
+      ...prev,
+      ...patch,
+      ...clearOtherLot,
+      ...(nowVn
+        ? {
+            checkInDate: prev.checkInDate && prev.checkInDate !== '--' ? prev.checkInDate : nowVn.date,
+            checkInTime: prev.checkInTime && prev.checkInTime !== '--:--:--' ? prev.checkInTime : nowVn.time,
+            ticketType: prev.ticketType || WALK_IN,
+          }
+        : {}),
+    }));
     if (patch.licensePlate === undefined) return;
 
     if (checkInLookupTimerRef.current) clearTimeout(checkInLookupTimerRef.current);
@@ -578,6 +839,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         ...curr,
         ticketType: 'Vãng lai',
         reservationId: undefined,
+        bookingWarningCode: undefined,
+        bookingMessage: undefined,
       }));
       return;
     }
@@ -585,9 +848,10 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       return;
     }
 
+    const capturedGen = lotGenerationRef.current;
     checkInLookupTimerRef.current = setTimeout(async () => {
       const lookup = await checkinService.lookupBookingForCheckIn(trimmed, effectiveLotId);
-      if (!lookup || latestCheckInPlateRef.current !== trimmed) return;
+      if (!lookup || capturedGen !== lotGenerationRef.current || latestCheckInPlateRef.current !== trimmed) return;
 
       if (lookup.isParkedInOtherLot) {
         setCheckInData((curr) => ({
@@ -596,6 +860,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           activeLotName: lookup.activeLotName || undefined,
           ticketType: 'Vãng lai',
           reservationId: undefined,
+          bookingWarningCode: undefined,
+          bookingMessage: undefined,
         }));
         toast.error(
           formatOtherLotMessage(trimmed, lookup.activeLotName, lookup.activeSlotCode),
@@ -609,25 +875,45 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           reservationId: lookup.reservationId || undefined,
           isParkedInOtherLot: false,
           activeLotName: undefined,
+          bookingWarningCode: undefined,
+          bookingMessage: undefined,
         }));
       } else {
+        const isTooEarly =
+          lookup.bookingWarningCode === 'TOO_EARLY' ||
+          Boolean(lookup.bookingMessage && lookup.bookingMessage.toLowerCase().includes('chỉ được vào sớm'));
+        const earlyTicketType =
+          lookup.ticketType ||
+          (lookup.bookingMessage?.toLowerCase().startsWith('vé tháng') ? 'Vé tháng' : 'Đặt trước');
         setCheckInData((curr) => ({
           ...curr,
-          ticketType: 'Vãng lai',
-          reservationId: undefined,
+          ticketType: isTooEarly ? earlyTicketType : 'Vãng lai',
+          assignedSlot: isTooEarly && lookup.slotCode ? lookup.slotCode : curr.assignedSlot,
+          reservationId: isTooEarly ? (lookup.reservationId || undefined) : undefined,
           isParkedInOtherLot: false,
           activeLotName: undefined,
+          bookingWarningCode: isTooEarly ? 'TOO_EARLY' : lookup.bookingWarningCode || undefined,
+          bookingMessage: lookup.bookingMessage || undefined,
         }));
+        if (isTooEarly) {
+          setCheckInState('low_confidence');
+          toast.warning('Xe chưa đến giờ booking', {
+            description: lookup.bookingMessage || 'Xe này đến quá sớm so với giờ đặt chỗ.',
+            duration: 6000,
+          });
+        }
       }
     }, 300);
   };
 
   // Prefill the check-in lane from a looked-up paid booking; the staff still reviews and confirms.
   const handleUseBookingForCheckIn = (b: BookingReservation) => {
-    const now = new Date();
-    const p2 = (n: number) => String(n).padStart(2, '0');
+    const nowVn = formatNowVnDateTime();
+    const earlyMsg = isBookingTooEarlyForCheckIn(b);
     setCheckInFile(null);
     setCheckInRawFile(null);
+    setEarlyBookingConfirmOpen(false);
+    setEarlyBookingPreview(b);
     setCheckInState('low_confidence');
     setCheckInData({
       ...EMPTY_RESULT,
@@ -637,30 +923,48 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       reservationId: b.id,
       isParkedInOtherLot: undefined,
       activeLotName: undefined,
-      checkInDate: `${p2(now.getDate())}-${p2(now.getMonth() + 1)}-${now.getFullYear()}`,
-      checkInTime: `${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`,
+      bookingWarningCode: earlyMsg ? 'TOO_EARLY' : undefined,
+      bookingMessage: earlyMsg ?? undefined,
+      checkInDate: nowVn.date,
+      checkInTime: nowVn.time,
       status: 'needs_review',
     });
-    toast.info(`Đã điền sẵn biển số và ô đỗ từ vé ${b.bookingCode}. Kiểm tra rồi xác nhận check-in.`);
+    if (earlyMsg) {
+      toast.warning('Xe chưa đến giờ booking', {
+        description: `${earlyMsg} Hãy xác nhận kỹ nếu vẫn muốn cho xe vào sớm.`,
+        duration: 6000,
+      });
+    } else {
+      toast.info(`Đã điền sẵn biển số và ô đỗ từ vé ${b.bookingCode}. Kiểm tra rồi xác nhận check-in.`);
+    }
   };
 
   // Xác nhận Check-in -> [POST /api/v1/sessions/check-in] -> Thông báo Sonner & quay về trạng thái upload ảnh
-  const handleConfirmCheckIn = async () => {
+  const handleConfirmCheckIn = async (bypassEarlyWarning = false) => {
     if (!checkInData.licensePlate.trim()) return;
     if (!checkInData.assignedSlot.trim()) {
       toast.error('Vui lòng chọn hoặc nhập ô đỗ hợp lệ trước khi xác nhận.');
       return;
     }
+    if (!bypassEarlyWarning && isTooEarlyCheckInData(checkInData)) {
+      setEarlyBookingConfirmOpen(true);
+      return;
+    }
+    setEarlyBookingConfirmOpen(false);
 
     const plateTrimmed = checkInData.licensePlate.trim();
+    const plateNorm = normalizePlateKey(plateTrimmed);
+    const capturedLotId = effectiveLotId || '';
+    const capturedGen = lotGenerationRef.current;
     // US-5.5: Walk-in session was already persisted during recognize; avoid duplicate /check-in (409 Conflict).
-    if (autoCreatedSession && autoCreatedSession.plate.toUpperCase() === plateTrimmed.toUpperCase()) {
+    if (autoCreatedSession && normalizePlateKey(autoCreatedSession.plate) === plateNorm) {
       lastConfirmedEntryRef.current = {
+        lotId: capturedLotId,
         plate: plateTrimmed,
         fullImageUrl: checkInData.fullImageUrl,
         croppedPlateUrl: checkInData.croppedPlateUrl,
       };
-      setActivePlatesInLot((prev) => new Set(prev).add(plateTrimmed.toUpperCase()));
+      setActivePlatesInLot((prev) => new Set(prev).add(plateNorm));
       setSimulatorRefreshTick((t) => t + 1);
       toast.success(`Xe ${plateTrimmed} đã vào bãi (Ô ${checkInData.assignedSlot}). Sẵn sàng đón xe tiếp theo.`);
       clearCheckInLane();
@@ -683,20 +987,22 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         staffName: staffFullName,
         lotId: effectiveLotId,
       });
+      if (capturedGen !== lotGenerationRef.current) return;
       if (res.success) {
+        const confirmedPlate = res.session?.entryLicensePlate || plateTrimmed;
         if (res.session?.id && !checkInData.reservationId && (checkInData.ticketType || WALK_IN) === WALK_IN) {
-          issueWalkInTicket(res.session.id, res.session.entryLicensePlate || plateTrimmed);
+          issueWalkInTicket(res.session.id);
         }
         lastConfirmedEntryRef.current = {
-          plate:
-            res.session?.entryLicensePlate || plateTrimmed,
+          lotId: capturedLotId,
+          plate: confirmedPlate,
           fullImageUrl:
             res.session?.entryFullImageUrl || checkInData.fullImageUrl,
           croppedPlateUrl:
             res.session?.entryCroppedPlateUrl || checkInData.croppedPlateUrl,
         };
         setActivePlatesInLot((prev) =>
-          new Set(prev).add(plateTrimmed.toUpperCase())
+          new Set(prev).add(normalizePlateKey(confirmedPlate) || plateNorm)
         );
         setSimulatorRefreshTick((t) => t + 1);
         setCheckInAlreadyInLot(true);
@@ -718,6 +1024,11 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   // Xác nhận Check-out -> [POST /api/v1/sessions/check-out] -> Thông báo Sonner & quay về trạng thái upload ảnh
   const handleConfirmCheckOut = async (confirmPlateMismatch = false, lostTicketReason?: string) => {
     if (!checkOutData.licensePlate.trim()) return;
+    const exitPlateRaw = checkOutData.licensePlate.trim().toUpperCase();
+    const entryPlateRaw = checkOutData.entryLicensePlate.trim().toUpperCase();
+    const exitPlateNorm = normalizePlateKey(checkOutData.licensePlate);
+    const entryPlateNorm = normalizePlateKey(checkOutData.entryLicensePlate);
+    const capturedGen = lotGenerationRef.current;
     setPlateMismatchPrompt(false);
     if (lostTicketReason) setLostTicketOpen(false);
     lostTicketReasonRef.current = lostTicketReason;
@@ -744,27 +1055,50 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         exitTicketCode: lostTicketReason ? undefined : exitCode,
         lostTicketReason,
       });
+      if (capturedGen !== lotGenerationRef.current) return;
       if (res.plateMismatch) {
         setPlateMismatchPrompt(true);
         return;
       }
       if (res.success) {
+        const matchesCheckedOut = (candidate?: string | null) => {
+          const norm = normalizePlateKey(candidate);
+          return Boolean(norm && (norm === exitPlateNorm || norm === entryPlateNorm));
+        };
         setActivePlatesInLot((prev) => {
           const next = new Set(prev);
-          next.delete(checkOutData.licensePlate.trim().toUpperCase());
-          next.delete(checkOutData.entryLicensePlate.trim().toUpperCase());
+          if (exitPlateRaw) next.delete(exitPlateRaw);
+          if (entryPlateRaw) next.delete(entryPlateRaw);
+          if (exitPlateNorm) next.delete(exitPlateNorm);
+          if (entryPlateNorm) next.delete(entryPlateNorm);
           return next;
         });
+        if (lastConfirmedEntryRef.current && matchesCheckedOut(lastConfirmedEntryRef.current.plate)) {
+          lastConfirmedEntryRef.current = null;
+        }
+        setAutoCreatedSession((curr) => (curr && matchesCheckedOut(curr.plate) ? null : curr));
+        if (matchesCheckedOut(checkInData.licensePlate)) {
+          setCheckInAlreadyInLot(false);
+        }
         setSimulatorRefreshTick((t) => t + 1);
-        toast.success(res.message);
         const session = res.session;
-        setCheckoutReceipt(session && session.totalFee > 0 ? {
-          sessionId: session.id,
-          plate: checkOutData.licensePlate,
-          amount: session.totalFee,
-          lotId: effectiveLotId,
-          paid: false,
-        } : null);
+        if (session?.feePendingReconciliation) {
+          toast.warning(res.message);
+          setCheckoutReceipt(null);
+        } else {
+          if (session?.slotReleased === false) {
+            toast.warning(res.message);
+          } else {
+            toast.success(res.message);
+          }
+          setCheckoutReceipt(session && session.totalFee > 0 ? {
+            sessionId: session.id,
+            plate: checkOutData.licensePlate,
+            amount: session.totalFee,
+            lotId: effectiveLotId,
+            paid: false,
+          } : null);
+        }
         clearCheckOutLane();
       } else {
         toast.error(res.message);
@@ -841,22 +1175,18 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
               </div>
             )}
             <ReservationLookupPanel lotId={effectiveLotId} onUseForCheckIn={handleUseBookingForCheckIn} />
-            <WalkInTicketPanel
-              lotId={effectiveLotId}
-              issued={issuedTickets}
-              onOpenTicket={(sessionId) => setTicketDialog({ sessionId, onlyWalkIn: false })}
-              onUseForCheckOut={handleUseTicketForCheckOut}
-            />
-            <GateCameraSimulatorBar
-              lotId={effectiveLotId}
-              lotName={currentLot?.name}
-              activePlatesInLot={Array.from(activePlatesInLot)}
-              refreshTrigger={simulatorRefreshTick}
-              isBusyIn={checkInState === 'processing' || submittingIn}
-              isBusyOut={checkOutState === 'processing' || submittingOut}
-              onSimulateCheckInFile={handleUploadCheckIn}
-              onSimulateCheckOutFile={handleUploadCheckOut}
-            />
+            {isGateSimulatorEnabled && (
+              <GateCameraSimulatorBar
+                lotId={effectiveLotId}
+                lotName={currentLot?.name}
+                activePlatesInLot={Array.from(activePlatesInLot)}
+                refreshTrigger={simulatorRefreshTick}
+                isBusyIn={checkInState === 'processing' || submittingIn}
+                isBusyOut={checkOutState === 'processing' || submittingOut}
+                onSimulateCheckInFile={handleUploadCheckIn}
+                onSimulateCheckOutFile={handleUploadCheckOut}
+              />
+            )}
             <CashRefundPanel lotId={effectiveLotId} />
             {/* Thanh chuyển nhanh giữa 2 làn trên thiết bị di động / máy tính bảng (< lg) */}
             <div className="flex lg:hidden items-center justify-center gap-2 p-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-main)] shrink-0 shadow-xs">
@@ -941,6 +1271,15 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     onSelectNew={() => uploadZoneInRef.current?.triggerPicker()}
                     onClear={clearCheckInLane}
                     isAlreadyInLot={checkInAlreadyInLot}
+                    onViewEarlyBookingDetail={
+                      isTooEarlyCheckInData(checkInData) && (checkInData.reservationId || earlyBookingPreview)
+                        ? () =>
+                            setEarlyBookingDetailTarget({
+                              reservationId: checkInData.reservationId || earlyBookingPreview?.id,
+                              booking: earlyBookingPreview,
+                            })
+                        : undefined
+                    }
                   />
 
                   <ActionBar
@@ -950,11 +1289,11 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     isSubmitting={submittingIn}
                     confirmLabelOverride={
                       autoCreatedSession &&
-                      checkInData.licensePlate?.trim().toUpperCase() === autoCreatedSession.plate
+                      normalizePlateKey(checkInData.licensePlate) === normalizePlateKey(autoCreatedSession.plate)
                         ? 'Hoàn tất & Đón xe tiếp theo'
                         : undefined
                     }
-                    onConfirm={handleConfirmCheckIn}
+                    onConfirm={() => void handleConfirmCheckIn()}
                     onCancel={clearCheckInLane}
                   />
                 </div>
@@ -974,37 +1313,46 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
 
                 <div className="flex-1 min-h-0 p-2.5 sm:p-3.5 flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
                   {/* Vùng ảnh cố định kích thước khung theo chiều cao màn hình */}
-                  <div className="w-full flex-1 min-h-[210px] sm:min-h-[250px] lg:min-h-0 overflow-hidden flex flex-col gap-1.5">
-                    <UploadZone
-                      ref={uploadZoneOutRef}
-                      laneLabel="Ảnh Làn Ra"
-                      previewUrl={
-                        checkOutState === 'empty' || !checkOutData.fullImageUrl
-                          ? null
-                          : checkOutData.fullImageUrl
-                      }
-                      fileName={checkOutFile}
-                      isProcessing={checkOutState === 'processing'}
-                      onFileSelect={handleUploadCheckOut}
-                      onReprocess={handleReprocessCheckOut}
-                      onClear={clearCheckOutLane}
-                    />
-
-                    {checkOutState !== 'empty' &&
+                  {(() => {
+                    const hasCheckOutVisual =
+                      checkOutState !== 'empty' &&
                       (Boolean(checkOutData.fullImageUrl) ||
                         Boolean(checkOutData.entryFullImageUrl) ||
-                        Boolean(checkOutData.croppedPlateUrl)) && (
-                        <ImageResultPair
-                          mode="checkout"
-                          uiState={checkOutState}
-                          fullImageUrl={checkOutData.fullImageUrl}
-                          croppedPlateUrl={checkOutData.croppedPlateUrl}
-                          entryFullImageUrl={checkOutData.entryFullImageUrl}
-                          entryCroppedPlateUrl={checkOutData.entryCroppedPlateUrl}
-                          confidence={checkOutData.confidence}
+                        Boolean(checkOutData.croppedPlateUrl));
+                    return (
+                      <div className="w-full flex-1 min-h-[210px] sm:min-h-[250px] lg:min-h-0 overflow-hidden flex flex-col gap-1.5">
+                        <UploadZone
+                          ref={uploadZoneOutRef}
+                          laneLabel="Ảnh Làn Ra"
+                          previewUrl={
+                            hasCheckOutVisual
+                              ? checkOutData.fullImageUrl ||
+                                checkOutData.entryFullImageUrl ||
+                                checkOutData.croppedPlateUrl ||
+                                null
+                              : null
+                          }
+                          fileName={checkOutFile}
+                          isProcessing={checkOutState === 'processing'}
+                          onFileSelect={handleUploadCheckOut}
+                          onReprocess={handleReprocessCheckOut}
+                          onClear={clearCheckOutLane}
                         />
-                      )}
-                  </div>
+
+                        {hasCheckOutVisual && (
+                          <ImageResultPair
+                            mode="checkout"
+                            uiState={checkOutState}
+                            fullImageUrl={checkOutData.fullImageUrl}
+                            croppedPlateUrl={checkOutData.croppedPlateUrl}
+                            entryFullImageUrl={checkOutData.entryFullImageUrl}
+                            entryCroppedPlateUrl={checkOutData.entryCroppedPlateUrl}
+                            confidence={checkOutData.confidence}
+                          />
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <VehicleInfoForm
                     mode="checkout"
@@ -1041,15 +1389,22 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     </div>
                   ) : (
                     <>
-                    {checkOutState !== 'empty' && (
-                      <ExitCodeField
-                        ticketType={checkOutData.ticketType}
-                        value={exitCode}
-                        onChange={setExitCode}
-                        onLostTicket={() => setLostTicketOpen(true)}
-                        disabled={submittingOut || !checkOutData.licensePlate.trim()}
-                      />
-                    )}
+                    <ExitCodeField
+                      ticketType={checkOutState === 'empty' ? undefined : checkOutData.ticketType}
+                      value={exitCode}
+                      onChange={handleExitCodeChange}
+                      onLookupTicket={!hasVehicleInCheckOut ? () => void handleLookupCheckOutByTicket() : undefined}
+                      lookingUp={lookingUpTicket}
+                      lookupError={ticketLookupError}
+                      onLostTicket={() => setLostTicketOpen(true)}
+                      disabled={submittingOut || checkOutState === 'processing'}
+                      lostTicketDisabled={
+                        submittingOut ||
+                        checkOutState === 'empty' ||
+                        checkOutState === 'processing' ||
+                        !checkOutData.licensePlate.trim()
+                      }
+                    />
                     <ActionBar
                       mode="checkout"
                       uiState={checkOutState}
@@ -1080,6 +1435,31 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           busy={submittingOut}
           onConfirm={(reason) => handleConfirmCheckOut(false, reason)}
           onClose={() => setLostTicketOpen(false)}
+        />
+      )}
+      <BookingDetailModal
+        isOpen={Boolean(earlyBookingDetailTarget)}
+        viewerRole="staff"
+        booking={earlyBookingDetailTarget?.booking}
+        bookingId={earlyBookingDetailTarget?.reservationId}
+        onClose={() => setEarlyBookingDetailTarget(null)}
+      />
+      {earlyBookingConfirmOpen && (
+        <ConfirmDialog
+          title="Xe chưa đến giờ booking"
+          message={
+            checkInData.bookingMessage
+              ? `${checkInData.bookingMessage} Bạn có chắc chắn muốn check-in cho xe này không?`
+              : 'Xe này chưa đến giờ booking. Bạn có chắc chắn muốn check-in cho xe này không?'
+          }
+          confirmLabel="Vẫn check-in"
+          danger
+          busy={submittingIn}
+          onConfirm={() => {
+            setEarlyBookingConfirmOpen(false);
+            void handleConfirmCheckIn(true);
+          }}
+          onClose={() => setEarlyBookingConfirmOpen(false)}
         />
       )}
       {plateMismatchPrompt && (

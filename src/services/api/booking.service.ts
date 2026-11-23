@@ -186,6 +186,9 @@ export interface BackendReservationDto {
   refundAmount?: number | null;
   refundChannel?: string | null;
   bookingType?: string; // "Hourly" | "Monthly"
+  customerName?: string | null;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
 }
 
 /**
@@ -313,6 +316,9 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
     bookingType: isMonthly ? 'monthly' : 'hourly',
     createdAt: dto.createdAt || undefined,
     confirmedAt: dto.confirmedAt || undefined,
+    customerName: dto.customerName || undefined,
+    customerPhone: dto.customerPhone || undefined,
+    customerEmail: dto.customerEmail || undefined,
     cancelledAt: dto.cancelledAt || undefined,
     cancellationRefundPercent,
     refundAmount: dto.refundAmount ?? null,
@@ -453,8 +459,8 @@ export const getBookingTimeRangeMs = (item: {
 /**
  * Returns the effective lifecycle status for history display:
  * - 'pending_payment': unpaid and within payment expiry countdown
- * - 'confirmed': payment confirmed, before the scheduled start time
- * - 'active': paid booking currently within [startTime, endTime]
+ * - 'confirmed': payment confirmed, waiting for vehicle check-in ("Chờ gửi xe")
+ * - 'active': vehicle has checked into the parking lot ("Đang hoạt động")
  * - 'expired': expired or finished paid booking (past end time)
  * - 'canceled': user canceled OR overdue/expired unpaid payment hold
  */
@@ -481,12 +487,13 @@ export const getEffectiveBookingStatus = (
     return 'expired';
   }
 
-  const { startMs, endMs } = getBookingTimeRangeMs(item);
+  if (item.status === 'active') {
+    return 'active';
+  }
+
+  const { endMs } = getBookingTimeRangeMs(item);
   if (!isNaN(endMs) && nowMs > endMs) {
     return 'expired';
-  }
-  if (item.status === 'active' || (!isNaN(startMs) && nowMs >= startMs)) {
-    return 'active';
   }
   return 'confirmed';
 };
@@ -604,7 +611,7 @@ export const bookingService = {
     isGraceApplied: boolean;
   } {
     if (bookingType === 'monthly') {
-      const monthlyFee = pricing?.monthlyFee && pricing.monthlyFee > 0 ? pricing.monthlyFee : 1600000;
+      const monthlyFee = pricing?.monthlyFee && pricing.monthlyFee > 0 ? pricing.monthlyFee : 0;
       return {
         estimatedParkingFee: monthlyFee,
         overnightFee: 0,
@@ -708,23 +715,35 @@ export const bookingService = {
     const resolvedLotId = await ParkingLotService.resolveLotId(dto.lotId);
 
     // Resolve slotId via availability endpoint if not provided as Guid
-    let resolvedSlotId: string | null = (dto as any).slotId || null;
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const explicitSlotId = dto.slotId?.trim();
+    let resolvedSlotId: string | null =
+      explicitSlotId && UUID_REGEX.test(explicitSlotId) ? explicitSlotId : null;
 
     if (!resolvedSlotId && dto.slotCode?.trim() && resolvedLotId) {
+      const hasFloorFilter = typeof dto.floorNumber === 'number' && Number.isFinite(dto.floorNumber);
+      const floorQuery = hasFloorFilter ? `&floor=${encodeURIComponent(String(dto.floorNumber))}` : '';
       const availRes = await apiClient.get<BookableSlotDto[] | { data?: BookableSlotDto[] }>(
-        `/reservations/availability?lotId=${encodeURIComponent(resolvedLotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}`
+        `/reservations/availability?lotId=${encodeURIComponent(resolvedLotId)}&startTime=${encodeURIComponent(startTimeUtc)}&endTime=${encodeURIComponent(endTimeUtc)}${floorQuery}`
       );
       const freeSlots = unwrapArrayResponse<BookableSlotDto>(availRes);
+      const targetUpper = dto.slotCode.trim().toUpperCase();
       const targetCode = normalizeBookingSlotCode(dto.slotCode);
-      const matched = freeSlots.find(
+      const codeMatches = freeSlots.filter(
         (s) =>
-          s.slotCode.trim().toUpperCase() === dto.slotCode.trim().toUpperCase() ||
+          s.slotCode.trim().toUpperCase() === targetUpper ||
           normalizeBookingSlotCode(s.slotCode) === targetCode
       );
-      if (!matched) {
+      const matches = hasFloorFilter
+        ? codeMatches.filter((s) => typeof s.floorNumber !== 'number' || s.floorNumber === dto.floorNumber)
+        : codeMatches;
+      if (matches.length > 1) {
+        throw new Error('Có nhiều ô trùng mã ở các tầng khác nhau. Vui lòng quay lại sơ đồ bãi để chọn đúng tầng và ô.');
+      }
+      if (matches.length === 0) {
         throw new Error('Ô này đã có người đặt trong khung giờ bạn chọn. Vui lòng chọn ô khác.');
       }
-      resolvedSlotId = matched.id;
+      resolvedSlotId = matches[0].id;
     }
 
     if (!resolvedSlotId && dto.slotCode?.trim()) {

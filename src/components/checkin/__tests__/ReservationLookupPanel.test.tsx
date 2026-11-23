@@ -111,4 +111,47 @@ describe('ReservationLookupPanel', () => {
     fireEvent.change(screen.getByLabelText('Mã vé hoặc biển số'), { target: { value: 'RES-1' } });
     expect((screen.getByRole('button', { name: 'Tra cứu' }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('recognizes SUB- and BK- QR codes as code lookups and blocks cancelled, expired, and wrong-lot bookings', async () => {
+    const lookup = vi.spyOn(bookingService, 'lookupReservations').mockResolvedValue([
+      { ...confirmed, id: 'sub-1', bookingCode: 'SUB-888', bookingType: 'monthly', status: 'confirmed', paymentStatus: 'paid', lotId: 'lot-1' },
+      { ...confirmed, id: 'c1', bookingCode: 'RES-CANCELED', status: 'canceled', paymentStatus: 'paid', lotId: 'lot-1' },
+      { ...confirmed, id: 'e1', bookingCode: 'BK-EXPIRED', status: 'expired', endDate: '2020-01-01', endTime: '00:00', paymentStatus: 'paid', lotId: 'lot-1' },
+      { ...confirmed, id: 'w1', bookingCode: 'RES-OTHERLOT', status: 'confirmed', paymentStatus: 'paid', lotId: 'lot-other' },
+    ]);
+    const use = vi.fn();
+    render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={use} />);
+    open();
+
+    submitQuery('sub-888');
+    expect(lookup).toHaveBeenCalledWith('lot-1', { code: 'SUB-888' });
+    await screen.findByText(/SUB-888/);
+
+    submitQuery('bk-expired');
+    expect(lookup).toHaveBeenCalledWith('lot-1', { code: 'BK-EXPIRED' });
+
+    const prefillButtons = screen.getAllByRole('button', { name: 'Dùng cho check-in' });
+    expect(prefillButtons).toHaveLength(1);
+    expect(screen.getByText('Vé đã bị hủy')).toBeDefined();
+    expect(screen.getByText('Vé đã hết hạn')).toBeDefined();
+    expect(screen.getByText('Vé thuộc bãi khác')).toBeDefined();
+  });
+
+  it('discards stale lookup results when switching lots while a request is in flight', async () => {
+    let resolveFirst!: (rows: BookingReservation[]) => void;
+    const firstPromise = new Promise<BookingReservation[]>((res) => {
+      resolveFirst = res;
+    });
+    vi.spyOn(bookingService, 'lookupReservations').mockReturnValueOnce(firstPromise);
+
+    const { rerender } = render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={vi.fn()} />);
+    open();
+    submitQuery('RES-200');
+
+    rerender(<ReservationLookupPanel lotId="lot-2" onUseForCheckIn={vi.fn()} />);
+    resolveFirst([confirmed]);
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Dùng cho check-in' })).toBeNull());
+    expect(screen.queryByText(/RES-200/)).toBeNull();
+  });
 });

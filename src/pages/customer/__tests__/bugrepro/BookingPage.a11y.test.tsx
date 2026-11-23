@@ -181,18 +181,17 @@ describe('[BugRepro][A11Y-01] payment options are keyboard operable (Level A)', 
   }
 });
 
-describe('[BugRepro][A11Y-02] contact inputs have accessible names', () => {
-  for (const [name, re] of [
-    ['last name', /^Họ \(vd: NGUYEN\)/],
-    ['first name', /^Chữ đệm và tên/],
-    ['email', /^Email/],
-  ] as const) {
-    it(`${name} input is programmatically labelled`, async () => {
-      renderBooking();
-      await waitFor(() => expect(screen.getAllByText('51H-888.88').length).toBeGreaterThan(0));
-      expect(screen.getByLabelText(re)).toBeInTheDocument();
-    });
-  }
+describe('[BugRepro][A11Y-02] verified profile contact card and link have accessible names', () => {
+  it('exposes the profile contact heading, profile details, and profile update link', async () => {
+    renderBooking();
+    await waitFor(() => expect(screen.getAllByText('51H-888.88').length).toBeGreaterThan(0));
+    expect(
+      screen.getByRole('heading', { name: /Thông tin liên hệ từ hồ sơ tài khoản/i })
+    ).toBeInTheDocument();
+    const profileLink = screen.getByRole('link', { name: /Cập nhật hồ sơ/i });
+    expect(profileLink).toHaveAttribute('href', '/profile');
+    expect(tabbable(profileLink)).toBe(true);
+  });
 });
 
 describe('[BugRepro][A11Y-03] vehicle cards are keyboard reachable', () => {

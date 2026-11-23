@@ -15,6 +15,7 @@ export interface BookingReservation {
   lotAddress?: string;
   floorNumber?: number;
   floorName?: string;
+  slotId?: string;
   slotCode: string;
   slotType?: 'standard' | 'ev';
   vehicleId?: string;
@@ -42,6 +43,9 @@ export interface BookingReservation {
   cancellationRefundPercent?: number | null;
   refundAmount?: number | null;
   refundChannel?: 'Wallet' | 'CashCounter' | 'WalletAndCash' | 'None' | string | null;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
 }
 
 export interface CreateBookingDto {
@@ -50,6 +54,7 @@ export interface CreateBookingDto {
   lotAddress?: string;
   floorNumber?: number;
   floorName?: string;
+  slotId?: string;
   slotCode: string;
   slotType?: 'standard' | 'ev';
   vehicleId: string;

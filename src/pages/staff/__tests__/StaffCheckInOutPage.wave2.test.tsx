@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import StaffCheckInOutPage from '../StaffCheckInOutPage';
 import { MOCK_SCENARIOS } from '@/test/fixtures/checkinScenarios';
@@ -186,6 +186,111 @@ describe('StaffCheckInOutPage wave 2 (lookup + cash)', () => {
       expect(ticketSelect.value).toBe('Vé tháng');
       expect(ticketSelect.className).toContain('bg-sky-100');
       expect(ticketSelect.disabled).toBe(true);
+    });
+  });
+
+  it('clears checked-out plate caches so the same car can check in again immediately', async () => {
+    vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:mock-reentry') });
+    const confirmIn = vi.spyOn(checkinService, 'confirmCheckIn').mockResolvedValue({
+      success: true,
+      message: 'Check-in thành công',
+      session: {
+        ...completedSession,
+        id: 'sess-in-1',
+        entryLicensePlate: MOCK_SCENARIOS.success.checkin.licensePlate,
+        status: 'Active',
+        totalFee: 0,
+      },
+    });
+    const confirmOut = vi.spyOn(checkinService, 'confirmCheckOut').mockResolvedValue({
+      success: true,
+      message: 'Check-out thành công',
+      session: { ...completedSession, totalFee: 30000 },
+    });
+
+    const plate = MOCK_SCENARIOS.success.checkin.licensePlate;
+    vi.mocked(checkinService.lookupActiveSessionByPlate).mockResolvedValue(null);
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockResolvedValue({
+      ...MOCK_SCENARIOS.success.checkin,
+      licensePlate: plate,
+      assignedSlot: 'A-02',
+      barrierOpened: false,
+      status: 'valid',
+    });
+
+    const { container } = renderPage({
+      initialCheckInState: 'success',
+      initialCheckInData: {
+        ...MOCK_SCENARIOS.success.checkin,
+        licensePlate: plate,
+        assignedSlot: 'A-01',
+      },
+      initialCheckOutState: 'success',
+      initialCheckOutData: {
+        ...MOCK_SCENARIOS.success.checkout,
+        licensePlate: plate,
+        entryLicensePlate: plate,
+        assignedSlot: 'A-01',
+        sessionId: 'sess-in-1',
+        entryFullImageUrl: '/cam-in.jpg',
+      },
+    });
+
+    // 1. Check in once on the mounted page (populates activePlatesInLot and lastConfirmedEntryRef).
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận Check-in/i }));
+    await waitFor(() => expect(confirmIn).toHaveBeenCalledTimes(1));
+
+    // 2. Check out the same plate on the mounted page.
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận Check-out/i }));
+    await waitFor(() => expect(confirmOut).toHaveBeenCalledTimes(1));
+
+    // 3. Re-enter the same plate immediately on the same page: backend 404 + local cache cleared -> check-in enabled!
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['reentry'], 'reentry.jpg', { type: 'image/jpeg' })] },
+    });
+
+    const reEntryBtn = await screen.findByRole('button', { name: /Xác nhận Check-in/i });
+    await waitFor(() => expect(reEntryBtn).not.toBeDisabled());
+    expect(screen.queryByText(/Đã ở trong bãi/i)).toBeNull();
+  });
+
+  it('discards stale in-flight recognition results when staff switches parking lots', async () => {
+    vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:mock-cam') });
+    let resolveRecognize!: (value: any) => void;
+    const pendingRecognize = new Promise((res) => {
+      resolveRecognize = res;
+    });
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockReturnValue(pendingRecognize as any);
+
+    useUserStore.setState({
+      role: 'staff',
+      userId: 'staff-1',
+      assignedLots: [
+        { id: 'lot-1', name: 'Bãi 1', code: 'B1' } as never,
+        { id: 'lot-2', name: 'Bãi 2', code: 'B2' } as never,
+      ],
+    });
+
+    const { container } = renderPage();
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const mockFile = new File(['cam'], 'gate-1.jpg', { type: 'image/jpeg' });
+    fireEvent.change(fileInput, { target: { files: [mockFile] } });
+
+    act(() => {
+      useParkingLotStore.setState({ activeLotId: 'lot-2' });
+    });
+
+    await act(async () => {
+      resolveRecognize({
+        ...MOCK_SCENARIOS.success.checkin,
+        licensePlate: '51G-999.99',
+        assignedSlot: 'A-09',
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByDisplayValue('51G-999.99')).toBeNull();
     });
   });
 });

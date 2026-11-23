@@ -126,6 +126,7 @@
 
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   /* CHẾ ĐỘ TỐI (Facebook Dark Mode neutral charcoal + SPACEIN Emerald Green) */
   --bg-page: #18191A;
   --bg-main: var(--bg-page);
@@ -143,6 +144,9 @@
   --border-strong: #4E4F50;
   --border-hover: #4E4F50;
   --border-accent: rgba(16, 185, 129, 0.45);
+  --checkout-price: #ff873c;
+  --checkout-action: #c54a00;
+  --checkout-action-hover: #ab3e00;
 
   --text-main: #E4E6EB;
   --text-muted: #B0B3B8;
@@ -219,6 +223,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   /* CHẾ ĐỘ SÁNG: Nền trắng, chữ đen, các nút màu xanh ngọc lục bảo (Emerald), chữ trắng trên nút xanh lá */
   --bg-page: #f8fafc;
   --bg-main: var(--bg-page);
@@ -236,6 +241,9 @@
   --border-strong: #cbd5e1;
   --border-hover: #cbd5e1;
   --border-accent: rgba(0, 135, 90, 0.35);
+  --checkout-price: #c54a00;
+  --checkout-action: #c54a00;
+  --checkout-action-hover: #ab3e00;
 
   --text-main: #0f172a;
   --text-muted: #475569;
@@ -863,4 +871,8 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: #0b3b2c !important;
   caret-color: #0b3b2c !important;
   transition: background-color 5000s ease-in-out 0s;
+}
+/* Match booking checkout, where the order total replaces mobile site navigation. */
+[data-monthly-checkout] ~ [data-bottom-navigation] {
+  display: none;
 }
