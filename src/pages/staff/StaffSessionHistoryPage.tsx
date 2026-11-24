@@ -170,7 +170,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm theo biển số vào, ra, ô đỗ hoặc mã phiên..."
+              placeholder="Tìm theo biển số vào, ra, ô đỗ hoặc số vé (6 ký tự cuối)..."
               className="w-full h-9.5 pl-9 pr-9 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs sm:text-sm font-medium text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text-main)] transition-colors"
             />
             {searchTerm && (
@@ -203,6 +203,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
             <table className="w-full text-left text-xs sm:text-sm border-collapse">
               <thead>
                 <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-semibold text-[11px] sm:text-xs uppercase tracking-wider select-none">
+                  <th className="py-2.5 px-3 sm:px-4">Số vé</th>
                   <th className="py-2.5 px-3 sm:px-4">Biển số vào</th>
                   <th className="py-2.5 px-3 sm:px-4">Biển số ra</th>
                   <th className="py-2.5 px-3 sm:px-4">Ô đỗ</th>
@@ -217,7 +218,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
               <tbody className="divide-y divide-[var(--border-main)]/60">
                 {isLoading && items.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
+                    <td colSpan={10} className="py-12 text-center text-[var(--text-muted)]">
                       <div className="inline-flex items-center gap-2">
                         <RefreshCw className="size-4 animate-spin" />
                         <span>Đang tải danh sách lịch sử...</span>
@@ -226,7 +227,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
+                    <td colSpan={10} className="py-12 text-center text-[var(--text-muted)]">
                       <div className="flex flex-col items-center justify-center gap-1.5">
                         <Car className="size-8 stroke-1 text-[var(--text-muted)]" />
                         <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)]">
@@ -249,6 +250,11 @@ export const StaffSessionHistoryPage: React.FC = () => {
                         onClick={() => setSelectedSession(item)}
                         className="hover:bg-[var(--border-main)]/20 transition-colors cursor-pointer group"
                       >
+                        {/* Số vé (US-5.5): 6 ký tự cuối in to trên vé, mã đầy đủ khi rê chuột */}
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap font-mono font-bold tracking-wider text-[var(--text-main)]" title={item.sessionCode}>
+                          {item.sessionCode ? item.sessionCode.slice(-6) : <span className="text-[var(--text-muted)]">--</span>}
+                        </td>
+
                         {/* Biển số vào */}
                         <td className="py-2.5 px-3 sm:px-4 font-semibold text-[var(--text-main)] whitespace-nowrap">
                           {item.entryLicensePlate}

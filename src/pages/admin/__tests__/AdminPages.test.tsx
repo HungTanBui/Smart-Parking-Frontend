@@ -286,7 +286,7 @@ describe('Admin Portal Pages & Components', () => {
       });
     });
 
-    it('provides 3 vehicle type buttons (cars only, no motorbike) and a 3-mode switch for operational status', async () => {
+    it('provides 2 slot type buttons (Standard and EV only, no handicap or motorbike) and a 3-mode switch for operational status', async () => {
       vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
 
@@ -298,7 +298,8 @@ describe('Admin Portal Pages & Components', () => {
 
       expect(screen.getByRole('button', { name: /Ô tô Tiêu chuẩn/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /Xe điện có trạm sạc/i })).toBeDefined();
-      expect(screen.getByRole('button', { name: /Người khuyết tật/i })).toBeDefined();
+      expect(screen.queryByRole('button', { name: /Người khuyết tật/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /\bVIP\b/i })).toBeNull();
       // The system supports cars only (OR-LOT-10)
       expect(screen.queryByRole('button', { name: /Xe máy/i })).toBeNull();
 

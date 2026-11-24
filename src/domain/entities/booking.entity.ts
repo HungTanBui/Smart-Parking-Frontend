@@ -21,6 +21,7 @@ export interface BookingReservation {
   licensePlate: string;
   vehicleModel?: string;
   isEvVehicle?: boolean;
+  vehicleEngineType?: 'gas/oil' | 'ev' | 'hybrid';
   bookingType?: 'hourly' | 'monthly';
   startDate: string; // YYYY-MM-DD (start date)
   endDate?: string; // YYYY-MM-DD (end date)
@@ -58,6 +59,7 @@ export interface CreateBookingDto {
   contactPhone?: string;
   vehicleModel?: string;
   isEvVehicle?: boolean;
+  vehicleEngineType?: 'gas/oil' | 'ev' | 'hybrid';
   bookingType?: 'hourly' | 'monthly';
   date: string; // Start date
   startDate?: string;

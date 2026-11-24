@@ -35,7 +35,15 @@ describe('ParkingSpotService and status enum mappings', () => {
 
       expect(normalizeSlotType('EV')).toBe('ev');
       expect(normalizeSlotType(3)).toBe('ev');
-      expect(normalizeSlotType('Handicap')).toBe('handicap');
+      expect(normalizeSlotType('Standard')).toBe('car');
+      expect(normalizeSlotType(0)).toBe('car');
+      // Legacy removed slot types normalize safely to Standard ('car')
+      expect(normalizeSlotType('Handicap')).toBe('car');
+      expect(normalizeSlotType('VIP')).toBe('car');
+      expect(normalizeSlotType('SubscriptionOnly')).toBe('car');
+      expect(normalizeSlotType(1)).toBe('car');
+      expect(normalizeSlotType(2)).toBe('car');
+      expect(normalizeSlotType(4)).toBe('car');
     });
   });
 

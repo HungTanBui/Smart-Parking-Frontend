@@ -808,6 +808,43 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     expect(screen.getAllByText(/3 giờ/i).length).toBeGreaterThanOrEqual(1);
   });
 
+  it('sets the end time with one tap and blocks hourly stays longer than 7 days', async () => {
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByRole('group', { name: /Chọn nhanh thời gian gửi xe/ })).toBeInTheDocument());
+
+    const startDate = (screen.getByLabelText('Ngày đặt chỗ - Thời gian bắt đầu') as HTMLInputElement).value;
+    const startHour = (screen.getAllByLabelText('Giờ')[0] as HTMLInputElement).value;
+    const startMinute = (screen.getAllByLabelText('Phút')[0] as HTMLInputElement).value;
+    const endHour = () => (screen.getAllByLabelText('Giờ')[1] as HTMLInputElement).value;
+    const endMinute = () => (screen.getAllByLabelText('Phút')[1] as HTMLInputElement).value;
+
+    fireEvent.click(screen.getByRole('button', { name: '+1 tuần' }));
+    expect(screen.getByRole('button', { name: '+1 tuần' })).toHaveAttribute('aria-pressed', 'true');
+    expect([endHour(), endMinute()]).toEqual([startHour, startMinute]);
+    expect(screen.queryByText(/tối đa 7 ngày/)).not.toBeInTheDocument();
+
+    // One day past the week: the end-date field moves a day further.
+    const endDateInput = screen.getByLabelText('Ngày đặt chỗ - Thời gian kết thúc') as HTMLInputElement;
+    const tooLate = new Date(`${startDate}T00:00:00`);
+    tooLate.setDate(tooLate.getDate() + 8);
+    const tooLateStr = `${tooLate.getFullYear()}-${String(tooLate.getMonth() + 1).padStart(2, '0')}-${String(tooLate.getDate()).padStart(2, '0')}`;
+    fireEvent.change(endDateInput, { target: { value: tooLateStr } });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/tối đa 7 ngày/);
+    expect(within(alert).queryByRole('button', { name: /ngày sau/ })).not.toBeInTheDocument();
+    expect(within(alert).queryByRole('button', { name: /giờ bắt đầu \+1h/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '+2 giờ' }));
+    await waitFor(() => expect(screen.queryByText(/tối đa 7 ngày/)).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '+2 giờ' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('starts the selected payment method without opening a second payment modal', async () => {
     const payosSpy = vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
       success: false,
@@ -1321,6 +1358,107 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(await screen.findByLabelText(CONSENT_LABEL)).not.toBeChecked();
       expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
       expect(getSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Hybrid Vehicle Dual Privileges (EV + Standard Slots)', () => {
+    const hybridVehicle = {
+      id: 'veh-hybrid-01',
+      vehicleCode: 'veh-hyb',
+      licensePlate: '51G-777.77',
+      normalizedPlate: '51G77777',
+      provinceCode: '51',
+      provinceName: 'TP. Hồ Chí Minh',
+      vehicleType: 'Car',
+      brand: 'Toyota',
+      model: 'Corolla Cross',
+      nickname: 'Toyota Corolla Cross',
+      color: 'Bạc',
+      type: 'hybrid' as const,
+      typeLabel: 'Hybrid',
+      isPrimary: false,
+      isShared: false,
+      accessRole: 'Owner',
+      autoPayment: true,
+    };
+
+    beforeEach(() => {
+      mockVehiclesResponse = {
+        status: 200,
+        success: true,
+        vehicles: [...mockVehicles, hybridVehicle] as any,
+      };
+    });
+
+    it('allows Hybrid vehicle on EV charging slot without warning and passes vehicleEngineType=hybrid', async () => {
+      const createSpy = vi.mocked(bookingService.createBooking);
+      vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
+        success: false,
+        message: 'Không thể tạo liên kết PayOS.',
+      } as any);
+
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotType=ev&slotCode=EV-01']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      });
+
+      // Gas-only default vehicle triggers warning; Hybrid clears it
+      expect(screen.getByTestId('ev-zone-warning')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('51G-777.77'));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('ev-zone-warning')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeEnabled();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Thanh toán & Hiển thị mã QR/i }));
+
+      await waitFor(() => {
+        expect(createSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            slotType: 'ev',
+            licensePlate: '51G-777.77',
+            isEvVehicle: true,
+            vehicleEngineType: 'hybrid',
+          }),
+          expect.any(String)
+        );
+      });
+    });
+
+    it('includes Hybrid in both Standard and EV filter tabs without duplicating in All tab', async () => {
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotType=standard&slotCode=A-01']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Tất cả \(3\)/i })).toBeInTheDocument();
+      });
+
+      // Both gas+hybrid (2) and ev+hybrid (2) include Hybrid
+      expect(screen.getByRole('button', { name: /Xe tiêu chuẩn \(2\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xe điện EV \(2\)/i })).toBeInTheDocument();
+
+      // In 'All', each vehicle appears only once
+      expect(screen.getAllByText('51G-777.77')).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /Xe tiêu chuẩn \(2\)/i }));
+      expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      expect(screen.getByText('51H-888.88')).toBeInTheDocument();
+      expect(screen.queryByText('51K-999.99')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Xe điện EV \(2\)/i }));
+      expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      expect(screen.getByText('51K-999.99')).toBeInTheDocument();
+      expect(screen.queryByText('51H-888.88')).not.toBeInTheDocument();
     });
   });
 });

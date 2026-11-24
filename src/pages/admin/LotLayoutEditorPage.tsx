@@ -67,12 +67,6 @@ const VEHICLE_TYPE_OPTIONS: VehicleTypeOption[] = [
     sublabel: 'EV Charging',
     icon: '⚡',
   },
-  {
-    value: 'handicap',
-    label: 'Người khuyết tật',
-    sublabel: 'Handicap',
-    icon: '♿',
-  },
 ];
 
 export interface LotLayoutEditorPageProps {
@@ -288,7 +282,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
             vehicleBreakdown: {
               car: { total: 0, occupied: 0 },
               evCharging: { total: 0, occupied: 0 },
-              handicap: { total: 0, occupied: 0 },
             },
             pricing: {
               hourlyCar: 0,
@@ -367,8 +360,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
         row?: number;
         col?: number;
         isEV?: boolean;
-        isHandicap?: boolean;
-        isVIP?: boolean;
         width?: number;
         length?: number;
         orientation?: 'horizontal' | 'vertical';
@@ -384,11 +375,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
 
       const resolvedType = rs ? normalizeSlotType(rs.slotType) : normalizeSlotType(canonicalSlot?.slotType);
       const typeStr: LayoutGridSpot['type'] =
-        resolvedType === 'ev' || defaults?.isEV || canonicalSlot?.zoneCode === 'EV'
-          ? 'ev'
-          : resolvedType === 'handicap' || defaults?.isHandicap || canonicalSlot?.isHandicap
-            ? 'handicap'
-            : 'car';
+        resolvedType === 'ev' || defaults?.isEV || canonicalSlot?.zoneCode === 'EV' ? 'ev' : 'car';
 
       const statusStr: LayoutGridSpot['status'] = rs
         ? normalizeSlotStatus(rs.status)
@@ -430,8 +417,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
         height: defaults?.length ?? rs?.height ?? canonicalSlot?.length ?? 5.0,
         plateNumber: rs?.currentPlateNumber || canonicalSlot?.vehicle?.plate || undefined,
         isNearElevator: rs?.isNearElevator ?? canonicalSlot?.isNearElevator ?? false,
-        isVIP: rs?.isVip ?? defaults?.isVIP ?? canonicalSlot?.isVIP ?? false,
-        isHandicap: rs?.isHandicap ?? defaults?.isHandicap ?? canonicalSlot?.isHandicap ?? false,
         sensorId: rs?.sensorId || `SNS-${slotCode}`,
         cameraId: rs?.cameraId || undefined,
         orientation:
@@ -485,8 +470,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
               row: slot.row || 1,
               col: slot.col,
               isEV: slot.zoneCode === 'EV',
-              isHandicap: slot.isHandicap,
-              isVIP: slot.isVIP,
               width: canonicalSlot.width || (slot.zoneCode === 'L' ? 2.35 : 4.75),
               length: canonicalSlot.length || (slot.zoneCode === 'L' ? 4.75 : 2.35),
               orientation: slot.zoneCode === 'L' ? 'vertical' : 'horizontal',
@@ -904,12 +887,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     try {
       if (selectedSpot.id && selectedLot?.id && activeFloor?.id) {
         await ParkingLotService.updateSlot(selectedLot.id, selectedSpot.id, {
-          slotType:
-            selectedSpot.type === 'ev'
-              ? 'EV'
-              : selectedSpot.type === 'handicap'
-                ? 'Handicap'
-                : 'Standard',
+          slotType: selectedSpot.type === 'ev' ? 'EV' : 'Standard',
           isNearElevator: Boolean(selectedSpot.isNearElevator),
           positionX: selectedSpot.positionX,
           positionY: selectedSpot.positionY,

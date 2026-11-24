@@ -377,9 +377,9 @@ describe('BookingPage peak pricing review fixes', () => {
   });
 
   // QA 22/11: a window over 24h has no price, so the local estimate must not be shown as the total.
-  it('shows no total for an hourly window longer than 24 hours', async () => {
+  it('shows no total for an hourly window longer than the 7-day limit', async () => {
     vi.spyOn(bookingService, 'getReservationQuote').mockResolvedValue(quote());
-    const dayAfter = new Date(tomorrow.getTime() + 24 * 60 * 60 * 1000);
+    const dayAfter = new Date(tomorrow.getTime() + 7 * 24 * 60 * 60 * 1000);
     const endDate = `${dayAfter.getFullYear()}-${String(dayAfter.getMonth() + 1).padStart(2, '0')}-${String(
       dayAfter.getDate()
     ).padStart(2, '0')}`;
@@ -398,7 +398,7 @@ describe('BookingPage peak pricing review fixes', () => {
     });
     expect(screen.getByTestId('booking-total-amount')).toHaveTextContent(/^—$/);
     expect(screen.getByTestId('mobile-checkout-total-amount')).toHaveTextContent(/^—$/);
-    expect(screen.getByTestId('booking-total-live')).toHaveTextContent('tối đa 24 giờ');
+    expect(screen.getByTestId('booking-total-live')).toHaveTextContent('tối đa 7 ngày');
     expect(screen.queryByTestId('booking-hourly-tariff-note')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('booking-price-unavailable').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();

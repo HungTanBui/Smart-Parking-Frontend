@@ -2,7 +2,7 @@
 // Đồng bộ với Entity Framework: SmartParking.Parking.Domain.Entities.ParkingSlot
 
 export type SlotStatusString = 'Available' | 'Reserved' | 'Occupied' | 'Maintenance' | 'Unavailable' | 'available' | 'reserved' | 'occupied' | 'maintenance' | 'unavailable';
-export type SlotTypeString = 'Standard' | 'VIP' | 'Handicap' | 'EV' | 'SubscriptionOnly' | 'standard' | 'vip' | 'handicap' | 'ev' | 'subscriptiononly';
+export type SlotTypeString = 'Standard' | 'EV' | 'standard' | 'ev';
 
 // DTO Ô đỗ xe từ API quản lý cấu trúc (/api/v1/parking-lots/{lotId}/zones/{zoneId}/slots)
 export interface ManagedSlotDto {

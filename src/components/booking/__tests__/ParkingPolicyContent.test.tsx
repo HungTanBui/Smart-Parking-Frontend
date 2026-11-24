@@ -29,10 +29,17 @@ describe('ParkingPolicyContent', () => {
     expect(container.querySelectorAll('br')).toHaveLength(1);
   });
 
-  it('ships the 8 SPACEIN clauses as the offline fallback', () => {
+  it('ships the 8 SPACEIN clauses as the offline fallback matching refund code', () => {
     expect(DEFAULT_PARKING_POLICY.isDefault).toBe(true);
     expect(DEFAULT_PARKING_POLICY.policyVersionId).toBe('');
     expect(DEFAULT_PARKING_POLICY.title).toBe('Quy định bãi đỗ xe & Chính sách SPACEIN');
     expect(DEFAULT_PARKING_POLICY.clauses).toHaveLength(8);
+
+    const refundClause = DEFAULT_PARKING_POLICY.clauses[5];
+    expect(refundClause.title).toBe('Chính sách hủy đơn & Hoàn tiền');
+    expect(refundClause.body).toContain('hơn 60 phút');
+    expect(refundClause.body).toContain('15 đến 60 phút');
+    expect(refundClause.body).toContain('không hoàn tiền (0%)');
+    expect(refundClause.body).toContain('vé tháng');
   });
 });

@@ -125,9 +125,9 @@ export class ParkingLotService {
     return this.fetchLotList('/parking-lots', params, options?.throwOnError);
   }
 
-  /** Bãi do tài khoản Manager đang đăng nhập quản lý (kể cả bãi đã bị Admin ngừng hoạt động). Backend cho tối đa 50 / trang. */
-  static async getMyLots(params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
-    return this.fetchLotList(MANAGER_LOTS, { pageSize: 50, ...params });
+  /** Bãi do tài khoản Manager đang đăng nhập quản lý (kể cả bãi đã bị Admin ngừng hoạt động). Backend cho tối đa 50 / trang; mặc định ném lỗi để trang hiển thị thông báo thay vì nhầm là chưa có bãi. */
+  static async getMyLots(params?: ParkingLotListParams, options?: { throwOnError?: boolean }): Promise<ParkingLotListResponse> {
+    return this.fetchLotList(MANAGER_LOTS, { pageSize: 50, ...params }, options?.throwOnError ?? true);
   }
 
   private static async fetchLotList(base: string, params?: ParkingLotListParams, throwOnError = false): Promise<ParkingLotListResponse> {

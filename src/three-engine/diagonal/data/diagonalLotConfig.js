@@ -349,8 +349,6 @@ export function generateDiagonalSlots() {
         width: 2.55,
         length: 4.95,
         status,
-        isHandicap: actualZoneCode === 'H' && colNum <= 14,
-        isVIP: actualZoneCode === 'A' && colNum <= 3,
         isEV,
         vehicle,
         reservedBy: status === 'reserved' ? `User_ID#${9200 + hash}` : null,
