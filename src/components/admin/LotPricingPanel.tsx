@@ -553,9 +553,10 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               testIdPrefix="peak-week-form"
             />
           </div>
-          <p className="text-[11px] text-[var(--text-muted)]">
-            Xe vào trong giờ cao điểm hoặc khi bãi gần đầy sẽ tính phí theo giờ × hệ số tương ứng (cả hai thì lấy hệ số lớn hơn, không
-            vượt hệ số tối đa), chốt lúc xe vào. Xe vào đúng ô đã đặt trước giữ giá lúc đặt. Đặt hệ số tối đa 1,0 để tắt giá động.
+          <p data-testid="dynamic-pricing-rule-note" className="text-[11px] text-[var(--text-muted)]">
+            Chỉ phần thời gian xe gửi trong khung bị tính thêm theo hệ số; phần ngoài khung tính giá thường. Bãi gần đầy tính thêm
+            cả lượt, chốt lúc xe vào (mỗi phút lấy hệ số lớn hơn, không vượt hệ số tối đa). Đặt trước chốt giá lúc đặt. Đặt hệ số
+            tối đa 1,0 để tắt giá động.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-main)]">

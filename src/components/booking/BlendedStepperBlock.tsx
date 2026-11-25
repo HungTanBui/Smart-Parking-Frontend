@@ -13,6 +13,7 @@ export interface BlendedStepperBlockProps {
   disabled?: boolean;
   ariaLabel: string;
   id?: string;
+  describedBy?: string;
   maxLength?: number;
   stepNote?: string;
   className?: string;
@@ -34,6 +35,7 @@ export const BlendedStepperBlock: React.FC<BlendedStepperBlockProps> = ({
   disabled = false,
   ariaLabel,
   id,
+  describedBy,
   maxLength = 2,
   stepNote,
   className = '',
@@ -103,6 +105,7 @@ export const BlendedStepperBlock: React.FC<BlendedStepperBlockProps> = ({
           onBlur={onBlur}
           disabled={disabled}
           aria-label={ariaLabel}
+          aria-describedby={describedBy}
           maxLength={maxLength}
           className="w-full h-8 text-center font-sans font-bold text-xs sm:text-sm leading-none bg-[var(--bg-surface)] dark:bg-slate-800 text-slate-900 dark:text-white border border-[var(--border-main)] dark:border-slate-700 hover:border-[var(--primary)]/50 focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/25 rounded-lg shadow-xs focus:outline-none transition-all select-all"
         />

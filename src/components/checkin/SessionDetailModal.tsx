@@ -16,7 +16,9 @@ import {
   resolveSessionImageUrl,
   SessionDetailData,
   SessionHistoryItem,
+  peakSurchargeNote,
 } from '@/services/api/checkin.service';
+import { formatPeakLines } from '@/services/api/pricing.types';
 import { useUserStore } from '@/stores/useUserStore';
 
 export interface SessionDetailModalProps {
@@ -84,6 +86,9 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               isPlateMatched: session.isPlateMatched,
               totalDuration: session.totalDuration,
               totalFeeVnd: session.totalFee,
+              reservationId: session.reservationId,
+              ticketType: session.ticketType,
+              peakSurchargeVnd: session.peakSurchargeVnd,
             });
           }
         }
@@ -135,9 +140,16 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
     isPlateMatched: session.isPlateMatched,
     totalDuration: session.totalDuration,
     totalFeeVnd: session.totalFee,
+    reservationId: session.reservationId,
+    ticketType: session.ticketType,
+    peakSurchargeVnd: session.peakSurchargeVnd,
   };
 
   const isActive = data.status.toLowerCase() === 'active';
+  const peakSurchargeVnd = isActive ? 0 : Math.max(0, data.peakSurchargeVnd ?? 0);
+  const peakNote = isActive ? null : peakSurchargeNote({ ...data, fee: data.totalFeeVnd ?? 0 });
+  // Lines exist only for completed sessions; the list item carries the amount alone.
+  const peakRows = peakNote && 'peakLines' in data ? formatPeakLines(data.peakLines ?? []) : [];
   const currentStaffFullName =
     fullName ||
     (userName && userName !== 'Khách hàng' && userName !== 'Khách vãng lai'
@@ -517,6 +529,20 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       {isActive ? '--' : (data.totalFeeVnd ? `${data.totalFeeVnd.toLocaleString('vi-VN')} ₫` : '0 ₫')}
                     </span>
                   </div>
+                  {peakNote && (
+                    <div data-testid="session-peak-surcharge" className="text-[11px] text-slate-700">
+                      <span className="block font-semibold">
+                        {peakNote === 'wholeStay'
+                          ? `Phí theo thời gian cả lượt (trước khi trừ trả trước) gồm phụ thu ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`
+                          : `Gồm phụ thu: ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`}
+                      </span>
+                      {peakRows.map((row) => (
+                        <span key={row.key} data-testid="session-peak-line" className="block">
+                          {row.label}: {row.amount.toLocaleString('vi-VN')} ₫
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

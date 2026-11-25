@@ -14,6 +14,7 @@ import SessionDetailModal from '@/components/checkin/SessionDetailModal';
 import {
   checkinService,
   SessionHistoryItem,
+  peakSurchargeNote,
 } from '@/services/api/checkin.service';
 import { useUserStore } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
@@ -305,6 +306,11 @@ export const StaffSessionHistoryPage: React.FC = () => {
                         {/* Phí gửi xe */}
                         <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap font-semibold text-[var(--text-main)]">
                           {item.totalFee > 0 ? `${item.totalFee.toLocaleString('vi-VN')} ₫` : '0 ₫'}
+                          {peakSurchargeNote({ ...item, fee: item.totalFee }) === 'included' && (
+                            <span data-testid="history-peak-surcharge" className="ml-1 text-xs font-normal text-[var(--text-muted)]">
+                              (gồm phụ thu {(item.peakSurchargeVnd ?? 0).toLocaleString('vi-VN')} ₫)
+                            </span>
+                          )}
                         </td>
 
                         {/* Trạng thái */}
