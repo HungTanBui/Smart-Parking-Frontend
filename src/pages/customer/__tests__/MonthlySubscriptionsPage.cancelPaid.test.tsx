@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { MemoryRouter } from 'react-router-dom';
 import MonthlySubscriptionsPage from '../MonthlySubscriptionsPage';
 import { subscriptionService, SubscriptionDto } from '@/services/api/subscription.service';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -127,7 +128,7 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
       },
     });
 
-    render(<MonthlySubscriptionsPage />);
+    render(<MemoryRouter><MonthlySubscriptionsPage /></MemoryRouter>);
 
     const cancelBtn = await screen.findByRole('button', { name: 'Huỷ vé SUB-100' });
     expect(screen.getByText(/Hoàn 100% nếu huỷ sớm trước 1h/i)).toBeInTheDocument();
@@ -167,7 +168,7 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
       },
     });
 
-    render(<MonthlySubscriptionsPage />);
+    render(<MemoryRouter><MonthlySubscriptionsPage /></MemoryRouter>);
 
     const cancelBtn = await screen.findByRole('button', { name: 'Huỷ vé SUB-LATE' });
     expect(screen.getByText(/không hoàn tiền \(0%\)/i)).toBeInTheDocument();
@@ -188,7 +189,7 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
       new Error('Vé tháng đã đến thời gian hiệu lực nên không thể huỷ.')
     );
 
-    render(<MonthlySubscriptionsPage />);
+    render(<MemoryRouter><MonthlySubscriptionsPage /></MemoryRouter>);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Huỷ vé SUB-ERR' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
@@ -213,7 +214,7 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
       }),
     ]);
 
-    render(<MonthlySubscriptionsPage />);
+    render(<MemoryRouter><MonthlySubscriptionsPage /></MemoryRouter>);
 
     await screen.findByText('SUB-SOON');
     await screen.findByText('SUB-STARTED');
@@ -237,7 +238,7 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
       }),
     ]);
 
-    render(<MonthlySubscriptionsPage />);
+    render(<MemoryRouter><MonthlySubscriptionsPage /></MemoryRouter>);
 
     await screen.findByText('SUB-REF');
     expect(screen.getByText('Đã hủy vé (đã hoàn tiền)')).toBeInTheDocument();

@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Car,
-  Eye,
   ShieldAlert,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -212,13 +211,12 @@ export const StaffSessionHistoryPage: React.FC = () => {
                   <th className="py-2.5 px-3 sm:px-4">Thời lượng</th>
                   <th className="py-2.5 px-3 sm:px-4">Phí gửi</th>
                   <th className="py-2.5 px-3 sm:px-4 text-center">Trạng thái</th>
-                  <th className="py-2.5 px-3 sm:px-4 text-right">Xem</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-main)]/60">
                 {isLoading && items.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-12 text-center text-[var(--text-muted)]">
+                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
                       <div className="inline-flex items-center gap-2">
                         <RefreshCw className="size-4 animate-spin" />
                         <span>Đang tải danh sách lịch sử...</span>
@@ -227,7 +225,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-12 text-center text-[var(--text-muted)]">
+                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
                       <div className="flex flex-col items-center justify-center gap-1.5">
                         <Car className="size-8 stroke-1 text-[var(--text-muted)]" />
                         <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)]">
@@ -251,7 +249,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
                         className="hover:bg-[var(--border-main)]/20 transition-colors cursor-pointer group"
                       >
                         {/* Số vé (US-5.5): 6 ký tự cuối in to trên vé, mã đầy đủ khi rê chuột */}
-                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap font-mono font-bold tracking-wider text-[var(--text-main)]" title={item.sessionCode}>
+                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap tabular-nums font-semibold tracking-wider text-[var(--text-main)]" title={item.sessionCode}>
                           {item.sessionCode ? item.sessionCode.slice(-6) : <span className="text-[var(--text-muted)]">--</span>}
                         </td>
 
@@ -323,11 +321,6 @@ export const StaffSessionHistoryPage: React.FC = () => {
                           >
                             {isActive ? 'Đang đỗ' : 'Đã ra bãi'}
                           </span>
-                        </td>
-
-                        {/* Xem chi tiết */}
-                        <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap text-right text-[var(--text-muted)] group-hover:text-[var(--text-main)]">
-                          <Eye className="size-4 inline-block" />
                         </td>
                       </tr>
                     );

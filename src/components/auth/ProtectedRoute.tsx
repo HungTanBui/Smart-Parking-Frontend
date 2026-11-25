@@ -37,7 +37,7 @@ const IGNORED_POST_LOGIN_PATHS = new Set([
  * Xác định đường dẫn điều hướng sau khi đăng nhập thành công:
  * không bao giờ cho phép Manager bị chuyển hướng vào /admin/* hoặc Admin bị chuyển hướng vào /manager/*.
  */
-export const resolvePostLoginPath = (role: UserRole, fromPathname?: string | null): string => {
+export const resolvePostLoginPath = (role: UserRole, fromPathname?: string | null, search = ''): string => {
   const defaultTarget = homePathForRole(role);
   if (!fromPathname || IGNORED_POST_LOGIN_PATHS.has(fromPathname)) {
     return defaultTarget;
@@ -70,7 +70,7 @@ export const resolvePostLoginPath = (role: UserRole, fromPathname?: string | nul
     ) {
       return defaultTarget;
     }
-    return fromPathname;
+    return fromPathname + search;
   }
   if (
     role === 'user' &&
@@ -82,7 +82,7 @@ export const resolvePostLoginPath = (role: UserRole, fromPathname?: string | nul
   ) {
     return defaultTarget;
   }
-  return fromPathname;
+  return fromPathname + search;
 };
 
 /**
@@ -133,8 +133,8 @@ export const PublicOnlyRoute: React.FC<PublicOnlyRouteProps> = ({ children }) =>
 
   if (wasLoggedInOnMount.current && isLoggedIn) {
     const effectiveRole: UserRole = extractRoleFromJwt(accessToken) ?? role;
-    const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
-    const target = resolvePostLoginPath(effectiveRole, from);
+    const from = (location.state as { from?: Pick<Location, 'pathname' | 'search'> } | null)?.from;
+    const target = resolvePostLoginPath(effectiveRole, from?.pathname, from?.search);
     return <Navigate to={target} replace />;
   }
 

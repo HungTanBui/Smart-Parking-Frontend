@@ -327,6 +327,52 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.getByText('+30%')).toBeInTheDocument();
   });
 
+  it('renders real pricing from API and honest unavailable copy when pricing is null', () => {
+    const { rerender } = render(
+      <LotDetailSidebar
+        facilityInfo={mockFacilityInfo}
+        pricing={{
+          id: 'p-live',
+          parkingLotId: 'lot-1',
+          version: 2,
+          effectiveFrom: '2026-11-01T00:00:00Z',
+          graceMinutes: 10,
+          roundingMinutes: 15,
+          firstBlockMinutes: 60,
+          firstBlockPrice: 35000,
+          hourlyPrice: 12000,
+          extendedBlockMinutes: 720,
+          extendedBlockPrice: 90000,
+          overnightFee: 50000,
+          overnightStart: '22:00',
+          overnightEnd: '06:00',
+          monthlyFee: 1850000,
+          maxDynamicMultiplier: 1.5,
+        }}
+        activeTab="pricing"
+        onTabChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Dưới 10 phút đầu:')).toBeInTheDocument();
+    expect(screen.getByText('35.000 đ')).toBeInTheDocument();
+    expect(screen.getByText('+12.000 đ/giờ')).toBeInTheDocument();
+    expect(screen.getByText('1.850.000 đ')).toBeInTheDocument();
+    expect(screen.queryByText('1.600.000 đ')).toBeNull();
+
+    rerender(
+      <LotDetailSidebar
+        facilityInfo={mockFacilityInfo}
+        pricing={null}
+        activeTab="pricing"
+        onTabChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Chưa cấu hình giá')).toBeInTheDocument();
+    expect(screen.queryByText('1.600.000 đ')).toBeNull();
+  });
+
   it('calls onBookSpot with selected spot id when clicking booking button', () => {
     // Arrange
     const onBookSpot = vi.fn();

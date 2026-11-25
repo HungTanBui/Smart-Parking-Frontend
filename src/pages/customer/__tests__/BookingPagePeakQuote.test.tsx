@@ -293,9 +293,10 @@ describe('BookingPage peak-hour quote', () => {
     await waitFor(() => expect(quoteSpy).toHaveBeenCalledTimes(1));
     const staleSignal = quoteSpy.mock.calls[0][4] as AbortSignal;
 
-    // Leaving hourly and coming back cancels the in-flight request and asks again.
-    fireEvent.click(screen.getByText(/Thuê bao tháng \(1 tháng\)/i));
-    fireEvent.click(screen.getByText(/Theo giờ \/ Rời bãi dự kiến/i));
+    // Changing the booking end time cancels the in-flight request and asks again.
+    const endHourInput = screen.getAllByLabelText('Giờ')[1];
+    fireEvent.change(endHourInput, { target: { value: '20' } });
+    fireEvent.blur(endHourInput);
     await waitFor(() => {
       expect(screen.getByTestId('booking-total-amount')).toHaveTextContent('48.000 VND');
     });
@@ -309,17 +310,35 @@ describe('BookingPage peak-hour quote', () => {
 
   it('does not request a quote or show a surcharge for a monthly subscription', async () => {
     const quoteSpy = vi.spyOn(bookingService, 'getReservationQuote').mockResolvedValue(peakQuote());
-
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByText(/Thuê bao tháng \(1 tháng\)/i)).toBeInTheDocument();
+    vi.spyOn(bookingService, 'getBookingById').mockResolvedValue({
+      id: 'sub-1',
+      bookingCode: 'SUB-20261123-111111',
+      lotId: 'bai-xe-nguyen-hue',
+      lotName: 'Bãi xe nhiều tầng A',
+      slotCode: 'A-01',
+      licensePlate: '51H-888.88',
+      startDate: targetDate,
+      endDate: targetDate,
+      startTime: '17:00',
+      endTime: '17:00',
+      durationHours: 720,
+      totalFee: 1600000,
+      status: 'pending_payment',
+      paymentStatus: 'unpaid',
+      paymentExpiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      remainingSeconds: 600,
+      bookingType: 'monthly',
     });
-    fireEvent.click(screen.getByText(/Thuê bao tháng \(1 tháng\)/i));
+
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&resume=sub-1']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
-      expect(screen.getByTestId('booking-total-amount')).toHaveTextContent('1.600.000 VND');
+      expect(screen.getByTestId('booking-payment-total-amount')).toHaveTextContent('1.600.000 VND');
     });
-    quoteSpy.mockClear();
     await new Promise((r) => setTimeout(r, 400));
     expect(quoteSpy).not.toHaveBeenCalled();
     expect(screen.queryByTestId('booking-peak-surcharge')).not.toBeInTheDocument();

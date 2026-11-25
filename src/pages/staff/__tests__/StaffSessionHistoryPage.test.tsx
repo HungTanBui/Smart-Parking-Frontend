@@ -96,9 +96,10 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
 
     await waitFor(() => {
       expect(screen.getByText('27F-222.27')).toBeDefined();
-      // Outer table must NOT show 'Mã phiên' or 'Nhân viên trực' columns or outer session codes
+      // Outer table must NOT show 'Mã phiên', 'Nhân viên trực', or 'Xem' columns or outer session codes
       expect(screen.queryByText('Mã phiên')).toBeNull();
       expect(screen.queryByText('Nhân viên trực')).toBeNull();
+      expect(screen.queryByRole('columnheader', { name: 'Xem' })).toBeNull();
       expect(screen.queryByText('SES-20261023-A11111')).toBeNull();
       // US-5.5: the ticket column shows the 6 characters printed big on the ticket, the whole code on hover.
       expect(screen.getByText('Số vé')).toBeDefined();

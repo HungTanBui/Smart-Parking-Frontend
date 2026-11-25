@@ -6,6 +6,7 @@ import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
+import { monthlySubscriptionRoute } from '@/utils/monthlySubscriptionRoute';
 import PendingBookingBanner from '@/components/booking/PendingBookingBanner';
 import MapToolbar from '@/components/lot-detail/MapToolbar';
 import TimeRangeFilterBar from '@/components/lot-detail/TimeRangeFilterBar';
@@ -18,7 +19,9 @@ import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
-import { ParkingSpotService, ParkingFacilityInfoDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, ParkingFacilityInfoDto, ParkingSlotApiDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { ParkingLotService } from '@/services/api/parking-lot.service';
+import type { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
 import {
   bookingService,
   SlotBookedInterval,
@@ -28,7 +31,7 @@ import {
   doTimeIntervalsOverlap,
 } from '@/services/api/booking.service';
 import { checkinService, ParkingSessionSummary, SessionHistoryItem } from '@/services/api/checkin.service';
-import { resolveEffectiveSlotData, setSlotOverrideKeys } from '@/utils/slotTimeOverride';
+import { isPhysicalSlotBlocked, resolveEffectiveSlotData, setSlotOverrideKeys } from '@/utils/slotTimeOverride';
 import { toast } from 'sonner';
 
 function formatLocalDateStr(d: Date): string {
@@ -72,6 +75,7 @@ import { bus } from '@/three-engine/building/core/EventBus.js';
 
 // Preserve last loaded facility summary per lot code so switching tabs back does not flash empty/stale UI
 const facilityInfoCache: Record<string, ParkingFacilityInfoDto> = {};
+const SLOT_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface LotOverviewPageProps {
   initialTab?: 'overview' | 'pricing';
@@ -147,6 +151,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(() =>
     initialRouteLotCode ? facilityInfoCache[initialRouteLotCode] ?? null : null
   );
+  const [lotPricing, setLotPricing] = useState<LotPricingPolicy | null | undefined>(undefined);
+  const [physicalSlots, setPhysicalSlots] = useState<ParkingSlotApiDto[]>([]);
+  const [floorNumberById, setFloorNumberById] = useState<Record<string, number>>({});
 
   const isDiagonal =
     lotId === 'lot-diagonal' ||
@@ -222,11 +229,51 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       ]);
 
   // A slot Navi picked, as the legend and sidebar show it
+  const resolvePhysicalSlotIdFrom = (
+    slots: ParkingSlotApiDto[],
+    targetCode: string,
+    floorIndex?: number | null,
+    floorMap: Record<string, number> = floorNumberById
+  ): string | undefined => {
+    if (!slots.length || !targetCode.trim()) return undefined;
+    const cleanTarget = cleanSlotCode(targetCode);
+    const targetUpper = cleanTarget.trim().toUpperCase();
+    const targetNorm = normalizeBookingSlotCode(cleanTarget);
+    const codeMatches = slots.filter((ps) => {
+      if (!ps.id || !SLOT_UUID_REGEX.test(ps.id) || !ps.slotCode) return false;
+      const psUpper = ps.slotCode.trim().toUpperCase();
+      const psCleanUpper = cleanSlotCode(ps.slotCode).trim().toUpperCase();
+      const psNorm = normalizeBookingSlotCode(ps.slotCode);
+      return psUpper === targetUpper || psCleanUpper === targetUpper || psNorm === targetNorm;
+    });
+    if (codeMatches.length === 0) return undefined;
+
+    const getPsFloor = (ps: ParkingSlotApiDto): number | null => {
+      const runtimeFloor = (ps as ParkingSlotApiDto & { floorNumber?: unknown }).floorNumber;
+      if (typeof runtimeFloor === 'number' && Number.isFinite(runtimeFloor)) return runtimeFloor;
+      const prefixFloor = extractSlotFloorNumber(ps.slotCode);
+      if (prefixFloor !== null) return prefixFloor;
+      if (ps.floorId && typeof floorMap[ps.floorId] === 'number') return floorMap[ps.floorId];
+      return null;
+    };
+
+    if (typeof floorIndex === 'number' && Number.isFinite(floorIndex)) {
+      const floorMatches = codeMatches.filter((ps) => getPsFloor(ps) === floorIndex);
+      if (floorMatches.length === 1) return floorMatches[0].id;
+      if (floorMatches.length > 1) return undefined;
+      const unresolvedMatches = codeMatches.filter((ps) => getPsFloor(ps) === null);
+      return codeMatches.length === 1 && unresolvedMatches.length === 1 ? unresolvedMatches[0].id : undefined;
+    }
+
+    return codeMatches.length === 1 ? codeMatches[0].id : undefined;
+  };
+
   const spotFor = (slotCode: string, floorNumber: number): SpotInfo => {
     const cleanId = cleanSlotCode(slotCode);
     const zoneCode = cleanId.match(/([A-Z]+)\d+$/)?.[1] || cleanId.slice(0, 1);
     return {
       id: cleanId,
+      backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, floorNumber),
       slotType: isEvParkingSlot({ id: cleanId }) ? 'ev' : 'standard',
       floorName: floorList.find((f) => f.index === floorNumber)?.label ?? `Tầng ${floorNumber}`,
       zone: zoneCode ? `Zone ${zoneCode}` : 'Zone A',
@@ -312,6 +359,44 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       facilityInfoCache[lotCode] = next;
       setFacilityInfo(next);
     };
+
+    ParkingSpotService.getSlots(null, lotCode)
+      .then(async (slots) => {
+        if (cancelled || isLeavingForFindRef.current || !Array.isArray(slots) || slots.length === 0) return;
+        setPhysicalSlots(slots);
+        const needsFloorMap = slots.some((ps) => {
+          const runtimeFloor = (ps as ParkingSlotApiDto & { floorNumber?: unknown }).floorNumber;
+          return (
+            Boolean(ps.floorId) &&
+            typeof runtimeFloor !== 'number' &&
+            extractSlotFloorNumber(ps.slotCode) === null
+          );
+        });
+        if (!needsFloorMap || typeof ParkingLotService?.getPublicFloors !== 'function') return;
+        const floors = await ParkingLotService.getPublicFloors(lotCode).catch(() => []);
+        if (cancelled || isLeavingForFindRef.current || !Array.isArray(floors) || floors.length === 0) return;
+        const nextFloorMap: Record<string, number> = {};
+        for (const fl of floors) {
+          if (fl?.id && typeof fl.floorNumber === 'number') {
+            nextFloorMap[fl.id] = fl.floorNumber;
+          }
+        }
+        setFloorNumberById((prev) => ({ ...prev, ...nextFloorMap }));
+      })
+      .catch(() => {});
+
+    setLotPricing(undefined);
+    if (typeof ParkingLotService?.getCurrentPricing === 'function') {
+      ParkingLotService.getCurrentPricing(lotCode)
+        .then((pricing) => {
+          if (cancelled || isLeavingForFindRef.current) return;
+          setLotPricing(pricing ?? null);
+        })
+        .catch(() => {
+          if (cancelled || isLeavingForFindRef.current) return;
+          setLotPricing(null);
+        });
+    }
 
     ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
       if (cancelled) return;
@@ -476,6 +561,8 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   const [lotSchedules, setLotSchedules] = useState<SlotBookedInterval[]>([]);
   const [hasLoadedSchedules, setHasLoadedSchedules] = useState(false);
   const [loadedScheduleKey, setLoadedScheduleKey] = useState<string | null>(null);
+  const timeFilterRequest = React.useRef(0);
+  const isApplyingTimeFilter = React.useRef(false);
 
   const isTimeFilterActive = Boolean(appliedTimeWindow);
   const effectiveSlotStatusOverrides = isTimeFilterActive ? slotStatusOverrides : upcomingScheduleOverrides;
@@ -492,7 +579,8 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       sDate = filterStartDate,
       sTime = filterStartTime,
       eDate = filterEndDate,
-      eTime = filterEndTime
+      eTime = filterEndTime,
+      refresh = false
     ) => {
       const startDt = new Date(`${sDate}T${sTime}:00`);
       const endDt = new Date(`${eDate}T${eTime}:00`);
@@ -501,7 +589,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         setTimeFilterError('Vui lòng chọn ngày và giờ hợp lệ.');
         return;
       }
-      if (startDt.getTime() < Date.now() - 60_000) {
+      if (!refresh && startDt.getTime() < Date.now() - 60_000) {
         setTimeFilterError('Thời gian bắt đầu đã qua. Vui lòng chọn hiện tại hoặc tương lai.');
         return;
       }
@@ -514,18 +602,29 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         return;
       }
 
-      setTimeFilterError(null);
-      setIsLoadingTimeFilter(true);
+      if (refresh && (isApplyingTimeFilter.current || endDt.getTime() <= Date.now())) return;
+      const requestId = ++timeFilterRequest.current;
+      if (!refresh) {
+        isApplyingTimeFilter.current = true;
+        setTimeFilterError(null);
+        setIsLoadingTimeFilter(true);
+      }
       try {
         const dayStart = new Date(`${sDate}T00:00:00`);
         const dayEnd = new Date(`${eDate >= sDate ? eDate : sDate}T23:59:59`);
 
-        const [availSlots, schedules, physicalSlots] = await Promise.all([
+        const [bookableSlots, schedules, physicalSlots] = await Promise.all([
           bookingService.getAvailability(resolvedLotLookupKey, startDt.toISOString(), endDt.toISOString()),
           bookingService.getSlotSchedules(resolvedLotLookupKey, dayStart.toISOString(), dayEnd.toISOString()),
           ParkingSpotService.getSlots(null, lotCode),
         ]);
+        if (requestId !== timeFilterRequest.current) return;
+        if (physicalSlots && physicalSlots.length > 0) {
+          setPhysicalSlots(physicalSlots);
+        }
 
+        const physicalStatuses = new Map(physicalSlots.map(slot => [slot.id, normalizeSlotStatus(slot.status)]));
+        const availSlots = bookableSlots.filter(slot => !isPhysicalSlotBlocked(physicalStatuses.get(slot.id)));
         const availExact = new Set(availSlots.map((s) => s.slotCode.trim().toUpperCase()));
         const availFloorKeys = new Set(
           availSlots.map((s) => `${s.floorNumber ?? extractSlotFloorNumber(s.slotCode) ?? 0}:${normalizeBookingSlotCode(s.slotCode)}`)
@@ -547,7 +646,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               availExact.has(exact) ||
               (psFloor !== null ? availFloorKeys.has(`${psFloor}:${clean}`) : availUnprefixed.has(clean));
             const mappedStatus =
-              rawStatus === 'maintenance' || rawStatus === 'unavailable'
+              isPhysicalSlotBlocked(rawStatus)
                 ? rawStatus
                 : isFreeInWindow
                   ? 'available'
@@ -574,7 +673,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               overrides[exact] ??
               (itemFloor !== null ? overrides[`${itemFloor}:${clean}`] : undefined) ??
               overrides[clean];
-            if (existingStatus !== 'maintenance' && existingStatus !== 'unavailable') {
+            if (!isPhysicalSlotBlocked(existingStatus)) {
               setSlotOverrideKeys(overrides, item.slotCode, 'reserved', itemFloor);
             }
           }
@@ -595,18 +694,25 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
         setSelectedSpot((prev) => {
           if (!prev) return prev;
+          const physicalSlot = physicalSlots.find(slot => slotCodeMatchesTarget(slot.slotCode, prev.id, currentFloor));
           const next = resolveEffectiveSlotData(
-            { status: prev.status || 'available' },
+            { status: physicalSlot ? normalizeSlotStatus(physicalSlot.status) : prev.status || 'available' },
             overrides,
             prev.id,
             currentFloor
           );
-          return next ? { ...prev, status: next.status } : prev;
+          const resolvedId = prev.backendSlotId || resolvePhysicalSlotIdFrom(physicalSlots, prev.id, currentFloor ?? 0);
+          return next ? { ...prev, status: next.status, backendSlotId: resolvedId ?? prev.backendSlotId } : prev;
         });
       } catch (err: any) {
-        setTimeFilterError(err?.message || 'Không thể lọc chỗ trống theo khung giờ này.');
+        if (requestId === timeFilterRequest.current && !refresh) {
+          setTimeFilterError(err?.message || 'Không thể lọc chỗ trống theo khung giờ này.');
+        }
       } finally {
-        setIsLoadingTimeFilter(false);
+        if (requestId === timeFilterRequest.current && !refresh) {
+          isApplyingTimeFilter.current = false;
+          setIsLoadingTimeFilter(false);
+        }
       }
     },
     [
@@ -621,6 +727,9 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   );
 
   const handleClearTimeFilter = useCallback(() => {
+    timeFilterRequest.current++;
+    isApplyingTimeFilter.current = false;
+    setIsLoadingTimeFilter(false);
     setAppliedTimeWindow(null);
     setSlotStatusOverrides(null);
     setFilteredAvailableCount(null);
@@ -840,11 +949,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   // Kết nối SignalR và cập nhật selectedSpot nếu ô đang chọn bị thay đổi trạng thái
   useEffect(() => {
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
-      if (!isSlotEventForLot(updatedSlot, lotCode)) return;
+      if (!isSlotEventForLot(updatedSlot, resolvedLotLookupKey)) return;
+      const newStatus = normalizeSlotStatus(updatedSlot.status);
       setSelectedSpot((prev) => {
         if (!prev || prev.id !== updatedSlot.slotCode) return prev;
-        const newStatus = normalizeSlotStatus(updatedSlot.status);
+        if (appliedTimeWindow && !isPhysicalSlotBlocked(newStatus)) return prev;
         return {
           ...prev,
           status: newStatus,
@@ -854,15 +965,22 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
         if (info) setFacilityInfo(info);
       });
-      if (!isTimeFilterActiveRef.current) {
+      if (appliedTimeWindow) {
+        clearTimeout(refreshTimer);
+        const { startDate, startTime, endDate, endTime } = appliedTimeWindow;
+        refreshTimer = setTimeout(() => {
+          void applyTimeRangeFilter(startDate, startTime, endDate, endTime, true);
+        }, 200);
+      } else {
         void refreshLiveSchedulesRef.current();
       }
     });
 
     return () => {
+      clearTimeout(refreshTimer);
       unsub();
     };
-  }, [lotCode]);
+  }, [lotCode, resolvedLotLookupKey, appliedTimeWindow, applyTimeRangeFilter]);
 
   const handleFloorChange = (floorIndex: number | null) => {
     const nextFloor = isOutdoor ? 0 : floorIndex;
@@ -941,9 +1059,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     const isEV = selectedSpot?.id === cleanId
       ? selectedSpot.slotType === 'ev'
       : isEvParkingSlot({ id: cleanId });
+    const resolvedSlotId =
+      (selectedSpot?.id === cleanId ? selectedSpot.backendSlotId : undefined) ??
+      resolvePhysicalSlotIdFrom(physicalSlots, cleanId, floorIndex);
+    const slotIdSuffix = resolvedSlotId ? `&slotId=${encodeURIComponent(resolvedSlotId)}` : '';
 
     navigate(
-      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotRouteId=${encodeURIComponent(params.lotId || lotId)}&lotName=${encodeURIComponent(lotName)}&lotAddress=${encodeURIComponent(facilityInfo?.address || '')}&slotCode=${encodeURIComponent(cleanId)}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=${isEV ? 'ev' : 'standard'}${timeRangeQuerySuffix}`
+      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotRouteId=${encodeURIComponent(params.lotId || lotId)}&lotName=${encodeURIComponent(lotName)}&lotAddress=${encodeURIComponent(facilityInfo?.address || '')}&slotCode=${encodeURIComponent(cleanId)}${slotIdSuffix}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=${isEV ? 'ev' : 'standard'}${timeRangeQuerySuffix}`
     );
   };
 
@@ -1021,6 +1143,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         {/* Left Sidebar: Hiển thị nội dung theo Tab [Tổng quan] [Bảng giá] */}
         <LotDetailSidebar
           facilityInfo={facilityInfo}
+          pricing={lotPricing}
           onBack={
             isStaff
               ? undefined
@@ -1033,6 +1156,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
           selectedSpotId={selectedSpot?.id || 'Chưa chọn'}
           onBookSpot={handleBookSpot}
           onBookRandomSpot={handleBookRandomSpot}
+          monthlyBookingPath={monthlySubscriptionRoute(facilityInfo?.id || lotCode || lotId, selectedSpot?.backendSlotId)}
           activeTab={activeTab}
           onTabChange={handleTabChange}
           isCollapsed={isSidebarCollapsed}
@@ -1220,6 +1344,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   const rowLabel = rawRow ? `Zone ${rawRow}` : 'Zone A';
                   setSelectedSpot({
                     id: cleanId,
+                    backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, slot.floorIndex ?? currentFloor ?? 0),
                     slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                     floorName: fName,
                     zone: rowLabel,
@@ -1235,6 +1360,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   const cleanId = cleanSlotCode(slot.id);
                   setSelectedSpot({
                     id: cleanId,
+                    backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, 0),
                     slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                     floorName: 'Ngoài trời',
                     zone: slot.zoneName || `Zone ${slot.zoneCode || ''}`,
@@ -1256,6 +1382,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   const rowLabel = slot.rowName || slot.zoneName || `Khu ${zoneLetter}`;
                   setSelectedSpot({
                     id: cleanId,
+                    backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, slot.floorIndex ?? currentFloor ?? 0),
                     slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                     floorName: fName,
                     zone: rowLabel,
@@ -1277,6 +1404,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   const cleanZone = rawZone ? `Zone ${rawZone}` : 'Zone A';
                   setSelectedSpot({
                     id: slot.id,
+                    backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, slot.id, 0),
                     slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                     floorName: 'Ngoài trời',
                     zone: cleanZone,
@@ -1299,6 +1427,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                 const rowLabel = rawZone ? `Zone ${rawZone}` : 'Zone A';
                 setSelectedSpot({
                   id: cleanId,
+                  backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, slot.floorIndex ?? currentFloor ?? 0),
                   slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
                   floorName: fName,
                   zone: rowLabel,

@@ -2,6 +2,7 @@ import { ArrowRight, CalendarCheck, Check, Copy, TicketPercent } from 'lucide-re
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { monthlySubscriptionRoute } from '@/utils/monthlySubscriptionRoute';
 import type { mockParkingVouchers } from '@/pages/customer/wallet/mockParkingVouchers';
 
 export function HomeOffers({ vouchers }: { vouchers: typeof mockParkingVouchers }) {
@@ -23,8 +24,8 @@ export function HomeOffers({ vouchers }: { vouchers: typeof mockParkingVouchers 
       <div className="home-pass-copy">
         <span><CalendarCheck size={17} /> Vé tháng SPACEIN</span>
         <h3>Bạn gửi xe thường xuyên?</h3>
-        <p>Chọn bãi bạn hay đến, chọn ô và đăng ký vé tháng khi đặt chỗ.</p>
-        <Link to="/find" className="btn-landing-green-sweep-white group">
+        <p>Chọn bãi bạn hay đến và đăng ký vé tháng với chỗ cố định hoặc linh hoạt.</p>
+        <Link to={monthlySubscriptionRoute()} className="btn-landing-green-sweep-white group">
           Chọn bãi mua vé tháng <ArrowRight size={16} className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
         </Link>
       </div>

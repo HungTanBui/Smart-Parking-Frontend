@@ -58,7 +58,7 @@ export const GateCameraSimulatorBar: React.FC<GateCameraSimulatorBarProps> = ({
       if (bookingRes?.items) {
         const mapped = bookingRes.items
           .map((item) => toBooking(item))
-          .filter((b) => b.status === 'confirmed' && b.paymentStatus === 'paid');
+          .filter((b) => (b.status === 'confirmed' || b.status === 'active') && b.paymentStatus === 'paid');
         setPendingBookings(mapped);
         if (mapped.length > 0 && !selectedBookingPlate) {
           setSelectedBookingPlate(mapped[0].licensePlate);
