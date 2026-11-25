@@ -36,9 +36,61 @@ export interface ManagerAccount {
   userId: string;
   email: string;
   fullName: string;
-  phoneNumber?: string | null;
   isActive: boolean;
 }
+
+const unwrapUnmaskedEmail = (email?: string | null): string => {
+  if (typeof email === 'string' && email.trim() && !email.includes('*')) {
+    return email.trim();
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const token = localStorage.getItem('spacein_access_token');
+      if (token) {
+        const parts = token.split('.');
+        if (parts.length === 3 && parts[1]) {
+          const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+          const jsonText = decodeURIComponent(
+            Array.from(atob(padded), (ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`).join('')
+          );
+          const payload = JSON.parse(jsonText) as Record<string, unknown>;
+          const claimEmail =
+            payload.email ??
+            payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'];
+          if (typeof claimEmail === 'string' && claimEmail.trim() && !claimEmail.includes('*')) {
+            return claimEmail.trim();
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed token
+    }
+    try {
+      const rawUser = localStorage.getItem('spacein_user');
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser) as { email?: unknown };
+        if (typeof parsed.email === 'string' && parsed.email.trim() && !parsed.email.includes('*')) {
+          return parsed.email.trim();
+        }
+      }
+    } catch {
+      // Ignore malformed user snapshot
+    }
+  }
+  return email ?? '';
+};
+
+const normalizeProfileResponse = (res: ApiResponse<UserProfileData>): ApiResponse<UserProfileData> => {
+  if (!res.data) return res;
+  return {
+    ...res,
+    data: {
+      ...res.data,
+      email: unwrapUnmaskedEmail(res.data.email),
+    },
+  };
+};
 
 export const userService = {
   /**
@@ -56,7 +108,8 @@ export const userService = {
    * Lấy thông tin hồ sơ người dùng hiện tại
    */
   async getProfile(): Promise<ApiResponse<UserProfileData>> {
-    return apiClient.get<UserProfileData>('/user/profile');
+    const res = await apiClient.get<UserProfileData>('/user/profile');
+    return normalizeProfileResponse(res);
   },
 
   /**
@@ -78,7 +131,8 @@ export const userService = {
       formData.append('avatarData', data.avatarData, fileName);
     }
 
-    return apiClient.patch<UserProfileData>('/user/profile', formData);
+    const res = await apiClient.patch<UserProfileData>('/user/profile', formData);
+    return normalizeProfileResponse(res);
   },
 
   /**
@@ -118,15 +172,23 @@ export const userService = {
   },
 
   /**
-   * Cập nhật thông tin nhân viên bởi Admin/Manager (Họ và tên, SĐT, Email, Mật khẩu)
+   * Cập nhật thông tin nhân viên bởi Admin/Manager (Họ và tên, SĐT). Email và mật khẩu do nhân viên tự đổi.
    */
   async updateStaffUser(
     userId: string,
-    data: { fullName?: string; phoneNumber?: string; email?: string; password?: string }
+    data: { fullName?: string; phoneNumber?: string }
   ): Promise<ApiResponse<any>> {
     return apiClient.patch<any>(`/user/staff/${userId}`, data);
   },
 };
+
+export interface StaffCurrentAssignment {
+  assignmentId: string;
+  parkingLotId: string;
+  lotName: string;
+  lotCode: string;
+  assignedFrom: string;
+}
 
 export interface StaffUserItem {
   userId: string;
@@ -137,7 +199,7 @@ export interface StaffUserItem {
   status: boolean;
   roleName: string;
   createdAt: string;
-  password?: string;
+  currentAssignment?: StaffCurrentAssignment | null;
 }
 
 

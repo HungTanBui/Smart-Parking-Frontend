@@ -56,11 +56,17 @@ describe('ParkingLotService', () => {
       expect(res.items[0].code).toBe('bai-xe-nguyen-hue');
     });
 
-    it('getMyLots reads the lot owner list; getManagedLot the owner view of one lot', async () => {
+    it('getMyLots reads the lot owner list and throws by default on errors; getManagedLot the owner view of one lot', async () => {
       const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue({ success: true, message: '', data: { items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 } });
 
       await ParkingLotService.getMyLots();
       expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots?pageSize=50');
+
+      getSpy.mockRejectedValueOnce(new Error('503 Unavailable'));
+      await expect(ParkingLotService.getMyLots()).rejects.toThrow('503 Unavailable');
+
+      getSpy.mockRejectedValueOnce(new Error('503 Unavailable'));
+      expect((await ParkingLotService.getMyLots(undefined, { throwOnError: false })).items).toEqual([]);
 
       await ParkingLotService.getManagedLot('lot-1');
       expect(getSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1');
@@ -252,8 +258,8 @@ describe('ParkingLotService', () => {
         message: 'Đã tạo 2 ô đỗ.',
         data: {
           slots: [
-            { id: 's-1', slotCode: 'G-A01', slotNumber: 1, status: 'Available', slotType: 'VIP' },
-            { id: 's-2', slotCode: 'G-A02', slotNumber: 2, status: 'Available', slotType: 'VIP' },
+            { id: 's-1', slotCode: 'G-A01', slotNumber: 1, status: 'Available', slotType: 'EV' },
+            { id: 's-2', slotCode: 'G-A02', slotNumber: 2, status: 'Available', slotType: 'EV' },
           ],
           totalCapacity: 2,
         } as any,
@@ -262,13 +268,13 @@ describe('ParkingLotService', () => {
       const res = await ParkingLotService.bulkCreateSlots('lot-1', 'zone-1', {
         count: 2,
         startNumber: 1,
-        slotType: 'VIP',
+        slotType: 'EV',
       });
 
       expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/zones/zone-1/slots/bulk', {
         count: 2,
         startNumber: 1,
-        slotType: 'VIP',
+        slotType: 'EV',
       });
       expect(res?.slots.length).toBe(2);
       expect(res?.totalCapacity).toBe(2);
@@ -346,6 +352,96 @@ describe('ParkingLotService', () => {
       vi.spyOn(parkingApiClient, 'get').mockRejectedValue(new Error('Network error'));
       const result = await ParkingLotService.getLotById('unknown-id');
       expect(result).toBeNull();
+    });
+  });
+
+  describe('Lot Code to Guid Resolution (resolveLotId)', () => {
+    beforeEach(() => {
+      ParkingLotService.clearLotCodeCache();
+    });
+
+    it('returns valid GUID immediately without querying backend', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get');
+      const guid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+      const resolved = await ParkingLotService.resolveLotId(guid);
+      expect(resolved).toBe(guid);
+      expect(getSpy).not.toHaveBeenCalled();
+    });
+
+    it('resolves lot code (e.g. lot-outdoor) to its backend GUID and caches it', async () => {
+      const outdoorGuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: [
+          {
+            id: outdoorGuid,
+            code: 'lot-outdoor',
+            name: 'Bãi xe ngoài trời B',
+            address: '159 Đào Duy Anh, Phú Nhuận',
+            status: 'Active',
+            totalSlots: 60,
+            availableSlots: 45,
+          },
+        ] as any,
+      });
+
+      const firstResolved = await ParkingLotService.resolveLotId('lot-outdoor');
+      expect(firstResolved).toBe(outdoorGuid);
+      expect(getSpy).toHaveBeenCalledTimes(1);
+
+      // Second call uses in-memory cache without extra network request
+      const secondResolved = await ParkingLotService.resolveLotId('lot-outdoor');
+      expect(secondResolved).toBe(outdoorGuid);
+      expect(getSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('resolves known lot code before calling getCurrentPricing', async () => {
+      const outdoorGuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+      const getSpy = vi
+        .spyOn(parkingApiClient, 'get')
+        .mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [
+            {
+              id: outdoorGuid,
+              code: 'lot-outdoor',
+              name: 'Bãi xe ngoài trời B',
+              address: '159 Đào Duy Anh',
+              status: 'Active',
+              totalSlots: 60,
+              availableSlots: 45,
+            },
+          ] as any,
+        })
+        .mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: {
+            id: 'p-outdoor',
+            parkingLotId: outdoorGuid,
+            version: 1,
+            effectiveFrom: '2026-10-19T08:00:00Z',
+            hourlyPrice: 15000,
+          } as any,
+        });
+
+      const policy = await ParkingLotService.getCurrentPricing('lot-outdoor');
+      expect(policy?.hourlyPrice).toBe(15000);
+      expect(getSpy).toHaveBeenNthCalledWith(2, `/parking-lots/${outdoorGuid}/pricing`);
+    });
+
+    it('throws clear Vietnamese error when lot code cannot be resolved to a GUID', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: [],
+      });
+
+      await expect(ParkingLotService.resolveLotId('lot-unknown-code')).rejects.toThrow(
+        /Không tìm thấy.*bãi đỗ xe/i
+      );
     });
   });
 });

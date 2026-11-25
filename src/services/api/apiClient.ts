@@ -2,6 +2,10 @@ export const IDENTITY_API_URL = import.meta.env.VITE_IDENTITY_API_URL || 'http:/
 export const VEHICLE_API_URL = import.meta.env.VITE_VEHICLE_API_URL || 'http://localhost:5003/api/v1';
 export const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
 export const SESSION_API_URL = import.meta.env.VITE_SESSION_API_URL || 'http://localhost:5004/api/v1';
+export const PAYMENT_API_URL = import.meta.env.VITE_PAYMENT_API_URL || 'http://localhost:5007/api/v1';
+export const BOOKING_API_URL = import.meta.env.VITE_BOOKING_API_URL || 'http://localhost:5008/api/v1';
+/** Workforce service: ca trực, chấm công, khuôn mặt, lương, đơn từ (tách khỏi Parking). */
+export const WORKFORCE_API_URL = import.meta.env.VITE_WORKFORCE_API_URL || 'http://localhost:5010/api/v1';
 
 const API_BASE_URL = IDENTITY_API_URL;
 
@@ -10,26 +14,41 @@ export interface ApiResponse<T = any> {
   message: string;
   data?: T;
   errors?: Record<string, string[]>;
+  errorDetails?: string[];
   errorCode?: string | null;
 }
 
 export class ApiError extends Error {
   errors?: Record<string, string[]>;
+  errorDetails?: string[];
   status?: number;
   /** errorCode from the server body, e.g. SESSION_TERMINATED */
   code?: string;
+  /** `data` of an error body; set when the server explains the conflict (e.g. the booking in the way). */
+  data?: unknown;
 
-  constructor(message: string, status?: number, errors?: Record<string, string[]>, code?: string) {
+  constructor(
+    message: string,
+    status?: number,
+    errors?: Record<string, string[]>,
+    code?: string,
+    errorDetails?: string[],
+    data?: unknown
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
     this.code = code;
+    this.errorDetails = errorDetails;
+    this.data = data;
   }
 }
 
 export interface RequestOptions extends RequestInit {
   baseUrl?: string;
+  /** 'blob' returns the raw body as `data` (protected images), still with the 401 refresh. */
+  responseType?: 'blob';
 }
 
 export type SessionEndReason = 'expired' | 'elsewhere';
@@ -80,11 +99,48 @@ function refreshAccessToken(): Promise<string | null> {
   return refreshing;
 }
 
+const inFlightGetRequests = new Map<string, Promise<ApiResponse<any>>>();
+
+function resolveRequestUrl(endpoint: string, targetBaseUrl: string): string {
+  if (endpoint.startsWith('http')) return endpoint;
+  const baseClean = targetBaseUrl.replace(/\/+$/, '');
+  let cleanEndpoint = endpoint;
+  if (baseClean.endsWith('/api/v1')) {
+    if (cleanEndpoint.startsWith('/api/v1/')) cleanEndpoint = cleanEndpoint.slice(7);
+    else if (cleanEndpoint.startsWith('api/v1/')) cleanEndpoint = cleanEndpoint.slice(6);
+    else if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
+    else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
+  } else {
+    if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
+    else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
+  }
+  const slashEndpoint = cleanEndpoint.startsWith('/') ? cleanEndpoint : `/${cleanEndpoint}`;
+  return `${baseClean}${slashEndpoint}`;
+}
+
 export async function request<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<ApiResponse<T>> {
-  return send<T>(endpoint, options, storedAccessToken(), false);
+  const token = storedAccessToken();
+  const method = (options.method ?? 'GET').toUpperCase();
+
+  if (method === 'GET' && !options.signal) {
+    const targetBaseUrl = options.baseUrl || API_BASE_URL;
+    const url = resolveRequestUrl(endpoint, targetBaseUrl);
+    const dedupKey = `${method}:${url}:${options.responseType ?? 'json'}:${token ?? ''}`;
+    const existing = inFlightGetRequests.get(dedupKey);
+    if (existing) {
+      return existing as Promise<ApiResponse<T>>;
+    }
+    const pending = send<T>(endpoint, options, token, false).finally(() => {
+      inFlightGetRequests.delete(dedupKey);
+    });
+    inFlightGetRequests.set(dedupKey, pending);
+    return pending;
+  }
+
+  return send<T>(endpoint, options, token, false);
 }
 
 async function send<T>(
@@ -102,28 +158,23 @@ async function send<T>(
   };
 
   const targetBaseUrl = options.baseUrl || API_BASE_URL;
-  let url = endpoint;
-  if (!endpoint.startsWith('http')) {
-    const baseClean = targetBaseUrl.replace(/\/+$/, '');
-    let cleanEndpoint = endpoint;
-    if (baseClean.endsWith('/api/v1')) {
-      if (cleanEndpoint.startsWith('/api/v1/')) cleanEndpoint = cleanEndpoint.slice(7);
-      else if (cleanEndpoint.startsWith('api/v1/')) cleanEndpoint = cleanEndpoint.slice(6);
-      else if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
-      else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
-    } else {
-      if (cleanEndpoint.startsWith('/api/')) cleanEndpoint = cleanEndpoint.slice(4);
-      else if (cleanEndpoint.startsWith('api/')) cleanEndpoint = cleanEndpoint.slice(3);
-    }
-    const slashEndpoint = cleanEndpoint.startsWith('/') ? cleanEndpoint : `/${cleanEndpoint}`;
-    url = `${baseClean}${slashEndpoint}`;
-  }
+  const url = resolveRequestUrl(endpoint, targetBaseUrl);
 
   try {
     const response = await fetch(url, {
       ...options,
       headers,
     });
+
+    if (response.ok && options.responseType === 'blob') {
+      return { success: true, message: 'OK', data: (await response.blob()) as unknown as T };
+    }
+
+    const contentType = typeof response?.headers?.get === 'function' ? (response.headers.get('content-type') || '') : '';
+    if (response.ok && (contentType.includes('text/html') || contentType.includes('text/plain'))) {
+      const text = await response.text();
+      return { success: true, message: 'OK', data: text as unknown as T };
+    }
 
     const data = await response.json().catch(() => null);
 
@@ -149,9 +200,24 @@ async function send<T>(
         if (errorEntries.length > 0 && errorEntries[0].length > 0) {
           errorMessage = errorEntries[0][0];
         }
+      } else if (Array.isArray(data?.errorDetails) && data.errorDetails.length > 0) {
+        // Backends send ErrorDetail objects ({ errorMessage, errorCode, errorField }); the top-level message is
+        // the user-facing sentence, so detail objects only fill in when it is missing. Strings are older services.
+        const first: unknown = data.errorDetails[0];
+        const detail = typeof first === 'string' ? first : (first as { errorMessage?: string } | null)?.errorMessage;
+        if (detail && (typeof first === 'string' || !data?.message)) {
+          errorMessage = detail;
+        }
       }
 
-      throw new ApiError(errorMessage, response.status, data?.errors, data?.errorCode ?? undefined);
+      throw new ApiError(
+        errorMessage,
+        response.status,
+        data?.errors,
+        data?.errorCode ?? undefined,
+        data?.errorDetails,
+        data?.data ?? undefined
+      );
     }
 
     return data as ApiResponse<T>;
@@ -209,3 +275,6 @@ export const apiClient = createApiClient(IDENTITY_API_URL);
 export const vehicleApiClient = createApiClient(VEHICLE_API_URL);
 export const parkingApiClient = createApiClient(PARKING_API_URL);
 export const sessionApiClient = createApiClient(SESSION_API_URL);
+export const paymentApiClient = createApiClient(PAYMENT_API_URL);
+export const bookingApiClient = createApiClient(BOOKING_API_URL);
+export const workforceApiClient = createApiClient(WORKFORCE_API_URL);

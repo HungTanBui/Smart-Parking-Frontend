@@ -24,13 +24,13 @@ export const LandingNavbar: React.FC = () => {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 w-full h-14 sm:h-[58px] flex items-stretch justify-between ${isScrolled
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 w-full h-15 flex items-stretch justify-between ${isScrolled
         ? 'bg-white/95 backdrop-blur-md shadow-sm'
         : 'bg-white'
         }`}
     >
       {/* Left: Brand Logo */}
-      <div className="flex items-center pl-4 sm:pl-6 lg:pl-10 h-full">
+      <div className="flex items-center px-4 md:px-10 h-full">
         <Link to={isLoggedIn ? homePathForRole(role) : '/'} className="flex items-center gap-3 group shrink-0">
           <img
             src="/landing/spacein-logo.png"
@@ -73,7 +73,7 @@ export const LandingNavbar: React.FC = () => {
         {isLoggedIn ? (
           <button
             onClick={() => navigate(homePathForRole(role))}
-            className="btn-landing-green-sweep-white self-stretch px-6 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none"
+            className="btn-landing-green-sweep-white self-stretch px-4 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none"
             style={{ border: 'none', height: 'calc(100%)', marginBottom: '-2px' }}
           >
             <span>Trang chủ</span>
@@ -83,7 +83,7 @@ export const LandingNavbar: React.FC = () => {
             {/* Login Text (no background, hover text only) */}
             <button
               onClick={() => navigate('/login')}
-              className="self-center text-sm font-semibold text-gray-700 hover:text-[#1b5e20] transition-colors px-3 sm:px-4 py-2 mr-2 sm:mr-3 cursor-pointer"
+              className="self-center text-xs sm:text-sm font-semibold text-gray-700 hover:text-[#1b5e20] transition-colors px-2.5 sm:px-4 py-2 mr-1 sm:mr-3 cursor-pointer whitespace-nowrap"
             >
               Đăng nhập
             </button>
@@ -91,7 +91,7 @@ export const LandingNavbar: React.FC = () => {
             {/* Register Button: Docked flush right, top, and bottom with 0 white margin or bottom seam */}
             <button
               onClick={() => navigate('/register')}
-              className="btn-landing-green-sweep-white self-stretch px-6 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none"
+              className="btn-landing-green-sweep-white self-stretch px-4 sm:px-8 rounded-none font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer group shadow-none whitespace-nowrap"
               style={{ border: 'none', height: 'calc(100%)', marginBottom: '-2px' }}
             >
               <span>Đăng ký</span>

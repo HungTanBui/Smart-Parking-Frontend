@@ -5,10 +5,15 @@ import { createBuildingViewer } from './building/createBuildingViewer.js';
 // @ts-ignore
 import { createOutdoorFacility } from './outdoor/createOutdoorFacility.js';
 // @ts-ignore
+import { createUndergroundFacility } from './underground/createUndergroundFacility.js';
+// @ts-ignore
+import { createDiagonalFacility } from './diagonal/createDiagonalFacility.js';
+// @ts-ignore
 import { bus } from './building/core/EventBus.js';
 // @ts-ignore
 import { generateBuildingSlots } from './building/data/buildingConfig.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
+import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 
 interface ParkingCanvasProps {
   lotId?: string;
@@ -22,6 +27,12 @@ interface ParkingCanvasProps {
   isOutdoor?: boolean;
   /** A slot to select and fly to once the scene is ready (Navi's suggestion); a new object re-focuses the same slot. */
   focusSlot?: { code: string } | null;
+  /** In reservation mode, show slot status colors (available, occupied, reserved, EV) */
+  showSlotStatusColors?: boolean;
+  /** Optional status overrides (e.g. when filtering slots by time range). */
+  slotStatusOverrides?: Record<string, string> | null;
+  /** True inside Manager layout editor where deactivated slots remain interactive. */
+  isEditable?: boolean;
 }
 
 const lotJsonConfigCache: Record<string, any> = {};
@@ -37,6 +48,9 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   onSlotSelect,
   isOutdoor: isOutdoorProp,
   focusSlot,
+  showSlotStatusColors = false,
+  slotStatusOverrides = null,
+  isEditable = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
@@ -47,13 +61,51 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
     onSlotSelectRef.current = onSlotSelect;
   }, [onSlotSelect]);
 
+  const slotStatusOverridesRef = useRef(slotStatusOverrides);
+  useEffect(() => {
+    slotStatusOverridesRef.current = slotStatusOverrides;
+  }, [slotStatusOverrides]);
+
   // Reliable bus listener for slot selection from 3D canvas
   useEffect(() => {
     const unsub = bus.on('slot:selected', (slot: any) => {
+      const overrides = slotStatusOverridesRef.current;
+      if (overrides && slot?.id) {
+        const effective = resolveEffectiveSlotData(
+          { status: slot.status || 'available', plate: slot.vehicle?.plate ?? null },
+          overrides,
+          String(slot.id),
+          slot.floorIndex ?? floorId ?? null
+        );
+        if (effective) {
+          onSlotSelectRef.current?.({
+            ...slot,
+            status: effective.status,
+            vehicle: effective.plate ? slot.vehicle : null,
+          });
+          return;
+        }
+      }
       onSlotSelectRef.current?.(slot);
     });
     return () => {
       unsub?.();
+    };
+  }, [floorId]);
+
+  // Prevent mouse wheel inside 3D canvas from scrolling the outer webpage
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
     };
   }, []);
 
@@ -66,13 +118,43 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
     const initViewer = async () => {
       let lotJsonConfig: any = null;
 
+      const isDiagonal =
+        lotId === 'lot-diagonal' ||
+        lotId === 'lot-outdoor-d' ||
+        lotId === 'lot-d' ||
+        lotId === 'parking-facility-outdoor-diagonal-144' ||
+        Boolean(lotId?.toLowerCase().includes('diagonal')) ||
+        Boolean(lotId?.toLowerCase().includes('outdoor-d'));
+
+      if (isDiagonal) {
+        try {
+          if (!containerRef.current) return;
+          // @ts-ignore
+          const viewer = createDiagonalFacility(containerRef.current, {
+            theme,
+            ui,
+            lotId: lotId || 'lot-diagonal',
+          });
+          viewerRef.current = viewer;
+        } catch (err) {
+          console.error('[ParkingCanvas] Error initializing diagonal 3D viewer:', err);
+        } finally {
+          if (!isCancelled) {
+            setIsLoading(false);
+          }
+        }
+        return;
+      }
+
       const isOutdoor =
-        Boolean(isOutdoorProp) ||
-        lotId === 'lot-outdoor' ||
-        lotId === 'lot-b' ||
-        lotId?.toLowerCase() === '173144ff-f269-407c-921c-a38255947946' ||
-        lotId === 'parking-facility-outdoor-aerial-200' ||
-        Boolean(lotId?.toLowerCase().includes('outdoor'));
+        !isDiagonal && (
+          Boolean(isOutdoorProp) ||
+          lotId === 'lot-outdoor' ||
+          lotId === 'lot-b' ||
+          lotId?.toLowerCase() === '173144ff-f269-407c-921c-a38255947946' ||
+          lotId === 'parking-facility-outdoor-aerial-200' ||
+          Boolean(lotId?.toLowerCase().includes('outdoor'))
+        );
 
       if (isOutdoor) {
         try {
@@ -86,6 +168,38 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           viewerRef.current = viewer;
         } catch (err) {
           console.error('[ParkingCanvas] Error initializing outdoor 3D viewer:', err);
+        } finally {
+          if (!isCancelled) {
+            setIsLoading(false);
+          }
+        }
+        return;
+      }
+
+      const isUnderground =
+        lotId === 'lot-underground' ||
+        lotId === 'lot-c' ||
+        lotId === 'parking-facility-underground-tower' ||
+        Boolean(lotId?.toLowerCase().includes('underground'));
+
+      if (isUnderground) {
+        try {
+          if (!containerRef.current) return;
+          // @ts-ignore
+          const viewer = createUndergroundFacility(containerRef.current, {
+            theme,
+            ui,
+            lotId: lotId || 'lot-underground',
+          });
+          viewerRef.current = viewer;
+
+          if (floorId !== undefined && floorId !== null) {
+            bus.emit('ui:isolate-floor', floorId);
+          } else {
+            bus.emit('ui:isolate-floor', null);
+          }
+        } catch (err) {
+          console.error('[ParkingCanvas] Error initializing underground 3D viewer:', err);
         } finally {
           if (!isCancelled) {
             setIsLoading(false);
@@ -122,8 +236,10 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           slots.forEach((slot: any) => {
             const apiSlot = apiMap.get(slot.id);
             if (apiSlot) {
-              const statusStr = STATUS_ENUM_TO_STRING[apiSlot.status] || 'available';
+              const statusStr = normalizeSlotStatus(apiSlot.status);
               slot.status = statusStr;
+              const slotTypeStr = normalizeSlotType(apiSlot.slotType);
+              slot.isEV = slotTypeStr === 'ev' || Boolean((apiSlot as any).isEV);
               if (statusStr === 'occupied') {
                 slot.vehicle = {
                   type: 'sedan',
@@ -204,6 +320,28 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       bus.emit('ui:isolate-floor', floorId);
     }
   }, [floorId, isLoading]);
+
+  // Status colors visibility synchronization: ONLY active in reservation mode
+  useEffect(() => {
+    if (!isLoading) {
+      bus.emit('ui:toggle-status-colors', Boolean(showSlotStatusColors));
+    }
+    return () => {
+      if (showSlotStatusColors) {
+        bus.emit('ui:toggle-status-colors', false);
+      }
+    };
+  }, [showSlotStatusColors, isLoading]);
+
+  // Allow selecting unavailable slots only inside Manager edit mode
+  useEffect(() => {
+    if (!isLoading) {
+      if (viewerRef.current?.raycastSystem) {
+        viewerRef.current.raycastSystem.allowUnavailable = Boolean(isEditable);
+      }
+      bus.emit('ui:allow-unavailable', Boolean(isEditable));
+    }
+  }, [isEditable, isLoading]);
 
   // Pause/resume 3D render loop when switching between 3D and 2D view
   useEffect(() => {

@@ -1,4 +1,4 @@
-export type VehicleType = 'unspecify' | 'gas/oil' | 'hybrid' | 'ev' | 'diesel';
+export type VehicleType = 'gas/oil' | 'ev' | 'hybrid';
 
 export const ENGINE_TYPE_OPTIONS: {
   value: VehicleType;
@@ -7,10 +7,8 @@ export const ENGINE_TYPE_OPTIONS: {
   desc: string;
 }[] = [
     { value: 'ev', label: 'Điện (EV)', icon: 'electric_car', desc: 'Động cơ thuần điện, ưu tiên trụ sạc' },
-    { value: 'gas/oil', label: 'Xăng (Gasoline)', icon: 'local_gas_station', desc: 'Động cơ đốt trong chạy xăng' },
-    { value: 'diesel', label: 'Dầu (Diesel)', icon: 'oil_barrel', desc: 'Động cơ dầu Diesel' },
-    { value: 'hybrid', label: 'Hybrid', icon: 'eco', desc: 'Lai Xăng - Điện' },
-    { value: 'unspecify', label: 'Không xác định', icon: 'help_outline', desc: 'Tùy chọn khác' },
+    { value: 'gas/oil', label: 'Xăng', icon: 'local_gas_station', desc: 'Động cơ đốt trong chạy xăng' },
+    { value: 'hybrid', label: 'Cả 2 (Hybrid)', icon: 'eco', desc: 'Lai Xăng - Điện, đỗ được cả ô tiêu chuẩn và trạm sạc EV' },
   ];
 
 export function getVehicleTypeLabel(type?: VehicleType | string): string {
@@ -19,19 +17,28 @@ export function getVehicleTypeLabel(type?: VehicleType | string): string {
     case 'electric':
     case 'điện':
       return 'Điện';
-    case 'gas/oil':
-    case 'gasoline':
-    case 'xăng':
-      return 'Xăng';
-    case 'diesel':
-    case 'dầu':
-      return 'Diesel';
     case 'hybrid':
       return 'Hybrid';
-    case 'unspecify':
+    case 'gas/oil':
+    case 'gas':
+    case 'oil':
+    case 'gasoline':
+    case 'petrol':
+    case 'diesel':
+    case 'dầu':
+    case 'xăng':
     default:
-      return 'Không xác định';
+      return 'Xăng';
   }
+}
+
+export function canVehicleUseEvSlot(v?: { type?: VehicleType | string; model?: string } | null): boolean {
+  if (!v) return false;
+  const t = v.type?.toLowerCase();
+  if (t === 'ev' || t === 'electric' || t === 'hybrid') {
+    return true;
+  }
+  return Boolean(v.model && v.model.toLowerCase().includes('vf'));
 }
 
 export type VehicleStatus = 'parked' | 'reserved' | 'available';
@@ -64,7 +71,7 @@ export interface SharedUser {
   id: string;
   name: string;
   email: string;
-  phone: string;
+  phone?: string;
   status: 'active' | 'pending';
   permissions: string;
   avatarInitials: string;
@@ -100,8 +107,8 @@ export interface Vehicle {
   customName?: string; // Matching backend dataset
   color?: string; // E.g. "Đen Obsidian" (maps to vehicleColor)
   vehicleColor?: string; // Matching backend dataset
-  type?: VehicleType; // "ev" | "gas/oil" | "hybrid" | "diesel" | "unspecify"
-  typeLabel?: string; // E.g. "Điện", "Xăng", "Diesel", "Hybrid"
+  type?: VehicleType; // "ev" | "gas/oil" | "hybrid"
+  typeLabel?: string; // E.g. "Điện", "Xăng", "Hybrid"
   isPrimary: boolean;
   isShared: boolean; // true if accessRole !== 'Owner'
   accessRole?: 'Owner' | 'Shared' | string;
@@ -125,11 +132,6 @@ export interface Vehicle {
   parkingHistory: ParkingHistoryItem[];
   registrationCertificateUrl?: string;
   ownershipStatus: 'verified' | 'pending_review' | 'unverified';
-}
-
-export interface ProvinceInfo {
-  code: string;
-  name: string;
 }
 
 export const VIETNAMESE_PROVINCES: Record<string, string> = {

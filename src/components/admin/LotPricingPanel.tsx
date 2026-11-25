@@ -1,9 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2, DollarSign, History, Pencil, Save, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CalendarClock, CheckCircle2, ChevronDown, ChevronUp, DollarSign, History, Pencil, Save, X } from 'lucide-react';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ApiError } from '@/services/api/apiClient';
 import type { LotPricingPolicy, UpdatePricingRequest } from '@/domain/entities/pricing-policy.entity';
 import { useUserStore } from '@/stores/useUserStore';
+import { PeakScheduleEditor } from './PeakScheduleEditor';
+import { PeakWeekChart } from './PeakWeekChart';
+import {
+  buildPeakWindows,
+  effectivePeakWindows,
+  formatSchedule,
+  mapServerPeakErrors,
+  sameSchedule,
+  toWindowForms,
+  type PeakWindowForm,
+} from './peakSchedule';
 
 // Bảng giá dịch vụ của một bãi (SRS 3.5.1), dùng API /api/v1/manager/parking-lots/{id}/pricing (giá hiện hành đọc công khai):
 // mỗi lần đổi giá là một phiên bản mới (áp dụng ngay hoặc hẹn giờ), phiên bản cũ giữ trong lịch sử.
@@ -18,7 +29,8 @@ type NumberField =
   | 'extendedBlockPrice'
   | 'overnightFee'
   | 'monthlyFee'
-  | 'maxDynamicMultiplier';
+  | 'maxDynamicMultiplier'
+  | 'peakMultiplier';
 
 type FieldKind = 'vnd' | 'minutes' | 'multiplier';
 
@@ -29,6 +41,8 @@ interface FieldSpec {
   min: number;
   max: number;
   hint?: string;
+  /** Used when an older backend does not send the field. */
+  fallback?: number;
 }
 
 const MAX_VND = 1_000_000_000;
@@ -43,13 +57,30 @@ const FIELDS: FieldSpec[] = [
   { key: 'extendedBlockPrice', label: 'Giá mỗi block quá 24 giờ (₫)', kind: 'vnd', min: 0, max: MAX_VND },
   { key: 'overnightFee', label: 'Phí qua đêm (₫)', kind: 'vnd', min: 0, max: MAX_VND },
   { key: 'monthlyFee', label: 'Vé tháng (₫)', kind: 'vnd', min: 0, max: MAX_VND },
-  { key: 'maxDynamicMultiplier', label: 'Hệ số giá động tối đa (×)', kind: 'multiplier', min: 1, max: 1.5, hint: '1,0 – 1,5 (BR-PAY-05)' },
+  {
+    key: 'peakMultiplier',
+    label: 'Hệ số giờ cao điểm (×)',
+    kind: 'multiplier',
+    min: 1,
+    max: 1.5,
+    hint: '1,0 – 1,5; 1,0 = không tăng giá giờ cao điểm',
+    fallback: 1.2,
+  },
+  { key: 'maxDynamicMultiplier', label: 'Hệ số giá động tối đa (×)', kind: 'multiplier', min: 1, max: 1.5, hint: 'Trần của hệ số giờ cao điểm, 1,0 – 1,5 (BR-PAY-05)' },
+];
+
+type TimeField = 'overnightStart' | 'overnightEnd';
+
+const TIME_FIELDS: { key: TimeField; label: string; placeholder: string }[] = [
+  { key: 'overnightStart', label: 'Qua đêm từ (giờ VN)', placeholder: '22:00' },
+  { key: 'overnightEnd', label: 'Qua đêm đến (giờ VN)', placeholder: '06:00' },
 ];
 
 interface PricingForm {
   values: Record<NumberField, string>;
   overnightStart: string;
   overnightEnd: string;
+  peakWindows: PeakWindowForm[];
   applyNow: boolean;
   /** Giờ Việt Nam, dạng của input datetime-local ("YYYY-MM-DDTHH:mm"). */
   effectiveLocal: string;
@@ -93,15 +124,109 @@ const vnLocalToUtcIso = (local: string): string | null => {
   return new Date(utc).toISOString();
 };
 
-const formatValue = (spec: FieldSpec, value: number) =>
-  spec.kind === 'vnd' ? formatVnd(value) : spec.kind === 'minutes' ? formatMinutes(value) : formatMultiplier(value);
+const formatValue = (spec: FieldSpec, value: number) => {
+  if (spec.kind === 'vnd') return formatVnd(value);
+  if (spec.kind === 'minutes') return formatMinutes(value);
+  return formatMultiplier(value);
+};
+
+const valueOf = (p: LotPricingPolicy, spec: FieldSpec): number | undefined => p[spec.key] ?? spec.fallback;
+
+/** Whole weekly schedule as text; older backends without the schedule show their two legacy windows. */
+const formatPeakWindows = (p: LotPricingPolicy) => formatSchedule(effectivePeakWindows(p));
+
+// ── Details of one tariff version (shown for the current price and for each version in the history) ──
+
+interface DetailItem {
+  key: string;
+  label: string;
+  value: string;
+  /** Value in the previous version, set only when this item changed. */
+  previous?: string;
+}
+
+const detailItems = (p: LotPricingPolicy, previous?: LotPricingPolicy): DetailItem[] => {
+  const item = (key: string, label: string, value: string, prevValue?: string): DetailItem => ({
+    key,
+    label,
+    value,
+    previous: prevValue !== undefined && prevValue !== value ? prevValue : undefined,
+  });
+  return [
+    ...FIELDS.map((spec) =>
+      item(
+        spec.key,
+        spec.label.replace(/ \((₫|phút|×|%)\)$/, ''),
+        formatValue(spec, valueOf(p, spec) ?? 0),
+        previous ? formatValue(spec, valueOf(previous, spec) ?? 0) : undefined,
+      ),
+    ),
+    item(
+      'overnightWindow',
+      'Khung qua đêm (giờ VN)',
+      `${p.overnightStart} – ${p.overnightEnd}`,
+      previous ? `${previous.overnightStart} – ${previous.overnightEnd}` : undefined,
+    ),
+    // Compared as a set: the same windows in another order are not a change
+    item(
+      'peakWindow',
+      'Giờ cao điểm (giờ VN)',
+      formatPeakWindows(p),
+      previous && !sameSchedule(effectivePeakWindows(p), effectivePeakWindows(previous)) ? formatPeakWindows(previous) : undefined,
+    ),
+  ];
+};
+
+interface PricingDetailsGridProps {
+  policy: LotPricingPolicy;
+  /** Previous version: items that differ are highlighted with their old value. */
+  previous?: LotPricingPolicy;
+  /** data-testid prefix; the current price keeps its existing "price-…" ids. */
+  testIdPrefix: string;
+}
+
+const PricingDetailsGrid: React.FC<PricingDetailsGridProps> = ({ policy, previous, testIdPrefix }) => (
+  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
+    {detailItems(policy, previous).map((d) => (
+      <div
+        key={d.key}
+        className={`p-2.5 rounded-xl bg-[var(--bg-surface)] border ${d.previous !== undefined ? 'border-[var(--status-res)]/60 bg-[var(--status-res)]/5' : 'border-[var(--border-main)]'}`}
+        data-changed={d.previous !== undefined ? 'true' : undefined}
+      >
+        <div className="text-[11px] text-[var(--text-muted)]">{d.label}</div>
+        <div className="font-bold text-[var(--text-main)] whitespace-normal" data-testid={`${testIdPrefix}-${d.key}`}>
+          {d.value}
+        </div>
+        {d.previous !== undefined && (
+          <div className="text-[10px] font-semibold text-[var(--text-muted)] mt-0.5 whitespace-normal">
+            Trước: {d.previous}
+          </div>
+        )}
+      </div>
+    ))}
+    <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+      <div className="text-[11px] text-[var(--text-muted)]">Áp dụng từ</div>
+      <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(policy.effectiveFrom)}</div>
+    </div>
+    {policy.createdAt && (
+      <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+        <div className="text-[11px] text-[var(--text-muted)]">Tạo lúc</div>
+        <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(policy.createdAt)}</div>
+      </div>
+    )}
+    <div className="col-span-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+      <PeakWeekChart windows={effectivePeakWindows(policy)} sharedMultiplier={policy.peakMultiplier ?? 1.2} testIdPrefix={`${testIdPrefix}-week`} />
+    </div>
+  </div>
+);
 
 // ── Form ──
 
 const toForm = (p: LotPricingPolicy): PricingForm => ({
-  values: Object.fromEntries(FIELDS.map((f) => [f.key, String(p[f.key] ?? '')])) as Record<NumberField, string>,
+  values: Object.fromEntries(FIELDS.map((f) => [f.key, String(valueOf(p, f) ?? '')])) as Record<NumberField, string>,
   overnightStart: p.overnightStart,
   overnightEnd: p.overnightEnd,
+  peakWindows: toWindowForms(effectivePeakWindows(p)),
   applyNow: true,
   effectiveLocal: '',
 });
@@ -124,7 +249,7 @@ const fieldError = (spec: FieldSpec, value: number | null): string | null => {
   if (spec.kind === 'minutes' && (value < spec.min || value > spec.max)) {
     return spec.key === 'firstBlockMinutes' ? 'Block đầu phải ngắn hơn 1440 phút (24 giờ).' : `Số phút phải từ ${spec.min} đến ${spec.max}.`;
   }
-  if (spec.kind === 'multiplier' && (value < spec.min || value > spec.max)) return 'Hệ số giá động tối đa phải từ 1,0 đến 1,5.';
+  if (spec.kind === 'multiplier' && (value < spec.min || value > spec.max)) return `${spec.label.replace(' (×)', '')} phải từ 1,0 đến 1,5.`;
   return null;
 };
 
@@ -150,6 +275,11 @@ const buildRequest = (form: PricingForm): { body?: UpdatePricingRequest; errors:
   body.overnightStart = form.overnightStart;
   body.overnightEnd = form.overnightEnd;
 
+  // The weekly schedule replaces the legacy peak fields, so they are not sent
+  const schedule = buildPeakWindows(form.peakWindows);
+  Object.assign(errors, schedule.errors);
+  if (schedule.windows) body.peakWindows = schedule.windows;
+
   if (form.applyNow) {
     body.effectiveFrom = null;
   } else {
@@ -161,6 +291,13 @@ const buildRequest = (form: PricingForm): { body?: UpdatePricingRequest; errors:
 
   return Object.keys(errors).length > 0 ? { errors } : { body, errors };
 };
+
+/** True when the request would save exactly the tariff in force (the backend refuses it too). */
+const isUnchanged = (body: UpdatePricingRequest, current: LotPricingPolicy) =>
+  FIELDS.every((spec) => body[spec.key] === valueOf(current, spec)) &&
+  body.overnightStart === current.overnightStart &&
+  body.overnightEnd === current.overnightEnd &&
+  sameSchedule(body.peakWindows ?? [], effectivePeakWindows(current));
 
 const loadPricing = async (lotId: string, withHistory: boolean): Promise<PricingData> => {
   const [current, history] = await Promise.all([
@@ -199,6 +336,14 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [expandedVersionId, setExpandedVersionId] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The form is long (schedule + week chart): bring the first error into view after a refused save
+  useEffect(() => {
+    if (!serverError && Object.keys(errors).length === 0) return;
+    formRef.current?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [errors, serverError]);
 
   useEffect(() => {
     let alive = true;
@@ -211,6 +356,13 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
   }, [lotId, canEdit, reloadKey]);
 
   const current = data?.current ?? null;
+  const history = data?.history ?? [];
+  const expandedIndex = history.findIndex((p) => p.id === expandedVersionId);
+  const expandedVersion = expandedIndex >= 0 ? history[expandedIndex] : null;
+  // History is newest first, so the previous version is the next item
+  const expandedPrevious = expandedIndex >= 0 ? history[expandedIndex + 1] : undefined;
+  const expandedChangedCount =
+    expandedVersion && expandedPrevious ? detailItems(expandedVersion, expandedPrevious).filter((d) => d.previous !== undefined).length : 0;
 
   const startEdit = () => {
     if (!current) return;
@@ -236,6 +388,11 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
     setErrors(clientErrors);
     setServerError(null);
     if (!body) return;
+    // A scheduled version is compared on the server with the version in force at that time
+    if (body.effectiveFrom === null && current && isUnchanged(body, current)) {
+      setServerError('Bạn chưa thay đổi gì so với bảng giá đang áp dụng. Hãy sửa ít nhất một mục rồi lưu.');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -254,7 +411,8 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
       if (error instanceof ApiError) {
         setServerError(error.message);
         if (error.errors) {
-          setErrors(Object.fromEntries(Object.entries(error.errors).map(([k, v]) => [k, v[0]])));
+          const serverErrors = Object.fromEntries(Object.entries(error.errors).map(([k, v]) => [k, v[0]]));
+          setErrors(mapServerPeakErrors(serverErrors, form.peakWindows));
         }
       } else {
         setServerError('Không lưu được bảng giá. Vui lòng thử lại.');
@@ -309,33 +467,12 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
       {data && !current && <p className="text-red-500">Không tải được bảng giá của bãi này.</p>}
 
       {/* Bảng giá đang áp dụng */}
-      {current && !form && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
-          {FIELDS.map((spec) => (
-            <div key={spec.key} className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
-              <div className="text-[11px] text-[var(--text-muted)]">{spec.label.replace(/ \((₫|phút|×)\)$/, '')}</div>
-              <div className="font-bold text-[var(--text-main)]" data-testid={`price-${spec.key}`}>
-                {formatValue(spec, current[spec.key])}
-              </div>
-            </div>
-          ))}
-          <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
-            <div className="text-[11px] text-[var(--text-muted)]">Khung qua đêm (giờ VN)</div>
-            <div className="font-bold text-[var(--text-main)]">
-              {current.overnightStart} – {current.overnightEnd}
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
-            <div className="text-[11px] text-[var(--text-muted)]">Áp dụng từ</div>
-            <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(current.effectiveFrom)}</div>
-          </div>
-        </div>
-      )}
+      {current && !form && <PricingDetailsGrid policy={current} testIdPrefix="price" />}
       {current && !canEdit && <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">Chỉ chủ bãi được đổi giá và xem lịch sử phiên bản.</p>}
 
       {/* Form đổi giá (ngay trên trang, không mở popup) */}
       {form && (
-        <form onSubmit={handleSave} noValidate className="space-y-3" aria-label="Đổi giá">
+        <form ref={formRef} onSubmit={handleSave} noValidate className="space-y-3" aria-label="Đổi giá">
           {serverError && (
             <div role="alert" className="p-2.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-500 font-semibold">
               {serverError}
@@ -362,14 +499,14 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                 )}
               </div>
             ))}
-            {(['overnightStart', 'overnightEnd'] as const).map((key) => (
+            {TIME_FIELDS.map(({ key, label, placeholder }) => (
               <div key={key}>
                 <label htmlFor={`pricing-${key}`} className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                  {key === 'overnightStart' ? 'Qua đêm từ (giờ VN)' : 'Qua đêm đến (giờ VN)'} <span className="text-red-500">*</span>
+                  {label} <span className="text-red-500">*</span>
                 </label>
                 <input
                   id={`pricing-${key}`}
-                  placeholder={key === 'overnightStart' ? '22:00' : '06:00'}
+                  placeholder={placeholder}
                   value={form[key]}
                   onChange={(e) => setForm((f) => (f ? { ...f, [key]: e.target.value } : f))}
                   aria-invalid={errors[key] ? true : undefined}
@@ -379,6 +516,24 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               </div>
             ))}
           </div>
+          <div className="grid gap-3 xl:grid-cols-2">
+            <PeakScheduleEditor
+              windows={form.peakWindows}
+              onChange={(update) => setForm((f) => (f ? { ...f, peakWindows: update(f.peakWindows) } : f))}
+              errors={errors}
+              sharedMultiplierText={`×${(form.values.peakMultiplier || '1.2').replace('.', ',')}`}
+              inputClass={inputClass}
+            />
+            <PeakWeekChart
+              windows={buildPeakWindows(form.peakWindows).windows ?? form.peakWindows.map((w) => ({ ...w, multiplier: null }))}
+              sharedMultiplier={Number(form.values.peakMultiplier.replace(',', '.')) || 1.2}
+              testIdPrefix="peak-week-form"
+            />
+          </div>
+          <p data-testid="dynamic-pricing-rule-note" className="text-[11px] text-[var(--text-muted)]">
+            Chỉ phần thời gian xe gửi trong khung bị tính thêm theo hệ số; phần ngoài khung tính giá thường. Bãi đầy hay vắng
+            không làm đổi giá. Đặt trước chốt giá lúc đặt. Đặt hệ số tối đa 1,0 để tắt giá động.
+          </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-main)]">
             <label className="inline-flex items-center gap-2 font-semibold text-[var(--text-main)] cursor-pointer select-none">
@@ -451,9 +606,31 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               <tbody>
                 {data.history.map((p) => {
                   const badge = versionBadge(p);
+                  const expanded = expandedVersion?.id === p.id;
                   return (
-                    <tr key={p.id} className="border-t border-[var(--border-main)]" data-testid={`pricing-version-${p.version}`}>
-                      <td className="px-3 py-2 font-bold">v{p.version}</td>
+                    <tr
+                      key={p.id}
+                      className={`border-t border-[var(--border-main)] ${expanded ? 'bg-[var(--primary)]/5' : ''}`}
+                      data-testid={`pricing-version-${p.version}`}
+                    >
+                      <td className="px-3 py-2">
+                        {/* First column, so the toggle stays visible when the table scrolls sideways on phones */}
+                        <button
+                          type="button"
+                          onClick={() => setExpandedVersionId(expanded ? null : p.id)}
+                          aria-expanded={expanded}
+                          aria-controls={expanded ? 'pricing-version-detail' : undefined}
+                          aria-label={`${expanded ? 'Ẩn' : 'Xem'} chi tiết phiên bản ${p.version}`}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer hover:border-[var(--primary)] hover:text-[var(--primary)] ${
+                            expanded
+                              ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--bg-surface)]'
+                              : 'border-[var(--border-main)] text-[var(--text-main)] bg-[var(--bg-surface)]'
+                          }`}
+                        >
+                          v{p.version}
+                          {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                        </button>
+                      </td>
                       <td className="px-3 py-2">{formatVnDateTime(p.effectiveFrom)}</td>
                       <td className="px-3 py-2">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.className}`}>{badge.text}</span>
@@ -469,6 +646,39 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
               </tbody>
             </table>
           </div>
+          <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">Bấm số phiên bản để xem đầy đủ bảng giá của phiên bản đó.</p>
+
+          {/* Outside the scrolling table so the details fit the screen width */}
+          {expandedVersion && (
+            <section
+              id="pricing-version-detail"
+              aria-label={`Chi tiết phiên bản ${expandedVersion.version}`}
+              className="mt-3 p-3 rounded-xl border border-[var(--primary)]/40 bg-[var(--bg-surface)]/60"
+              data-testid={`pricing-version-detail-${expandedVersion.version}`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
+                <div>
+                  <div className="font-bold text-[var(--text-main)]">Chi tiết phiên bản {expandedVersion.version}</div>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {expandedPrevious
+                      ? expandedChangedCount > 0
+                        ? `Đổi ${expandedChangedCount} mục so với phiên bản ${expandedPrevious.version} (tô màu, kèm giá trước đó).`
+                        : `Giữ nguyên mọi mục so với phiên bản ${expandedPrevious.version}.`
+                      : 'Phiên bản đầu tiên của bãi.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpandedVersionId(null)}
+                  aria-label={`Đóng chi tiết phiên bản ${expandedVersion.version}`}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                >
+                  <X size={13} /> Đóng
+                </button>
+              </div>
+              <PricingDetailsGrid policy={expandedVersion} previous={expandedPrevious} testIdPrefix={`v${expandedVersion.version}-price`} />
+            </section>
+          )}
         </div>
       )}
     </div>

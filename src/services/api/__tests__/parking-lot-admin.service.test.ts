@@ -131,8 +131,8 @@ describe('parkingLotAdminService', () => {
     await parkingLotAdminService.bulkCreateSlots('L', 'Z', { count: 10, startNumber: null, slotType: 'EV' });
     expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/zones/Z/slots/bulk`, method: 'POST', body: { count: 10, startNumber: null, slotType: 'EV' } });
 
-    await parkingLotAdminService.updateSlot('L', 'S', { slotType: 'Handicap', isNearElevator: true });
-    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/slots/S`, method: 'PUT', body: { slotType: 'Handicap', isNearElevator: true } });
+    await parkingLotAdminService.updateSlot('L', 'S', { slotType: 'EV', isNearElevator: true });
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/slots/S`, method: 'PUT', body: { slotType: 'EV', isNearElevator: true } });
 
     await parkingLotAdminService.deleteSlot('L', 'S');
     expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/manager/parking-lots/L/slots/S`, method: 'DELETE' });

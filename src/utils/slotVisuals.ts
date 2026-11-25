@@ -7,13 +7,6 @@
  * Source of truth: Design tokens từ `src/index.css`.
  */
 
-export type SlotVisualStatus =
-  | 'available'
-  | 'occupied'
-  | 'reserved'
-  | 'maintenance'
-  | 'unavailable';
-
 export interface SlotVisualOptions {
   isSelected?: boolean;
   isHovered?: boolean;
@@ -35,14 +28,31 @@ export interface SlotVisuals {
   isReserved: boolean;
   isMaintenance: boolean;
   isUnavailable: boolean;
+  /** True on customer/staff views where deactivated slots appear as empty dashed outlines. */
+  isGhostUnavailable: boolean;
   isPending: boolean;
   lotState: 'available' | 'maintenance' | 'unavailable';
   lotStatus: 'free' | 'occupied' | 'registered';
 }
 
+function normalizeNumericSlotStatus(code: number): string {
+  switch (code) {
+    case 1:
+      return 'occupied';
+    case 2:
+      return 'reserved';
+    case 3:
+      return 'maintenance';
+    case 4:
+      return 'unavailable';
+    default:
+      return 'available';
+  }
+}
+
 /**
  * Tính toán style hiển thị (màu nền, màu chữ, viền, hiệu ứng chọn) của ô đỗ xe
- * áp dụng đồng bộ cho tất cả các loại bản đồ 2D (Architectural2DMap, OutdoorParkingSVGMap, ParkingSVGMap, ...)
+ * áp dụng đồng bộ cho tất cả các loại bản đồ 2D (ParkingSVGMap, OutdoorParkingSVGMap, UndergroundParkingSVGMap, DiagonalParkingSVGMap)
  */
 export function getSlotVisuals(
   spotOrStatus: any,
@@ -53,39 +63,14 @@ export function getSlotVisuals(
   if (typeof spotOrStatus === 'string') {
     rawStatus = spotOrStatus;
   } else if (typeof spotOrStatus === 'number') {
-    rawStatus =
-      spotOrStatus === 1
-        ? 'occupied'
-        : spotOrStatus === 2
-          ? 'reserved'
-          : spotOrStatus === 3
-            ? 'maintenance'
-            : 'available';
+    rawStatus = normalizeNumericSlotStatus(spotOrStatus);
   } else if (spotOrStatus && typeof spotOrStatus === 'object') {
     if (options.liveData?.status !== undefined) {
       const live = options.liveData.status;
-      rawStatus =
-        typeof live === 'number'
-          ? live === 1
-            ? 'occupied'
-            : live === 2
-              ? 'reserved'
-              : live === 3
-                ? 'maintenance'
-                : 'available'
-          : String(live);
+      rawStatus = typeof live === 'number' ? normalizeNumericSlotStatus(live) : String(live);
     } else if (spotOrStatus.status !== undefined) {
       const s = spotOrStatus.status;
-      rawStatus =
-        typeof s === 'number'
-          ? s === 1
-            ? 'occupied'
-            : s === 2
-              ? 'reserved'
-              : s === 3
-                ? 'maintenance'
-                : 'available'
-          : String(s);
+      rawStatus = typeof s === 'number' ? normalizeNumericSlotStatus(s) : String(s);
     }
   }
 
@@ -153,8 +138,14 @@ export function getSlotVisuals(
   const isBatchSelected = Boolean(options.isBatchSelected);
   const isHovered = Boolean(options.isHovered);
   const isAdmin = Boolean(options.isAdmin || adminLotStatus || adminLotState);
+  const isGhostUnavailable = isUnavailable && !isAdmin;
 
-  if ((isSelected || isBatchSelected) && !isMaintenance) {
+  if (isGhostUnavailable) {
+    // On user lot views, deactivated spots show only a dashed perimeter without background or text.
+    fillColor = 'none';
+    fillOpacity = 0;
+    textColor = 'transparent';
+  } else if ((isSelected || isBatchSelected) && !isMaintenance) {
     fillOpacity = isUnavailable ? 0.75 : 0.85;
   } else if (isHovered && !isMaintenance) {
     fillOpacity = 0.65;
@@ -165,7 +156,11 @@ export function getSlotVisuals(
   let strokeDasharray: string | undefined = undefined;
   let filter: string | undefined = undefined;
 
-  if (isSelected || isBatchSelected) {
+  if (isGhostUnavailable) {
+    strokeColor = '#94a3b8';
+    strokeWidth = 0.3;
+    strokeDasharray = '0.6 0.6';
+  } else if (isSelected || isBatchSelected) {
     strokeColor = '#facc15';
     strokeWidth = isAdmin ? 0.45 : 0.35;
     filter = 'url(#select-glow)';
@@ -195,6 +190,7 @@ export function getSlotVisuals(
     isReserved,
     isMaintenance,
     isUnavailable,
+    isGhostUnavailable,
     isPending,
     lotState,
     lotStatus,

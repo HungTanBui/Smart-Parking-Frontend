@@ -5,7 +5,7 @@ import { MailCheck, ShieldCheck } from 'lucide-react';
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { userService } from '@/services/api/user.service';
 import { readVneidCallback, VneidCallbackError, type VneidPurpose } from '@/services/auth/vneid';
-import { normalizeRole, useUserStore } from '@/stores/useUserStore';
+import { homePathForRole, resolveAuthenticatedRole, useUserStore } from '@/stores/useUserStore';
 
 type Phase = 'working' | 'email' | 'code' | 'error';
 
@@ -51,9 +51,8 @@ export const VneidCallbackPage: React.FC = () => {
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
-    const role = normalizeRole(data.user.role);
-    const target = role === 'admin' || role === 'manager' ? '/admin' : role === 'staff' ? '/check-in-out' : '/find';
-    navigate(target, { replace: true });
+    const role = resolveAuthenticatedRole(data.user.role, data.accessToken);
+    navigate(homePathForRole(role), { replace: true });
   };
 
   const fail = (message: string) => {

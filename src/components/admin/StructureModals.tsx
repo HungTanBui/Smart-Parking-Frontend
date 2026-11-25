@@ -230,7 +230,7 @@ export const SlotFormModal: React.FC<{
   onClose: () => void;
   onSubmit: (values: SlotFormValues) => Promise<void>;
 }> = ({ slot, onClose, onSubmit }) => {
-  const [slotType, setSlotType] = useState<SlotTypeName>(slot.slotType);
+  const [slotType, setSlotType] = useState<SlotTypeName>(slot.slotType === 'EV' ? 'EV' : 'Standard');
   const [isNearElevator, setIsNearElevator] = useState(slot.isNearElevator);
   const { saving, serverError, fieldErrors, run } = useSubmit();
 

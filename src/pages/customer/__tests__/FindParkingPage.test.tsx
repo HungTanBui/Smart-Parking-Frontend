@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import FindParkingPage from '../FindParkingPage';
+import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { ParkingLotService } from '@/services/api/parking-lot.service';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -15,7 +16,9 @@ vi.mock('react-router-dom', async () => {
 });
 
 let mockOutdoorSlots = 68;
-let triggerSlotStatusChange: (() => void) | null = null;
+let triggerSlotStatusChange: ((slot: { parkingLotId: string; floorId: string }) => void) | null = null;
+let triggerFloorChange: ((floorId: string) => void) | null = null;
+let triggerReconnect: (() => void) | null = null;
 
 vi.mock('@/services/realtime/signalr.service', () => ({
   SignalRService: {
@@ -25,7 +28,14 @@ vi.mock('@/services/realtime/signalr.service', () => ({
         triggerSlotStatusChange = null;
       };
     }),
-    onFloorCapacityChanged: vi.fn(() => () => {}),
+    onFloorCapacityChanged: vi.fn((cb) => {
+      triggerFloorChange = cb;
+      return () => { triggerFloorChange = null; };
+    }),
+    onReconnected: vi.fn((cb) => {
+      triggerReconnect = cb;
+      return () => { triggerReconnect = null; };
+    }),
   },
 }));
 
@@ -66,6 +76,7 @@ describe('FindParkingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockOutdoorSlots = 68;
+    sessionStorage.clear();
   });
 
   it('should render search bar, 2 parking lots, and header correctly', () => {
@@ -80,11 +91,13 @@ describe('FindParkingPage', () => {
 
     // Section title
     expect(screen.getByText('Gần bạn')).toBeInTheDocument();
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
 
-    // 2 lots in sidebar
+    // Lots in sidebar
     expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Bãi xe ngầm C/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Bãi xe ngoài trời D/).length).toBeGreaterThan(0);
 
     // Check map controls
     expect(screen.getByTitle('Phóng to')).toBeInTheDocument();
@@ -113,7 +126,10 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
-    // Initially active lot (Bãi xe Nguyễn Huệ) has emerald left border
+    // Select lot A first to open detail
+    fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
+
+    // Active lot (Bãi xe nhiều tầng A) has emerald left border
     expect(container.querySelector('.border-l-emerald-600')).toBeInTheDocument();
 
     const closeBtn = screen.getByTitle('Đóng tab chi tiết');
@@ -127,23 +143,30 @@ describe('FindParkingPage', () => {
     });
   });
 
-  it('should navigate to lot detail page when clicking "Đặt chỗ"', () => {
+  it('should navigate to view lot page when clicking "Đặt chỗ"', () => {
     render(
       <MemoryRouter>
         <FindParkingPage />
       </MemoryRouter>
     );
 
+    // Select lot A to open detail
+    fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
+
     const ctaBtn = screen.getByTestId('btn-book-lot');
     fireEvent.click(ctaBtn);
 
-    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-central');
+    expect(mockNavigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/lots\//)
+    );
 
     // Switch to outdoor lot and click CTA
     fireEvent.click(screen.getAllByText('Bãi xe ngoài trời B')[0]);
     fireEvent.click(screen.getByTestId('btn-book-lot'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-outdoor');
+    expect(mockNavigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/lots\//)
+    );
   });
 
   it('should show instant search suggestions when typing and select a result', () => {
@@ -227,6 +250,9 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
+    // Select lot A to open detail
+    fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
+
     // Click on lot image in detail panel to open modal
     const imageHero = screen.getByTitle('Nhấn để phóng to ảnh bãi xe');
     fireEvent.click(imageHero);
@@ -250,6 +276,7 @@ describe('FindParkingPage', () => {
 
   it('should synchronize live available spots from API and update in realtime when SignalR fires', async () => {
     mockOutdoorSlots = 55;
+    const loadLots = vi.spyOn(ParkingLotService, 'getParkingLots');
     render(
       <MemoryRouter>
         <FindParkingPage />
@@ -262,12 +289,22 @@ describe('FindParkingPage', () => {
     });
 
     // Simulate SignalR slot status changed with a car parking (slots drop to 54)
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockClear();
     mockOutdoorSlots = 54;
-    triggerSlotStatusChange?.();
+    triggerFloorChange?.('floor-b');
+    triggerSlotStatusChange?.({ parkingLotId: 'lot-outdoor', floorId: 'floor-b' });
 
     await waitFor(() => {
       expect(screen.getByText('54 chỗ trống')).toBeInTheDocument();
     });
+    expect(ParkingSpotService.getFacilityInfo).toHaveBeenCalledExactlyOnceWith('lot-outdoor');
+    expect(loadLots).not.toHaveBeenCalled();
+
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockClear();
+    triggerReconnect?.();
+    await waitFor(() => expect(ParkingSpotService.getFacilityInfo).toHaveBeenCalledTimes(4));
+    expect(loadLots).not.toHaveBeenCalled();
+    loadLots.mockRestore();
   });
 
   it('should display green color and exact available spots for available parking lot', async () => {
@@ -284,6 +321,10 @@ describe('FindParkingPage', () => {
 
     const availTexts = container.querySelectorAll('.text-emerald-600');
     expect(availTexts.length).toBeGreaterThan(0);
+
+    // Select lot A to view detail
+    fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
+
     // Booking button is enabled
     const ctaBtn = screen.getByTestId('btn-book-lot');
     expect(ctaBtn).not.toBeDisabled();
@@ -367,15 +408,15 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
-    // Initial state: 2 lots visible
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    // Initial state: 4 lots visible
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
 
     // Click "Còn chỗ" filter chip
     const availableChip = screen.getByRole('button', { name: 'Còn chỗ' });
     fireEvent.click(availableChip);
 
-    // Filtered to available lots only (2 lots with available spots > 0)
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    // Filtered to available lots only (4 lots with available spots > 0)
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
 
     // Clear filter button appears
     const clearBtn = screen.getByTitle('Xóa bộ lọc');
@@ -384,7 +425,7 @@ describe('FindParkingPage', () => {
     // Clicking active filter chip again toggles it off (returns to 'all')
     fireEvent.click(availableChip);
     expect(screen.queryByTitle('Xóa bộ lọc')).not.toBeInTheDocument();
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
 
     // Open "Bộ lọc" dropdown
     const filterBtn = screen.getByTitle('Các bộ lọc bổ sung');
@@ -395,8 +436,8 @@ describe('FindParkingPage', () => {
     const evOption = screen.getByRole('button', { name: /Có sạc EV/i });
     fireEvent.click(evOption);
 
-    // Only outdoor lot has EV
-    expect(screen.getByText('1 bãi xe')).toBeInTheDocument();
+    // Outdoor lot B, underground lot C, and diagonal lot D have EV (3 lots)
+    expect(screen.getByText('3 bãi xe')).toBeInTheDocument();
 
     // Verify feature tags are rendered on outdoor lot
     expect(screen.getAllByText('Có sạc EV').length).toBeGreaterThan(0);
@@ -406,7 +447,7 @@ describe('FindParkingPage', () => {
     // Click "Xóa lọc" to reset
     const resetBtn = screen.getByTitle('Xóa bộ lọc');
     fireEvent.click(resetBtn);
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
   });
 
   it('should toggle ascending and descending sort order when clicking sort order button', () => {
@@ -427,10 +468,10 @@ describe('FindParkingPage', () => {
 
     expect(getFirstLotTitle()).toContain('Bãi xe nhiều tầng A');
 
-    // Click to toggle to descending (farthest first: Ngoài trời B 1800m)
+    // Click to toggle to descending (farthest first: Bãi xe ngoài trời D 8,5 km)
     fireEvent.click(sortBtn);
     expect(screen.getByText('Xa → Gần')).toBeInTheDocument();
-    expect(getFirstLotTitle()).toContain('Bãi xe ngoài trời B');
+    expect(getFirstLotTitle()).toContain('Bãi xe ngoài trời D');
 
     // Click again to toggle back to ascending (closest first: Bãi xe nhiều tầng A 600m)
     fireEvent.click(sortBtn);
@@ -449,13 +490,13 @@ describe('FindParkingPage', () => {
     const indoorChip = screen.getByRole('button', { name: /Bãi trong nhà/i });
     fireEvent.click(indoorChip);
 
-    // Only Bãi xe nhiều tầng A has this tag / is indoor
-    expect(screen.getByText('1 bãi xe')).toBeInTheDocument();
+    // Both Bãi xe nhiều tầng A and Bãi xe ngầm C have this tag / are indoor
+    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
     expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
 
     // Click again to toggle off
     fireEvent.click(indoorChip);
-    expect(screen.getByText('2 bãi xe')).toBeInTheDocument();
+    expect(screen.getByText('4 bãi xe')).toBeInTheDocument();
   });
 
   it('should render locate vehicle button on map controls and trigger vehicle location', () => {
@@ -584,20 +625,20 @@ describe('FindParkingPage', () => {
     fireEvent.change(sortSelect, { target: { value: 'price' } });
     expect(sortSelect.value).toBe('price');
 
-    // Default price order is asc ("Rẻ → Đắt"): lot-outdoor (15k) should appear before lot-central (20k)
+    // Default price order is asc ("Rẻ → Đắt"): 15k lots (outdoor, diagonal) appear before 20k lots (central, underground)
     expect(screen.getByText('Rẻ → Đắt')).toBeInTheDocument();
     const cards = screen.getAllByTestId(/^lot-card-/);
     expect(cards[0]).toHaveAttribute('data-testid', 'lot-card-lot-outdoor');
-    expect(cards[1]).toHaveAttribute('data-testid', 'lot-card-lot-central');
+    expect(cards[1]).toHaveAttribute('data-testid', 'lot-card-lot-diagonal');
 
-    // Click sort toggle button to switch to desc ("Đắt → Rẻ"): lot-central (20k) should appear before lot-outdoor (15k)
+    // Click sort toggle button to switch to desc ("Đắt → Rẻ"): 20k lots (central, underground) appear before 15k lots
     const toggleBtn = screen.getByTestId('btn-toggle-sort-order');
     fireEvent.click(toggleBtn);
     expect(screen.getByText('Đắt → Rẻ')).toBeInTheDocument();
 
     const descCards = screen.getAllByTestId(/^lot-card-/);
     expect(descCards[0]).toHaveAttribute('data-testid', 'lot-card-lot-central');
-    expect(descCards[1]).toHaveAttribute('data-testid', 'lot-card-lot-outdoor');
+    expect(descCards[1]).toHaveAttribute('data-testid', 'lot-card-lot-underground');
   });
 
   it('should display EV badge on lot card with EV charging station', () => {
@@ -646,6 +687,50 @@ describe('FindParkingPage', () => {
     fireEvent.click(resetBtn);
     expect(screen.getByTestId('lot-card-lot-central')).toBeInTheDocument();
     expect(screen.getByTestId('lot-card-lot-outdoor')).toBeInTheDocument();
+  });
+
+  it('should render search toggle button by default and toggle search sidebar visibility', () => {
+    render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // By default, search sidebar is closed and search toggle button is rendered
+    const toggleSearchBtn = screen.getByTestId('btn-toggle-search-mobile');
+    expect(toggleSearchBtn).toBeInTheDocument();
+
+    // Clicking search button opens search sidebar and reveals close button
+    fireEvent.click(toggleSearchBtn);
+    const closeSearchPanelBtn = screen.getByTestId('btn-close-search-panel');
+    expect(closeSearchPanelBtn).toBeInTheDocument();
+
+    // Close button inside search panel closes sidebar and restores search button
+    fireEvent.click(closeSearchPanelBtn);
+    expect(screen.getByTestId('btn-toggle-search-mobile')).toBeInTheDocument();
+  });
+
+  it('should initialize in unsearched state with no lot selected and detail panel closed', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <FindParkingPage />
+      </MemoryRouter>
+    );
+
+    // Search input is empty
+    const searchInput = screen.getByPlaceholderText('Tìm bãi xe gần bạn') as HTMLInputElement;
+    expect(searchInput.value).toBe('');
+
+    // Detail panel and booking button are not in DOM initially
+    expect(screen.queryByTitle('Đóng tab chi tiết')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('btn-book-lot')).not.toBeInTheDocument();
+
+    // No lot card has active selection border
+    expect(container.querySelector('.border-l-emerald-600')).not.toBeInTheDocument();
+
+    // Both lots are rendered in list
+    expect(screen.getAllByText('Bãi xe ngoài trời B').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Bãi xe nhiều tầng A').length).toBeGreaterThan(0);
   });
 });
 

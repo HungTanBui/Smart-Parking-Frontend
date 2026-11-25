@@ -1,4 +1,17 @@
 // Bảng giá dịch vụ bãi đỗ (LotPricingPolicy)
+
+/**
+ * One window of the weekly peak-hour schedule, Vietnam time.
+ * days: ISO numbers of the days the window starts on, 1 = Monday … 7 = Sunday.
+ * An end before the start crosses midnight (the window belongs to the day it starts).
+ * multiplier: null/undefined uses the tariff's shared peakMultiplier.
+ */
+export interface PeakWindow {
+  start: string; // 'HH:mm'
+  end: string; // 'HH:mm', exclusive
+  days: number[];
+  multiplier?: number | null;
+}
 // Đồng bộ với Entity Framework: SmartParking.Parking.Domain.Entities.LotPricingPolicy
 
 export interface LotPricingPolicy {
@@ -20,12 +33,39 @@ export interface LotPricingPolicy {
   overnightStart: string; // 'HH:mm', mặc định '22:00'
   overnightEnd: string; // 'HH:mm', mặc định '06:00'
   monthlyFee: number; // VNĐ, mặc định 1600000
-  maxDynamicMultiplier: number; // Mặc định 1.50
+  maxDynamicMultiplier: number; // Cap of every dynamic multiplier, default 1.50
+  // Dynamic pricing US-6.2 / SRS 3.5.2 (optional: older backends do not send them)
+  peakStart?: string; // 'HH:mm' Vietnam time, first peak window, default '07:00'
+  peakEnd?: string; // default '09:00'
+  secondPeakStart?: string | null; // second peak window, null = none; default '17:00'
+  secondPeakEnd?: string | null; // default '19:00'
+  peakWeekdaysOnly?: boolean; // peak hours Monday to Friday only, default true
+  peakMultiplier?: number; // default 1.2
   createdAt?: string;
   createdBy?: string | null;
+  /** Weekly peak schedule (older backends do not send it: derive it from the two legacy windows). */
+  peakWindows?: PeakWindow[];
 }
 
-export type PricingPolicyDto = LotPricingPolicy;
+// The occupancy surcharge was removed on 25/11: how full the lot is never changes the price.
+export type DynamicPricingReason = 'None' | 'PeakHour';
+
+// GET /parking-lots/{lotId}/dynamic-pricing: whether a car entering now pays the dynamic price (US-6.2)
+export interface DynamicPricingStatus {
+  active: boolean;
+  multiplier: number;
+  reason: DynamicPricingReason;
+  peakStart: string; // 'HH:mm' Vietnam time
+  peakEnd: string;
+  occupancyRate: number; // % of usable slots occupied or reserved, one decimal (information only)
+  secondPeakStart?: string | null;
+  secondPeakEnd?: string | null;
+  peakWeekdaysOnly?: boolean;
+  peakMultiplier?: number; // applied in a peak window
+  maxDynamicMultiplier?: number; // cap of the peak multiplier
+  peakWindows?: PeakWindow[]; // whole weekly schedule
+  todayPeakWindows?: PeakWindow[]; // windows that start today (Vietnam calendar)
+}
 
 export interface UpdatePricingRequest {
   effectiveFrom?: string | null; // ISO UTC hoặc null (áp dụng ngay)
@@ -41,4 +81,7 @@ export interface UpdatePricingRequest {
   overnightEnd?: string;
   monthlyFee?: number;
   maxDynamicMultiplier?: number;
+  peakMultiplier?: number;
+  /** Replaces the whole weekly schedule (max 10 windows, [] = no peak hours) and wins over the legacy peak fields. */
+  peakWindows?: PeakWindow[];
 }

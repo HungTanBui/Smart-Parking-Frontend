@@ -5,7 +5,7 @@
 export type LotStatus = 'Open' | 'Closed' | 'Maintenance';
 export type LotAmenity = 'EvCharging' | 'AccessibleSlots' | 'Security24h' | 'Camera';
 export type SlotStatusName = 'Available' | 'Reserved' | 'Occupied' | 'Maintenance';
-export type SlotTypeName = 'Standard' | 'VIP' | 'Handicap' | 'EV' | 'SubscriptionOnly';
+export type SlotTypeName = 'Standard' | 'EV';
 
 export interface LotSlotStats {
   total: number;
@@ -179,10 +179,7 @@ export const AMENITY_LABELS: Record<LotAmenity, string> = {
 
 export const SLOT_TYPE_LABELS: Record<SlotTypeName, string> = {
   Standard: 'Tiêu chuẩn',
-  VIP: 'VIP',
-  Handicap: 'Người khuyết tật',
   EV: 'Sạc điện (EV)',
-  SubscriptionOnly: 'Thuê bao tháng',
 };
 
 export const SLOT_STATUS_LABELS: Record<SlotStatusName, string> = {
@@ -230,14 +227,6 @@ export const formatVnDateTime = (iso: string | null | undefined): string => {
     minute: '2-digit',
     hour12: false,
   }).format(date);
-};
-
-/** ISO UTC → "19/10/2026" theo giờ Việt Nam. */
-export const formatVnDate = (iso: string | null | undefined): string => {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('vi-VN', { timeZone: VN_TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
 };
 
 /**

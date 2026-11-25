@@ -11,14 +11,12 @@ import {
   Check,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
   RotateCw,
   KeyRound,
   X,
-  Sparkles,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useUserStore, normalizeRole, homePathForRole, getRoleHome } from '@/stores/useUserStore';
+import { useUserStore, normalizeRole, homePathForRole } from '@/stores/useUserStore';
 import { authService, type LoginResponse } from '@/services/api/auth.service';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { isGoogleAuthEnabled } from './googleAuthConfig';
@@ -86,6 +84,19 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   // General Notification / Success State
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Check for logout reason parameter in URL
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const reason = params.get('reason');
+      if (reason === 'elsewhere') {
+        setErrorMessage('Phiên đăng nhập đã kết thúc do tài khoản được đăng nhập ở thiết bị khác hoặc thông tin bảo mật đã thay đổi.');
+      } else if (reason === 'expired') {
+        setErrorMessage('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      }
+    }
+  }, []);
 
   // ── Password Validation Criteria (SRS Realtime) ──
   const passwordCriteria = [
@@ -180,15 +191,6 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   }, [currentView]);
 
   // Masked email for display: user***@domain.com
-  const getMaskedEmail = (emailStr: string) => {
-    const raw = emailStr.trim() || 'user@example.com';
-    const parts = raw.split('@');
-    if (parts.length !== 2) return raw;
-    const name = parts[0];
-    const domain = parts[1];
-    if (name.length <= 2) return `${name}***@${domain}`;
-    return `${name.slice(0, 3)}***@${domain}`;
-  };
 
   // ── Execute OTP Verification ──
   const executeOtpVerification = async (codeToVerify: string) => {
@@ -251,7 +253,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
               userId: loginRes.data.user.userId || (loginRes.data.user as { id?: string }).id,
               email: loginRes.data.user.email,
               name: loginRes.data.user.fullName,
-              role: loginRes.data.user.role || (loginRes.data.user as { roleName?: string }).roleName,
+              role: loginRes.data.user.role || (loginRes.data.user as any).roleName,
               accessToken: loginRes.data.accessToken,
               refreshToken: loginRes.data.refreshToken,
             });
@@ -375,7 +377,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(loggedUserRole
       userId: data.user.userId || (data.user as { id?: string }).id,
       email: data.user.email,
       name: data.user.fullName,
-role: data.user.role || (data.user as { roleName?: string }).roleName,
+role: data.user.role || (data.user as any).roleName,
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
@@ -386,7 +388,7 @@ role: data.user.role || (data.user as { roleName?: string }).roleName,
       if (onSuccess) {
         onSuccess({ email: data.user.email, name: data.user.fullName });
       } else {
-const currentRole = useUserStore.getState().role || normalizeRole(data.user.role || (data.user as { roleName?: string }).roleName);
+const currentRole = useUserStore.getState().role || normalizeRole(data.user.role || (data.user as any).roleName);
         const defaultTarget = homePathForRole(currentRole);
         navigate(defaultTarget, { replace: true });
       }
@@ -415,10 +417,16 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
       }
     } catch (err: any) {
       let msg = err.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.';
-      if (msg.includes('Invalid email or password') || msg.includes('Invalid credentials')) {
+      if (err.code === 'AUTH_INVALID_CREDENTIALS') {
         msg = 'Email hoặc mật khẩu không chính xác.';
-      } else if (msg.includes('Email is not verified')) {
+      } else if (err.code === 'AUTH_EMAIL_NOT_VERIFIED') {
         msg = 'Tài khoản chưa được kích hoạt email. Vui lòng xác thực mã OTP.';
+      } else if (err.code === 'AUTH_ACCOUNT_LOCKED') {
+        msg = 'Tài khoản đã bị tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau.';
+      } else if (err.code === 'AUTH_ACCOUNT_DEACTIVATED') {
+        msg = 'Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.';
+      } else if (err.code === 'AUTH_PASSWORD_NOT_SET') {
+        msg = 'Tài khoản được đăng ký qua Google/VNeID chưa đặt mật khẩu. Vui lòng đăng nhập qua Google/VNeID hoặc sử dụng Quên mật khẩu.';
       }
       setErrorMessage(msg);
     } finally {
@@ -501,7 +509,11 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
       setResendNotice(`Mã OTP xác thực 6 số đã được gửi đến email ${emailTrim}!`);
       setCurrentView('otp');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Đăng ký tài khoản không thành công. Vui lòng thử lại.');
+      if (err.code === 'EMAIL_ALREADY_EXISTS' || err.code === 'AUTH_EMAIL_EXISTS') {
+        setErrorMessage('Email này đã được sử dụng. Vui lòng đăng nhập hoặc sử dụng email khác.');
+      } else {
+        setErrorMessage(err.message || 'Đăng ký tài khoản không thành công. Vui lòng thử lại.');
+      }
     } finally {
       setIsLoading(false);
     }

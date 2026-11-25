@@ -30,6 +30,7 @@ export class RaycastSystem {
     this.hoveredSlot = null;
     this.selectedSlot = null;
     this.enabled = true;
+    this.allowUnavailable = false;
 
     // Pointer drag detection
     this._pointerDownPos = { x: 0, y: 0 };
@@ -127,6 +128,10 @@ export class RaycastSystem {
         bus.emit('camera:tour-to-slot', target);
       }
     });
+
+    this._unsubAllowUnavailable = bus.on('ui:allow-unavailable', (allowed) => {
+      this.allowUnavailable = Boolean(allowed);
+    });
   }
 
   _onPointerMove(event) {
@@ -186,6 +191,11 @@ export class RaycastSystem {
       const mesh = hit.object;
       const instanceId = hit.instanceId;
       const slot = mesh.userData.floorSlots ? mesh.userData.floorSlots[instanceId] : null;
+
+      if (slot && !this.allowUnavailable && slot.status === 'unavailable') {
+        this._clearSlotHover();
+        return;
+      }
 
       if (slot && this.hoveredSlot !== slot) {
         this.hoveredSlot = slot;
@@ -283,7 +293,7 @@ export class RaycastSystem {
       const instanceId = hit.instanceId;
       const slot = mesh.userData.floorSlots ? mesh.userData.floorSlots[instanceId] : null;
 
-      if (slot) {
+      if (slot && (this.allowUnavailable || slot.status !== 'unavailable')) {
         audio.playClick();
         this.setSelectedSlot(slot);
         bus.emit('slot:selected', slot);
@@ -329,6 +339,7 @@ export class RaycastSystem {
     this.domElement.removeEventListener('pointermove', this._onPointerMove);
     this.domElement.removeEventListener('pointerdown', this._onPointerDown);
     this.domElement.removeEventListener('pointerup', this._onPointerUp);
+    this._unsubAllowUnavailable?.();
 
     if (this.scene) {
       if (this.hoverIndicator) this.scene.remove(this.hoverIndicator);

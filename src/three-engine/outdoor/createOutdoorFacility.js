@@ -14,7 +14,7 @@ import { HUD } from '../building/ui/HUD.js';
 import { Tooltip } from '../building/ui/Tooltip.js';
 import { SlotModal } from '../building/ui/SlotModal.js';
 import { HotspotModal } from '../building/ui/HotspotModal.js';
-import { ParkingSpotService, STATUS_ENUM_TO_STRING } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 
 /**
@@ -126,7 +126,7 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
           slots.forEach((slot) => {
             const apiSlot = apiMap.get(slot.id);
             if (apiSlot) {
-              const statusStr = STATUS_ENUM_TO_STRING[apiSlot.status] || 'available';
+              const statusStr = normalizeSlotStatus(apiSlot.status);
               slot.status = statusStr;
               slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr);
               if (statusStr === 'occupied') {
@@ -153,7 +153,7 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       const unsubSignalR = SignalRService.onSlotStatusChanged((updatedSlot) => {
         const slot = slots.find((s) => s.id === updatedSlot.slotCode);
         if (slot) {
-          const statusStr = STATUS_ENUM_TO_STRING[updatedSlot.status] || 'available';
+          const statusStr = normalizeSlotStatus(updatedSlot.status);
           slot.status = statusStr;
           slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr);
           if (statusStr === 'occupied') {

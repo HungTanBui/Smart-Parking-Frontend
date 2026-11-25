@@ -11,8 +11,9 @@ let savedControlsTarget = null;
  * Fog, Viewport resize handler, and the main requestAnimationFrame loop.
  */
 export class SceneManager {
-  constructor(container) {
+  constructor(container, options = {}) {
     this.container = container;
+    this.options = options;
     this.width = container.clientWidth || window.innerWidth;
     this.height = container.clientHeight || window.innerHeight;
 
@@ -37,7 +38,8 @@ export class SceneManager {
     this.scene.fog = null;
 
     // 2. Camera - Khôi phục góc camera cũ nếu có
-    this.camera = new THREE.PerspectiveCamera(45, this.width / this.height, 0.5, 600);
+    const fov = this.options?.fov || 45;
+    this.camera = new THREE.PerspectiveCamera(fov, this.width / this.height, 0.5, 600);
     if (savedCameraPosition) {
       this.camera.position.set(savedCameraPosition.x, savedCameraPosition.y, savedCameraPosition.z);
     } else {

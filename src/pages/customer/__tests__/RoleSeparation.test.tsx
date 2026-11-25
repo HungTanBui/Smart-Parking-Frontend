@@ -1,14 +1,20 @@
 import React from 'react';
-import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { BrowserRouter, MemoryRouter, useLocation } from 'react-router-dom';
 import UserProfilePage from '@/pages/customer/UserProfilePage';
 import VehiclesPage from '@/pages/customer/VehiclesPage';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
-import { useUserStore, getRoleHome } from '@/stores/useUserStore';
+import { useUserStore } from '@/stores/useUserStore';
+import { bookingService } from '@/services/api/booking.service';
 
 const renderWithRouter = (ui: React.ReactElement) => {
   return render(<BrowserRouter>{ui}</BrowserRouter>);
+};
+
+const ProfileLocation = () => {
+  const { pathname, search } = useLocation();
+  return <output data-testid="profile-location">{pathname}{search}</output>;
 };
 
 describe('Role Separation for Page Functions', () => {
@@ -16,9 +22,12 @@ describe('Role Separation for Page Functions', () => {
     localStorage.clear();
     useUserStore.getState().logout();
   });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   describe('UserProfilePage Role Permissions', () => {
-    it('shows full customer tabs & debt card for user/customer role', () => {
+    it('shows full customer tabs for user/customer role', () => {
       useUserStore.getState().login({
         userId: 'U-01',
         name: 'Nguyễn Văn A',
@@ -30,14 +39,51 @@ describe('Role Separation for Page Functions', () => {
 
       expect(screen.getAllByText(/Thông tin cá nhân & Bảo mật/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/Quản lý xe & Đăng ký biển số/i)).toBeDefined();
-      expect(screen.getByText(/Giao dịch & Hóa đơn/i)).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Lịch sử đặt chỗ' })).toBeInTheDocument();
       expect(screen.getByText(/Trung tâm thông báo/i)).toBeDefined();
       expect(screen.getByText(/Quyền riêng tư & Dữ liệu/i)).toBeDefined();
       expect(screen.getByText(/Hỗ trợ 24\/7/i)).toBeDefined();
-      expect(screen.getByText(/Công nợ quá hạn/i)).toBeDefined();
+      expect(screen.queryByText(/Công nợ quá hạn/i)).toBeNull();
     });
 
-    it('hides transactions, privacy, and debt card for manager role', () => {
+    it('opens the booking list inside customer settings', async () => {
+      useUserStore.getState().login({ userId: 'U-01', name: 'Nguyễn Văn A', role: 'user' });
+      const getMyBookings = vi.spyOn(bookingService, 'getMyBookings')
+        .mockResolvedValue({ items: [], totalCount: 0, totalPages: 0, page: 1, pageSize: 10 });
+      render(
+        <MemoryRouter initialEntries={['/profile']}>
+          <UserProfilePage />
+          <ProfileLocation />
+        </MemoryRouter>
+      );
+
+      const history = screen.getByRole('button', { name: 'Lịch sử đặt chỗ' });
+      fireEvent.click(history);
+      expect(history).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('heading', { name: 'Hồ sơ & Cài đặt' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Lịch sử đặt chỗ' })).toBeInTheDocument();
+      expect(screen.getByTestId('profile-location')).toHaveTextContent('/profile?tab=bookings');
+      expect(await screen.findByText('Bạn chưa có yêu cầu đặt chỗ đỗ xe nào trên hệ thống.')).toBeInTheDocument();
+      expect(getMyBookings).toHaveBeenCalledOnce();
+    });
+
+    it('uses the selected settings title to label the content region', () => {
+      useUserStore.getState().login({ userId: 'U-01', name: 'Nguyễn Văn A', role: 'user' });
+      render(<MemoryRouter initialEntries={['/profile']}><UserProfilePage /></MemoryRouter>);
+
+      const initialHeading = screen.getByRole('heading', { name: 'Thông tin cá nhân & Bảo mật', level: 2 });
+      for (const [menuLabel, title] of [
+        ['Quyền riêng tư & Dữ liệu', 'Quyền riêng tư & Dữ liệu'],
+        ['Hỗ trợ 24/7', 'Hỗ trợ khách hàng'],
+        ['Trung tâm thông báo', 'Trung tâm thông báo'],
+      ]) {
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(menuLabel) }));
+        expect(screen.getByRole('heading', { name: title, level: 2 })).toBe(initialHeading);
+        expect(screen.getByRole('region', { name: title })).toBeInTheDocument();
+      }
+    });
+
+    it('hides booking history, privacy, and debt card for manager role', () => {
       useUserStore.getState().login({
         userId: 'M-01',
         name: 'Quản Lý Trần',
@@ -52,13 +98,12 @@ describe('Role Separation for Page Functions', () => {
       expect(screen.getByText(/Trung tâm thông báo/i)).toBeDefined();
       expect(screen.getByText(/Hỗ trợ 24\/7/i)).toBeDefined();
 
-      // Transactions, Privacy, and Debt card MUST be hidden
-      expect(screen.queryByText(/Giao dịch & Hóa đơn/i)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Lịch sử đặt chỗ' })).toBeNull();
       expect(screen.queryByText(/Quyền riêng tư & Dữ liệu/i)).toBeNull();
       expect(screen.queryByText(/Công nợ quá hạn/i)).toBeNull();
     });
 
-    it('hides transactions, privacy, and debt card for staff role', () => {
+    it('hides booking history, privacy, and debt card for staff role', () => {
       useUserStore.getState().login({
         userId: 'S-01',
         name: 'Nhân Viên Lê',
@@ -73,13 +118,12 @@ describe('Role Separation for Page Functions', () => {
       expect(screen.getByText(/Trung tâm thông báo/i)).toBeDefined();
       expect(screen.getByText(/Hỗ trợ 24\/7/i)).toBeDefined();
 
-      // Transactions, Privacy, and Debt card MUST be hidden
-      expect(screen.queryByText(/Giao dịch & Hóa đơn/i)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Lịch sử đặt chỗ' })).toBeNull();
       expect(screen.queryByText(/Quyền riêng tư & Dữ liệu/i)).toBeNull();
       expect(screen.queryByText(/Công nợ quá hạn/i)).toBeNull();
     });
 
-    it('shows only profile & security for admin, hiding vehicle, transactions, notifications, privacy, support and debt card', () => {
+    it('shows only profile & security for admin', () => {
       useUserStore.getState().login({
         userId: 'A-01',
         name: 'Admin Master',
@@ -93,7 +137,7 @@ describe('Role Separation for Page Functions', () => {
 
       // All customer/staff/manager items are hidden for admin
       expect(screen.queryByText(/Quản lý xe/i)).toBeNull();
-      expect(screen.queryByText(/Giao dịch & Hóa đơn/i)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Lịch sử đặt chỗ' })).toBeNull();
       expect(screen.queryByText(/Trung tâm thông báo/i)).toBeNull();
       expect(screen.queryByText(/Quyền riêng tư & Dữ liệu/i)).toBeNull();
       expect(screen.queryByText(/Hỗ trợ 24\/7/i)).toBeNull();
@@ -124,7 +168,7 @@ describe('Role Separation for Page Functions', () => {
   });
 
   describe('LotDetailHeader Role Filtering', () => {
-    it('shows slot booking, lot finding, and my vehicle for user and admin', () => {
+    it('shows lot finding and my vehicle (without booking tab) for user', () => {
       useUserStore.getState().login({
         userId: 'U-01',
         name: 'User Test',
@@ -135,7 +179,7 @@ describe('Role Separation for Page Functions', () => {
 
       expect(screen.getByText('Trang chủ')).toBeDefined();
       expect(screen.getByText('Tìm bãi')).toBeDefined();
-      expect(screen.getByText('Đặt chỗ')).toBeDefined();
+      expect(screen.queryByText('Đặt chỗ')).toBeNull();
       expect(screen.getByText('Xe')).toBeDefined();
       expect(screen.getByText('Tôi')).toBeDefined();
     });
@@ -161,7 +205,7 @@ describe('Role Separation for Page Functions', () => {
       expect(screen.getByText('Đăng nhập')).toBeDefined();
     });
 
-    it('hides lot finding, slot booking, and my vehicle for staff role', () => {
+    it('shows the staff reservation roster instead of customer navigation', () => {
       useUserStore.getState().login({
         userId: 'S-01',
         name: 'Staff Test',
@@ -173,10 +217,10 @@ describe('Role Separation for Page Functions', () => {
       expect(screen.getByText('Soát vé')).toBeDefined();
       expect(screen.queryByText('Tôi')).toBeNull();
       expect(screen.queryByText('Tìm bãi')).toBeNull();
-      expect(screen.queryByText('Đặt chỗ')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Đặt chỗ' }).getAttribute('data-tab-id')).toBe('reservations');
       expect(screen.queryByText('Xe')).toBeNull();
     });
-    it('hides Xe tab for admin role in header', () => {
+    it('hides Xe and Đặt chỗ tabs for admin role in header', () => {
       useUserStore.getState().login({
         userId: 'A-01',
         name: 'Admin Test',
@@ -187,7 +231,7 @@ describe('Role Separation for Page Functions', () => {
 
       expect(screen.getByText('Trang chủ')).toBeDefined();
       expect(screen.getByText('Tìm bãi')).toBeDefined();
-      expect(screen.getByText('Đặt chỗ')).toBeDefined();
+      expect(screen.queryByText('Đặt chỗ')).toBeNull();
       expect(screen.queryByText('Xe')).toBeNull();
     });
   });
@@ -229,25 +273,6 @@ describe('Role Separation for Page Functions', () => {
       renderWithRouter(<VehiclesPage />);
 
       expect(screen.getByText(/Thêm xe đầu tiên ngay/i)).toBeDefined();
-    });
-  });
-
-  describe('Login Role Redirection & Isolation', () => {
-    it('Admin role is never redirected to Staff (/check-in-out) or Customer (/lots/lot-central) pages', () => {
-      expect(getRoleHome('admin')).toBe('/admin');
-      expect(getRoleHome('admin', '/check-in-out')).toBe('/admin');
-      expect(getRoleHome('admin', '/staff/history')).toBe('/admin');
-      expect(getRoleHome('admin', '/lots/lot-central')).toBe('/admin');
-      expect(getRoleHome('admin', '/find')).toBe('/admin');
-      expect(getRoleHome('admin', '/admin/lots')).toBe('/admin/lots');
-    });
-
-    it('Staff role is never redirected to Admin (/admin) or Customer (/lots/lot-central) pages', () => {
-      expect(getRoleHome('staff')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/admin')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/admin/staff')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/lots/lot-central')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/staff/history')).toBe('/staff/history');
     });
   });
 });

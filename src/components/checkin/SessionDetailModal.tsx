@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { SessionImage } from './SessionImage';
 import {
   X,
   Clock,
@@ -9,13 +11,18 @@ import {
   Banknote,
   RefreshCw,
   ZoomIn,
+  Ticket,
+  Copy,
+  Check,
 } from 'lucide-react';
 import {
   checkinService,
   resolveSessionImageUrl,
   SessionDetailData,
   SessionHistoryItem,
+  peakSurchargeNote,
 } from '@/services/api/checkin.service';
+import { formatPeakLines } from '@/services/api/pricing.types';
 import { useUserStore } from '@/stores/useUserStore';
 
 export interface SessionDetailModalProps {
@@ -35,8 +42,21 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   const [exitFullError, setExitFullError] = useState(false);
   const [exitPlateError, setExitPlateError] = useState(false);
   const [zoomImage, setZoomImage] = useState<{ src: string; title: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    setCopied(false);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     if (!session) {
       setDetail(null);
       return;
@@ -83,6 +103,9 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               isPlateMatched: session.isPlateMatched,
               totalDuration: session.totalDuration,
               totalFeeVnd: session.totalFee,
+              reservationId: session.reservationId,
+              ticketType: session.ticketType,
+              peakSurchargeVnd: session.peakSurchargeVnd,
             });
           }
         }
@@ -134,9 +157,16 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
     isPlateMatched: session.isPlateMatched,
     totalDuration: session.totalDuration,
     totalFeeVnd: session.totalFee,
+    reservationId: session.reservationId,
+    ticketType: session.ticketType,
+    peakSurchargeVnd: session.peakSurchargeVnd,
   };
 
   const isActive = data.status.toLowerCase() === 'active';
+  const peakSurchargeVnd = isActive ? 0 : Math.max(0, data.peakSurchargeVnd ?? 0);
+  const peakNote = isActive ? null : peakSurchargeNote({ ...data, fee: data.totalFeeVnd ?? 0 });
+  // Lines exist only for completed sessions; the list item carries the amount alone.
+  const peakRows = peakNote && 'peakLines' in data ? formatPeakLines(data.peakLines ?? []) : [];
   const currentStaffFullName =
     fullName ||
     (userName && userName !== 'Khách hàng' && userName !== 'Khách vãng lai'
@@ -152,6 +182,33 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   const entryPlateSrc = resolveSessionImageUrl(data.entryCroppedPlateUrl);
   const exitFullSrc = resolveSessionImageUrl(data.exitFullImageUrl);
   const exitPlateSrc = resolveSessionImageUrl(data.exitCroppedPlateUrl);
+
+  const handleCopyTicketCode = async () => {
+    const code = data.sessionCode?.trim();
+    if (!code) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (!ok) throw new Error('copy_failed');
+      }
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+      toast.success(`Đã sao chép mã vé ${code}`);
+    } catch {
+      toast.error('Không thể sao chép mã vé.');
+    }
+  };
 
   return (
     <div
@@ -226,7 +283,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   >
                     {entryFullSrc && !entryFullError ? (
                       <>
-                        <img
+                        <SessionImage
                           src={entryFullSrc}
                           alt="Toàn xe lúc vào"
                           onError={() => setEntryFullError(true)}
@@ -259,7 +316,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   >
                     {entryPlateSrc && !entryPlateError ? (
                       <>
-                        <img
+                        <SessionImage
                           src={entryPlateSrc}
                           alt="Cắt biển số lúc vào"
                           onError={() => setEntryPlateError(true)}
@@ -320,7 +377,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       >
                         {exitFullSrc && !exitFullError ? (
                           <>
-                            <img
+                            <SessionImage
                               src={exitFullSrc}
                               alt="Toàn xe lúc ra"
                               onError={() => setExitFullError(true)}
@@ -353,7 +410,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       >
                         {exitPlateSrc && !exitPlateError ? (
                           <>
-                            <img
+                            <SessionImage
                               src={exitPlateSrc}
                               alt="Cắt biển số lúc ra"
                               onError={() => setExitPlateError(true)}
@@ -386,6 +443,34 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
             {/* Khung nền trắng với các ô viền đen chỉ chứa nội dung, tiêu đề đặt bên ngoài */}
             <div className="p-3.5 sm:p-5 rounded-md border border-black bg-white text-slate-900 shadow-xs">
+              {/* Mã vé & nút sao chép nhanh */}
+              <div className="flex flex-col gap-1.5 mb-3.5 sm:mb-4">
+                <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                  <Ticket className="size-3.5 text-black shrink-0" aria-hidden="true" />
+                  Mã vé
+                </span>
+                <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center justify-between gap-2">
+                  <span className="font-semibold text-sm sm:text-base text-black tracking-wider tabular-nums truncate">
+                    {data.sessionCode || '--'}
+                  </span>
+                  {data.sessionCode && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyTicketCode()}
+                      aria-label="Sao chép mã vé"
+                      title="Sao chép mã vé"
+                      className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 hover:text-black transition-colors cursor-pointer shrink-0"
+                    >
+                      {copied ? (
+                        <Check className="size-4 text-[var(--primary)]" aria-hidden="true" />
+                      ) : (
+                        <Copy className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                 {/* 1. Biển số xe vào */}
                 <div className="flex flex-col gap-1.5">
@@ -516,6 +601,20 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       {isActive ? '--' : (data.totalFeeVnd ? `${data.totalFeeVnd.toLocaleString('vi-VN')} ₫` : '0 ₫')}
                     </span>
                   </div>
+                  {peakNote && (
+                    <div data-testid="session-peak-surcharge" className="text-[11px] text-slate-700">
+                      <span className="block font-semibold">
+                        {peakNote === 'wholeStay'
+                          ? `Phí theo thời gian cả lượt (trước khi trừ trả trước) gồm phụ thu ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`
+                          : `Gồm phụ thu: ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`}
+                      </span>
+                      {peakRows.map((row) => (
+                        <span key={row.key} data-testid="session-peak-line" className="block">
+                          {row.label}: {row.amount.toLocaleString('vi-VN')} ₫
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -549,7 +648,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               </button>
             </div>
             <div className="flex-1 min-h-0 flex items-center justify-center bg-black/10 rounded-xl p-2 overflow-hidden">
-              <img
+              <SessionImage
                 src={zoomImage.src}
                 alt={zoomImage.title}
                 className="max-w-full max-h-[78vh] object-contain rounded-lg shadow-sm"

@@ -5,6 +5,7 @@ import AdminHeader from '@/components/admin/AdminHeader';
 import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import AssignStaffDialog from '@/components/manager/AssignStaffDialog';
+import LotSelectorCombobox from '@/components/manager/LotSelectorCombobox';
 import ManagerDialog from '@/components/manager/ManagerDialog';
 import { StaffNoteDialog, UnassignStaffDialog, type StaffTarget } from '@/components/manager/StaffActionDialogs';
 import { formatOnDutySince, normalizeSearch, staffInitials } from '@/components/manager/staffFormat';
@@ -225,10 +226,10 @@ export const ManagerStaffPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
       <AdminHeader activeTab="staff" />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center" aria-hidden="true">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-main)]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0" aria-hidden="true">
               <Users size={20} />
             </div>
             <div>
@@ -301,23 +302,15 @@ export const ManagerStaffPage: React.FC = () => {
                   className="w-full pl-10 pr-4 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] font-medium"
                 />
               </div>
-              <div className="flex items-center gap-2.5">
-                <label htmlFor="staff-lot-filter" className="sr-only">
-                  Lọc theo bãi
-                </label>
-                <select
-                  id="staff-lot-filter"
+              <div className="flex flex-wrap items-center gap-2.5">
+                <LotSelectorCombobox
+                  label="Lọc theo bãi"
+                  allOptionLabel="Tất cả bãi của tôi"
+                  lots={lots}
                   value={lotFilter}
-                  onChange={(e) => setLotFilter(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)] focus:outline-none focus:border-[var(--primary)] font-medium cursor-pointer"
-                >
-                  <option value="all">Tất cả bãi của tôi</option>
-                  {lots.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setLotFilter}
+                  className="w-full sm:w-[250px]"
+                />
                 {isFiltering && (
                   <button
                     type="button"

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildGuideRoute, buildOutdoorRoute, dist, type Pt } from '../naviRoute';
+import { buildGuideRoute, buildOutdoorRoute, buildUndergroundRoute, dist, naviSizeFor, routeSteps, stepAlong, walkDuration, type Pt } from '../naviRoute';
 
 const slot = (x: number, z: number, rotationY: number) => ({ position: { x, z }, rotationY });
 
@@ -37,7 +37,7 @@ describe('naviRoute (AAA Pattern)', () => {
       // Act
       const route = buildGuideRoute(0, target);
 
-      // Assert
+      // Assert: the west lane runs south, so the slot just north of the entrance is reached the long way round
       expect(route).toEqual([
         [-38, 22], [-38, 12.5], [-32.5, 9.4],
         [32.5, 9.4], [32.5, -10.3], [-32.5, -10.3],
@@ -88,7 +88,7 @@ describe('naviRoute (AAA Pattern)', () => {
       const route = buildGuideRoute(0, target);
 
       // Assert
-      expect(route).toEqual([[-38, 22], [-38, 12.5], [-32.5, 9.4], [-32.5, 9.4], [-32.5, 16]]);
+      expect(route).toEqual([[-38, 22], [-38, 12.5], [-32.5, 9.4], [-32.5, 16]]);
     });
 
     it('should always end on the slot centre', () => {
@@ -100,6 +100,76 @@ describe('naviRoute (AAA Pattern)', () => {
 
       // Assert
       expect(ends).toEqual([[5, 2.8], [-20, -2.8], [-38.5, 6.8]]);
+    });
+  });
+
+  describe('buildUndergroundRoute (lot C)', () => {
+    it('drives the one-way loop to a south row E slot east of the B1 entrance (the south lane runs west)', () => {
+      const target = { rowCode: 'E', position: { x: -10, z: 5.4 } };
+      const route = buildUndergroundRoute(0, target);
+      expect(route).toEqual([
+        [-24, 21], [-24, 11], [-35.8, 11], [-35.8, -21.8], [35.8, -21.8], [35.8, 11], [-10, 11], [-10, 5.4],
+      ]);
+    });
+
+    it('goes straight along the south lane to a slot west of the B1 entrance', () => {
+      const target = { rowCode: 'F', position: { x: -30, z: 16.6 } };
+      const route = buildUndergroundRoute(0, target);
+      expect(route).toEqual([[-24, 21], [-24, 11], [-30, 11], [-30, 16.6]]);
+    });
+
+    it('never drives against the lane arrows on B1 or B2', () => {
+      // Lane arrows of the lot C map: north eastward, east southward, south westward, west northward,
+      // middle westward, cross northward
+      const allowed = ([ax, az]: Pt, [bx, bz]: Pt) => {
+        if (az === bz && az === -21.8) return bx > ax;
+        if (ax === bx && ax === 35.8) return bz > az;
+        if (az === bz && az === 11) return bx < ax;
+        if (ax === bx && ax === -35.8) return bz < az;
+        if (az === bz && az === -5.4) return bx < ax;
+        if (ax === bx && ax === 5.8) return bz < az;
+        return true; // ramps and the last step into the slot
+      };
+      const targets = [
+        { rowCode: 'A', position: { x: 10, z: -27.4 } }, { rowCode: 'C', position: { x: 20, z: -10 } },
+        { rowCode: 'E', position: { x: 20, z: 16 } }, { rowCode: 'G', position: { x: -41.4, z: 5 } },
+        { rowCode: 'H', position: { x: 41.4, z: 5 } }, { rowCode: 'K', position: { x: -20, z: -10 } },
+      ];
+      for (const floor of [0, 1]) {
+        for (const t of targets) {
+          const route = buildUndergroundRoute(floor, t);
+          route.slice(1, -1).forEach((p, i) => expect(allowed(route[i], p), `${floor} ${t.rowCode} ${route[i]} -> ${p}`).toBe(true));
+        }
+      }
+    });
+
+    it.each([
+      ['G', -41.4, [-35.8, -21.8]],
+      ['H', 41.4, [35.8, -21.8]],
+    ] as const)('reaches corner slot %s01 past the lane end along the lanes, not through the rows', (rowCode, x, laneEnd) => {
+      // Arrange: the live layout puts G01/H01 (and O01/P01 on B2) at z = -22.95, beyond the north lane
+      const target = { rowCode, position: { x, z: -22.95 } };
+
+      // Act
+      const route = buildUndergroundRoute(0, target);
+
+      // Assert
+      expect(route.slice(0, 2)).toEqual([[-24, 21], [-24, 11]]);
+      expect(route).toContainEqual(laneEnd);
+      expect(route[route.length - 1]).toEqual([x, -22.95]);
+      route.slice(2, -1).forEach((p, i) => expect(p[0] === route[i + 1][0] || p[1] === route[i + 1][1]).toBe(true));
+    });
+
+    it('routes directly to west EV row G via south-west turn', () => {
+      const target = { rowCode: 'G', position: { x: -41.4, z: -10.8 } };
+      const route = buildUndergroundRoute(0, target);
+      expect(route).toEqual([[-24, 21], [-24, 11], [-35.8, 11], [-35.8, -10.8], [-41.4, -10.8]]);
+    });
+
+    it('reaches east EV row H through the north lane, since the south lane runs west', () => {
+      const target = { rowCode: 'H', position: { x: 41.4, z: -10.8 } };
+      const route = buildUndergroundRoute(0, target);
+      expect(route).toEqual([[-24, 21], [-24, 11], [-35.8, 11], [-35.8, -21.8], [35.8, -21.8], [35.8, -10.8], [41.4, -10.8]]);
     });
   });
 
@@ -170,6 +240,114 @@ describe('naviRoute (AAA Pattern)', () => {
 
       // Assert
       expect(route).toEqual([[-6.5, 31], [0, 31], [0, -31.8], [-1, -31.8], [-1, -35.8]]);
+    });
+  });
+
+  describe('walkDuration', () => {
+    it('should take 1 s per 260 screen px inside the 1.5–5 s window', () => {
+      // Arrange / Act / Assert
+      expect(walkDuration(520)).toBe(2);
+      expect(walkDuration(50)).toBe(1.5);
+      expect(walkDuration(176 * 8)).toBe(5);
+    });
+  });
+
+  describe('stepAlong', () => {
+    it('should advance by frame time times speed', () => {
+      // Arrange
+      const speed = 10;
+
+      // Act
+      const along = stepAlong(2, 16, speed, 100);
+
+      // Assert
+      expect(along).toBeCloseTo(2.16);
+    });
+
+    it('should move at most 8 screen px after a long stall so Navi pauses instead of jumping ahead', () => {
+      // Arrange: a 3.9 s main-thread stall (cold WebGL start, measured by QA), 11 px per map unit
+      const stallMs = 3900;
+
+      // Act
+      const along = stepAlong(0, stallMs, 10, 100, 11);
+
+      // Assert
+      expect(along * 11).toBeCloseTo(8);
+    });
+
+    it('should keep a fast long route under 8 px per frame even at a 32 ms frame', () => {
+      // Arrange: QA case C E11, 1678 px in 5 s = 336 px/s; 1 unit = 8.3 px
+      const pxPerUnit = 8.3;
+      const speed = 336 / pxPerUnit;
+
+      // Act
+      const step = stepAlong(0, 32, speed, 1000, pxPerUnit) * pxPerUnit;
+
+      // Assert
+      expect(step).toBeLessThanOrEqual(8 + 1e-9);
+    });
+
+    it('should never pass the end of the route nor go backwards', () => {
+      // Arrange / Act / Assert
+      expect(stepAlong(99.9, 50, 10, 100)).toBe(100);
+      expect(stepAlong(5, -20, 10, 100)).toBe(5);
+    });
+  });
+
+  describe('naviSizeFor', () => {
+    it('should keep Navi at 72 px on desktop and shrink it in 8 px steps on phones', () => {
+      // Arrange / Act / Assert
+      expect(naviSizeFor(1200)).toBe(72);
+      expect(naviSizeFor(375)).toBe(48);
+      expect(naviSizeFor(200)).toBe(40);
+    });
+  });
+
+  describe('routeSteps', () => {
+    it('should describe the lot A ground-floor route turn by turn and say which side the slot is on', () => {
+      // Arrange
+      const route = buildGuideRoute(0, slot(0, 16, Math.PI));
+
+      // Act
+      const steps = routeSteps(route, 'A20');
+
+      // Assert
+      expect(steps).toEqual([
+        'Từ lối vào, đi thẳng 10 m',
+        'Rẽ phải, đi 6 m',
+        'Chếch phải, đi 33 m',
+        'Ô A20 ở bên phải',
+      ]);
+    });
+
+    it('should put a slot reached by a left turn on the left and fall back to a generic label', () => {
+      // Arrange: east 12 m, then north (up the screen) 30 m, then the slot to the west
+      const route: Pt[] = [[0, 0], [12, 0], [12, -30], [8, -30]];
+
+      // Act
+      const steps = routeSteps(route);
+
+      // Assert
+      expect(steps).toEqual(['Từ lối vào, đi thẳng 12 m', 'Rẽ trái, đi 30 m', 'Chỗ đỗ ở bên trái']);
+    });
+
+    it('should keep at most 6 steps on a winding route', () => {
+      // Arrange: a zig-zag with 7 turns
+      const route: Pt[] = [[0, 0], [10, 0], [10, 10], [20, 10], [20, 20], [30, 20], [30, 30], [40, 30], [40, 40], [42, 40]];
+
+      // Act
+      const steps = routeSteps(route, 'C05');
+
+      // Assert
+      expect(steps).toHaveLength(6);
+      expect(steps[4]).toBe('Đi tiếp theo mũi tên 40 m');
+      expect(steps[5]).toBe('Ô C05 ở bên trái');
+    });
+
+    it('should handle a straight route and an empty one', () => {
+      // Arrange / Act / Assert
+      expect(routeSteps([[0, 0], [0, 7]], 'B1')).toEqual(['Đi thẳng 7 m', 'Ô B1 ở phía trước']);
+      expect(routeSteps([[0, 0]])).toEqual([]);
     });
   });
 });

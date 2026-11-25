@@ -11,6 +11,7 @@ import {
   Play,
   Pause,
   ChevronRight,
+  Cpu,
 } from 'lucide-react';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
@@ -22,15 +23,21 @@ interface MapToolbarProps {
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   isStaff?: boolean;
+  canSimulateIoT?: boolean;
+  isIoTSimulatorOpen?: boolean;
+  onToggleIoTSimulator?: () => void;
 }
 
 export const MapToolbar: React.FC<MapToolbarProps> = ({
   viewMode,
   onViewModeChange,
   onSelectOptimalSpot,
-  isSidebarCollapsed: _isSidebarCollapsed = false,
-  onToggleSidebar: _onToggleSidebar,
+  isSidebarCollapsed = false,
+  onToggleSidebar,
   isStaff = false,
+  canSimulateIoT = false,
+  isIoTSimulatorOpen = false,
+  onToggleIoTSimulator,
 }) => {
   const is3D = viewMode === '3d' || viewMode === 'sky';
   const [showVehicles, setShowVehicles] = useState(true);
@@ -40,9 +47,11 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
     if (viewMode === '3d') {
       setShowVehicles(true);
       bus.emit('ui:toggle-vehicles', true);
+      setShowStatusColors(true);
+      bus.emit('ui:toggle-status-colors', true);
     }
   }, [viewMode]);
-  const [showStatusColors, setShowStatusColors] = useState(false);
+  const [showStatusColors, setShowStatusColors] = useState(true);
   const [isExploded, setIsExploded] = useState(false);
   const [isTouring, setIsTouring] = useState(false);
   const [isToolsExpanded, setIsToolsExpanded] = useState(true);
@@ -96,7 +105,7 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   };
 
   return (
-    <div className="p-3 md:px-5 md:py-3 flex flex-wrap items-center justify-between gap-3 bg-[var(--bg-surface)] border-b border-[var(--border-main)] shrink-0 select-none z-10 transition-colors">
+    <div className="px-2.5 py-2 md:px-5 md:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 bg-[var(--bg-surface)] border-b border-[var(--border-main)] shrink-0 select-none z-10 transition-colors">
       {/* Left: View Mode (3D/2D) & Interactive Tools */}
       <div className="flex items-center gap-2 flex-wrap">
 
@@ -151,9 +160,9 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
 
             {/* Danh sách công cụ (Có hiệu ứng trượt đưa ra / thu vào mượt mà 60fps) */}
             <div
-              className={`overflow-hidden transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[max-width,opacity] ${isToolsExpanded
-                ? 'max-w-[800px] opacity-100'
-                : 'max-w-0 opacity-0 pointer-events-none'
+              className={`transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[max-width,opacity] ${isToolsExpanded
+                ? 'max-w-[calc(100vw-8rem)] sm:max-w-[800px] overflow-x-auto opacity-100'
+                : 'max-w-0 overflow-hidden opacity-0 pointer-events-none'
                 }`}
             >
               <div className="flex items-center gap-1.5 w-max py-0.5">
@@ -247,6 +256,18 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
         )}
 
         {/* Chỗ tối ưu AI - Ẩn đối với tài khoản nhân viên (Staff) */}
+        {/* Nút mở thông tin bãi khi đang thu gọn */}
+        {isSidebarCollapsed && onToggleSidebar && (
+          <button
+            onClick={onToggleSidebar}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--bg-surface-2)] text-[var(--text-main)] border border-[var(--border-main)] hover:border-[var(--border-accent)] transition-all shrink-0 cursor-pointer"
+            title="Mở thông tin bãi xe"
+          >
+            <ChevronRight size={14} className="text-[var(--primary)]" />
+            <span>Thông tin bãi</span>
+          </button>
+        )}
+
         {!isStaff && onSelectOptimalSpot && (
           <button
             onClick={onSelectOptimalSpot}
@@ -254,6 +275,23 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
           >
             <Sparkles size={14} />
             Chỗ tối ưu (AI)
+          </button>
+        )}
+
+        {canSimulateIoT && onToggleIoTSimulator && (
+          <button
+            type="button"
+            aria-pressed={Boolean(isIoTSimulatorOpen)}
+            onClick={onToggleIoTSimulator}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all shrink-0 cursor-pointer ${
+              isIoTSimulatorOpen
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs'
+                : 'bg-[var(--bg-surface-2)] text-[var(--text-main)] border-[var(--border-main)] hover:border-[var(--border-accent)]'
+            }`}
+            title="Mở bảng điều khiển giả lập cảm biến IoT"
+          >
+            <Cpu size={14} />
+            <span>Giả lập IoT</span>
           </button>
         )}
       </div>

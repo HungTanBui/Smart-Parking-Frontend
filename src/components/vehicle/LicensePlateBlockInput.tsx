@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Hash, AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
-  VIETNAMESE_PROVINCES,
   parsePlateSegments,
   combinePlateSegments,
   validateVietnamesePlate,
@@ -48,8 +48,7 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
     onChange(conductedFullString);
   };
 
-  // Detected province & live validation
-  const detectedProvince = VIETNAMESE_PROVINCES[province];
+  // Live plate validation
   const conductedPlate = combinePlateSegments({ province, series, numbers });
   const validation = conductedPlate ? validateVietnamesePlate(conductedPlate) : null;
 
@@ -157,35 +156,21 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
 
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
-      {/* Header with Title & Province Detection */}
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
-          <span className="material-symbols-outlined text-[18px] text-[var(--primary)]">pin</span>
-          <span>Biển số đăng ký xe</span>
-          <span className="text-red-500">*</span>
-          <span className="text-[10px] text-[var(--text-muted)] font-normal hidden sm:inline">
-            (Thông tư 24/2023 & 79/2024/TT-BCA)
-          </span>
+      {/* Header with Title */}
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-xs font-semibold text-[var(--text-main)] flex items-center gap-1.5">
+          <Hash className="size-3.5 text-[var(--primary)]" />
+          <span>Biển số xe</span>
+          <span className="text-rose-500">*</span>
         </label>
-
-        {detectedProvince ? (
-          <span className="text-[11px] font-semibold text-[var(--primary)] bg-[var(--primary-soft)] px-2.5 py-0.5 rounded-full border border-[var(--border-accent)] flex items-center gap-1 animate-in fade-in duration-200">
-            <span className="material-symbols-outlined text-[13px]">location_on</span>
-            {detectedProvince}
-          </span>
-        ) : (
-          <span className="text-[10px] text-[var(--text-dim)]">
-            Nhập 3 khối (Tỉnh - Sêri - Số)
-          </span>
-        )}
       </div>
 
       {/* 3-Block Segmented Input Card */}
-      <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] shadow-inner transition-all hover:border-[var(--border-accent)]">
-        <div className="flex items-center justify-center gap-2 sm:gap-3">
+      <div className="p-3 sm:p-3.5 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)] transition-all hover:border-[var(--border-accent)]">
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2.5">
 
-          {/* Block 1: Mã tỉnh (2 số, VD: 51, 66, 29) */}
-          <div className="flex flex-col items-center gap-1.5">
+          {/* Block 1: Mã tỉnh */}
+          <div className="flex flex-col items-center gap-1">
             <input
               ref={provinceRef}
               type="text"
@@ -198,25 +183,25 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
               onPaste={handlePaste}
               onFocus={() => setActiveBlock('province')}
               onBlur={() => setActiveBlock(null)}
-              placeholder="66"
-              className={`w-18 sm:w-22 h-13 text-center text-xl font-bold font-sans tracking-wider rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'province'
+              placeholder="51"
+              className={`w-15 sm:w-20 h-11 text-center text-lg sm:text-xl font-semibold font-sans tabular-nums tracking-wider rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'province'
                   ? 'border-[var(--primary)] ring-2 ring-[var(--primary-soft)]'
                   : 'border-[var(--border-main)] hover:border-[var(--border-accent)]'
                 }`}
               required
             />
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] tracking-tight">
-              Mã tỉnh (2 số)
+            <span className="text-[10px] font-medium text-[var(--text-muted)]">
+              Mã tỉnh
             </span>
           </div>
 
           {/* Separator 1 */}
-          <div className="pb-5">
-            <span className="text-xl font-bold text-[var(--text-muted)] select-none">-</span>
+          <div className="pb-4">
+            <span className="text-lg font-medium text-[var(--text-muted)] select-none">-</span>
           </div>
 
-          {/* Block 2: Sê-ri (1-3 ký tự, VD: F1, H, LD, MD1) */}
-          <div className="flex flex-col items-center gap-1.5">
+          {/* Block 2: Ký hiệu */}
+          <div className="flex flex-col items-center gap-1">
             <input
               ref={seriesRef}
               type="text"
@@ -232,24 +217,24 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
               onFocus={() => setActiveBlock('series')}
               onBlur={() => setActiveBlock(null)}
               placeholder="F1"
-              className={`w-20 sm:w-24 h-13 text-center text-xl font-bold font-sans tracking-wider uppercase rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'series'
+              className={`w-17 sm:w-22 h-11 text-center text-lg sm:text-xl font-semibold font-sans tracking-wider uppercase rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'series'
                   ? 'border-[var(--primary)] ring-2 ring-[var(--primary-soft)]'
                   : 'border-[var(--border-main)] hover:border-[var(--border-accent)]'
                 }`}
               required
             />
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] tracking-tight">
-              Sê-ri (VD: F1, H)
+            <span className="text-[10px] font-medium text-[var(--text-muted)]">
+              Ký hiệu
             </span>
           </div>
 
           {/* Separator 2 */}
-          <div className="pb-5">
-            <span className="text-xl font-bold text-[var(--text-muted)] select-none">-</span>
+          <div className="pb-4">
+            <span className="text-lg font-medium text-[var(--text-muted)] select-none">-</span>
           </div>
 
-          {/* Block 3: Dãy số thứ tự xe (4-5 số, VD: 876.56, 123.45, 1234) */}
-          <div className="flex-1 max-w-[170px] flex flex-col items-center gap-1.5">
+          {/* Block 3: Số xe */}
+          <div className="flex-1 max-w-[160px] flex flex-col items-center gap-1">
             <input
               ref={numbersRef}
               type="text"
@@ -263,14 +248,14 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
               onFocus={() => setActiveBlock('numbers')}
               onBlur={() => setActiveBlock(null)}
               placeholder="876.56"
-              className={`w-full h-13 text-center text-xl font-bold font-sans tracking-widest rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'numbers'
+              className={`w-full h-11 text-center text-lg sm:text-xl font-semibold font-sans tabular-nums tracking-widest rounded-xl border bg-[var(--bg-surface)] text-[var(--primary)] placeholder:text-[var(--text-dim)] focus:outline-none transition-all shadow-xs ${activeBlock === 'numbers'
                   ? 'border-[var(--primary)] ring-2 ring-[var(--primary-soft)]'
                   : 'border-[var(--border-main)] hover:border-[var(--border-accent)]'
                 }`}
               required
             />
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] tracking-tight">
-              Số xe (4-5 số)
+            <span className="text-[10px] font-medium text-[var(--text-muted)]">
+              Số xe
             </span>
           </div>
 
@@ -278,32 +263,29 @@ export const LicensePlateBlockInput: React.FC<LicensePlateBlockInputProps> = ({
       </div>
 
       {/* System Conducted Fullstring Plate & Live Status */}
-      <div className="flex items-center justify-between px-1 min-h-[22px]">
-        {validation && !validation.isValid && conductedPlate.length >= 4 ? (
-          <p className="text-xs text-red-400 flex items-center gap-1 font-medium">
-            <span className="material-symbols-outlined text-[14px]">error</span>
-            <span>{validation.message}</span>
-          </p>
-        ) : conductedPlate ? (
-          <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] flex-wrap">
-            <span>Biển số hoàn chỉnh:</span>
-            <span className="font-sans font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md border border-[var(--border-accent)] tracking-wider">
-              {conductedPlate}
-            </span>
-            {validation?.isValid && (
-              <span className="text-emerald-400 flex items-center gap-0.5 font-bold">
-                <span className="material-symbols-outlined text-[14px]">check_circle</span>
-                <span>Hợp lệ</span>
+      {(conductedPlate || (validation && !validation.isValid && conductedPlate.length >= 4)) && (
+        <div className="flex items-center justify-between px-0.5 min-h-[20px]">
+          {validation && !validation.isValid && conductedPlate.length >= 4 ? (
+            <p className="text-xs text-rose-500 flex items-center gap-1 font-medium">
+              <AlertCircle className="size-3.5 shrink-0" />
+              <span>{validation.message}</span>
+            </p>
+          ) : (
+            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] flex-wrap">
+              <span>Biển số:</span>
+              <span className="font-sans font-semibold tabular-nums text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md border border-[var(--border-accent)] tracking-wider">
+                {conductedPlate}
               </span>
-            )}
-          </div>
-        ) : (
-          <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-            <span className="material-symbols-outlined text-[13px] text-[var(--primary)]">info</span>
-            <span>Nhập tự do 3 khối ➔ Hệ thống tự ghép biển số hoàn chỉnh (biển số ô tô)</span>
-          </p>
-        )}
-      </div>
+              {validation?.isValid && (
+                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
+                  <CheckCircle2 className="size-3.5" />
+                  <span>Hợp lệ</span>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

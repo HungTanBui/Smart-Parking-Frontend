@@ -164,4 +164,68 @@ describe('MapLegend', () => {
     expect(screen.getByText(/Đang có xe đỗ/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Xác nhận đặt/i })).toBeDisabled();
   });
+
+  it('should render booked schedule badges and empty-day indicator for selected spot', () => {
+    const spot: SpotInfo = {
+      id: 'A-01',
+      floorName: 'Tầng G',
+      zone: 'Zone A',
+      status: 'available',
+    };
+
+    const { rerender } = render(
+      <MapLegend
+        selectedSpot={spot}
+        selectedSpotSchedules={[
+          {
+            slotCode: 'A-01',
+            normalizedSlotCode: 'A01',
+            startTime: '2026-11-20T07:00:00.000Z',
+            endTime: '2026-11-20T09:00:00.000Z',
+            startDate: '2026-11-20',
+            startTimeLocal: '14:00',
+            endDate: '2026-11-20',
+            endTimeLocal: '16:00',
+          },
+        ]}
+        scheduleDateLabel="20/11"
+      />
+    );
+
+    expect(screen.getByTestId('selected-spot-schedules')).toBeInTheDocument();
+    expect(screen.getByText(/Lịch đã đặt \(20\/11\):/i)).toBeInTheDocument();
+    expect(screen.getByText('14:00 – 16:00')).toBeInTheDocument();
+
+    rerender(
+      <MapLegend
+        selectedSpot={spot}
+        selectedSpotSchedules={[]}
+        scheduleDateLabel="20/11"
+      />
+    );
+
+    expect(screen.getByText(/Trống suốt ngày 20\/11/i)).toBeInTheDocument();
+  });
+
+  it('should show conflict warning and disable confirm button when time filter conflicts with spot', () => {
+    const conflictingSpot: SpotInfo = {
+      id: 'A-01',
+      floorName: 'Tầng G',
+      zone: 'Zone A',
+      status: 'reserved',
+    };
+
+    render(
+      <MapLegend
+        selectedSpot={conflictingSpot}
+        isTimeFilterActive={true}
+        isConflictingWithFilter={true}
+      />
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Ô này đã có lịch đặt trong khung giờ bạn chọn/i
+    );
+    expect(screen.getByRole('button', { name: /Xác nhận đặt/i })).toBeDisabled();
+  });
 });

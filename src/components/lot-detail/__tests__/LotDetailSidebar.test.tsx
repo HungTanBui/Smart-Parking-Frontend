@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LotDetailSidebar } from '../LotDetailSidebar';
@@ -33,7 +32,7 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     vi.clearAllMocks();
   });
 
-  it('renders fallback information when facilityInfo is not provided', () => {
+  it('renders neutral loading placeholder without Lot A fallback when facilityInfo is not provided', () => {
     // Arrange & Act
     render(
       <LotDetailSidebar
@@ -42,9 +41,10 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
       />
     );
 
-    // Assert
-    expect(screen.getByText('Bãi xe nhiều tầng A')).toBeInTheDocument();
-    expect(screen.getByText(/332 Tô Hiến Thành/)).toBeInTheDocument();
+    // Assert: Must NOT flash Lot A name, address, or image
+    expect(screen.getByLabelText('Đang tải thông tin bãi xe')).toBeInTheDocument();
+    expect(screen.queryByText('Bãi xe nhiều tầng A')).not.toBeInTheDocument();
+    expect(screen.queryByText(/332 Tô Hiến Thành/)).not.toBeInTheDocument();
     expect(screen.queryByText('Đang mở cửa')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Quay lại/i })).not.toBeInTheDocument();
   });
@@ -144,7 +144,7 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.queryByText('Bãi Xe Thông Minh Q1 - Hình ảnh thực tế')).not.toBeInTheDocument();
   });
 
-  it('falls back to default image on image load error', () => {
+  it('renders neutral placeholder without Lot A fallback on image load error', () => {
     // Arrange
     render(
       <LotDetailSidebar
@@ -159,7 +159,8 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     fireEvent.error(img);
 
     // Assert
-    expect(img.src).toContain('/parking_cctv.jpg');
+    expect(screen.getByText('Không thể tải hình ảnh bãi xe')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Bãi Xe Thông Minh Q1' })).not.toBeInTheDocument();
   });
 
   it('opens Google Maps when clicking the directions button', () => {
@@ -323,7 +324,55 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.getByText('1.600.000 đ')).toBeInTheDocument();
     expect(screen.getByText('Phụ thu phát sinh')).toBeInTheDocument();
     expect(screen.getByText('+20%')).toBeInTheDocument();
-    expect(screen.getByText('+30%')).toBeInTheDocument();
+    // The occupancy surcharge was removed on 25/11
+    expect(screen.queryByText('Bãi xe gần đầy')).not.toBeInTheDocument();
+    expect(screen.queryByText('+30%')).not.toBeInTheDocument();
+  });
+
+  it('renders real pricing from API and honest unavailable copy when pricing is null', () => {
+    const { rerender } = render(
+      <LotDetailSidebar
+        facilityInfo={mockFacilityInfo}
+        pricing={{
+          id: 'p-live',
+          parkingLotId: 'lot-1',
+          version: 2,
+          effectiveFrom: '2026-11-01T00:00:00Z',
+          graceMinutes: 10,
+          roundingMinutes: 15,
+          firstBlockMinutes: 60,
+          firstBlockPrice: 35000,
+          hourlyPrice: 12000,
+          extendedBlockMinutes: 720,
+          extendedBlockPrice: 90000,
+          overnightFee: 50000,
+          overnightStart: '22:00',
+          overnightEnd: '06:00',
+          monthlyFee: 1850000,
+          maxDynamicMultiplier: 1.5,
+        }}
+        activeTab="pricing"
+        onTabChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Dưới 10 phút đầu:')).toBeInTheDocument();
+    expect(screen.getByText('35.000 đ')).toBeInTheDocument();
+    expect(screen.getByText('+12.000 đ/giờ')).toBeInTheDocument();
+    expect(screen.getByText('1.850.000 đ')).toBeInTheDocument();
+    expect(screen.queryByText('1.600.000 đ')).toBeNull();
+
+    rerender(
+      <LotDetailSidebar
+        facilityInfo={mockFacilityInfo}
+        pricing={null}
+        activeTab="pricing"
+        onTabChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Chưa cấu hình giá')).toBeInTheDocument();
+    expect(screen.queryByText('1.600.000 đ')).toBeNull();
   });
 
   it('calls onBookSpot with selected spot id when clicking booking button', () => {
@@ -366,5 +415,26 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.queryByText('Chia sẻ')).not.toBeInTheDocument();
     expect(screen.queryByText('Gọi điện')).not.toBeInTheDocument();
     expect(screen.queryByText('Tiếp tục đặt chỗ này')).not.toBeInTheDocument();
+  });
+
+  it('renders random booking button and guest restriction notice when isGuest is true', () => {
+    const onBookRandomSpot = vi.fn();
+    render(
+      <LotDetailSidebar
+        selectedSpotId="A-01"
+        facilityInfo={mockFacilityInfo}
+        activeTab="overview"
+        onTabChange={vi.fn()}
+        isGuest={true}
+        onBookRandomSpot={onBookRandomSpot}
+      />
+    );
+
+    expect(screen.getByText(/Khách vãng lai được cấp ô ngẫu nhiên khi đặt chỗ/i)).toBeInTheDocument();
+    expect(screen.queryByText('Tiếp tục đặt chỗ này')).not.toBeInTheDocument();
+    const randomBtn = screen.getByText('Đặt ô ngẫu nhiên tại bãi');
+    expect(randomBtn).toBeInTheDocument();
+    fireEvent.click(randomBtn);
+    expect(onBookRandomSpot).toHaveBeenCalledTimes(1);
   });
 });

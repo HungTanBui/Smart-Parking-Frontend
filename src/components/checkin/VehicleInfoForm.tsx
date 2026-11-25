@@ -12,7 +12,9 @@ import {
   CheckInOutMode,
   RecognitionResult,
   RecognitionState,
+  peakSurchargeNote,
 } from '@/services/api/checkin.service';
+import { formatPeakLines } from '@/services/api/pricing.types';
 
 export interface VehicleInfoFormProps {
   mode: CheckInOutMode;
@@ -24,6 +26,7 @@ export interface VehicleInfoFormProps {
   onSelectNew?: () => void;
   onClear?: () => void;
   isAlreadyInLot?: boolean;
+  onViewEarlyBookingDetail?: () => void;
 }
 
 export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
@@ -31,16 +34,30 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
   uiState,
   data,
   onChange,
-  fileName,
   onReprocess,
   onSelectNew,
   onClear,
   isAlreadyInLot = false,
+  onViewEarlyBookingDetail,
 }) => {
   const isProcessing = uiState === 'processing';
   const isEmpty = uiState === 'empty';
   const isLowConfidence = uiState === 'low_confidence';
   const isError = uiState === 'error';
+  const isTooEarly =
+    mode === 'checkin' &&
+    !isEmpty &&
+    !isProcessing &&
+    (data.bookingWarningCode === 'TOO_EARLY' ||
+      Boolean(data.bookingMessage && data.bookingMessage.toLowerCase().includes('chỉ được vào sớm')));
+  const earlyBookingTime = (() => {
+    if (!isTooEarly || !data.bookingMessage) return null;
+    const match = /bắt đầu lúc\s+(\d{1,2}:\d{2})(?:\s+(\d{2}\/\d{2}\/\d{4}))?/i.exec(data.bookingMessage);
+    if (!match) return null;
+    const [, hm, dmy] = match;
+    return dmy ? `${hm} ${dmy}` : hm;
+  })();
+  const showFeeUnavailable = mode === 'checkout' && !isEmpty && !isProcessing && Boolean(data.feeUnavailable);
 
   const isPlateMatched =
     mode === 'checkin'
@@ -70,9 +87,33 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
   const hasSlot = Boolean(!isEmpty && !isProcessing && data.assignedSlot && data.assignedSlot !== '--');
   const hasInTime = Boolean(!isEmpty && !isProcessing && data.checkInTime && data.checkInTime !== '--:--:--');
   const hasOutTime = Boolean(mode === 'checkout' && !isEmpty && !isProcessing && data.checkOutTime && data.checkOutTime !== '--:--:--');
-  const hasFee = Boolean(mode === 'checkout' && !isEmpty && !isProcessing && data.estimatedFee > 0);
+  const hasFee = mode === 'checkout' && !isEmpty && !isProcessing && !showFeeUnavailable &&
+    (Boolean(data.sessionId) || data.estimatedFee > 0);
+  const peakSurchargeVnd = hasFee ? Math.max(0, data.peakSurchargeVnd ?? 0) : 0;
+  // Prepaid and monthly tickets get the surcharge of the whole stay, before the prepaid part is taken off.
+  const peakNote = hasFee ? peakSurchargeNote({ ...data, fee: data.estimatedFee }) : null;
+  const peakRows = peakNote ? formatPeakLines(data.peakLines ?? []) : [];
   const hasPlateIn = Boolean(!isEmpty && !isProcessing && data.licensePlate?.trim());
   const hasPlateEntry = Boolean(!isEmpty && !isProcessing && data.entryLicensePlate?.trim());
+  const hasResolvedTicket = !isEmpty && !isProcessing &&
+    (mode === 'checkin' ? hasPlateIn : Boolean(data.sessionId));
+  const reportedTicketType = (data.ticketType || (data.reservationId ? 'Đặt trước' : 'Vãng lai')).trim();
+  const normalizedTicketLower = reportedTicketType.toLowerCase();
+  const ticketType =
+    normalizedTicketLower === 'booking' || normalizedTicketLower === 'hourly'
+      ? 'Đặt trước'
+      : normalizedTicketLower === 'monthly'
+        ? 'Vé tháng'
+        : normalizedTicketLower === 'walkin' || normalizedTicketLower === 'walk-in'
+          ? 'Vãng lai'
+          : reportedTicketType;
+  const displayedTicketType = mode === 'checkout' && !hasResolvedTicket ? '' : ticketType;
+  const ticketFieldStyle =
+    ticketType === 'Đặt trước'
+      ? 'bg-emerald-100 border-emerald-500 text-emerald-950 dark:bg-emerald-700 dark:border-emerald-400 dark:text-white focus:border-emerald-600'
+      : ticketType === 'Vé tháng'
+        ? 'bg-sky-100 border-sky-500 text-sky-950 dark:bg-sky-700 dark:border-sky-400 dark:text-white focus:border-sky-600'
+        : 'bg-white border-slate-300 text-slate-900 dark:bg-white dark:border-slate-300 dark:text-slate-900 focus:border-[var(--primary)]';
 
   return (
     <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface-2)] p-2.5 flex flex-col gap-2 shrink-0">
@@ -85,7 +126,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
           {onReprocess && (
             <button
               type="button"
-              disabled={isProcessing || isEmpty}
+              disabled={isProcessing || isEmpty || !data.fullImageUrl}
               onClick={onReprocess}
               className="px-2.5 py-1 rounded-md bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] inline-flex items-center gap-1 disabled:opacity-40 transition-colors cursor-pointer"
             >
@@ -130,16 +171,45 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
             </span>
           ) : isError ? (
             <span className="text-[var(--status-occ)]">Lỗi đọc biển</span>
+          ) : data.isParkedInOtherLot ? (
+            <span className="px-2 py-0.5 text-[var(--status-occ)] font-bold inline-flex items-center gap-1">
+              <span>{data.activeLotName ? `Đang ở ${data.activeLotName}` : 'Đang ở bãi khác'}</span>
+            </span>
           ) : !isPlateMatched ? (
             <span className="text-[var(--status-occ)]">Sai lệch biển số</span>
+          ) : isTooEarly ? (
+            <span className="inline-flex items-center gap-1.5 flex-wrap justify-end text-[var(--status-res-text)]">
+              <span>
+                {earlyBookingTime ? `Chưa đến giờ đã đặt: ${earlyBookingTime}` : 'Chưa đến giờ đã đặt'}
+              </span>
+              {onViewEarlyBookingDetail && (
+                <button
+                  type="button"
+                  onClick={onViewEarlyBookingDetail}
+                  className="bg-transparent border-0 p-0 text-xs font-medium italic text-[var(--primary)] hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                >
+                  chi tiết
+                </button>
+              )}
+            </span>
           ) : isLowConfidence ? (
-            <span className="text-[var(--status-res)]">Cần kiểm tra</span>
+            <span className="text-[var(--status-res-text)]">Cần kiểm tra</span>
           ) : mode === 'checkin' && isAlreadyInLot ? (
             <span className="px-2 py-0.5 text-[var(--status-occ)] font-bold inline-flex items-center gap-1 ">
               <span>Đã ở trong bãi</span>
             </span>
+          ) : mode === 'checkin' && data.barrierOpened === true ? (
+            <span className="text-[var(--status-avail-text)] font-semibold inline-flex items-center gap-1">
+              <CheckCircle2 className="size-3.5" />
+              <span>{data.barrierMessage || 'Đã mở barrier'}</span>
+            </span>
+          ) : mode === 'checkin' && data.barrierOpened === false && data.barrierMessage ? (
+            <span className="text-[var(--status-res-text)] font-semibold inline-flex items-center gap-1">
+              <AlertTriangle className="size-3.5" />
+              <span>{data.barrierMessage}</span>
+            </span>
           ) : (
-            <span className="text-[var(--status-avail)] font-semibold">
+            <span className="text-[var(--status-avail-text)] font-semibold">
               {mode === 'checkin' ? 'Mời Xe Vào' : 'Mời Xe Ra'}
             </span>
           )}
@@ -153,7 +223,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
             <div className="col-span-6 flex flex-col gap-0.5">
               <label
                 htmlFor="plate-in-checkin"
-                className={`text-[10px] sm:text-[11px] font-medium ${hasPlateIn ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'
+                className={`text-[10px] sm:text-[11px] font-medium ${!isProcessing ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'
                   }`}
               >
                 Biển Số Xe Vào
@@ -161,20 +231,20 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
               <input
                 id="plate-in-checkin"
                 type="text"
-                disabled={isProcessing || isEmpty}
-                value={isEmpty || isProcessing ? '' : data.licensePlate}
+                disabled={isProcessing}
+                value={isProcessing ? '' : data.licensePlate}
                 onChange={(e) => {
                   const val = e.target.value.toUpperCase();
                   onChange({
                     licensePlate: val,
                     entryLicensePlate: val,
-                    status: val.trim() ? 'valid' : 'needs_review',
+                    status: isEmpty ? 'needs_review' : (val.trim() ? 'valid' : 'needs_review'),
                   });
                 }}
-                placeholder="--"
-                className={`w-full h-8 sm:h-8.5 px-2 sm:px-2.5 rounded-md border text-xs sm:text-sm md:text-base font-semibold uppercase transition-colors focus:outline-none ${hasPlateIn
-                  ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--status-occ)] focus:border-[var(--primary)]'
-                  : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)] cursor-not-allowed'
+                placeholder="Nhập biển số..."
+                className={`w-full h-8 sm:h-8.5 px-2 sm:px-2.5 rounded-md border text-xs sm:text-sm md:text-base font-semibold uppercase transition-colors focus:outline-none ${isProcessing
+                  ? 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)] cursor-not-allowed'
+                  : `bg-[var(--bg-surface)] border-[var(--border-main)] focus:border-[var(--primary)] ${hasPlateIn ? 'text-[var(--status-occ)]' : 'text-[var(--text-main)]'}`
                   }`}
               />
             </div>
@@ -189,7 +259,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                     />
                   ) : (
                     <CheckCircle2
-                      className="size-4 sm:size-5 text-[var(--status-avail)]"
+                      className="size-4 sm:size-5 text-[var(--status-avail-text)]"
                       aria-label="Hợp lệ"
                     />
                   )}
@@ -199,7 +269,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
 
             <div className="col-span-4 flex flex-col gap-0.5">
               <span
-                className={`text-[10px] sm:text-[11px] font-medium truncate ${!isEmpty && !isProcessing && data.confidence > 0
+                className={`text-[10px] sm:text-[11px] font-medium truncate ${!isEmpty && !isProcessing && (data.confidence > 0 || Boolean(data.licensePlate.trim()))
                   ? 'text-[var(--text-main)]'
                   : 'text-[var(--text-muted)]'
                   }`}
@@ -207,12 +277,20 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                 Độ tin cậy nhận diện
               </span>
               <div
-                className={`h-8 sm:h-8.5 px-1.5 sm:px-2.5 rounded-md border flex items-center justify-center text-xs sm:text-sm font-semibold transition-colors ${!isEmpty && !isProcessing && data.confidence > 0
-                  ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--status-avail)]'
-                  : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)]'
+                className={`h-8 sm:h-8.5 px-1.5 sm:px-2.5 rounded-md border flex items-center justify-center text-xs sm:text-sm font-semibold transition-colors ${!isEmpty && !isProcessing && (data.confidence > 0 || data.autoAccepted || data.status === 'valid')
+                  ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--status-avail-text)]'
+                  : !isEmpty && !isProcessing && data.licensePlate.trim()
+                    ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--status-res-text)]'
+                    : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)]'
                   }`}
               >
-                {isEmpty || isProcessing ? '--' : `${data.confidence}%`}
+                {isEmpty || isProcessing
+                  ? '--'
+                  : data.confidence > 0
+                    ? `${data.confidence}%`
+                    : data.licensePlate.trim()
+                      ? (data.autoAccepted || data.status === 'valid' ? 'Tự động chấp nhận' : 'Cần duyệt tay')
+                      : '--'}
               </div>
             </div>
           </div>
@@ -253,12 +331,12 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                     />
                   ) : !isPlateMatched || isLowConfidence ? (
                     <AlertTriangle
-                      className="size-4 sm:size-5 text-[var(--status-res)]"
+                      className="size-4 sm:size-5 text-[var(--status-res-text)]"
                       aria-label="Biển số không khớp"
                     />
                   ) : (
                     <CheckCircle2
-                      className="size-4 sm:size-5 text-[var(--status-avail)]"
+                      className="size-4 sm:size-5 text-[var(--status-avail-text)]"
                       aria-label="Khớp biển số"
                     />
                   )}
@@ -269,7 +347,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
             <div className="col-span-5 flex flex-col gap-0.5">
               <label
                 htmlFor="plate-out-checkout"
-                className={`text-[10px] sm:text-[11px] font-medium truncate ${hasPlateIn ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'
+                className={`text-[10px] sm:text-[11px] font-medium truncate ${!isProcessing ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'
                   }`}
               >
                 Biển Số Xe Ra
@@ -277,19 +355,19 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
               <input
                 id="plate-out-checkout"
                 type="text"
-                disabled={isProcessing || isEmpty}
-                value={isEmpty || isProcessing ? '' : data.licensePlate}
+                disabled={isProcessing}
+                value={isProcessing ? '' : data.licensePlate}
                 onChange={(e) => {
                   const val = e.target.value.toUpperCase();
                   onChange({
                     licensePlate: val,
-                    status: val.trim() ? 'valid' : 'needs_review',
+                    status: isEmpty ? 'needs_review' : (val.trim() ? 'valid' : 'needs_review'),
                   });
                 }}
-                placeholder="--"
-                className={`w-full h-8 sm:h-8.5 px-2 sm:px-2.5 rounded-md border text-xs sm:text-sm md:text-base font-semibold uppercase transition-colors focus:outline-none ${hasPlateIn
-                  ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--status-occ)] focus:border-[var(--primary)]'
-                  : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)] cursor-not-allowed'
+                placeholder="Nhập biển số..."
+                className={`w-full h-8 sm:h-8.5 px-2 sm:px-2.5 rounded-md border text-xs sm:text-sm md:text-base font-semibold uppercase transition-colors focus:outline-none ${isProcessing
+                  ? 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)] cursor-not-allowed'
+                  : `bg-[var(--bg-surface)] border-[var(--border-main)] focus:border-[var(--primary)] ${hasPlateIn ? 'text-[var(--status-occ)]' : 'text-[var(--text-main)]'}`
                   }`}
               />
             </div>
@@ -333,22 +411,24 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
           />
         </div>
 
-        <div className="flex flex-col gap-0.5">
-          <span className={`text-[10px] font-medium ${hasSlot ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'}`}>
-            Slot
-          </span>
-          <input
-            type="text"
-            aria-label={`Slot ${mode}`}
-            disabled={isProcessing || isEmpty}
-            value={isEmpty || isProcessing ? '' : data.assignedSlot}
-            onChange={(e) =>
-              onChange({ assignedSlot: e.target.value.toUpperCase() })
-            }
-            placeholder="--"
-            className={`${getInputClass(hasSlot, isProcessing || isEmpty)} uppercase`}
-          />
-        </div>
+        {mode === 'checkin' && (
+          <div className="flex flex-col gap-0.5">
+            <span className={`text-[10px] font-medium ${!isProcessing || hasSlot ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'}`}>
+              Slot
+            </span>
+            <input
+              type="text"
+              aria-label={`Slot ${mode}`}
+              disabled={isProcessing}
+              value={isProcessing ? '' : data.assignedSlot}
+              onChange={(e) =>
+                onChange({ assignedSlot: e.target.value.toUpperCase() })
+              }
+              placeholder="Nhập ô..."
+              className={`${getInputClass(true, isProcessing)} uppercase`}
+            />
+          </div>
+        )}
 
         <div className="flex flex-col gap-0.5">
           <span className={`text-[10px] font-medium ${hasInTime ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'}`}>
@@ -384,57 +464,72 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
           />
         </div>
 
-        {mode === 'checkin' ? (
-          <div className="flex flex-col gap-0.5">
-            <span
-              className={`text-[10px] font-medium ${!isEmpty && !isProcessing
-                ? 'text-[var(--text-main)]'
-                : 'text-[var(--text-muted)]'
-                }`}
-            >
-              Loại Vé
-            </span>
-            <select
-              aria-label="Loại vé checkin"
-              disabled={isProcessing || isEmpty}
-              value={data.ticketType || 'Vãng lai'}
-              onChange={(e) => onChange({ ticketType: e.target.value })}
-              className={`w-full h-8 px-2 rounded-md border text-xs font-semibold transition-colors focus:outline-none ${!isEmpty && !isProcessing
-                ? 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--text-main)] focus:border-[var(--primary)] cursor-pointer'
-                : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)] cursor-not-allowed'
-                }`}
-            >
-              <option value="Vãng lai">Vãng lai</option>
-              <option value="Đặt trước">Đặt trước</option>
-              <option value="Vé tháng">Vé tháng</option>
-            </select>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-0.5">
+        <div className={`flex min-w-0 flex-col gap-0.5 ${mode === 'checkout' ? 'col-start-3 row-start-1' : ''}`}>
+          <span className={`text-[10px] font-medium ${!isEmpty && !isProcessing ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'}`}>
+            Loại Vé
+          </span>
+          <select
+            aria-label={`Loại vé ${mode}`}
+            data-ticket-type={displayedTicketType || undefined}
+            disabled
+            value={displayedTicketType}
+            title={hasResolvedTicket ? 'Loại vé được hệ thống tự động xác định theo biển số' : undefined}
+            className={`w-full h-8 px-2 rounded-md border text-xs font-semibold transition-colors focus:outline-none appearance-none cursor-not-allowed ${hasResolvedTicket
+              ? `${ticketFieldStyle} disabled:opacity-100`
+              : 'bg-[var(--bg-surface-2)] border-[var(--border-main)]/60 text-[var(--text-muted)]'
+              }`}
+          >
+            {mode === 'checkout' && <option value="">--</option>}
+            <option value="Vãng lai" className="bg-white text-slate-900">Vãng lai</option>
+            <option value="Đặt trước" className="bg-white text-slate-900">Đặt trước</option>
+            <option value="Vé tháng" className="bg-white text-slate-900">Vé tháng</option>
+          </select>
+        </div>
+
+        {mode === 'checkout' && (
+          <label className="min-w-0 flex flex-col gap-0.5">
             <span
               className={`text-[10px] font-medium ${hasFee ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'
                 }`}
             >
-              Giá Vé
+              Phí gửi xe
             </span>
             <div className="relative">
               <input
                 type="text"
                 readOnly
-                aria-label={`Giá vé ${mode}`}
+                aria-label="Phí gửi xe checkout"
+                aria-describedby={[showFeeUnavailable ? `fee-unavailable-${mode}` : '', peakNote ? 'checkout-peak-surcharge' : ''].filter(Boolean).join(' ') || undefined}
                 disabled={isProcessing || isEmpty}
                 value={hasFee ? `${data.estimatedFee.toLocaleString('vi-VN')} ₫` : ''}
                 placeholder="--"
                 className={`${getInputClass(hasFee, isProcessing || isEmpty)} ${hasFee ? '!text-[var(--primary)] font-semibold' : ''
                   }`}
               />
+              {showFeeUnavailable && (
+                <span id={`fee-unavailable-${mode}`} role="status" className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+                  Phí sẽ được tính khi xác nhận check-out
+                </span>
+              )}
               {hasFee && (
                 <span className="sr-only">
                   {data.estimatedFee.toLocaleString('vi-VN')} ₫
                 </span>
               )}
             </div>
-          </div>
+            {peakNote && (
+              <span id="checkout-peak-surcharge" data-testid="checkout-peak-surcharge" className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+                {peakNote === 'wholeStay'
+                  ? `Phí theo thời gian cả lượt (trước khi trừ trả trước) gồm phụ thu ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`
+                  : `Gồm phụ thu ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`}
+                {peakRows.map((row) => (
+                  <span key={row.key} data-testid="checkout-peak-line" className="block">
+                    {row.label}: {row.amount.toLocaleString('vi-VN')} ₫
+                  </span>
+                ))}
+              </span>
+            )}
+          </label>
         )}
       </div>
     </div>

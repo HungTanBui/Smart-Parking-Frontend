@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import './Navi.css';
@@ -19,6 +19,8 @@ interface Props {
   facing?: NaviFacing;
   fidget?: boolean;
   className?: string;
+  /** Image shown until the first 3D frame is drawn (the WebGL start-up is spread over several tasks). */
+  placeholder?: string;
 }
 
 const ASPECT = 276 / 244;
@@ -395,149 +397,199 @@ function buildNavi() {
 }
 
 export default function Navi({
-  state = 'idle', size = 200, mouth = 0, gaze = null, facing = 'right', fidget = true, className = '',
+  state = 'idle', size = 200, mouth = 0, gaze = null, facing = 'right', fidget = true, className = '', placeholder,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  // Ready per size: a size change rebuilds the scene, and the placeholder covers that gap too
+  const [readySize, setReadySize] = useState<number | null>(null);
+  const ready = readySize === size;
   const live = useRef({ state, mouth, gaze, facing, fidget });
   live.current = { state, mouth, gaze, facing, fidget };
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    } catch {
-      return;
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.NeutralToneMapping; // keeps the brand green saturated, ACES washes it out
-    renderer.setSize(size, size * ASPECT, false);
-    renderer.domElement.className = 'navi-canvas';
-    host.prepend(renderer.domElement);
+    let cancelled = false;
+    let raf = 0;
+    let teardown = () => {};
+    // Start-up (context, env map, model, shaders) ran as one 1–4 s task; yielding between steps and linking shaders
+    // with compileAsync (KHR_parallel_shader_compile) keeps the page responsive while Navi loads.
+    const yieldTask = () => new Promise<void>((r) => setTimeout(r, 0));
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(30, 1 / ASPECT, 0.1, 50);
-    camera.position.set(0, 1.1, 9.5);
-    camera.lookAt(0, 0.2, 0);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envMap;
-    scene.environmentIntensity = 0.55;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(-3, 5, 6);
-    scene.add(sun);
+    const init = async () => {
+      let renderer: THREE.WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      } catch {
+        return;
+      }
+      // Release the GL context now: Chrome keeps only ~16 live contexts and GC frees them late
+      const release = () => {
+        renderer.dispose();
+        renderer.forceContextLoss();
+      };
+      teardown = release;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.NeutralToneMapping; // keeps the brand green saturated, ACES washes it out
+      renderer.setSize(size, size * ASPECT, false);
+      renderer.domElement.className = 'navi-canvas';
+      await yieldTask();
+      if (cancelled) return;
 
-    const m = buildNavi();
-    scene.add(m.root, m.shadow);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(30, 1 / ASPECT, 0.1, 50);
+      camera.position.set(0, 1.1, 9.5);
+      camera.lookAt(0, 0.2, 0);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      teardown = () => {
+        envMap.dispose();
+        pmrem.dispose();
+        release();
+      };
+      await yieldTask();
+      if (cancelled) return;
+      scene.environment = envMap;
+      scene.environmentIntensity = 0.55;
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.6));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+      sun.position.set(-3, 5, 6);
+      scene.add(sun);
 
-    const pose = { ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...REST } as Pose;
-    let cursorX = 0, cursorY = 0;
-    const onMove = (e: MouseEvent) => {
-      const r = host.getBoundingClientRect();
-      cursorX = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 300));
-      cursorY = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * 0.4)) / 300));
-    };
-    window.addEventListener('mousemove', onMove);
+      const m = buildNavi();
+      scene.add(m.root, m.shadow);
+      await yieldTask();
+      if (cancelled) return;
+      await renderer.compileAsync(scene, camera);
+      if (cancelled) return;
+      host.prepend(renderer.domElement);
 
-    let act: { name: string; start: number } | null = null;
-    let nextAct = 1.5 + Math.random() * 2;
-    let blinkAt = 2 + Math.random() * 3, blinkEnd = 0;
-    const t0 = performance.now();
-    let last = 0, raf = 0;
+      const pose = { ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...REST } as Pose;
+      let cursorX = 0, cursorY = 0;
+      const onMove = (e: MouseEvent) => {
+        const r = host.getBoundingClientRect();
+        cursorX = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 300));
+        cursorY = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * 0.4)) / 300));
+      };
+      window.addEventListener('mousemove', onMove);
 
-    const frame = () => {
-      raf = requestAnimationFrame(frame);
-      const t = (performance.now() - t0) / 1000;
-      const dt = Math.min(0.05, t - last);
-      last = t;
-      const { state: st, mouth: mo, gaze: gz, facing: fc, fidget: fd } = live.current;
+      let act: { name: string; start: number } | null = null;
+      let nextAct = 1.5 + Math.random() * 2;
+      let blinkAt = 2 + Math.random() * 3, blinkEnd = 0;
+      const t0 = performance.now();
+      let last = 0;
+      // Reduced motion: a standing Navi holds one still pose, redrawn only when the props change (WCAG 2.3.3).
+      // Walking keeps its full cycle (Khôi 12/11): the walk is short, user-triggered and is the guidance itself.
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      let drawn = '';
 
-      const target = { ...pose, ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...REST, ...POSES[st](t) } as Pose;
-
-      if (st === 'idle' && fd) {
-        if (!act && t > nextAct) act = { name: ACT_NAMES[Math.floor(Math.random() * ACT_NAMES.length)], start: t };
-        if (act) {
-          const [dur, fn] = ACTS[act.name];
-          const τ = t - act.start;
-          if (τ > dur) { act = null; nextAct = t + 1.2 + Math.random() * 2.6; } else Object.assign(target, fn(τ));
+      const frame = () => {
+        raf = requestAnimationFrame(frame);
+        const { state: st, mouth: mo, gaze: gz, facing: fc, fidget: fd } = live.current;
+        const calm = reduced && st !== 'walk';
+        if (!calm) drawn = '';
+        else {
+          const key = `${st}|${fc}|${mo}|${gz}`;
+          if (key === drawn) return;
+          drawn = key;
         }
-      } else {
-        act = null;
-        nextAct = t + 2;
-      }
+        const t = calm ? 0 : (performance.now() - t0) / 1000;
+        const dt = Math.min(0.05, t - last);
+        last = t;
 
-      const walking = st === 'walk';
-      target.yaw += walking ? WALK_YAW[fc] : fc === 'left' ? -0.35 : 0.22;
-      if (gz) { target.ex += gz[0] / 40; target.ey -= gz[1] / 60; }
-      else if (!walking && st !== 'think' && st !== 'point') {
-        target.ex += 0.14 * cursorX;
-        target.ey -= 0.08 * cursorY;
-        if (!act) target.yaw += 0.25 * cursorX;
-      }
+        const target = { ...pose, ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...REST, ...POSES[st](t) } as Pose;
 
-      const kFast = 1 - Math.exp(-dt * 16), kYaw = 1 - Math.exp(-dt * 7);
-      while (pose.yaw - target.yaw > PI) pose.yaw -= TAU;
-      while (pose.yaw - target.yaw < -PI) pose.yaw += TAU;
-      for (const k of KEYS) pose[k] += (target[k] - pose[k]) * (k === 'yaw' ? kYaw : kFast);
+        if (st === 'idle' && fd && !calm) {
+          if (!act && t > nextAct) act = { name: ACT_NAMES[Math.floor(Math.random() * ACT_NAMES.length)], start: t };
+          if (act) {
+            const [dur, fn] = ACTS[act.name];
+            const τ = t - act.start;
+            if (τ > dur) { act = null; nextAct = t + 1.2 + Math.random() * 2.6; } else Object.assign(target, fn(τ));
+          }
+        } else {
+          act = null;
+          nextAct = t + 2;
+        }
 
-      m.root.rotation.y = pose.yaw;
-      m.body.position.y = -1.2 + pose.y;
-      m.body.rotation.set(pose.tx, 0, pose.tz);
-      m.shell.scale.set(1 - pose.sq * 0.5, 1.22 * (1 + pose.sq), 0.95 * (1 - pose.sq * 0.5));
-      m.shell.position.y = 1.22 * pose.sq;
-      m.legs.position.y = pose.legsY;
-      m.armL.shoulder.rotation.set(pose.aLx, 0, pose.aLz);
-      m.armL.elbow.rotation.set(pose.eLx, 0, pose.eLz);
-      m.armR.shoulder.rotation.set(pose.aRx, 0, pose.aRz);
-      m.armR.elbow.rotation.set(pose.eRx, 0, pose.eRz);
-      m.legL.hip.rotation.set(pose.hLx, 0, pose.hLz);
-      m.legL.knee.rotation.x = pose.kL;
-      m.legR.hip.rotation.set(pose.hRx, 0, pose.hRz);
-      m.legR.knee.rotation.x = pose.kR;
-      m.shadow.scale.setScalar(1 - 0.5 * Math.max(pose.y, pose.legsY));
+        const walking = st === 'walk';
+        target.yaw += walking ? WALK_YAW[fc] : fc === 'left' ? -0.35 : 0.22;
+        if (gz) { target.ex += gz[0] / 40; target.ey -= gz[1] / 60; }
+        else if (!walking && !calm && st !== 'think' && st !== 'point') {
+          target.ex += 0.14 * cursorX;
+          target.ey -= 0.08 * cursorY;
+          if (!act) target.yaw += 0.25 * cursorX;
+        }
 
-      if (t > blinkAt) { blinkEnd = t + 0.13; blinkAt = t + 2.2 + Math.random() * 3.8; }
-      const blink = t < blinkEnd ? 0.1 : 1;
-      m.eyes.forEach((e, i) => {
-        stick(e, PI / 2 + (i ? 0.26 : -0.26) + pose.ex, 1.33 - pose.ey, 1.025);
-        e.scale.y = blink;
-      });
-      const joyful = st === 'happy' || st === 'dance' || act?.name === 'stretch';
-      const smiling = joyful || st === 'wave' || act?.name === 'wave';
-      m.eyes.forEach((e) => (e.visible = !joyful));
-      m.happyEyes.forEach((e) => (e.visible = joyful));
-      m.cheeks.forEach((c) => (c.visible = smiling));
-      m.smile.visible = st !== 'talk' && st !== 'confused';
-      m.mouth.visible = st === 'talk';
-      m.mouth.scale.y = 0.15 + 0.85 * Math.max(0, Math.min(1, mo));
-      m.armR.finger.visible = st === 'point';
+        const kFast = calm ? 1 : 1 - Math.exp(-dt * 16), kYaw = calm ? 1 : 1 - Math.exp(-dt * 7);
+        while (pose.yaw - target.yaw > PI) pose.yaw -= TAU;
+        while (pose.yaw - target.yaw < -PI) pose.yaw += TAU;
+        for (const k of KEYS) pose[k] += (target[k] - pose[k]) * (k === 'yaw' ? kYaw : kFast);
 
-      renderer.render(scene, camera);
+        m.root.rotation.y = pose.yaw;
+        m.body.position.y = -1.2 + pose.y;
+        m.body.rotation.set(pose.tx, 0, pose.tz);
+        m.shell.scale.set(1 - pose.sq * 0.5, 1.22 * (1 + pose.sq), 0.95 * (1 - pose.sq * 0.5));
+        m.shell.position.y = 1.22 * pose.sq;
+        m.legs.position.y = pose.legsY;
+        m.armL.shoulder.rotation.set(pose.aLx, 0, pose.aLz);
+        m.armL.elbow.rotation.set(pose.eLx, 0, pose.eLz);
+        m.armR.shoulder.rotation.set(pose.aRx, 0, pose.aRz);
+        m.armR.elbow.rotation.set(pose.eRx, 0, pose.eRz);
+        m.legL.hip.rotation.set(pose.hLx, 0, pose.hLz);
+        m.legL.knee.rotation.x = pose.kL;
+        m.legR.hip.rotation.set(pose.hRx, 0, pose.hRz);
+        m.legR.knee.rotation.x = pose.kR;
+        m.shadow.scale.setScalar(1 - 0.5 * Math.max(pose.y, pose.legsY));
+
+        if (!calm && t > blinkAt) { blinkEnd = t + 0.13; blinkAt = t + 2.2 + Math.random() * 3.8; }
+        const blink = t < blinkEnd ? 0.1 : 1;
+        m.eyes.forEach((e, i) => {
+          stick(e, PI / 2 + (i ? 0.26 : -0.26) + pose.ex, 1.33 - pose.ey, 1.025);
+          e.scale.y = blink;
+        });
+        const joyful = st === 'happy' || st === 'dance' || act?.name === 'stretch';
+        const smiling = joyful || st === 'wave' || act?.name === 'wave';
+        m.eyes.forEach((e) => (e.visible = !joyful));
+        m.happyEyes.forEach((e) => (e.visible = joyful));
+        m.cheeks.forEach((c) => (c.visible = smiling));
+        m.smile.visible = st !== 'talk' && st !== 'confused';
+        m.mouth.visible = st === 'talk';
+        m.mouth.scale.y = 0.15 + 0.85 * Math.max(0, Math.min(1, mo));
+        m.armR.finger.visible = st === 'point';
+
+        renderer.render(scene, camera);
+      };
+      frame();
+      setReadySize(size);
+
+      teardown = () => {
+        window.removeEventListener('mousemove', onMove);
+        scene.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.geometry.dispose();
+            const mat = o.material as THREE.MeshBasicMaterial;
+            mat.map?.dispose();
+            mat.dispose();
+          }
+        });
+        envMap.dispose();
+        pmrem.dispose();
+        release();
+        renderer.domElement.remove();
+      };
     };
-    frame();
+    init().catch(() => {});
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(raf);
-      window.removeEventListener('mousemove', onMove);
-      scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-          const mat = o.material as THREE.MeshBasicMaterial;
-          mat.map?.dispose();
-          mat.dispose();
-        }
-      });
-      envMap.dispose();
-      pmrem.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
+      teardown();
     };
   }, [size]);
 
   return (
     <div ref={hostRef} className={`navi s-${state} ${className}`} style={{ width: size, height: size * ASPECT }}>
+      {!ready && placeholder && <img src={placeholder} alt="" style={{ width: size * 0.8 }} />}
       <svg className="navi-fx-layer" viewBox="-12 -16 244 276" aria-label={`Navi: ${state}`} role="img">
         <g className="navi-fx navi-fx-think">
           <circle cx="156" cy="40" r="4" fill="#fff" stroke="#2B2F36" strokeWidth="2.5" />

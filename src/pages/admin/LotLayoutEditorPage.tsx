@@ -3,13 +3,9 @@ import { useSearchParams, Link, Navigate } from 'react-router-dom';
 import {
   Grid3X3,
   Save,
-  Car,
-  Zap,
   CheckCircle2,
   Radio,
-  Eye,
   Info,
-  Edit3,
   Building2,
   X,
   ArrowLeft,
@@ -24,9 +20,6 @@ import {
   Search,
   Layers,
   Cuboid,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { toast } from 'sonner';
@@ -36,15 +29,21 @@ import {
   AdminParkingLot,
   DEFAULT_ADMIN_LOT as DEFAULT_EMPTY_LOT,
 } from '@/domain/entities';
-import Architectural2DMap from '@/components/admin/Architectural2DMap';
-import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
+import LotMapViewer from '@/components/lot-detail/LotMapViewer';
+import { DIAGONAL_2D_SLOTS } from '@/components/lot-detail/diagonal2dSlots';
 // @ts-ignore
 import { generateBuildingSlots } from '@/three-engine/building/data/buildingConfig.js';
 // @ts-ignore
 import { generateOutdoorSlots } from '@/three-engine/outdoor/data/outdoorLotConfig.js';
-import ParkingCanvas from '@/three-engine/ParkingCanvas';
+// @ts-ignore
+import { generateUndergroundSlots } from '@/three-engine/underground/data/undergroundConfig.js';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
-import { ParkingSpotService } from '@/services/api/parking-spot.service';
+import { ParkingSpotService, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
+import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
+import { normalizeBookingSlotCode } from '@/services/api/booking.service';
+import { resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
+import { useThemeStore } from '@/stores/useThemeStore';
 import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 
@@ -68,12 +67,6 @@ const VEHICLE_TYPE_OPTIONS: VehicleTypeOption[] = [
     sublabel: 'EV Charging',
     icon: '⚡',
   },
-  {
-    value: 'handicap',
-    label: 'Người khuyết tật',
-    sublabel: 'Handicap',
-    icon: '♿',
-  },
 ];
 
 export interface LotLayoutEditorPageProps {
@@ -81,6 +74,7 @@ export interface LotLayoutEditorPageProps {
 }
 
 export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
+  const { theme } = useThemeStore();
   const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
   const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
   const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
@@ -134,71 +128,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
 
   const showToast = (msg: string) => { toast.success(msg); };
 
-  // 2D Canvas Zoom & Pan interaction state
-  const [zoomLevel, setZoomLevel] = useState<number>(1.0);
-  const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const isDraggingRef = useRef(false);
-  const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const hasDraggedRef = useRef(false);
-
-  const handleZoomIn = () => {
-    setZoomLevel((prev) => Math.min(3.0, +(prev + 0.25).toFixed(2)));
-  };
-
-  const handleZoomOut = () => {
-    setZoomLevel((prev) => {
-      const next = Math.max(1.0, +(prev - 0.25).toFixed(2));
-      if (next === 1.0) setPanOffset({ x: 0, y: 0 });
-      return next;
-    });
-  };
-
-  const handleResetZoom = () => {
-    setZoomLevel(1.0);
-    setPanOffset({ x: 0, y: 0 });
-  };
-
-  // Reset zoom whenever floor, lot, or view mode changes
-  useEffect(() => {
-    handleResetZoom();
-  }, [activeFloorIndex, selectedLot?.id, canvasViewMode]);
-
-  const handleWheel = (e: React.WheelEvent) => {
-    if (e.ctrlKey || e.metaKey || zoomLevel > 1.0) {
-      e.preventDefault();
-      if (e.deltaY < 0) {
-        handleZoomIn();
-      } else {
-        handleZoomOut();
-      }
-    }
-  };
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (zoomLevel > 1.0) {
-      isDraggingRef.current = true;
-      hasDraggedRef.current = false;
-      dragStartRef.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
-    }
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (isDraggingRef.current && zoomLevel > 1.0) {
-      const dist = Math.hypot(e.clientX - dragStartRef.current.x - panOffset.x, e.clientY - dragStartRef.current.y - panOffset.y);
-      if (dist > 4) {
-        hasDraggedRef.current = true;
-      }
-      setPanOffset({
-        x: e.clientX - dragStartRef.current.x,
-        y: e.clientY - dragStartRef.current.y,
-      });
-    }
-  };
-
-  const handleMouseUp = () => {
-    isDraggingRef.current = false;
-  };
-
   // Lot switcher custom dropdown state
   const [isLotDropdownOpen, setIsLotDropdownOpen] = useState(false);
   const lotDropdownRef = useRef<HTMLDivElement>(null);
@@ -213,36 +142,48 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Xác định bãi ngoài trời dựa vào lotId, code, tên bãi hoặc tên tầng
-  const isOutdoor = useMemo(() => {
-    const id = (selectedLot?.id || '').toLowerCase();
-    const code = (selectedLot?.code || '').toLowerCase();
-    const name = (selectedLot?.name || '').toLowerCase();
-    const floorName = (activeFloor?.name || '').toLowerCase();
-    return (
-      id === 'lot-outdoor' ||
-      id === 'lot-b' ||
-      id === 'parking-facility-outdoor-aerial-200' ||
-      id.includes('outdoor') ||
-      code.includes('outdoor') ||
-      name.includes('ngoài trời') ||
-      name.includes('outdoor') ||
-      floorName.includes('ngoài trời') ||
-      floorName.includes('outdoor')
-    );
-  }, [selectedLot?.id, selectedLot?.code, selectedLot?.name, activeFloor?.name]);
+  // Phân loại mô hình bãi xe đồng bộ 100% với trang Xem bãi (LotOverviewPage)
+  const { kind: lotKind, canonicalLotCode } = useMemo(
+    () =>
+      resolveLotLayoutInfo({
+        lotId: selectedLot?.id,
+        lotCode: selectedLot?.code,
+        lotName: selectedLot?.name,
+        floorName: activeFloor?.name,
+      }),
+    [selectedLot?.id, selectedLot?.code, selectedLot?.name, activeFloor?.name]
+  );
 
-  // 0. Bảng tra cứu ô đỗ chuẩn từ mô hình 3D Digital Twin để đồng bộ vị trí kiến trúc
+  // 0. Bảng tra cứu ô đỗ chuẩn từ mô hình 3D/2D Digital Twin để đồng bộ vị trí kiến trúc
   const canonicalSlotMap = useMemo(() => {
     try {
-      if (isOutdoor) {
+      if (lotKind === 'diagonal') {
+        const map = new Map<string, any>();
+        DIAGONAL_2D_SLOTS.forEach((slot) => {
+          map.set(slot.id, slot);
+          map.set(slot.code, slot);
+        });
+        return map;
+      }
+
+      if (lotKind === 'underground') {
+        const slots = generateUndergroundSlots();
+        const map = new Map<string, any>();
+        slots.forEach((s: any) => {
+          map.set(s.id, s);
+          const clean = normalizeBookingSlotCode(s.id);
+          if (clean) map.set(clean, s);
+        });
+        return map;
+      }
+
+      if (lotKind === 'outdoor') {
         const rawSlots = generateOutdoorSlots();
         const map = new Map<string, any>();
         rawSlots.forEach((slot: any) => {
           let x = slot.position.x;
           let z = slot.position.z;
 
-          // Thu hẹp khoảng cách trục Z (Dọc)
           if (slot.zoneCode === 'L') {
             z = -35.8;
           } else if (z < 0) {
@@ -251,9 +192,8 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
             z = z - 5.6;
           }
 
-          // Phân bố trục X (Ngang) cân đối tuyệt đối
           if (slot.zoneCode === 'L') {
-            // Giữ nguyên tọa độ X
+            // Keep L row X
           } else if (['K', 'EV'].includes(slot.zoneCode)) {
             x = -43.85;
           } else if (['F', 'E'].includes(slot.zoneCode)) {
@@ -292,7 +232,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     } catch {
       return new Map<string, any>();
     }
-  }, [isOutdoor]);
+  }, [lotKind]);
 
   // 1. Tải danh sách bãi đỗ xe thực tế từ Backend API (Không trộn mock data)
   useEffect(() => {
@@ -342,7 +282,6 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
             vehicleBreakdown: {
               car: { total: 0, occupied: 0 },
               evCharging: { total: 0, occupied: 0 },
-              handicap: { total: 0, occupied: 0 },
             },
             pricing: {
               hourlyCar: 0,
@@ -402,35 +341,120 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     };
   }, [selectedLot?.id]);
 
-  // 3. Tải danh sách ô đỗ thực tế từ Backend API (Không dùng demo spots fallback)
+  // 3. Tải danh sách ô đỗ thực tế từ Backend API (hỗ trợ đầy đủ Building, Outdoor, Diagonal, Underground)
   useEffect(() => {
     let isMounted = true;
     if (!selectedLot.id) {
-      setSpots([]);
-      setSelectedSpotId(null);
       return;
     }
-    const floorNum = isOutdoor ? null : (activeFloor?.floorNumber ?? activeFloorIndex);
+
+    const toLayoutSpot = (
+      rs: any | undefined,
+      canonicalSlot: any | undefined,
+      index: number,
+      defaults?: {
+        id: string;
+        code: string;
+        zoneCode?: string;
+        zoneName?: string;
+        row?: number;
+        col?: number;
+        isEV?: boolean;
+        width?: number;
+        length?: number;
+        orientation?: 'horizontal' | 'vertical';
+      }
+    ): LayoutGridSpot => {
+      const slotCode = rs?.slotCode || defaults?.code || canonicalSlot?.id || `S-${index + 1}`;
+      const posX = canonicalSlot?.position?.x ?? rs?.positionX ?? 0;
+      const posY =
+        canonicalSlot?.worldY ??
+        (typeof rs?.positionY === 'number' && rs.positionY !== 0 ? rs.positionY : activeFloorIndex * 3.8);
+      const posZ = canonicalSlot?.position?.z ?? rs?.positionZ ?? 0;
+      const rotY = canonicalSlot?.rotationY ?? (typeof rs?.rotationY === 'number' && rs.rotationY !== 0 ? rs.rotationY : 0);
+
+      const resolvedType = rs ? normalizeSlotType(rs.slotType) : normalizeSlotType(canonicalSlot?.slotType);
+      const typeStr: LayoutGridSpot['type'] =
+        resolvedType === 'ev' || defaults?.isEV || canonicalSlot?.zoneCode === 'EV' ? 'ev' : 'car';
+
+      const statusStr: LayoutGridSpot['status'] = rs
+        ? normalizeSlotStatus(rs.status)
+        : normalizeSlotStatus(canonicalSlot?.status);
+
+      const spotLotStatus: LayoutGridSpot['lotStatus'] =
+        statusStr === 'occupied' ? 'occupied' : statusStr === 'reserved' ? 'registered' : 'free';
+      const spotLotState: LayoutGridSpot['lotState'] =
+        statusStr === 'maintenance' ? 'maintenance' : statusStr === 'unavailable' ? 'unavailable' : 'available';
+      const pendingState: LayoutGridSpot['pendingState'] =
+        rs?.pendingStatus === 3 ? 'maintenance' : rs?.pendingStatus === 4 ? 'unavailable' : null;
+
+      return {
+        id: rs?.id || defaults?.id || slotCode,
+        code: slotCode,
+        row: rs?.row ?? defaults?.row ?? canonicalSlot?.row ?? (Math.floor(index / 20) * 2 + 1),
+        col: rs?.col ?? defaults?.col ?? canonicalSlot?.col ?? ((index % 20) + 1),
+        type: typeStr,
+        status: statusStr,
+        lotStatus: spotLotStatus,
+        lotState: spotLotState,
+        pendingState,
+        slotNumber: rs?.slotNumber || defaults?.col || canonicalSlot?.col || index + 1,
+        zoneCode:
+          rs?.zoneCode ||
+          defaults?.zoneCode ||
+          canonicalSlot?.zoneCode ||
+          canonicalSlot?.rowCode ||
+          slotCode.split('-')[1]?.charAt(0) ||
+          'A',
+        zoneName: rs?.zoneName || defaults?.zoneName || canonicalSlot?.zoneName || canonicalSlot?.rowName,
+        physicalRow: rs?.physicalRow || canonicalSlot?.physicalRow || undefined,
+        position: { x: posX, y: posY, z: posZ },
+        positionX: posX,
+        positionY: posY,
+        positionZ: posZ,
+        rotationY: rotY,
+        width: defaults?.width ?? rs?.width ?? canonicalSlot?.width ?? 2.5,
+        height: defaults?.length ?? rs?.height ?? canonicalSlot?.length ?? 5.0,
+        plateNumber: rs?.currentPlateNumber || canonicalSlot?.vehicle?.plate || undefined,
+        isNearElevator: rs?.isNearElevator ?? canonicalSlot?.isNearElevator ?? false,
+        sensorId: rs?.sensorId || `SNS-${slotCode}`,
+        cameraId: rs?.cameraId || undefined,
+        orientation:
+          defaults?.orientation ||
+          (rs?.orientation as 'horizontal' | 'vertical' | undefined) ||
+          (canonicalSlot?.physicalRow === 'W' || canonicalSlot?.physicalRow === 'E' ? 'horizontal' : 'vertical'),
+      };
+    };
+
+    const floorNum =
+      lotKind === 'outdoor' || lotKind === 'diagonal'
+        ? null
+        : (activeFloor?.floorNumber ?? activeFloorIndex);
 
     ParkingSpotService.getSlots(floorNum, selectedLot.id)
       .then((realSlots) => {
         if (!isMounted) return;
 
-        if (isOutdoor) {
-          const rawSlots = generateOutdoorSlots();
+        const buildRealSlotLookup = (items: any[]) => {
           const realSlotMap = new Map<string, any>();
-          if (realSlots && realSlots.length > 0) {
-            realSlots.forEach((rs, idx) => {
-              if (rs.slotCode) {
-                realSlotMap.set(rs.slotCode, rs);
-                realSlotMap.set(rs.slotCode.replace('-', ''), rs);
-              }
-              if (rs.id) realSlotMap.set(rs.id, rs);
-              realSlotMap.set(`idx-${idx}`, rs);
-            });
-          }
+          items.forEach((rs, idx) => {
+            if (rs.slotCode) {
+              realSlotMap.set(rs.slotCode, rs);
+              realSlotMap.set(rs.slotCode.replace('-', ''), rs);
+              realSlotMap.set(normalizeBookingSlotCode(rs.slotCode), rs);
+            }
+            if (rs.id) realSlotMap.set(rs.id, rs);
+            realSlotMap.set(`idx-${idx}`, rs);
+          });
+          return realSlotMap;
+        };
 
-          const mappedSpots: LayoutGridSpot[] = rawSlots.map((slot: any, index: number) => {
+        let mappedSpots: LayoutGridSpot[] = [];
+
+        if (lotKind === 'outdoor') {
+          const rawSlots = generateOutdoorSlots();
+          const realSlotMap = realSlots?.length ? buildRealSlotLookup(realSlots) : new Map<string, any>();
+          mappedSpots = rawSlots.map((slot: any, index: number) => {
             const canonicalSlot = canonicalSlotMap.get(slot.id) || slot;
             const rs =
               realSlotMap.get(slot.id) ||
@@ -438,196 +462,72 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
               realSlotMap.get(`${slot.zoneCode}${slot.col}`) ||
               realSlotMap.get(`${slot.zoneCode}${String(slot.col).padStart(2, '0')}`) ||
               realSlotMap.get(`idx-${index}`);
-
-            const posX = canonicalSlot.position.x;
-            const posY = 0.02;
-            const posZ = canonicalSlot.position.z;
-            const rotY = 0;
-
-            const isEVZone = slot.zoneCode === 'EV';
-            const typeStr: LayoutGridSpot['type'] =
-              rs?.slotType === 3 || isEVZone
-                ? 'ev'
-                : rs?.slotType === 2 || slot.isHandicap
-                  ? 'handicap'
-                  : 'car';
-
-            const statusStr: LayoutGridSpot['status'] =
-              rs?.status === 2 || (!rs && slot.status === 'occupied')
-                ? 'occupied'
-                : rs?.status === 1 || (!rs && slot.status === 'reserved')
-                  ? 'reserved'
-                  : rs?.status === 3 || (!rs && slot.status === 'maintenance')
-                    ? 'maintenance'
-                    : rs?.status === 4 || (!rs && slot.status === 'unavailable')
-                      ? 'unavailable'
-                      : 'available';
-
-            const spotLotStatus: LayoutGridSpot['lotStatus'] =
-              statusStr === 'occupied'
-                ? 'occupied'
-                : statusStr === 'reserved'
-                  ? 'registered'
-                  : 'free';
-
-            const spotLotState: LayoutGridSpot['lotState'] =
-              statusStr === 'maintenance'
-                ? 'maintenance'
-                : statusStr === 'unavailable'
-                  ? 'unavailable'
-                  : 'available';
-
-            const pendingState: LayoutGridSpot['pendingState'] =
-              rs?.pendingStatus === 3
-                ? 'maintenance'
-                : rs?.pendingStatus === 4
-                  ? 'unavailable'
-                  : null;
-
-            return {
-              id: rs?.id || slot.id,
+            return toLayoutSpot(rs, canonicalSlot, index, {
+              id: slot.id,
               code: slot.id,
-              row: slot.row || 1,
-              col: slot.col,
-              type: typeStr,
-              status: statusStr,
-              lotStatus: spotLotStatus,
-              lotState: spotLotState,
-              pendingState,
-              slotNumber: slot.col,
               zoneCode: slot.zoneCode,
               zoneName: slot.zoneName,
-              position: {
-                x: posX,
-                y: posY,
-                z: posZ,
-              },
-              positionX: posX,
-              positionY: posY,
-              positionZ: posZ,
-              rotationY: rotY,
+              row: slot.row || 1,
+              col: slot.col,
+              isEV: slot.zoneCode === 'EV',
               width: canonicalSlot.width || (slot.zoneCode === 'L' ? 2.35 : 4.75),
-              height: canonicalSlot.length || (slot.zoneCode === 'L' ? 4.75 : 2.35),
-              plateNumber: rs?.currentPlateNumber || slot.vehicle?.plate || undefined,
-              isNearElevator: false,
-              isVIP: slot.isVIP || false,
-              isHandicap: slot.isHandicap || false,
-              sensorId: rs?.sensorId || `SNS-${slot.id}`,
-              cameraId: rs?.cameraId || undefined,
+              length: canonicalSlot.length || (slot.zoneCode === 'L' ? 4.75 : 2.35),
               orientation: slot.zoneCode === 'L' ? 'vertical' : 'horizontal',
-            };
+            });
           });
-
-          setSpots(mappedSpots);
-          setPersistedSpots(mappedSpots);
-          if (mappedSpots.length > 0) {
-            setSelectedSpotId((prev) => (prev && mappedSpots.some((s) => s.id === prev) ? prev : mappedSpots[0].id));
-          } else {
-            setSelectedSpotId(null);
-          }
-          return;
+        } else if (lotKind === 'diagonal') {
+          const realSlotMap = realSlots?.length ? buildRealSlotLookup(realSlots) : new Map<string, any>();
+          mappedSpots = DIAGONAL_2D_SLOTS.map((slot, index) => {
+            const norm = normalizeBookingSlotCode(slot.id);
+            const rs =
+              realSlotMap.get(slot.id) ||
+              realSlotMap.get(slot.code) ||
+              realSlotMap.get(norm) ||
+              realSlotMap.get(`idx-${index}`);
+            return toLayoutSpot(rs, slot, index, {
+              id: slot.id,
+              code: slot.id,
+              zoneCode: slot.zoneCode,
+              zoneName: slot.zoneName,
+              row: slot.row,
+              col: slot.col,
+              isEV: slot.isEV,
+              width: 3.9,
+              length: 5.5,
+              orientation: 'vertical',
+            });
+          });
+        } else if (lotKind === 'underground' && (!realSlots || realSlots.length === 0)) {
+          const floorIdx = floorNum ?? 0;
+          const uSlots = generateUndergroundSlots().filter((s: any) => s.floorIndex === floorIdx);
+          mappedSpots = uSlots.map((slot: any, index: number) =>
+            toLayoutSpot(undefined, slot, index, {
+              id: slot.id,
+              code: slot.id,
+              zoneCode: slot.zoneCode || slot.rowCode,
+              zoneName: slot.zoneName || slot.rowName,
+              row: slot.row,
+              col: slot.col,
+              isEV: slot.isEV,
+              width: slot.width || 2.7,
+              length: slot.length || 5.2,
+            })
+          );
+        } else if (realSlots && realSlots.length > 0) {
+          mappedSpots = realSlots.map((slot, index) => {
+            const canonicalSlot =
+              canonicalSlotMap.get(slot.slotCode) ||
+              canonicalSlotMap.get(normalizeBookingSlotCode(slot.slotCode)) ||
+              canonicalSlotMap.get(slot.id);
+            return toLayoutSpot(slot, canonicalSlot, index);
+          });
         }
 
-        if (realSlots && realSlots.length > 0) {
-          const mappedSpots: LayoutGridSpot[] = realSlots.map((slot, index) => {
-            const canonicalSlot = canonicalSlotMap.get(slot.slotCode) || canonicalSlotMap.get(slot.id);
-
-            const posX = canonicalSlot?.position?.x ?? slot.positionX ?? 0;
-
-            const posY = canonicalSlot?.worldY ??
-              ((typeof slot.positionY === 'number' && slot.positionY !== 0)
-                ? slot.positionY
-                : activeFloorIndex * 3.8);
-
-            const posZ = canonicalSlot?.position?.z ?? slot.positionZ ?? 0;
-
-            const rotY = canonicalSlot?.rotationY ??
-              ((typeof slot.rotationY === 'number' && slot.rotationY !== 0)
-                ? slot.rotationY
-                : 0);
-
-            const typeStr: LayoutGridSpot['type'] =
-              slot.slotType === 3
-                ? 'ev'
-                : slot.slotType === 2
-                  ? 'handicap'
-                  : 'car';
-            const statusStr: LayoutGridSpot['status'] =
-              slot.status === 2
-                ? 'occupied'
-                : slot.status === 1
-                  ? 'reserved'
-                  : slot.status === 3
-                    ? 'maintenance'
-                    : slot.status === 4
-                      ? 'unavailable'
-                      : 'available';
-
-            const spotLotStatus: LayoutGridSpot['lotStatus'] =
-              statusStr === 'occupied'
-                ? 'occupied'
-                : statusStr === 'reserved'
-                  ? 'registered'
-                  : 'free';
-
-            const spotLotState: LayoutGridSpot['lotState'] =
-              statusStr === 'maintenance'
-                ? 'maintenance'
-                : statusStr === 'unavailable'
-                  ? 'unavailable'
-                  : 'available';
-
-            const pendingState: LayoutGridSpot['pendingState'] =
-              slot.pendingStatus === 3
-                ? 'maintenance'
-                : slot.pendingStatus === 4
-                  ? 'unavailable'
-                  : null;
-
-            return {
-              id: slot.id,
-              code: slot.slotCode,
-              row: slot.row ?? canonicalSlot?.row ?? (Math.floor(index / 20) * 2 + 1),
-              col: slot.col ?? canonicalSlot?.col ?? ((index % 20) + 1),
-              type: typeStr,
-              status: statusStr,
-              lotStatus: spotLotStatus,
-              lotState: spotLotState,
-              pendingState,
-              slotNumber: slot.slotNumber || canonicalSlot?.col || index + 1,
-              zoneCode: slot.zoneCode || canonicalSlot?.rowCode || slot.slotCode.split('-')[1]?.charAt(0) || 'A',
-              zoneName: slot.zoneName || canonicalSlot?.rowName,
-              physicalRow: slot.physicalRow || canonicalSlot?.physicalRow || undefined,
-              position: {
-                x: posX,
-                y: posY,
-                z: posZ,
-              },
-              positionX: posX,
-              positionY: posY,
-              positionZ: posZ,
-              rotationY: rotY,
-              width: slot.width || canonicalSlot?.width || 2.5,
-              height: slot.height || canonicalSlot?.length || 5.0,
-              plateNumber: slot.currentPlateNumber || undefined,
-              isNearElevator: slot.isNearElevator ?? canonicalSlot?.isNearElevator ?? false,
-              isVIP: slot.isVip ?? canonicalSlot?.isVIP ?? false,
-              isHandicap: slot.isHandicap ?? canonicalSlot?.isHandicap ?? false,
-              sensorId: slot.sensorId || `SNS-${slot.slotCode}`,
-              cameraId: slot.cameraId || undefined,
-              orientation: (slot.orientation as 'horizontal' | 'vertical') || ((canonicalSlot?.physicalRow === 'W' || canonicalSlot?.physicalRow === 'E') ? 'horizontal' : 'vertical'),
-            };
-          });
-          setSpots(mappedSpots);
-          setPersistedSpots(mappedSpots);
-          if (mappedSpots.length > 0) {
-            setSelectedSpotId((prev) => (prev && mappedSpots.some((s) => s.id === prev) ? prev : mappedSpots[0].id));
-          } else {
-            setSelectedSpotId(null);
-          }
+        setSpots(mappedSpots);
+        setPersistedSpots(mappedSpots);
+        if (mappedSpots.length > 0) {
+          setSelectedSpotId((prev) => (prev && mappedSpots.some((s) => s.id === prev) ? prev : mappedSpots[0].id));
         } else {
-          setSpots([]);
-          setPersistedSpots([]);
           setSelectedSpotId(null);
         }
       })
@@ -643,7 +543,43 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     return () => {
       isMounted = false;
     };
-  }, [activeFloorIndex, selectedLot.id, activeFloor?.floorNumber, isOutdoor, canonicalSlotMap]);
+  }, [activeFloorIndex, selectedLot.id, activeFloor?.floorNumber, lotKind, canonicalSlotMap]);
+
+  // 3b. Đồng bộ trạng thái ô theo thời gian thực qua SignalR giống trang Xem bãi
+  useEffect(() => {
+    if (!selectedLot?.id) return;
+    const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
+      if (!updatedSlot || !isSlotEventForLot(updatedSlot, selectedLot.id)) return;
+      const statusStr = normalizeSlotStatus(updatedSlot.status) as LayoutGridSpot['status'];
+      const targetCompact = normalizeBookingSlotCode(updatedSlot.slotCode);
+      const nextLotStatus: LayoutGridSpot['lotStatus'] =
+        statusStr === 'occupied' ? 'occupied' : statusStr === 'reserved' ? 'registered' : 'free';
+      const nextLotState: LayoutGridSpot['lotState'] =
+        statusStr === 'maintenance' ? 'maintenance' : statusStr === 'unavailable' ? 'unavailable' : 'available';
+
+      const applyPatch = (list: LayoutGridSpot[]) =>
+        list.map((s) => {
+          const matches =
+            s.code === updatedSlot.slotCode ||
+            (targetCompact && normalizeBookingSlotCode(s.code) === targetCompact);
+          if (!matches) return s;
+          return {
+            ...s,
+            status: statusStr,
+            lotStatus: nextLotStatus,
+            lotState: nextLotState,
+            plateNumber: updatedSlot.currentPlateNumber ?? (statusStr === 'available' ? undefined : s.plateNumber),
+          };
+        });
+
+      setSpots(applyPatch);
+      setPersistedSpots(applyPatch);
+    });
+
+    return () => {
+      unsub();
+    };
+  }, [selectedLot?.id]);
 
   // Switch Lot Handler (Add back the change lot to view option)
   const handleLotChange = (newLotId: string) => {
@@ -877,6 +813,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
       }
     } catch (err) {
       console.warn('[LotLayoutEditorPage] Failed to sync batch edit to backend:', err);
+      toast.error('Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.');
     }
   };
 
@@ -950,12 +887,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
     try {
       if (selectedSpot.id && selectedLot?.id && activeFloor?.id) {
         await ParkingLotService.updateSlot(selectedLot.id, selectedSpot.id, {
-          slotType:
-            selectedSpot.type === 'ev'
-              ? 'EV'
-              : selectedSpot.type === 'handicap'
-                ? 'Handicap'
-                : 'Standard',
+          slotType: selectedSpot.type === 'ev' ? 'EV' : 'Standard',
           isNearElevator: Boolean(selectedSpot.isNearElevator),
           positionX: selectedSpot.positionX,
           positionY: selectedSpot.positionY,
@@ -1001,6 +933,7 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
       }
     } catch (err) {
       console.warn('[LotLayoutEditorPage] Failed to sync spot to backend:', err);
+      toast.error('Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.');
     }
   };
 
@@ -1236,156 +1169,37 @@ export const LotLayoutEditorPage: React.FC<LotLayoutEditorPageProps> = () => {
               </div>
             </div>
 
-            {/* ARCHITECTURAL 2D / 3D DIGITAL TWIN CANVAS */}
-            <div
-              className="flex-1 w-full flex flex-col justify-center items-center py-2 select-none"
-              onClick={() => {
-                if (canvasViewMode === '2d' && inspectorTab === 'single') {
-                  if (hasUnsavedSingleChanges && persistedSpot) {
-                    setSpots((prev) =>
-                      prev.map((s) => (s.id === persistedSpot.id ? { ...persistedSpot } : s))
-                    );
+            {/* SHARED 2D / 3D DIGITAL TWIN CANVAS (Synced with Customer LotOverviewPage) */}
+            <div className="flex-1 w-full min-h-[500px] h-[560px] rounded-2xl border border-[var(--border-main)] bg-[var(--scene-bg)] overflow-hidden shadow-sm">
+              <LotMapViewer
+                viewMode={canvasViewMode}
+                lotId={canonicalLotCode || selectedLot.id}
+                lotCode={selectedLot.code}
+                lotName={selectedLot.name}
+                floorNumber={lotKind === 'outdoor' || lotKind === 'diagonal' ? 0 : activeFloorIndex}
+                floorName={activeFloor?.name}
+                selectedSlotId={selectedSpotId}
+                theme={theme}
+                spots={spots}
+                batchSelectedSpotIds={inspectorTab === 'batch' ? batchSelectedSpotIds : []}
+                isEditable={true}
+                className="w-full h-full"
+                onSlotSelect={(spot) => {
+                  if (!spot) {
+                    handleSpotClick(null);
+                    return;
                   }
-                  setSelectedSpotId(null);
-                }
-              }}
-            >
-              <div
-                id="arch-map-wrapper"
-                className={`relative overflow-hidden w-full h-full min-h-[500px] rounded-2xl border flex flex-col justify-between shadow-sm cursor-default transition-colors ${canvasViewMode === '3d'
-                  ? 'bg-[#0f172a] border-slate-700 text-slate-100 p-0'
-                  : 'bg-white dark:bg-slate-900 border-[var(--border-main)] text-[var(--text-main)] p-3.5'
-                  }`}
-                onClick={(e) => {
-                  if (hasDraggedRef.current) return;
-                  if (e.target === e.currentTarget && canvasViewMode === '2d' && inspectorTab === 'single') {
-                    if (hasUnsavedSingleChanges && persistedSpot) {
-                      setSpots((prev) =>
-                        prev.map((s) => (s.id === persistedSpot.id ? { ...persistedSpot } : s))
-                      );
-                    }
-                    setSelectedSpotId(null);
-                  }
+                  const compactTarget = normalizeBookingSlotCode(spot.code || spot.id);
+                  const found = spots.find(
+                    (s) =>
+                      s.id === spot.id ||
+                      s.code === spot.id ||
+                      s.code === spot.code ||
+                      (compactTarget && normalizeBookingSlotCode(s.code) === compactTarget)
+                  );
+                  handleSpotClick(found || spot);
                 }}
-              >
-                {/* Canvas Body: 3D Model WebGL Canvas or 2D Architectural SVG Map */}
-                {canvasViewMode === '3d' ? (
-                  <div className="flex-1 w-full h-full min-h-[500px] relative rounded-2xl overflow-hidden bg-[#0f172a] flex flex-col">
-                    <ParkingCanvas
-                      lotId={isOutdoor ? 'lot-outdoor' : selectedLot.id}
-                      isOutdoor={isOutdoor}
-                      floorId={isOutdoor ? 0 : activeFloorIndex}
-                      theme="dark"
-                      ui="embedded"
-                      isActive={true}
-                      className="w-full h-full flex-1 min-h-[500px]"
-                      onSlotSelect={(slot) => {
-                        if (!slot) return;
-                        const found = spots.find(
-                          (s) =>
-                            s.code === slot.id ||
-                            s.id === slot.id ||
-                            (s.code && slot.id && s.code.endsWith(slot.id))
-                        );
-                        if (found) {
-                          handleSpotClick(found);
-                        }
-                      }}
-                    />
-                  </div>
-                ) : isOutdoor ? (
-                  <div className="flex-1 w-full h-full min-h-[460px] relative rounded-xl overflow-hidden bg-[var(--scene-bg)]">
-                    <OutdoorParkingSVGMap
-                      lotId={selectedLot.id}
-                      floorId={0}
-                      selectedSlotId={selectedSpotId}
-                      batchSelectedSpotIds={inspectorTab === 'batch' ? batchSelectedSpotIds : []}
-                      spots={spots}
-                      isEditable={true}
-                      className="w-full h-full"
-                      onSlotSelect={(spot) => {
-                        if (!spot) {
-                          setSelectedSpotId(null);
-                          return;
-                        }
-                        const found = spots.find(
-                          (s) =>
-                            s.id === spot.id ||
-                            s.code === spot.id ||
-                            s.code === spot.code ||
-                            (s.code && spot.id && s.code.endsWith(spot.id))
-                        );
-                        handleSpotClick(found || spot);
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    className="relative flex-1 w-full h-full min-h-[460px] flex items-center justify-center overflow-hidden py-2 select-none"
-                    onWheel={handleWheel}
-                    onMouseDown={handleMouseDown}
-                    onMouseMove={handleMouseMove}
-                    onMouseUp={handleMouseUp}
-                    style={{ cursor: zoomLevel > 1.0 ? (isDraggingRef.current ? 'grabbing' : 'grab') : 'default' }}
-                  >
-                    {/* Thanh điều khiển Zoom 2D trực quan */}
-                    <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-1.5 p-1 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-lg">
-                      <button
-                        type="button"
-                        onClick={handleZoomIn}
-                        title="Phóng to sơ đồ 2D"
-                        aria-label="Phóng to sơ đồ 2D"
-                        className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] active:scale-95 transition-all cursor-pointer"
-                      >
-                        <ZoomIn size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleZoomOut}
-                        title="Thu nhỏ sơ đồ 2D"
-                        aria-label="Thu nhỏ sơ đồ 2D"
-                        disabled={zoomLevel <= 1.0}
-                        className="size-8 rounded-xl flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer"
-                      >
-                        <ZoomOut size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleResetZoom}
-                        title="Khôi phục góc nhìn chuẩn"
-                        aria-label="Khôi phục góc nhìn chuẩn"
-                        disabled={zoomLevel <= 1.0 && panOffset.x === 0 && panOffset.y === 0}
-                        className="size-8 rounded-xl flex items-center justify-center text-[var(--primary)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer text-xs font-bold"
-                      >
-                        <RotateCcw size={14} />
-                      </button>
-                      <div className="text-[9px] font-bold text-center text-[var(--text-muted)] py-0.5 select-none">
-                        {Math.round(zoomLevel * 100)}%
-                      </div>
-                    </div>
-
-                    <div
-                      className="w-full h-full flex items-center justify-center transition-transform duration-75"
-                      style={{
-                        transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomLevel})`,
-                        transformOrigin: 'center center',
-                      }}
-                    >
-                      <Architectural2DMap
-                        spots={spots}
-                        activeFloorIndex={activeFloorIndex}
-                        selectedSpotId={selectedSpotId}
-                        batchSelectedSpotIds={inspectorTab === 'batch' ? batchSelectedSpotIds : []}
-                        onSelectSpot={(spot) => {
-                          if (hasDraggedRef.current) return;
-                          handleSpotClick(spot);
-                        }}
-                        isEditable={true}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
+              />
             </div>
 
             {/* Thông tin bãi đỗ: đủ trường OR-LOT-01, PUT /api/v1/manager/parking-lots/{id} (gửi đủ trường) */}
