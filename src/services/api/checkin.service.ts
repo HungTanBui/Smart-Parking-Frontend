@@ -1,4 +1,5 @@
 import { ApiError, SESSION_API_URL, sessionApiClient } from './apiClient';
+import { normalizePeakLines, type PeakLine } from './pricing.types';
 
 export type CheckInOutMode = 'checkin' | 'checkout';
 
@@ -40,6 +41,9 @@ export interface RecognitionResult {
   reservationId?: string;
   activeLotName?: string;
   isParkedInOtherLot?: boolean;
+  /** Exit mode only: peak surcharge of the whole stay's time fee, before prepaid/monthly deductions. */
+  peakSurchargeVnd?: number;
+  peakLines?: PeakLine[];
 }
 
 export interface BookingCheckInLookupResult {
@@ -111,6 +115,9 @@ export interface ParkingSessionSummary {
   /** Set when the session was opened from a booking. */
   reservationId?: string;
   ticketType?: string;
+  /** Peak surcharge in the time fee; null while the car is still parked. */
+  peakSurchargeVnd?: number | null;
+  peakLines?: PeakLine[];
 }
 
 /** Vé gửi xe của một phiên, để hiện hoặc in cho khách vãng lai lúc vào (US-5.5). */
@@ -159,6 +166,10 @@ export interface SessionHistoryItem {
   entryCroppedPlateUrl?: string;
   exitFullImageUrl?: string;
   exitCroppedPlateUrl?: string;
+  /** Set when the session was opened from a booking or a monthly pass. */
+  reservationId?: string;
+  ticketType?: string;
+  peakSurchargeVnd?: number | null;
 }
 
 export interface PagedSessionHistory {
@@ -200,6 +211,34 @@ export interface SessionDetailData {
   totalFeeVnd: number;
   notes?: string;
   reservationId?: string;
+  ticketType?: string;
+  peakSurchargeVnd?: number | null;
+  peakLines?: PeakLine[];
+}
+
+/** How a stored peak surcharge relates to the fee shown next to it. */
+export type PeakSurchargeNote = 'included' | 'wholeStay' | null;
+
+/**
+ * The stored surcharge belongs to the whole stay's computed fee, but a booking, a monthly pass or a manager override
+ * replaces the collected fee, so "gồm phụ thu" is only true for a walk-in whose fee is still the computed one.
+ * @param s Session fields: link to a booking, ticket label, the fee shown and the stored surcharge.
+ * @returns 'included' when the fee contains the surcharge, 'wholeStay' for prepaid tickets (surcharge of the stay
+ * before the prepaid part), null when there is nothing true to say.
+ */
+export function peakSurchargeNote(s: {
+  reservationId?: string | null;
+  ticketType?: string | null;
+  fee: number;
+  peakSurchargeVnd?: number | null;
+}): PeakSurchargeNote {
+  const surcharge = s.peakSurchargeVnd ?? 0;
+  if (!(surcharge > 0)) return null;
+  const prepaid = Boolean(s.reservationId)
+    || s.ticketType === 'Đặt trước' || s.ticketType === 'Booking' || s.ticketType === 'Vé tháng';
+  if (prepaid) return 'wholeStay';
+  // A walk-in fee below its own surcharge was changed by hand: the surcharge no longer describes it.
+  return s.fee >= surcharge ? 'included' : null;
 }
 
 const SESSION_ORIGIN = SESSION_API_URL.replace(/\/api\/v1\/?$/, '');
@@ -245,6 +284,9 @@ function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
     status: s.status,
     reservationId: s.reservationId ?? undefined,
     ticketType: s.ticketType ?? undefined,
+    // Left undefined when the API has no peak fields (older Session API), so nothing is shown.
+    peakSurchargeVnd: typeof s.peakSurchargeVnd === 'number' ? s.peakSurchargeVnd : undefined,
+    peakLines: s.peakLines ? normalizePeakLines(s.peakLines) : undefined,
   };
 }
 
@@ -293,6 +335,8 @@ export const checkinService = {
       croppedPlateUrl: resolveSessionImageUrl(data.croppedPlateUrl),
       entryFullImageUrl: resolveSessionImageUrl(data.entryFullImageUrl),
       entryCroppedPlateUrl: resolveSessionImageUrl(data.entryCroppedPlateUrl),
+      peakSurchargeVnd: typeof data.peakSurchargeVnd === 'number' ? data.peakSurchargeVnd : undefined,
+      peakLines: data.peakLines ? normalizePeakLines(data.peakLines) : undefined,
     };
   },
 
@@ -606,7 +650,8 @@ export const checkinService = {
   async getSessionDetail(sessionId: string): Promise<SessionDetailData | null> {
     try {
       const res = await sessionApiClient.get<SessionDetailData>(`/api/v1/sessions/${sessionId}`);
-      return res.data ?? null;
+      if (!res.data) return null;
+      return res.data.peakLines ? { ...res.data, peakLines: normalizePeakLines(res.data.peakLines) } : res.data;
     } catch {
       return null;
     }

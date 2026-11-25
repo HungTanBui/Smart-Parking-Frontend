@@ -33,8 +33,9 @@ export const PeakScheduleEditor: React.FC<PeakScheduleEditorProps> = ({ windows,
     <fieldset className="space-y-2" aria-describedby="peak-schedule-help">
       <legend className="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Khung giờ cao điểm (giờ VN)</legend>
       <p id="peak-schedule-help" className="text-[10px] text-[var(--text-muted)]">
-        Mỗi khung có ngày áp dụng và hệ số riêng (bỏ trống hệ số = dùng hệ số giờ cao điểm chung). Khung qua nửa đêm tính theo ngày bắt
-        đầu, ví dụ T6 22:00 – 02:00 áp dụng tới 2 giờ sáng T7. Các khung không được chồng giờ lên nhau.
+        Mỗi khung có ngày áp dụng và hệ số riêng (bỏ trống hệ số = dùng hệ số giờ cao điểm chung). Chỉ phần thời gian xe gửi trong
+        khung bị tính thêm theo hệ số; phần ngoài khung tính giá thường. Khung qua nửa đêm tính theo ngày bắt đầu, ví dụ T6 22:00 –
+        02:00 áp dụng tới 2 giờ sáng T7. Các khung không được chồng giờ lên nhau.
       </p>
 
       {windows.length === 0 && (
