@@ -30,11 +30,9 @@ type NumberField =
   | 'overnightFee'
   | 'monthlyFee'
   | 'maxDynamicMultiplier'
-  | 'peakMultiplier'
-  | 'occupancyMultiplier'
-  | 'occupancyThresholdPercent';
+  | 'peakMultiplier';
 
-type FieldKind = 'vnd' | 'minutes' | 'multiplier' | 'percent';
+type FieldKind = 'vnd' | 'minutes' | 'multiplier';
 
 interface FieldSpec {
   key: NumberField;
@@ -68,25 +66,7 @@ const FIELDS: FieldSpec[] = [
     hint: '1,0 – 1,5; 1,0 = không tăng giá giờ cao điểm',
     fallback: 1.2,
   },
-  {
-    key: 'occupancyMultiplier',
-    label: 'Hệ số khi bãi gần đầy (×)',
-    kind: 'multiplier',
-    min: 1,
-    max: 1.5,
-    hint: '1,0 – 1,5; 1,0 = không tăng giá khi gần đầy',
-    fallback: 1.3,
-  },
-  {
-    key: 'occupancyThresholdPercent',
-    label: 'Ngưỡng lấp đầy để tăng giá (%)',
-    kind: 'percent',
-    min: 70,
-    max: 95,
-    hint: '70 – 95: đầy hơn mức này thì tăng giá, xuống còn ngưỡng − 5 thì thôi',
-    fallback: 85,
-  },
-  { key: 'maxDynamicMultiplier', label: 'Hệ số giá động tối đa (×)', kind: 'multiplier', min: 1, max: 1.5, hint: 'Trần của 2 hệ số trên, 1,0 – 1,5 (BR-PAY-05)' },
+  { key: 'maxDynamicMultiplier', label: 'Hệ số giá động tối đa (×)', kind: 'multiplier', min: 1, max: 1.5, hint: 'Trần của hệ số giờ cao điểm, 1,0 – 1,5 (BR-PAY-05)' },
 ];
 
 type TimeField = 'overnightStart' | 'overnightEnd';
@@ -147,7 +127,6 @@ const vnLocalToUtcIso = (local: string): string | null => {
 const formatValue = (spec: FieldSpec, value: number) => {
   if (spec.kind === 'vnd') return formatVnd(value);
   if (spec.kind === 'minutes') return formatMinutes(value);
-  if (spec.kind === 'percent') return `${value}%`;
   return formatMultiplier(value);
 };
 
@@ -260,7 +239,6 @@ const parseField = (spec: FieldSpec, raw: string): number | null => {
     const value = Number(text.replace(',', '.'));
     return Number.isFinite(value) ? value : null;
   }
-  if (spec.kind === 'percent') return /^\d+$/.test(text) ? Number(text) : null;
   const digits = text.replace(/[.\s,]/g, '');
   return /^-?\d+$/.test(digits) ? Number(digits) : null;
 };
@@ -272,7 +250,6 @@ const fieldError = (spec: FieldSpec, value: number | null): string | null => {
     return spec.key === 'firstBlockMinutes' ? 'Block đầu phải ngắn hơn 1440 phút (24 giờ).' : `Số phút phải từ ${spec.min} đến ${spec.max}.`;
   }
   if (spec.kind === 'multiplier' && (value < spec.min || value > spec.max)) return `${spec.label.replace(' (×)', '')} phải từ 1,0 đến 1,5.`;
-  if (spec.kind === 'percent' && (value < spec.min || value > spec.max)) return `Ngưỡng phải là số nguyên từ ${spec.min} đến ${spec.max}.`;
   return null;
 };
 
@@ -554,9 +531,8 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
             />
           </div>
           <p data-testid="dynamic-pricing-rule-note" className="text-[11px] text-[var(--text-muted)]">
-            Chỉ phần thời gian xe gửi trong khung bị tính thêm theo hệ số; phần ngoài khung tính giá thường. Bãi gần đầy tính thêm
-            cả lượt, chốt lúc xe vào (mỗi phút lấy hệ số lớn hơn, không vượt hệ số tối đa). Đặt trước chốt giá lúc đặt. Đặt hệ số
-            tối đa 1,0 để tắt giá động.
+            Chỉ phần thời gian xe gửi trong khung bị tính thêm theo hệ số; phần ngoài khung tính giá thường. Bãi đầy hay vắng
+            không làm đổi giá. Đặt trước chốt giá lúc đặt. Đặt hệ số tối đa 1,0 để tắt giá động.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-main)]">

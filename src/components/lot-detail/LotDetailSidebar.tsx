@@ -700,15 +700,6 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                     +20%
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-1">
-                  <div>
-                    <div className="text-[var(--text-main)] font-medium">Bãi xe gần đầy</div>
-                    <div className="text-[10px] text-[var(--text-muted)]">Khi ô trống còn lại dưới 15%</div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res-text)] bg-[var(--status-res)]/15">
-                    +30%
-                  </span>
-                </div>
                 <div className="text-[11px] text-[var(--text-muted)] italic pt-1">
                   * Chỉ áp dụng đối với vé lượt theo giờ khi gửi xe trong khung giờ tương ứng.
                 </div>

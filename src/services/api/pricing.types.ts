@@ -2,14 +2,15 @@
 // The peak surcharge is decided on the server (largest surcharge over the 15-minute marks), so the
 // frontend only displays these lines and never recomputes the surcharge from the blocks.
 
-export type PeakLineKind = 'Peak' | 'Occupancy';
+// Only peak-hour lines exist since the occupancy surcharge was removed (25/11).
+export type PeakLineKind = 'Peak';
 
 export interface PeakLine {
   kind: PeakLineKind;
   label: string;                 // server Vietnamese label, FE may rebuild from the fields below
   start: string;                 // ISO UTC with Z
   end: string;
-  scheduleStart: string | null;  // "HH:mm"; null for Occupancy
+  scheduleStart: string | null;  // "HH:mm"
   scheduleEnd: string | null;
   minutes: number;
   multiplier: number;            // e.g. 1.2
@@ -45,7 +46,7 @@ export const normalizePeakLines = (raw: unknown): PeakLine[] => {
     .filter((line): line is PeakLine => {
       if (!line || typeof line !== 'object') return false;
       const kind = (line as PeakLine).kind;
-      return (kind === 'Peak' || kind === 'Occupancy') && finite((line as PeakLine).amount) > 0;
+      return kind === 'Peak' && finite((line as PeakLine).amount) > 0;
     })
     .map((line) => ({
       kind: line.kind,
@@ -109,7 +110,6 @@ const vietnamDayText = (iso: string): string => {
  */
 export const formatPeakLineLabel = (line: PeakLine, withDay = false): string => {
   const percent = surchargePercent(line.multiplier);
-  if (line.kind === 'Occupancy') return `Phụ thu bãi gần đầy (+${percent}% cả lượt)`;
   const hours = line.scheduleStart && line.scheduleEnd ? ` ${line.scheduleStart}–${line.scheduleEnd}` : '';
   const day = withDay ? vietnamDayText(line.start) : '';
   return `Phụ thu giờ cao điểm${hours}${day ? ` ${day}` : ''} (${line.minutes} phút, +${percent}%)`;

@@ -324,7 +324,9 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.getByText('1.600.000 đ')).toBeInTheDocument();
     expect(screen.getByText('Phụ thu phát sinh')).toBeInTheDocument();
     expect(screen.getByText('+20%')).toBeInTheDocument();
-    expect(screen.getByText('+30%')).toBeInTheDocument();
+    // The occupancy surcharge was removed on 25/11
+    expect(screen.queryByText('Bãi xe gần đầy')).not.toBeInTheDocument();
+    expect(screen.queryByText('+30%')).not.toBeInTheDocument();
   });
 
   it('renders real pricing from API and honest unavailable copy when pricing is null', () => {
