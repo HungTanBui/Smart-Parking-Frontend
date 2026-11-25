@@ -54,6 +54,12 @@ export default function AuditLogPage() {
     } catch { if (isCurrent()) setError('Không thể tải nhật ký'); } finally { if (isCurrent()) setLoading(false); }
   }, [module, from, to, lotId, action, outcome, manager]);
   useEffect(() => { let active = true; void Promise.resolve().then(() => { if (active) return load(undefined, () => active); }); return () => { active = false; }; }, [load]);
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelected(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected]);
   const openDetail = async (item: AuditLogDto) => {
     setSelected(item); setDetailLoading(true); setDetailError('');
     try { setSelected(await getAuditLog(module, item.id)); } catch { setDetailError('Không thể tải chi tiết'); } finally { setDetailLoading(false); }
