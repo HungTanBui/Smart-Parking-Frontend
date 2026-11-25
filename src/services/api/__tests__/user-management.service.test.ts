@@ -143,11 +143,11 @@ describe('UserManagementService', () => {
       },
     });
 
-    await UserManagementService.updateUserRole('u-2', 'manager');
-    expect(patchSpy).toHaveBeenNthCalledWith(1, '/admin/users/u-2/role', { role: 'manager' });
+    await UserManagementService.updateUserRole('u-2', 'manager', 'l? do th?');
+    expect(patchSpy).toHaveBeenNthCalledWith(1, '/admin/users/u-2/role', { role: 'manager', reason: 'l? do th?' });
 
-    await UserManagementService.toggleUserStatus('u-2', false);
-    expect(patchSpy).toHaveBeenNthCalledWith(2, '/admin/users/u-2/status', { isActive: false });
+    await UserManagementService.toggleUserStatus('u-2', false, 'l? do th?');
+    expect(patchSpy).toHaveBeenNthCalledWith(2, '/admin/users/u-2/status', { isActive: false, reason: 'l? do th?' });
   });
 
   it('prevents deactivating or deleting the currently logged-in admin account', async () => {
@@ -155,10 +155,10 @@ describe('UserManagementService', () => {
     const patchSpy = vi.spyOn(apiClient, 'patch');
     const deleteSpy = vi.spyOn(apiClient, 'delete');
 
-    await expect(UserManagementService.toggleUserStatus('self-id', false)).rejects.toThrow(
+    await expect(UserManagementService.toggleUserStatus('self-id', false, 'l? do th?')).rejects.toThrow(
       /Không thể vô hiệu hóa tài khoản/i
     );
-    await expect(UserManagementService.deleteUser('self-id')).rejects.toThrow(
+    await expect(UserManagementService.deleteUser('self-id', 'l? do th?')).rejects.toThrow(
       /Không thể xóa tài khoản/i
     );
 
@@ -172,8 +172,8 @@ describe('UserManagementService', () => {
       message: 'OK',
     });
 
-    await UserManagementService.deleteUser('u-2');
+    await UserManagementService.deleteUser('u-2', 'l? do th?');
 
-    expect(deleteSpy).toHaveBeenCalledWith('/admin/users/u-2');
+    expect(deleteSpy).toHaveBeenCalledWith('/admin/users/u-2', { body: JSON.stringify({ reason: 'l? do th?' }) });
   });
 });
