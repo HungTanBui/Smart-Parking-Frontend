@@ -231,6 +231,24 @@ export interface LeaveRequest {
   createdAt: string;
 }
 
+/** Ca làm sẽ bị trống nếu duyệt đơn nghỉ phép. */
+export interface LeaveImpact {
+  assignmentId: string;
+  shiftId: string;
+  shiftName: string;
+  /** "yyyy-MM-dd" */
+  workDate: string;
+  startsAt: string;
+  endsAt: string;
+  positionName: string;
+}
+
+/** Người thay thế được chọn khi duyệt đơn nghỉ phép. */
+export interface LeaveReplacement {
+  assignmentId: string;
+  staffUserId: string;
+}
+
 export interface LeaveOverview {
   year: number;
   entitlement: number;

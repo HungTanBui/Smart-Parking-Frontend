@@ -98,7 +98,20 @@ describe('ShiftService', () => {
         to: '2026-11-08',
         staff: [],
         assignments: [],
+        vacancies: [],
       });
+
+      getSpy.mockResolvedValueOnce(
+        ok({
+          from: '2026-11-02',
+          to: '2026-11-08',
+          staff: [],
+          assignments: [],
+          vacancies: [{ id: 'vac-1', shiftId: 'shift-1', reasonText: 'nghỉ phép' }],
+        }) as any
+      );
+      const withVacancy = await ShiftService.getSchedule('lot-1', '2026-11-02', '2026-11-08');
+      expect(withVacancy.vacancies).toHaveLength(1);
     });
 
     it('assignShifts posts the request to /schedule and defaults to []', async () => {
@@ -119,10 +132,68 @@ describe('ShiftService', () => {
       expect(await ShiftService.assignShifts('lot-1', request)).toEqual([]);
     });
 
-    it('removeAssignment deletes /schedule/{assignmentId}', async () => {
-      const deleteSpy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValueOnce(empty as any);
+    it('removeAssignment deletes /schedule/{assignmentId} and supports keepVacancy', async () => {
+      const deleteSpy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValue(empty as any);
       await ShiftService.removeAssignment('lot-1', 'asg-1');
       expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/schedule/asg-1');
+
+      await ShiftService.removeAssignment('lot-1', 'asg/2', true);
+      expect(deleteSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1/schedule/asg%2F2?keepVacancy=true');
+    });
+
+    it('getReplacements fetches /schedule/{assignmentId}/replacements and defaults to []', async () => {
+      const candidates = [{ staffUserId: 'u-2', fullName: 'Bình', available: true, reason: null }];
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok(candidates) as any);
+
+      expect(await ShiftService.getReplacements('lot-1', 'asg/1')).toEqual(candidates);
+      expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/schedule/asg%2F1/replacements');
+
+      getSpy.mockResolvedValueOnce(empty as any);
+      expect(await ShiftService.getReplacements('lot-1', 'asg-1')).toEqual([]);
+    });
+
+    it('replaceStaff posts { staffUserId, reason } to /schedule/{assignmentId}/replace', async () => {
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok(assignment) as any);
+
+      const updated = await ShiftService.replaceStaff('lot-1', 'asg/1', 'staff-2', 'Bận việc gia đình');
+      expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/schedule/asg%2F1/replace', {
+        staffUserId: 'staff-2',
+        reason: 'Bận việc gia đình',
+      });
+      expect(updated).toEqual(assignment);
+
+      postSpy.mockResolvedValueOnce(empty as any);
+      expect(await ShiftService.replaceStaff('lot-1', 'asg-1', 'staff-2', 'Lý do')).toBeNull();
+    });
+
+    it('getVacancyCandidates fetches /schedule/vacancies/{vacancyId}/candidates and defaults to []', async () => {
+      const candidates = [{ staffUserId: 'u-3', fullName: 'Chi', available: true, reason: null }];
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok(candidates) as any);
+
+      expect(await ShiftService.getVacancyCandidates('lot-1', 'vac/1')).toEqual(candidates);
+      expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/schedule/vacancies/vac%2F1/candidates');
+
+      getSpy.mockResolvedValueOnce(empty as any);
+      expect(await ShiftService.getVacancyCandidates('lot-1', 'vac-1')).toEqual([]);
+    });
+
+    it('fillVacancy posts { staffUserId } to /schedule/vacancies/{vacancyId}/fill', async () => {
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok(assignment) as any);
+
+      const created = await ShiftService.fillVacancy('lot-1', 'vac/1', 'staff-3');
+      expect(postSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/schedule/vacancies/vac%2F1/fill', {
+        staffUserId: 'staff-3',
+      });
+      expect(created).toEqual(assignment);
+
+      postSpy.mockResolvedValueOnce(empty as any);
+      expect(await ShiftService.fillVacancy('lot-1', 'vac-1', 'staff-3')).toBeNull();
+    });
+
+    it('dismissVacancy deletes /schedule/vacancies/{vacancyId}', async () => {
+      const deleteSpy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValueOnce(empty as any);
+      await ShiftService.dismissVacancy('lot-1', 'vac/1');
+      expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/schedule/vacancies/vac%2F1');
     });
   });
 

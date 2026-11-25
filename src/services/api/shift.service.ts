@@ -28,6 +28,7 @@ import type {
   LotPosition,
   LotPositionFormValues,
   LotSchedule,
+  ReplacementCandidate,
   Shift,
   ShiftAssignment,
   ShiftFormValues,
@@ -185,7 +186,8 @@ export class ShiftService {
     const res = await workforceApiClient.get<LotSchedule>(
       `${lotUrl(lotId)}/schedule${buildQuery({ from, to })}`
     );
-    return res.data ?? { from: from ?? '', to: to ?? '', staff: [], assignments: [] };
+    if (!res.data) return { from: from ?? '', to: to ?? '', staff: [], assignments: [], vacancies: [] };
+    return { ...res.data, vacancies: res.data.vacancies ?? [] };
   }
 
   /** Phân công một nhân viên vào một ca cho nhiều ngày (all-or-nothing). */
@@ -194,9 +196,54 @@ export class ShiftService {
     return res.data ?? [];
   }
 
-  /** Bỏ một phân công; không cho phép khi nhân viên đã chấm công vào ca. */
-  static async removeAssignment(lotId: string, assignmentId: string): Promise<void> {
-    await workforceApiClient.delete(`${lotUrl(lotId)}/schedule/${encodeURIComponent(assignmentId)}`);
+  /** Danh sách ứng viên có thể thay thế cho một phân công chưa bắt đầu. */
+  static async getReplacements(lotId: string, assignmentId: string): Promise<ReplacementCandidate[]> {
+    const res = await workforceApiClient.get<ReplacementCandidate[]>(
+      `${lotUrl(lotId)}/schedule/${encodeURIComponent(assignmentId)}/replacements`
+    );
+    return res.data ?? [];
+  }
+
+  /** Đổi nhân viên trực cho một phân công chưa bắt đầu kèm lý do. */
+  static async replaceStaff(
+    lotId: string,
+    assignmentId: string,
+    staffUserId: string,
+    reason: string
+  ): Promise<ShiftAssignment | null> {
+    const res = await workforceApiClient.post<ShiftAssignment>(
+      `${lotUrl(lotId)}/schedule/${encodeURIComponent(assignmentId)}/replace`,
+      { staffUserId, reason }
+    );
+    return res.data ?? null;
+  }
+
+  /** Bỏ một phân công; truyền keepVacancy = true để giữ ô trống tìm người thay. */
+  static async removeAssignment(lotId: string, assignmentId: string, keepVacancy = false): Promise<void> {
+    const query = keepVacancy ? '?keepVacancy=true' : '';
+    await workforceApiClient.delete(`${lotUrl(lotId)}/schedule/${encodeURIComponent(assignmentId)}${query}`);
+  }
+
+  /** Danh sách ứng viên có thể xếp vào một ca trống. */
+  static async getVacancyCandidates(lotId: string, vacancyId: string): Promise<ReplacementCandidate[]> {
+    const res = await workforceApiClient.get<ReplacementCandidate[]>(
+      `${lotUrl(lotId)}/schedule/vacancies/${encodeURIComponent(vacancyId)}/candidates`
+    );
+    return res.data ?? [];
+  }
+
+  /** Xếp một nhân viên vào ca trống. */
+  static async fillVacancy(lotId: string, vacancyId: string, staffUserId: string): Promise<ShiftAssignment | null> {
+    const res = await workforceApiClient.post<ShiftAssignment>(
+      `${lotUrl(lotId)}/schedule/vacancies/${encodeURIComponent(vacancyId)}/fill`,
+      { staffUserId }
+    );
+    return res.data ?? null;
+  }
+
+  /** Đóng ca trống khi không cần tìm người thay. */
+  static async dismissVacancy(lotId: string, vacancyId: string): Promise<void> {
+    await workforceApiClient.delete(`${lotUrl(lotId)}/schedule/vacancies/${encodeURIComponent(vacancyId)}`);
   }
 
   // ==========================================

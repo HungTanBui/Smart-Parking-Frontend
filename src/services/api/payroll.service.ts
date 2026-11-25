@@ -1,7 +1,9 @@
 import { workforceApiClient, ApiError, WORKFORCE_API_URL, type ApiResponse } from './apiClient';
 import type {
   Holiday,
+  LeaveImpact,
   LeaveOverview,
+  LeaveReplacement,
   LeaveRequest,
   LeaveType,
   LotPayrollSetting,
@@ -176,9 +178,30 @@ export class PayrollService {
     return unwrap(await workforceApiClient.get<LeaveRequest[]>(`${lotPayroll(lotId)}/leave${query({ status })}`), 'Không tải được đơn nghỉ.');
   }
 
-  static async reviewLeave(lotId: string, requestId: string, approve: boolean, note?: string): Promise<LeaveRequest> {
+  /** Danh sách ca làm sẽ bị trống nếu duyệt đơn nghỉ phép. */
+  static async getLeaveImpact(lotId: string, leaveId: string): Promise<LeaveImpact[]> {
     return unwrap(
-      await workforceApiClient.post<LeaveRequest>(`${lotPayroll(lotId)}/leave/${id(requestId)}/review`, { approve, note: note || null }),
+      await workforceApiClient.get<LeaveImpact[]>(`${lotPayroll(lotId)}/leave/${id(leaveId)}/impact`),
+      'Không tải được danh sách ca bị ảnh hưởng.'
+    );
+  }
+
+  static async reviewLeave(
+    lotId: string,
+    requestId: string,
+    approve: boolean,
+    note?: string,
+    replacements?: LeaveReplacement[]
+  ): Promise<LeaveRequest> {
+    const body: { approve: boolean; note: string | null; replacements?: LeaveReplacement[] } = {
+      approve,
+      note: note || null,
+    };
+    if (replacements && replacements.length > 0) {
+      body.replacements = replacements;
+    }
+    return unwrap(
+      await workforceApiClient.post<LeaveRequest>(`${lotPayroll(lotId)}/leave/${id(requestId)}/review`, body),
       'Không xử lý được đơn nghỉ.'
     );
   }
