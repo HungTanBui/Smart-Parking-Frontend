@@ -24,8 +24,6 @@ export interface ParkingFloor {
   occupiedSlots?: number;
 }
 
-export type FloorDto = ParkingFloor;
-
 export interface CreateFloorRequest {
   floorNumber: number;
   name: string;
@@ -60,8 +58,6 @@ export interface ParkingZone {
   // Tương thích ngược
   totalSlots?: number;
 }
-
-export type ZoneDto = ParkingZone;
 
 export interface CreateZoneRequest {
   zoneCode: string;

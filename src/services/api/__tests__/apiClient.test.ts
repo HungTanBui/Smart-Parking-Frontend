@@ -27,6 +27,22 @@ describe('apiClient and request utility', () => {
   });
 
   describe('request function', () => {
+    it('preserves conflict data and errorCode on ApiError for a 409 response', async () => {
+      const data = { reservationId: 'old-booking-1', canCancel: true };
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({ message: 'Booking conflict', errorCode: 'PLATE_TIME_CONFLICT', data }),
+      });
+
+      await expect(request('/reservations/pending')).rejects.toMatchObject({
+        name: 'ApiError',
+        status: 409,
+        code: 'PLATE_TIME_CONFLICT',
+        data,
+      });
+    });
+
     it('should send GET request with authorization token and return data on success', () => {
       // Arrange
       localStorage.setItem('spacein_access_token', 'mock-token-123');
@@ -106,6 +122,63 @@ describe('apiClient and request utility', () => {
       await expect(request('/auth/register')).rejects.toThrow('Mật khẩu phải chứa ít nhất 8 ký tự');
     });
 
+    it('should extract the first validation error message from errorDetails array when errors dict is absent', async () => {
+      // Arrange
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          success: false,
+          message: 'Validation failed.',
+          errorCode: 'VALIDATION_FAILED',
+          errorDetails: ['Email domain not supported.', 'Password too short.'],
+        }),
+      });
+      global.fetch = mockFetch;
+
+      // Act & Assert
+      try {
+        await request('/auth/register');
+        expect.fail('should have thrown ApiError');
+      } catch (err: any) {
+        expect(err.message).toBe('Email domain not supported.');
+        expect(err.code).toBe('VALIDATION_FAILED');
+        expect(err.errorDetails).toEqual(['Email domain not supported.', 'Password too short.']);
+      }
+    });
+
+    it('should show the top-level message for ErrorDetail objects, never [object Object]', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({
+          success: false,
+          message: 'Đã có lỗi xảy ra. Vui lòng thử lại sau.',
+          errorCode: 'UNEXPECTED_ERROR',
+          errorDetails: [{ errorMessage: 'Object reference not set', errorCode: 'InternalServerError', errorField: 'Api' }],
+          errors: null,
+        }),
+      });
+      global.fetch = mockFetch;
+
+      await expect(request('/slots')).rejects.toThrow('Đã có lỗi xảy ra. Vui lòng thử lại sau.');
+    });
+
+    it('should use ErrorDetail.errorMessage when the top-level message is missing', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          success: false,
+          errorCode: 'CONFLICT',
+          errorDetails: [{ errorMessage: 'Email này đã được sử dụng.', errorCode: 'CONFLICT', errorField: '' }],
+        }),
+      });
+      global.fetch = mockFetch;
+
+      await expect(request('/auth/register')).rejects.toThrow('Email này đã được sử dụng.');
+    });
+
     it('should fallback to status code message when response is not ok and body is empty', async () => {
       // Arrange
       const mockFetch = vi.fn().mockResolvedValue({
@@ -139,6 +212,40 @@ describe('apiClient and request utility', () => {
 
       // Act & Assert
       await expect(request('/unknown-fail')).rejects.toThrow('Custom exception');
+    });
+
+    it('should deduplicate concurrent identical GET requests and still execute sequential calls', async () => {
+      // Arrange
+      let resolvePending!: (val: unknown) => void;
+      const firstResponsePromise = new Promise((resolve) => {
+        resolvePending = resolve;
+      });
+      const mockFetch = vi
+        .fn()
+        .mockReturnValueOnce(firstResponsePromise)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ success: true, message: 'OK', data: { seq: 2 } }),
+        });
+      global.fetch = mockFetch as unknown as typeof fetch;
+
+      // Act: concurrent identical GET calls
+      const reqA = request('/dedup-check');
+      const reqB = request('/dedup-check');
+      resolvePending({
+        ok: true,
+        json: async () => ({ success: true, message: 'OK', data: { seq: 1 } }),
+      });
+      const [resA, resB] = await Promise.all([reqA, reqB]);
+
+      // Sequential call after settlement should issue a fresh fetch
+      const resC = await request('/dedup-check');
+
+      // Assert
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(resA.data).toEqual({ seq: 1 });
+      expect(resB.data).toEqual({ seq: 1 });
+      expect(resC.data).toEqual({ seq: 2 });
     });
   });
 

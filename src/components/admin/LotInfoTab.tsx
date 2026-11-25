@@ -44,7 +44,7 @@ export const LotInfoTab: React.FC<{ lot: ManagedParkingLot }> = ({ lot }) => {
   const { slots } = lot;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="slot-status-palette flex flex-col gap-5">
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatCard label="Tổng chỗ" value={slots.total} />
         <StatCard label="Còn trống" value={slots.available} color="var(--status-avail)" />

@@ -138,6 +138,8 @@ export function calculateHaversineFallback(
 }
 
 export class NavigationService {
+  private static inFlightEtaRequests = new Map<string, Promise<TravelEstimate>>();
+
   /**
    * Ước tính khoảng cách và thời gian di chuyển giữa 2 điểm
    */
@@ -149,70 +151,83 @@ export class NavigationService {
     mode: 'car' | 'bike' | 'taxi' | 'truck' | 'driving' = 'car'
   ): Promise<TravelEstimate> {
     const vehicle = mode === 'driving' ? 'car' : mode;
-    const goongApiKey = getGoongApiKey();
+    const key = `${originLat.toFixed(5)},${originLng.toFixed(5)}->${destLat.toFixed(5)},${destLng.toFixed(5)}:${vehicle}`;
+    const existing = this.inFlightEtaRequests.get(key);
+    if (existing) {
+      return existing;
+    }
 
-    // 1. Ưu tiên gọi trực tiếp Goong Distance Matrix nếu có API Key
-    if (goongApiKey) {
+    const pending = (async () => {
+      const goongApiKey = getGoongApiKey();
+
+      // 1. Ưu tiên gọi trực tiếp Goong Distance Matrix nếu có API Key
+      if (goongApiKey) {
+        try {
+          const url = `https://rsapi.goong.io/DistanceMatrix?origins=${originLat},${originLng}&destinations=${destLat},${destLng}&vehicle=${vehicle}&api_key=${encodeURIComponent(
+            goongApiKey
+          )}`;
+          const res = await fetch(url);
+          if (res.ok) {
+            const data = await res.json();
+            const element = data?.rows?.[0]?.elements?.[0];
+            if (element && element.status === 'OK' && element.distance && element.duration) {
+              return {
+                distanceText: element.distance.text,
+                distanceMeters: element.distance.value,
+                durationText: element.duration.text,
+                durationSeconds: element.duration.value,
+                travelMode: vehicle,
+                status: 'OK',
+                isFallback: false,
+              };
+            }
+          }
+        } catch (err) {
+          console.warn('[NavigationService] Goong direct call failed, trying backend API:', err);
+        }
+      }
+
+      // 2. Gọi qua backend API Gateway / Parking service: POST /api/v1/navigation/eta
       try {
-        const url = `https://rsapi.goong.io/DistanceMatrix?origins=${originLat},${originLng}&destinations=${destLat},${destLng}&vehicle=${vehicle}&api_key=${encodeURIComponent(
-          goongApiKey
-        )}`;
-        const res = await fetch(url);
+        const res = await fetch(`${getParkingApiUrl()}/navigation/eta`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            originLatitude: originLat,
+            originLongitude: originLng,
+            destinationLatitude: destLat,
+            destinationLongitude: destLng,
+            mode: vehicle,
+          }),
+        });
+
         if (res.ok) {
-          const data = await res.json();
-          const element = data?.rows?.[0]?.elements?.[0];
-          if (element && element.status === 'OK' && element.distance && element.duration) {
+          const json = await res.json();
+          const data = json?.data;
+          if (data && data.distance && data.duration) {
             return {
-              distanceText: element.distance.text,
-              distanceMeters: element.distance.value,
-              durationText: element.duration.text,
-              durationSeconds: element.duration.value,
-              travelMode: vehicle,
-              status: 'OK',
-              isFallback: false,
+              distanceText: data.distance.text,
+              distanceMeters: data.distance.value,
+              durationText: data.duration.text,
+              durationSeconds: data.duration.value,
+              travelMode: data.travelMode || vehicle,
+              status: data.status || 'OK',
+              isFallback: data.isFallback ?? false,
             };
           }
         }
       } catch (err) {
-        console.warn('[NavigationService] Goong direct call failed, trying backend API:', err);
+        console.warn('[NavigationService] Backend navigation API unavailable, using fallback:', err);
       }
-    }
 
-    // 2. Gọi qua backend API Gateway / Parking service: POST /api/v1/navigation/eta
-    try {
-      const res = await fetch(`${getParkingApiUrl()}/navigation/eta`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          originLatitude: originLat,
-          originLongitude: originLng,
-          destinationLatitude: destLat,
-          destinationLongitude: destLng,
-          mode: vehicle,
-        }),
-      });
+      // 3. Fallback Haversine nếu không có kết nối
+      return calculateHaversineFallback(originLat, originLng, destLat, destLng);
+    })().finally(() => {
+      this.inFlightEtaRequests.delete(key);
+    });
 
-      if (res.ok) {
-        const json = await res.json();
-        const data = json?.data;
-        if (data && data.distance && data.duration) {
-          return {
-            distanceText: data.distance.text,
-            distanceMeters: data.distance.value,
-            durationText: data.duration.text,
-            durationSeconds: data.duration.value,
-            travelMode: data.travelMode || vehicle,
-            status: data.status || 'OK',
-            isFallback: data.isFallback ?? false,
-          };
-        }
-      }
-    } catch (err) {
-      console.warn('[NavigationService] Backend navigation API unavailable, using fallback:', err);
-    }
-
-    // 3. Fallback Haversine nếu không có kết nối
-    return calculateHaversineFallback(originLat, originLng, destLat, destLng);
+    this.inFlightEtaRequests.set(key, pending);
+    return pending;
   }
 
   /**

@@ -23,6 +23,7 @@ import {
   UpdateSlotRequest,
 } from '@/domain/entities/parking-spot.entity';
 import {
+  DynamicPricingStatus,
   LotPricingPolicy,
   UpdatePricingRequest,
 } from '@/domain/entities/pricing-policy.entity';
@@ -48,6 +49,45 @@ import type {
 const MANAGER_LOTS = '/manager/parking-lots';
 /** Admin: tạo bãi, giao Manager, ngừng / mở lại. */
 const ADMIN_LOTS = '/admin/parking-lots';
+
+const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KNOWN_LOT_CODES = new Set([
+  'lot-outdoor',
+  'lot-underground',
+  'lot-diagonal',
+  'lot-outdoor-d',
+  'bai-xe-nguyen-hue',
+  'lot-central',
+  'lot-a',
+  'lot-b',
+  'lot-c',
+  'lot-d',
+]);
+
+const _lotCodeToIdCache = new Map<string, string>();
+
+function cacheLotItems(items: Array<{ id?: string; code?: string; name?: string }>) {
+  for (const item of items) {
+    if (!item?.id || !GUID_RE.test(item.id)) continue;
+    const guid = item.id;
+    _lotCodeToIdCache.set(guid.toLowerCase(), guid);
+    const code = item.code?.trim().toLowerCase();
+    if (code) {
+      _lotCodeToIdCache.set(code, guid);
+      if (code === 'bai-xe-nguyen-hue') {
+        _lotCodeToIdCache.set('lot-central', guid);
+        _lotCodeToIdCache.set('lot-a', guid);
+      } else if (code === 'lot-outdoor') {
+        _lotCodeToIdCache.set('lot-b', guid);
+      } else if (code === 'lot-underground') {
+        _lotCodeToIdCache.set('lot-c', guid);
+      } else if (code === 'lot-diagonal') {
+        _lotCodeToIdCache.set('lot-outdoor-d', guid);
+        _lotCodeToIdCache.set('lot-d', guid);
+      }
+    }
+  }
+}
 
 export interface ParkingLotListParams {
   search?: string;
@@ -81,16 +121,16 @@ export class ParkingLotService {
   /**
    * Lấy danh sách bãi đỗ xe có phân trang và bộ lọc nâng cao (US-3.2)
    */
-  static async getParkingLots(params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
-    return this.fetchLotList('/parking-lots', params);
+  static async getParkingLots(params?: ParkingLotListParams, options?: { throwOnError: boolean }): Promise<ParkingLotListResponse> {
+    return this.fetchLotList('/parking-lots', params, options?.throwOnError);
   }
 
-  /** Bãi do tài khoản Manager đang đăng nhập quản lý (kể cả bãi đã bị Admin ngừng hoạt động). Backend cho tối đa 50 / trang. */
-  static async getMyLots(params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
-    return this.fetchLotList(MANAGER_LOTS, { pageSize: 50, ...params });
+  /** Bãi do tài khoản Manager đang đăng nhập quản lý (kể cả bãi đã bị Admin ngừng hoạt động). Backend cho tối đa 50 / trang; mặc định ném lỗi để trang hiển thị thông báo thay vì nhầm là chưa có bãi. */
+  static async getMyLots(params?: ParkingLotListParams, options?: { throwOnError?: boolean }): Promise<ParkingLotListResponse> {
+    return this.fetchLotList(MANAGER_LOTS, { pageSize: 50, ...params }, options?.throwOnError ?? true);
   }
 
-  private static async fetchLotList(base: string, params?: ParkingLotListParams): Promise<ParkingLotListResponse> {
+  private static async fetchLotList(base: string, params?: ParkingLotListParams, throwOnError = false): Promise<ParkingLotListResponse> {
     try {
       const queryParams = new URLSearchParams();
       if (params?.search) queryParams.set('search', params.search);
@@ -117,8 +157,13 @@ export class ParkingLotService {
       
       // Xử lý dữ liệu trả về theo chuẩn phân trang hoặc mảng thuần
       if (res.data && 'items' in res.data) {
-        return res.data as ParkingLotListResponse;
+        const listRes = res.data as ParkingLotListResponse;
+        if (Array.isArray(listRes.items)) {
+          cacheLotItems(listRes.items);
+        }
+        return listRes;
       } else if (Array.isArray(res.data)) {
+        cacheLotItems(res.data);
         return {
           items: res.data,
           page: 1,
@@ -130,9 +175,66 @@ export class ParkingLotService {
 
       return { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 };
     } catch (err) {
+      if (throwOnError) throw err;
       console.warn('[ParkingLotService] getParkingLots error:', err);
       return { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 };
     }
+  }
+
+  /**
+   * Xóa bộ nhớ đệm ánh xạ mã bãi xe -> Guid (phục vụ kiểm thử)
+   */
+  static clearLotCodeCache(): void {
+    _lotCodeToIdCache.clear();
+  }
+
+  /**
+   * Quy đổi mã bãi đỗ (VD: 'lot-outdoor', 'lot-underground', 'bai-xe-nguyen-hue') sang Guid thực tế của Backend.
+   * Nếu đầu vào đã là Guid hợp lệ thì trả về ngay không cần gọi API.
+   */
+  static async resolveLotId(lotIdOrCode: string): Promise<string> {
+    const trimmed = (lotIdOrCode || '').trim();
+    if (!trimmed) {
+      throw new Error('Không tìm thấy bãi đỗ xe trên hệ thống. Vui lòng chọn lại bãi.');
+    }
+    if (GUID_RE.test(trimmed)) {
+      return trimmed;
+    }
+
+    const cleanCode = trimmed.toLowerCase();
+    const cached = _lotCodeToIdCache.get(cleanCode);
+    if (cached && GUID_RE.test(cached)) {
+      return cached;
+    }
+
+    const list = await this.getParkingLots({ pageSize: 50 });
+    const afterFetchCached = _lotCodeToIdCache.get(cleanCode);
+    if (afterFetchCached && GUID_RE.test(afterFetchCached)) {
+      return afterFetchCached;
+    }
+
+    const matched = (list.items || []).find((item) => {
+      const itemCode = item.code?.trim().toLowerCase();
+      const itemName = item.name?.trim().toLowerCase() || '';
+      if (itemCode === cleanCode || item.id?.trim().toLowerCase() === cleanCode) return true;
+      if ((cleanCode === 'lot-outdoor' || cleanCode === 'lot-b') && itemName.includes('ngoài trời') && !itemName.includes('ngoài trời d')) return true;
+      if ((cleanCode === 'lot-underground' || cleanCode === 'lot-c') && itemName.includes('ngầm')) return true;
+      if ((cleanCode === 'lot-diagonal' || cleanCode === 'lot-outdoor-d' || cleanCode === 'lot-d') && (itemName.includes('ngoài trời d') || itemName.includes('diagonal'))) return true;
+      if (
+        (cleanCode === 'bai-xe-nguyen-hue' || cleanCode === 'lot-central' || cleanCode === 'lot-a') &&
+        (itemName.includes('nhiều tầng') || itemName.includes('nguyễn huệ'))
+      ) {
+        return true;
+      }
+      return false;
+    });
+
+    if (matched?.id && GUID_RE.test(matched.id)) {
+      _lotCodeToIdCache.set(cleanCode, matched.id);
+      return matched.id;
+    }
+
+    throw new Error('Không tìm thấy bãi đỗ xe trên hệ thống. Vui lòng chọn lại bãi.');
   }
 
   /**
@@ -285,6 +387,19 @@ export class ParkingLotService {
       return res.data || [];
     } catch (err) {
       console.warn(`[ParkingLotService] getFloors(${lotId}) error:`, err);
+      return [];
+    }
+  }
+
+  /** Loads floor labels through the public read endpoint for customer-facing views. */
+  static async getPublicFloors(lotId: string): Promise<ParkingFloor[]> {
+    try {
+      const res = await parkingApiClient.get<ParkingFloor[]>(
+        `/parking-lots/${encodeURIComponent(lotId)}/floors`
+      );
+      return res.data || [];
+    } catch (err) {
+      console.warn(`[ParkingLotService] getPublicFloors(${lotId}) error:`, err);
       return [];
     }
   }
@@ -500,10 +615,32 @@ export class ParkingLotService {
    */
   static async getCurrentPricing(lotId: string): Promise<LotPricingPolicy | null> {
     try {
-      const res = await parkingApiClient.get<LotPricingPolicy>(`/parking-lots/${lotId}/pricing`);
+      let targetId = (lotId || '').trim();
+      if (!targetId) return null;
+      if (!GUID_RE.test(targetId) && KNOWN_LOT_CODES.has(targetId.toLowerCase())) {
+        try {
+          targetId = await this.resolveLotId(targetId);
+        } catch {
+          return null;
+        }
+      }
+      const res = await parkingApiClient.get<LotPricingPolicy>(`/parking-lots/${targetId}/pricing`);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] getCurrentPricing(${lotId}) error:`, err);
+      return null;
+    }
+  }
+
+  /**
+   * Dynamic pricing in force right now (public). Errors give null so the lot page keeps working without the notice.
+   */
+  static async getDynamicPricing(lotId: string): Promise<DynamicPricingStatus | null> {
+    try {
+      const res = await parkingApiClient.get<DynamicPricingStatus>(`/parking-lots/${lotId}/dynamic-pricing`);
+      return res.data || null;
+    } catch (err) {
+      console.warn(`[ParkingLotService] getDynamicPricing(${lotId}) error:`, err);
       return null;
     }
   }
@@ -548,18 +685,13 @@ export class ParkingLotService {
   }
 
   /**
-   * Lưu sơ đồ bố cục bãi xe
-   * @unimplemented Backend chưa cung cấp endpoint lưu sơ đồ nguyên tầng (/floors/{floorId}/layout).
-   * Backend hiện tại quản lý vị trí ô đỗ theo Phân khu (Zones) và Ô đỗ (Slots).
+   * Lưu sơ đồ bố cục bãi xe [POST /floors/{floorId}/layout]
    */
   static async saveLayout(
     lotId: string,
     floorId: string,
     layoutData: any
   ): Promise<{ success: boolean; isImplemented: boolean; message: string }> {
-    console.warn(
-      `[ParkingLotService] saveLayout(${lotId}, ${floorId}) - [UNIMPLEMENTED]: Backend chưa hỗ trợ endpoint lưu toàn bộ tầng.`
-    );
     try {
       await parkingApiClient.post(`${MANAGER_LOTS}/${lotId}/floors/${floorId}/layout`, layoutData);
       return { success: true, isImplemented: true, message: 'Đã lưu sơ đồ thành công.' };

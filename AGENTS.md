@@ -6,7 +6,7 @@ The source of truth for design tokens is `src/index.css`. Do not copy token valu
 
 ## Typography
 - Main font: `'Be Vietnam Pro', sans-serif` (via `--font-sans`). Use it for all headings, text, buttons, labels, cards.
-- Technical data font: `'JetBrains Mono', monospace` for slot IDs, license plates, booking codes, countdowns, 3D coordinates.
+- **TUYỆT ĐỐI KHÔNG DÙNG FONT-MONO**: Không sử dụng `font-mono` hoặc font monospace trên toàn bộ website. Tất cả slot IDs, license plates, booking codes, số tiền, tọa độ 3D... đều dùng font `'Be Vietnam Pro'` (có thể dùng `tabular-nums` khi cần căn đều cột số).
 - Never fall back to the browser default font. Never add another Google Font.
 
 ## Header

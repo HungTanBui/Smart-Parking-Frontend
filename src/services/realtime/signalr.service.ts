@@ -5,7 +5,10 @@ import type { ParkingSlotApiDto } from '../api/parking-spot.service';
 const HUB_URL = import.meta.env.VITE_PARKING_HUB_URL || 'http://localhost:5002/hubs/parking';
 
 type SlotStatusListener = (slot: ParkingSlotApiDto) => void;
+type SlotsBatchListener = (lotId: string, floorId: string, slots: ParkingSlotApiDto[]) => void;
 type FloorCapacityListener = (floorId: string, availableCount: number, totalCount: number) => void;
+type FloorLayoutListener = (lotId: string, floorId: string) => void;
+type DashboardUpdatedListener = (lotId: string, reason: string) => void;
 
 export interface StaffAssignmentNotification {
   staffUserId: string;
@@ -21,9 +24,14 @@ type StaffAssignmentListener = (notification: StaffAssignmentNotification) => vo
 export class SignalRService {
   private static connection: signalR.HubConnection | null = null;
   private static slotListeners = new Set<SlotStatusListener>();
+  private static slotsBatchListeners = new Set<SlotsBatchListener>();
   private static capacityListeners = new Set<FloorCapacityListener>();
+  private static floorLayoutListeners = new Set<FloorLayoutListener>();
+  private static dashboardUpdatedListeners = new Set<DashboardUpdatedListener>();
+  private static reconnectListeners = new Set<() => void>();
   private static staffListeners = new Set<StaffAssignmentListener>();
   private static isConnecting = false;
+  private static startPromise: Promise<signalR.HubConnection | null> | null = null;
 
   /**
    * Khởi động kết nối SignalR Hub nếu chưa kết nối
@@ -34,83 +42,130 @@ export class SignalRService {
     }
 
     if (this.isConnecting) {
-      return this.connection;
+      return this.startPromise ?? this.connection;
     }
 
     this.isConnecting = true;
 
-    try {
-      if (!this.connection) {
-        this.connection = new signalR.HubConnectionBuilder()
-          .withUrl(HUB_URL, {
-            skipNegotiation: false,
-            transport: signalR.HttpTransportType.WebSockets | signalR.HttpTransportType.LongPolling,
-          })
-          .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
-          .configureLogging(signalR.LogLevel.Warning)
-          .build();
+    const connectTask = (async (): Promise<signalR.HubConnection | null> => {
+      try {
+        if (!this.connection) {
+          this.connection = new signalR.HubConnectionBuilder()
+            .withUrl(HUB_URL, {
+              skipNegotiation: false,
+              transport: signalR.HttpTransportType.WebSockets | signalR.HttpTransportType.LongPolling,
+            })
+            .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+            .configureLogging(signalR.LogLevel.Warning)
+            .build();
 
-        // Lắng nghe sự kiện thay đổi trạng thái ô đỗ
-        this.connection.on('SlotStatusChanged', (slot: ParkingSlotApiDto) => {
-          this.slotListeners.forEach((listener) => {
-            try {
-              listener(slot);
-            } catch (err) {
-              console.error('[SignalRService] Lỗi trong slot listener:', err);
-            }
+          // Lắng nghe sự kiện thay đổi trạng thái ô đỗ
+          this.connection.on('SlotStatusChanged', (slot: ParkingSlotApiDto) => {
+            this.slotListeners.forEach((listener) => {
+              try {
+                listener(slot);
+              } catch (err) {
+                console.error('[SignalRService] Lỗi trong slot listener:', err);
+              }
+            });
+
+            // Phát ra EventBus toàn cục để 3D engine và các component nhận được
+            bus.emit('slot:realtime-updated', slot);
           });
 
-          // Phát ra EventBus toàn cục để 3D engine và các component nhận được
-          bus.emit('slot:realtime-updated', slot);
-        });
-
-        // Lắng nghe sự kiện thay đổi sức chứa tầng
-        this.connection.on('FloorCapacityChanged', (floorId: string, availableCount: number, totalCount: number) => {
-          this.capacityListeners.forEach((listener) => {
-            try {
-              listener(floorId, availableCount, totalCount);
-            } catch (err) {
-              console.error('[SignalRService] Lỗi trong capacity listener:', err);
-            }
+          // Lắng nghe sự kiện cập nhật hàng loạt ô đỗ
+          this.connection.on('SlotsBatchUpdated', (lotId: string, floorId: string, slots: ParkingSlotApiDto[]) => {
+            this.slotsBatchListeners.forEach((listener) => {
+              try {
+                listener(lotId, floorId, slots);
+              } catch (err) {
+                console.error('[SignalRService] Lỗi trong slots batch listener:', err);
+              }
+            });
           });
 
-          bus.emit('floor:capacity-updated', { floorId, availableCount, totalCount });
-        });
+          // Lắng nghe sự kiện thay đổi sức chứa tầng
+          this.connection.on('FloorCapacityChanged', (floorId: string, availableCount: number, totalCount: number) => {
+            this.capacityListeners.forEach((listener) => {
+              try {
+                listener(floorId, availableCount, totalCount);
+              } catch (err) {
+                console.error('[SignalRService] Lỗi trong capacity listener:', err);
+              }
+            });
 
-        // Lắng nghe sự kiện điều chuyển / phân công nhân viên (Live Transfer)
-        this.connection.on('StaffAssignmentChanged', (notification: StaffAssignmentNotification) => {
-          this.staffListeners.forEach((listener) => {
-            try {
-              listener(notification);
-            } catch (err) {
-              console.error('[SignalRService] Lỗi trong staff listener:', err);
+            bus.emit('floor:capacity-updated', { floorId, availableCount, totalCount });
+          });
+
+          // Lắng nghe sự kiện cập nhật sơ đồ / sức chứa tầng
+          this.connection.on('FloorLayoutUpdated', (lotId: string, floorId: string) => {
+            this.floorLayoutListeners.forEach((listener) => {
+              try {
+                listener(lotId, floorId);
+              } catch (err) {
+                console.error('[SignalRService] Lỗi trong floor layout listener:', err);
+              }
+            });
+          });
+
+          // Lắng nghe sự kiện làm mới số liệu dashboard theo bãi (doanh thu, trạng thái tầng...)
+          this.connection.on('DashboardUpdated', (lotId: string, reason: string) => {
+            this.dashboardUpdatedListeners.forEach((listener) => {
+              try {
+                listener(lotId, reason);
+              } catch (err) {
+                console.error('[SignalRService] Lỗi trong dashboard listener:', err);
+              }
+            });
+          });
+
+          // Lắng nghe sự kiện điều chuyển / phân công nhân viên (Live Transfer)
+          this.connection.on('StaffAssignmentChanged', (notification: StaffAssignmentNotification) => {
+            this.staffListeners.forEach((listener) => {
+              try {
+                listener(notification);
+              } catch (err) {
+                console.error('[SignalRService] Lỗi trong staff listener:', err);
+              }
+            });
+          });
+
+          this.connection.onreconnected((connectionId) => {
+            console.info('[SignalRService] Đã kết nối lại thành công, connectionId:', connectionId);
+            this.reconnectListeners.forEach((listener) => listener());
+          });
+
+          this.connection.onclose((err) => {
+            if (err) {
+              console.warn('[SignalRService] Kết nối bị ngắt:', err);
             }
           });
-        });
+        }
 
-        this.connection.onreconnected((connectionId) => {
-          console.info('[SignalRService] Đã kết nối lại thành công, connectionId:', connectionId);
-        });
+        if (this.connection.state === signalR.HubConnectionState.Disconnected) {
+          await this.connection.start();
+          console.info('[SignalRService] Kết nối SignalR thành công tới:', HUB_URL);
+        }
 
-        this.connection.onclose((err) => {
-          if (err) {
-            console.warn('[SignalRService] Kết nối bị ngắt:', err);
-          }
-        });
+        return this.connection;
+      } catch (err) {
+        console.warn('[SignalRService] Không thể kết nối tới SignalR Hub (Backend có thể chưa chạy):', err);
+        return null;
+      } finally {
+        this.isConnecting = false;
+        this.startPromise = null;
       }
+    })();
 
-      if (this.connection.state === signalR.HubConnectionState.Disconnected) {
-        await this.connection.start();
-        console.info('[SignalRService] Kết nối SignalR thành công tới:', HUB_URL);
-      }
+    this.startPromise = connectTask;
+    return connectTask;
+  }
 
-      return this.connection;
-    } catch (err) {
-      console.warn('[SignalRService] Không thể kết nối tới SignalR Hub (Backend có thể chưa chạy):', err);
-      return null;
-    } finally {
-      this.isConnecting = false;
-    }
+  /**
+   * Trả về true nếu kết nối SignalR hiện đang ở trạng thái Connected.
+   */
+  public static isConnected(): boolean {
+    return this.connection?.state === signalR.HubConnectionState.Connected;
   }
 
   /**
@@ -127,6 +182,17 @@ export class SignalRService {
   }
 
   /**
+   * Đăng ký lắng nghe sự kiện SlotsBatchUpdated
+   */
+  public static onSlotsBatchUpdated(listener: SlotsBatchListener): () => void {
+    this.slotsBatchListeners.add(listener);
+    this.startConnection();
+    return () => {
+      this.slotsBatchListeners.delete(listener);
+    };
+  }
+
+  /**
    * Đăng ký lắng nghe sự kiện FloorCapacityChanged
    */
   public static onFloorCapacityChanged(listener: FloorCapacityListener): () => void {
@@ -134,6 +200,35 @@ export class SignalRService {
     this.startConnection();
     return () => {
       this.capacityListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Đăng ký lắng nghe sự kiện FloorLayoutUpdated
+   */
+  public static onFloorLayoutUpdated(listener: FloorLayoutListener): () => void {
+    this.floorLayoutListeners.add(listener);
+    this.startConnection();
+    return () => {
+      this.floorLayoutListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Đăng ký lắng nghe sự kiện DashboardUpdated (thay đổi doanh thu, giao dịch, trạng thái bãi)
+   */
+  public static onDashboardUpdated(listener: DashboardUpdatedListener): () => void {
+    this.dashboardUpdatedListeners.add(listener);
+    this.startConnection();
+    return () => {
+      this.dashboardUpdatedListeners.delete(listener);
+    };
+  }
+
+  public static onReconnected(listener: () => void): () => void {
+    this.reconnectListeners.add(listener);
+    return () => {
+      this.reconnectListeners.delete(listener);
     };
   }
 

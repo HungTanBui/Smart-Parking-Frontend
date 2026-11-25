@@ -121,14 +121,14 @@ describe('Admin Portal Pages & Components', () => {
   });
 
   describe('AdminHeader', () => {
-    it('shows the lot owner menu (dashboard, my lots, layout editor, profile) to a manager', () => {
+    it('shows the lot owner navigation without a profile tab', () => {
       useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
       renderWithRouter(<AdminHeader activeTab="overview" />);
       expect(screen.getByRole('link', { name: /Tổng quan/ }).getAttribute('href')).toBe('/manager');
-      expect(screen.getByRole('link', { name: /Bãi của tôi/ }).getAttribute('href')).toBe('/manager/lots');
-      expect(screen.getByRole('link', { name: /Xem & Chỉnh sửa/ }).getAttribute('href')).toBe('/manager/layout-editor');
+      expect(screen.getByRole('link', { name: 'Bãi đỗ' }).getAttribute('href')).toBe('/manager/lots');
+      expect(screen.getByRole('link', { name: 'Sơ đồ' }).getAttribute('href')).toBe('/manager/layout-editor');
       expect(screen.getByRole('link', { name: /Bảng giá/ }).getAttribute('href')).toBe('/manager/pricing');
-      expect(screen.getByRole('link', { name: /Hồ sơ của tôi/ }).getAttribute('href')).toBe('/profile');
+      expect(screen.queryByRole('link', { name: 'Hồ sơ của tôi' })).not.toBeInTheDocument();
       useUserStore.getState().logout();
     });
 
@@ -142,6 +142,7 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.queryByText('Xem & Chỉnh sửa')).toBeNull();
       expect(screen.queryByText('Tổng quan')).toBeNull();
       expect(screen.queryByText('Bảng giá')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Thông báo, 0 chưa đọc' })).toHaveAttribute('aria-expanded', 'false');
       useUserStore.getState().logout();
     });
   });
@@ -285,7 +286,7 @@ describe('Admin Portal Pages & Components', () => {
       });
     });
 
-    it('provides 3 vehicle type buttons (cars only, no motorbike) and a 3-mode switch for operational status', async () => {
+    it('provides 2 slot type buttons (Standard and EV only, no handicap or motorbike) and a 3-mode switch for operational status', async () => {
       vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
 
@@ -297,7 +298,8 @@ describe('Admin Portal Pages & Components', () => {
 
       expect(screen.getByRole('button', { name: /Ô tô Tiêu chuẩn/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /Xe điện có trạm sạc/i })).toBeDefined();
-      expect(screen.getByRole('button', { name: /Người khuyết tật/i })).toBeDefined();
+      expect(screen.queryByRole('button', { name: /Người khuyết tật/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /\bVIP\b/i })).toBeNull();
       // The system supports cars only (OR-LOT-10)
       expect(screen.queryByRole('button', { name: /Xe máy/i })).toBeNull();
 
@@ -441,7 +443,7 @@ describe('Admin Portal Pages & Components', () => {
       expect(screen.getByText('CỔNG RA')).toBeDefined();
       expect(screen.getByText('LỐI VÀO')).toBeDefined();
       expect(screen.getByText('LỐI RA')).toBeDefined();
-      expect(screen.getByText('XE ĐIỆN')).toBeDefined();
+      expect(screen.getByText('EV01')).toBeDefined();
       expect(screen.getAllByText('WC').length).toBe(2);
 
       // Verify indoor multi-story features are suppressed

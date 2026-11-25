@@ -114,6 +114,7 @@ describe('UserManagementService', () => {
     await UserManagementService.createUser({
       fullName: 'User Two',
       email: 'u2@example.com',
+      password: 'Init@1234',
       role: 'staff',
       isActive: true,
     });
@@ -124,6 +125,7 @@ describe('UserManagementService', () => {
       phoneNumber: null,
       role: 'staff',
       isActive: true,
+      password: 'Init@1234',
     });
   });
 

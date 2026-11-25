@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthContainer } from '../AuthContainer';
@@ -95,7 +95,7 @@ describe('AuthContainer (AAA Pattern)', () => {
 
   it('displays error message when sign in fails', async () => {
     // Arrange
-    (authService.login as any).mockRejectedValueOnce(new Error('Invalid email or password'));
+    (authService.login as any).mockRejectedValueOnce(Object.assign(new Error('Email hoặc mật khẩu không chính xác.'), { code: 'AUTH_INVALID_CREDENTIALS' }));
     renderComponent();
 
     // Act
@@ -111,6 +111,48 @@ describe('AuthContainer (AAA Pattern)', () => {
     await waitFor(() => {
       expect(screen.getByText('Email hoặc mật khẩu không chính xác.')).toBeInTheDocument();
     });
+  });
+
+  it('displays lockout message when login fails with AUTH_ACCOUNT_LOCKED code', async () => {
+    // Arrange
+    const err: any = new Error('Too many failed attempts.');
+    err.code = 'AUTH_ACCOUNT_LOCKED';
+    (authService.login as any).mockRejectedValueOnce(err);
+    renderComponent();
+
+    // Act
+    const emailInput = screen.getByPlaceholderText('ví dụ: yourname@gmail.com');
+    const passwordInput = screen.getByPlaceholderText('••••••••');
+    fireEvent.change(emailInput, { target: { value: 'locked@example.com' } });
+    fireEvent.change(passwordInput, { target: { value: 'WrongPass123!' } });
+
+    const submitBtn = screen.getByRole('button', { name: 'Đăng nhập' });
+    fireEvent.click(submitBtn);
+
+    // Assert
+    await waitFor(() => {
+      expect(
+        screen.getByText('Tài khoản đã bị tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau.')
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('displays session terminated banner when reason=elsewhere is in URL', () => {
+    // Arrange
+    window.history.pushState({}, '', '/login?reason=elsewhere');
+
+    // Act
+    renderComponent();
+
+    // Assert
+    expect(
+      screen.getByText(
+        'Phiên đăng nhập đã kết thúc do tài khoản được đăng nhập ở thiết bị khác hoặc thông tin bảo mật đã thay đổi.'
+      )
+    ).toBeInTheDocument();
+
+    // Clean up
+    window.history.pushState({}, '', '/login');
   });
 
   it('handles successful sign in and invokes userStore.login and onSuccess', async () => {
@@ -355,7 +397,7 @@ describe('AuthContainer (AAA Pattern)', () => {
     expect(screen.getByText('Vui lòng nhập đầy đủ email và mật khẩu.')).toBeInTheDocument();
 
     // Arrange 2: Email not verified error from server
-    (authService.login as any).mockRejectedValueOnce(new Error('Email is not verified'));
+    (authService.login as any).mockRejectedValueOnce(Object.assign(new Error('Email chưa được xác thực.'), { code: 'AUTH_EMAIL_NOT_VERIFIED' }));
     const emailInput = screen.getByPlaceholderText('ví dụ: yourname@gmail.com');
     const passwordInput = screen.getByPlaceholderText('••••••••');
     fireEvent.change(emailInput, { target: { value: 'unverified@spacein.vn' } });

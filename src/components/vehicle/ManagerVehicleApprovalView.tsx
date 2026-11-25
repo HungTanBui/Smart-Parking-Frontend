@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, FileText, ShieldCheck, Eye, Clock } from 'lucide-react';
+import { FileText, ShieldCheck, Eye, Clock } from 'lucide-react';
 import { PendingVehicleApproval } from '@/domain/entities';
 
 export const ManagerVehicleApprovalView: React.FC = () => {
@@ -87,12 +87,12 @@ export const ManagerVehicleApprovalView: React.FC = () => {
                       <div className="text-[11px] text-[var(--text-muted)]">{item.phoneNumber}</div>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="font-mono font-bold text-sm text-[var(--text-main)]">
+                      <span className="font-bold text-sm text-[var(--text-main)]">
                         {item.licensePlate}
                       </span>
                       <div className="text-[11px] text-[var(--text-muted)]">{item.vehicleName} ({item.vehicleType})</div>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[var(--text-muted)]">
+                    <td className="py-3 px-4 text-[var(--text-muted)]">
                       {item.idCardNumberMasked}
                     </td>
                     <td className="py-3 px-4 text-[var(--text-muted)] flex items-center gap-1">

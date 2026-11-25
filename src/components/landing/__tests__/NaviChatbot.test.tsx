@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NaviChatbot } from '../NaviChatbot';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { assistantService, type ChatReply } from '@/services/api/assistant.service';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 vi.mock('@/services/api/assistant.service', () => ({
   assistantService: { chat: vi.fn(), resolveAction: vi.fn(), endConversation: vi.fn() },
@@ -15,6 +16,11 @@ vi.mock('@/services/voice/naviVoice', () => ({
   unlockAudio: vi.fn(),
 }));
 vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
+const navigate = vi.fn();
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigate,
+}));
 
 // JSDOM has no layout: the chat scrolls to its last message on open
 Element.prototype.scrollIntoView = vi.fn();
@@ -253,9 +259,95 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(chat).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the fixed booking history route from the payment button and ignores the action url', async () => {
+    // Arrange
+    navigate.mockReset();
+    chat.mockResolvedValue(
+      reply({
+        reply: 'Đã giữ chỗ cho bạn.',
+        actions: [{ type: 'open_payment', label: 'Thanh toán', detail: 'r-42', url: 'https://evil.example/pay' }],
+      }),
+    );
+    render(<NaviChatbot />);
+    act(() => askNavi('Đặt chỗ trước giúp mình'));
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán' }));
+
+    // Assert
+    expect(navigate).toHaveBeenCalledWith('/bookings');
+    expect(document.querySelector('a[href*="evil.example"]')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument());
+  });
+
   it('lifts the launcher above the lot page bottom bar', () => {
     render(<NaviChatbot launcherLifted />);
 
-    expect(screen.getByTitle('Kéo để di chuyển Navi')).toHaveClass('bottom-24');
+    expect(screen.getByTitle('Kéo để di chuyển Navi')).toHaveClass('lg:bottom-24');
+  });
+});
+
+describe('NaviChatbot suggestions', () => {
+  it.each([
+    'Bãi đỗ gần tôi',
+    'Gợi ý chỗ đỗ tối ưu',
+    'Bảng giá gửi xe',
+    'Đặt chỗ trước',
+  ])('can send "%s"', (label) => {
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(screen.getByRole('button', { name: label })).toBeEnabled();
+  });
+
+  it('hides suggestions once conversation starts beyond the welcome message', async () => {
+    vi.mocked(assistantService.chat).mockResolvedValue({
+      success: true,
+      message: 'Success',
+      data: {
+        conversationId: 'c1',
+        reply: 'Hiện có Bãi A đang còn nhiều chỗ.',
+        isAiGenerated: false,
+        degraded: false,
+        actions: [],
+      },
+    });
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bãi đỗ gần tôi' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Hiện có Bãi A đang còn nhiều chỗ.')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Bảng giá gửi xe' })).not.toBeInTheDocument();
+  });
+});
+
+describe('NaviChatbot lot suggestions', () => {
+  const chipQuery = (label: string) => screen.getByRole('button', { name: label }).getAttribute('title');
+
+  beforeEach(() => useParkingLotStore.getState().setActiveLot(null));
+
+  it('asks about the lot on screen', () => {
+    useParkingLotStore.getState().setActiveLot({ id: 'lot-underground', name: 'Bãi xe ngầm C' });
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(chipQuery('Gợi ý chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình ở Bãi xe ngầm C');
+    expect(chipQuery('Bảng giá gửi xe')).toBe('Bảng giá Bãi xe ngầm C');
+  });
+
+  it('names no lot without one on screen, so Navi asks which lot', () => {
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    expect(chipQuery('Gợi ý chỗ đỗ tối ưu')).toBe('Gợi ý chỗ đỗ tối ưu cho mình');
+    expect(chipQuery('Bảng giá gửi xe')).toBe('Bảng giá các bãi');
+    expect(screen.queryByRole('button', { name: /So sánh giá/ })).toBeNull();
   });
 });

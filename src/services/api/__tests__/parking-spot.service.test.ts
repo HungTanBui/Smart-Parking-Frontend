@@ -2,8 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   ParkingSpotService,
   STATUS_ENUM_TO_STRING,
+  normalizeSlotStatus,
+  normalizeSlotType,
   ParkingSlotApiDto,
 } from '../parking-spot.service';
+import { ApiError, parkingApiClient } from '../apiClient';
 
 describe('ParkingSpotService and status enum mappings', () => {
   beforeEach(() => {
@@ -17,6 +20,30 @@ describe('ParkingSpotService and status enum mappings', () => {
       expect(STATUS_ENUM_TO_STRING[1]).toBe('reserved');
       expect(STATUS_ENUM_TO_STRING[2]).toBe('occupied');
       expect(STATUS_ENUM_TO_STRING[3]).toBe('maintenance');
+    });
+
+    it('should map string status enums to normalized lowercase values', () => {
+      expect(STATUS_ENUM_TO_STRING['Available']).toBe('available');
+      expect(STATUS_ENUM_TO_STRING['Occupied']).toBe('occupied');
+      expect(STATUS_ENUM_TO_STRING['Reserved']).toBe('reserved');
+      expect(STATUS_ENUM_TO_STRING['Maintenance']).toBe('maintenance');
+      expect(STATUS_ENUM_TO_STRING['Unavailable']).toBe('unavailable');
+
+      expect(normalizeSlotStatus('Occupied')).toBe('occupied');
+      expect(normalizeSlotStatus(2)).toBe('occupied');
+      expect(normalizeSlotStatus(null)).toBe('available');
+
+      expect(normalizeSlotType('EV')).toBe('ev');
+      expect(normalizeSlotType(3)).toBe('ev');
+      expect(normalizeSlotType('Standard')).toBe('car');
+      expect(normalizeSlotType(0)).toBe('car');
+      // Legacy removed slot types normalize safely to Standard ('car')
+      expect(normalizeSlotType('Handicap')).toBe('car');
+      expect(normalizeSlotType('VIP')).toBe('car');
+      expect(normalizeSlotType('SubscriptionOnly')).toBe('car');
+      expect(normalizeSlotType(1)).toBe('car');
+      expect(normalizeSlotType(2)).toBe('car');
+      expect(normalizeSlotType(4)).toBe('car');
     });
   });
 
@@ -36,7 +63,7 @@ describe('ParkingSpotService and status enum mappings', () => {
       const result = await ParkingSpotService.getSlots();
 
       // Assert
-      expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/slots$/));
+      expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/slots$/), expect.anything());
       expect(result).toEqual(mockSlots);
     });
 
@@ -67,7 +94,8 @@ describe('ParkingSpotService and status enum mappings', () => {
 
       // Assert
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/slots/floor-number/2')
+        expect.stringContaining('/slots/floor-number/2'),
+        expect.anything()
       );
       expect(result).toHaveLength(1);
     });
@@ -164,27 +192,25 @@ describe('ParkingSpotService and status enum mappings', () => {
   });
 
   describe('ParkingSpotService.updateSlotStatus', () => {
-    it('should send PATCH request with status and plate number', async () => {
+    it('should PATCH through the authenticated client with status and plate number only', async () => {
       // Arrange
       const mockResult = { success: true, message: 'Status updated' };
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => mockResult,
-      });
+      const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValue(mockResult as any);
 
       // Act
-      const result = await ParkingSpotService.updateSlotStatus('A-01', 2, '29A-123.45');
+      const result = await ParkingSpotService.updateSlotStatus('A-01', 2, '29A-123.45', { lotId: 'lot-1' });
 
       // Assert
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/slots/A-01/status'),
-        expect.objectContaining({
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: 2, plateNumber: '29A-123.45' }),
-        })
-      );
+      expect(patchSpy).toHaveBeenCalledWith('/slots/A-01/status?lotId=lot-1', {
+        status: 2,
+        plateNumber: '29A-123.45',
+      });
       expect(result).toEqual(mockResult);
+    });
+
+    it('should propagate errors instead of swallowing them', async () => {
+      vi.spyOn(parkingApiClient, 'patch').mockRejectedValue(new ApiError('Không có quyền', 403));
+      await expect(ParkingSpotService.updateSlotStatus('A-01', 2)).rejects.toThrow('Không có quyền');
     });
   });
 });

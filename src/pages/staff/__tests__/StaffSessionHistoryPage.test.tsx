@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
@@ -70,6 +69,7 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
     vi.spyOn(checkinService, 'getSessionHistory').mockResolvedValue({
       items: mockItems,
       totalCount: 2,
+      page: 1,
       pageNumber: 1,
       pageSize: 15,
       totalPages: 1,
@@ -91,15 +91,19 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
     expect(screen.getByText('Đang đỗ')).toBeDefined();
     expect(screen.getByText('Đã ra bãi')).toBeDefined();
     expect(
-      screen.getByPlaceholderText(/Tìm theo biển số vào, ra, ô đỗ hoặc mã phiên/i)
+      screen.getByPlaceholderText(/Tìm theo biển số vào, ra, ô đỗ hoặc số vé/i)
     ).toBeDefined();
 
     await waitFor(() => {
       expect(screen.getByText('27F-222.27')).toBeDefined();
-      // Outer table must NOT show 'Mã phiên' or 'Nhân viên trực' columns or outer session codes
+      // Outer table must NOT show 'Mã phiên', 'Nhân viên trực', or 'Xem' columns or outer session codes
       expect(screen.queryByText('Mã phiên')).toBeNull();
       expect(screen.queryByText('Nhân viên trực')).toBeNull();
+      expect(screen.queryByRole('columnheader', { name: 'Xem' })).toBeNull();
       expect(screen.queryByText('SES-20261023-A11111')).toBeNull();
+      // US-5.5: the ticket column shows the 6 characters printed big on the ticket, the whole code on hover.
+      expect(screen.getByText('Số vé')).toBeDefined();
+      expect(screen.getByText('A11111').getAttribute('title')).toBe('SES-20261023-A11111');
       expect(screen.getAllByText('51K-882.99').length).toBeGreaterThan(0);
       expect(screen.getByText(/45\.000 ₫/i)).toBeDefined();
     });

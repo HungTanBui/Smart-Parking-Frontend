@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { Clock, Cpu, ShieldCheck, Zap } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';

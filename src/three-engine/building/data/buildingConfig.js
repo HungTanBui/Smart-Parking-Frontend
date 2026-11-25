@@ -377,8 +377,8 @@ export function generateBuildingSlots() {
 
       // ── 3. DÃY TƯỜNG TÂY (West Row, x=-38.5) ─────────────────────────────
       const westSlots = [
-        -9.6, -6.8, -4.0, -1.2,
-        1.2, 4.0, 6.8, 9.6
+        -9.6, -6.9, -4.2, -1.5,
+        1.2, 3.9, 6.6, 9.3
       ];
       westSlots.forEach((z) => {
         defs.push({ x: -38.5, z, rot: Math.PI / 2, rowCode: 'W', rowName: 'West Edge' });
@@ -420,8 +420,6 @@ export function generateBuildingSlots() {
 
       const status = 'available';
       const vehicle = null;
-      const isHandicap = (def.rowCode === 'W' && def.colNum <= 2);
-      const isVIP = (def.rowCode === 'S' && def.colNum <= 2);
 
       slots.push({
         id: slotId,
@@ -439,12 +437,10 @@ export function generateBuildingSlots() {
         width: 2.5,
         length: 5.0,
         status,
-        isHandicap,
-        isVIP,
         vehicle,
         reservedBy: null,
         reservedUntil: null,
-        hourlyRate: isVIP ? '$4.00/hr' : '$2.00/hr'
+        hourlyRate: '$2.00/hr'
       });
     });
   });

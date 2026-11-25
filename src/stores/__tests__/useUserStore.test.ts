@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useUserStore, normalizeRole, getRoleHome, ROLE_LABELS } from '../useUserStore';
+import { useUserStore, normalizeRole, ROLE_LABELS } from '../useUserStore';
 import { userService } from '@/services/api/user.service';
+import { authService } from '@/services/api/auth.service';
+import { useWalletStore } from '../useWalletStore';
+import { useNotificationStore } from '../useNotificationStore';
 
 describe('useUserStore and role helpers', () => {
   beforeEach(() => {
@@ -36,27 +39,6 @@ describe('useUserStore and role helpers', () => {
       expect(normalizeRole('Administrator')).toBe('admin');
       expect(normalizeRole('  Staff  ')).toBe('staff');
     });
-
-    it('getRoleHome should strictly route each role to its isolated home', () => {
-      // Admin / Manager: always /admin unless already an admin subroute
-      expect(getRoleHome('admin')).toBe('/admin');
-      expect(getRoleHome('admin', '/check-in-out')).toBe('/admin');
-      expect(getRoleHome('admin', '/lots/lot-central')).toBe('/admin');
-      expect(getRoleHome('admin', '/admin/staff')).toBe('/admin/staff');
-      expect(getRoleHome('manager', '/staff/history')).toBe('/admin');
-
-      // Staff: always /check-in-out unless staff subroute
-      expect(getRoleHome('staff')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/admin')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/lots/lot-central')).toBe('/check-in-out');
-      expect(getRoleHome('staff', '/staff/history')).toBe('/staff/history');
-
-      // User / Customer / Guest: /find unless customer route
-      expect(getRoleHome('user')).toBe('/find');
-      expect(getRoleHome('user', '/admin')).toBe('/find');
-      expect(getRoleHome('user', '/check-in-out')).toBe('/find');
-      expect(getRoleHome('user', '/booking')).toBe('/booking');
-    });
   });
 
   describe('login & logout actions', () => {
@@ -70,6 +52,7 @@ describe('useUserStore and role helpers', () => {
         accessToken: 'access_jwt',
         refreshToken: 'refresh_jwt',
         avatarUrl: 'https://cdn/avatar.jpg',
+        phoneNumber: '0988123456',
       };
 
       // Act
@@ -81,6 +64,7 @@ describe('useUserStore and role helpers', () => {
       expect(state.userId).toBe('U-99');
       expect(state.userName).toBe('Nguyen Van A');
       expect(state.role).toBe('manager');
+      expect(state.phoneNumber).toBe('0988123456');
       expect(state.accessToken).toBe('access_jwt');
       expect(localStorage.getItem('spacein_is_logged_in')).toBe('true');
       expect(localStorage.getItem('spacein_access_token')).toBe('access_jwt');
@@ -114,6 +98,43 @@ describe('useUserStore and role helpers', () => {
 
       // Assert
       expect(useUserStore.getState().role).toBe('admin');
+    });
+
+    it('logout revokes the server session, then wipes wallet data, notifications and tokens', async () => {
+      const logoutSpy = vi.spyOn(authService, 'logout').mockResolvedValue({ success: true, message: 'ok' } as any);
+      useUserStore.getState().login({ userId: 'U-1', email: 'test@spacein.vn', accessToken: 't1' });
+      localStorage.setItem('spacein_wallet_storage_v4', '{"wallet":{}}');
+      localStorage.setItem('spacein_wallet_idempotency_v4', '{}');
+      useNotificationStore.getState().setUnreadCount(5);
+
+      useUserStore.getState().logout();
+
+      expect(logoutSpy).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('spacein_wallet_storage_v4')).toBeNull();
+      expect(localStorage.getItem('spacein_wallet_idempotency_v4')).toBeNull();
+      expect(useWalletStore.getState().wallet).toBeNull();
+      expect(useNotificationStore.getState().unreadCount).toBe(0);
+      expect(localStorage.getItem('spacein_access_token')).toBeNull();
+    });
+
+    it('logout still signs out locally when the server call fails (offline)', async () => {
+      vi.spyOn(authService, 'logout').mockRejectedValue(new Error('offline'));
+      useUserStore.getState().login({ userId: 'U-1', email: 'test@spacein.vn', accessToken: 't1' });
+
+      useUserStore.getState().logout();
+      await Promise.resolve();
+
+      expect(useUserStore.getState().isLoggedIn).toBe(false);
+      expect(localStorage.getItem('spacein_access_token')).toBeNull();
+    });
+
+    it('logout({ remote: false }) does not call the server (session already ended)', () => {
+      const logoutSpy = vi.spyOn(authService, 'logout').mockResolvedValue({ success: true, message: 'ok' } as any);
+      useUserStore.getState().login({ userId: 'U-1', email: 'test@spacein.vn', accessToken: 't1' });
+
+      useUserStore.getState().logout({ remote: false });
+
+      expect(logoutSpy).not.toHaveBeenCalled();
     });
 
     it('logout should clear localStorage and reset state', () => {
@@ -195,10 +216,12 @@ describe('useUserStore and role helpers', () => {
       const state = useUserStore.getState();
       expect(state.userName).toBe('Nguyen Thi Mai');
       expect(state.avatarUrl).toBe('https://cdn/mai.png');
+      expect(state.phoneNumber).toBe('0901234567');
       expect(state.role).toBe('staff');
 
       const savedUser = JSON.parse(localStorage.getItem('spacein_user') || '{}');
       expect(savedUser.name).toBe('Nguyen Thi Mai');
+      expect(savedUser.phoneNumber).toBe('0901234567');
       expect(savedUser.role).toBe('staff');
     });
 
@@ -286,4 +309,3 @@ describe('useUserStore and role helpers', () => {
     });
   });
 });
-

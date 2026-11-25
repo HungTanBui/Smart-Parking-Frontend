@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { LotDetailHeader } from '../LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -18,6 +18,8 @@ vi.mock('react-router-dom', async () => {
 describe('LotDetailHeader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.clear();
+    useParkingLotStore.getState().setRememberedLotPath(null);
     useUserStore.getState().logout();
     useThemeStore.setState({ theme: 'dark' });
   });
@@ -41,10 +43,25 @@ describe('LotDetailHeader', () => {
     expect(screen.getByAltText('SPACEIN')).toBeInTheDocument();
     expect(screen.getByText('Trang chủ')).toBeInTheDocument();
     expect(screen.getByText('Tìm bãi')).toBeInTheDocument();
-    expect(screen.getByText('Đặt chỗ')).toBeInTheDocument();
-    expect(screen.getByText('Lịch sử')).toBeInTheDocument();
+    expect(screen.queryByText('Đặt chỗ')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lịch sử')).not.toBeInTheDocument();
     expect(screen.getByText('Xe')).toBeInTheDocument();
     expect(screen.getByText('Tôi')).toBeInTheDocument();
+  });
+
+  it('gives staff a "Đơn từ & Lương" tab that opens /staff/requests', () => {
+    useUserStore.getState().login({ name: 'Nhân viên', email: 'staff@gmail.com', role: 'staff' });
+    const onTabChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <LotDetailHeader activeTab="requests" onTabChange={onTabChange} />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByText('Đơn từ & Lương'));
+
+    expect(onTabChange).toHaveBeenCalledWith('requests');
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/requests');
   });
 
   it('should navigate to corresponding routes on tab click', () => {
@@ -71,15 +88,10 @@ describe('LotDetailHeader', () => {
     expect(onTabChange).toHaveBeenCalledWith('find');
     expect(mockNavigate).toHaveBeenCalledWith('/find');
 
-    // Act: Click "Đặt chỗ" -> form đặt chỗ
-    fireEvent.click(screen.getByText('Đặt chỗ'));
-    expect(onTabChange).toHaveBeenCalledWith('booking');
-    expect(mockNavigate).toHaveBeenCalledWith('/booking');
-
-    // Act: Click "Lịch sử"
-    fireEvent.click(screen.getByText('Lịch sử'));
-    expect(onTabChange).toHaveBeenCalledWith('history');
-    expect(mockNavigate).toHaveBeenCalledWith('/history');
+    // Act: Click "Xe"
+    fireEvent.click(screen.getByText('Xe'));
+    expect(onTabChange).toHaveBeenCalledWith('vehicles');
+    expect(mockNavigate).toHaveBeenCalledWith('/vehicles');
 
     // Act: Click "Tôi"
     fireEvent.click(screen.getByText('Tôi'));
@@ -196,5 +208,46 @@ describe('LotDetailHeader', () => {
     const indicator = screen.getByTestId('header-tab-indicator');
     expect(indicator).toBeInTheDocument();
     expect(indicator).toHaveClass('bg-[var(--primary)]');
+  });
+
+  it('should navigate back to the remembered lot path instead of /find when clicking Tìm bãi', () => {
+    useParkingLotStore.getState().setRememberedLotPath('/lots/lot-outdoor?view=2d');
+    render(
+      <MemoryRouter>
+        <LotDetailHeader activeTab="booking" />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByText('Tìm bãi'));
+    expect(mockNavigate).toHaveBeenCalledWith('/lots/lot-outdoor?view=2d');
+  });
+
+  it.each(['/lots/lot-outdoor?view=2d', '/lots/lot-outdoor/map'])(
+    'returns to the search map when clicking Tìm bãi from %s',
+    (path) => {
+      useParkingLotStore.getState().setRememberedLotPath('/lots/lot-outdoor?view=2d');
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <LotDetailHeader activeTab="find" />
+        </MemoryRouter>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tìm bãi' }));
+      expect(mockNavigate).toHaveBeenCalledWith('/find');
+    }
+  );
+
+  it('opens booking history inside profile settings from the account menu', () => {
+    useUserStore.getState().login({ name: 'Nguyen Van A', role: 'user' });
+
+    render(
+      <MemoryRouter>
+        <LotDetailHeader />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByTitle('Tài khoản cá nhân'));
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử đặt chỗ' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/profile?tab=bookings');
   });
 });

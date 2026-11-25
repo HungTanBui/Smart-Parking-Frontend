@@ -6,20 +6,76 @@ import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
+import { monthlySubscriptionRoute } from '@/utils/monthlySubscriptionRoute';
+import PendingBookingBanner from '@/components/booking/PendingBookingBanner';
 import MapToolbar from '@/components/lot-detail/MapToolbar';
+import TimeRangeFilterBar from '@/components/lot-detail/TimeRangeFilterBar';
 import { type SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import MapLegend from '@/components/lot-detail/MapLegend';
-import ParkingCanvas from '@/three-engine/ParkingCanvas';
-import ParkingSVGMap from '@/components/lot-detail/ParkingSVGMap';
-import OutdoorParkingSVGMap from '@/components/lot-detail/OutdoorParkingSVGMap';
+import LotMapViewer from '@/components/lot-detail/LotMapViewer';
+import IoTSimulatorPanel from '@/components/lot-detail/IoTSimulatorPanel';
 import SessionDetailModal from '@/components/checkin/SessionDetailModal';
+import DynamicPricingNotice from '@/components/lot-detail/DynamicPricingNotice';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { SignalRService } from '@/services/realtime/signalr.service';
-import { STATUS_ENUM_TO_STRING, ParkingSpotService, ParkingFacilityInfoDto } from '@/services/api/parking-spot.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
+import { ParkingSpotService, ParkingFacilityInfoDto, ParkingSlotApiDto, normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { ParkingLotService } from '@/services/api/parking-lot.service';
+import type { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+import {
+  bookingService,
+  SlotBookedInterval,
+  normalizeBookingSlotCode,
+  extractSlotFloorNumber,
+  slotCodeMatchesTarget,
+  doTimeIntervalsOverlap,
+} from '@/services/api/booking.service';
 import { checkinService, ParkingSessionSummary, SessionHistoryItem } from '@/services/api/checkin.service';
+import { isPhysicalSlotBlocked, resolveEffectiveSlotData, setSlotOverrideKeys } from '@/utils/slotTimeOverride';
 import { toast } from 'sonner';
+
+function formatLocalDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatLocalTimeStr(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function buildUpcomingScheduleOverrides(
+  schedules: SlotBookedInterval[],
+  nowMs = Date.now()
+): Record<string, string> | null {
+  const overrides: Record<string, string> = {};
+  let upcomingCount = 0;
+  for (const item of schedules) {
+    const endMs = Date.parse(item.endTime);
+    if (Number.isNaN(endMs) || endMs > nowMs) {
+      setSlotOverrideKeys(overrides, item.slotCode, 'reserved_if_available', extractSlotFloorNumber(item.slotCode));
+      upcomingCount++;
+    }
+  }
+  return upcomingCount > 0 ? overrides : null;
+}
+
+function getDefaultTimeFilterWindow(now = new Date()) {
+  const start = new Date(now.getTime() + 30 * 60_000);
+  start.setSeconds(0, 0);
+  start.setMinutes(Math.ceil(start.getMinutes() / 15) * 15);
+  const end = new Date(start.getTime() + 3 * 60 * 60_000);
+  return {
+    startDate: formatLocalDateStr(start),
+    startTime: formatLocalTimeStr(start),
+    endDate: formatLocalDateStr(end),
+    endTime: formatLocalTimeStr(end),
+  };
+}
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
+
+// Preserve last loaded facility summary per lot code so switching tabs back does not flash empty/stale UI
+const facilityInfoCache: Record<string, ParkingFacilityInfoDto> = {};
+const SLOT_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface LotOverviewPageProps {
   initialTab?: 'overview' | 'pricing';
@@ -36,7 +92,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isLoggedIn, role, assignedLots } = useUserStore();
-  const { activeLotId, setActiveLot } = useParkingLotStore();
+  const activeLotId = useParkingLotStore((s) => s.activeLotId);
+  const setActiveLot = useParkingLotStore((s) => s.setActiveLot);
+  const setRememberedLotPath = useParkingLotStore((s) => s.setRememberedLotPath);
+  const isLeavingForFindRef = React.useRef(false);
   const { theme } = useThemeStore();
   const params = useParams<{ lotId: string }>();
 
@@ -52,12 +111,61 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   const effectiveLotId = isStaff
     ? (staffMatchedLot?.id || staffMatchedLot?.code || staffLotId)
-    : (params.lotId || activeLotId || 'lot-central');
-  const lotId = effectiveLotId || 'lot-central';
+    : (params.lotId || activeLotId);
+  const lotId = effectiveLotId || '';
 
-  const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(null);
+  const initialRouteLotCode = (() => {
+    const idLower = lotId.toLowerCase();
+    if (
+      lotId === 'lot-diagonal' ||
+      lotId === 'lot-outdoor-d' ||
+      lotId === 'lot-d' ||
+      idLower.includes('diagonal') ||
+      (staffMatchedLot?.code?.toLowerCase().includes('diagonal') ?? false)
+    ) {
+      return 'lot-diagonal';
+    }
+    if (
+      lotId === 'lot-underground' ||
+      lotId === 'lot-c' ||
+      idLower.includes('underground') ||
+      (staffMatchedLot?.code?.toLowerCase().includes('underground') ?? false)
+    ) {
+      return 'lot-underground';
+    }
+    if (
+      lotId === 'lot-outdoor' ||
+      lotId === 'lot-b' ||
+      idLower.includes('outdoor') ||
+      idLower === '173144ff-f269-407c-921c-a38255947946' ||
+      (staffMatchedLot?.code?.toLowerCase().includes('outdoor') ?? false)
+    ) {
+      return 'lot-outdoor';
+    }
+    if (isStaff && (staffMatchedLot?.code || staffMatchedLot?.id)) {
+      return staffMatchedLot.code || staffMatchedLot.id || '';
+    }
+    return lotId === 'lot-central' || lotId === 'lot-a' ? 'bai-xe-nguyen-hue' : lotId;
+  })();
 
-  const isOutdoor =
+  const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(() =>
+    initialRouteLotCode ? facilityInfoCache[initialRouteLotCode] ?? null : null
+  );
+  const [lotPricing, setLotPricing] = useState<LotPricingPolicy | null | undefined>(undefined);
+  const [physicalSlots, setPhysicalSlots] = useState<ParkingSlotApiDto[]>([]);
+  const [floorNumberById, setFloorNumberById] = useState<Record<string, number>>({});
+
+  const isDiagonal =
+    lotId === 'lot-diagonal' ||
+    lotId === 'lot-outdoor-d' ||
+    lotId === 'lot-d' ||
+    lotId?.includes('diagonal') ||
+    (staffMatchedLot?.code?.toLowerCase().includes('diagonal') ?? false) ||
+    (staffMatchedLot?.name?.toLowerCase().includes('ngoài trời d') ?? false) ||
+    (facilityInfo?.name?.toLowerCase().includes('ngoài trời d') ?? false) ||
+    (facilityInfo?.name?.toLowerCase().includes('diagonal') ?? false);
+
+  const isOutdoor = !isDiagonal && (
     lotId === 'lot-outdoor' ||
     lotId === 'lot-b' ||
     lotId?.includes('outdoor') ||
@@ -65,14 +173,25 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     staffMatchedLot?.id?.toLowerCase() === '173144ff-f269-407c-921c-a38255947946' ||
     (staffMatchedLot?.code?.toLowerCase().includes('outdoor') ?? false) ||
     (staffMatchedLot?.name?.toLowerCase().includes('ngoài trời') ?? false) ||
-    (facilityInfo?.name?.toLowerCase().includes('ngoài trời') ?? false);
+    (facilityInfo?.name?.toLowerCase().includes('ngoài trời') ?? false)
+  );
+
+  const isUnderground =
+    lotId === 'lot-underground' ||
+    lotId === 'lot-c' ||
+    lotId?.includes('underground') ||
+    (staffMatchedLot?.code?.toLowerCase().includes('underground') ?? false) ||
+    (staffMatchedLot?.name?.toLowerCase().includes('ngầm') ?? false) ||
+    (facilityInfo?.name?.toLowerCase().includes('ngầm') ?? false);
 
   // Backend code của bãi xe (truyền cho facility-info và danh sách slot)
   const lotCode = isStaff
-    ? (staffMatchedLot?.code || staffMatchedLot?.id || (isOutdoor ? 'lot-outdoor' : 'bai-xe-nguyen-hue'))
-    : (isOutdoor ? 'lot-outdoor' : (lotId === 'lot-central' ? 'bai-xe-nguyen-hue' : lotId));
+    ? (staffMatchedLot?.code || staffMatchedLot?.id || (isDiagonal ? 'lot-diagonal' : isUnderground ? 'lot-underground' : isOutdoor ? 'lot-outdoor' : 'bai-xe-nguyen-hue'))
+    : (isDiagonal ? 'lot-diagonal' : isUnderground ? 'lot-underground' : isOutdoor ? 'lot-outdoor' : (lotId === 'lot-central' ? 'bai-xe-nguyen-hue' : lotId));
 
   const formatFloorName = (name: string, index: number) => {
+    if (isDiagonal) return 'Ngoài trời';
+    if (isUnderground) return index === 0 ? 'Tầng B1' : 'Tầng B2';
     if (index === 0) return 'Tầng G';
     if (index > 0) return `Tầng ${index}`;
     if (!name) return 'Tầng G';
@@ -87,8 +206,19 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     return code.replace(/^(\d+|G|F\d+)-/i, '').trim();
   };
 
+  const isEvParkingSlot = (slot: { id?: string; isEV?: boolean; slotType?: number | string }) =>
+    slot.isEV === true ||
+    slot.slotType === 3 ||
+    String(slot.slotType).toLowerCase() === 'ev' ||
+    Boolean(slot.id?.toUpperCase().includes('EV'));
+
   const floorList = isOutdoor
     ? [{ index: 0, label: 'Ngoài trời' }]
+    : isUnderground
+    ? [
+        { index: 0, label: 'Tầng B1' },
+        { index: 1, label: 'Tầng B2' },
+      ]
     : (facilityInfo?.floors && facilityInfo.floors.length > 0
       ? facilityInfo.floors.map((f) => ({ index: f.floorNumber, label: formatFloorName(f.name, f.floorNumber) }))
       : [
@@ -99,11 +229,52 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       ]);
 
   // A slot Navi picked, as the legend and sidebar show it
+  const resolvePhysicalSlotIdFrom = (
+    slots: ParkingSlotApiDto[],
+    targetCode: string,
+    floorIndex?: number | null,
+    floorMap: Record<string, number> = floorNumberById
+  ): string | undefined => {
+    if (!slots.length || !targetCode.trim()) return undefined;
+    const cleanTarget = cleanSlotCode(targetCode);
+    const targetUpper = cleanTarget.trim().toUpperCase();
+    const targetNorm = normalizeBookingSlotCode(cleanTarget);
+    const codeMatches = slots.filter((ps) => {
+      if (!ps.id || !SLOT_UUID_REGEX.test(ps.id) || !ps.slotCode) return false;
+      const psUpper = ps.slotCode.trim().toUpperCase();
+      const psCleanUpper = cleanSlotCode(ps.slotCode).trim().toUpperCase();
+      const psNorm = normalizeBookingSlotCode(ps.slotCode);
+      return psUpper === targetUpper || psCleanUpper === targetUpper || psNorm === targetNorm;
+    });
+    if (codeMatches.length === 0) return undefined;
+
+    const getPsFloor = (ps: ParkingSlotApiDto): number | null => {
+      const runtimeFloor = (ps as ParkingSlotApiDto & { floorNumber?: unknown }).floorNumber;
+      if (typeof runtimeFloor === 'number' && Number.isFinite(runtimeFloor)) return runtimeFloor;
+      const prefixFloor = extractSlotFloorNumber(ps.slotCode);
+      if (prefixFloor !== null) return prefixFloor;
+      if (ps.floorId && typeof floorMap[ps.floorId] === 'number') return floorMap[ps.floorId];
+      return null;
+    };
+
+    if (typeof floorIndex === 'number' && Number.isFinite(floorIndex)) {
+      const floorMatches = codeMatches.filter((ps) => getPsFloor(ps) === floorIndex);
+      if (floorMatches.length === 1) return floorMatches[0].id;
+      if (floorMatches.length > 1) return undefined;
+      const unresolvedMatches = codeMatches.filter((ps) => getPsFloor(ps) === null);
+      return codeMatches.length === 1 && unresolvedMatches.length === 1 ? unresolvedMatches[0].id : undefined;
+    }
+
+    return codeMatches.length === 1 ? codeMatches[0].id : undefined;
+  };
+
   const spotFor = (slotCode: string, floorNumber: number): SpotInfo => {
     const cleanId = cleanSlotCode(slotCode);
     const zoneCode = cleanId.match(/([A-Z]+)\d+$/)?.[1] || cleanId.slice(0, 1);
     return {
       id: cleanId,
+      backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, floorNumber),
+      slotType: isEvParkingSlot({ id: cleanId }) ? 'ev' : 'standard',
       floorName: floorList.find((f) => f.index === floorNumber)?.label ?? `Tầng ${floorNumber}`,
       zone: zoneCode ? `Zone ${zoneCode}` : 'Zone A',
       pricePer90Min: '30.000 đ',
@@ -117,11 +288,17 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   const [activeTab, setActiveTab] = useState<'overview' | 'pricing'>(initialTab);
 
-  // Khi vào xem slot của staff, mặc định luôn hiển thị map 2D trước tiên theo yêu cầu
+  // Khi vào xem slot của staff hoặc xem chi tiết bãi C (ngầm), mặc định luôn hiển thị map 2D trước tiên theo yêu cầu
   const [viewMode, setViewMode] = useState<'3d' | '2d' | 'sky'>(() => {
     if (isStaff) {
       const urlView = searchParams.get('view');
       if (urlView === '3d' || urlView === '2d' || urlView === 'sky') return urlView;
+      return '2d';
+    }
+    // Đối với Bãi C (Bãi ngầm): Luôn xem phần 2D trước theo yêu cầu của người dùng
+    if (isUnderground) {
+      const urlView = searchParams.get('view');
+      if (urlView === '3d' || urlView === 'sky') return urlView;
       return '2d';
     }
     const urlView = searchParams.get('view');
@@ -130,7 +307,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     return '2d';
   });
 
-  // Mặc định: Nếu ở chế độ 2D -> xem tầng G / Mặt sân (0); Nếu ở 3D -> mặc định xem toàn cảnh (null)
+  // Mặc định: Nếu ở chế độ 2D -> xem tầng G / Tầng B1 (0); Nếu ở 3D -> mặc định xem toàn cảnh (null)
   const [currentFloor, setCurrentFloor] = useState<number | null>(() => {
     if (linkedSlot && !isOutdoor) return linkedFloor;
     const initialView = isStaff ? '2d' : (searchParams.get('view') || (location.pathname.endsWith('/map') ? '3d' : '2d'));
@@ -139,23 +316,124 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     }
     return 0;
   });
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1024);
+  const [isIoTSimulatorOpen, setIsIoTSimulatorOpen] = useState(false);
+  const canSimulateIoT = Boolean(isStaff || (isLoggedIn && (role === 'admin' || role === 'manager')));
 
-  // Navi's "Bảng giá" chip asks about the lot on screen; staff keep their assigned lot in the store, so only customers and guests
-  const lotName = facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A');
+  // Navi's lot chips ask about the lot on screen; staff keep their assigned lot in the store, so only customers and guests.
+  const isCentral =
+    !isDiagonal &&
+    !isUnderground &&
+    !isOutdoor &&
+    (lotId === 'lot-central' ||
+      lotId === 'lot-a' ||
+      lotId === 'bai-xe-nguyen-hue' ||
+      (staffMatchedLot?.code?.toLowerCase().includes('nguyen-hue') ?? false) ||
+      facilityInfo?.code === 'bai-xe-nguyen-hue');
+  const lotName = facilityInfo?.name
+    ?? (isDiagonal ? 'Bãi xe ngoài trời D' : isUnderground ? 'Bãi xe ngầm C' : isOutdoor ? 'Bãi xe ngoài trời B' : isCentral ? 'Bãi xe nhiều tầng A' : '');
   useEffect(() => {
-    if (isStaff) return;
+    if (isStaff || !lotCode || !lotName) return;
     setActiveLot({ id: lotCode, name: lotName });
     return () => setActiveLot(null);
   }, [isStaff, lotCode, lotName, setActiveLot]);
 
+  const isKnownLotRouteParam =
+    !params.lotId ||
+    ['lot-central', 'lot-a', 'lot-outdoor', 'lot-b', 'lot-underground', 'lot-c', 'lot-diagonal', 'lot-outdoor-d', 'lot-d'].includes(
+      params.lotId
+    );
+  const hasResolvedFacilityInfo = Boolean(facilityInfo);
+  useEffect(() => {
+    if (isStaff || isLeavingForFindRef.current || (!isKnownLotRouteParam && !hasResolvedFacilityInfo)) return;
+    if (!location.pathname.startsWith('/lots/')) return;
+    setRememberedLotPath(`${location.pathname}${location.search}`);
+  }, [isStaff, isKnownLotRouteParam, hasResolvedFacilityInfo, location.pathname, location.search, setRememberedLotPath]);
+
   // Tải thông tin tổng quan bãi xe từ Database khi mount
   useEffect(() => {
+    if (!lotCode) return;
+    let cancelled = false;
+    const commitInfo = (next: ParkingFacilityInfoDto) => {
+      if (cancelled || isLeavingForFindRef.current) return;
+      facilityInfoCache[lotCode] = next;
+      setFacilityInfo(next);
+    };
+
+    ParkingSpotService.getSlots(null, lotCode)
+      .then(async (slots) => {
+        if (cancelled || isLeavingForFindRef.current || !Array.isArray(slots) || slots.length === 0) return;
+        setPhysicalSlots(slots);
+        const needsFloorMap = slots.some((ps) => {
+          const runtimeFloor = (ps as ParkingSlotApiDto & { floorNumber?: unknown }).floorNumber;
+          return (
+            Boolean(ps.floorId) &&
+            typeof runtimeFloor !== 'number' &&
+            extractSlotFloorNumber(ps.slotCode) === null
+          );
+        });
+        if (!needsFloorMap || typeof ParkingLotService?.getPublicFloors !== 'function') return;
+        const floors = await ParkingLotService.getPublicFloors(lotCode).catch(() => []);
+        if (cancelled || isLeavingForFindRef.current || !Array.isArray(floors) || floors.length === 0) return;
+        const nextFloorMap: Record<string, number> = {};
+        for (const fl of floors) {
+          if (fl?.id && typeof fl.floorNumber === 'number') {
+            nextFloorMap[fl.id] = fl.floorNumber;
+          }
+        }
+        setFloorNumberById((prev) => ({ ...prev, ...nextFloorMap }));
+      })
+      .catch(() => {});
+
+    setLotPricing(undefined);
+    if (typeof ParkingLotService?.getCurrentPricing === 'function') {
+      ParkingLotService.getCurrentPricing(lotCode)
+        .then((pricing) => {
+          if (cancelled || isLeavingForFindRef.current) return;
+          setLotPricing(pricing ?? null);
+        })
+        .catch(() => {
+          if (cancelled || isLeavingForFindRef.current) return;
+          setLotPricing(null);
+        });
+    }
+
     ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
+      if (cancelled) return;
       if (info) {
-        setFacilityInfo(info);
+        commitInfo({
+          ...info,
+          imageUrl:
+            info.imageUrl ||
+            (isDiagonal ? '/lot-outdoor-d.jpg' : isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : isCentral ? '/parking_cctv.jpg' : ''),
+        });
+      } else if (isDiagonal) {
+        commitInfo({
+          id: 'lot-diagonal',
+          code: 'lot-diagonal',
+          name: 'Bãi xe ngoài trời D',
+          address: '1 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
+          totalFloors: 1,
+          totalCapacity: 144,
+          availableSlots: 62,
+          occupiedSlots: 60,
+          reservedSlots: 22,
+          maintenanceSlots: 0,
+          width: 116,
+          depth: 120,
+          floorHeight: 0,
+          imageUrl: '/lot-outdoor-d.jpg',
+          floors: [
+            {
+              floorNumber: 0,
+              name: 'Ngoài trời',
+              totalSlots: 144,
+              availableSlots: 62,
+            },
+          ],
+        });
       } else if (isOutdoor) {
-        setFacilityInfo({
+        commitInfo({
           id: 'lot-outdoor',
           code: 'lot-outdoor',
           name: 'Bãi xe ngoài trời B',
@@ -179,13 +457,48 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             },
           ],
         });
-      } else if (!isStaff && params.lotId && !['lot-central', 'lot-a'].includes(params.lotId)) {
+      } else if (isUnderground) {
+        commitInfo({
+          id: 'lot-underground',
+          code: 'lot-underground',
+          name: 'Bãi xe ngầm C (SPACEIN Tower)',
+          address: '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+          totalFloors: 2,
+          totalCapacity: 272,
+          availableSlots: 185,
+          occupiedSlots: 65,
+          reservedSlots: 22,
+          maintenanceSlots: 0,
+          width: 88,
+          depth: 49.2,
+          floorHeight: 3.6,
+          imageUrl: '/lot-underground.jpg',
+          floors: [
+            {
+              floorNumber: 0,
+              name: 'Tầng hầm B1',
+              totalSlots: 133,
+              availableSlots: 85,
+            },
+            {
+              floorNumber: 1,
+              name: 'Tầng hầm B2',
+              totalSlots: 139,
+              availableSlots: 100,
+            },
+          ],
+        });
+      } else if (!isStaff && params.lotId && !['lot-central', 'lot-a', 'lot-outdoor', 'lot-b', 'lot-underground', 'lot-c', 'lot-diagonal', 'lot-outdoor-d', 'lot-d'].includes(params.lotId)) {
         // An unknown id ("/lots/B/map") used to show lot A silently (team audit 29/10)
+        setRememberedLotPath(null);
         toast.error('Không tìm thấy bãi xe này.');
         navigate('/find', { replace: true });
       }
     });
-  }, [lotCode, isOutdoor, isStaff, params.lotId, navigate]);
+    return () => {
+      cancelled = true;
+    };
+  }, [lotCode, isOutdoor, isUnderground, isDiagonal, isCentral, isStaff, params.lotId, navigate, setRememberedLotPath]);
 
   // Khi hoàn thành chuyển động thu gọn/mở rộng sidebar, cập nhật resize 1 lần để Three.js căn nét tuyệt đối
   useEffect(() => {
@@ -212,6 +525,374 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   const [focusSlot, setFocusSlot] = useState<{ code: string } | null>(
     linkedSlot ? { code: linkedSlot } : null
   );
+
+  // Time-range availability filtering & slot schedule inspection
+  const [todayStr] = useState(() => formatLocalDateStr(new Date()));
+  const [defaultWindow] = useState(() => getDefaultTimeFilterWindow());
+  const [filterStartDate, setFilterStartDate] = useState<string>(() => {
+    const q = searchParams.get('startDate');
+    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : defaultWindow.startDate;
+  });
+  const [filterStartTime, setFilterStartTime] = useState<string>(() => {
+    const q = searchParams.get('startTime');
+    return q && /^\d{2}:\d{2}$/.test(q) ? q : defaultWindow.startTime;
+  });
+  const [filterEndDate, setFilterEndDate] = useState<string>(() => {
+    const q = searchParams.get('endDate');
+    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : defaultWindow.endDate;
+  });
+  const [filterEndTime, setFilterEndTime] = useState<string>(() => {
+    const q = searchParams.get('endTime');
+    return q && /^\d{2}:\d{2}$/.test(q) ? q : defaultWindow.endTime;
+  });
+  const [appliedTimeWindow, setAppliedTimeWindow] = useState<{
+    startDate: string;
+    startTime: string;
+    endDate: string;
+    endTime: string;
+    startMs: number;
+    endMs: number;
+  } | null>(null);
+  const [isLoadingTimeFilter, setIsLoadingTimeFilter] = useState(false);
+  const [timeFilterError, setTimeFilterError] = useState<string | null>(null);
+  const [slotStatusOverrides, setSlotStatusOverrides] = useState<Record<string, string> | null>(null);
+  const [upcomingScheduleOverrides, setUpcomingScheduleOverrides] = useState<Record<string, string> | null>(null);
+  const [filteredAvailableCount, setFilteredAvailableCount] = useState<number | null>(null);
+  const [lotSchedules, setLotSchedules] = useState<SlotBookedInterval[]>([]);
+  const [hasLoadedSchedules, setHasLoadedSchedules] = useState(false);
+  const [loadedScheduleKey, setLoadedScheduleKey] = useState<string | null>(null);
+  const timeFilterRequest = React.useRef(0);
+  const isApplyingTimeFilter = React.useRef(false);
+
+  const isTimeFilterActive = Boolean(appliedTimeWindow);
+  const effectiveSlotStatusOverrides = isTimeFilterActive ? slotStatusOverrides : upcomingScheduleOverrides;
+  const isUuid = (v?: string | null): v is string =>
+    Boolean(v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v));
+  const resolvedLotLookupKey = isUuid(facilityInfo?.id)
+    ? facilityInfo!.id
+    : isStaff && isUuid(staffMatchedLot?.id)
+      ? staffMatchedLot!.id
+      : lotCode;
+
+  const applyTimeRangeFilter = useCallback(
+    async (
+      sDate = filterStartDate,
+      sTime = filterStartTime,
+      eDate = filterEndDate,
+      eTime = filterEndTime,
+      refresh = false
+    ) => {
+      const startDt = new Date(`${sDate}T${sTime}:00`);
+      const endDt = new Date(`${eDate}T${eTime}:00`);
+
+      if (Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime())) {
+        setTimeFilterError('Vui lòng chọn ngày và giờ hợp lệ.');
+        return;
+      }
+      if (!refresh && startDt.getTime() < Date.now() - 60_000) {
+        setTimeFilterError('Thời gian bắt đầu đã qua. Vui lòng chọn hiện tại hoặc tương lai.');
+        return;
+      }
+      if (endDt.getTime() <= startDt.getTime()) {
+        setTimeFilterError('Thời gian kết thúc phải lớn hơn thời gian bắt đầu.');
+        return;
+      }
+      if (endDt.getTime() - startDt.getTime() < 15 * 60_000) {
+        setTimeFilterError('Thời gian đặt chỗ tối thiểu là 15 phút.');
+        return;
+      }
+
+      if (refresh && (isApplyingTimeFilter.current || endDt.getTime() <= Date.now())) return;
+      const requestId = ++timeFilterRequest.current;
+      if (!refresh) {
+        isApplyingTimeFilter.current = true;
+        setTimeFilterError(null);
+        setIsLoadingTimeFilter(true);
+      }
+      try {
+        const dayStart = new Date(`${sDate}T00:00:00`);
+        const dayEnd = new Date(`${eDate >= sDate ? eDate : sDate}T23:59:59`);
+
+        const [bookableSlots, schedules, physicalSlots] = await Promise.all([
+          bookingService.getAvailability(resolvedLotLookupKey, startDt.toISOString(), endDt.toISOString()),
+          bookingService.getSlotSchedules(resolvedLotLookupKey, dayStart.toISOString(), dayEnd.toISOString()),
+          ParkingSpotService.getSlots(null, lotCode),
+        ]);
+        if (requestId !== timeFilterRequest.current) return;
+        if (physicalSlots && physicalSlots.length > 0) {
+          setPhysicalSlots(physicalSlots);
+        }
+
+        const physicalStatuses = new Map(physicalSlots.map(slot => [slot.id, normalizeSlotStatus(slot.status)]));
+        const availSlots = bookableSlots.filter(slot => !isPhysicalSlotBlocked(physicalStatuses.get(slot.id)));
+        const availExact = new Set(availSlots.map((s) => s.slotCode.trim().toUpperCase()));
+        const availFloorKeys = new Set(
+          availSlots.map((s) => `${s.floorNumber ?? extractSlotFloorNumber(s.slotCode) ?? 0}:${normalizeBookingSlotCode(s.slotCode)}`)
+        );
+        const availUnprefixed = new Set(
+          availSlots
+            .filter((s) => extractSlotFloorNumber(s.slotCode) === null)
+            .map((s) => normalizeBookingSlotCode(s.slotCode))
+        );
+        const overrides: Record<string, string> = {};
+
+        if (physicalSlots && physicalSlots.length > 0) {
+          for (const ps of physicalSlots) {
+            const rawStatus = normalizeSlotStatus(ps.status);
+            const exact = ps.slotCode.trim().toUpperCase();
+            const clean = normalizeBookingSlotCode(ps.slotCode);
+            const psFloor = extractSlotFloorNumber(ps.slotCode);
+            const isFreeInWindow =
+              availExact.has(exact) ||
+              (psFloor !== null ? availFloorKeys.has(`${psFloor}:${clean}`) : availUnprefixed.has(clean));
+            const mappedStatus =
+              isPhysicalSlotBlocked(rawStatus)
+                ? rawStatus
+                : isFreeInWindow
+                  ? 'available'
+                  : 'reserved';
+
+            setSlotOverrideKeys(overrides, ps.slotCode, mappedStatus, psFloor);
+          }
+        } else {
+          // Physical slots list can be empty in mocked unit tests or offline mode
+          for (const s of availSlots) {
+            setSlotOverrideKeys(overrides, s.slotCode, 'available', s.floorNumber);
+          }
+        }
+
+        // Also explicitly mark any slot with an overlapping scheduled reservation as 'reserved'
+        for (const item of schedules) {
+          const itemStart = Date.parse(item.startTime);
+          const itemEnd = Date.parse(item.endTime);
+          if (doTimeIntervalsOverlap(startDt.getTime(), endDt.getTime(), itemStart, itemEnd)) {
+            const exact = item.slotCode.trim().toUpperCase();
+            const clean = normalizeBookingSlotCode(item.slotCode);
+            const itemFloor = extractSlotFloorNumber(item.slotCode);
+            const existingStatus =
+              overrides[exact] ??
+              (itemFloor !== null ? overrides[`${itemFloor}:${clean}`] : undefined) ??
+              overrides[clean];
+            if (!isPhysicalSlotBlocked(existingStatus)) {
+              setSlotOverrideKeys(overrides, item.slotCode, 'reserved', itemFloor);
+            }
+          }
+        }
+
+        setSlotStatusOverrides(overrides);
+        setFilteredAvailableCount(availSlots.length);
+        setLotSchedules(schedules);
+        setHasLoadedSchedules(true);
+        setAppliedTimeWindow({
+          startDate: sDate,
+          startTime: sTime,
+          endDate: eDate,
+          endTime: eTime,
+          startMs: startDt.getTime(),
+          endMs: endDt.getTime(),
+        });
+
+        setSelectedSpot((prev) => {
+          if (!prev) return prev;
+          const physicalSlot = physicalSlots.find(slot => slotCodeMatchesTarget(slot.slotCode, prev.id, currentFloor));
+          const next = resolveEffectiveSlotData(
+            { status: physicalSlot ? normalizeSlotStatus(physicalSlot.status) : prev.status || 'available' },
+            overrides,
+            prev.id,
+            currentFloor
+          );
+          const resolvedId = prev.backendSlotId || resolvePhysicalSlotIdFrom(physicalSlots, prev.id, currentFloor ?? 0);
+          return next ? { ...prev, status: next.status, backendSlotId: resolvedId ?? prev.backendSlotId } : prev;
+        });
+      } catch (err: any) {
+        if (requestId === timeFilterRequest.current && !refresh) {
+          setTimeFilterError(err?.message || 'Không thể lọc chỗ trống theo khung giờ này.');
+        }
+      } finally {
+        if (requestId === timeFilterRequest.current && !refresh) {
+          isApplyingTimeFilter.current = false;
+          setIsLoadingTimeFilter(false);
+        }
+      }
+    },
+    [
+      filterStartDate,
+      filterStartTime,
+      filterEndDate,
+      filterEndTime,
+      resolvedLotLookupKey,
+      lotCode,
+      currentFloor,
+    ]
+  );
+
+  const handleClearTimeFilter = useCallback(() => {
+    timeFilterRequest.current++;
+    isApplyingTimeFilter.current = false;
+    setIsLoadingTimeFilter(false);
+    setAppliedTimeWindow(null);
+    setSlotStatusOverrides(null);
+    setFilteredAvailableCount(null);
+    setTimeFilterError(null);
+  }, []);
+
+  // Auto-apply time filter when navigating with startDate & endDate query parameters
+  const didAutoApplyUrlFilter = React.useRef(false);
+  useEffect(() => {
+    if (
+      !didAutoApplyUrlFilter.current &&
+      !isStaff &&
+      searchParams.get('startDate') &&
+      searchParams.get('startTime') &&
+      searchParams.get('endDate') &&
+      searchParams.get('endTime')
+    ) {
+      didAutoApplyUrlFilter.current = true;
+      applyTimeRangeFilter();
+    }
+  }, [isStaff, searchParams, applyTimeRangeFilter]);
+
+  const isTimeFilterActiveRef = React.useRef(isTimeFilterActive);
+  useEffect(() => {
+    isTimeFilterActiveRef.current = isTimeFilterActive;
+  }, [isTimeFilterActive]);
+
+  const activeLotLookupKeyRef = React.useRef(resolvedLotLookupKey);
+  useEffect(() => {
+    activeLotLookupKeyRef.current = resolvedLotLookupKey;
+  }, [resolvedLotLookupKey]);
+
+  const currentFloorRef = React.useRef(currentFloor);
+  useEffect(() => {
+    currentFloorRef.current = currentFloor;
+  }, [currentFloor]);
+
+  const refreshLiveSchedules = useCallback(async () => {
+    if (isTimeFilterActiveRef.current || !resolvedLotLookupKey) return;
+    const lookupKeyAtCall = resolvedLotLookupKey;
+    const nowDate = new Date();
+    const dayStart = new Date(`${formatLocalDateStr(nowDate)}T00:00:00`);
+    const plus24h = new Date(nowDate.getTime() + 24 * 60 * 60_000);
+
+    try {
+      const schedules = await bookingService.getSlotSchedules(
+        lookupKeyAtCall,
+        dayStart.toISOString(),
+        plus24h.toISOString()
+      );
+      if (isTimeFilterActiveRef.current || activeLotLookupKeyRef.current !== lookupKeyAtCall) {
+        return;
+      }
+
+      const nextOverrides = buildUpcomingScheduleOverrides(schedules);
+      setLotSchedules(schedules);
+      setHasLoadedSchedules(true);
+      setUpcomingScheduleOverrides(nextOverrides);
+
+      if (nextOverrides) {
+        setSelectedSpot((prev) => {
+          if (!prev || isTimeFilterActiveRef.current || prev.status !== 'available') return prev;
+          const next = resolveEffectiveSlotData(
+            { status: prev.status, plate: prev.vehicle?.plate },
+            nextOverrides,
+            prev.id,
+            currentFloorRef.current
+          );
+          return next && next.status !== prev.status ? { ...prev, status: next.status } : prev;
+        });
+      }
+    } catch {
+      // Keep UI quiet when schedule endpoint is unavailable or offline
+    }
+  }, [resolvedLotLookupKey]);
+
+  const refreshLiveSchedulesRef = React.useRef(refreshLiveSchedules);
+  useEffect(() => {
+    refreshLiveSchedulesRef.current = refreshLiveSchedules;
+  }, [refreshLiveSchedules]);
+
+  useEffect(() => {
+    setUpcomingScheduleOverrides(null);
+  }, [resolvedLotLookupKey]);
+
+  // Keep live map synced with upcoming reservations (Customer & Staff) every 30s and on window focus/visibility
+  useEffect(() => {
+    if (isTimeFilterActive || !resolvedLotLookupKey) return;
+
+    void refreshLiveSchedules();
+
+    const intervalId = window.setInterval(() => {
+      void refreshLiveSchedules();
+    }, 30_000);
+
+    const handleFocus = () => {
+      void refreshLiveSchedules();
+    };
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        void refreshLiveSchedules();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isTimeFilterActive, resolvedLotLookupKey, refreshLiveSchedules]);
+
+  const currentScheduleKey =
+    selectedSpot && !isTimeFilterActive
+      ? `${resolvedLotLookupKey}|${todayStr}|${selectedSpot.id}`
+      : null;
+  const isLoadingSchedules = Boolean(currentScheduleKey && !hasLoadedSchedules && loadedScheduleKey !== currentScheduleKey);
+
+  // Refresh schedules when selecting a slot in live mode so booked hours stay current for Customer & Staff
+  useEffect(() => {
+    if (!currentScheduleKey) return;
+
+    let cancelled = false;
+    void refreshLiveSchedules().finally(() => {
+      if (!cancelled) setLoadedScheduleKey(currentScheduleKey);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentScheduleKey, refreshLiveSchedules]);
+
+  // Filter booked schedules for the currently selected spot
+  const selectedSpotSchedules = React.useMemo(() => {
+    if (!selectedSpot || !hasLoadedSchedules) return undefined;
+    return lotSchedules.filter((s) => slotCodeMatchesTarget(s.slotCode, selectedSpot.id, currentFloor));
+  }, [selectedSpot, hasLoadedSchedules, lotSchedules, currentFloor]);
+
+  const isSelectedSpotConflicting = React.useMemo(() => {
+    if (!isTimeFilterActive || !appliedTimeWindow || !selectedSpot) return false;
+    if (selectedSpot.status === 'reserved') return true;
+    if (!selectedSpotSchedules) return false;
+    return selectedSpotSchedules.some((interval) =>
+      doTimeIntervalsOverlap(
+        appliedTimeWindow.startMs,
+        appliedTimeWindow.endMs,
+        Date.parse(interval.startTime),
+        Date.parse(interval.endTime)
+      )
+    );
+  }, [isTimeFilterActive, appliedTimeWindow, selectedSpot, selectedSpotSchedules]);
+
+  const scheduleDateLabel = React.useMemo(() => {
+    const refDate = appliedTimeWindow?.startDate || todayStr;
+    return `${refDate.slice(8, 10)}/${refDate.slice(5, 7)}`;
+  }, [appliedTimeWindow, todayStr]);
+
+  const timeRangeQuerySuffix = React.useMemo(() => {
+    if (!appliedTimeWindow) return '';
+    return `&startDate=${encodeURIComponent(appliedTimeWindow.startDate)}&startTime=${encodeURIComponent(appliedTimeWindow.startTime)}&endDate=${encodeURIComponent(appliedTimeWindow.endDate)}&endTime=${encodeURIComponent(appliedTimeWindow.endTime)}`;
+  }, [appliedTimeWindow]);
 
   // Tra cứu phiên gửi xe đang hoạt động và quản lý modal chi tiết cho Staff
   const [activeSession, setActiveSession] = useState<ParkingSessionSummary | null>(null);
@@ -268,10 +949,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   // Kết nối SignalR và cập nhật selectedSpot nếu ô đang chọn bị thay đổi trạng thái
   useEffect(() => {
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const unsub = SignalRService.onSlotStatusChanged((updatedSlot) => {
+      if (!isSlotEventForLot(updatedSlot, resolvedLotLookupKey)) return;
+      const newStatus = normalizeSlotStatus(updatedSlot.status);
       setSelectedSpot((prev) => {
         if (!prev || prev.id !== updatedSlot.slotCode) return prev;
-        const newStatus = STATUS_ENUM_TO_STRING[updatedSlot.status] || prev.status;
+        if (appliedTimeWindow && !isPhysicalSlotBlocked(newStatus)) return prev;
         return {
           ...prev,
           status: newStatus,
@@ -281,12 +965,22 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
         if (info) setFacilityInfo(info);
       });
+      if (appliedTimeWindow) {
+        clearTimeout(refreshTimer);
+        const { startDate, startTime, endDate, endTime } = appliedTimeWindow;
+        refreshTimer = setTimeout(() => {
+          void applyTimeRangeFilter(startDate, startTime, endDate, endTime, true);
+        }, 200);
+      } else {
+        void refreshLiveSchedulesRef.current();
+      }
     });
 
     return () => {
+      clearTimeout(refreshTimer);
       unsub();
     };
-  }, [lotCode]);
+  }, [lotCode, resolvedLotLookupKey, appliedTimeWindow, applyTimeRangeFilter]);
 
   const handleFloorChange = (floorIndex: number | null) => {
     const nextFloor = isOutdoor ? 0 : floorIndex;
@@ -315,7 +1009,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       setSelectedSpot(null);
       setFocusSlot(null);
       bus.emit('slot:clear-selection');
-      bus.emit('camera:preset', 'overview');
+      bus.emit('camera:preset', mode === 'sky' ? 'sky' : 'overview');
       bus.emit('ui:toggle-vehicles', true);
     } else if (mode === '2d' && currentFloor === null) {
       // Chuyển sang 2D: Mặc định chọn Tầng G nếu trước đó đang xem toàn cảnh 3D
@@ -336,14 +1030,22 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
   // "Chỗ tối ưu (AI)": Navi picks the slot from live Backend data and the user's vehicles, then answers in the chat
   const handleSelectOptimalSpot = () => {
-    askNavi(`Gợi ý chỗ đỗ tối ưu cho mình ở ${facilityInfo?.name ?? (isOutdoor ? 'Bãi xe ngoài trời B' : 'Bãi xe nhiều tầng A')}`, {
-      quiet: true,
-    });
+    askNavi(`Gợi ý chỗ đỗ tối ưu cho mình ở ${lotName}`, { quiet: true });
+  };
+
+  const isGuest = !isLoggedIn || role === 'guest';
+
+  const handleBookRandomSpot = () => {
+    const floorIndex = currentFloor ?? 0;
+    const floorName = floorList.find((f) => f.index === floorIndex)?.label || `Tầng ${floorIndex}`;
+    navigate(
+      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotRouteId=${encodeURIComponent(params.lotId || lotId)}&lotName=${encodeURIComponent(lotName)}&lotAddress=${encodeURIComponent(facilityInfo?.address || '')}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=standard${timeRangeQuerySuffix}`
+    );
   };
 
   const handleBookSpot = (spotId: string) => {
-    if (!isLoggedIn || role === 'guest') {
-      toast('Tính năng đặt chỗ trước yêu cầu đăng nhập tài khoản.', {
+    if (isGuest) {
+      toast('Khách vãng lai chỉ có thể đặt ô ngẫu nhiên. Vui lòng đăng nhập để chọn đích danh ô này.', {
         action: {
           label: 'Đăng nhập',
           onClick: () => navigate('/login', { state: { from: location } }),
@@ -351,10 +1053,20 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
       });
       return;
     }
-    const bookingCode = Math.floor(100000 + Math.random() * 900000);
-    toast.success(`Xác nhận giữ chỗ thành công cho ô: ${spotId}`, {
-      description: `Mã đặt chỗ: PK-${bookingCode}`,
-    });
+    const cleanId = cleanSlotCode(spotId);
+    const floorIndex = currentFloor ?? 0;
+    const floorName = floorList.find((f) => f.index === floorIndex)?.label || `Tầng ${floorIndex}`;
+    const isEV = selectedSpot?.id === cleanId
+      ? selectedSpot.slotType === 'ev'
+      : isEvParkingSlot({ id: cleanId });
+    const resolvedSlotId =
+      (selectedSpot?.id === cleanId ? selectedSpot.backendSlotId : undefined) ??
+      resolvePhysicalSlotIdFrom(physicalSlots, cleanId, floorIndex);
+    const slotIdSuffix = resolvedSlotId ? `&slotId=${encodeURIComponent(resolvedSlotId)}` : '';
+
+    navigate(
+      `/booking?lotId=${encodeURIComponent(lotCode || lotId)}&lotRouteId=${encodeURIComponent(params.lotId || lotId)}&lotName=${encodeURIComponent(lotName)}&lotAddress=${encodeURIComponent(facilityInfo?.address || '')}&slotCode=${encodeURIComponent(cleanId)}${slotIdSuffix}&floor=${floorIndex}&floorName=${encodeURIComponent(floorName)}&slotType=${isEV ? 'ev' : 'standard'}${timeRangeQuerySuffix}`
+    );
   };
 
   const handleTabChange = (tab: 'overview' | 'pricing') => {
@@ -421,27 +1133,48 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     : null;
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">
+    <div className="w-full h-screen supports-[height:100dvh]:h-[100dvh] flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] overflow-hidden select-none transition-colors">
       {/* 1. Header (Navbar chuẩn theo thiết kế SPACEIN) */}
       <LotDetailHeader activeTab={isStaff ? "map" : "find"} />
+      {!isStaff && <PendingBookingBanner variant="strip" />}
 
       {/* 2. Main Center Split (Sidebar + Canvas luôn hiển thị trên màn hình chính) */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative pb-15 lg:pb-0">
         {/* Left Sidebar: Hiển thị nội dung theo Tab [Tổng quan] [Bảng giá] */}
         <LotDetailSidebar
           facilityInfo={facilityInfo}
-          onBack={isStaff ? undefined : () => navigate('/find')}
+          pricing={lotPricing}
+          onBack={
+            isStaff
+              ? undefined
+              : () => {
+                  isLeavingForFindRef.current = true;
+                  setRememberedLotPath(null);
+                  navigate('/find');
+                }
+          }
           selectedSpotId={selectedSpot?.id || 'Chưa chọn'}
           onBookSpot={handleBookSpot}
+          onBookRandomSpot={handleBookRandomSpot}
+          monthlyBookingPath={monthlySubscriptionRoute(facilityInfo?.id || lotCode || lotId, selectedSpot?.backendSlotId)}
           activeTab={activeTab}
           onTabChange={handleTabChange}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
           isStaff={isStaff}
+          filteredAvailability={
+            appliedTimeWindow && filteredAvailableCount !== null
+              ? {
+                  availableCount: filteredAvailableCount,
+                  totalCapacity: facilityInfo?.totalCapacity || 0,
+                  windowLabel: `${appliedTimeWindow.startTime}–${appliedTimeWindow.endTime}`,
+                }
+              : null
+          }
         />
 
         {/* Center / Right: 3D Multi-story Parking Viewer (Luôn hiển thị 100% thời gian) */}
-        <main className="flex-1 flex flex-col relative overflow-hidden bg-[var(--bg-page)] min-w-0">
+        <main className="flex-1 flex flex-col relative overflow-hidden bg-[var(--bg-page)] min-w-0 w-full h-full">
           {/* Toolbar trên bản đồ 3D / 2D */}
           <MapToolbar
             viewMode={viewMode}
@@ -450,14 +1183,68 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={() => setIsSidebarCollapsed(false)}
             isStaff={isStaff}
+            canSimulateIoT={canSimulateIoT}
+            isIoTSimulatorOpen={isIoTSimulatorOpen}
+            onToggleIoTSimulator={() => setIsIoTSimulatorOpen((prev) => !prev)}
           />
 
-          {/* 3D / 2D Map Area */}
+          {/* Thanh lọc chỗ trống theo ngày & khung giờ cho khách */}
+          {!isStaff && (
+            <TimeRangeFilterBar
+              startDate={filterStartDate}
+              startTime={filterStartTime}
+              endDate={filterEndDate}
+              endTime={filterEndTime}
+              minDate={todayStr}
+              isFilterActive={isTimeFilterActive}
+              isLoading={isLoadingTimeFilter}
+              availableCount={filteredAvailableCount}
+              totalCapacity={facilityInfo?.totalCapacity}
+              errorMessage={timeFilterError}
+              onStartDateChange={(val) => {
+                setFilterStartDate(val);
+                if (filterEndDate < val) setFilterEndDate(val);
+                setTimeFilterError(null);
+              }}
+              onStartTimeChange={(val) => {
+                setFilterStartTime(val);
+                setTimeFilterError(null);
+              }}
+              onEndDateChange={(val) => {
+                setFilterEndDate(val);
+                setTimeFilterError(null);
+              }}
+              onEndTimeChange={(val) => {
+                setFilterEndTime(val);
+                setTimeFilterError(null);
+              }}
+              onApplyFilter={() => applyTimeRangeFilter()}
+              onClearFilter={handleClearTimeFilter}
+            />
+          )}
+
+            {/* 3D / 2D Map Area */}
           <div className="flex-1 relative w-full h-full overflow-hidden bg-[var(--scene-bg)]">
+            {canSimulateIoT && isIoTSimulatorOpen && (
+              <IoTSimulatorPanel
+                lotId={facilityInfo?.id || staffMatchedLot?.id}
+                lotCode={facilityInfo?.code || lotCode}
+                lotName={facilityInfo?.name || lotName}
+                currentFloor={currentFloor}
+                selectedSlotCode={selectedSpot?.id}
+                isStaffOnly={isStaff && role === 'staff'}
+                onClose={() => setIsIoTSimulatorOpen(false)}
+                onLotDataUpdated={() => {
+                  ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
+                    if (info) setFacilityInfo(info);
+                  });
+                }}
+              />
+            )}
 
             {/* Đổi bãi trực nếu nhân viên được phân công nhiều bãi */}
             {isStaff && assignedLots && assignedLots.length > 1 && (
-              <div className="absolute top-3.5 left-4 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl">
+              <div className="absolute top-1.5 md:top-2 left-4 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl">
                 <span className="text-xs font-semibold text-[var(--text-muted)] pl-2">Bãi trực:</span>
                 <select
                   value={staffMatchedLot?.id || lotId}
@@ -479,8 +1266,10 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               </div>
             )}
 
+
+
             {/* Floating Floor Selector at Top Right */}
-            <div className="absolute top-3.5 right-4 md:right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-32px)]">
+            <div className="absolute top-1.5 md:top-2 right-2.5 sm:right-4 md:right-6 z-20 flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-2xl bg-[var(--bg-surface)]/90 backdrop-blur-md border border-[var(--border-main)] shadow-xl overflow-x-auto max-w-[calc(100vw-20px)]">
               {viewMode !== '2d' && floorList.length > 1 && (
                 <button
                   onClick={() => handleFloorChange(null)}
@@ -493,7 +1282,8 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                 </button>
               )}
               {floorList.map((fl) => {
-                const isActive = isOutdoor || currentFloor === fl.index;
+                const activeFloorIndex = viewMode === '2d' ? (currentFloor ?? 0) : currentFloor;
+                const isActive = isOutdoor || activeFloorIndex === fl.index;
                 return (
                   <button
                     key={fl.index}
@@ -507,109 +1297,151 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   </button>
                 );
               })}
-            </div>
-
-            {/* Chuyển đổi giữa Mô hình 3D và Bản vẽ 2D SVG: Khi ở chế độ 2D, hoàn toàn giải phóng 3D WebGL để chống lag tuyệt đối */}
-            {(viewMode === '3d' || viewMode === 'sky') && (
-              <div className="w-full h-full">
-                <ParkingCanvas
-                  focusSlot={focusSlot}
-                  lotId={lotCode || lotId}
-                  isOutdoor={isOutdoor}
-                  floorId={currentFloor}
-                  theme={theme}
-                  ui="embedded"
-                  isActive={true}
-                  className="w-full h-full"
-                  onSlotSelect={(slot) => {
-                    if (!slot) {
-                      setSelectedSpot(null);
-                      return;
-                    }
-                    if (slot.floorIndex !== undefined) {
-                      setCurrentFloor(slot.floorIndex);
-                    }
-                    const cleanId = cleanSlotCode(slot.id);
-                    const rawFName = isOutdoor
-                      ? 'Ngoài trời'
-                      : (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                    const fName = isOutdoor ? 'Ngoài trời' : formatFloorName(rawFName, slot.floorIndex ?? 0);
-                    const rowLabel = isOutdoor
-                      ? (slot.zoneName || slot.rowName || `Ngoài trời - Zone ${slot.zoneCode || ''}`).replace(/ngoài trời - zone/gi, 'Ngoài trời - Zone')
-                      : (slot.rowName || (slot.rowCode ? `Zone ${slot.rowCode}` : 'Zone A')).replace(/^Khu\s+/i, 'Zone ').replace(/^zone\s+/i, 'Zone ');
-                    setSelectedSpot({
-                      id: cleanId,
-                      floorName: fName,
-                      zone: rowLabel,
-                      pricePer90Min: '30.000 đ',
-                      isNearElevator: slot.col <= 4,
-                      status: slot.status,
-                      vehicle: slot.vehicle,
-                    });
-                  }}
-                />
               </div>
-            )}
 
-            {viewMode === '2d' && (
-              <div className="w-full h-full">
-                {isOutdoor ? (
-                  <OutdoorParkingSVGMap
-                    lotId={lotId}
-                    floorId={currentFloor}
-                    selectedSlotId={selectedSpot?.id}
-                    className="w-full h-full"
-                    isStaff={isStaff}
-                    onSlotSelect={(slot) => {
-                      if (!slot) {
-                        setSelectedSpot(null);
-                        return;
-                      }
-                      setSelectedSpot({
-                        id: slot.id,
-                        floorName: 'Ngoài trời',
-                        zone: (slot.zoneName || slot.rowName || `Ngoài trời - Zone ${slot.zoneCode || ''}`).replace(/ngoài trời - zone/gi, 'Ngoài trời - Zone'),
-                        pricePer90Min: slot.isEV ? '35.000 đ' : '30.000 đ',
-                        isNearElevator: false,
-                        status: slot.status,
-                        vehicle: slot.vehicle,
-                      });
-                    }}
-                  />
-                ) : (
-                  <ParkingSVGMap
-                    lotId={lotId}
-                    floorId={currentFloor}
-                    selectedSlotId={selectedSpot?.id}
-                    className="w-full h-full"
-                    isStaff={isStaff}
-                    onSlotSelect={(slot) => {
-                      if (!slot) {
-                        setSelectedSpot(null);
-                        return;
-                      }
-                      const cleanId = cleanSlotCode(slot.id);
-                      const rawFName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
-                      const fName = formatFloorName(rawFName, slot.floorIndex ?? 0);
-                      const rowLabel = (slot.rowName || (slot.rowCode ? `zone ${slot.rowCode}` : 'zone A')).replace(/^Khu\s+/i, 'zone ');
-                      setSelectedSpot({
-                        id: cleanId,
-                        floorName: fName,
-                        zone: rowLabel,
-                        pricePer90Min: '30.000 đ',
-                        isNearElevator: slot.col <= 4,
-                        status: slot.status,
-                        vehicle: slot.vehicle,
-                      });
-                    }}
-                  />
-                )}
-              </div>
-            )}
+            {/* Chuyển đổi giữa Mô hình 3D và Bản vẽ 2D SVG qua LotMapViewer dùng chung */}
+            <LotMapViewer
+              viewMode={viewMode}
+              lotId={lotCode || lotId}
+              lotCode={facilityInfo?.code || lotCode}
+              lotName={facilityInfo?.name || lotName}
+              floorNumber={currentFloor}
+              selectedSlotId={selectedSpot?.id}
+              focusSlot={focusSlot}
+              theme={theme}
+              isStaff={isStaff}
+              slotStatusOverrides={effectiveSlotStatusOverrides}
+              className="w-full h-full"
+              onSlotSelect={(slot, kind) => {
+                if (!slot) {
+                  setSelectedSpot(null);
+                  return;
+                }
+                if (slot.status === 'unavailable') {
+                  return;
+                }
+
+                if (viewMode === '3d' || viewMode === 'sky') {
+                  if (slot.floorIndex !== undefined) {
+                    setCurrentFloor(slot.floorIndex);
+                  }
+                  const cleanId = cleanSlotCode(slot.id);
+                  const eff = resolveEffectiveSlotData(
+                    { status: slot.status, plate: slot.vehicle?.plate },
+                    effectiveSlotStatusOverrides,
+                    cleanId,
+                    slot.floorIndex ?? currentFloor
+                  );
+                  const rawFName = (kind === 'diagonal' || kind === 'outdoor')
+                    ? 'Ngoài trời'
+                    : (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                  const fName = (kind === 'diagonal' || kind === 'outdoor') ? 'Ngoài trời' : formatFloorName(rawFName, slot.floorIndex ?? 0);
+                  const rawRow = (slot.zoneName || slot.rowName || (slot.zoneCode || slot.rowCode ? `Zone ${slot.zoneCode || slot.rowCode}` : 'Zone A'))
+                    .replace(/\s*\([^)]*\)/g, '')
+                    .replace(/\s*[-–—].*$/, '')
+                    .replace(/^(khu|zone)\s+/i, '')
+                    .trim();
+                  const rowLabel = rawRow ? `Zone ${rawRow}` : 'Zone A';
+                  setSelectedSpot({
+                    id: cleanId,
+                    backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, slot.floorIndex ?? currentFloor ?? 0),
+                    slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                    floorName: fName,
+                    zone: rowLabel,
+                    pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
+                    isNearElevator: slot.col <= 4,
+                    status: eff?.status ?? slot.status,
+                    vehicle: eff?.status === 'available' ? null : slot.vehicle,
+                  });
+                  return;
+                }
+
+                if (kind === 'diagonal') {
+                  const cleanId = cleanSlotCode(slot.id);
+                  setSelectedSpot({
+                    id: cleanId,
+                    backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, 0),
+                    slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                    floorName: 'Ngoài trời',
+                    zone: slot.zoneName || `Zone ${slot.zoneCode || ''}`,
+                    pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
+                    isNearElevator: false,
+                    status: slot.status,
+                    vehicle: slot.vehicle,
+                  });
+                  return;
+                }
+
+                if (kind === 'underground') {
+                  if (slot.floorIndex !== undefined) {
+                    setCurrentFloor(slot.floorIndex);
+                  }
+                  const cleanId = cleanSlotCode(slot.id);
+                  const fName = formatFloorName(slot.floorName || (slot.floorIndex === 0 ? 'Tầng B1' : 'Tầng B2'), slot.floorIndex ?? 0);
+                  const zoneLetter = slot.zoneCode || slot.rowCode || 'A';
+                  const rowLabel = slot.rowName || slot.zoneName || `Khu ${zoneLetter}`;
+                  setSelectedSpot({
+                    id: cleanId,
+                    backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, slot.floorIndex ?? currentFloor ?? 0),
+                    slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                    floorName: fName,
+                    zone: rowLabel,
+                    pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
+                    isNearElevator: slot.col <= 4 || ((slot.rowCode === 'A' || slot.zoneCode === 'I') && Math.abs(slot.position?.x ?? 0) < 8),
+                    status: slot.status,
+                    vehicle: slot.vehicle,
+                  });
+                  return;
+                }
+
+                if (kind === 'outdoor') {
+                  const rawZone = (slot.zoneName || slot.rowName || (slot.zoneCode ? `Zone ${slot.zoneCode}` : 'Zone A'))
+                    .replace(/\s*\([^)]*\)/g, '')
+                    .replace(/\s*[-–—].*$/, '')
+                    .replace(/ngoài trời\s*-\s*zone/gi, '')
+                    .replace(/^(khu|zone)\s+/i, '')
+                    .trim();
+                  const cleanZone = rawZone ? `Zone ${rawZone}` : 'Zone A';
+                  setSelectedSpot({
+                    id: slot.id,
+                    backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, slot.id, 0),
+                    slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                    floorName: 'Ngoài trời',
+                    zone: cleanZone,
+                    pricePer90Min: slot.isEV ? '35.000 đ' : '30.000 đ',
+                    isNearElevator: false,
+                    status: slot.status,
+                    vehicle: slot.vehicle,
+                  });
+                  return;
+                }
+
+                const cleanId = cleanSlotCode(slot.id);
+                const rawFName = (floorList.find((f) => f.index === slot.floorIndex)?.label) || slot.floorName || `Tầng ${slot.floorIndex}`;
+                const fName = formatFloorName(rawFName, slot.floorIndex ?? 0);
+                const rawZone = (slot.rowName || (slot.rowCode ? `Zone ${slot.rowCode}` : 'Zone A'))
+                  .replace(/\s*\([^)]*\)/g, '')
+                  .replace(/\s*[-–—].*$/, '')
+                  .replace(/^(khu|zone)\s+/i, '')
+                  .trim();
+                const rowLabel = rawZone ? `Zone ${rawZone}` : 'Zone A';
+                setSelectedSpot({
+                  id: cleanId,
+                  backendSlotId: resolvePhysicalSlotIdFrom(physicalSlots, cleanId, slot.floorIndex ?? currentFloor ?? 0),
+                  slotType: isEvParkingSlot(slot) ? 'ev' : 'standard',
+                  floorName: fName,
+                  zone: rowLabel,
+                  pricePer90Min: '30.000 đ',
+                  isNearElevator: slot.col <= 4,
+                  status: slot.status,
+                  vehicle: slot.vehicle,
+                });
+              }}
+            />
 
           </div>
 
-          {/* Dòng chú thích, hướng dẫn và thông tin slot được chọn bên dưới */}
+          {/* Dòng chú thích, hướng dẫn bên dưới & thông tin ô đã chọn */}
           <MapLegend
             selectedSpot={selectedSpot}
             isStaff={isStaff}
@@ -620,9 +1452,17 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               setSelectedSpot(null);
               bus.emit('slot:clear-selection');
             }}
+            selectedSpotSchedules={selectedSpotSchedules}
+            scheduleDateLabel={scheduleDateLabel}
+            isLoadingSchedules={isLoadingSchedules}
+            isTimeFilterActive={isTimeFilterActive}
+            isConflictingWithFilter={isSelectedSpotConflicting}
           />
         </main>
       </div>
+
+      {/* Customers are warned before driving in while dynamic pricing applies (US-6.2) */}
+      {!isStaff && <DynamicPricingNotice lotId={facilityInfo?.id} />}
 
       {/* Modal xem chi tiết phiên gửi xe giống bên lịch sử khi nhấn Chi tiết */}
       {isDetailModalOpen && sessionForModal && (

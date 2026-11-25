@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, RotateCcw, Loader2 } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { CheckInOutMode, RecognitionState } from '@/services/api/checkin.service';
 
 export interface ActionBarProps {
@@ -7,6 +7,7 @@ export interface ActionBarProps {
   uiState: RecognitionState;
   canConfirm: boolean;
   isSubmitting: boolean;
+  confirmLabelOverride?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -16,8 +17,8 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   uiState,
   canConfirm,
   isSubmitting,
+  confirmLabelOverride,
   onConfirm,
-  onCancel,
 }) => {
   const isDisabled =
     uiState === 'empty' ||
@@ -26,7 +27,8 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     isSubmitting;
 
   const confirmButtonLabel =
-    mode === 'checkin' ? 'Xác nhận Check-in' : 'Xác nhận Check-out';
+    confirmLabelOverride ||
+    (mode === 'checkin' ? 'Xác nhận Check-in' : 'Xác nhận Check-out');
 
   return (
     <div className="mt-auto pt-1 flex items-center justify-end gap-2.5 shrink-0">

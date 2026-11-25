@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { formatNumber } from './dashboardData';
 
-// Biểu đồ SVG nhỏ cho dashboard chủ bãi (không dùng thư viện). Màu theo thứ tự cố định của bảng màu
-// phân loại, mỗi chế độ sáng / tối có bộ màu riêng; chữ luôn dùng màu chữ của giao diện, không dùng màu series.
+// Biểu đồ SVG nhỏ cho dashboard chủ bãi (không dùng thư viện). Màu lấy từ CSS tokens của SPACEIN;
+// chữ luôn dùng màu chữ của giao diện để đảm bảo độ tương phản ở cả chế độ sáng và tối.
 
 export interface Segment {
   key: string;
@@ -11,7 +11,7 @@ export interface Segment {
   color: string;
 }
 
-/** Trục y "đẹp": 4 vạch, mỗi vạch là số tròn × 10^n (182 → 0..200, 41 → 0..60, 7 → 0..8). */
+/** Tính mốc trên "đẹp" cho trục y chia 4 vạch (182 → 0..200, 41 → 0..60, 7 → 0..8). */
 const niceMax = (value: number): number => {
   if (value <= 4) return 4;
   const pow = 10 ** Math.floor(Math.log10(value / 4));
@@ -19,20 +19,27 @@ const niceMax = (value: number): number => {
   return step * pow * 4;
 };
 
-const Tooltip: React.FC<{ x: number; y: number; children: React.ReactNode }> = ({ x, y, children }) => (
-  <div
-    role="tooltip"
-    className="absolute z-10 pointer-events-none -translate-x-1/2 -translate-y-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-lg text-xs whitespace-nowrap"
-    style={{ left: `${x}%`, top: `${y}%` }}
-  >
-    {children}
-  </div>
-);
+/** Tooltip nổi khi di chuột trên điểm/cột dữ liệu; tự giới hạn vị trí ngang [12%, 88%] để không tràn khung. */
+const Tooltip: React.FC<{ x: number; y: number; children: React.ReactNode }> = ({ x, y, children }) => {
+  const safeX = Math.min(88, Math.max(12, x));
+  const safeY = Math.max(14, y);
+  return (
+    <div
+      role="tooltip"
+      className="absolute z-10 pointer-events-none -translate-x-1/2 -translate-y-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-lg text-xs whitespace-nowrap"
+      style={{ left: `${safeX}%`, top: `${safeY}%` }}
+    >
+      {children}
+    </div>
+  );
+};
 
+/** Ô/vạch màu nhỏ đi kèm chú giải hoặc tooltip. */
 const Swatch: React.FC<{ color: string; line?: boolean }> = ({ color, line }) => (
   <span className={`inline-block shrink-0 ${line ? 'w-3 h-0.5' : 'w-2.5 h-2.5 rounded-sm'}`} style={{ backgroundColor: color }} />
 );
 
+/** Danh sách chú giải màu sắc cho chuỗi dữ liệu biểu đồ. */
 export const Legend: React.FC<{ items: { label: string; color: string; value?: string }[]; line?: boolean }> = ({ items, line }) => (
   <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
     {items.map((i) => (
@@ -47,11 +54,19 @@ export const Legend: React.FC<{ items: { label: string; color: string; value?: s
 
 // ── Vòng tròn tỉ lệ ────────────────────────────────────────────────────
 
-export const DonutChart: React.FC<{ segments: Segment[]; centerValue: string; centerLabel: string; surface: string }> = ({
+/** Biểu đồ donut phân bổ chỗ đỗ kèm chú giải tương tác; hỗ trợ chế độ `compact` khi xếp 3 cột trên cùng một hàng. */
+export const DonutChart: React.FC<{
+  segments: Segment[];
+  centerValue: string;
+  centerLabel: string;
+  surface: string;
+  compact?: boolean;
+}> = ({
   segments,
   centerValue,
   centerLabel,
   surface,
+  compact = false,
 }) => {
   const [hover, setHover] = useState<string | null>(null);
   const total = segments.reduce((sum, s) => sum + s.value, 0);
@@ -63,8 +78,8 @@ export const DonutChart: React.FC<{ segments: Segment[]; centerValue: string; ce
   const active = segments.find((s) => s.key === hover);
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-5">
-      <div className="relative w-44 h-44 shrink-0">
+    <div className={compact ? 'flex flex-col items-center gap-3.5' : 'flex flex-col sm:flex-row items-center gap-5'}>
+      <div className={compact ? 'relative w-36 h-36 shrink-0' : 'relative w-44 h-44 shrink-0'}>
         <svg viewBox="0 0 180 180" className="w-full h-full -rotate-90" role="img" aria-label={`${centerLabel} ${centerValue}`}>
           <circle cx="90" cy="90" r={r} fill="none" stroke="var(--bg-surface-2)" strokeWidth="20" />
           {total > 0 &&
@@ -95,11 +110,13 @@ export const DonutChart: React.FC<{ segments: Segment[]; centerValue: string; ce
           <circle cx="90" cy="90" r="59" fill={surface} />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-3xl font-bold leading-none">{active ? formatNumber(active.value) : centerValue}</span>
+          <span className={`${compact ? 'text-2xl' : 'text-3xl'} font-bold leading-none tabular-nums`}>
+            {active ? formatNumber(active.value) : centerValue}
+          </span>
           <span className="text-xs text-[var(--text-muted)] mt-1">{active ? active.label : centerLabel}</span>
         </div>
       </div>
-      <ul className="flex-1 w-full space-y-2 text-sm">
+      <ul className={`flex-1 w-full ${compact ? 'space-y-1.5 text-xs' : 'space-y-2 text-sm'}`}>
         {segments.map((s) => (
           <li
             key={s.key}
@@ -134,8 +151,9 @@ export interface PairPoint {
 
 const W = 640;
 const H = 220;
-const PAD = { top: 12, right: 8, bottom: 26, left: 34 };
+const PAD = { top: 12, right: 28, bottom: 26, left: 42 };
 
+/** Trục y chia 4 khoảng đều cùng lưới ngang nét đứt cho biểu đồ cột/đường. */
 const YAxis: React.FC<{ max: number }> = ({ max }) => (
   <>
     {[0, 1, 2, 3, 4].map((i) => {
@@ -144,7 +162,7 @@ const YAxis: React.FC<{ max: number }> = ({ max }) => (
       return (
         <g key={i}>
           <line x1={PAD.left} x2={W - PAD.right} y1={y} y2={y} stroke="var(--border-main)" strokeWidth="1" strokeDasharray={i === 0 ? undefined : '2 4'} />
-          <text x={PAD.left - 6} y={y + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
+          <text x={PAD.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
             {formatNumber(Math.round(v))}
           </text>
         </g>
@@ -156,6 +174,7 @@ const YAxis: React.FC<{ max: number }> = ({ max }) => (
 /** Mỗi nhãn trục x cách nhau ít nhất `every` điểm để không chồng chữ. */
 const labelEvery = (count: number, maxLabels: number) => Math.max(1, Math.ceil(count / maxLabels));
 
+/** Biểu đồ cột đôi so sánh 2 chuỗi giá trị (ví dụ Lượt vào / Lượt ra theo giờ). */
 export const PairedBarChart: React.FC<{ data: PairPoint[]; colors: [string, string]; names: [string, string]; ariaLabel: string }> = ({
   data,
   colors,
@@ -188,38 +207,41 @@ export const PairedBarChart: React.FC<{ data: PairPoint[]; colors: [string, stri
   const point = hover === null ? null : data[hover];
 
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={ariaLabel}>
-        <YAxis max={max} />
-        {data.map((d, i) => {
-          const cx = PAD.left + band * i + band / 2;
-          return (
-            <g key={d.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-              <rect x={cx - band / 2} y={PAD.top} width={band} height={plotH} fill={hover === i ? 'var(--bg-surface-2)' : 'transparent'} />
-              {bar(cx - barW - 1, d.a, colors[0])}
-              {bar(cx + 1, d.b, colors[1])}
-              {i % every === 0 && (
-                <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
-                  {d.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      {point && hover !== null && (
-        <Tooltip x={((PAD.left + band * hover + band / 2) / W) * 100} y={(yOf(Math.max(point.a, point.b)) / H) * 100}>
-          <div className="font-semibold mb-0.5">{point.title ?? point.label}</div>
-          <div className="flex items-center gap-1.5"><Swatch color={colors[0]} />{names[0]}: <strong>{formatNumber(point.a)}</strong></div>
-          <div className="flex items-center gap-1.5"><Swatch color={colors[1]} />{names[1]}: <strong>{formatNumber(point.b)}</strong></div>
-        </Tooltip>
-      )}
+    <div className="px-2 sm:px-3">
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={ariaLabel}>
+          <YAxis max={max} />
+          {data.map((d, i) => {
+            const cx = PAD.left + band * i + band / 2;
+            return (
+              <g key={`${d.label}-${i}`} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+                <rect x={cx - band / 2} y={PAD.top} width={band} height={plotH} fill={hover === i ? 'var(--bg-surface-2)' : 'transparent'} />
+                {bar(cx - barW - 1, d.a, colors[0])}
+                {bar(cx + 1, d.b, colors[1])}
+                {i % every === 0 && (
+                  <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
+                    {d.label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+        {point && hover !== null && (
+          <Tooltip x={((PAD.left + band * hover + band / 2) / W) * 100} y={(yOf(Math.max(point.a, point.b)) / H) * 100}>
+            <div className="font-semibold mb-0.5">{point.title ?? point.label}</div>
+            <div className="flex items-center gap-1.5"><Swatch color={colors[0]} />{names[0]}: <strong>{formatNumber(point.a)}</strong></div>
+            <div className="flex items-center gap-1.5"><Swatch color={colors[1]} />{names[1]}: <strong>{formatNumber(point.b)}</strong></div>
+          </Tooltip>
+        )}
+      </div>
     </div>
   );
 };
 
 // ── Đường (theo ngày) ──────────────────────────────────────────────────
 
+/** Biểu đồ đường đôi theo ngày; tự vẽ điểm tròn cố định khi chỉ có 1 ngày và bảo vệ hover khi rỗng. */
 export const PairedLineChart: React.FC<{ data: PairPoint[]; colors: [string, string]; names: [string, string]; ariaLabel: string; surface: string }> = ({
   data,
   colors,
@@ -239,51 +261,66 @@ export const PairedLineChart: React.FC<{ data: PairPoint[]; colors: [string, str
   const point = hover === null ? null : data[hover];
 
   return (
-    <div className="relative">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto"
-        role="img"
-        aria-label={ariaLabel}
-        onMouseLeave={() => setHover(null)}
-        onMouseMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const x = ((e.clientX - box.left) / box.width) * W;
-          const i = step > 0 ? Math.round((x - PAD.left) / step) : 0;
-          setHover(Math.min(Math.max(i, 0), data.length - 1));
-        }}
-      >
-        <YAxis max={max} />
-        {hover !== null && <line x1={xOf(hover)} x2={xOf(hover)} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--text-muted)" strokeWidth="1" strokeDasharray="3 3" />}
-        <path d={path('a')} fill="none" stroke={colors[0]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        <path d={path('b')} fill="none" stroke={colors[1]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+    <div className="px-2 sm:px-3">
+      <div className="relative">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full h-auto"
+          role="img"
+          aria-label={ariaLabel}
+          onMouseLeave={() => setHover(null)}
+          onMouseMove={(e) => {
+            if (data.length === 0) return;
+            const box = e.currentTarget.getBoundingClientRect();
+            if (box.width <= 0) return;
+            const x = ((e.clientX - box.left) / box.width) * W;
+            const i = step > 0 ? Math.round((x - PAD.left) / step) : 0;
+            setHover(Math.min(Math.max(i, 0), data.length - 1));
+          }}
+        >
+          <YAxis max={max} />
+          {hover !== null && data.length > 0 && (
+            <line x1={xOf(hover)} x2={xOf(hover)} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--text-muted)" strokeWidth="1" strokeDasharray="3 3" />
+          )}
+          <path d={path('a')} fill="none" stroke={colors[0]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={path('b')} fill="none" stroke={colors[1]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          {data.length === 1 && hover === null && (
+            <>
+              <circle cx={xOf(0)} cy={yOf(data[0].a)} r="3.5" fill={colors[0]} stroke={surface} strokeWidth="1.5" />
+              <circle cx={xOf(0)} cy={yOf(data[0].b)} r="3.5" fill={colors[1]} stroke={surface} strokeWidth="1.5" />
+            </>
+          )}
+          {point && hover !== null && (
+            <>
+              <circle cx={xOf(hover)} cy={yOf(point.a)} r="4.5" fill={colors[0]} stroke={surface} strokeWidth="2" />
+              <circle cx={xOf(hover)} cy={yOf(point.b)} r="4.5" fill={colors[1]} stroke={surface} strokeWidth="2" />
+            </>
+          )}
+          {data.map((d, i) => {
+            const isLast = i === data.length - 1;
+            const showLabel = isLast || (i % every === 0 && data.length - 1 - i >= Math.ceil(every / 2));
+            return showLabel ? (
+              <text key={`${d.label}-${i}`} x={xOf(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
+                {d.label}
+              </text>
+            ) : null;
+          })}
+        </svg>
         {point && hover !== null && (
-          <>
-            <circle cx={xOf(hover)} cy={yOf(point.a)} r="4.5" fill={colors[0]} stroke={surface} strokeWidth="2" />
-            <circle cx={xOf(hover)} cy={yOf(point.b)} r="4.5" fill={colors[1]} stroke={surface} strokeWidth="2" />
-          </>
+          <Tooltip x={(xOf(hover) / W) * 100} y={(yOf(Math.max(point.a, point.b)) / H) * 100 - 3}>
+            <div className="font-semibold mb-0.5">{point.title ?? point.label}</div>
+            <div className="flex items-center gap-1.5"><Swatch color={colors[0]} />{names[0]}: <strong>{formatNumber(point.a)}</strong></div>
+            <div className="flex items-center gap-1.5"><Swatch color={colors[1]} />{names[1]}: <strong>{formatNumber(point.b)}</strong></div>
+          </Tooltip>
         )}
-        {data.map((d, i) =>
-          i % every === 0 || i === data.length - 1 ? (
-            <text key={d.label} x={xOf(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
-              {d.label}
-            </text>
-          ) : null
-        )}
-      </svg>
-      {point && hover !== null && (
-        <Tooltip x={(xOf(hover) / W) * 100} y={(yOf(Math.max(point.a, point.b)) / H) * 100 - 3}>
-          <div className="font-semibold mb-0.5">{point.title ?? point.label}</div>
-          <div className="flex items-center gap-1.5"><Swatch color={colors[0]} />{names[0]}: <strong>{formatNumber(point.a)}</strong></div>
-          <div className="flex items-center gap-1.5"><Swatch color={colors[1]} />{names[1]}: <strong>{formatNumber(point.b)}</strong></div>
-        </Tooltip>
-      )}
+      </div>
     </div>
   );
 };
 
 // ── Thanh xếp chồng (theo tầng) ────────────────────────────────────────
 
+/** Thanh phân bổ xếp chồng nhiều phân đoạn theo tỷ lệ (dùng cho bảng theo tầng). */
 export const StackedBar: React.FC<{ segments: Segment[]; label: string }> = ({ segments, label }) => {
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const visible = segments.filter((s) => s.value > 0);
@@ -297,16 +334,19 @@ export const StackedBar: React.FC<{ segments: Segment[]; label: string }> = ({ s
   );
 };
 
-/** Thanh tiến độ: đang dùng / tổng. */
-export const Meter: React.FC<{ value: number; total: number; color: string; label: string }> = ({ value, total, color, label }) => (
-  <div
-    className="h-2 w-full rounded-full bg-[var(--bg-surface-2)] overflow-hidden"
-    role="meter"
-    aria-label={label}
-    aria-valuemin={0}
-    aria-valuemax={total}
-    aria-valuenow={value}
-  >
-    <div className="h-full rounded-full" style={{ width: `${total > 0 ? (value / total) * 100 : 0}%`, backgroundColor: color }} />
-  </div>
-);
+/** Thanh tiến độ chuẩn ARIA `role="meter"`; kẹp phần trăm trong [0%, 100%]. */
+export const Meter: React.FC<{ value: number; total: number; color: string; label: string }> = ({ value, total, color, label }) => {
+  const pct = total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0;
+  return (
+    <div
+      className="h-2 w-full rounded-full bg-[var(--bg-surface-2)] overflow-hidden"
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={value}
+    >
+      <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
+    </div>
+  );
+};

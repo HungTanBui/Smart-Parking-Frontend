@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   MapPin,
   Car,
@@ -19,52 +20,127 @@ import {
   Phone,
   CreditCard,
   Layers,
+  Shuffle,
+  AlertCircle,
 } from 'lucide-react';
 import { ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
+import type { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
 import { NavigationService } from '@/services/api/navigation.service';
 import { useUserStore } from '@/stores/useUserStore';
 
 interface LotDetailSidebarProps {
   selectedSpotId?: string;
   onBookSpot?: (spotId: string) => void;
+  onBookRandomSpot?: () => void;
+  monthlyBookingPath?: string;
   activeTab: 'overview' | 'pricing';
   onTabChange: (tab: 'overview' | 'pricing') => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   facilityInfo?: ParkingFacilityInfoDto | null;
+  /** Current lot pricing loaded from Parking API; null indicates unavailable. */
+  pricing?: LotPricingPolicy | null;
   onBack?: () => void;
   isStaff?: boolean;
+  isGuest?: boolean;
+  /** Time-filtered slot availability summary when the map time filter is active. */
+  filteredAvailability?: {
+    availableCount: number;
+    totalCapacity: number;
+    windowLabel: string;
+  } | null;
 }
 
 export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   selectedSpotId = 'Chưa chọn',
   onBookSpot,
+  onBookRandomSpot,
+  monthlyBookingPath,
   activeTab,
   onTabChange,
   isCollapsed = false,
   onToggleCollapse,
   facilityInfo,
+  pricing,
   onBack,
   isStaff = false,
+  isGuest: isGuestProp,
+  filteredAvailability = null,
 }) => {
   const userRole = useUserStore((s) => s.role);
+  const isLoggedIn = useUserStore((s) => s.isLoggedIn);
+  const isGuest = isGuestProp !== undefined ? isGuestProp : (isLoggedIn ? userRole === 'guest' : false);
+  const pricingUnavailable = pricing === null;
+  const graceMinutes = pricing?.graceMinutes ?? 15;
+  const firstBlockMinutes = pricing?.firstBlockMinutes ?? 90;
+  const firstBlockPrice = pricing?.firstBlockPrice ?? 30000;
+  const hourlyPrice = pricing?.hourlyPrice ?? 10000;
+  const extendedBlockHours = Math.max(1, Math.round((pricing?.extendedBlockMinutes ?? 720) / 60));
+  const extendedBlockPrice = pricing?.extendedBlockPrice ?? 75000;
+  const monthlyFee = pricing
+    ? pricing.monthlyFee > 0
+      ? pricing.monthlyFee
+      : null
+    : pricing === undefined
+      ? 1600000
+      : null;
   const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
-  // Dữ liệu fallback chuẩn từ database nếu API đang tải
-  const lotName = facilityInfo?.name || 'Bãi xe nhiều tầng A';
-  const lotAddress = facilityInfo?.address || (lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor') ? '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam' : '332 Tô Hiến Thành, Diên Hồng, Hồ Chí Minh 700000, Việt Nam');
-  const totalCapacity = facilityInfo?.totalCapacity || 401;
-  const availableSlots = facilityInfo?.availableSlots ?? 86;
-  const occupiedSlots = facilityInfo?.occupiedSlots ?? 195;
-  const reservedSlots = facilityInfo?.reservedSlots ?? 99;
-  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 21;
-  const totalFloors = facilityInfo?.totalFloors || 4;
-  const width = facilityInfo?.width || 86;
-  const depth = facilityInfo?.depth || 42;
-  const floorHeight = facilityInfo?.floorHeight || 3.8;
-  const lotImage = facilityInfo?.imageUrl || '/parking_cctv.jpg';
+  const isLoadingFacility = !facilityInfo;
+  const lotName = facilityInfo?.name || '';
+  const lotAddress = facilityInfo?.address || '';
+  const isDiagonal =
+    lotName.includes('ngoài trời D') ||
+    lotName.toLowerCase().includes('diagonal') ||
+    facilityInfo?.code === 'lot-diagonal' ||
+    facilityInfo?.code === 'lot-d';
+  const isUnderground =
+    lotName.includes('ngầm') ||
+    lotName.endsWith(' C') ||
+    lotName.toLowerCase().includes('underground') ||
+    facilityInfo?.code === 'lot-underground' ||
+    facilityInfo?.code === 'lot-c';
+  const isOutdoor =
+    !isDiagonal &&
+    (lotName.includes('ngoài trời') ||
+      lotName.endsWith(' B') ||
+      lotName.toLowerCase().includes('outdoor') ||
+      facilityInfo?.code === 'lot-outdoor');
+  const isCentral =
+    !isDiagonal &&
+    !isUnderground &&
+    !isOutdoor &&
+    Boolean(
+      facilityInfo &&
+        (facilityInfo.code === 'bai-xe-nguyen-hue' ||
+          facilityInfo.code === 'lot-central' ||
+          facilityInfo.code === 'lot-a' ||
+          lotName.includes('nhiều tầng'))
+    );
+  const totalCapacity = facilityInfo?.totalCapacity ?? 0;
+  const availableSlots = facilityInfo?.availableSlots ?? 0;
+  const occupiedSlots = facilityInfo?.occupiedSlots ?? 0;
+  const reservedSlots = facilityInfo?.reservedSlots ?? 0;
+  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 0;
+  const totalFloors = facilityInfo?.totalFloors ?? 0;
+  const width = facilityInfo?.width ?? 0;
+  const depth = facilityInfo?.depth ?? 0;
+  const floorHeight = facilityInfo?.floorHeight ?? 0;
+  const lotImage =
+    facilityInfo?.imageUrl ||
+    (isDiagonal
+      ? '/lot-outdoor-d.jpg'
+      : isUnderground
+        ? '/lot-underground.jpg'
+        : isOutdoor
+          ? '/lot-outdoor-b.jpg'
+          : isCentral
+            ? '/parking_cctv.jpg'
+            : '');
   const rating = facilityInfo?.rating ?? 5.0;
   const reviewCount = facilityInfo?.reviewCount ?? 0;
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const hasVisibleImage = Boolean(lotImage && failedImageUrl !== lotImage);
   const [isSaved, setIsSaved] = useState(false);
   const [isCopiedShare, setIsCopiedShare] = useState(false);
   const [isFloorsExpanded, setIsFloorsExpanded] = useState(true);
@@ -80,57 +156,106 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   const maintPercent = totalCapacity > 0 ? Math.round((maintenanceSlots / totalCapacity) * 100) : 0;
 
   return (
-    <div className="relative h-full shrink-0 flex z-30">
-      <aside
-        className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${isCollapsed
-          ? 'w-0 opacity-0 border-r-0 pointer-events-none'
-          : 'w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)]'
-          }`}
+    <>
+      {/* Mobile Drawer Backdrop when open */}
+      {!isCollapsed && (
+        <div
+          onClick={onToggleCollapse}
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden transition-opacity"
+          aria-hidden="true"
+        />
+      )}
+
+      <div
+        className={`${
+          isCollapsed
+            ? 'hidden lg:flex'
+            : 'fixed inset-x-0 bottom-15 lg:bottom-0 top-15 z-50 flex flex-col justify-end lg:static lg:inset-auto'
+        } lg:relative lg:h-full lg:shrink-0 lg:flex lg:z-30`}
       >
-      {/* Scrollable Content */}
-      <div className="w-[410px] xl:w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
-        {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
-        <div>
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <h2 className="text-2xl font-semibold text-[var(--text-main)] tracking-tight truncate min-w-0">
-              {lotName}
-            </h2>
-            {!isEffectiveStaff && onBack && (
-              <button
-                onClick={onBack}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer"
-                title="Quay lại"
-              >
-                <ArrowLeft size={14} />
-                <span>Quay lại</span>
-              </button>
-            )}
-          </div>
+        <aside
+          className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${
+            isCollapsed
+              ? 'w-0 opacity-0 border-r-0 pointer-events-none'
+              : 'w-full max-w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)] rounded-t-2xl lg:rounded-none shadow-2xl lg:shadow-none'
+          }`}
+        >
+          {/* Scrollable Content */}
+          <div className="w-full max-w-full lg:max-w-[410px] xl:max-w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
+            {/* Mobile sheet handle bar */}
+            <div className="w-10 h-1 bg-[var(--border-main)] rounded-full mx-auto -mt-1 mb-1 lg:hidden shrink-0" />
+            {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                {isLoadingFacility ? (
+                  <div
+                    className="h-7 w-48 rounded-lg bg-[var(--bg-surface-2)] animate-pulse"
+                    aria-label="Đang tải thông tin bãi xe"
+                  />
+                ) : (
+                  <h2 className="text-2xl font-semibold text-[var(--text-main)] tracking-tight truncate min-w-0">
+                    {lotName}
+                  </h2>
+                )}
+                <div className="flex items-center gap-2">
+                  {!isEffectiveStaff && onBack && (
+                    <button
+                      onClick={onBack}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer"
+                      title="Quay lại trang tìm bãi"
+                    >
+                      <ArrowLeft size={14} />
+                      <span>Quay lại</span>
+                    </button>
+                  )}
+                  {onToggleCollapse && (
+                    <button
+                      type="button"
+                      onClick={onToggleCollapse}
+                      className="lg:hidden p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors cursor-pointer shrink-0"
+                      title="Đóng thông tin bãi"
+                      aria-label="Đóng thông tin bãi"
+                    >
+                      <X size={18} />
+                    </button>
+                  )}
+                </div>
+              </div>
 
 
           {/* Ảnh bãi xe nằm giữa dòng địa chỉ và dòng đánh giá */}
           <div
-            className="relative w-full h-44 rounded-2xl overflow-hidden group cursor-pointer border border-[var(--border-main)] bg-[var(--bg-surface-3)] mt-2.5 mb-2.5 shadow-xs"
-            onClick={() => setIsImageModalOpen(true)}
-            title="Nhấn để phóng to ảnh bãi xe"
+            className={`relative w-full h-44 rounded-2xl overflow-hidden border border-[var(--border-main)] bg-[var(--bg-surface-3)] mt-2.5 mb-2.5 shadow-xs ${
+              hasVisibleImage ? 'group cursor-pointer' : ''
+            }`}
+            onClick={() => {
+              if (hasVisibleImage) setIsImageModalOpen(true);
+            }}
+            title={hasVisibleImage ? 'Nhấn để phóng to ảnh bãi xe' : undefined}
           >
-            <img
-              src={lotImage}
-              alt={lotName}
-              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/parking_cctv.jpg';
-              }}
-            />
+            {hasVisibleImage ? (
+              <>
+                <img
+                  src={lotImage}
+                  alt={lotName}
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  onError={() => setFailedImageUrl(lotImage)}
+                />
 
-            {/* Gradient che tối chân ảnh tạo độ tương phản */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
+                {/* Gradient che tối chân ảnh tạo độ tương phản */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
 
-            {/* Nút phóng to ở góc dưới phải */}
-            <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/65 text-white text-[11px] font-medium backdrop-blur-md border border-white/10 group-hover:bg-black/80 transition-colors">
-              <Maximize2 size={12} />
-              <span>Phóng to</span>
-            </div>
+                {/* Nút phóng to ở góc dưới phải */}
+                <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/65 text-white text-[11px] font-medium backdrop-blur-md border border-white/10 group-hover:bg-black/80 transition-colors">
+                  <Maximize2 size={12} />
+                  <span>Phóng to</span>
+                </div>
+              </>
+            ) : (
+              <div className="w-full h-full bg-[var(--bg-surface-2)] flex items-center justify-center text-xs text-[var(--text-muted)]">
+                {lotImage ? 'Không thể tải hình ảnh bãi xe' : 'Đang tải hình ảnh bãi xe...'}
+              </div>
+            )}
           </div>
 
           {/* Dòng đánh giá - Ẩn đối với tài khoản nhân viên (Staff) */}
@@ -152,9 +277,9 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                         size={13}
                         className={
                           isFull
-                            ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                            ? 'fill-[var(--status-res)] text-[var(--status-res-text)]'
                             : isHalf
-                              ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                              ? 'fill-[var(--status-res)]/50 text-[var(--status-res-text)]'
                               : 'text-[var(--text-dim)]/30'
                         }
                       />
@@ -268,12 +393,24 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
               <MapPin size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold text-[var(--text-main)] leading-snug">
-                  {lotAddress}
+                  {isLoadingFacility ? (
+                    <span className="inline-block h-4 w-52 rounded bg-[var(--bg-surface-2)] animate-pulse" />
+                  ) : (
+                    lotAddress
+                  )}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  {lotName.includes('ngoài trời') || lotName.endsWith(' B') || lotName.toLowerCase().includes('outdoor')
-                    ? 'Nhiêu Lộc, TP. Hồ Chí Minh • Bãi xe ngoài trời'
-                    : 'Diên Hồng, TP. Hồ Chí Minh • Tòa nhà đỗ xe'}
+                  {isLoadingFacility
+                    ? 'Đang tải thông tin địa điểm...'
+                    : isDiagonal
+                      ? 'Thủ Đức, TP. Hồ Chí Minh • Bãi xe ngoài trời'
+                      : isOutdoor
+                        ? 'Nhiêu Lộc, TP. Hồ Chí Minh • Bãi xe ngoài trời'
+                        : isUnderground
+                          ? 'Quận 1, TP. Hồ Chí Minh • Bãi xe ngầm'
+                          : isCentral
+                            ? 'Diên Hồng, TP. Hồ Chí Minh • Tòa nhà đỗ xe'
+                            : 'TP. Hồ Chí Minh'}
                 </div>
               </div>
             </div>
@@ -294,6 +431,14 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
             <div className="py-3.5 flex items-start gap-3">
               <Car size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0 space-y-2">
+                {filteredAvailability && (
+                  <div className="px-2.5 py-1.5 rounded-lg bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[11px] font-bold text-[var(--primary)] flex items-center justify-between gap-2">
+                    <span>Theo khung giờ ({filteredAvailability.windowLabel})</span>
+                    <span>
+                      {filteredAvailability.availableCount}/{filteredAvailability.totalCapacity} chỗ trống
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <div className="text-sm font-bold text-[var(--text-main)]">
                     <span className="text-base font-black text-[var(--primary)]">{availableSlots}</span>
@@ -305,7 +450,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 </div>
 
                 {/* Thanh tiến độ 4 màu */}
-                <div className="w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-surface-2)]">
+                <div className="slot-status-palette w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-surface-2)]">
                   <div style={{ width: `${availPercent}%` }} className="bg-[var(--status-avail)] h-full" title={`Còn trống: ${availableSlots}`} />
                   <div style={{ width: `${occPercent}%` }} className="bg-[var(--status-occ)] h-full" title={`Đang đỗ: ${occupiedSlots}`} />
                   <div style={{ width: `${resPercent}%` }} className="bg-[var(--status-res)] h-full" title={`Đã đặt trước: ${reservedSlots}`} />
@@ -313,7 +458,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 </div>
 
                 {/* 4 trạng thái nhỏ gọn */}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] pt-0.5">
+                <div className="slot-status-palette grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] pt-0.5">
                   <div className="flex items-center justify-between text-[var(--text-muted)]">
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[var(--status-avail)] shrink-0" />
@@ -356,10 +501,21 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-sm font-bold text-[var(--text-main)]">
-                      30.000 đ <span className="text-xs font-normal text-[var(--text-muted)]">/ 90 phút đầu</span>
+                      {pricingUnavailable ? (
+                        'Đang cập nhật bảng giá'
+                      ) : (
+                        <>
+                          {firstBlockPrice.toLocaleString('vi-VN')} đ{' '}
+                          <span className="text-xs font-normal text-[var(--text-muted)]">/ {firstBlockMinutes} phút đầu</span>
+                        </>
+                      )}
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Miễn phí dưới 15 phút • Vé tháng từ 1.600.000 đ
+                      {pricingUnavailable
+                        ? 'Vui lòng tải lại hoặc liên hệ bãi đỗ xe để biết mức giá hiện tại'
+                        : monthlyFee !== null
+                          ? `Miễn phí dưới ${graceMinutes} phút • Vé tháng từ ${monthlyFee.toLocaleString('vi-VN')} đ`
+                          : `Miễn phí dưới ${graceMinutes} phút • Vé tháng chưa khả dụng`}
                     </div>
                   </div>
                   <ChevronRight size={16} className="text-[var(--text-dim)] group-hover:text-[var(--primary)] transition-colors shrink-0" />
@@ -456,20 +612,26 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 
               <div className="space-y-1.5 pl-6">
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[var(--text-muted)] font-medium">Dưới 15 phút đầu:</span>
-                  <span className="font-bold text-[var(--status-avail)]">Miễn phí</span>
+                  <span className="text-[var(--text-muted)] font-medium">Dưới {graceMinutes} phút đầu:</span>
+                  <span className="font-bold text-[var(--status-avail-text)]">Miễn phí</span>
                 </div>
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[var(--text-muted)] font-medium">90 phút đầu tiên:</span>
-                  <span className="font-bold text-[var(--text-main)]">30.000 đ</span>
+                  <span className="text-[var(--text-muted)] font-medium">{firstBlockMinutes} phút đầu tiên:</span>
+                  <span className="font-bold text-[var(--text-main)]">
+                    {pricingUnavailable ? 'Đang cập nhật' : `${firstBlockPrice.toLocaleString('vi-VN')} đ`}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between py-1">
                   <span className="text-[var(--text-muted)] font-medium">Từ giờ thứ 2 trở đi:</span>
-                  <span className="font-bold text-[var(--text-main)]">+10.000 đ/giờ</span>
+                  <span className="font-bold text-[var(--text-main)]">
+                    {pricingUnavailable ? 'Đang cập nhật' : `+${hourlyPrice.toLocaleString('vi-VN')} đ/giờ`}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between py-1">
                   <span className="text-[var(--text-muted)] font-medium">Gửi qua đêm (sau 24h):</span>
-                  <span className="font-bold text-[var(--text-main)]">+75.000 đ/12h</span>
+                  <span className="font-bold text-[var(--text-main)]">
+                    {pricingUnavailable ? 'Đang cập nhật' : `+${extendedBlockPrice.toLocaleString('vi-VN')} đ/${extendedBlockHours}h`}
+                  </span>
                 </div>
               </div>
             </div>
@@ -489,25 +651,42 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
               <div className="pl-6 space-y-2">
                 <div className="flex items-baseline justify-between">
                   <span className="font-medium text-[var(--text-muted)]">Vé tháng xe ô tô:</span>
-                  <span className="text-base font-black text-[var(--primary)]">1.600.000 đ<span className="text-[11px] font-normal text-[var(--text-muted)]">/tháng</span></span>
+                  <span className="text-base font-black text-[var(--primary)]">
+                    {monthlyFee !== null ? (
+                      <>
+                        {monthlyFee.toLocaleString('vi-VN')} đ
+                        <span className="text-[11px] font-normal text-[var(--text-muted)]">/tháng</span>
+                      </>
+                    ) : (
+                      'Chưa cấu hình giá'
+                    )}
+                  </span>
                 </div>
                 <div className="space-y-1 text-[11px] text-[var(--text-muted)]">
                   <div className="flex items-center gap-1.5">
-                    <Check size={13} className="text-[var(--status-avail)] shrink-0" />
+                    <Check size={13} className="text-[var(--status-avail-text)] shrink-0" />
                     <span>Ra vào bãi xe không giới hạn 24/7</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Check size={13} className="text-[var(--status-avail)] shrink-0" />
+                    <Check size={13} className="text-[var(--status-avail-text)] shrink-0" />
                     <span>Giá cố định, không phụ thu giờ cao điểm</span>
                   </div>
                 </div>
+                {monthlyBookingPath && !isEffectiveStaff && (
+                  <Link
+                    to={monthlyBookingPath}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--primary-soft)] px-3 text-xs font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    Đặt vé tháng
+                  </Link>
+                )}
               </div>
             </div>
 
             {/* 3. Phụ thu điều tiết */}
             <div className="py-3.5 space-y-2.5">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={16} className="text-[var(--status-res)]" />
+                <ShieldCheck size={16} className="text-[var(--status-res-text)]" />
                 <span className="text-sm font-bold text-[var(--text-main)]">Phụ thu phát sinh</span>
               </div>
 
@@ -517,17 +696,8 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                     <div className="text-[var(--text-main)] font-medium">Khung giờ cao điểm</div>
                     <div className="text-[10px] text-[var(--text-muted)]">07:00–09:00 & 17:00–19:00 (T2–T6)</div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res)] bg-[var(--status-res)]/15">
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res-text)] bg-[var(--status-res)]/15">
                     +20%
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <div>
-                    <div className="text-[var(--text-main)] font-medium">Bãi xe gần đầy</div>
-                    <div className="text-[10px] text-[var(--text-muted)]">Khi ô trống còn lại dưới 15%</div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res)] bg-[var(--status-res)]/15">
-                    +30%
                   </span>
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] italic pt-1">
@@ -540,7 +710,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
       </div>
 
       {/* Sticky Bottom Booking Section - Ẩn đối với tài khoản nhân viên (Staff) */}
-      {!isStaff && (
+      {!isEffectiveStaff && (
       <div className="p-4 border-t border-[var(--border-main)] bg-[var(--bg-surface-2)] space-y-3 shrink-0">
         <div className="flex items-center justify-between text-xs">
           <div>
@@ -557,15 +727,31 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => onBookSpot?.(selectedSpotId)}
-          className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
-        >
-          <Car size={18} />
-          Tiếp tục đặt chỗ này
-        </button>
+        {isGuest ? (
+          <div className="space-y-2">
+            <div className="text-[11px] text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 font-medium">
+              <AlertCircle size={14} className="shrink-0" />
+              <span>Khách vãng lai được cấp ô ngẫu nhiên khi đặt chỗ. Đăng nhập để chọn ô này.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => (onBookRandomSpot ? onBookRandomSpot() : onBookSpot?.(selectedSpotId))}
+              className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+            >
+              <Shuffle size={18} />
+              Đặt ô ngẫu nhiên tại bãi
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => onBookSpot?.(selectedSpotId)}
+            className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+          >
+            <Car size={18} />
+            Tiếp tục đặt chỗ này
+          </button>
+        )}
       </div>
-
       )}
 
       {/* Lightbox Modal xem ảnh bãi xe phóng to */}
@@ -611,9 +797,9 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                       size={12}
                       className={
                         starIndex <= Math.floor(rating)
-                          ? 'fill-[var(--status-res)] text-[var(--status-res)]'
+                          ? 'fill-[var(--status-res)] text-[var(--status-res-text)]'
                           : starIndex <= Math.ceil(rating)
-                            ? 'fill-[var(--status-res)]/50 text-[var(--status-res)]'
+                            ? 'fill-[var(--status-res)]/50 text-[var(--status-res-text)]'
                             : 'text-[var(--text-dim)]/30'
                       }
                     />
@@ -628,11 +814,11 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
       )}
     </aside>
 
-    {/* Nút thu gọn / mở rộng ở giữa cạnh phải của sidebar card */}
+    {/* Nút thu gọn / mở rộng ở giữa cạnh phải của sidebar card (chỉ hiện trên desktop) */}
     {onToggleCollapse && (
       <button
         onClick={onToggleCollapse}
-        className="absolute top-1/2 -translate-y-1/2 left-full z-40 flex items-center justify-center w-6 h-12 rounded-r-xl border border-l-0 border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)] shadow-md transition-all cursor-pointer"
+        className="hidden lg:flex absolute top-1/2 -translate-y-1/2 left-full z-40 items-center justify-center w-6 h-12 rounded-r-xl border border-l-0 border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)] shadow-md transition-all cursor-pointer"
         title={isCollapsed ? 'Mở rộng thông tin tòa nhà' : 'Thu gọn thông tin tòa nhà (Mở rộng bản đồ)'}
         aria-label={isCollapsed ? 'Mở rộng thông tin tòa nhà' : 'Thu gọn thông tin tòa nhà'}
       >
@@ -640,6 +826,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
       </button>
     )}
   </div>
+  </>
 );
 };
 

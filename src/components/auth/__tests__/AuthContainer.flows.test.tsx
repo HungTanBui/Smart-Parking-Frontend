@@ -190,7 +190,7 @@ describe('AuthContainer – remaining flows (AAA Pattern)', () => {
       typeOtp('123456');
 
       // Assert
-      await waitFor(() => expect(path()).toBe('/find'), { timeout: 3000 });
+      await waitFor(() => expect(path()).toBe('/'), { timeout: 3000 });
     });
 
     it.each([
@@ -338,7 +338,7 @@ describe('AuthContainer – remaining flows (AAA Pattern)', () => {
       signIn();
 
       // Assert
-      await waitFor(() => expect(path()).toBe('/find'), { timeout: 3000 });
+      await waitFor(() => expect(path()).toBe('/'), { timeout: 3000 });
       expect(onClose).toHaveBeenCalledOnce();
     });
 
@@ -358,11 +358,11 @@ describe('AuthContainer – remaining flows (AAA Pattern)', () => {
 
     it.each([
       ['', 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.'],
-      ['Email is not verified', 'Tài khoản chưa được kích hoạt email. Vui lòng xác thực mã OTP.'],
-      ['Invalid credentials', 'Email hoặc mật khẩu không chính xác.'],
-    ])('should translate the sign-in error "%s"', async (reason, shown) => {
+      ['AUTH_EMAIL_NOT_VERIFIED', 'Tài khoản chưa được kích hoạt email. Vui lòng xác thực mã OTP.'],
+      ['AUTH_INVALID_CREDENTIALS', 'Email hoặc mật khẩu không chính xác.'],
+    ])('should translate the sign-in error "%s"', async (code, shown) => {
       // Arrange
-      (authService.login as any).mockRejectedValueOnce(new Error(reason));
+      (authService.login as any).mockRejectedValueOnce(Object.assign(new Error(''), { code }));
       renderAuth();
 
       // Act

@@ -1,4 +1,3 @@
-import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -6,17 +5,30 @@ import OutdoorParkingSVGMap from '../OutdoorParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 
-vi.mock('@/services/api/parking-spot.service', () => ({
-  ParkingSpotService: {
-    getSlots: vi.fn(),
-  },
-  STATUS_ENUM_TO_STRING: {
+vi.mock('@/services/api/parking-spot.service', async () => {
+  const actual = await vi.importActual<any>('@/services/api/parking-spot.service');
+  const mockStatusMap: Record<any, any> = {
     0: 'available',
     1: 'occupied',
     2: 'reserved',
     3: 'maintenance',
-  },
-}));
+    Occupied: 'occupied',
+    occupied: 'occupied',
+    Reserved: 'reserved',
+    reserved: 'reserved',
+    Available: 'available',
+    available: 'available',
+  };
+  return {
+    ...actual,
+    ParkingSpotService: {
+      ...actual.ParkingSpotService,
+      getSlots: vi.fn(),
+    },
+    STATUS_ENUM_TO_STRING: mockStatusMap,
+    normalizeSlotStatus: (s: any) => mockStatusMap[s] ?? actual.normalizeSlotStatus(s),
+  };
+});
 
 vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
 
@@ -45,6 +57,9 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
 
     // SVG root and canvas surface
     expect(container.querySelector('svg[aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"]')).toBeInTheDocument();
+    // role=img would hide the slot buttons (axe nested-interactive)
+    expect(container.querySelector('svg[role="group"][aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời B"]')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Ô B/ }).length).toBeGreaterThan(0);
     expect(container.querySelector('[data-lot-surface="true"]')).toBeInTheDocument();
 
     // Check key slots
@@ -56,7 +71,7 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
     expect(container.querySelectorAll('[data-parking-slot="true"]')).toHaveLength(232);
 
     // Gate and Zone markers
-    expect(screen.getByText('XE ĐIỆN')).toBeInTheDocument();
+    expect(screen.queryByText('XE ĐIỆN')).not.toBeInTheDocument();
     expect(screen.getAllByText('WC')).toHaveLength(2);
     expect(screen.getByText(/lối vào/i)).toBeInTheDocument();
     expect(screen.getByText(/lối ra/i)).toBeInTheDocument();
@@ -259,5 +274,59 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
       // Assert
       expect(guideLine(container)).not.toBeInTheDocument();
     });
+  });
+
+  it('renders zoom controls and handles zoom and pan', () => {
+    // Arrange & Act
+    const { container } = render(<OutdoorParkingSVGMap lotId="lot-outdoor" floorId={null} />);
+    const mapWrapper = container.querySelector('#arch-map-wrapper') as HTMLElement;
+    const transformContainer = mapWrapper.querySelector('div.w-full.h-full') as HTMLElement;
+    const zoomInBtn = screen.getByTitle('Phóng to bản đồ');
+    const zoomOutBtn = screen.getByTitle('Thu nhỏ bản đồ');
+    const resetBtn = screen.getByTitle('Khôi phục góc nhìn chuẩn');
+
+    // Default 100%: cursor is default, buttons disabled
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
+    expect(mapWrapper.style.cursor).toBe('default');
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Attempt to drag at 100% zoom (mouse drag) - should not pan
+    fireEvent.mouseDown(mapWrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(mapWrapper, { clientX: 150, clientY: 150, movementX: 50, movementY: 50 });
+    fireEvent.mouseUp(mapWrapper);
+
+    // Assert: Pan offset remains 0px, 0px
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Attempt touch drag at 100% zoom - should not pan
+    fireEvent.touchStart(mapWrapper, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchMove(mapWrapper, { touches: [{ clientX: 160, clientY: 180 }] });
+    fireEvent.touchEnd(mapWrapper);
+
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Zoom In to 125%
+    fireEvent.click(zoomInBtn);
+    expect(screen.getByText('125%')).toBeInTheDocument();
+    expect(zoomOutBtn).not.toBeDisabled();
+    expect(resetBtn).not.toBeDisabled();
+    expect(mapWrapper.style.cursor).toBe('grab');
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1.25)');
+
+    // Now drag with mouse when zoomed in - should pan
+    fireEvent.mouseDown(mapWrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(mapWrapper, { clientX: 150, clientY: 170, movementX: 50, movementY: 70 });
+
+    expect(transformContainer.style.transform).toBe('translate(50px, 70px) scale(1.25)');
+
+    fireEvent.mouseUp(mapWrapper);
+
+    // Reset zoom
+    fireEvent.click(resetBtn);
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(zoomOutBtn).toBeDisabled();
+    expect(resetBtn).toBeDisabled();
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
   });
 });

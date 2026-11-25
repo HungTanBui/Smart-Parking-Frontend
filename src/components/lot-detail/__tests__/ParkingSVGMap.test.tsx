@@ -1,5 +1,4 @@
-import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ParkingSVGMap, walkFacing } from '../ParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
@@ -113,6 +112,18 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
         id: expect.any(String),
       })
     );
+  });
+
+  it('selects a slot with Enter/Space from the keyboard', async () => {
+    const onSlotSelect = vi.fn();
+    render(<ParkingSVGMap lotId="lot-central" floorId={0} onSlotSelect={onSlotSelect} />);
+    await waitFor(() => expect(ParkingSpotService.getSlots).toHaveBeenCalled());
+
+    const slot = screen.getAllByRole('button', { name: /^Ô / })[0];
+    expect(slot).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(slot, { key: 'Enter' });
+    fireEvent.keyDown(slot, { key: ' ' });
+    expect(onSlotSelect).toHaveBeenCalledTimes(2);
   });
 
   it('deselects a slot when clicking on the currently selected slot', async () => {
@@ -312,7 +323,8 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
       // Assert
       const walker = container.querySelector('.pointer-events-none.z-10') as HTMLElement;
       await waitFor(() => expect(walker.style.visibility).toBe('visible'));
-      await waitFor(() => expect((walker.firstElementChild as HTMLElement).style.transform).toMatch(/^translate\(-/));
+      // Every walk lasts at least 1.5 s (walkDuration), longer than waitFor's default 1 s
+      await waitFor(() => expect((walker.firstElementChild as HTMLElement).style.transform).toMatch(/^translate\(-/), { timeout: 3000 });
     });
   });
 
@@ -330,20 +342,39 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     expect(container).toBeInTheDocument();
   });
 
-  it('does not render unavailable slots on user lot map, and prohibits clicking maintenance slots', () => {
+  it('renders unavailable slots on user lot map as non-interactive dashed outlines without background or number, and prohibits clicking maintenance slots', () => {
     const onSlotSelect = vi.fn();
     const { container } = render(
       <ParkingSVGMap lotId="lot-central" floorId={0} onSlotSelect={onSlotSelect} />
     );
 
-    // Emit unavailable status for G-N01
-    signalRCallback?.({
-      slotCode: 'G-N01',
-      status: 4, // Unavailable
+    // Emit unavailable status for real Ground floor slot G-A01
+    act(() => {
+      signalRCallback?.({
+        slotCode: 'G-A01',
+        status: 4, // Unavailable
+      });
     });
 
-    // Verify unavailable slot is not rendered on users lot map
-    expect(container.querySelector('g[id="G-N01"]')).toBeNull();
+    const unavailSlot = container.querySelector('[data-slot-id="A01"]');
+    expect(unavailSlot).not.toBeNull();
+    expect(unavailSlot).toHaveAttribute('data-slot-status', 'unavailable');
+    expect(unavailSlot).toHaveAttribute('aria-hidden', 'true');
+    expect(unavailSlot).toHaveAttribute('pointer-events', 'none');
+    expect(unavailSlot).not.toHaveAttribute('role', 'button');
+    expect(unavailSlot).not.toHaveAttribute('tabindex');
+    expect(unavailSlot?.querySelector('text')).toBeNull();
+    expect(unavailSlot?.querySelector('title')).toBeNull();
+
+    const rect = unavailSlot?.querySelector('rect');
+    expect(rect).toHaveAttribute('fill', 'none');
+    expect(rect).toHaveAttribute('fill-opacity', '0');
+    expect(rect).toHaveAttribute('stroke', '#94a3b8');
+    expect(rect).toHaveAttribute('stroke-dasharray', '0.6 0.6');
+
+    fireEvent.click(unavailSlot!);
+    fireEvent.keyDown(unavailSlot!, { key: 'Enter' });
+    expect(onSlotSelect).not.toHaveBeenCalled();
 
     // Verify maintenance slot G-W01 prohibits selection
     const maintSlot = container.querySelector('g[id="G-W01"]');
@@ -385,6 +416,48 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     // Assert: Returns to 100%
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(zoomOutBtn).toBeDisabled();
+  });
+
+  it('prohibits panning at default zoom (100%) and only allows dragging/panning when zoomed in', () => {
+    // Arrange
+    const { container } = render(<ParkingSVGMap lotId="lot-central" floorId={0} />);
+    const mapWrapper = container.querySelector('.parking-svg-container') as HTMLElement;
+    const transformContainer = mapWrapper.querySelector('div.w-full.h-full') as HTMLElement;
+    const zoomInBtn = screen.getByTitle('Phóng to bản đồ');
+
+    // Default zoom is 1.0 (100%): cursor is default
+    expect(mapWrapper.style.cursor).toBe('default');
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Attempt to drag at 100% zoom (mouse drag)
+    fireEvent.mouseDown(mapWrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(mapWrapper, { clientX: 150, clientY: 150, movementX: 50, movementY: 50 });
+    fireEvent.mouseUp(mapWrapper);
+
+    // Assert: Pan offset remains 0px, 0px
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Attempt touch drag at 100% zoom
+    fireEvent.touchStart(mapWrapper, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchMove(mapWrapper, { touches: [{ clientX: 160, clientY: 180 }] });
+    fireEvent.touchEnd(mapWrapper);
+
+    // Assert: Still no pan
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+    // Zoom in to 125%
+    fireEvent.click(zoomInBtn);
+    expect(mapWrapper.style.cursor).toBe('grab');
+    expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1.25)');
+
+    // Now drag with mouse when zoomed in
+    fireEvent.mouseDown(mapWrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(mapWrapper, { clientX: 150, clientY: 170, movementX: 50, movementY: 70 });
+
+    // Assert: Panning works and updates transform
+    expect(transformContainer.style.transform).toBe('translate(50px, 70px) scale(1.25)');
+
+    fireEvent.mouseUp(mapWrapper);
   });
 });
 

@@ -1,9 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { Download, RefreshCw } from 'lucide-react';
+import {
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  CreditCard,
+  Download,
+  LayoutDashboard,
+  Tag,
+  Timer,
+  Wallet,
+} from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
-import { Card, Notice, SecondaryButton, SelectInput, Spinner, TextInput } from '@/components/admin/AdminUi';
-import { useApiQuery } from '@/components/admin/adminHelpers';
+import { Card, Notice, Pagination, SecondaryButton, Spinner } from '@/components/admin/AdminUi';
+import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import {
   DonutChart,
   Legend,
@@ -13,8 +24,12 @@ import {
   StackedBar,
   type Segment,
 } from '@/components/manager/DashboardCharts';
+import DashboardTransactionTable from '@/components/manager/DashboardTransactionTable';
+import LotSelectorCombobox from '@/components/manager/LotSelectorCombobox';
+import MonthPickerButton from '@/components/manager/MonthPickerButton';
 import { useVizColors, type VizColors } from '@/components/manager/vizColors';
 import {
+  currentMonthVn,
   dashboardCsvFileName,
   dashboardToCsv,
   formatHourRange,
@@ -24,39 +39,79 @@ import {
   formatShortDate,
   formatVnd,
   lastDaysRange,
+  monthRange,
+  paymentMethodLabel,
   slotTypeLabel,
 } from '@/components/manager/dashboardData';
 import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 import type { LotSlotCounts } from '@/domain/entities/parking-lot.entity';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { SignalRService } from '@/services/realtime/signalr.service';
 import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 const fetchMyLots = () => ParkingLotService.getMyLots();
 const fetchDashboard = (lotId: string, from: string, to: string) => ParkingLotService.getDashboard(lotId, from, to);
 
-const PRESETS = [
-  { days: 1, label: 'Hôm nay' },
-  { days: 7, label: '7 ngày' },
-  { days: 30, label: '30 ngày' },
-];
+type TrafficFilterMode = '7d' | '30d' | 'month';
 
-const occupancySegments = (o: Pick<LotSlotCounts, 'occupied' | 'reserved' | 'available' | 'maintenance' | 'unavailable'>, c: VizColors): Segment[] => [
-  { key: 'occupied', label: 'Đang đỗ', value: o.occupied, color: c.s1 },
-  { key: 'reserved', label: 'Đặt trước', value: o.reserved, color: c.s2 },
-  { key: 'available', label: 'Trống', value: o.available, color: c.s3 },
-  { key: 'maintenance', label: 'Bảo trì', value: o.maintenance, color: c.s4 },
-  { key: 'unavailable', label: 'Tạm khóa', value: o.unavailable ?? 0, color: c.neutral },
-];
+interface TrafficFilterProps {
+  filterMode: TrafficFilterMode;
+  selectedMonth: string;
+  loading: boolean;
+  error?: string;
+  onSelectMode: (mode: TrafficFilterMode) => void;
+  onChangeMonth: (month: string) => void;
+}
 
-const Kpi: React.FC<{ label: string; value: string; sub?: string; accent?: boolean }> = ({ label, value, sub, accent }) => (
-  <Card className="p-4">
-    <div className="text-xs text-[var(--text-muted)]">{label}</div>
-    <div className={`text-2xl sm:text-3xl font-bold mt-1 tabular-nums ${accent ? 'text-[var(--primary)]' : ''}`}>{value}</div>
-    {sub && <div className="text-xs text-[var(--text-muted)] mt-1">{sub}</div>}
-  </Card>
-);
+/** Cập nhật riêng nhóm số liệu Lưu lượng vào / ra mà không làm thay đổi các khối khác. */
+const mergeTrafficSnapshot = (prev: LotDashboard, next: LotDashboard): LotDashboard => ({
+  ...prev,
+  fromDate: next.fromDate,
+  toDate: next.toDate,
+  checkIns: next.checkIns,
+  checkOuts: next.checkOuts,
+  peakHour: next.peakHour,
+  peakHourCheckIns: next.peakHourCheckIns,
+  averageParkingMinutes: next.averageParkingMinutes,
+  hourly: next.hourly,
+  daily: next.daily,
+});
 
-const Panel: React.FC<{ title: string; right?: React.ReactNode; className?: string; children: React.ReactNode }> = ({ title, right, className = '', children }) => (
+/** Hợp nhất dữ liệu realtime từ SignalR cho toàn bộ dashboard, trừ bảng giá hiện tại (`pricing`). */
+const mergeRealtimeSnapshot = (prev: LotDashboard, next: LotDashboard, includeTraffic: boolean): LotDashboard => {
+  const updated: LotDashboard = {
+    ...prev,
+    lotName: next.lotName,
+    lotStatus: next.lotStatus,
+    occupancy: next.occupancy,
+    floors: next.floors,
+    slotTypes: next.slotTypes,
+    revenue: next.revenue,
+    revenueNote: next.revenueNote,
+    pricing: prev.pricing,
+  };
+  return includeTraffic ? mergeTrafficSnapshot(updated, next) : updated;
+};
+
+/** Tạo danh sách phân đoạn màu trạng thái chỗ đỗ cho DonutChart và StackedBar. */
+const occupancySegments = (
+  o: Pick<LotSlotCounts, 'occupied' | 'reserved' | 'available' | 'maintenance' | 'unavailable'>,
+  c: VizColors
+): Segment[] => [
+    { key: 'occupied', label: 'Đang đỗ', value: o.occupied, color: c.occupied },
+    { key: 'reserved', label: 'Đặt trước', value: o.reserved, color: c.reserved },
+    { key: 'available', label: 'Trống', value: o.available, color: c.available },
+    { key: 'maintenance', label: 'Bảo trì', value: o.maintenance, color: c.maintenance },
+    { key: 'unavailable', label: 'Tạm khóa', value: o.unavailable ?? 0, color: c.unavailable },
+  ];
+
+/** Khung Card chuẩn có tiêu đề và vùng thao tác góc phải cho từng khối trên dashboard. */
+const Panel: React.FC<{ title: string; right?: React.ReactNode; className?: string; children: React.ReactNode }> = ({
+  title,
+  right,
+  className = '',
+  children,
+}) => (
   <Card className={`p-4 sm:p-5 ${className}`}>
     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
       <h2 className="text-sm font-bold">{title}</h2>
@@ -66,6 +121,47 @@ const Panel: React.FC<{ title: string; right?: React.ReactNode; className?: stri
   </Card>
 );
 
+/** Thẻ chỉ số thu gọn (Giờ cao điểm / Đỗ trung bình) đặt inline trong header khối Lưu lượng vào / ra. */
+const InlineStatBox: React.FC<{ icon: React.ReactNode; label: string; value: string; sub?: string }> = ({
+  icon,
+  label,
+  value,
+  sub,
+}) => (
+  <div className="px-3.5 py-2.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] flex items-center gap-2.5 min-w-[165px]">
+    <span
+      className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
+      aria-hidden="true"
+    >
+      {icon}
+    </span>
+    <div className="min-w-0">
+      <div className="text-[11px] font-medium text-[var(--text-muted)]">{label}</div>
+      <div className="text-base sm:text-lg font-bold leading-tight tabular-nums">{value}</div>
+      {sub && <div className="text-[11px] text-[var(--text-muted)] truncate">{sub}</div>}
+    </div>
+  </div>
+);
+
+const TRANSACTIONS_PAGE_SIZE = 7;
+
+/** Trả về màu thanh tiến độ tương ứng từng phương thức thanh toán. */
+const methodBarColor = (method: string, c: VizColors): string => {
+  switch (method) {
+    case 'Wallet':
+      return c.primary;
+    case 'PayOs':
+      return c.s2;
+    case 'Vnpay':
+      return '#6366f1';
+    case 'Cash':
+      return c.reserved;
+    default:
+      return c.primary;
+  }
+};
+
+/** Xuất toàn bộ số liệu dashboard (lưu lượng, tầng, loại ô, doanh thu) ra tệp CSV tải xuống. */
 const downloadCsv = (dashboard: LotDashboard) => {
   const blob = new Blob([dashboardToCsv(dashboard)], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -76,66 +172,173 @@ const downloadCsv = (dashboard: LotDashboard) => {
   URL.revokeObjectURL(url);
 };
 
-const DashboardBody: React.FC<{ d: LotDashboard }> = ({ d }) => {
+/** Trạng thái và callback điều khiển mục Lịch sử giao dịch mở rộng (phân trang). */
+interface TransactionHistoryControlsProps {
+  /** Đang mở rộng mục Lịch sử giao dịch bên dưới hay đang thu gọn. */
+  expanded: boolean;
+  /** Trang hiện tại của bảng giao dịch mở rộng (bắt đầu từ 1). */
+  page: number;
+  /** Đóng/mở mục Lịch sử giao dịch mở rộng. */
+  onToggleExpanded: () => void;
+  /** Chuyển sang số trang mới trong bảng phân trang. */
+  onChangePage: (page: number) => void;
+}
+
+/** Nội dung chính của Manager Dashboard: lưu lượng inline (có bộ lọc ngày riêng) + tình trạng 3 cột + doanh thu & bảng giá thu gọn. */
+const DashboardBody: React.FC<{
+  d: LotDashboard;
+  trafficFilter: TrafficFilterProps;
+  txControls: TransactionHistoryControlsProps;
+}> = ({ d, trafficFilter, txControls }) => {
   const c = useVizColors();
   const o = d.occupancy;
   const inOut: [string, string] = [c.s1, c.s2];
   const names: [string, string] = ['Vào', 'Ra'];
-  const hourly = d.hourly.map((h) => ({ label: String(h.hour).padStart(2, '0'), title: formatHourRange(h.hour), a: h.checkIns, b: h.checkOuts }));
-  const daily = d.daily.map((x) => ({ label: formatShortDate(x.date), title: x.date.split('-').reverse().join('/'), a: x.checkIns, b: x.checkOuts }));
+  const hourly = d.hourly.map((h) => ({
+    label: String(h.hour).padStart(2, '0'),
+    title: formatHourRange(h.hour),
+    a: h.checkIns,
+    b: h.checkOuts,
+  }));
+  const daily = d.daily.map((x) => ({
+    label: formatShortDate(x.date),
+    title: x.date.split('-').reverse().join('/'),
+    a: x.checkIns,
+    b: x.checkOuts,
+  }));
   const slotTypes = d.slotTypes.filter((s) => s.total > 0);
+  const hasUnavailable = d.floors.some((f) => f.unavailable > 0);
+  const rev = d.revenue;
+  const totalMethodAmount = rev ? rev.byMethod.reduce((sum, m) => sum + Math.max(0, m.amount), 0) : 0;
+  const latestPayments = rev ? rev.recentPayments.slice(0, 5) : [];
+  const expandedTotalCount = rev ? rev.recentPayments.length : 0;
+  const expandedTotalPages = Math.max(1, Math.ceil(expandedTotalCount / TRANSACTIONS_PAGE_SIZE));
+  const safeTxPage = Math.min(Math.max(1, txControls.page), expandedTotalPages);
+  const pagedPayments = rev
+    ? rev.recentPayments.slice((safeTxPage - 1) * TRANSACTIONS_PAGE_SIZE, safeTxPage * TRANSACTIONS_PAGE_SIZE)
+    : [];
 
   return (
     <>
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
-        <Kpi label="Tổng chỗ" value={formatNumber(o.total)} />
-        <Kpi label="Đang đỗ" value={formatNumber(o.occupied)} />
-        <Kpi label="Trống" value={formatNumber(o.available)} />
-        <Kpi label="Lấp đầy" value={formatPercent(o.occupancyRate)} accent />
-        <Kpi label="Lượt vào" value={formatNumber(d.checkIns)} />
-        <Kpi label="Lượt ra" value={formatNumber(d.checkOuts)} />
-        <Kpi label="Giờ cao điểm" value={d.peakHour === null ? '–' : `${String(d.peakHour).padStart(2, '0')}h`} sub={d.peakHour === null ? undefined : `${formatNumber(d.peakHourCheckIns)} lượt vào`} />
-        <Kpi label="Đỗ trung bình" value={formatMinutes(d.averageParkingMinutes)} />
-      </div>
+      {/* Hàng 1: Lưu lượng vào / ra + header thiết kế lại + bộ lọc ngày tích hợp + 2 thẻ chỉ số inline */}
+      <Card className="p-4 sm:p-5 flex flex-col gap-4">
+        <div className="flex flex-col gap-3.5 pb-4 border-b border-[var(--border-main)]">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+            <div className="flex items-start sm:items-center gap-3">
+              <span
+                className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <Activity size={17} />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm sm:text-base font-bold">Lưu lượng vào / ra</h2>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] tabular-nums">
+                    {d.fromDate.split('-').reverse().join('/')} – {d.toDate.split('-').reverse().join('/')}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+                  {formatNumber(d.checkIns)} lượt vào · {formatNumber(d.checkOuts)} lượt ra trong kỳ thống kê
+                </p>
+              </div>
+            </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <Panel title="Tình trạng chỗ đỗ">
-          <DonutChart segments={occupancySegments(o, c)} centerValue={formatPercent(o.occupancyRate)} centerLabel="lấp đầy" surface={c.surface} />
-        </Panel>
-
-        <Panel title="Lượt vào / ra theo giờ" className="xl:col-span-2" right={<Legend items={[{ label: 'Vào', color: c.s1 }, { label: 'Ra', color: c.s2 }]} />}>
-          <PairedBarChart data={hourly} colors={inOut} names={names} ariaLabel="Lượt vào và ra theo giờ trong ngày" />
-        </Panel>
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <Panel title="Lượt vào / ra theo ngày" className="xl:col-span-2" right={<Legend line items={[{ label: 'Vào', color: c.s1 }, { label: 'Ra', color: c.s2 }]} />}>
-          <PairedLineChart data={daily} colors={inOut} names={names} ariaLabel="Lượt vào và ra theo ngày" surface={c.surface} />
-        </Panel>
-
-        <Panel title="Doanh thu">
-          <div className="flex flex-col items-center justify-center text-center gap-2 py-6">
-            <span className="material-symbols-outlined text-[36px] text-[var(--text-muted)]">payments</span>
-            <div className="text-2xl font-bold text-[var(--text-muted)]">Chờ thanh toán</div>
-            <p className="text-xs text-[var(--text-muted)] max-w-[260px]">{d.revenueNote}</p>
+            <div className="flex flex-wrap items-stretch gap-2.5">
+              <InlineStatBox
+                icon={<Clock size={15} />}
+                label="Giờ cao điểm"
+                value={d.peakHour === null ? '–' : `${String(d.peakHour).padStart(2, '0')}h`}
+                sub={d.peakHour === null ? 'Chưa có lượt vào' : `${formatNumber(d.peakHourCheckIns)} lượt vào`}
+              />
+              <InlineStatBox
+                icon={<Timer size={15} />}
+                label="Đỗ trung bình"
+                value={formatMinutes(d.averageParkingMinutes)}
+                sub={d.averageParkingMinutes === null ? 'Chưa đủ dữ liệu' : 'Thời gian mỗi lượt'}
+              />
+            </div>
           </div>
-          {d.pricing && (
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs border-t border-[var(--border-main)] pt-3">
-              <dt className="text-[var(--text-muted)]">{d.pricing.firstBlockMinutes} phút đầu</dt>
-              <dd className="text-right font-semibold tabular-nums">{formatVnd(d.pricing.firstBlockPrice)}</dd>
-              <dt className="text-[var(--text-muted)]">Mỗi giờ tiếp</dt>
-              <dd className="text-right font-semibold tabular-nums">{formatVnd(d.pricing.hourlyPrice)}</dd>
-              <dt className="text-[var(--text-muted)]">Qua đêm</dt>
-              <dd className="text-right font-semibold tabular-nums">{formatVnd(d.pricing.overnightFee)}</dd>
-              <dt className="text-[var(--text-muted)]">Vé tháng</dt>
-              <dd className="text-right font-semibold tabular-nums">{formatVnd(d.pricing.monthlyFee)}</dd>
-            </dl>
-          )}
-        </Panel>
-      </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <Panel title="Theo tầng" className="xl:col-span-2" right={<Legend items={occupancySegments(o, c).map((s) => ({ label: s.label, color: s.color }))} />}>
+          {/* Bộ lọc chuyển chế độ: 7 ngày / 30 ngày không kèm input ngày; Chọn tháng mở lịch tùy biến bằng full-button */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-[var(--bg-surface-2)]/55 border border-[var(--border-main)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex p-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)]" role="group" aria-label="Khoảng thời gian">
+                {(
+                  [
+                    { mode: '7d', label: '7 ngày' },
+                    { mode: '30d', label: '30 ngày' },
+                    { mode: 'month', label: 'Chọn tháng' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.mode}
+                    type="button"
+                    aria-pressed={trafficFilter.filterMode === item.mode}
+                    onClick={() => trafficFilter.onSelectMode(item.mode)}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${trafficFilter.filterMode === item.mode
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-2xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                      }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {trafficFilter.filterMode === 'month' && (
+                <MonthPickerButton
+                  value={trafficFilter.selectedMonth}
+                  maxMonth={currentMonthVn()}
+                  onChange={trafficFilter.onChangeMonth}
+                />
+              )}
+            </div>
+
+            {trafficFilter.loading && (
+              <span className="text-xs font-medium text-[var(--text-muted)] animate-pulse">Đang cập nhật...</span>
+            )}
+          </div>
+        </div>
+
+        {trafficFilter.error && <Notice type="error" text={trafficFilter.error} />}
+
+        <div className={`${trafficFilter.loading ? 'opacity-65' : 'opacity-100'} transition-opacity grid grid-cols-1 lg:grid-cols-2 gap-4`}>
+          <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-xs sm:text-sm font-bold">Lượt vào / ra theo giờ</h3>
+              <Legend items={[{ label: 'Vào', color: c.s1 }, { label: 'Ra', color: c.s2 }]} />
+            </div>
+            <PairedBarChart data={hourly} colors={inOut} names={names} ariaLabel="Lượt vào và ra theo giờ trong ngày" />
+          </div>
+
+          <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-xs sm:text-sm font-bold">Lượt vào / ra theo ngày</h3>
+              <Legend line items={[{ label: 'Vào', color: c.s1 }, { label: 'Ra', color: c.s2 }]} />
+            </div>
+            <PairedLineChart data={daily} colors={inOut} names={names} ariaLabel="Lượt vào và ra theo ngày" surface={c.surface} />
+          </div>
+        </div>
+      </Card>
+
+      {/* Hàng 2: Tình trạng chỗ đỗ + Theo tầng + Theo loại ô đồng bộ bảng màu .slot-status-palette */}
+      <div className="slot-status-palette grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <Panel title="Tình trạng chỗ đỗ" className="xl:col-span-3">
+          <DonutChart
+            compact
+            segments={occupancySegments(o, c)}
+            centerValue={formatPercent(o.occupancyRate)}
+            centerLabel="lấp đầy"
+            surface={c.surface}
+          />
+        </Panel>
+
+        <Panel
+          title="Theo tầng"
+          className="xl:col-span-6"
+          right={<Legend items={occupancySegments(o, c).map((s) => ({ label: s.label, color: s.color }))} />}
+        >
           {d.floors.length === 0 ? (
             <p className="text-sm text-[var(--text-muted)]">Chưa có tầng.</p>
           ) : (
@@ -144,12 +347,13 @@ const DashboardBody: React.FC<{ d: LotDashboard }> = ({ d }) => {
                 <thead>
                   <tr className="text-left text-xs text-[var(--text-muted)] border-b border-[var(--border-main)]">
                     <th className="py-2 pr-3 font-semibold">Tầng</th>
-                    <th className="py-2 pr-3 font-semibold min-w-[160px]">Phân bổ</th>
+                    <th className="py-2 pr-3 font-semibold min-w-[130px]">Phân bổ</th>
                     <th className="py-2 px-2 font-semibold text-right">Tổng</th>
                     <th className="py-2 px-2 font-semibold text-right">Đỗ</th>
                     <th className="py-2 px-2 font-semibold text-right">Đặt</th>
                     <th className="py-2 px-2 font-semibold text-right">Trống</th>
                     <th className="py-2 px-2 font-semibold text-right">Bảo trì</th>
+                    {hasUnavailable && <th className="py-2 px-2 font-semibold text-right">Khóa</th>}
                     <th className="py-2 pl-2 font-semibold text-right">Lấp đầy</th>
                   </tr>
                 </thead>
@@ -158,7 +362,11 @@ const DashboardBody: React.FC<{ d: LotDashboard }> = ({ d }) => {
                     <tr key={f.floorId} className="border-b border-[var(--border-main)] last:border-0">
                       <td className="py-2.5 pr-3 font-semibold whitespace-nowrap">
                         {f.name}
-                        {f.status === 'Maintenance' && <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-[var(--border-main)] text-[var(--text-muted)]">Bảo trì</span>}
+                        {f.status === 'Maintenance' && (
+                          <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-[var(--border-main)] text-[var(--text-muted)]">
+                            Bảo trì
+                          </span>
+                        )}
                       </td>
                       <td className="py-2.5 pr-3">
                         <StackedBar segments={occupancySegments(f, c)} label={`Phân bổ chỗ ${f.name}`} />
@@ -168,6 +376,7 @@ const DashboardBody: React.FC<{ d: LotDashboard }> = ({ d }) => {
                       <td className="py-2.5 px-2 text-right">{formatNumber(f.reserved)}</td>
                       <td className="py-2.5 px-2 text-right">{formatNumber(f.available)}</td>
                       <td className="py-2.5 px-2 text-right">{formatNumber(f.maintenance)}</td>
+                      {hasUnavailable && <td className="py-2.5 px-2 text-right">{formatNumber(f.unavailable)}</td>}
                       <td className="py-2.5 pl-2 text-right font-semibold">{formatPercent(f.occupancyRate)}</td>
                     </tr>
                   ))}
@@ -177,7 +386,7 @@ const DashboardBody: React.FC<{ d: LotDashboard }> = ({ d }) => {
           )}
         </Panel>
 
-        <Panel title="Theo loại ô (đang dùng / tổng)">
+        <Panel title="Theo loại ô (đang dùng / tổng)" className="xl:col-span-3">
           {slotTypes.length === 0 ? (
             <p className="text-sm text-[var(--text-muted)]">Chưa có ô đỗ.</p>
           ) : (
@@ -190,18 +399,246 @@ const DashboardBody: React.FC<{ d: LotDashboard }> = ({ d }) => {
                       {formatNumber(s.inUse)} / {formatNumber(s.total)}
                     </span>
                   </div>
-                  <Meter value={s.inUse} total={s.total} color={c.s1} label={`${slotTypeLabel(s.slotType)}: ${s.inUse} / ${s.total} đang dùng`} />
+                  <Meter
+                    value={s.inUse}
+                    total={s.total}
+                    color={s.slotType === 'EV' ? c.s2 : c.primary}
+                    label={`${slotTypeLabel(s.slotType)}: ${s.inUse} / ${s.total} đang dùng`}
+                  />
                 </li>
               ))}
             </ul>
           )}
         </Panel>
       </div>
+
+      {/* Hàng 3: Doanh thu & danh sách giao dịch + Phương thức thanh toán + Bảng giá thu gọn */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <Panel
+          title="Doanh thu & thanh toán"
+          className="xl:col-span-8"
+          right={
+            rev && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] tabular-nums">
+                {formatNumber(rev.totalTransactions)} giao dịch
+              </span>
+            )
+          }
+        >
+          {rev ? (
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-xl border border-[var(--border-accent)] bg-[var(--primary-soft)]/50">
+                  <div className="text-xs text-[var(--text-muted)] font-medium">Tổng doanh thu</div>
+                  <div className="text-xl sm:text-2xl font-bold text-[var(--primary)] mt-1 tabular-nums">
+                    {formatVnd(rev.totalRevenue)}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-1 tabular-nums">
+                    {rev.totalRefunded > 0
+                      ? `Đã hoàn ${formatVnd(rev.totalRefunded)}`
+                      : `${formatNumber(rev.totalTransactions)} giao dịch hoàn tất`}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/60">
+                  <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu tháng này</div>
+                  <div className="text-xl sm:text-2xl font-bold mt-1 tabular-nums">
+                    {formatVnd(rev.monthlyRevenue)}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-1">Theo lịch Việt Nam (UTC+7)</div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/60">
+                  <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu hôm nay</div>
+                  <div className="text-xl sm:text-2xl font-bold mt-1 tabular-nums">
+                    {formatVnd(rev.dailyRevenue)}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-1">Tính từ 00:00 (UTC+7)</div>
+                </div>
+              </div>
+
+              {rev.recentPayments.length === 0 ? (
+                <div className="p-8 rounded-xl border border-dashed border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
+                  Chưa có giao dịch thanh toán nào được ghi nhận tại bãi này.
+                </div>
+              ) : (
+                <>
+                  <DashboardTransactionTable payments={latestPayments} variant="compact" />
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--text-muted)]">
+                    <span>
+                      Hiển thị{' '}
+                      <strong className="text-[var(--text-main)] tabular-nums">{latestPayments.length}</strong>{' '}
+                      giao dịch gần nhất
+                      {rev.totalTransactions > latestPayments.length && (
+                        <>
+                          {' '}
+                          / <span className="tabular-nums">{formatNumber(rev.totalTransactions)}</span> giao dịch
+                        </>
+                      )}
+                    </span>
+                    <SecondaryButton
+                      onClick={txControls.onToggleExpanded}
+                      aria-expanded={txControls.expanded}
+                      className="h-8 px-3 text-xs"
+                    >
+                      {txControls.expanded ? (
+                        <>
+                          Thu gọn
+                          <ChevronUp size={14} aria-hidden="true" />
+                        </>
+                      ) : (
+                        <>
+                          Xem thêm
+                          <ChevronDown size={14} aria-hidden="true" />
+                        </>
+                      )}
+                    </SecondaryButton>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center text-center gap-2.5 py-8">
+              <span
+                className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <Wallet size={24} />
+              </span>
+              <div className="text-base font-bold text-[var(--text-main)]">Chờ dữ liệu thanh toán</div>
+              <p className="text-xs text-[var(--text-muted)] max-w-[300px]">{d.revenueNote}</p>
+            </div>
+          )}
+        </Panel>
+
+        <div className="xl:col-span-4 flex flex-col gap-4">
+          <Panel
+            title="Phương thức thanh toán"
+            right={<CreditCard size={15} className="text-[var(--text-muted)]" aria-hidden="true" />}
+          >
+            {rev ? (
+              <ul className="space-y-3">
+                {rev.byMethod.map((m) => {
+                  const pct = totalMethodAmount > 0 ? Math.round((Math.max(0, m.amount) / totalMethodAmount) * 100) : 0;
+                  const barColor = methodBarColor(m.method, c);
+                  return (
+                    <li key={m.method}>
+                      <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
+                          <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: barColor }} aria-hidden="true" />
+                          <span>{paymentMethodLabel(m.method)}</span>
+                          <span className="text-[11px] font-normal text-[var(--text-muted)] tabular-nums">
+                            ({formatNumber(m.count)} GD · {pct}%)
+                          </span>
+                        </span>
+                        <span className="font-bold tabular-nums">{formatVnd(m.amount)}</span>
+                      </div>
+                      <Meter
+                        value={Math.max(0, m.amount)}
+                        total={totalMethodAmount}
+                        color={barColor}
+                        label={`${paymentMethodLabel(m.method)}: ${formatVnd(m.amount)}`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">{d.revenueNote}</p>
+            )}
+          </Panel>
+
+          <Panel
+            title="Bảng giá hiện tại"
+            right={
+              d.pricing ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)]">
+                  <Tag size={11} aria-hidden="true" />
+                  v{d.pricing.version}
+                </span>
+              ) : undefined
+            }
+          >
+            {d.pricing ? (
+              <div className="flex flex-col gap-3">
+                <dl className="divide-y divide-[var(--border-main)] text-xs sm:text-sm">
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-[var(--text-muted)]">{d.pricing.firstBlockMinutes} phút đầu</dt>
+                    <dd className="font-bold tabular-nums">{formatVnd(d.pricing.firstBlockPrice)}</dd>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-[var(--text-muted)]">Mỗi giờ tiếp</dt>
+                    <dd className="font-bold tabular-nums">{formatVnd(d.pricing.hourlyPrice)}</dd>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-[var(--text-muted)]">Qua đêm</dt>
+                    <dd className="font-bold tabular-nums">{formatVnd(d.pricing.overnightFee)}</dd>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-[var(--text-muted)]">Vé tháng</dt>
+                    <dd className="font-bold tabular-nums">{formatVnd(d.pricing.monthlyFee)}</dd>
+                  </div>
+                </dl>
+                <div className="text-xs">
+                  <Link
+                    to={`/manager/pricing?lotId=${d.lotId}`}
+                    className="text-[var(--primary)] hover:underline underline-offset-2 font-semibold"
+                  >
+                    Xem / sửa bảng giá →
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">Bãi chưa thiết lập bảng giá.</p>
+            )}
+          </Panel>
+        </div>
+      </div>
+
+      {/* Hàng 4: Mục mở rộng toàn bộ lịch sử giao dịch kèm phân trang (tối đa 7 giao dịch/trang) */}
+      {rev && txControls.expanded && (
+        <div id="manager-transactions-history">
+          <Panel
+            title="Lịch sử giao dịch"
+            right={
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] tabular-nums">
+                  {formatNumber(expandedTotalCount)} giao dịch
+                </span>
+                <SecondaryButton onClick={txControls.onToggleExpanded} className="h-8 px-3 text-xs">
+                  Thu gọn
+                  <ChevronUp size={14} aria-hidden="true" />
+                </SecondaryButton>
+              </div>
+            }
+          >
+            {pagedPayments.length === 0 ? (
+              <div className="p-8 rounded-xl border border-dashed border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
+                Chưa có giao dịch thanh toán nào được ghi nhận tại bãi này.
+              </div>
+            ) : (
+              <div className="flex flex-col">
+                <DashboardTransactionTable payments={pagedPayments} variant="expanded" />
+                <div className="mt-3 rounded-xl border border-[var(--border-main)] overflow-hidden">
+                  <Pagination
+                    page={safeTxPage}
+                    totalPages={expandedTotalPages}
+                    totalCount={expandedTotalCount}
+                    pageSize={TRANSACTIONS_PAGE_SIZE}
+                    unitLabel="giao dịch"
+                    onChange={txControls.onChangePage}
+                  />
+                </div>
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
     </>
   );
 };
 
-/** Dashboard của chủ bãi (Manager): chọn bãi + khoảng ngày, thẻ số, biểu đồ, bảng theo tầng, xuất CSV. */
+/** Dashboard của chủ bãi (Manager): chọn bãi, lưu lượng vào/ra có bộ lọc ngày riêng, cập nhật realtime SignalR (trừ bảng giá). */
 export const ManagerDashboardPage: React.FC = () => {
   const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
   const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
@@ -214,105 +651,271 @@ export const ManagerDashboardPage: React.FC = () => {
   const lotParam = searchParams.get('lotId');
   const lotId = lots.some((l) => l.id === lotParam) ? lotParam : lots[0]?.id ?? null;
 
+  const [filterMode, setFilterMode] = useState<TrafficFilterMode>('7d');
+  const [selectedMonth, setSelectedMonth] = useState(() => currentMonthVn());
   const [range, setRange] = useState(() => lastDaysRange(7));
-  const [preset, setPreset] = useState<number | null>(7);
-  const [version, setVersion] = useState(0);
+  const [showAllTransactions, setShowAllTransactions] = useState(false);
+  const [txPage, setTxPage] = useState(1);
 
-  const dashboardQuery = useApiQuery(
-    !isUnauthorizedLoggedIn && lotId ? [lotId, range.from, range.to] : null,
-    fetchDashboard,
-    version,
-    'Không tải được số liệu dashboard.'
-  );
-  const dashboard = dashboardQuery.data && dashboardQuery.data.lotId === lotId ? dashboardQuery.data : null;
+  const [dashboard, setDashboard] = useState<LotDashboard | null>(null);
+  const [fullLoading, setFullLoading] = useState(false);
+  const [trafficLoading, setTrafficLoading] = useState(false);
+  const [dashboardError, setDashboardError] = useState<string | undefined>();
+  const [trafficError, setTrafficError] = useState<string | undefined>();
+  const [realtimeConnected, setRealtimeConnected] = useState(() => SignalRService.isConnected());
 
-  // Tự làm mới mỗi 60 giây để số chỗ đang đỗ luôn mới
+  const rangeRef = useRef(range);
+  const lotIdRef = useRef(lotId);
+  const floorIdsRef = useRef<Set<string>>(new Set());
+  const lastCommittedRef = useRef<{ lotId: string; from: string; to: string } | null>(null);
+  const realtimeTimerRef = useRef<number | undefined>(undefined);
+
   useEffect(() => {
-    const timer = window.setInterval(() => setVersion((v) => v + 1), 60_000);
-    return () => window.clearInterval(timer);
+    rangeRef.current = range;
+    lotIdRef.current = lotId;
+  }, [range, lotId]);
+
+  useEffect(() => {
+    floorIdsRef.current = new Set((dashboard?.floors ?? []).map((f) => f.floorId));
+  }, [dashboard?.floors]);
+
+  // Tải đầy đủ (lần đầu hoặc khi chọn bãi) hoặc chỉ tải lại Lưu lượng vào / ra khi đổi bộ lọc ngày.
+  useEffect(() => {
+    if (isUnauthorizedLoggedIn || !lotId) return;
+
+    const committed = lastCommittedRef.current;
+    const isTrafficOnly = committed !== null && committed.lotId === lotId;
+    let cancelled = false;
+
+    if (isTrafficOnly) {
+      setTrafficLoading(true);
+      setTrafficError(undefined);
+      fetchDashboard(lotId, range.from, range.to)
+        .then((next) => {
+          if (cancelled || !next) {
+            if (!cancelled) setTrafficLoading(false);
+            return;
+          }
+          lastCommittedRef.current = { lotId, from: range.from, to: range.to };
+          setDashboard((prev) => (prev && prev.lotId === lotId ? mergeTrafficSnapshot(prev, next) : next));
+          setTrafficLoading(false);
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          setTrafficError(toApiErrorInfo(error, 'Không tải được lưu lượng vào / ra.').message);
+          setTrafficLoading(false);
+        });
+    } else {
+      setFullLoading(true);
+      setDashboardError(undefined);
+      setTrafficError(undefined);
+      fetchDashboard(lotId, range.from, range.to)
+        .then((next) => {
+          if (cancelled) return;
+          if (next) {
+            lastCommittedRef.current = { lotId, from: range.from, to: range.to };
+          }
+          setDashboard(next);
+          setFullLoading(false);
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          setDashboardError(toApiErrorInfo(error, 'Không tải được số liệu dashboard.').message);
+          setFullLoading(false);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isUnauthorizedLoggedIn, lotId, range.from, range.to]);
+
+  // Lắng nghe SignalR theo bãi để cập nhật live toàn bộ biểu đồ & số liệu (ngoại trừ bảng giá) + dự phòng mỗi 60s.
+  const runRealtimeRefresh = useCallback((targetLotId: string) => {
+    const reqRange = rangeRef.current;
+    fetchDashboard(targetLotId, reqRange.from, reqRange.to)
+      .then((next) => {
+        if (!next || lotIdRef.current !== targetLotId) return;
+        const sameRange = rangeRef.current.from === reqRange.from && rangeRef.current.to === reqRange.to;
+        setDashboard((prev) => {
+          if (!prev || prev.lotId !== targetLotId) return prev;
+          return mergeRealtimeSnapshot(prev, next, sameRange);
+        });
+      })
+      .catch(() => {
+        // Bỏ qua lỗi tạm thời trong lúc đồng bộ nền qua SignalR để không làm mất dữ liệu đang xem.
+      });
   }, []);
+
+  useEffect(() => {
+    if (isUnauthorizedLoggedIn || !lotId) {
+      return;
+    }
+
+    let active = true;
+    const normalizedLotId = lotId.toLowerCase();
+
+    const scheduleRealtimeRefresh = () => {
+      if (!active) return;
+      if (realtimeTimerRef.current !== undefined) {
+        window.clearTimeout(realtimeTimerRef.current);
+      }
+      realtimeTimerRef.current = window.setTimeout(() => {
+        realtimeTimerRef.current = undefined;
+        if (active) runRealtimeRefresh(lotId);
+      }, 350);
+    };
+
+    const unsubSlot = SignalRService.onSlotStatusChanged((slot) => {
+      const eventLotId = (slot.parkingLotId ?? slot.lotId)?.toLowerCase();
+      if (eventLotId === normalizedLotId || (!eventLotId && floorIdsRef.current.has(slot.floorId))) {
+        scheduleRealtimeRefresh();
+      }
+    });
+
+    const unsubBatch = SignalRService.onSlotsBatchUpdated((eventLotId) => {
+      if (eventLotId.toLowerCase() === normalizedLotId) {
+        scheduleRealtimeRefresh();
+      }
+    });
+
+    const unsubCap = SignalRService.onFloorCapacityChanged((floorId) => {
+      if (floorIdsRef.current.has(floorId)) {
+        scheduleRealtimeRefresh();
+      }
+    });
+
+    const unsubLayout = SignalRService.onFloorLayoutUpdated((eventLotId) => {
+      if (eventLotId.toLowerCase() === normalizedLotId) {
+        scheduleRealtimeRefresh();
+      }
+    });
+
+    const unsubDashboard = SignalRService.onDashboardUpdated((eventLotId) => {
+      if (eventLotId.toLowerCase() === normalizedLotId) {
+        scheduleRealtimeRefresh();
+      }
+    });
+
+    const unsubReconnect = SignalRService.onReconnected(() => {
+      if (!active) return;
+      setRealtimeConnected(true);
+      void SignalRService.joinLotGroup(lotId);
+      scheduleRealtimeRefresh();
+    });
+
+    void SignalRService.startConnection().then((conn) => {
+      if (!active || !conn) return;
+      setRealtimeConnected(true);
+      void SignalRService.joinLotGroup(lotId);
+    });
+
+    const pollTimer = window.setInterval(() => {
+      if (active) runRealtimeRefresh(lotId);
+    }, 60_000);
+
+    return () => {
+      active = false;
+      if (realtimeTimerRef.current !== undefined) {
+        window.clearTimeout(realtimeTimerRef.current);
+        realtimeTimerRef.current = undefined;
+      }
+      window.clearInterval(pollTimer);
+      unsubSlot();
+      unsubBatch();
+      unsubCap();
+      unsubLayout();
+      unsubDashboard();
+      unsubReconnect();
+      void SignalRService.leaveLotGroup(lotId);
+    };
+  }, [isUnauthorizedLoggedIn, lotId, runRealtimeRefresh]);
 
   if (isUnauthorizedLoggedIn) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
   }
 
-  const choosePreset = (days: number) => {
-    setPreset(days);
-    setRange(lastDaysRange(days));
+  const activeDashboard = dashboard && dashboard.lotId === lotId ? dashboard : null;
+
+  /** Đổi chế độ lọc ngày của biểu đồ Lưu lượng vào / ra (`7d`, `30d` hoặc `month`). */
+  const handleSelectMode = (mode: TrafficFilterMode) => {
+    setFilterMode(mode);
+    if (mode === '7d') {
+      setRange(lastDaysRange(7));
+    } else if (mode === '30d') {
+      setRange(lastDaysRange(30));
+    } else {
+      setRange(monthRange(selectedMonth));
+    }
+  };
+
+  /** Áp dụng tháng mới từ hộp lịch MonthPickerButton cho riêng biểu đồ Lưu lượng vào / ra. */
+  const handleChangeMonth = (month: string) => {
+    setFilterMode('month');
+    setSelectedMonth(month);
+    setRange(monthRange(month));
+  };
+
+  /** Bật/tắt mục Lịch sử giao dịch mở rộng bên dưới và cuộn tới đầu bảng khi mở. */
+  const handleToggleShowAllTransactions = () => {
+    if (showAllTransactions) {
+      setShowAllTransactions(false);
+      return;
+    }
+    setShowAllTransactions(true);
+    setTxPage(1);
+    window.requestAnimationFrame(() => {
+      document.getElementById('manager-transactions-history')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    });
   };
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col">
       <AdminHeader activeTab="overview" />
 
-      <main className="flex-1 max-w-[1560px] w-full mx-auto p-4 sm:p-6 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold mr-2">Tổng quan</h1>
-            {lots.length > 0 && (
-              <SelectInput
-                aria-label="Chọn bãi"
-                value={lotId ?? ''}
-                onChange={(e) => setSearchParams({ lotId: e.target.value }, { replace: true })}
-                className="max-w-[280px]"
-              >
-                {lots.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                    {l.isActive ? '' : ' (ngừng hoạt động)'}
-                  </option>
-                ))}
-              </SelectInput>
-            )}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <LayoutDashboard size={20} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Tổng quan</h1>
+                {realtimeConnected && lotId && (
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
+                    title="Tự động cập nhật trực tiếp qua SignalR (ngoại trừ bảng giá)"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+                    Trực tiếp
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+                Theo dõi lưu lượng vào ra, tình trạng chỗ đỗ và doanh thu của bãi xe.
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]" role="group" aria-label="Khoảng thời gian">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.days}
-                  type="button"
-                  aria-pressed={preset === p.days}
-                  onClick={() => choosePreset(p.days)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                    preset === p.days ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1.5">
-              <TextInput
-                type="date"
-                aria-label="Từ ngày"
-                value={range.from}
-                max={range.to}
-                onChange={(e) => {
-                  if (!e.target.value) return;
-                  setPreset(null);
-                  setRange((r) => ({ ...r, from: e.target.value }));
+            {lots.length > 0 && (
+              <LotSelectorCombobox
+                lots={lots}
+                value={lotId ?? ''}
+                align="right"
+                onChange={(nextId) => {
+                  setShowAllTransactions(false);
+                  setTxPage(1);
+                  setSearchParams({ lotId: nextId }, { replace: true });
                 }}
-                className="max-w-[150px]"
+                className="w-full sm:w-[260px]"
               />
-              <span className="text-[var(--text-muted)]">–</span>
-              <TextInput
-                type="date"
-                aria-label="Đến ngày"
-                value={range.to}
-                min={range.from}
-                onChange={(e) => {
-                  if (!e.target.value) return;
-                  setPreset(null);
-                  setRange((r) => ({ ...r, to: e.target.value }));
-                }}
-                className="max-w-[150px]"
-              />
-            </div>
-            <SecondaryButton onClick={() => setVersion((v) => v + 1)} aria-label="Tải lại" title="Tải lại">
-              <RefreshCw size={15} className={dashboardQuery.loading ? 'animate-spin' : ''} />
-            </SecondaryButton>
-            <SecondaryButton onClick={() => dashboard && downloadCsv(dashboard)} disabled={!dashboard}>
+            )}
+            <SecondaryButton onClick={() => activeDashboard && downloadCsv(activeDashboard)} disabled={!activeDashboard}>
               <Download size={15} />
               CSV
             </SecondaryButton>
@@ -320,7 +923,7 @@ export const ManagerDashboardPage: React.FC = () => {
         </div>
 
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
-        {dashboardQuery.error && <Notice type="error" text={dashboardQuery.error} />}
+        {dashboardError && <Notice type="error" text={dashboardError} />}
 
         {!lotsQuery.data && !lotsQuery.error ? (
           <Spinner />
@@ -328,10 +931,28 @@ export const ManagerDashboardPage: React.FC = () => {
           <Card className="p-10 text-center text-sm text-[var(--text-muted)]">
             Bạn chưa được giao bãi đỗ nào. Liên hệ Admin để được giao bãi.
           </Card>
-        ) : dashboard ? (
-          <DashboardBody d={dashboard} />
+        ) : activeDashboard ? (
+          <div className={`${fullLoading ? 'opacity-65' : 'opacity-100'} transition-opacity flex flex-col gap-5`}>
+            <DashboardBody
+              d={activeDashboard}
+              trafficFilter={{
+                filterMode,
+                selectedMonth,
+                loading: trafficLoading,
+                error: trafficError,
+                onSelectMode: handleSelectMode,
+                onChangeMonth: handleChangeMonth,
+              }}
+              txControls={{
+                expanded: showAllTransactions,
+                page: txPage,
+                onToggleExpanded: handleToggleShowAllTransactions,
+                onChangePage: setTxPage,
+              }}
+            />
+          </div>
         ) : (
-          !dashboardQuery.error && <Spinner />
+          !dashboardError && <Spinner />
         )}
 
         {lots.length > 0 && lotId && (

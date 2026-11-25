@@ -1,19 +1,21 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Sun,
   Moon,
-  Bell,
   ChevronDown,
   LogOut,
   UserCheck,
   User,
   Users,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
-type AdminTab = 'overview' | 'lots' | 'staff' | 'layout-editor' | 'pricing' | 'design-import' | 'users' | 'profile';
+type AdminTab = 'overview' | 'lots' | 'staff' | 'shifts' | 'layout-editor' | 'pricing' | 'policy' | 'design-import' | 'users' | 'payroll' | 'profile';
 
 interface AdminHeaderProps {
   activeTab?: AdminTab;
@@ -24,16 +26,18 @@ const ADMIN_NAV = [
   { id: 'lots' as const, label: 'Quản lý bãi đỗ', path: '/admin/lots' },
   { id: 'staff' as const, label: 'Nhân sự', path: '/admin/staff' },
   { id: 'users' as const, label: 'Tài khoản', path: '/admin/users' },
+  { id: 'payroll' as const, label: 'Lương', path: '/admin/payroll' },
   { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
 ];
 
 const MANAGER_NAV = [
   { id: 'overview' as const, label: 'Tổng quan', path: '/manager' },
-  { id: 'lots' as const, label: 'Bãi của tôi', path: '/manager/lots' },
-  { id: 'staff' as const, label: 'Nhân viên', path: '/manager/staff' },
-  { id: 'layout-editor' as const, label: 'Xem & Chỉnh sửa', path: '/manager/layout-editor' },
+  { id: 'lots' as const, label: 'Bãi đỗ', path: '/manager/lots' },
+  { id: 'layout-editor' as const, label: 'Sơ đồ', path: '/manager/layout-editor' },
   { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing' },
-  { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
+  { id: 'policy' as const, label: 'Chính sách', path: '/manager/policy' },
+  { id: 'staff' as const, label: 'Nhân viên', path: '/manager/staff' },
+  { id: 'shifts' as const, label: 'Ca làm', path: '/manager/shifts' },
 ];
 
 const getInitials = (name?: string): string => {
@@ -54,6 +58,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,8 +78,14 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
           ? 'layout-editor'
           : location.pathname.includes('/pricing')
             ? 'pricing'
+            : location.pathname.includes('/manager/policy')
+              ? 'policy'
             : location.pathname.includes('/admin/staff') || location.pathname.includes('/manager/staff')
               ? 'staff'
+              : location.pathname.includes('/manager/shifts')
+                ? 'shifts'
+              : location.pathname.includes('/admin/payroll')
+                ? 'payroll'
               : location.pathname.includes('/admin/users')
                 ? 'users'
                 : location.pathname.includes('/profile')
@@ -84,8 +96,12 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
         setIsUserMenuOpen(false);
+      }
+      if (headerRef.current && !headerRef.current.contains(target)) {
+        setIsMobileMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -100,7 +116,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
       ? MANAGER_NAV
       : [];
 
-  const navRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
   const [indicatorStyle, setIndicatorStyle] = useState<{
     left: number;
     width: number;
@@ -156,94 +172,109 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
 
   return (
-    <header className="h-15 px-4 md:px-10 flex items-center justify-between border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors z-40 sticky top-0 font-['Be_Vietnam_Pro',sans-serif]">
-      {/* 1. Left: Brand + Role Console Badge (shrink-0: the menu must not slide over the logo on phones) */}
+    <header
+      ref={headerRef}
+      className={`sticky top-0 z-40 h-15 px-4 flex items-center justify-between gap-4 border-b border-[var(--border-main)] bg-[var(--bg-surface)] select-none shrink-0 transition-colors font-['Be_Vietnam_Pro',sans-serif] ${isManager ? 'lg:px-6 xl:px-10' : 'md:px-10'}`}
+    >
+      {/* 1. Left: SPACEIN Brand (synced with LotDetailHeader) */}
       <div className="flex items-center gap-3 shrink-0">
-        <Link to={homePathForRole(role)} className="flex items-center gap-2 group shrink-0">
+        <Link
+          to={homePathForRole(role)}
+          className="flex items-center group shrink-0"
+          onClick={() => setIsMobileMenuOpen(false)}
+        >
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"
             className="h-3.5 sm:h-4 w-auto object-contain transition-transform"
           />
-
         </Link>
       </div>
 
-      {/* 2. Center: Navigation Tabs with Smooth Animated Sliding Indicator */}
-      <nav ref={navRef} className="relative flex items-center gap-5 sm:gap-7 md:gap-9">
-        {navItems.map((item) => {
-          const isActive = currentTab === item.id;
-          return (
-            <Link
-              key={item.id}
-              data-tab-id={item.id}
-              data-active={isActive ? 'true' : undefined}
-              aria-label={item.label}
-              title={item.label}
-              to={item.path}
-              className={`relative py-1 text-xs sm:text-sm font-semibold transition-colors flex items-center cursor-pointer ${
-                isActive
-                  ? 'text-[var(--text-main)] font-bold'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
-            >
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+      {/* 2. Center: Single-line Navigation Tabs matching LotDetailHeader (normal flex flow prevents wrapping) */}
+      <nav
+        aria-label="Điều hướng chính"
+        className={`hidden flex-1 min-w-0 items-center justify-center ${isManager ? 'md:flex' : 'lg:flex'}`}
+      >
+        <div
+          ref={navRef}
+          className="relative flex items-center gap-4 xl:gap-7 max-w-full overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {navItems.map((item) => {
+            const isActive = currentTab === item.id;
+            return (
+              <Link
+                key={item.id}
+                data-tab-id={item.id}
+                data-active={isActive ? 'true' : undefined}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={item.label}
+                title={item.label}
+                to={item.path}
+                className={`relative py-1 text-xs sm:text-[13px] xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors flex flex-col items-center cursor-pointer ${
+                  isActive
+                    ? 'text-[var(--text-main)] font-bold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
 
-        {/* Thanh màu xanh có animation chuyển đổi mượt mà giữa các tab */}
-        <span
-          data-testid="admin-header-tab-indicator"
-          className="absolute -bottom-2 h-[2.5px] bg-[var(--primary)] rounded-full pointer-events-none"
-          style={{
-            transform: `translateX(${indicatorStyle.left}px)`,
-            width: `${indicatorStyle.width}px`,
-            opacity: indicatorStyle.opacity,
-            transition: hasMounted
-              ? 'transform 300ms cubic-bezier(0.4, 0, 0.2, 1), width 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease'
-              : 'opacity 150ms ease',
-          }}
-        />
+          {/* Thanh màu xanh có animation chuyển đổi mượt mà giữa các tab (đồng bộ LotDetailHeader) */}
+          <span
+            data-testid="admin-header-tab-indicator"
+            className="absolute bottom-0 h-[2.5px] bg-[var(--primary)] rounded-full pointer-events-none"
+            style={{
+              transform: `translateX(${indicatorStyle.left}px)`,
+              width: `${indicatorStyle.width}px`,
+              opacity: indicatorStyle.opacity,
+              transition: hasMounted
+                ? 'transform 300ms cubic-bezier(0.4, 0, 0.2, 1), width 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease'
+                : 'opacity 150ms ease',
+            }}
+          />
+        </div>
       </nav>
 
-      {/* 3. Right: Theme Toggle, Notification Bell & User Menu */}
-      <div className="flex items-center gap-3 md:gap-4">
+      {/* 3. Right: Theme Toggle, Notification Bell, Profile & Mobile Toggle (synced with LotDetailHeader) */}
+      <div className="flex items-center gap-3 md:gap-4 shrink-0">
         {/* Theme Toggle Button */}
         <button
+          type="button"
           id="btn-admin-theme-toggle"
           onClick={toggleTheme}
           className="p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs cursor-pointer"
           title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+          aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
         >
           {theme === 'dark' ? (
-            <Sun size={15} className="text-[var(--status-res)]" />
+            <Sun size={15} className="text-[var(--status-res-text)]" />
           ) : (
             <Moon size={15} className="text-[var(--primary)]" />
           )}
         </button>
 
         {/* Notifications */}
-        <button
-          className="relative p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-          title="Cảnh báo hệ thống"
-        >
-          <Bell size={18} />
-          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--primary)] ring-2 ring-[var(--bg-surface)]" />
-        </button>
+        <NotificationBell />
 
         {/* User Info & Avatar with User Menu */}
         <div className="relative" ref={userMenuRef}>
           <button
-            onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+            type="button"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              setIsUserMenuOpen(!isUserMenuOpen);
+            }}
             className="flex items-center gap-2.5 pl-1 py-1 rounded-xl hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer text-left"
             title="Tài khoản quản trị"
           >
-            <div className="flex flex-col text-right leading-tight hidden sm:flex">
-              <span className="text-xs md:text-sm font-bold text-[var(--text-main)]">
+            <div className={`hidden flex-col text-right leading-tight ${isManager ? 'lg:flex' : 'sm:flex'}`}>
+              <span className="text-xs md:text-sm font-bold text-[var(--text-main)] truncate max-w-[120px]">
                 {userName || (isManager ? 'Chủ bãi đỗ' : 'Quản trị viên')}
               </span>
-              <span className="text-[11px] text-[var(--text-muted)] font-normal flex items-center justify-end gap-1">
+              <span className="text-[11px] text-[var(--text-muted)] font-normal flex items-center justify-end gap-1 whitespace-nowrap">
                 <span>{ROLE_LABELS[role] || 'Khách hàng'}</span>
                 <ChevronDown
                   size={11}
@@ -268,7 +299,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
           {/* User Dropdown Menu */}
           {isUserMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-dropdown,var(--bg-surface))] border border-[var(--border-main)] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="px-3 py-2 border-b border-[var(--border-main)] mb-1 flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-full border border-[var(--border-main)] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden bg-[var(--primary)] text-[var(--on-primary)]">
                   {avatarUrl ? (
@@ -291,6 +322,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
               {isAdmin && (
                 <button
+                  type="button"
                   onClick={() => {
                     setIsUserMenuOpen(false);
                     navigate('/admin/users');
@@ -307,6 +339,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
               )}
 
               <button
+                type="button"
                 onClick={() => {
                   setIsUserMenuOpen(false);
                   navigate('/profile');
@@ -324,6 +357,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
               <div className="my-1 border-t border-[var(--border-main)]" />
 
               <button
+                type="button"
                 onClick={() => {
                   setIsUserMenuOpen(false);
                   logout();
@@ -337,7 +371,54 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
             </div>
           )}
         </div>
+
+        {/* Mobile / Tablet Navigation Menu Trigger */}
+        {navItems.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsUserMenuOpen(false);
+              setIsMobileMenuOpen((prev) => !prev);
+            }}
+            aria-expanded={isMobileMenuOpen}
+            aria-label={isMobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+            className={`p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs cursor-pointer ${isManager ? 'md:hidden' : 'lg:hidden'}`}
+          >
+            {isMobileMenuOpen ? <X size={15} /> : <Menu size={15} />}
+          </button>
+        )}
       </div>
+
+      {/* Responsive Mobile / Tablet Navigation Drawer */}
+      {isMobileMenuOpen && navItems.length > 0 && (
+        <nav
+          aria-label="Điều hướng di động"
+          data-testid="admin-header-mobile-menu"
+          className={`absolute left-0 right-0 top-full border-b border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xl px-4 py-3 z-50 ${isManager ? 'md:hidden' : 'lg:hidden'}`}
+        >
+          <div className={`grid gap-1.5 ${isManager ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+            {navItems.map((item) => {
+              const isActive = currentTab === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  to={item.path}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`flex min-h-11 items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm whitespace-nowrap transition-colors ${
+                    isActive
+                      ? 'bg-[var(--bg-surface-hover)] text-[var(--primary)] font-bold'
+                      : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] font-semibold'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </header>
   );
 };

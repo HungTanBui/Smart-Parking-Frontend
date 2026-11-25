@@ -1,6 +1,7 @@
 import { 
   Vehicle, 
   VehicleType, 
+  SharedUser,
   getVehicleTypeLabel,
   normalizePlate, 
   formatPlateDisplay, 
@@ -19,7 +20,7 @@ export interface VehicleResponse {
   licensePlate: string;
   normalizedLicensePlate: string;
   vehicleType: string;
-  engineType: string; // 'ev' | 'gas/oil' | 'hybrid' | 'diesel'
+  engineType: string; // 'ev' | 'gas/oil' | 'hybrid'
   vehicleBrand: string;
   vehicleModel: string;
   customName: string;
@@ -39,9 +40,9 @@ export interface VehicleResponse {
 export interface CreateVehicleRequest {
   licensePlate: string;
   vehicleType?: string; // "Car" (default)
-  engineType?: VehicleType | string; // "ev" | "gas/oil" (default) | "hybrid" | "diesel"
+  engineType?: VehicleType | string; // "ev" | "gas/oil" (default) | "hybrid"
   vehicleBrand: string;
-  vehicleModel: string;
+  vehicleModel?: string;
   customName?: string;
   vehicleColor?: string;
   autoPayment?: boolean;
@@ -54,7 +55,7 @@ export interface CreateVehicleRequest {
 export interface UpdateVehicleRequest {
   licensePlate: string;
   vehicleType: string; // "Car"
-  engineType: VehicleType | string; // "ev" | "gas/oil" | "hybrid" | "diesel"
+  engineType: VehicleType | string; // "ev" | "gas/oil" | "hybrid"
   vehicleBrand: string;
   vehicleModel: string;
   customName: string;
@@ -85,10 +86,31 @@ export interface CertificateOcrResult {
   vehicleBrand?: string;
   vehicleModel?: string;
   vehicleColor?: string;
+  needsReview?: string[];
 }
 
 export interface RegisterVehicleDto extends CreateVehicleRequest {
   registrationCertificate?: File | null;
+  vehicleImage?: File | null;
+}
+
+/**
+ * Payload for sharing vehicle access (BR-VEH-03)
+ * Strict email-only sharing & Entry-only permission
+ */
+export interface ShareVehiclePayload {
+  recipientEmail: string;
+  recipientName?: string;
+}
+
+/**
+ * Result returned when verifying prospective recipient user in system DB
+ */
+export interface CheckRecipientResult {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: string;
 }
 
 /**
@@ -103,13 +125,14 @@ export function mapApiVehicleToDomain(raw: any, existingVehicle?: Vehicle): Vehi
   const provinceCode = normalized.slice(0, 2);
   const provinceName = VIETNAMESE_PROVINCES[provinceCode] || 'Việt Nam';
   const brand = String(raw.vehicleBrand || raw['vehicle brand'] || raw.brand || existingVehicle?.brand || 'Khác');
-  const model = String(raw.vehicleModel || raw['vehicle model'] || raw.model || existingVehicle?.model || 'Tiêu chuẩn');
+  const model = String(raw.vehicleModel || raw['vehicle model'] || raw.model || existingVehicle?.model || '').trim();
   const vehicleType = String(raw.vehicleType || existingVehicle?.vehicleType || 'Car');
   
   const rawNickname = raw.customName ?? raw['custom name'] ?? raw.nickname;
+  const fallbackDisplayName = [brand, model].filter(Boolean).join(' ') || 'Xe ô tô';
   const nickname = (rawNickname !== undefined && rawNickname !== null && String(rawNickname).trim() !== '')
     ? String(rawNickname).trim()
-    : (existingVehicle?.nickname || `${brand} ${model}`);
+    : (existingVehicle?.nickname || fallbackDisplayName);
     
   const rawColor = raw.vehicleColor ?? raw['vehicle color'] ?? raw.color;
   const color = (rawColor !== undefined && rawColor !== null && String(rawColor).trim() !== '')
@@ -118,19 +141,24 @@ export function mapApiVehicleToDomain(raw: any, existingVehicle?: Vehicle): Vehi
 
   const rawEngineType = String(raw.engineType || raw['engine type'] || raw.type || existingVehicle?.type || 'gas/oil').toLowerCase();
   let engineType: VehicleType = 'gas/oil';
-  if (rawEngineType.includes('ev') || rawEngineType.includes('electric') || rawEngineType === 'điện') {
-    engineType = 'ev';
-  } else if (rawEngineType.includes('hybrid')) {
+  if (rawEngineType.includes('hybrid')) {
     engineType = 'hybrid';
-  } else if (rawEngineType.includes('diesel') || rawEngineType.includes('dầu')) {
-    engineType = 'diesel';
-  } else if (rawEngineType.includes('gas') || rawEngineType.includes('oil') || rawEngineType.includes('xăng')) {
+  } else if (rawEngineType.includes('ev') || rawEngineType.includes('electric') || rawEngineType === 'điện') {
+    engineType = 'ev';
+  } else if (
+    rawEngineType.includes('gas') ||
+    rawEngineType.includes('oil') ||
+    rawEngineType.includes('diesel') ||
+    rawEngineType.includes('xăng') ||
+    rawEngineType.includes('dầu')
+  ) {
     engineType = 'gas/oil';
   }
 
   const accessRole = String(raw.accessRole || existingVehicle?.accessRole || 'Owner');
   const isShared = accessRole.toLowerCase() !== 'owner';
-  const autoPayment = Boolean(raw.autoPayment ?? existingVehicle?.autoPayment ?? true);
+  // BR-VEH-03: Shared users have Entry-Only permission and do NOT share wallet/auto-pay. Auto-pay is always off (false) for shared users.
+  const autoPayment = isShared ? false : Boolean(raw.autoPayment ?? existingVehicle?.autoPayment ?? false);
   const hasImage = Boolean(raw.hasImage ?? existingVehicle?.hasImage ?? false);
   const rawImageUrl = raw.imageUrl ?? existingVehicle?.imageUrl ?? null;
   const createdAt = raw.createdAt || existingVehicle?.createdAt || new Date().toISOString();
@@ -173,7 +201,18 @@ export function mapApiVehicleToDomain(raw: any, existingVehicle?: Vehicle): Vehi
     autoPayment,
     status: existingVehicle?.status || 'available',
     ownershipStatus: existingVehicle?.ownershipStatus || 'verified',
-    sharedUsers: existingVehicle?.sharedUsers || [],
+    sharedUsers: Array.isArray(raw.sharedUsers)
+      ? raw.sharedUsers.map((su: any) => ({
+          id: String(su.id || su.shareId || ''),
+          name: su.recipientName || su.name || su.recipientEmail || 'Người dùng',
+          email: su.recipientEmail || su.email || '',
+          phone: su.phone,
+          status: String(su.status).toLowerCase() === 'active' ? ('active' as const) : ('pending' as const),
+          permissions: 'Chỉ quyền ra/vào bãi',
+          avatarInitials: (su.recipientName || su.name || su.recipientEmail || 'ND').slice(0, 2).toUpperCase(),
+          invitedAt: su.createdAt ? new Date(su.createdAt).toLocaleDateString('vi-VN') : (su.invitedAt || 'Vừa xong'),
+        }))
+      : (existingVehicle?.sharedUsers || []),
     parkingHistory: existingVehicle?.parkingHistory || [],
   };
 }
@@ -299,22 +338,28 @@ export const vehicleService = {
       };
     }
 
-    if (!payload.vehicleBrand?.trim() || !payload.vehicleModel?.trim()) {
+    if (!payload.vehicleBrand?.trim()) {
       return {
         status: 400,
         success: false,
-        error: 'Vui lòng cung cấp đầy đủ Hãng xe và Dòng xe.',
+        error: 'Vui lòng cung cấp hãng xe.',
       };
     }
 
     try {
+      const brandTrimmed = payload.vehicleBrand.trim();
+      const modelTrimmed = payload.vehicleModel?.trim() || '';
+      const normalizeOutgoingEngineType = (val?: string): VehicleType => {
+        if (val === 'ev' || val === 'hybrid' || val === 'gas/oil') return val;
+        return 'gas/oil';
+      };
       const requestBody = {
         licensePlate: payload.licensePlate,
         vehicleType: payload.vehicleType || 'Car',
-        engineType: payload.engineType && payload.engineType !== 'unspecify' ? payload.engineType : 'gas/oil',
-        vehicleBrand: payload.vehicleBrand.trim(),
-        vehicleModel: payload.vehicleModel.trim(),
-        customName: payload.customName?.trim() || `Xe ${payload.vehicleBrand} ${payload.vehicleModel}`,
+        engineType: normalizeOutgoingEngineType(payload.engineType),
+        vehicleBrand: brandTrimmed,
+        vehicleModel: modelTrimmed || undefined,
+        customName: payload.customName?.trim() || (modelTrimmed ? `Xe ${brandTrimmed} ${modelTrimmed}` : `Xe ${brandTrimmed}`),
         vehicleColor: payload.vehicleColor?.trim() || 'Màu tiêu chuẩn',
         autoPayment: payload.autoPayment ?? true,
       };
@@ -363,10 +408,15 @@ export const vehicleService = {
     const existing = _inMemoryVehicles.find((v) => v.id === vehicleId);
 
     try {
+      const requestedEngine = payload.engineType;
+      const resolvedEngineType: VehicleType =
+        requestedEngine === 'ev' || requestedEngine === 'hybrid' || requestedEngine === 'gas/oil'
+          ? requestedEngine
+          : existing?.type || 'gas/oil';
       const requestBody: UpdateVehicleRequest = {
         licensePlate: payload.licensePlate || existing?.licensePlate || '',
         vehicleType: payload.vehicleType || existing?.vehicleType || 'Car',
-        engineType: (payload.engineType && payload.engineType !== 'unspecify' ? payload.engineType : existing?.type) || 'gas/oil',
+        engineType: resolvedEngineType,
         vehicleBrand: payload.vehicleBrand || existing?.brand || '',
         vehicleModel: payload.vehicleModel || existing?.model || '',
         customName: payload.customName !== undefined ? payload.customName.trim() : (existing?.nickname || ''),
@@ -621,7 +671,7 @@ export const vehicleService = {
   async registerVehicle(
     currentList: Vehicle[],
     dto: RegisterVehicleDto
-  ): Promise<{ success: boolean; vehicle?: Vehicle; conflict?: boolean; error?: string }> {
+  ): Promise<{ success: boolean; vehicle?: Vehicle; conflict?: boolean; error?: string; imageError?: string }> {
     // 1. Check max limit (BR-VEH-01: Max 10 vehicles)
     const personalVehicles = currentList.filter(v => !v.isShared);
     if (personalVehicles.length >= 10) {
@@ -669,6 +719,21 @@ export const vehicleService = {
         success: false,
         conflict: !!isConflict,
         error: result.error || 'Không thể đăng ký phương tiện.',
+      };
+    }
+
+    if (dto.vehicleImage && result.vehicle) {
+      const imageRes = await this.uploadVehicleImage(result.vehicle.id, dto.vehicleImage);
+      if (imageRes.success && imageRes.vehicle) {
+        return {
+          success: true,
+          vehicle: imageRes.vehicle,
+        };
+      }
+      return {
+        success: true,
+        vehicle: result.vehicle,
+        imageError: imageRes.error || 'Đã thêm xe nhưng chưa tải được ảnh xe lên. Bạn có thể thêm lại ảnh sau.',
       };
     }
 
@@ -731,5 +796,193 @@ export const vehicleService = {
       updated.status = 'available';
     }
     return updated;
+  },
+
+  /**
+   * Get shared users for a specific vehicle (Owner only)
+   * GET /api/v1/vehicles/{id}/shares
+   */
+  async getVehicleShares(vehicleId: string): Promise<{
+    success: boolean;
+    shares: SharedUser[];
+    error?: string;
+  }> {
+    try {
+      const response = await vehicleApiClient.get<any[]>(
+        `/vehicles/${encodeURIComponent(vehicleId)}/shares`
+      );
+      const list = Array.isArray(response.data) ? response.data : ((response as any) || []);
+      const mapped: SharedUser[] = list.map((su: any) => ({
+        id: String(su.id || su.shareId || ''),
+        name: su.recipientName || su.name || su.recipientEmail || 'Người dùng',
+        email: su.recipientEmail || su.email || '',
+        phone: su.phone,
+        status: String(su.status).toLowerCase() === 'active' ? 'active' : 'pending',
+        permissions: 'Chỉ quyền ra/vào bãi',
+        avatarInitials: (su.recipientName || su.name || su.recipientEmail || 'ND').slice(0, 2).toUpperCase(),
+        invitedAt: su.createdAt ? new Date(su.createdAt).toLocaleDateString('vi-VN') : (su.invitedAt || 'Vừa xong'),
+      }));
+
+      return {
+        success: true,
+        shares: mapped,
+      };
+    } catch (err: any) {
+      // Return in-memory vehicle shares if available or empty list
+      const existing = _inMemoryVehicles.find((v) => v.id === vehicleId);
+      return {
+        success: true,
+        shares: existing?.sharedUsers || [],
+      };
+    }
+  },
+
+  /**
+   * Check if a recipient is registered in Identity DB and eligible for vehicle sharing
+   * GET /api/v1/vehicles/{id}/shares/check-recipient?email=...
+   */
+  async checkShareRecipient(
+    vehicleId: string,
+    email: string
+  ): Promise<{
+    success: boolean;
+    data?: CheckRecipientResult;
+    error?: string;
+  }> {
+    const trimmedEmail = email.trim().toLowerCase();
+    try {
+      const response = await vehicleApiClient.get<CheckRecipientResult>(
+        `/vehicles/${encodeURIComponent(vehicleId)}/shares/check-recipient?email=${encodeURIComponent(trimmedEmail)}`
+      );
+
+      const raw = response.data || (response as any) || {};
+      return {
+        success: true,
+        data: {
+          userId: String(raw.userId || ''),
+          email: String(raw.email || trimmedEmail),
+          fullName: String(raw.fullName || ''),
+          role: String(raw.role || 'User'),
+        },
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Không tìm thấy người dùng với email này trong hệ thống.',
+      };
+    }
+  },
+
+  /**
+   * Share vehicle with another user via email (Entry-only access)
+   * POST /api/v1/vehicles/{id}/shares
+   */
+  async shareVehicle(
+    vehicleId: string,
+    payload: ShareVehiclePayload
+  ): Promise<{
+    success: boolean;
+    data?: SharedUser;
+    error?: string;
+  }> {
+    const trimmedEmail = payload.recipientEmail.trim().toLowerCase();
+    const name = payload.recipientName?.trim() || trimmedEmail.split('@')[0];
+    const initials = name.slice(0, 2).toUpperCase();
+
+    try {
+      const response = await vehicleApiClient.post<any>(
+        `/vehicles/${encodeURIComponent(vehicleId)}/shares`,
+        {
+          recipientEmail: trimmedEmail,
+          recipientName: payload.recipientName?.trim() || undefined,
+        }
+      );
+      const raw = response.data || (response as any) || {};
+      const newUser: SharedUser = {
+        id: String(raw.id || `share-${Date.now()}`),
+        name: raw.recipientName || name,
+        email: raw.recipientEmail || trimmedEmail,
+        status: String(raw.status).toLowerCase() === 'active' ? 'active' : 'pending',
+        permissions: 'Chỉ quyền ra/vào bãi',
+        avatarInitials: initials,
+        invitedAt: raw.createdAt ? new Date(raw.createdAt).toLocaleDateString('vi-VN') : 'Vừa xong',
+      };
+
+      const vIndex = _inMemoryVehicles.findIndex((v) => v.id === vehicleId);
+      if (vIndex !== -1) {
+        _inMemoryVehicles[vIndex].sharedUsers = [
+          ...(_inMemoryVehicles[vIndex].sharedUsers || []),
+          newUser,
+        ];
+      }
+
+      return { success: true, data: newUser };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Không thể chia sẻ xe. Vui lòng kiểm tra lại.',
+      };
+    }
+  },
+
+  /**
+   * Revoke shared vehicle access from a user
+   * DELETE /api/v1/vehicles/{id}/shares/{shareId}
+   */
+  async revokeVehicleShare(
+    vehicleId: string,
+    shareId: string
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      await vehicleApiClient.delete(
+        `/vehicles/${encodeURIComponent(vehicleId)}/shares/${encodeURIComponent(shareId)}`
+      );
+
+      const vIndex = _inMemoryVehicles.findIndex((v) => v.id === vehicleId);
+      if (vIndex !== -1 && _inMemoryVehicles[vIndex].sharedUsers) {
+        _inMemoryVehicles[vIndex].sharedUsers = _inMemoryVehicles[vIndex].sharedUsers.filter(
+          (u) => u.id !== shareId
+        );
+      }
+      return { success: true };
+    } catch (err: any) {
+      if (err?.status === 404 || err?.status === 501 || !err?.status) {
+        const vIndex = _inMemoryVehicles.findIndex((v) => v.id === vehicleId);
+        if (vIndex !== -1 && _inMemoryVehicles[vIndex].sharedUsers) {
+          _inMemoryVehicles[vIndex].sharedUsers = _inMemoryVehicles[vIndex].sharedUsers.filter(
+            (u) => u.id !== shareId
+          );
+        }
+        return { success: true };
+      }
+      return {
+        success: false,
+        error: err?.message || 'Không thể thu hồi quyền chia sẻ.',
+      };
+    }
+  },
+
+  /**
+   * Resend invitation email to a pending shared user
+   * POST /api/v1/vehicles/{id}/shares/{shareId}/resend
+   */
+  async resendVehicleShare(
+    vehicleId: string,
+    shareId: string
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      await vehicleApiClient.post(
+        `/vehicles/${encodeURIComponent(vehicleId)}/shares/${encodeURIComponent(shareId)}/resend`
+      );
+      return { success: true };
+    } catch (err: any) {
+      if (err?.status === 404 || err?.status === 501 || !err?.status) {
+        return { success: true };
+      }
+      return {
+        success: false,
+        error: err?.message || 'Không thể gửi lại lời mời chia sẻ.',
+      };
+    }
   },
 };

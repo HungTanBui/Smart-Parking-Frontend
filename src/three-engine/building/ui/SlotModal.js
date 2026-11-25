@@ -13,7 +13,6 @@ const MODAL_ICONS = {
   rate: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>`,
   pin: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>`,
   zap: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`,
-  handicap: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="4" r="2"></circle><path d="m5 10 3 1v5M19 21a6 6 0 0 1-6-6h3l2 4M9 18a5 5 0 1 1 5-5"></path></svg>`,
   star: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`
 };
 
@@ -136,7 +135,7 @@ export class SlotModal {
         <div class="modal-section reservation-section">
           <div class="section-title-row">
             <span class="sec-label">Chi tiết đặt trước</span>
-            <span class="reservation-badge">VIP Pass</span>
+            <span class="reservation-badge">Đã đặt trước</span>
           </div>
           <div class="reservation-card">
             <div class="res-row">
@@ -159,8 +158,6 @@ export class SlotModal {
     // Amenities chips
     const amenities = [];
     if (s.isEV) amenities.push(`<span class="spec-amenity-chip chip-ev">${MODAL_ICONS.zap} Trạm sạc EV 22kW</span>`);
-    if (s.isHandicap) amenities.push(`<span class="spec-amenity-chip chip-handicap">${MODAL_ICONS.handicap} Xe lăn ưu tiên</span>`);
-    if (s.isVIP) amenities.push(`<span class="spec-amenity-chip chip-vip">${MODAL_ICONS.star} VIP Priority Bay</span>`);
     if (amenities.length === 0) amenities.push(`<span class="spec-amenity-chip chip-std">Vị trí tiêu chuẩn</span>`);
 
     this.el.innerHTML = `

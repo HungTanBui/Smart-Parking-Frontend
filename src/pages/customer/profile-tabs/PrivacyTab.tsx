@@ -27,15 +27,9 @@ export const PrivacyTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
         </div>
       ) : data ? (
         <>
-          <div className="bg-surface-container p-space-md rounded-xl shadow-md">
-            <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-bold">
-              UNIMPLEMENTED
-            </span>
-            <h2 className="font-headline-sm text-headline-sm text-on-surface">Quyền riêng tư &amp; Dữ liệu cá nhân</h2>
-            <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">Toàn quyền kiểm soát, trích xuất dữ liệu GPS hành trình và lịch sử đối thoại với AI trợ lý.</p>
-          </div>
           <div className="bg-surface-container p-space-lg rounded-xl shadow-md flex flex-col gap-space-md">
             <h3 className="font-title-md text-title-md text-on-surface">Lưu trữ hành trình &amp; AI Smart Assistant</h3>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">Toàn quyền kiểm soát, trích xuất dữ liệu GPS hành trình và lịch sử đối thoại với AI trợ lý.</p>
             <div className="flex items-center justify-between p-space-md bg-surface-container-low rounded-xl">
               <div>
                 <span className="font-body-md text-body-md font-semibold text-on-surface">Xoá toàn bộ lịch sử trò chuyện AI Chatbot</span>

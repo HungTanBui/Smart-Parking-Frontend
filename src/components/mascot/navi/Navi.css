@@ -23,3 +23,6 @@
 
 .navi.navi-pop { animation: nv-pop .7s var(--nv-spring) both; transform-origin: 50% 100%; }
 @keyframes nv-pop { from { transform: translateY(30px) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Reduced motion: no looping effect bubbles or pop-in */
+@media (prefers-reduced-motion: reduce) { .navi, .navi * { animation: none !important; } }

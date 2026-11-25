@@ -31,7 +31,6 @@ export interface AdminParkingLot {
   vehicleBreakdown: {
     car: { total: number; occupied: number };
     evCharging: { total: number; occupied: number };
-    handicap: { total: number; occupied: number };
   };
   pricing: {
     hourlyCar: number;
@@ -41,35 +40,9 @@ export interface AdminParkingLot {
   };
   gatesCount: number;
   camerasCount: number;
-  todayRevenue: number;
+  todayRevenue: number | null;
   todayCheckins: number;
   lastUpdated: string;
-}
-
-export interface AdminLprLog {
-  id: string;
-  timestamp: string;
-  licensePlate: string;
-  lotId: string;
-  lotName: string;
-  lane: string;
-  direction: 'in' | 'out';
-  vehicleType: 'car' | 'ev';
-  lprConfidence: number;
-  barrierStatus: 'auto_opened' | 'manual_override' | 'blocked';
-  fee?: number;
-  driverName?: string;
-  snapshotUrl?: string;
-}
-
-export interface AdminAlert {
-  id: string;
-  type: 'warning' | 'error' | 'info';
-  title: string;
-  message: string;
-  lotName: string;
-  timestamp: string;
-  resolved: boolean;
 }
 
 export const DEFAULT_ADMIN_LOT: AdminParkingLot = {
@@ -92,7 +65,6 @@ export const DEFAULT_ADMIN_LOT: AdminParkingLot = {
   vehicleBreakdown: {
     car: { total: 0, occupied: 0 },
     evCharging: { total: 0, occupied: 0 },
-    handicap: { total: 0, occupied: 0 },
   },
   pricing: {
     hourlyCar: 0,
@@ -115,7 +87,7 @@ export interface LayoutGridSpot {
   code: string;
   row: number;
   col: number;
-  type: 'car' | 'ev' | 'handicap';
+  type: 'car' | 'ev';
   status: 'available' | 'occupied' | 'reserved' | 'maintenance' | 'unavailable';
   lotState?: LotOperationalState;
   lotStatus?: LotOccupancyStatus;
@@ -136,8 +108,6 @@ export interface LayoutGridSpot {
   positionZ?: number;
   rotationY?: number;
   isNearElevator?: boolean;
-  isVIP?: boolean;
-  isHandicap?: boolean;
 }
 
 export interface PendingVehicleApproval {
