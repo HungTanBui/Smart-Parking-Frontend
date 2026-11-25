@@ -21,7 +21,6 @@ export interface PriceTimelineModel {
   segments: TimelineSegment[];
   /** Peak ranges for the colour bar, clipped to the stay. */
   peakRanges: { start: number; end: number }[];
-  occupancyLines: PeakLine[];
   overnightAmount: number;
   multiDay: boolean;
 }
@@ -136,7 +135,6 @@ export const buildPriceTimeline = ({
     end,
     segments,
     peakRanges: peaks.map((p) => ({ start: Math.max(p.s, start), end: Math.min(p.e, end) })).filter((r) => r.end > r.start),
-    occupancyLines: peakLines.filter((l) => l.kind === 'Occupancy'),
     overnightAmount,
     multiDay: vnDayKey(start) !== vnDayKey(end),
   };

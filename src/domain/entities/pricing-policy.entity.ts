@@ -41,15 +41,14 @@ export interface LotPricingPolicy {
   secondPeakEnd?: string | null; // default '19:00'
   peakWeekdaysOnly?: boolean; // peak hours Monday to Friday only, default true
   peakMultiplier?: number; // default 1.2
-  occupancyMultiplier?: number; // default 1.3
-  occupancyThresholdPercent?: number; // % of usable slots in use that raises the price, 70–95, default 85 (released at threshold − 5)
   createdAt?: string;
   createdBy?: string | null;
   /** Weekly peak schedule (older backends do not send it: derive it from the two legacy windows). */
   peakWindows?: PeakWindow[];
 }
 
-export type DynamicPricingReason = 'None' | 'PeakHour' | 'HighOccupancy' | 'PeakHourAndHighOccupancy';
+// The occupancy surcharge was removed on 25/11: how full the lot is never changes the price.
+export type DynamicPricingReason = 'None' | 'PeakHour';
 
 // GET /parking-lots/{lotId}/dynamic-pricing: whether a car entering now pays the dynamic price (US-6.2)
 export interface DynamicPricingStatus {
@@ -58,14 +57,12 @@ export interface DynamicPricingStatus {
   reason: DynamicPricingReason;
   peakStart: string; // 'HH:mm' Vietnam time
   peakEnd: string;
-  occupancyRate: number; // % of usable slots occupied or reserved, one decimal
-  occupancyThresholdPercent?: number; // fuller than this = nearly full
+  occupancyRate: number; // % of usable slots occupied or reserved, one decimal (information only)
   secondPeakStart?: string | null;
   secondPeakEnd?: string | null;
   peakWeekdaysOnly?: boolean;
   peakMultiplier?: number; // applied in a peak window
-  occupancyMultiplier?: number; // applied while nearly full
-  maxDynamicMultiplier?: number; // cap when both apply
+  maxDynamicMultiplier?: number; // cap of the peak multiplier
   peakWindows?: PeakWindow[]; // whole weekly schedule
   todayPeakWindows?: PeakWindow[]; // windows that start today (Vietnam calendar)
 }
@@ -85,8 +82,6 @@ export interface UpdatePricingRequest {
   monthlyFee?: number;
   maxDynamicMultiplier?: number;
   peakMultiplier?: number;
-  occupancyMultiplier?: number;
-  occupancyThresholdPercent?: number;
   /** Replaces the whole weekly schedule (max 10 windows, [] = no peak hours) and wins over the legacy peak fields. */
   peakWindows?: PeakWindow[];
 }

@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Clock, Layers, ParkingSquare, TrendingUp } from 'lucide-react';
+import { Clock, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import type { DynamicPricingStatus } from '@/domain/entities/pricing-policy.entity';
 import {
   currentPeakSegment,
-  DEFAULT_OCCUPANCY_MULTIPLIER,
   describeSurcharge,
   formatSurchargePercent,
   isSurcharged,
@@ -15,13 +14,6 @@ interface DynamicPricingNoticeProps {
   /** Lot id (Guid). Anything else (demo codes such as 'lot-outdoor') shows nothing. */
   lotId?: string | null;
 }
-
-// Released this many points below the threshold (backend DynamicPricingPolicy.HysteresisPoints)
-const HYSTERESIS_POINTS = 5;
-
-const DEFAULT_THRESHOLD = 85;
-
-const formatPercent = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 
 const peakWindowsText = (status: DynamicPricingStatus) => {
   // Newer backends send today's windows of the weekly schedule; older ones the two legacy windows
@@ -42,43 +34,18 @@ interface PricingCase {
   effect: string;
 }
 
-/** Only the cases raising the price right now; the customer does not need the ones that do not apply. */
+/** Only the cases raising the price right now (peak hours is the only one since the occupancy surcharge was removed). */
 const activeCases = (status: DynamicPricingStatus): PricingCase[] => {
-  const cap = status.maxDynamicMultiplier ?? status.multiplier;
   const peak = currentPeakSegment(status).multiplier;
-  const full = Math.min(status.occupancyMultiplier ?? DEFAULT_OCCUPANCY_MULTIPLIER, cap);
-  const threshold = status.occupancyThresholdPercent ?? DEFAULT_THRESHOLD;
-  const peakActive = status.reason === 'PeakHour' || status.reason === 'PeakHourAndHighOccupancy';
-  const fullActive = status.reason === 'HighOccupancy' || status.reason === 'PeakHourAndHighOccupancy';
   const cases: PricingCase[] = [];
 
-  if (peakActive) {
+  if (status.reason === 'PeakHour') {
     cases.push({
       key: 'peak',
       icon: <Clock className="size-5 shrink-0" aria-hidden="true" />,
       title: 'Đang trong giờ cao điểm',
       detail: peakWindowsText(status),
       effect: formatSurchargePercent(peak),
-    });
-  }
-  if (fullActive) {
-    cases.push({
-      key: 'full',
-      icon: <ParkingSquare className="size-5 shrink-0" aria-hidden="true" />,
-      title: 'Bãi gần đầy',
-      detail:
-        `${formatPercent(status.occupancyRate)}% chỗ đã có xe (trên ${threshold}%), ` +
-        `về giá thường khi còn từ ${threshold - HYSTERESIS_POINTS}% trở xuống`,
-      effect: `${formatSurchargePercent(full)} cả lượt`,
-    });
-  }
-  if (peakActive && fullActive) {
-    cases.push({
-      key: 'both',
-      icon: <Layers className="size-5 shrink-0" aria-hidden="true" />,
-      title: 'Cả hai cùng lúc',
-      detail: `Mỗi phút lấy mức cao hơn, tối đa ${formatSurchargePercent(cap)}`,
-      effect: formatSurchargePercent(status.multiplier),
     });
   }
   return cases;
@@ -167,8 +134,8 @@ const DynamicPricingNotice: React.FC<DynamicPricingNoticeProps> = ({ lotId }) =>
         </ul>
 
         <p id="dynamic-pricing-desc" className="mt-5 text-center text-sm leading-relaxed text-[var(--text-muted)]">
-          Chỉ phần thời gian gửi trong khung giờ cao điểm bị tính thêm; phí qua đêm không đổi. Phụ thu bãi gần đầy chốt
-          khi xe vào.
+          Chỉ phần thời gian gửi trong khung giờ cao điểm bị tính thêm; phí qua đêm không đổi. Bãi đầy hay vắng không làm
+          đổi giá.
         </p>
 
         <button
