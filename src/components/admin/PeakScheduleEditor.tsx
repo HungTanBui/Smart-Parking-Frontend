@@ -40,7 +40,7 @@ export const PeakScheduleEditor: React.FC<PeakScheduleEditorProps> = ({ windows,
 
       {windows.length === 0 && (
         <p className="p-2.5 rounded-xl border border-dashed border-[var(--border-main)] text-[var(--text-muted)]">
-          Không có giờ cao điểm: bãi chỉ tăng giá khi gần đầy.
+          Không có giờ cao điểm: bãi giữ giá thường cả ngày.
         </p>
       )}
 

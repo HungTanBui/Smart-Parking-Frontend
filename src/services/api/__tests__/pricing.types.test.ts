@@ -19,9 +19,8 @@ describe('pricing.types surcharge lines', () => {
     expect(formatPeakLineLabel(peak())).toBe('Phụ thu giờ cao điểm 17:00–19:00 (105 phút, +20%)');
   });
 
-  it('words the nearly-full line as applying to the whole stay', () => {
-    const occupancy = peak({ kind: 'Occupancy', scheduleStart: null, scheduleEnd: null, minutes: 120, multiplier: 1.3, amount: 5000 });
-    expect(formatPeakLineLabel(occupancy)).toBe('Phụ thu bãi gần đầy (+30% cả lượt)');
+  it('drops lines of a kind it does not know (the old nearly-full line no longer exists)', () => {
+    expect(normalizePeakLines([{ ...peak(), kind: 'Occupancy' }, peak()])).toHaveLength(1);
   });
 
   it('adds the Vietnam day only when peak lines fall on several days', () => {

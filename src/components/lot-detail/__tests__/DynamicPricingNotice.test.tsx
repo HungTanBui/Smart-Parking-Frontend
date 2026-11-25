@@ -27,9 +27,7 @@ const status = (overrides: Partial<DynamicPricingStatus> = {}): DynamicPricingSt
   secondPeakEnd: '19:00',
   peakWeekdaysOnly: true,
   occupancyRate: 40,
-  occupancyThresholdPercent: 85,
   peakMultiplier: 1.2,
-  occupancyMultiplier: 1.3,
   maxDynamicMultiplier: 1.5,
   ...overrides,
 });
@@ -68,31 +66,6 @@ describe('DynamicPricingNotice', () => {
     expect(screen.queryByTestId('pricing-case-both')).not.toBeInTheDocument();
     expect(screen.queryByText(/đặt trước/)).not.toBeInTheDocument();
     expect(getDynamicPricing).toHaveBeenCalledWith(LOT);
-  });
-
-  it('shows only the nearly full lot with its occupancy and release point', async () => {
-    getDynamicPricing.mockResolvedValue(status({ multiplier: 1.3, reason: 'HighOccupancy', occupancyRate: 91.2 }));
-
-    render(<DynamicPricingNotice lotId={LOT} />);
-
-    const full = await screen.findByTestId('pricing-case-full');
-    expect(full).toHaveTextContent('91,2% chỗ đã có xe (trên 85%), về giá thường khi còn từ 80% trở xuống');
-    expect(full).toHaveTextContent('+30% cả lượt');
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('+30% cả lượt khi bãi gần đầy');
-    expect(screen.queryByTestId('pricing-case-peak')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pricing-case-both')).not.toBeInTheDocument();
-  });
-
-  it('shows both triggers and the multiplier chosen when both apply', async () => {
-    getDynamicPricing.mockResolvedValue(status({ multiplier: 1.3, reason: 'PeakHourAndHighOccupancy', occupancyRate: 90 }));
-
-    render(<DynamicPricingNotice lotId={LOT} />);
-
-    expect(await screen.findByTestId('pricing-case-peak')).toBeInTheDocument();
-    expect(screen.getByTestId('pricing-case-full')).toBeInTheDocument();
-    const both = screen.getByTestId('pricing-case-both');
-    expect(both).toHaveTextContent('Mỗi phút lấy mức cao hơn, tối đa +50%');
-    expect(both).toHaveTextContent('+30%');
   });
 
   it('shows one window on every day and the capped multiplier', async () => {
@@ -163,7 +136,7 @@ describe('DynamicPricingNotice', () => {
     render(<DynamicPricingNotice lotId={LOT} />);
 
     expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription(
-      'Chỉ phần thời gian gửi trong khung giờ cao điểm bị tính thêm; phí qua đêm không đổi. Phụ thu bãi gần đầy chốt khi xe vào.'
+      'Chỉ phần thời gian gửi trong khung giờ cao điểm bị tính thêm; phí qua đêm không đổi. Bãi đầy hay vắng không làm đổi giá.'
     );
   });
 
@@ -196,9 +169,9 @@ describe('DynamicPricingNotice', () => {
     expect(getDynamicPricing).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
-    getDynamicPricing.mockResolvedValue(status({ multiplier: 1.3, reason: 'PeakHourAndHighOccupancy', occupancyRate: 88 }));
+    getDynamicPricing.mockResolvedValue(status({ multiplier: 1.3, peakMultiplier: 1.3 }));
     await nextPoll();
-    expect(await screen.findByText(/\+30% cả lượt khi bãi gần đầy/)).toBeInTheDocument();
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('shows when the lot starts raising its price while the page is open', async () => {
@@ -336,25 +309,6 @@ describe('DynamicPricingBadge', () => {
 
     expect(await screen.findByText('Giờ cao điểm: +20% cho thời gian gửi trong 17:00–19:00')).toBeInTheDocument();
     expect(screen.queryByText(/Tăng giá/)).not.toBeInTheDocument();
-  });
-
-  it('tags a nearly full lot as a whole-stay surcharge', async () => {
-    getDynamicPricing.mockResolvedValue(status({ multiplier: 1.3, reason: 'HighOccupancy', occupancyRate: 90 }));
-
-    render(<DynamicPricingBadge lotId={LOT} />);
-
-    expect(await screen.findByText('+30% cả lượt khi bãi gần đầy')).toBeInTheDocument();
-  });
-
-  it('shows both parts when peak hours and a nearly full lot apply together', async () => {
-    vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-11-23T10:30:00Z').getTime());
-    getDynamicPricing.mockResolvedValue(status({ multiplier: 1.3, reason: 'PeakHourAndHighOccupancy', occupancyRate: 90 }));
-
-    render(<DynamicPricingBadge lotId={LOT} />);
-
-    expect(
-      await screen.findByText('Giờ cao điểm: +20% cho thời gian gửi trong 17:00–19:00 · +30% cả lượt khi bãi gần đầy')
-    ).toBeInTheDocument();
   });
 
   it('shows nothing at the normal price or without a lot id', async () => {
