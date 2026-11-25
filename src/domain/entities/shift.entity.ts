@@ -99,6 +99,8 @@ export interface ShiftAssignment {
   phase: AttendancePhase;
   isLate: boolean;
   lateMinutes: number;
+  /** Chưa chấm công vào dù đã quá giờ bắt đầu ca 15 phút và ca chưa kết thúc. */
+  isMissingClockIn?: boolean;
   isEarlyLeave: boolean;
   earlyLeaveMinutes: number;
 }
@@ -119,11 +121,40 @@ export interface ScheduleWarning {
   message: string;
 }
 
+export type VacancyReason = 'Leave' | 'Removed';
+
+/** Ca trống cần tìm người thay (do nhân viên nghỉ phép hoặc bị gỡ khỏi ca có giữ ô trống). */
+export interface Vacancy {
+  id: string;
+  shiftId: string;
+  shiftName: string;
+  /** "yyyy-MM-dd" – ngày làm việc bắt đầu ca (giờ VN) */
+  workDate: string;
+  startsAt: string;
+  endsAt: string;
+  positionId: string;
+  positionName: string;
+  formerStaffUserId: string;
+  formerStaffName: string | null;
+  reason: VacancyReason;
+  /** "nghỉ phép" | "bị gỡ khỏi ca" */
+  reasonText: string;
+}
+
+/** Ứng viên có thể thay ca (người sẵn sàng đứng trước). */
+export interface ReplacementCandidate {
+  staffUserId: string;
+  fullName: string | null;
+  available: boolean;
+  reason: string | null;
+}
+
 export interface LotSchedule {
   from: string;
   to: string;
   staff: ScheduleStaff[];
   assignments: ShiftAssignment[];
+  vacancies?: Vacancy[];
   /** Cảnh báo luật lao động của lịch đang xem (chỉ cảnh báo, không chặn) */
   warnings?: ScheduleWarning[];
 }

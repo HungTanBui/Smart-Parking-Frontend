@@ -123,7 +123,7 @@ beforeEach(() => {
         bookingCode: 'BK-1',
         slotCode: 'A-01',
         licensePlate: '51H-888.88',
-        totalFee: 80000,
+        totalFee: 70000,
         status: 'pending_payment',
         paymentStatus: 'unpaid',
         paymentExpiresAt: new Date(Date.now() + 900_000).toISOString(),

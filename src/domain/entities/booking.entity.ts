@@ -32,6 +32,8 @@ export interface BookingReservation {
   endTimeIso?: string; // Exact ISO 8601 UTC end timestamp from BE
   durationHours?: number;
   totalFee: number;
+  peakSurcharge?: number; // peak surcharge (VND) already in totalFee; 0 or missing = none
+  peakMinutes?: number;
   status?: BookingStatus;
   paymentStatus?: 'unpaid' | 'paid' | 'refunded';
   paymentMethod?: 'VietQR' | 'ePass' | 'MoMo' | string;

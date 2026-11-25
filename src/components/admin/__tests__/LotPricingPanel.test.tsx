@@ -215,6 +215,18 @@ describe('LotPricingPanel', () => {
     })));
   });
 
+  it('explains that only the time inside a peak window is charged more', async () => {
+    render(<LotPricingPanel lotId="L" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi giá/ }));
+
+    expect(screen.getByTestId('dynamic-pricing-rule-note')).toHaveTextContent(
+      'Chỉ phần thời gian xe gửi trong khung bị tính thêm theo hệ số; phần ngoài khung tính giá thường.'
+    );
+    expect(screen.getByTestId('dynamic-pricing-rule-note')).not.toHaveTextContent(/tính phí theo giờ ×/);
+    expect(screen.getByText(/Chỉ phần thời gian xe gửi trong\s+khung bị tính thêm theo hệ số/, { selector: '#peak-schedule-help' })).toBeInTheDocument();
+  });
+
   it('sends an empty schedule when every window is removed', async () => {
     const update = vi.spyOn(ParkingLotService, 'updatePricing').mockResolvedValue(policy({ id: 'p2', version: 2 }));
     render(<LotPricingPanel lotId="L" />);

@@ -95,7 +95,7 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
         endDate: dto.endDate || '2026-11-06',
         startTime: dto.startTime || '09:00',
         endTime: dto.endTime || '12:00',
-        totalFee: 80000,
+        totalFee: 70000,
         status: 'pending_payment',
         paymentStatus: 'unpaid',
         paymentMethod: 'SPACEIN PAY',
@@ -201,7 +201,7 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
       expect(paySpy).toHaveBeenCalledWith(
         expect.objectContaining({
           orderReferenceId: '11111111-2222-3333-4444-555555555555',
-          amount: 80000,
+          amount: 70000,
         })
       );
     });

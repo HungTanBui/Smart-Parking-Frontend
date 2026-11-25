@@ -828,6 +828,11 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                     <div className="text-base sm:text-lg font-extrabold text-[var(--text-main)] tabular-nums">
                       {b.totalFee.toLocaleString('vi-VN')} đ
                     </div>
+                    {(b.peakSurcharge ?? 0) > 0 && (
+                      <div className="text-[11px] font-normal text-[var(--text-muted)]">
+                        Đã gồm phụ thu giờ cao điểm {(b.peakSurcharge ?? 0).toLocaleString('vi-VN')} ₫
+                      </div>
+                    )}
                     <div className="text-[11px] mt-0.5 font-medium">
                       {paidCancelOutcome === 'refunded' ? (
                         <span className="text-emerald-600 dark:text-emerald-400">

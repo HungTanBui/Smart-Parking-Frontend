@@ -12,7 +12,9 @@ import {
   CheckInOutMode,
   RecognitionResult,
   RecognitionState,
+  peakSurchargeNote,
 } from '@/services/api/checkin.service';
+import { formatPeakLines } from '@/services/api/pricing.types';
 
 export interface VehicleInfoFormProps {
   mode: CheckInOutMode;
@@ -87,6 +89,10 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
   const hasOutTime = Boolean(mode === 'checkout' && !isEmpty && !isProcessing && data.checkOutTime && data.checkOutTime !== '--:--:--');
   const hasFee = mode === 'checkout' && !isEmpty && !isProcessing && !showFeeUnavailable &&
     (Boolean(data.sessionId) || data.estimatedFee > 0);
+  const peakSurchargeVnd = hasFee ? Math.max(0, data.peakSurchargeVnd ?? 0) : 0;
+  // Prepaid and monthly tickets get the surcharge of the whole stay, before the prepaid part is taken off.
+  const peakNote = hasFee ? peakSurchargeNote({ ...data, fee: data.estimatedFee }) : null;
+  const peakRows = peakNote ? formatPeakLines(data.peakLines ?? []) : [];
   const hasPlateIn = Boolean(!isEmpty && !isProcessing && data.licensePlate?.trim());
   const hasPlateEntry = Boolean(!isEmpty && !isProcessing && data.entryLicensePlate?.trim());
   const hasResolvedTicket = !isEmpty && !isProcessing &&
@@ -493,7 +499,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                 type="text"
                 readOnly
                 aria-label="Phí gửi xe checkout"
-                aria-describedby={showFeeUnavailable ? `fee-unavailable-${mode}` : undefined}
+                aria-describedby={[showFeeUnavailable ? `fee-unavailable-${mode}` : '', peakNote ? 'checkout-peak-surcharge' : ''].filter(Boolean).join(' ') || undefined}
                 disabled={isProcessing || isEmpty}
                 value={hasFee ? `${data.estimatedFee.toLocaleString('vi-VN')} ₫` : ''}
                 placeholder="--"
@@ -511,6 +517,18 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                 </span>
               )}
             </div>
+            {peakNote && (
+              <span id="checkout-peak-surcharge" data-testid="checkout-peak-surcharge" className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+                {peakNote === 'wholeStay'
+                  ? `Phí theo thời gian cả lượt (trước khi trừ trả trước) gồm phụ thu ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`
+                  : `Gồm phụ thu ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`}
+                {peakRows.map((row) => (
+                  <span key={row.key} data-testid="checkout-peak-line" className="block">
+                    {row.label}: {row.amount.toLocaleString('vi-VN')} ₫
+                  </span>
+                ))}
+              </span>
+            )}
           </label>
         )}
       </div>

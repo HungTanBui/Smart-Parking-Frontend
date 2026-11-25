@@ -150,7 +150,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
         endDate: dto.endDate || dto.date || '2026-11-05',
         startTime: dto.startTime || '09:00',
         endTime: dto.endTime || '12:00',
-        totalFee: 75000,
+        totalFee: 50000,
         status: 'pending_payment',
         paymentStatus: 'unpaid',
         paymentMethod: 'VietQR',
@@ -161,7 +161,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
           bankName: 'Ngân hàng TMCP Quân đội (MB)',
           accountName: 'SPACEIN PARKING SYSTEM',
           accountNumber: '090912345678',
-          amount: 75000,
+          amount: 50000,
           transferContent: 'SPACEIN BK-123456',
           qrUrl: 'https://img.vietqr.io/image/MBBANK-090912345678-compact2.png',
         },
@@ -270,7 +270,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     fireEvent.blur(startHour);
 
     await waitFor(() => {
-      expect(screen.getByText(/Thời gian bắt đầu đã qua/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Thời gian bắt đầu đã qua/i).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
     });
   });
@@ -574,7 +574,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     await waitFor(() => {
       expect(payosSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          amount: 75000,
+          amount: 50000,
           orderReferenceId: expect.any(String),
           returnUrl: expect.stringContaining('/payment/payos-return'),
           cancelUrl: expect.stringContaining('/payment/payos-return?status=CANCELLED'),
@@ -668,7 +668,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     await waitFor(() => {
       expect(vnpaySpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          amount: 75000,
+          amount: 50000,
           orderReferenceId: expect.any(String),
           returnUrl: expect.stringContaining('/payment/vnpay-return'),
         })
@@ -1084,6 +1084,23 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       fireEvent.click(checkbox);
       expect(screen.queryByText(CONSENT_HINT)).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+
+      expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+      expect(acceptSpy).toHaveBeenCalledWith('bai-xe-nguyen-hue', 'policy-v2');
+    });
+
+    // Review 22/11: the mobile bar used to open step 2 without recording consent on the server.
+    it('records consent from the mobile Tiếp tục button too', async () => {
+      vi.spyOn(parkingPolicyService, 'getLotPolicy').mockResolvedValue(lotPolicy());
+      const acceptSpy = vi
+        .spyOn(parkingPolicyService, 'acceptLotPolicy')
+        .mockResolvedValue({ policyVersionId: 'policy-v2', accepted: true, acceptedAt: '2026-11-17T02:00:00Z' });
+
+      await renderBooking();
+
+      fireEvent.click(await screen.findByLabelText(CONSENT_LABEL));
+      await waitFor(() => expect(screen.getByTestId('mobile-checkout-next-btn')).toBeEnabled());
+      fireEvent.click(screen.getByTestId('mobile-checkout-next-btn'));
 
       expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
       expect(acceptSpy).toHaveBeenCalledWith('bai-xe-nguyen-hue', 'policy-v2');

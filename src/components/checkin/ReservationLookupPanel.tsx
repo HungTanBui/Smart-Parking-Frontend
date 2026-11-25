@@ -3,6 +3,7 @@ import { Search, ChevronDown } from 'lucide-react';
 import { BookingReservation, BOOKING_STATUS_CONFIG } from '@/domain/entities/booking.entity';
 import { bookingService, getEffectiveBookingStatus } from '@/services/api/booking.service';
 import { CashPaymentButton } from './CashPaymentButton';
+import { EARLY_ENTRY_MINUTES, isTooEarlyForCheckIn } from '@/utils/bookingEntryWindow';
 
 export interface ReservationLookupPanelProps {
   lotId?: string;
@@ -129,6 +130,7 @@ export const ReservationLookupPanel: React.FC<ReservationLookupPanelProps> = ({ 
             <ul className="flex flex-col gap-1.5" aria-label="Kết quả tra cứu vé">
               {results.map((b) => {
                 const unpaid = b.paymentStatus !== 'paid';
+                const tooEarly = isTooEarlyForCheckIn(b.startTimeIso);
                 const status = BOOKING_STATUS_CONFIG[getEffectiveBookingStatus(b)]?.label ?? '';
                 const rejectionReason = getCheckInRejectionReason(b, lotId);
                 return (
@@ -141,6 +143,11 @@ export const ReservationLookupPanel: React.FC<ReservationLookupPanelProps> = ({ 
                         {b.startDate} {b.startTime} – {b.endDate} {b.endTime} · {status} ·{' '}
                         {b.totalFee.toLocaleString('vi-VN')} đ · {unpaid ? 'Chưa thanh toán' : 'Đã thanh toán'}
                       </span>
+                      {(b.peakSurcharge ?? 0) > 0 && (
+                        <span data-testid="lookup-peak-surcharge" className="text-[var(--text-muted)]">
+                          Đã gồm phụ thu giờ cao điểm {(b.peakSurcharge ?? 0).toLocaleString('vi-VN')} ₫
+                        </span>
+                      )}
                     </div>
                     {rejectionReason ? (
                       <span
@@ -163,6 +170,7 @@ export const ReservationLookupPanel: React.FC<ReservationLookupPanelProps> = ({ 
                       <button
                         type="button"
                         onClick={() => onUseForCheckIn(b)}
+                        title={tooEarly ? `Xe chỉ được vào sớm tối đa ${EARLY_ENTRY_MINUTES} phút trước ${b.startTime} ${b.startDate}` : undefined}
                         className="px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] text-xs font-bold cursor-pointer hover:bg-[var(--bg-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
                       >
                         Dùng cho check-in

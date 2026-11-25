@@ -153,6 +153,13 @@ export const minutesText = (minutes: number): string => {
   return m ? `${h}g ${m}p` : `${h}g`;
 };
 
+/** Số phút đã trễ tính từ giờ bắt đầu ca (ưu tiên lateMinutes từ backend nếu > 0). */
+export const lateMinutesOf = (a: { startsAt: string; lateMinutes?: number }, nowMs = Date.now()): number => {
+  if (a.lateMinutes && a.lateMinutes > 0) return a.lateMinutes;
+  const diff = Math.floor((nowMs - Date.parse(a.startsAt)) / 60_000);
+  return Math.max(0, diff);
+};
+
 /** Lưu file tải từ server về máy. */
 export const saveBlob = (blob: Blob, fileName: string) => {
   const url = URL.createObjectURL(blob);

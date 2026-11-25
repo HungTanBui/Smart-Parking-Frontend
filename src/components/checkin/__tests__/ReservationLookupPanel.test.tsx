@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { ReservationLookupPanel } from '../ReservationLookupPanel';
+import { isTooEarlyForCheckIn } from '@/utils/bookingEntryWindow';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService } from '@/services/api/payment.service';
 import { BookingReservation } from '@/domain/entities/booking.entity';
@@ -103,6 +104,32 @@ describe('ReservationLookupPanel', () => {
     submitQuery('RES-200');
     fireEvent.click(await screen.findByRole('button', { name: 'Dùng cho check-in' }));
     expect(use).toHaveBeenCalledWith(confirmed);
+  });
+
+  it('checks the early entry boundary and invalid dates', () => {
+    const now = Date.parse('2026-11-23T10:00:00Z');
+    expect(isTooEarlyForCheckIn('2026-11-23T10:16:00Z', now)).toBe(true);
+    expect(isTooEarlyForCheckIn('2026-11-23T10:15:00Z', now)).toBe(false);
+    expect(isTooEarlyForCheckIn('2026-11-23T10:05:00Z', now)).toBe(false);
+    expect(isTooEarlyForCheckIn(undefined, now)).toBe(false);
+    expect(isTooEarlyForCheckIn('invalid', now)).toBe(false);
+  });
+
+  it('allows selecting paid bookings too early with an early-entry tooltip so check-in lane can warn and confirm', async () => {
+    const use = vi.fn();
+    const earlyBooking = { ...confirmed, startTimeIso: new Date(Date.now() + 16 * 60_000).toISOString() };
+    const windowBooking = { ...confirmed, id: 'r3', startTimeIso: new Date(Date.now() + 5 * 60_000).toISOString() };
+    vi.spyOn(bookingService, 'lookupReservations').mockResolvedValue([earlyBooking, windowBooking]);
+    render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={use} />);
+    open();
+    submitQuery('RES-200');
+    const buttons = await screen.findAllByRole('button', { name: 'Dùng cho check-in' });
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toBeEnabled();
+    expect(buttons[0].getAttribute('title')).toBe(`Xe chỉ được vào sớm tối đa 15 phút trước ${confirmed.startTime} ${confirmed.startDate}`);
+    fireEvent.click(buttons[0]);
+    expect(use).toHaveBeenCalledWith(earlyBooking);
+    expect(buttons[1]).toBeEnabled();
   });
 
   it('disables search without a lot', async () => {
