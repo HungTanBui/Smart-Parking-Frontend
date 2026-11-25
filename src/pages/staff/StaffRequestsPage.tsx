@@ -49,7 +49,7 @@ const StaffRequestsPage: React.FC = () => {
             <FileText size={20} />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Đơn từ &amp; Lương</h1>
+            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text-main)]">Đơn từ &amp; Lương</h1>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">Phiếu lương, đơn làm thêm giờ, nghỉ phép và đổi ca của bạn.</p>
           </div>
         </div>

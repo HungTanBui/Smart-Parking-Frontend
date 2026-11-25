@@ -109,12 +109,6 @@ export function PriceTimeline({ model }: PriceTimelineProps) {
                 ))}
               </li>
             ))}
-            {model.occupancyLines.map((line) => (
-              <li key={`occ-${line.start}`} className="flex justify-between gap-3">
-                <span>Phụ thu bãi gần đầy (+{surchargePercent(line.multiplier)}%)</span>
-                <span className="font-semibold text-[var(--text-main)] whitespace-nowrap tabular-nums">+{vnd(line.amount)}</span>
-              </li>
-            ))}
             {model.overnightAmount > 0 && (
               <li className="flex justify-between gap-3">
                 <span>Phụ phí gửi qua đêm</span>

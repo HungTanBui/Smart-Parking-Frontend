@@ -6,6 +6,7 @@ import { configureAuth, type SessionEndReason } from '@/services/api/apiClient';
 import { authService } from '@/services/api/auth.service';
 import { useWalletStore } from './useWalletStore';
 import { useNotificationStore } from './useNotificationStore';
+import { clearAllBookingDrafts, purgeLegacyBookingDrafts } from '@/utils/bookingDraft';
 
 let inFlightFetchProfile: Promise<void> | null = null;
 let inFlightFetchAssignedLots: Promise<void> | null = null;
@@ -414,6 +415,7 @@ export const useUserStore = create<UserState>((set) => ({
   },
 
   login: (userData) => {
+    purgeLegacyBookingDrafts();
     const resolvedEmail = resolveUnmaskedEmail(userData.email, null, userData.accessToken);
     const displayName = userData.fullName || userData.name || (resolvedEmail ? resolvedEmail.split('@')[0] : 'Khách hàng');
     const resolvedFullName = userData.fullName || userData.name || null;
@@ -459,6 +461,7 @@ export const useUserStore = create<UserState>((set) => ({
   },
 
   logout: (options) => {
+    clearAllBookingDrafts();
     if (typeof window !== 'undefined') {
       // Must run before the token is removed: the request reads it synchronously.
       if (options?.remote !== false && localStorage.getItem('spacein_access_token')) {

@@ -78,8 +78,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'signin' }) 
           onSuccess={() => {
             const state = useUserStore.getState();
             const currentRole = extractRoleFromJwt(state.accessToken) ?? state.role;
-            const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
-            const destination = resolvePostLoginPath(currentRole, from);
+            const from = (location.state as { from?: Pick<Location, 'pathname' | 'search'> } | null)?.from;
+            const destination = resolvePostLoginPath(currentRole, from?.pathname, from?.search);
             navigate(destination, { replace: true });
           }}
         />

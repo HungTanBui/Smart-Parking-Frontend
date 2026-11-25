@@ -2,6 +2,10 @@ import { extractSlotFloorNumber, normalizeBookingSlotCode } from '@/services/api
 
 export type LiveSlotSnapshot = { status: string; plate?: string | null };
 
+export function isPhysicalSlotBlocked(status?: string): boolean {
+  return status === 'occupied' || status === 'maintenance' || status === 'unavailable';
+}
+
 /**
  * Writes exact and floor-scoped override keys for a slot without causing
  * bare-code collisions between different floors in multi-story lots.
@@ -32,8 +36,7 @@ export function setSlotOverrideKeys(
 /**
  * Resolves the effective display status of a slot when a time-range availability
  * filter override is active.
- * Physical Maintenance / Unavailable states always take precedence so users cannot
- * book out-of-service spots even for future windows.
+ * Occupied and out-of-service states take precedence over any schedule override.
  */
 export function resolveEffectiveSlotData(
   baseLive: LiveSlotSnapshot | undefined,
@@ -43,7 +46,7 @@ export function resolveEffectiveSlotData(
 ): LiveSlotSnapshot | undefined {
   if (!slotStatusOverrides) return baseLive;
 
-  if (baseLive?.status === 'maintenance' || baseLive?.status === 'unavailable') {
+  if (isPhysicalSlotBlocked(baseLive?.status)) {
     return baseLive;
   }
 

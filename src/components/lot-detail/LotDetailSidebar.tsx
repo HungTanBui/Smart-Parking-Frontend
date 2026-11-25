@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   MapPin,
   Car,
@@ -23,6 +24,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
+import type { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
 import { NavigationService } from '@/services/api/navigation.service';
 import { useUserStore } from '@/stores/useUserStore';
 
@@ -30,11 +32,14 @@ interface LotDetailSidebarProps {
   selectedSpotId?: string;
   onBookSpot?: (spotId: string) => void;
   onBookRandomSpot?: () => void;
+  monthlyBookingPath?: string;
   activeTab: 'overview' | 'pricing';
   onTabChange: (tab: 'overview' | 'pricing') => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   facilityInfo?: ParkingFacilityInfoDto | null;
+  /** Current lot pricing loaded from Parking API; null indicates unavailable. */
+  pricing?: LotPricingPolicy | null;
   onBack?: () => void;
   isStaff?: boolean;
   isGuest?: boolean;
@@ -50,11 +55,13 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   selectedSpotId = 'Chưa chọn',
   onBookSpot,
   onBookRandomSpot,
+  monthlyBookingPath,
   activeTab,
   onTabChange,
   isCollapsed = false,
   onToggleCollapse,
   facilityInfo,
+  pricing,
   onBack,
   isStaff = false,
   isGuest: isGuestProp,
@@ -63,6 +70,20 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   const userRole = useUserStore((s) => s.role);
   const isLoggedIn = useUserStore((s) => s.isLoggedIn);
   const isGuest = isGuestProp !== undefined ? isGuestProp : (isLoggedIn ? userRole === 'guest' : false);
+  const pricingUnavailable = pricing === null;
+  const graceMinutes = pricing?.graceMinutes ?? 15;
+  const firstBlockMinutes = pricing?.firstBlockMinutes ?? 90;
+  const firstBlockPrice = pricing?.firstBlockPrice ?? 30000;
+  const hourlyPrice = pricing?.hourlyPrice ?? 10000;
+  const extendedBlockHours = Math.max(1, Math.round((pricing?.extendedBlockMinutes ?? 720) / 60));
+  const extendedBlockPrice = pricing?.extendedBlockPrice ?? 75000;
+  const monthlyFee = pricing
+    ? pricing.monthlyFee > 0
+      ? pricing.monthlyFee
+      : null
+    : pricing === undefined
+      ? 1600000
+      : null;
   const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   const isLoadingFacility = !facilityInfo;
   const lotName = facilityInfo?.name || '';
@@ -480,10 +501,21 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-sm font-bold text-[var(--text-main)]">
-                      30.000 đ <span className="text-xs font-normal text-[var(--text-muted)]">/ 90 phút đầu</span>
+                      {pricingUnavailable ? (
+                        'Đang cập nhật bảng giá'
+                      ) : (
+                        <>
+                          {firstBlockPrice.toLocaleString('vi-VN')} đ{' '}
+                          <span className="text-xs font-normal text-[var(--text-muted)]">/ {firstBlockMinutes} phút đầu</span>
+                        </>
+                      )}
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Miễn phí dưới 15 phút • Vé tháng từ 1.600.000 đ
+                      {pricingUnavailable
+                        ? 'Vui lòng tải lại hoặc liên hệ bãi đỗ xe để biết mức giá hiện tại'
+                        : monthlyFee !== null
+                          ? `Miễn phí dưới ${graceMinutes} phút • Vé tháng từ ${monthlyFee.toLocaleString('vi-VN')} đ`
+                          : `Miễn phí dưới ${graceMinutes} phút • Vé tháng chưa khả dụng`}
                     </div>
                   </div>
                   <ChevronRight size={16} className="text-[var(--text-dim)] group-hover:text-[var(--primary)] transition-colors shrink-0" />
@@ -580,20 +612,26 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 
               <div className="space-y-1.5 pl-6">
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[var(--text-muted)] font-medium">Dưới 15 phút đầu:</span>
+                  <span className="text-[var(--text-muted)] font-medium">Dưới {graceMinutes} phút đầu:</span>
                   <span className="font-bold text-[var(--status-avail-text)]">Miễn phí</span>
                 </div>
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[var(--text-muted)] font-medium">90 phút đầu tiên:</span>
-                  <span className="font-bold text-[var(--text-main)]">30.000 đ</span>
+                  <span className="text-[var(--text-muted)] font-medium">{firstBlockMinutes} phút đầu tiên:</span>
+                  <span className="font-bold text-[var(--text-main)]">
+                    {pricingUnavailable ? 'Đang cập nhật' : `${firstBlockPrice.toLocaleString('vi-VN')} đ`}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between py-1">
                   <span className="text-[var(--text-muted)] font-medium">Từ giờ thứ 2 trở đi:</span>
-                  <span className="font-bold text-[var(--text-main)]">+10.000 đ/giờ</span>
+                  <span className="font-bold text-[var(--text-main)]">
+                    {pricingUnavailable ? 'Đang cập nhật' : `+${hourlyPrice.toLocaleString('vi-VN')} đ/giờ`}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between py-1">
                   <span className="text-[var(--text-muted)] font-medium">Gửi qua đêm (sau 24h):</span>
-                  <span className="font-bold text-[var(--text-main)]">+75.000 đ/12h</span>
+                  <span className="font-bold text-[var(--text-main)]">
+                    {pricingUnavailable ? 'Đang cập nhật' : `+${extendedBlockPrice.toLocaleString('vi-VN')} đ/${extendedBlockHours}h`}
+                  </span>
                 </div>
               </div>
             </div>
@@ -613,7 +651,16 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
               <div className="pl-6 space-y-2">
                 <div className="flex items-baseline justify-between">
                   <span className="font-medium text-[var(--text-muted)]">Vé tháng xe ô tô:</span>
-                  <span className="text-base font-black text-[var(--primary)]">1.600.000 đ<span className="text-[11px] font-normal text-[var(--text-muted)]">/tháng</span></span>
+                  <span className="text-base font-black text-[var(--primary)]">
+                    {monthlyFee !== null ? (
+                      <>
+                        {monthlyFee.toLocaleString('vi-VN')} đ
+                        <span className="text-[11px] font-normal text-[var(--text-muted)]">/tháng</span>
+                      </>
+                    ) : (
+                      'Chưa cấu hình giá'
+                    )}
+                  </span>
                 </div>
                 <div className="space-y-1 text-[11px] text-[var(--text-muted)]">
                   <div className="flex items-center gap-1.5">
@@ -625,6 +672,14 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                     <span>Giá cố định, không phụ thu giờ cao điểm</span>
                   </div>
                 </div>
+                {monthlyBookingPath && !isEffectiveStaff && (
+                  <Link
+                    to={monthlyBookingPath}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--primary-soft)] px-3 text-xs font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    Đặt vé tháng
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -643,15 +698,6 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                   </div>
                   <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res-text)] bg-[var(--status-res)]/15">
                     +20%
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <div>
-                    <div className="text-[var(--text-main)] font-medium">Bãi xe gần đầy</div>
-                    <div className="text-[10px] text-[var(--text-muted)]">Khi ô trống còn lại dưới 15%</div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-md text-xs font-bold text-[var(--status-res-text)] bg-[var(--status-res)]/15">
-                    +30%
                   </span>
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] italic pt-1">

@@ -17,7 +17,7 @@ import type { PeakLine } from '@/services/api/pricing.types';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-// Contract row #12: drive-in Monday 16:45–18:45, window 17:00–19:00 ×1,2 and nearly full ×1,3.
+// Contract row #1: drive-in Monday 16:45–18:45, window 17:00–19:00 ×1,2 (no occupancy surcharge since 25/11).
 const lines: PeakLine[] = [
   {
     kind: 'Peak',
@@ -29,17 +29,6 @@ const lines: PeakLine[] = [
     minutes: 105,
     multiplier: 1.2,
     amount: 7000,
-  },
-  {
-    kind: 'Occupancy',
-    label: 'Bãi gần đầy',
-    start: '2026-11-23T09:45:00Z',
-    end: '2026-11-23T11:45:00Z',
-    scheduleStart: null,
-    scheduleEnd: null,
-    minutes: 120,
-    multiplier: 1.3,
-    amount: 5000,
   },
 ];
 
@@ -57,9 +46,9 @@ const checkout = (overrides: Partial<RecognitionResult> = {}): RecognitionResult
   checkOutDate: '23-11-2026',
   checkOutTime: '18:45:00',
   totalDuration: '02h 00m',
-  estimatedFee: 52000,
+  estimatedFee: 47000,
   status: 'valid',
-  peakSurchargeVnd: 12000,
+  peakSurchargeVnd: 7000,
   peakLines: lines,
   ...overrides,
 });
@@ -68,11 +57,10 @@ describe('VehicleInfoForm checkout peak surcharge', () => {
   it('shows the surcharge in the fee and one row per line', () => {
     render(<VehicleInfoForm mode="checkout" uiState="success" data={checkout()} onChange={vi.fn()} />);
 
-    expect(screen.getByTestId('checkout-peak-surcharge')).toHaveTextContent(/^Gồm phụ thu 12\.000 ₫/);
+    expect(screen.getByTestId('checkout-peak-surcharge')).toHaveTextContent(/^Gồm phụ thu 7\.000 ₫/);
     const rows = screen.getAllByTestId('checkout-peak-line');
     expect(rows.map((r) => r.textContent)).toEqual([
       'Phụ thu giờ cao điểm 17:00–19:00 (105 phút, +20%): 7.000 ₫',
-      'Phụ thu bãi gần đầy (+30% cả lượt): 5.000 ₫',
     ]);
   });
 
@@ -87,7 +75,7 @@ describe('VehicleInfoForm checkout peak surcharge', () => {
     );
 
     expect(screen.getByTestId('checkout-peak-surcharge')).toHaveTextContent(
-      'Phí theo thời gian cả lượt (trước khi trừ trả trước) gồm phụ thu 12.000 ₫'
+      'Phí theo thời gian cả lượt (trước khi trừ trả trước) gồm phụ thu 7.000 ₫'
     );
     expect(screen.queryByTestId('checkout-peak-line')).not.toBeInTheDocument();
   });
@@ -151,15 +139,15 @@ describe('SessionDetailModal peak surcharge', () => {
       entryTime: '16:45:00',
       entryFullImageUrl: '',
       totalDuration: '02h 00m',
-      totalFeeVnd: 52000,
-      peakSurchargeVnd: 12000,
+      totalFeeVnd: 47000,
+      peakSurchargeVnd: 7000,
       peakLines: lines,
     } as SessionDetailData);
 
-    render(<SessionDetailModal session={historyItem()} onClose={vi.fn()} />);
+    render(<SessionDetailModal session={historyItem({ totalFee: 47000 })} onClose={vi.fn()} />);
 
-    await waitFor(() => expect(screen.getAllByTestId('session-peak-line')).toHaveLength(2));
-    expect(screen.getByTestId('session-peak-surcharge')).toHaveTextContent(/^Gồm phụ thu: 12\.000 ₫/);
+    await waitFor(() => expect(screen.getAllByTestId('session-peak-line')).toHaveLength(1));
+    expect(screen.getByTestId('session-peak-surcharge')).toHaveTextContent(/^Gồm phụ thu: 7\.000 ₫/);
   });
 
   it('does not say a replaced fee includes the surcharge: prepaid shows the whole-stay wording, override hides it', async () => {

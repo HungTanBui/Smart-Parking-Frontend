@@ -44,4 +44,37 @@ describe('ExitCodeCheck (US-5.5)', () => {
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledWith('Đã xem CCCD và cà vẹt');
   });
+
+  it('triggers in-lane ticket lookup on Enter without rendering a redundant search button, renders spinner/errors, and separates lostTicketDisabled', () => {
+    const onLookupTicket = vi.fn();
+    const { rerender } = render(
+      <ExitCodeField
+        value="a1b2c3"
+        onChange={vi.fn()}
+        onLostTicket={vi.fn()}
+        onLookupTicket={onLookupTicket}
+        lostTicketDisabled
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /Tìm/ })).toBeNull();
+    const lostBtn = screen.getByRole('button', { name: 'Khách mất vé' });
+    expect(lostBtn).toBeDisabled();
+
+    fireEvent.keyDown(screen.getByLabelText(/Số vé \/ Mã vé tháng/), { key: 'Enter' });
+    expect(onLookupTicket).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ExitCodeField
+        value="zzzzzz"
+        onChange={vi.fn()}
+        onLostTicket={vi.fn()}
+        onLookupTicket={onLookupTicket}
+        lookingUp
+        lookupError="Không có xe nào đang gửi với số vé này."
+      />
+    );
+    expect(screen.getByLabelText('Đang tìm xe theo số vé')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Không có xe nào đang gửi với số vé này.');
+  });
 });

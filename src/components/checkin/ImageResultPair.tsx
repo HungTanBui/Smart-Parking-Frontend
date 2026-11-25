@@ -96,7 +96,11 @@ export const ImageResultPair: React.FC<ImageResultPairProps> = ({
                 alt="Xe ra vừa quét"
                 className="absolute inset-0 w-full h-full object-contain"
               />
-            ) : null}
+            ) : (
+              <span className="text-[11px] font-medium text-[var(--text-muted)] text-center px-2">
+                Chưa có ảnh xe ra
+              </span>
+            )}
           </div>
 
           <div className="relative flex-[1] w-full min-h-[65px] sm:min-h-[75px] lg:min-h-0 border border-[var(--border-main)] bg-[var(--bg-page)] overflow-hidden flex items-center justify-center">
@@ -108,6 +112,10 @@ export const ImageResultPair: React.FC<ImageResultPairProps> = ({
                 alt="Biển số xe ra đã cắt"
                 className="absolute inset-0 w-full h-full object-contain"
               />
+            ) : !fullImageUrl ? (
+              <span className="text-[11px] font-medium text-[var(--text-muted)] text-center px-2">
+                Chưa có biển số ra
+              </span>
             ) : (
               <div className="flex items-center gap-1 text-[10px] font-semibold text-[var(--status-occ)]">
                 <AlertTriangle className="size-3.5" />

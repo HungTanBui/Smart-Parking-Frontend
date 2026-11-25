@@ -108,4 +108,33 @@ describe('wallet.service without the dev mock', () => {
     expect(res.ok).toBe(false);
     expect(!res.ok && res.error.code).toBe('PIN_INVALID');
   });
+
+  it('maps backend Confirming wallet payment status to pending rather than completed', async () => {
+    vi.spyOn(paymentApiClient, 'post').mockResolvedValue({
+      success: true,
+      message: 'Đang xác nhận',
+      data: {
+        paymentId: 'pay-confirming-1',
+        bookingId: '11111111-2222-3333-4444-555555555555',
+        bookingCode: 'RES-20261123-000001',
+        amountPaid: 50000,
+        remainingBalance: 150000,
+        status: 'Confirming',
+        paidAt: '2026-11-23T03:00:00Z',
+      },
+    } as never);
+
+    const res = await walletService.pay({
+      amount: 50000,
+      orderReferenceId: '11111111-2222-3333-4444-555555555555',
+      description: 'Giữ chỗ A-01',
+      idempotencyKey: 'idem-confirming',
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.status).toBe('pending');
+      expect(res.data.id).toBe('pay-confirming-1');
+    }
+  });
 });

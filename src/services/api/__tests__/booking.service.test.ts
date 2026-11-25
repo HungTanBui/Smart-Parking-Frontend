@@ -99,10 +99,33 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         expect(evFees.totalFee).toBe(40000);
         expect(evFees).not.toHaveProperty('reservationFee');
 
-          const monthlyFees = bookingService.calculateFees(720, 'standard', null, undefined, 'monthly');
-          expect(monthlyFees.totalFee).toBe(1600000);
-          expect(monthlyFees.estimatedParkingFee).toBe(1600000);
+          const monthlyCustomPricing = {
+            id: 'p-monthly',
+            parkingLotId: 'lot-1',
+            version: 1,
+            effectiveFrom: '2026-01-01T00:00:00Z',
+            graceMinutes: 15,
+            roundingMinutes: 15,
+            firstBlockMinutes: 90,
+            firstBlockPrice: 30000,
+            hourlyPrice: 10000,
+            extendedBlockMinutes: 720,
+            extendedBlockPrice: 75000,
+            overnightFee: 50000,
+            overnightStart: '22:00',
+            overnightEnd: '06:00',
+            monthlyFee: 1850000,
+            maxDynamicMultiplier: 1.5,
+          };
+          const monthlyFees = bookingService.calculateFees(720, 'standard', monthlyCustomPricing, undefined, 'monthly');
+          expect(monthlyFees.totalFee).toBe(1850000);
+          expect(monthlyFees.estimatedParkingFee).toBe(1850000);
           expect(monthlyFees).not.toHaveProperty('reservationFee');
+
+          // Without a valid configured monthly fee, calculateFees does not fabricate 1,600,000 VND.
+          const missingMonthlyFees = bookingService.calculateFees(720, 'standard', null, undefined, 'monthly');
+          expect(missingMonthlyFees.totalFee).toBe(0);
+          expect(missingMonthlyFees.estimatedParkingFee).toBe(0);
         });
 
         it('calculates fees responsively based on custom LotPricingPolicy and overnight surcharge', () => {
@@ -191,18 +214,25 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         const timeAt0830 = new Date(2026, 10, 5, 8, 30).getTime();
         expect(getEffectiveBookingStatus(bPaid, timeAt0830)).toBe('confirmed');
 
-        // Paid bookings stay confirmed before startTime, switch to active within [startTime, endTime].
+        // Paid bookings stay confirmed ("Chờ gửi xe") until vehicle checks into the lot (status === 'active').
         const timeAt0852 = new Date(2026, 10, 5, 8, 52).getTime();
         expect(getEffectiveBookingStatus(bPaid, timeAt0852)).toBe('confirmed');
 
         const timeAt1130 = new Date(2026, 10, 5, 11, 30).getTime();
-        expect(getEffectiveBookingStatus(bPaid, timeAt1130)).toBe('active');
+        expect(getEffectiveBookingStatus(bPaid, timeAt1130)).toBe('confirmed');
+        expect(getEffectiveBookingStatus({ ...bPaid, status: 'active' }, timeAt1130)).toBe('active');
 
-        // Paid booking auto-switches from active to expired once past its planned end time.
+        // Unchecked-in paid booking switches to expired once past its planned end time.
+        expect(getEffectiveBookingStatus(
+          bPaid,
+          new Date(2026, 10, 5, 12, 5).getTime()
+        )).toBe('expired');
+
+        // Checked-in active booking stays active even after planned end time until vehicle checks out.
         expect(getEffectiveBookingStatus(
           { ...bPaid, status: 'active' },
           new Date(2026, 10, 5, 12, 5).getTime()
-        )).toBe('expired');
+        )).toBe('active');
 
         // Unpaid BE 'expired' resolves to 'canceled' ([Đã hủy]).
         expect(getEffectiveBookingStatus(
@@ -578,6 +608,115 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         expect(res.slotType).toBe('ev');
       });
 
+      it('passes explicit UUID slotId directly to POST /reservations/pending without querying availability', async () => {
+        const lotGuid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+        const explicitSlotGuid = '33333333-3333-4333-8333-333333333333';
+        const availSpy = vi.spyOn(bookingApiClient, 'get');
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: {
+            id: 'c1f7b882-9cb4-486a-bdf3-8d05fc13b412',
+            reservationCode: 'RES-20261110-EXPLICIT',
+            parkingLotId: lotGuid,
+            slotId: explicitSlotGuid,
+            slotCode: 'A01',
+            plateNumber: '51H-888.88',
+            startTime: '2026-11-09T02:00:00.000Z',
+            endTime: '2026-11-09T05:00:00.000Z',
+            status: 'Pending',
+            totalAmount: 50000,
+          },
+        });
+
+        await bookingService.createBooking({
+          lotId: lotGuid,
+          slotId: explicitSlotGuid,
+          slotCode: 'A01',
+          floorNumber: 1,
+          vehicleId: 'veh-1',
+          licensePlate: '51H-888.88',
+          date: '2026-11-09',
+          startTime: '09:00',
+          endTime: '12:00',
+        });
+
+        expect(availSpy).not.toHaveBeenCalled();
+        expect(postSpy).toHaveBeenCalledWith('/reservations/pending', expect.objectContaining({
+          parkingLotId: lotGuid,
+          slotId: explicitSlotGuid,
+        }));
+      });
+
+      it('disambiguates legacy bookings without slotId by floorNumber', async () => {
+        const lotGuid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+        const floor1SlotId = '44444444-4444-4444-8444-444444444444';
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [
+            { id: '00000000-0000-4000-8000-000000000000', slotCode: 'A01', floorNumber: 0 },
+            { id: floor1SlotId, slotCode: 'A01', floorNumber: 1 },
+          ],
+        });
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: {
+            id: 'c1f7b882-9cb4-486a-bdf3-8d05fc13b412',
+            reservationCode: 'RES-20261110-FLOOR1',
+            parkingLotId: lotGuid,
+            slotId: floor1SlotId,
+            slotCode: 'A01',
+            plateNumber: '51H-888.88',
+            startTime: '2026-11-09T02:00:00.000Z',
+            endTime: '2026-11-09T05:00:00.000Z',
+            status: 'Pending',
+            totalAmount: 50000,
+          },
+        });
+
+        await bookingService.createBooking({
+          lotId: lotGuid,
+          slotCode: 'A01',
+          floorNumber: 1,
+          vehicleId: 'veh-1',
+          licensePlate: '51H-888.88',
+          date: '2026-11-09',
+          startTime: '09:00',
+          endTime: '12:00',
+        });
+
+        expect(getSpy).toHaveBeenCalledWith(expect.stringContaining('&floor=1'));
+        expect(postSpy).toHaveBeenCalledWith('/reservations/pending', expect.objectContaining({
+          slotId: floor1SlotId,
+        }));
+      });
+
+      it('rejects ambiguous legacy booking when multiple floors share slotCode and no floorNumber is provided', async () => {
+        const lotGuid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [
+            { id: '00000000-0000-4000-8000-000000000000', slotCode: 'A01', floorNumber: 0 },
+            { id: '11111111-1111-4111-8111-111111111111', slotCode: 'A01', floorNumber: 1 },
+          ],
+        });
+
+        await expect(
+          bookingService.createBooking({
+            lotId: lotGuid,
+            slotCode: 'A01',
+            vehicleId: 'veh-1',
+            licensePlate: '51H-888.88',
+            date: '2026-11-09',
+            startTime: '09:00',
+            endTime: '12:00',
+          })
+        ).rejects.toThrow('Có nhiều ô trùng mã ở các tầng khác nhau. Vui lòng quay lại sơ đồ bãi để chọn đúng tầng và ô.');
+      });
+
       it('retrieves my bookings via GET /reservations/mine with mapped status enum', async () => {
         vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
           success: true,
@@ -942,7 +1081,7 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         setSlotOverrideKeys(multiFloorOverrides, 'G-A01', 'reserved', 0);
         setSlotOverrideKeys(multiFloorOverrides, '1-A01', 'available', 1);
         expect(resolveEffectiveSlotData({ status: 'available' }, multiFloorOverrides, 'A01', 0)?.status).toBe('reserved');
-        expect(resolveEffectiveSlotData({ status: 'occupied' }, multiFloorOverrides, 'A01', 1)?.status).toBe('available');
+        expect(resolveEffectiveSlotData({ status: 'occupied' }, multiFloorOverrides, 'A01', 1)?.status).toBe('occupied');
 
         const s1 = Date.parse('2026-11-20T09:00:00.000Z');
         const e1 = Date.parse('2026-11-20T10:00:00.000Z');

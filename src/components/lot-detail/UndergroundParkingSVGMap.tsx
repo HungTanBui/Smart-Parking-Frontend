@@ -534,7 +534,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
     handleClearSelection();
   }, [handleClearSelection, shouldIgnoreDragClick]);
 
-  const activeSelectedSlotId = selectedSlotId || internalSelectedSlotId;
+  const activeSelectedSlotId = selectedSlotId !== undefined ? selectedSlotId : internalSelectedSlotId;
 
   // Xây dựng lộ trình dẫn đường của Navi
   const activeSelectedSlotObj = useMemo(() => {

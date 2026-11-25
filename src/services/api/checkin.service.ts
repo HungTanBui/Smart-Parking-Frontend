@@ -13,7 +13,6 @@ export type RecognitionState =
 export type VerificationStatus = 'processing' | 'valid' | 'needs_review';
 
 export interface RecognitionResult {
-  bookingMessage?: string | null;
   sessionId?: string;
   licensePlate: string; // Biển số xe vào (ở Làn Vào) hoặc Biển số xe ra (ở Làn Ra)
   entryLicensePlate: string; // Biển số xe lúc vào (dùng ở Làn Ra để đối chiếu)
@@ -34,6 +33,8 @@ export interface RecognitionResult {
   feeUnavailable?: boolean;
   status: VerificationStatus;
   errorMessage?: string;
+  /** True when Vision accepted the plate recognition automatically without numeric score override. */
+  autoAccepted?: boolean;
   /** US-5.2: True when the entry barrier auto-opened (confidence > 90% or matching booking). */
   barrierOpened?: boolean;
   barrierMessage?: string;
@@ -41,13 +42,14 @@ export interface RecognitionResult {
   reservationId?: string;
   activeLotName?: string;
   isParkedInOtherLot?: boolean;
+  bookingMessage?: string | null;
+  bookingWarningCode?: string;
   /** Exit mode only: peak surcharge of the whole stay's time fee, before prepaid/monthly deductions. */
   peakSurchargeVnd?: number;
   peakLines?: PeakLine[];
 }
 
 export interface BookingCheckInLookupResult {
-  bookingMessage?: string | null;
   hasActiveBooking: boolean;
   reservationId?: string | null;
   slotCode?: string | null;
@@ -55,6 +57,8 @@ export interface BookingCheckInLookupResult {
   isParkedInOtherLot?: boolean;
   activeLotName?: string | null;
   activeSlotCode?: string | null;
+  bookingWarningCode?: string | null;
+  bookingMessage?: string | null;
 }
 
 export interface CheckInRequestPayload {
@@ -115,6 +119,9 @@ export interface ParkingSessionSummary {
   /** Set when the session was opened from a booking. */
   reservationId?: string;
   ticketType?: string;
+  feePendingReconciliation?: boolean;
+  slotReleased?: boolean;
+  bookingCompleted?: boolean;
   /** Peak surcharge in the time fee; null while the car is still parked. */
   peakSurchargeVnd?: number | null;
   peakLines?: PeakLine[];
@@ -284,6 +291,9 @@ function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
     status: s.status,
     reservationId: s.reservationId ?? undefined,
     ticketType: s.ticketType ?? undefined,
+    feePendingReconciliation: s.feePendingReconciliation ?? undefined,
+    slotReleased: s.slotReleased ?? undefined,
+    bookingCompleted: s.bookingCompleted ?? undefined,
     // Left undefined when the API has no peak fields (older Session API), so nothing is shown.
     peakSurchargeVnd: typeof s.peakSurchargeVnd === 'number' ? s.peakSurchargeVnd : undefined,
     peakLines: s.peakLines ? normalizePeakLines(s.peakLines) : undefined,
@@ -331,6 +341,11 @@ export const checkinService = {
     return {
       ...data,
       ticketType: data.ticketType || (data.reservationId ? 'Đặt trước' : 'Vãng lai'),
+      feeUnavailable: Boolean(
+        (data as RecognitionResult & { feePendingReconciliation?: boolean }).feePendingReconciliation ||
+          data.feeUnavailable ||
+          (mode === 'checkout' && data.sessionId && data.estimatedFee == null)
+      ),
       fullImageUrl: resolveSessionImageUrl(data.fullImageUrl),
       croppedPlateUrl: resolveSessionImageUrl(data.croppedPlateUrl),
       entryFullImageUrl: resolveSessionImageUrl(data.entryFullImageUrl),
@@ -390,7 +405,8 @@ export const checkinService = {
    */
   async lookupActiveSessionByPlate(
     plate: string,
-    lotId?: string
+    lotId?: string,
+    options?: { throwOnError?: boolean }
   ): Promise<ParkingSessionSummary | null> {
     const trimmed = plate?.trim();
     if (!trimmed) return null;
@@ -404,10 +420,16 @@ export const checkinService = {
       if (response.success && response.data) {
         return mapActiveSession(response.data);
       }
-    } catch {
-      // Không tìm thấy hoặc dịch vụ ngoại tuyến
+      return null;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        return null;
+      }
+      if (options?.throwOnError) {
+        throw err;
+      }
+      return null;
     }
-    return null;
   },
 
   /**
