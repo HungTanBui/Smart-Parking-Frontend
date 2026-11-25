@@ -12,6 +12,7 @@ export type RecognitionState =
 export type VerificationStatus = 'processing' | 'valid' | 'needs_review';
 
 export interface RecognitionResult {
+  bookingMessage?: string | null;
   sessionId?: string;
   licensePlate: string; // Biển số xe vào (ở Làn Vào) hoặc Biển số xe ra (ở Làn Ra)
   entryLicensePlate: string; // Biển số xe lúc vào (dùng ở Làn Ra để đối chiếu)
@@ -42,6 +43,7 @@ export interface RecognitionResult {
 }
 
 export interface BookingCheckInLookupResult {
+  bookingMessage?: string | null;
   hasActiveBooking: boolean;
   reservationId?: string | null;
   slotCode?: string | null;

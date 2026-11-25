@@ -3,6 +3,7 @@ import { Search, ChevronDown } from 'lucide-react';
 import { BookingReservation, BOOKING_STATUS_CONFIG } from '@/domain/entities/booking.entity';
 import { bookingService, getEffectiveBookingStatus } from '@/services/api/booking.service';
 import { CashPaymentButton } from './CashPaymentButton';
+import { EARLY_ENTRY_MINUTES, isTooEarlyForCheckIn } from '@/utils/bookingEntryWindow';
 
 export interface ReservationLookupPanelProps {
   lotId?: string;
@@ -98,6 +99,7 @@ export const ReservationLookupPanel: React.FC<ReservationLookupPanelProps> = ({ 
             <ul className="flex flex-col gap-1.5" aria-label="Kết quả tra cứu vé">
               {results.map((b) => {
                 const unpaid = b.paymentStatus !== 'paid';
+                const tooEarly = isTooEarlyForCheckIn(b.startTimeIso);
                 const status = BOOKING_STATUS_CONFIG[getEffectiveBookingStatus(b)]?.label ?? '';
                 return (
                   <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-md border border-[var(--border-main)] text-xs">
@@ -123,9 +125,11 @@ export const ReservationLookupPanel: React.FC<ReservationLookupPanelProps> = ({ 
                       <button
                         type="button"
                         onClick={() => onUseForCheckIn(b)}
-                        className="px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] text-xs font-bold cursor-pointer hover:bg-[var(--bg-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                        disabled={tooEarly}
+                        title={tooEarly ? `Xe chỉ được vào sớm tối đa ${EARLY_ENTRY_MINUTES} phút trước ${b.startTime} ${b.startDate}` : undefined}
+                        className={`px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] text-xs font-bold focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${tooEarly ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[var(--bg-surface-hover)]'}`}
                       >
-                        Dùng cho check-in
+                        {tooEarly ? 'Chưa tới giờ vào' : 'Dùng cho check-in'}
                       </button>
                     )}
                   </li>
