@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   MapPin,
   Navigation,
@@ -42,6 +42,7 @@ import { NavigationService } from '@/services/api/navigation.service';
 import { useVehicleLocation } from '@/hooks/useVehicleLocation';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import type { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+import { monthlySubscriptionRoute } from '@/utils/monthlySubscriptionRoute';
 
 const firstBlockText = (p: LotPricingPolicy) => `${p.firstBlockPrice.toLocaleString('vi-VN')} đ/${p.firstBlockMinutes} phút`;
 
@@ -2700,7 +2701,7 @@ export default function FindParkingPage() {
                                 </span>
                               </div>
                               <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                                Miễn phí dưới 15 phút • Vé tháng từ 1.600.000 đ
+                                Miễn phí dưới 15 phút • Xem gói vé tháng
                               </div>
                             </div>
                             <ChevronRight
@@ -2872,11 +2873,19 @@ export default function FindParkingPage() {
                             </div>
                             <div className="text-right">
                               <span className="font-extrabold text-[var(--primary)] text-sm">
-                                {lotDetails.isOutdoor ? '1.300.000' : '1.600.000'} đ
+                                {(pricingMap[selectedLot.id]?.monthlyFee ?? 0) > 0
+                                  ? `${pricingMap[selectedLot.id]?.monthlyFee.toLocaleString('vi-VN')} đ`
+                                  : 'Xem báo giá'}
                               </span>
                               <div className="text-[10px] text-[var(--text-muted)]">/tháng</div>
                             </div>
                           </div>
+                          <Link
+                            to={monthlySubscriptionRoute(facilityInfoMap[selectedLot.id]?.id || selectedLot.id)}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--primary-soft)] px-3 text-xs font-semibold text-[var(--primary)] hover:underline"
+                          >
+                            Đặt vé tháng <ChevronRight className="size-3.5" aria-hidden="true" />
+                          </Link>
                         </div>
                       </div>
                     </div>

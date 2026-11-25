@@ -10,6 +10,7 @@ import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { bookingService } from '@/services/api/booking.service';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { sensorService } from '@/services/api/sensor.service';
+import { SignalRService } from '@/services/realtime/signalr.service';
 // @ts-ignore
 import { bus } from '@/three-engine/building/core/EventBus.js';
 
@@ -363,12 +364,15 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       const bookedStartIso = new Date(`${targetDate}T13:30:00`).toISOString();
       const bookedEndIso = new Date(`${targetDate}T15:30:00`).toISOString();
 
-      vi.mocked(ParkingSpotService.getSlots).mockResolvedValue([
+      const occupiedSlot = { id: 'slot-a02', slotCode: 'A-02', floorId: 'f0', zoneName: 'Zone A', status: 1, slotType: 0 } as any;
+      const physicalSlots = [
         { id: 'slot-a01', slotCode: 'A-01', floorId: 'f0', zoneName: 'Zone A', status: 0, slotType: 0 } as any,
         { id: 'slot-ev01', slotCode: 'EV-01', floorId: 'f0', zoneName: 'Zone EV', status: 0, slotType: 1 } as any,
-      ]);
+      ];
+      vi.mocked(ParkingSpotService.getSlots).mockResolvedValue([...physicalSlots, occupiedSlot]);
 
       const availSpy = vi.spyOn(bookingService, 'getAvailability').mockResolvedValue([
+        { id: 'slot-a02', slotCode: 'A-02', floorNumber: 0, zoneName: 'Zone A', slotType: 'car4' },
         {
           id: 'slot-ev01',
           slotCode: 'EV-01',
@@ -420,7 +424,19 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       const mapEl = screen.getByTestId('mock-indoor-svg-map');
       const overrides = JSON.parse(mapEl.getAttribute('data-overrides') || '{}');
       expect(overrides['A01']).toBe('reserved');
+      expect(overrides['A02']).toBe('occupied');
       expect(overrides['EV01']).toBe('available');
+
+      const checkedOutSlot = { ...occupiedSlot, status: 0 };
+      vi.mocked(ParkingSpotService.getSlots).mockResolvedValue([...physicalSlots, checkedOutSlot]);
+      act(() => {
+        vi.mocked(SignalRService.onSlotStatusChanged).mock.lastCall?.[0](checkedOutSlot);
+      });
+      await waitFor(() => {
+        const currentOverrides = JSON.parse(mapEl.getAttribute('data-overrides') || '{}');
+        expect(currentOverrides['A02']).toBe('available');
+        expect(currentOverrides['A01']).toBe('reserved');
+      });
 
       // Select conflicting slot A-01 -> shows schedule & disables booking
       act(() => {

@@ -1483,12 +1483,13 @@ export class ApiWalletService implements WalletService {
 
         if (res.success && res.data) {
           const data = res.data;
+          const isConfirming = String(data.status || '').toLowerCase() === 'confirming';
           const tx: WalletTransaction = {
             id: data.paymentId,
             code: data.bookingCode || `WAL-PAY-${data.paymentId.replace(/-/g, '').slice(0, 8)}`,
             idempotencyKey: input.idempotencyKey,
             type: 'reservation_fee',
-            status: 'completed',
+            status: isConfirming ? 'pending' : 'completed',
             title: input.title || 'Thanh toán phí giữ chỗ',
             description: input.description,
             amount: -Number(data.amountPaid),

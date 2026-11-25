@@ -255,4 +255,34 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
       await screen.findByRole('button', { name: /Tiếp tục thanh toán \(30\.000 ₫\)/i })
     ).toBeInTheDocument();
   });
+
+  it('treats pending wallet confirmation (Confirming) as awaiting reconciliation rather than error', async () => {
+    const { toast } = await import('sonner');
+    const infoSpy = vi.spyOn(toast, 'info').mockImplementation(() => '');
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '');
+    const paySpy = vi.fn().mockResolvedValue({
+      success: true,
+      transaction: {
+        id: 'pay-pending-1',
+        code: 'BK-WALLET1',
+        type: 'reservation_fee',
+        status: 'pending',
+        title: 'Đặt trước chỗ đỗ xe',
+        description: 'Giữ chỗ A-01',
+        amount: -80000,
+        balanceAfter: 170000,
+        timestamp: new Date().toISOString(),
+      },
+    });
+    useWalletStore.setState({ pay: paySpy });
+
+    await advanceToPaymentStep();
+    fireEvent.click(screen.getByTestId('payment-option-wallet'));
+    fireEvent.click(screen.getByRole('button', { name: /Thanh toán bằng Ví SPACEIN/i }));
+
+    await waitFor(() => {
+      expect(infoSpy).toHaveBeenCalledWith(expect.stringMatching(/đang xác nhận đặt chỗ/i));
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
 });

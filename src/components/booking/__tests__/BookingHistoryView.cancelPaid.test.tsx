@@ -164,7 +164,8 @@ describe('BookingHistoryView status-based actions and modals', () => {
     expect(screen.queryByRole('button', { name: 'Hoàn thành' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Xem hoá đơn RES-EXP' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Đặt lại RES-EXP' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: /Xem chi tiết/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem chi tiết RES-EXP' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Xem chi tiết RES-CAN' })).toBeDefined();
     expect(screen.getByText('Chưa thanh toán')).toBeDefined();
 
     fireEvent.click(rebookCanBtn);

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   paymentService,
+  PaymentType,
   PaymentTransactionResult,
 } from '@/services/api/payment.service';
 import { bookingService } from '@/services/api/booking.service';
@@ -54,6 +55,7 @@ export const PayosReturnPage: React.FC = () => {
 
   const effectiveOrderCode =
     rawOrderCode || (savedContext?.payosOrderCode ? String(savedContext.payosOrderCode) : null);
+  const isMonthlyContext = savedContext?.paymentType === PaymentType.MonthlySubscription;
 
   const isExplicitlyCancelled =
     rawCancel?.toLowerCase() === 'true' ||
@@ -130,19 +132,21 @@ export const PayosReturnPage: React.FC = () => {
         if (res.success && res.data) {
           setTransaction(res.data);
           const txStatus = res.data.status;
+          const isMonthly = isMonthlyContext || String(res.data.paymentType) === 'MonthlySubscription' ||
+            Number(res.data.paymentType) === PaymentType.MonthlySubscription;
 
           const isSuccess =
             txStatus === 'Completed' ||
             (txStatus as string) === 'Success' ||
             (txStatus as any) === 2 ||
             (txStatus as any) === '2' ||
-            searchParams.get('status') === 'PAID';
+            (!isMonthly && searchParams.get('status') === 'PAID');
 
           if (isSuccess) {
             setPhase('success');
             sessionStorage.removeItem('payment_context');
             const refId = res.data.orderReferenceId || savedContext?.orderReferenceId;
-            if (refId) {
+            if (refId && !isMonthly) {
               bookingService.confirmPayment(refId).catch(() => {
                 // Ignore if not a local booking
               });
@@ -166,7 +170,7 @@ export const PayosReturnPage: React.FC = () => {
           );
         } else {
           // Fallback: If gateway returned status=PAID in query, accept as success
-          if (searchParams.get('status') === 'PAID') {
+          if (!isMonthlyContext && searchParams.get('status') === 'PAID') {
             setPhase('success');
             sessionStorage.removeItem('payment_context');
             const refId = savedContext?.orderReferenceId;
@@ -183,7 +187,7 @@ export const PayosReturnPage: React.FC = () => {
         }
       } catch (err: any) {
         // Fallback: If gateway returned status=PAID in query, accept as success despite network glitch
-        if (searchParams.get('status') === 'PAID') {
+        if (!isMonthlyContext && searchParams.get('status') === 'PAID') {
           setPhase('success');
           sessionStorage.removeItem('payment_context');
           const refId = savedContext?.orderReferenceId;
@@ -201,7 +205,7 @@ export const PayosReturnPage: React.FC = () => {
     };
 
     void verifyStatus(1);
-  }, [effectiveOrderCode, isExplicitlyCancelled, savedContext?.orderReferenceId]);
+  }, [effectiveOrderCode, isExplicitlyCancelled, isMonthlyContext, savedContext?.orderReferenceId]);
 
   const formatCurrency = (amount?: number | null) => {
     if (typeof amount !== 'number') return '0 đ';

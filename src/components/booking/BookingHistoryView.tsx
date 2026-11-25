@@ -26,6 +26,7 @@ import {
   ArrowUpDown,
   BarChart3,
   SlidersHorizontal,
+  Eye,
 } from 'lucide-react';
 import {
   BookingHistorySummary,
@@ -34,6 +35,7 @@ import {
   BOOKING_STATUS_CONFIG,
 } from '@/domain/entities/booking.entity';
 import { Vehicle } from '@/domain/entities/vehicle.entity';
+import { QrCodeSvg } from '@/components/common/QrCodeSvg';
 import {
   bookingService,
   getBookingTimeRangeMs,
@@ -48,6 +50,7 @@ import { vehicleService } from '@/services/api/vehicle.service';
 import { ConfirmDialog } from '@/components/admin/AdminUi';
 import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
+import { BookingDetailModal } from './BookingDetailModal';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
@@ -168,65 +171,6 @@ function getVisiblePages(currentPage: number, totalPages: number): Array<number 
   return pages;
 }
 
-/** Deterministic offline QR matrix SVG derived from a booking code so check-in codes render everywhere. */
-const DeterministicQrSvg: React.FC<{ value: string }> = ({ value }) => {
-  const size = 21;
-  const cells = useMemo(() => {
-    let seed = 2166136261;
-    for (let i = 0; i < value.length; i++) {
-      seed ^= value.charCodeAt(i);
-      seed = Math.imul(seed, 16777619);
-    }
-
-    const isFinder = (r: number, c: number) =>
-      (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
-
-    const finderCell = (r: number, c: number) => {
-      const lr = r >= size - 7 ? r - (size - 7) : r;
-      const lc = c >= size - 7 ? c - (size - 7) : c;
-      if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
-      if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
-      return false;
-    };
-
-    const filled: Array<{ r: number; c: number }> = [];
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        if (isFinder(r, c)) {
-          if (finderCell(r, c)) filled.push({ r, c });
-        } else if (r === 6 || c === 6) {
-          if ((r + c) % 2 === 0) filled.push({ r, c });
-        } else {
-          seed = (seed * 1664525 + 1013904223) >>> 0;
-          if ((seed & 1) === 1) filled.push({ r, c });
-        }
-      }
-    }
-    return filled;
-  }, [value]);
-
-  return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      className="w-40 h-40 text-slate-900"
-      role="img"
-      aria-label={`Mã QR đặt chỗ ${value}`}
-    >
-      <rect width={size} height={size} fill="#ffffff" rx="1" />
-      {cells.map((cell) => (
-        <rect
-          key={`${cell.r}-${cell.c}`}
-          x={cell.c}
-          y={cell.r}
-          width={0.92}
-          height={0.92}
-          fill="currentColor"
-        />
-      ))}
-    </svg>
-  );
-};
-
 export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   onNewBookingClick,
   onContinuePayment,
@@ -259,6 +203,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
 
   const [qrTarget, setQrTarget] = useState<BookingReservation | null>(null);
   const [invoiceTarget, setInvoiceTarget] = useState<BookingReservation | null>(null);
+  const [detailTarget, setDetailTarget] = useState<BookingReservation | null>(null);
 
   const [vatPaymentId, setVatPaymentId] = useState<string | null>(null);
   const [isCheckingVatPayment, setIsCheckingVatPayment] = useState(false);
@@ -577,6 +522,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
     }
 
     if (effectiveStatus === 'confirmed') {
+      const canCancel = isPaidBookingCancellable(b, nowMs);
       return (
         <>
           <button
@@ -589,7 +535,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             <Receipt className="size-3.5" />
             <span>Hoá đơn</span>
           </button>
-          {isPaidBookingCancellable(b, nowMs) && (
+          {canCancel ? (
             <button
               type="button"
               onClick={() => {
@@ -601,6 +547,17 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             >
               <XCircle className="size-3.5" />
               <span>Huỷ vé</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setQrTarget(b)}
+              className={`${baseBtnClass} bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-bold`}
+              aria-label={`Xem mã QR ${b.bookingCode}`}
+              title="Xem mã QR vé gửi xe"
+            >
+              <QrCode className="size-3.5" />
+              <span>Mã QR</span>
             </button>
           )}
         </>
@@ -781,7 +738,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             return (
               <article
                 key={b.id}
-                className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--primary)]/40 hover:shadow-md transition-all shadow-xs overflow-hidden flex flex-col"
+                onClick={() => setDetailTarget(b)}
+                className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--primary)]/40 hover:shadow-md transition-all shadow-xs overflow-hidden flex flex-col cursor-pointer"
               >
                 {/* Top Status Accent Bar */}
                 <div className={`h-1 w-full ${accentBarClass}`} />
@@ -794,7 +752,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleCopyCode(b.bookingCode)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCopyCode(b.bookingCode);
+                      }}
                       className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
                       title={`Sao chép mã ${b.bookingCode}`}
                       aria-label={`Sao chép mã ${b.bookingCode}`}
@@ -965,7 +926,20 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                     ) : null}
                   </div>
 
-                  <div className="inline-flex items-center justify-end flex-wrap gap-1.5">
+                  <div
+                    className="inline-flex items-center justify-end flex-wrap gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDetailTarget(b)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap border bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] border-[var(--border-main)]"
+                      aria-label={`Xem chi tiết ${b.bookingCode}`}
+                      title="Xem chi tiết đơn đặt chỗ"
+                    >
+                      <Eye className="size-3.5" />
+                      <span>Chi tiết</span>
+                    </button>
                     {renderActionButtons(b, effectiveStatus)}
                   </div>
                 </div>
@@ -1256,8 +1230,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             </div>
 
             <div className="p-6 space-y-5 text-center">
-              <div className="mx-auto w-fit p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
-                <DeterministicQrSvg value={qrTarget.bookingCode} />
+              <div className="mx-auto w-fit p-3 rounded-2xl bg-white border border-slate-200 shadow-sm">
+                <QrCodeSvg value={qrTarget.bookingCode} />
               </div>
 
               <div className="space-y-1">
@@ -1425,6 +1399,26 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           onClose={() => setVatPaymentId(null)}
         />
       )}
+
+      {/* Booking Detail Modal */}
+      <BookingDetailModal
+        isOpen={Boolean(detailTarget)}
+        booking={detailTarget}
+        vehicleModel={
+          detailTarget
+            ? detailTarget.vehicleModel ||
+              (() => {
+                const mv = vehiclesByPlate.get(normalizePlateKey(detailTarget.licensePlate));
+                return mv ? `${mv.brand || ''} ${mv.model || ''}`.trim() || mv.nickname : undefined;
+              })()
+            : undefined
+        }
+        onClose={() => setDetailTarget(null)}
+        onShowQr={(b) => setQrTarget(b)}
+        onShowInvoice={(b) => setInvoiceTarget(b)}
+        onContinuePayment={onContinuePayment}
+        onRebook={handleTriggerRebook}
+      />
     </div>
   );
 };
