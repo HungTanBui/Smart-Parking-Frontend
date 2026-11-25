@@ -10,7 +10,7 @@ const actions: Record<string, string> = {
   'lot.create': 'Tạo bãi', 'lot.update': 'Sửa thông tin bãi', 'lot.status.change': 'Đổi trạng thái bãi', 'lot.manager.assign': 'Gán chủ bãi',
   'pricing.update': 'Sửa bảng giá', 'policy.publish': 'Công bố chính sách', 'policy.delete': 'Xoá chính sách', 'structure.delete': 'Xoá tầng/khu/ô',
   'staff.assign': 'Phân công nhân viên', 'staff.transfer': 'Chuyển nhân viên', 'staff.revoke': 'Gỡ nhân viên', 'access.denied': 'Truy cập bị chặn',
-  'session.fee.override': 'Sửa phí khi xe ra', 'session.manual_checkin': 'Cho xe vào thủ công', 'payment.cash.record': 'Thu tiền mặt',
+  'session.fee.override': 'Sửa phí khi xe ra', 'payment.cash.record': 'Thu tiền mặt',
   'refund.cash.paid_out': 'Chi hoàn tiền mặt', 'reservation.cancel_on_behalf': 'Huỷ đặt chỗ hộ khách', 'attendance.edit': 'Sửa giờ công',
   'payroll.adjust': 'Điều chỉnh lương', 'payroll.reopen': 'Mở lại kỳ lương', 'payroll.mark_paid': 'Đánh dấu đã trả lương', 'payroll.approve': 'Duyệt kỳ lương', 'payroll.finalize': 'Chốt kỳ lương',
 };
