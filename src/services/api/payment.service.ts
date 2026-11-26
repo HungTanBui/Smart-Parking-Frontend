@@ -312,16 +312,6 @@ export interface InvoiceAuditLogParams {
   pageSize?: number;
 }
 
-export interface RecordInvoiceAuditRequest {
-  action: InvoiceAuditAction;
-  paymentId: string;
-  invoiceId?: string;
-  details: string;
-  actorEmail?: string;
-  ipAddress?: string;
-  userAgent?: string;
-}
-
 export type CashPaymentType = 'BookingDeposit' | 'SessionFee';
 
 export interface RecordCashPaymentRequest {
@@ -530,12 +520,5 @@ export const paymentService = {
     if (params?.pageSize) q.set('pageSize', String(params.pageSize));
     const qs = q.toString() ? `?${q.toString()}` : '';
     return paymentApiClient.get<PaginatedResult<InvoiceAuditLogDto>>(`/payments/invoices/audit-logs${qs}`);
-  },
-
-  /**
-   * Ghi nhận sự kiện kiểm toán hóa đơn / biên nhận thủ công
-   */
-  async recordInvoiceAudit(data: RecordInvoiceAuditRequest): Promise<ApiResponse<InvoiceAuditLogDto>> {
-    return paymentApiClient.post<InvoiceAuditLogDto>('/payments/invoices/audit-logs', data);
   }
 };
