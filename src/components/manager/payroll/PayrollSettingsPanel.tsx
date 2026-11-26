@@ -90,7 +90,7 @@ const RegionSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, on
         <p className="w-full text-[11px] text-[var(--text-muted)]">
           {setting.data?.isDefault && 'Bãi đang dùng mặc định: vùng I, nghỉ Chủ nhật.'}
           {setting.data?.updatedAt &&
-            ` Đổi lần cuối: ${setting.data.updatedByName ?? 'không rõ'}, ${new Date(setting.data.updatedAt).toLocaleString('vi-VN')}.`}
+            ` Đổi lần cuối: ${setting.data.updatedByName ?? 'không rõ'}, ${new Date(setting.data.updatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.`}
         </p>
       </div>
       {confirming && (

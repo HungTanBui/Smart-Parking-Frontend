@@ -137,8 +137,11 @@ export function calculateHaversineFallback(
   };
 }
 
+const ETA_CACHE_TTL_MS = import.meta.env.MODE === 'test' ? 0 : 60_000;
+
 export class NavigationService {
   private static inFlightEtaRequests = new Map<string, Promise<TravelEstimate>>();
+  private static etaCache = new Map<string, { data: TravelEstimate; cachedAt: number }>();
 
   /**
    * Ước tính khoảng cách và thời gian di chuyển giữa 2 điểm
@@ -151,7 +154,11 @@ export class NavigationService {
     mode: 'car' | 'bike' | 'taxi' | 'truck' | 'driving' = 'car'
   ): Promise<TravelEstimate> {
     const vehicle = mode === 'driving' ? 'car' : mode;
-    const key = `${originLat.toFixed(5)},${originLng.toFixed(5)}->${destLat.toFixed(5)},${destLng.toFixed(5)}:${vehicle}`;
+    const key = `${originLat.toFixed(4)},${originLng.toFixed(4)}->${destLat.toFixed(4)},${destLng.toFixed(4)}:${vehicle}`;
+    const cached = this.etaCache.get(key);
+    if (cached && Date.now() - cached.cachedAt < ETA_CACHE_TTL_MS) {
+      return cached.data;
+    }
     const existing = this.inFlightEtaRequests.get(key);
     if (existing) {
       return existing;
@@ -171,7 +178,7 @@ export class NavigationService {
             const data = await res.json();
             const element = data?.rows?.[0]?.elements?.[0];
             if (element && element.status === 'OK' && element.distance && element.duration) {
-              return {
+              const estimate: TravelEstimate = {
                 distanceText: element.distance.text,
                 distanceMeters: element.distance.value,
                 durationText: element.duration.text,
@@ -180,6 +187,10 @@ export class NavigationService {
                 status: 'OK',
                 isFallback: false,
               };
+              if (ETA_CACHE_TTL_MS > 0) {
+                this.etaCache.set(key, { data: estimate, cachedAt: Date.now() });
+              }
+              return estimate;
             }
           }
         } catch (err) {

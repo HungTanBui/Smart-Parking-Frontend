@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { todayVnDate } from '@/utils/dateTime';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -151,6 +152,8 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   const [facilityInfo, setFacilityInfo] = useState<ParkingFacilityInfoDto | null>(() =>
     initialRouteLotCode ? facilityInfoCache[initialRouteLotCode] ?? null : null
   );
+  const [facilityError, setFacilityError] = useState<string | null>(null);
+  const [facilityReloadKey, setFacilityReloadKey] = useState(0);
   const [lotPricing, setLotPricing] = useState<LotPricingPolicy | null | undefined>(undefined);
   const [physicalSlots, setPhysicalSlots] = useState<ParkingSlotApiDto[]>([]);
   const [floorNumberById, setFloorNumberById] = useState<Record<string, number>>({});
@@ -398,107 +401,35 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         });
     }
 
-    ParkingSpotService.getFacilityInfo(lotCode).then((info) => {
-      if (cancelled) return;
-      if (info) {
-        commitInfo({
-          ...info,
-          imageUrl:
-            info.imageUrl ||
-            (isDiagonal ? '/lot-outdoor-d.jpg' : isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : isCentral ? '/parking_cctv.jpg' : ''),
-        });
-      } else if (isDiagonal) {
-        commitInfo({
-          id: 'lot-diagonal',
-          code: 'lot-diagonal',
-          name: 'Bãi xe ngoài trời D',
-          address: '1 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
-          totalFloors: 1,
-          totalCapacity: 144,
-          availableSlots: 62,
-          occupiedSlots: 60,
-          reservedSlots: 22,
-          maintenanceSlots: 0,
-          width: 116,
-          depth: 120,
-          floorHeight: 0,
-          imageUrl: '/lot-outdoor-d.jpg',
-          floors: [
-            {
-              floorNumber: 0,
-              name: 'Ngoài trời',
-              totalSlots: 144,
-              availableSlots: 62,
-            },
-          ],
-        });
-      } else if (isOutdoor) {
-        commitInfo({
-          id: 'lot-outdoor',
-          code: 'lot-outdoor',
-          name: 'Bãi xe ngoài trời B',
-          address: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, Hồ Chí Minh, Việt Nam',
-          totalFloors: 1,
-          totalCapacity: 232,
-          availableSlots: 68,
-          occupiedSlots: 108,
-          reservedSlots: 56,
-          maintenanceSlots: 0,
-          width: 100,
-          depth: 120,
-          floorHeight: 0,
-          imageUrl: '/lot-outdoor-b.jpg',
-          floors: [
-            {
-              floorNumber: 0,
-              name: 'Ngoài trời',
-              totalSlots: 232,
-              availableSlots: 68,
-            },
-          ],
-        });
-      } else if (isUnderground) {
-        commitInfo({
-          id: 'lot-underground',
-          code: 'lot-underground',
-          name: 'Bãi xe ngầm C (SPACEIN Tower)',
-          address: '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
-          totalFloors: 2,
-          totalCapacity: 272,
-          availableSlots: 185,
-          occupiedSlots: 65,
-          reservedSlots: 22,
-          maintenanceSlots: 0,
-          width: 88,
-          depth: 49.2,
-          floorHeight: 3.6,
-          imageUrl: '/lot-underground.jpg',
-          floors: [
-            {
-              floorNumber: 0,
-              name: 'Tầng hầm B1',
-              totalSlots: 133,
-              availableSlots: 85,
-            },
-            {
-              floorNumber: 1,
-              name: 'Tầng hầm B2',
-              totalSlots: 139,
-              availableSlots: 100,
-            },
-          ],
-        });
-      } else if (!isStaff && params.lotId && !['lot-central', 'lot-a', 'lot-outdoor', 'lot-b', 'lot-underground', 'lot-c', 'lot-diagonal', 'lot-outdoor-d', 'lot-d'].includes(params.lotId)) {
-        // An unknown id ("/lots/B/map") used to show lot A silently (team audit 29/10)
-        setRememberedLotPath(null);
-        toast.error('Không tìm thấy bãi xe này.');
-        navigate('/find', { replace: true });
-      }
-    });
+    setFacilityError(null);
+    ParkingSpotService.getFacilityInfo(lotCode)
+      .then((info) => {
+        if (cancelled) return;
+        if (info) {
+          setFacilityError(null);
+          commitInfo({
+            ...info,
+            imageUrl:
+              info.imageUrl ||
+              (isDiagonal ? '/lot-outdoor-d.jpg' : isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : isCentral ? '/parking_cctv.jpg' : ''),
+          });
+        } else if (!isStaff && params.lotId && !['lot-central', 'lot-a', 'lot-outdoor', 'lot-b', 'lot-underground', 'lot-c', 'lot-diagonal', 'lot-outdoor-d', 'lot-d'].includes(params.lotId)) {
+          // An unknown id ("/lots/B/map") used to show lot A silently (team audit 29/10)
+          setRememberedLotPath(null);
+          toast.error('Không tìm thấy bãi xe này.');
+          navigate('/find', { replace: true });
+        } else {
+          setFacilityError('Không thể tải thông tin sức chứa thực tế từ máy chủ.');
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFacilityError('Không thể tải thông tin sức chứa thực tế từ máy chủ.');
+      });
     return () => {
       cancelled = true;
     };
-  }, [lotCode, isOutdoor, isUnderground, isDiagonal, isCentral, isStaff, params.lotId, navigate, setRememberedLotPath]);
+  }, [lotCode, isOutdoor, isUnderground, isDiagonal, isCentral, isStaff, params.lotId, navigate, setRememberedLotPath, facilityReloadKey]);
 
   // Khi hoàn thành chuyển động thu gọn/mở rộng sidebar, cập nhật resize 1 lần để Three.js căn nét tuyệt đối
   useEffect(() => {
@@ -815,54 +746,56 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     setUpcomingScheduleOverrides(null);
   }, [resolvedLotLookupKey]);
 
-  // Keep live map synced with upcoming reservations (Customer & Staff) every 30s and on window focus/visibility
+  // Keep live map synced with upcoming reservations (Customer & Staff) every 30s and on window visibility
+  const lastScheduleRefreshAtRef = React.useRef(0);
   useEffect(() => {
     if (isTimeFilterActive || !resolvedLotLookupKey) return;
 
-    void refreshLiveSchedules();
+    const throttledRefresh = () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (now - lastScheduleRefreshAtRef.current < 2000) return;
+      lastScheduleRefreshAtRef.current = now;
+      void refreshLiveSchedules();
+    };
+
+    throttledRefresh();
 
     const intervalId = window.setInterval(() => {
-      void refreshLiveSchedules();
-    }, 30_000);
-
-    const handleFocus = () => {
-      void refreshLiveSchedules();
-    };
-    const handleVisibilityChange = () => {
       if (!document.hidden) {
+        lastScheduleRefreshAtRef.current = Date.now();
         void refreshLiveSchedules();
       }
+    }, 30_000);
+
+    const handleVisibilityOrFocus = () => {
+      throttledRefresh();
     };
 
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     return () => {
       window.clearInterval(intervalId);
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [isTimeFilterActive, resolvedLotLookupKey, refreshLiveSchedules]);
 
+  // Schedule data is lot-wide; keying by lot + date prevents redundant API calls when clicking different slots
   const currentScheduleKey =
-    selectedSpot && !isTimeFilterActive
-      ? `${resolvedLotLookupKey}|${todayStr}|${selectedSpot.id}`
+    !isTimeFilterActive && resolvedLotLookupKey
+      ? `${resolvedLotLookupKey}|${todayStr}`
       : null;
   const isLoadingSchedules = Boolean(currentScheduleKey && !hasLoadedSchedules && loadedScheduleKey !== currentScheduleKey);
 
-  // Refresh schedules when selecting a slot in live mode so booked hours stay current for Customer & Staff
+  // Sync loadedScheduleKey once lot schedules finish loading
   useEffect(() => {
     if (!currentScheduleKey) return;
-
-    let cancelled = false;
-    void refreshLiveSchedules().finally(() => {
-      if (!cancelled) setLoadedScheduleKey(currentScheduleKey);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentScheduleKey, refreshLiveSchedules]);
+    if (hasLoadedSchedules) {
+      setLoadedScheduleKey(currentScheduleKey);
+    }
+  }, [currentScheduleKey, hasLoadedSchedules]);
 
   // Filter booked schedules for the currently selected spot
   const selectedSpotSchedules = React.useMemo(() => {
@@ -1122,7 +1055,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         entryLicensePlate: selectedSpot.vehicle?.plate || 'Chưa cập nhật',
         slotCode: selectedSpot.id,
         vehicleType: 'Ô tô',
-        checkInDate: new Date().toISOString().split('T')[0],
+        checkInDate: todayVnDate(),
         checkInTime: selectedSpot.vehicle?.parkedAt || '',
         totalDuration: '',
         totalFee: 0,
@@ -1225,6 +1158,21 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
 
             {/* 3D / 2D Map Area */}
           <div className="flex-1 relative w-full h-full overflow-hidden bg-[var(--scene-bg)]">
+            {facilityError && !facilityInfo && (
+              <div
+                role="alert"
+                className="mx-4 mt-3 mb-1 px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between gap-3 relative z-30"
+              >
+                <span>{facilityError}</span>
+                <button
+                  type="button"
+                  onClick={() => setFacilityReloadKey((k) => k + 1)}
+                  className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold hover:bg-[var(--bg-surface-hover)] cursor-pointer shrink-0"
+                >
+                  Thử lại
+                </button>
+              </div>
+            )}
             {canSimulateIoT && isIoTSimulatorOpen && (
               <IoTSimulatorPanel
                 lotId={facilityInfo?.id || staffMatchedLot?.id}

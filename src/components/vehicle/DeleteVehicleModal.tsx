@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AlertCircle, AlertTriangle, Ban, Car, CreditCard, Info, Trash2, X } from 'lucide-react';
 import { Vehicle } from '@/domain/entities/vehicle.entity';
 
 interface DeleteVehicleModalProps {
@@ -55,9 +56,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
           <div className="flex items-center gap-3">
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${isBlocked ? 'bg-red-500/15 text-red-500 border-red-500/30' : 'bg-red-500/10 text-red-400 border-red-500/20'
               }`}>
-              <span className="material-symbols-outlined text-[24px]">
-                {isBlocked ? 'block' : 'delete_forever'}
-              </span>
+              {isBlocked ? <Ban className="size-6" aria-hidden="true" /> : <Trash2 className="size-6" aria-hidden="true" />}
             </div>
             <div>
               <h3 className="text-base font-bold text-[var(--text-main)]">
@@ -69,17 +68,19 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Đóng"
             className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <X className="size-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Vehicle Badge */}
         <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-[var(--text-muted)]">directions_car</span>
+            <Car className="size-[18px] text-[var(--text-muted)]" aria-hidden="true" />
             <span className="text-xs text-[var(--text-muted)]">{vehicle.brand} {vehicle.model}</span>
           </div>
           <span className="font-bold tracking-widest text-xs uppercase px-2.5 py-1 rounded bg-[var(--bg-surface-3)] text-[var(--primary)] border border-[var(--border-main)]">
@@ -92,7 +93,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
           <div className="flex flex-col gap-4">
             <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300 flex flex-col gap-2">
               <div className="flex items-center gap-1.5 font-bold text-red-400">
-                <span className="material-symbols-outlined text-[18px]">warning</span>
+                <AlertTriangle className="size-[18px]" aria-hidden="true" />
                 <span>Hành động bị chặn theo điều khoản OR-USER-08</span>
               </div>
 
@@ -132,7 +133,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
                   }}
                   className="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold shadow-md hover:bg-[var(--primary-hover)] transition-all cursor-pointer flex items-center gap-1.5"
                 >
-                  <span className="material-symbols-outlined text-[16px]">payments</span>
+                  <CreditCard className="size-4" aria-hidden="true" />
                   <span>Đi tới thanh toán &amp; ra bãi</span>
                 </button>
               )}
@@ -143,7 +144,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
           <div className="flex flex-col gap-4">
             {deleteError && (
               <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400 flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] shrink-0">error</span>
+                <AlertCircle className="size-[18px] shrink-0" aria-hidden="true" />
                 <span>{deleteError}</span>
               </div>
             )}
@@ -152,7 +153,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
               Bạn có chắc chắn muốn gỡ phương tiện <strong className="text-[var(--text-main)] font-sans">{vehicle.licensePlate}</strong> khỏi tài khoản cá nhân?
             </p>
             <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] text-[11px] text-[var(--text-muted)] border border-[var(--border-main)] flex items-start gap-2">
-              <span className="material-symbols-outlined text-[16px] text-[var(--primary)] shrink-0 mt-0.5">info</span>
+              <Info className="size-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
               <span>
                 Toàn bộ lịch sử hóa đơn đỗ xe cũ và biên lai điện tử VAT của phương tiện này vẫn được lưu trữ vĩnh viễn trên hệ thống theo Luật Giao dịch điện tử.
               </span>
@@ -180,7 +181,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
                   </>
                 ) : (
                   <>
-                    <span className="material-symbols-outlined text-[16px]">delete</span>
+                    <Trash2 className="size-4" aria-hidden="true" />
                     <span>Xác nhận xóa xe</span>
                   </>
                 )}

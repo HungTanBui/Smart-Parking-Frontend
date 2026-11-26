@@ -811,7 +811,7 @@ export const ManagerDashboardPage: React.FC = () => {
     });
 
     const pollTimer = window.setInterval(() => {
-      if (active) runRealtimeRefresh(lotId);
+      if (active && !document.hidden) runRealtimeRefresh(lotId);
     }, 60_000);
 
     return () => {

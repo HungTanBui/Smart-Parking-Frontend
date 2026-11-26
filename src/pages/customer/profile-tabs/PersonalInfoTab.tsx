@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { userService, UserProfileData } from '../../../services/api/user.service';
 import { useUserStore, extractSessionIdFromJwt, resolveUnmaskedEmail } from '@/stores/useUserStore';
-import { Eye, EyeOff, Monitor, Smartphone, LogOut, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, BellRing, Camera, Check, CheckCircle2, Circle, CloudOff, Eye, EyeOff, KeyRound, Lock, LogOut, Monitor, Pencil, Smartphone } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { VneidIdentityCard } from '@/components/auth/VneidIdentityCard';
 
@@ -435,6 +435,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
         const d = new Date(val);
         if (!isNaN(d.getTime())) {
             return d.toLocaleDateString('vi-VN', {
+                timeZone: 'Asia/Ho_Chi_Minh',
                 day: '2-digit',
                 month: '2-digit',
                 year: 'numeric',
@@ -518,7 +519,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                     getInitials(fullName)
                                 )}
                                 <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <span className="material-symbols-outlined text-white text-[20px]">photo_camera</span>
+                                    <Camera className="text-white size-5" aria-hidden="true" />
                                 </div>
                             </div>
                             <input
@@ -561,7 +562,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                         Họ và tên <span className="text-[var(--status-occ)]">*</span>
                                     </label>
                                     <span className="text-[var(--text-dim)] text-[11px] flex items-center gap-1">
-                                        <span className="material-symbols-outlined text-[13px]">edit</span> Có thể chỉnh sửa
+                                        <Pencil className="size-[13px]" aria-hidden="true" /> Có thể chỉnh sửa
                                     </span>
                                 </div>
                                 <input
@@ -592,7 +593,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 <div className="flex items-center justify-between mb-1.5">
                                     <label className="text-xs font-semibold text-[var(--text-muted)]">Địa chỉ Email</label>
                                     <span className="text-[var(--primary)] text-[11px] font-semibold flex items-center gap-1">
-                                        <span className="material-symbols-outlined text-[13px]">lock</span> Khóa tài khoản chính
+                                        <Lock className="size-[13px]" aria-hidden="true" /> Khóa tài khoản chính
                                     </span>
                                 </div>
                                 <div className="relative">
@@ -602,7 +603,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                         type="text"
                                         value={displayedEmail}
                                     />
-                                    <span className="material-symbols-outlined absolute right-3.5 top-3 text-[17px] text-[var(--text-dim)] pointer-events-none">lock</span>
+                                    <Lock className="absolute right-3.5 top-3 size-[17px] text-[var(--text-dim)] pointer-events-none" aria-hidden="true" />
                                 </div>
                                 <p className="text-[11px] text-[var(--text-dim)] mt-1">Email được dùng làm định danh chính và không thể thay đổi.</p>
                             </div>
@@ -614,7 +615,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                         Số điện thoại <span className="text-[var(--status-occ)]">*</span>
                                     </label>
                                     <span className="text-[var(--text-dim)] text-[11px] flex items-center gap-1">
-                                        <span className="material-symbols-outlined text-[13px]">edit</span> Có thể chỉnh sửa
+                                        <Pencil className="size-[13px]" aria-hidden="true" /> Có thể chỉnh sửa
                                     </span>
                                 </div>
                                 <input
@@ -648,13 +649,13 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                         {/* Feedback Banners */}
                         {successToast && (
                             <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-                                <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                                <CheckCircle2 className="size-[18px] shrink-0" aria-hidden="true" />
                                 <span>{successToast}</span>
                             </div>
                         )}
                         {errorToast && (
                             <div className="p-3.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-                                <span className="material-symbols-outlined text-[18px]">error</span>
+                                <AlertCircle className="size-[18px] shrink-0" aria-hidden="true" />
                                 <span>{errorToast}</span>
                             </div>
                         )}
@@ -663,12 +664,12 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                         <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border-main)]">
                             {unsavedCount > 0 ? (
                                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-semibold shadow-xs">
-                                    <span className="material-symbols-outlined text-[16px]">edit_notifications</span>
+                                    <BellRing className="size-4" aria-hidden="true" />
                                     <span>{unsavedCount} thay đổi chưa lưu</span>
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-semibold shadow-xs">
-                                    <span className="material-symbols-outlined text-[16px]">check</span>
+                                    <Check className="size-4" aria-hidden="true" />
                                     <span>Đã lưu tất cả thay đổi</span>
                                 </div>
                             )}
@@ -699,7 +700,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] flex items-center justify-center text-[var(--primary)]">
-                                    <span className="material-symbols-outlined text-[22px]">key</span>
+                                    <KeyRound className="size-[22px]" aria-hidden="true" />
                                 </div>
                                 <div>
                                     <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">Mật khẩu đăng nhập</h3>
@@ -713,7 +714,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 onClick={() => setIsChangingPassword((prev) => !prev)}
                                 type="button"
                             >
-                                <span className="material-symbols-outlined text-[16px]">edit</span>
+                                <Pencil className="size-4" aria-hidden="true" />
                                 <span>{isChangingPassword ? 'Đóng form đổi' : 'Đổi mật khẩu'}</span>
                             </button>
                         </div>
@@ -813,30 +814,30 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                     </div>
                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-xs">
                                         <span className={`flex items-center gap-1 ${pwdStrength.checks.length ? 'text-[var(--primary)]' : 'text-[var(--text-dim)]'}`}>
-                                            <span className="material-symbols-outlined text-[15px]">{pwdStrength.checks.length ? 'check_circle' : 'radio_button_unchecked'}</span> Ít nhất 8 ký tự
+                                            {pwdStrength.checks.length ? <CheckCircle2 className="size-[15px]" aria-hidden="true" /> : <Circle className="size-[15px]" aria-hidden="true" />} Ít nhất 8 ký tự
                                         </span>
                                         <span className={`flex items-center gap-1 ${pwdStrength.checks.upperLower ? 'text-[var(--primary)]' : 'text-[var(--text-dim)]'}`}>
-                                            <span className="material-symbols-outlined text-[15px]">{pwdStrength.checks.upperLower ? 'check_circle' : 'radio_button_unchecked'}</span> Viết hoa &amp; thường
+                                            {pwdStrength.checks.upperLower ? <CheckCircle2 className="size-[15px]" aria-hidden="true" /> : <Circle className="size-[15px]" aria-hidden="true" />} Viết hoa &amp; thường
                                         </span>
                                         <span className={`flex items-center gap-1 ${pwdStrength.checks.number ? 'text-[var(--primary)]' : 'text-[var(--text-dim)]'}`}>
-                                            <span className="material-symbols-outlined text-[15px]">{pwdStrength.checks.number ? 'check_circle' : 'radio_button_unchecked'}</span> Chữ số (0-9)
+                                            {pwdStrength.checks.number ? <CheckCircle2 className="size-[15px]" aria-hidden="true" /> : <Circle className="size-[15px]" aria-hidden="true" />} Chữ số (0-9)
                                         </span>
                                         <span className={`flex items-center gap-1 ${pwdStrength.checks.special ? 'text-[var(--primary)]' : 'text-[var(--text-dim)]'}`}>
-                                            <span className="material-symbols-outlined text-[15px]">{pwdStrength.checks.special ? 'check_circle' : 'radio_button_unchecked'}</span> Ký tự đặc biệt (!@#$)
+                                            {pwdStrength.checks.special ? <CheckCircle2 className="size-[15px]" aria-hidden="true" /> : <Circle className="size-[15px]" aria-hidden="true" />} Ký tự đặc biệt (!@#$)
                                         </span>
                                     </div>
                                 </div>
 
                                 {passwordToast && (
                                     <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-2">
-                                        <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                                        <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                                         <span>{passwordToast}</span>
                                     </div>
                                 )}
 
                                 {passwordError && (
                                     <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-semibold flex items-center gap-2">
-                                        <span className="material-symbols-outlined text-[16px]">error</span>
+                                        <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
                                         <span>{passwordError}</span>
                                     </div>
                                 )}
@@ -961,7 +962,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                 <div className="p-8 text-center text-sm text-[var(--text-muted)] bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-main)]">
                     {errorToast ? (
                         <div className="flex flex-col items-center gap-3">
-                            <span className="material-symbols-outlined text-red-400 text-[32px]">cloud_off</span>
+                            <CloudOff className="text-red-400 size-8" aria-hidden="true" />
                             <p className="text-red-400">{errorToast}</p>
                             <button
                                 className="px-4 py-2 rounded-xl bg-[var(--bg-surface-2)] text-[var(--text-main)] text-xs font-semibold hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] cursor-pointer"

@@ -85,6 +85,7 @@ export const VehiclesPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'mine' | 'shared'>('mine');
   const [notice, setNotice] = useState<{ text: string; type: 'info' | 'warning' } | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [vehicleImageMap, setVehicleImageMap] = useState<Record<string, string>>({});
   const [isUpdatingAutoPayment, setIsUpdatingAutoPayment] = useState(false);
 
@@ -100,12 +101,13 @@ export const VehiclesPage: React.FC = () => {
   const [userBookings, setUserBookings] = useState<BookingReservation[]>([]);
 
   useEffect(() => {
+    if (isStaffView || isManagerView) return;
     bookingService.getMyBookings({ pageSize: 50 }).then((res) => {
       setUserBookings(res.items || []);
     }).catch(() => {
       setUserBookings([]);
     });
-  }, []);
+  }, [isStaffView, isManagerView]);
 
   // Synchronized bookings for selected vehicle from booking service (only succeed bookings)
   const vehicleBookings = useMemo(() => {
@@ -146,6 +148,7 @@ export const VehiclesPage: React.FC = () => {
   // Fetch vehicles via GET /api/vehicles
   const loadVehicles = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const res = await vehicleService.getMyVehicles();
       requestedImageIdsRef.current.clear();
@@ -160,6 +163,7 @@ export const VehiclesPage: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Error fetching vehicles:', err);
+      setLoadError(err?.message || 'Không thể tải danh sách phương tiện. Vui lòng thử lại.');
     } finally {
       setIsLoading(false);
     }
@@ -167,8 +171,9 @@ export const VehiclesPage: React.FC = () => {
 
   // Initial load
   useEffect(() => {
+    if (isStaffView || isManagerView) return;
     loadVehicles();
-  }, []);
+  }, [isStaffView, isManagerView]);
 
   // Pre-load images for vehicles that have images
   useEffect(() => {
@@ -460,19 +465,14 @@ export const VehiclesPage: React.FC = () => {
     }
   };
 
-  // Checkout parking
+  // Navigate to active booking / checkout guidance (real checkout occurs at exit gate or booking session)
   const handleCheckoutParking = () => {
     if (!selectedVehicle || !selectedVehicle.activeParking) return;
-    const feeStr = selectedVehicle.activeParking.currentFee.toLocaleString('vi-VN');
-    if (
-      confirm(
-        `Xác nhận thanh toán ${feeStr} ₫ qua Ví Smart Parking và mở barie cổng xuất ${selectedVehicle.activeParking.gateLpr}?`
-      )
-    ) {
-      const updated = vehicleService.checkoutParking(selectedVehicle);
-      setVehicles((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
-      showToast('Thanh toán thành công! Barie cổng xuất đã tự động nâng lên.');
-    }
+    setNotice({
+      type: 'info',
+      text: `Phiên đỗ xe tại ${selectedVehicle.activeParking.lotName} (cổng ${selectedVehicle.activeParking.gateLpr}) sẽ được thanh toán khi xe ra cổng hoặc tại trang Đặt chỗ.`,
+    });
+    navigate('/bookings');
   };
 
   return (
@@ -520,6 +520,22 @@ export const VehiclesPage: React.FC = () => {
                   aria-label="Đóng thông báo"
                 >
                   <X className="size-4" />
+                </button>
+              </div>
+            )}
+
+            {loadError && !isLoading && (
+              <div
+                role="alert"
+                className="mb-4 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-between gap-3 text-xs sm:text-sm text-rose-700 dark:text-rose-300"
+              >
+                <span>{loadError}</span>
+                <button
+                  type="button"
+                  onClick={() => void loadVehicles()}
+                  className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 font-semibold shrink-0 cursor-pointer"
+                >
+                  Thử lại
                 </button>
               </div>
             )}
@@ -962,11 +978,11 @@ export const VehiclesPage: React.FC = () => {
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => navigate('/lots/lot-central/map')}
+                                onClick={() => navigate('/find')}
                                 className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Navigation className="size-3.5" />
-                                <span>Tìm xe trong bãi</span>
+                                <span>Tìm bãi đỗ</span>
                               </button>
 
                               <button
@@ -1211,12 +1227,6 @@ export const VehiclesPage: React.FC = () => {
         isOpen={isConflictModalOpen}
         onClose={() => setIsConflictModalOpen(false)}
         plate={conflictPlate}
-        onRequestShare={() => {
-          showToast(`Đã gửi lời mời xin quyền chia sẻ biển số ${conflictPlate}`);
-        }}
-        onClaimOwnership={() => {
-          showToast(`Đã nộp hồ sơ khiếu nại chính chủ cho biển số ${conflictPlate}`);
-        }}
       />
 
       <DeleteVehicleModal

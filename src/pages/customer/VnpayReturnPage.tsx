@@ -24,6 +24,7 @@ import {
 import { bookingService } from '@/services/api/booking.service';
 import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
 import { calculateInclusiveVat, isWalletTopupPaymentType } from '@/utils/vat';
+import { formatVnDateTime } from '@/utils/dateTime';
 
 type ReturnPhase = 'verifying' | 'success' | 'failed' | 'tampered';
 
@@ -162,22 +163,7 @@ export const VnpayReturnPage: React.FC = () => {
     return `${amount.toLocaleString('vi-VN')} đ`;
   };
 
-  const formatDateTime = (dateStr?: string | null) => {
-    if (!dateStr) return '—';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleString('vi-VN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      });
-    } catch {
-      return dateStr;
-    }
-  };
+  const formatDateTime = (dateStr?: string | null) => formatVnDateTime(dateStr);
 
   const handleReturnToTarget = () => {
     if (savedContext?.redirectAfterSuccess) {

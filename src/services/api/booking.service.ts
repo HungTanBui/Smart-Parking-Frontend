@@ -925,7 +925,10 @@ export const bookingService = {
       string,
       { floorNumber?: number; floorName?: string; status: string; slotType: 'standard' | 'ev' }
     >();
-    const lotIds = [...new Set(rawItems.map((item) => item.parkingLotId).filter(Boolean))];
+    const isPendingPaymentOnly = String(filter.status || '').toLowerCase() === 'pending_payment';
+    const lotIds = isPendingPaymentOnly
+      ? []
+      : [...new Set(rawItems.map((item) => item.parkingLotId).filter(Boolean))];
 
     await Promise.all(
       lotIds.map(async (lotId) => {
@@ -1133,16 +1136,5 @@ export const bookingService = {
         endTimeLocal: endLocal.time,
       };
     });
-  },
-
-  /**
-   * Sinh đường dẫn ảnh mã VietQR chuẩn cho thanh toán
-   */
-  getVietQrUrl(bookingCode: string, totalAmount: number): string {
-    const bankId = 'MBBANK';
-    const accountNo = '090912345678';
-    const accountName = encodeURIComponent('SPACEIN PARKING SYSTEM');
-    const addInfo = encodeURIComponent(`SPACEIN ${bookingCode}`);
-    return `https://img.vietqr.io/image/${bankId}-${accountNo}-compact2.png?amount=${totalAmount}&addInfo=${addInfo}&accountName=${accountName}`;
   },
 };

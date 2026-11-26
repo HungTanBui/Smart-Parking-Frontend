@@ -1,5 +1,6 @@
 import * as signalR from '@microsoft/signalr';
-import { notificationService, type NotificationDto } from '../api/notification.service';
+import { refreshAccessToken } from '../api/apiClient';
+import { type NotificationDto } from '../api/notification.service';
 
 const HUB_URL = import.meta.env.VITE_NOTIFICATION_HUB_URL || 'http://localhost:8080/hubs/notifications';
 const ACCESS_TOKEN_KEY = 'spacein_access_token';
@@ -27,8 +28,8 @@ export const isTokenExpired = (token: string, now = Date.now()): boolean => {
 async function currentAccessToken(): Promise<string> {
   const token = localStorage.getItem(ACCESS_TOKEN_KEY);
   if (token && isTokenExpired(token)) {
-    // apiClient refreshes the token pair on a 401 and stores it; any authenticated call triggers that once
-    await notificationService.getUnreadCount().catch(() => undefined);
+    const refreshed = await refreshAccessToken().catch(() => null);
+    if (refreshed) return refreshed;
   }
   return localStorage.getItem(ACCESS_TOKEN_KEY) ?? '';
 }

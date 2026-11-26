@@ -134,43 +134,66 @@ export const UserManagementPage: React.FC = () => {
     return UserManagementService.isCurrentLoggedInUser(user);
   }, []);
 
-  const loadData = useCallback(async () => {
+  const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadStats = useCallback(async () => {
+    try {
+      const statsData = await UserManagementService.getStats();
+      setStats(statsData);
+    } catch {
+      // Non-critical summary cards keep previous or null stats on transient error
+    }
+  }, []);
+
+  const loadUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const [pagedResult, statsData] = await Promise.all([
-        UserManagementService.getUsers({
-          search: searchQuery,
-          role: selectedRoleFilter,
-          status: selectedStatusFilter,
-          page: currentPage,
-          pageSize,
-        }),
-        UserManagementService.getStats(),
-      ]);
+      const pagedResult = await UserManagementService.getUsers({
+        search: debouncedSearch,
+        role: selectedRoleFilter,
+        status: selectedStatusFilter,
+        page: currentPage,
+        pageSize,
+      });
       setUsers(pagedResult.items);
       setTotalCount(pagedResult.totalCount);
       setTotalPages(Math.max(1, pagedResult.totalPages));
       if (pagedResult.page !== currentPage && pagedResult.totalPages > 0) {
         setCurrentPage(pagedResult.page);
       }
-      setStats(statsData);
     } catch (e: any) {
       console.error('Lỗi khi tải danh sách người dùng:', e);
       setUsers([]);
       setTotalCount(0);
       setTotalPages(1);
-      setStats(null);
       showToast(e?.message || 'Không thể tải danh sách tài khoản từ máy chủ', 'error');
     } finally {
       setLoading(false);
     }
-  }, [searchQuery, selectedRoleFilter, selectedStatusFilter, currentPage, pageSize]);
+  }, [debouncedSearch, selectedRoleFilter, selectedStatusFilter, currentPage, pageSize]);
+
+  const loadData = useCallback(async () => {
+    await Promise.all([loadUsers(), loadStats()]);
+  }, [loadUsers, loadStats]);
 
   useEffect(() => {
     if (!isUnauthorizedLoggedIn) {
-      loadData();
+      void loadStats();
     }
-  }, [loadData, isUnauthorizedLoggedIn]);
+  }, [loadStats, isUnauthorizedLoggedIn]);
+
+  useEffect(() => {
+    if (!isUnauthorizedLoggedIn) {
+      void loadUsers();
+    }
+  }, [loadUsers, isUnauthorizedLoggedIn]);
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
@@ -725,7 +748,7 @@ export const UserManagementPage: React.FC = () => {
                         <td className="py-3.5 px-4 hidden lg:table-cell text-xs text-[var(--text-muted)]">
                           <div className="flex items-center gap-1 font-medium">
                             <Calendar size={12} className="opacity-70" />
-                            <span>{new Date(user.createdAt).toLocaleDateString('vi-VN')}</span>
+                            <span>{new Date(user.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                           </div>
                         </td>
 
@@ -1120,7 +1143,7 @@ export const UserManagementPage: React.FC = () => {
                     <Calendar size={13} /> Ngày tạo tài khoản
                   </span>
                   <span className="font-semibold text-[var(--text-main)]">
-                    {new Date(selectedUserForDetail.createdAt).toLocaleString('vi-VN')}
+                    {new Date(selectedUserForDetail.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                   </span>
                 </div>
               </div>
