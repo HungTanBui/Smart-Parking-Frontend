@@ -16,8 +16,10 @@ import {
   WalletErrorCode,
   PointTransaction,
 } from '@/domain/entities/wallet.entity';
-import { walletService } from '@/services/api/wallet.service';
+import { walletService, walletMockEnabled } from '@/services/api/wallet.service';
 
+const WALLET_FETCH_TTL_MS = 60_000;
+let walletLastFetchedAt = 0;
 let inFlightFetchWallet: Promise<void> | null = null;
 const inFlightFetchTransactions = new Map<string, Promise<void>>();
 
@@ -36,7 +38,7 @@ interface WalletState {
   activeTopupSession: TopupSession | null;
 
   // Actions
-  fetchWallet: () => Promise<void>;
+  fetchWallet: (options?: { force?: boolean }) => Promise<void>;
   fetchTransactions: (query?: TransactionQuery) => Promise<void>;
   initiateTopup: (amount: number, method: 'vnpay' | 'vietqr' | 'bank_card', bonusAmount?: number) => Promise<TopupSession | null>;
   confirmTopup: (sessionId: string) => Promise<boolean>;
@@ -110,13 +112,22 @@ export const useWalletStore = create<WalletState>((set, get) => {
     lockErrorCode: null,
     activeTopupSession: null,
 
-    fetchWallet: async () => {
+    fetchWallet: async (options) => {
+      if (
+        !options?.force &&
+        get().wallet !== null &&
+        walletLastFetchedAt > 0 &&
+        Date.now() - walletLastFetchedAt < WALLET_FETCH_TTL_MS
+      ) {
+        return;
+      }
       if (inFlightFetchWallet) return inFlightFetchWallet;
       inFlightFetchWallet = (async () => {
         set({ isLoading: true, error: null });
         try {
           const res = await walletService.getWallet();
           if (res.ok) {
+            walletLastFetchedAt = Date.now();
             set({ wallet: res.data, isLoading: false });
           } else {
             set({ error: res.error.message, isLoading: false });
@@ -188,9 +199,11 @@ export const useWalletStore = create<WalletState>((set, get) => {
       try {
         const res = await walletService.completeTopup(sessionId);
         if (res.ok) {
-          await get().fetchWallet();
-          await get().fetchTransactions();
-          await get().fetchPointHistory();
+          await Promise.all([
+            get().fetchWallet({ force: true }),
+            get().fetchTransactions(),
+            get().fetchPointHistory(),
+          ]);
           set({ activeTopupSession: null, isActionLoading: false });
           return true;
         } else {
@@ -217,9 +230,11 @@ export const useWalletStore = create<WalletState>((set, get) => {
         });
 
         if (res.ok) {
-          await get().fetchWallet();
-          await get().fetchTransactions();
-          await get().fetchPointHistory();
+          await Promise.all([
+            get().fetchWallet({ force: true }),
+            get().fetchTransactions(),
+            get().fetchPointHistory(),
+          ]);
           set({ isActionLoading: false });
           return { success: true, transaction: res.data };
         } else {
@@ -243,9 +258,11 @@ export const useWalletStore = create<WalletState>((set, get) => {
         });
 
         if (res.ok) {
-          await get().fetchWallet();
-          await get().fetchTransactions();
-          await get().fetchPointHistory();
+          await Promise.all([
+            get().fetchWallet({ force: true }),
+            get().fetchTransactions(),
+            get().fetchPointHistory(),
+          ]);
           set({ isActionLoading: false });
           return { success: true, transaction: res.data };
         } else {
@@ -268,9 +285,11 @@ export const useWalletStore = create<WalletState>((set, get) => {
         });
 
         if (res.ok) {
-          await get().fetchWallet();
-          await get().fetchTransactions();
-          await get().fetchPointHistory();
+          await Promise.all([
+            get().fetchWallet({ force: true }),
+            get().fetchTransactions(),
+            get().fetchPointHistory(),
+          ]);
           set({ isActionLoading: false });
           return { success: true, transaction: res.data };
         } else {
@@ -289,9 +308,11 @@ export const useWalletStore = create<WalletState>((set, get) => {
       try {
         const res = await walletService.refund(txId, reason);
         if (res.ok) {
-          await get().fetchWallet();
-          await get().fetchTransactions();
-          await get().fetchPointHistory();
+          await Promise.all([
+            get().fetchWallet({ force: true }),
+            get().fetchTransactions(),
+            get().fetchPointHistory(),
+          ]);
           set({ isActionLoading: false });
           return true;
         }
@@ -345,8 +366,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
       set({ isActionLoading: true });
       const res = await walletService.redeemReward(reward);
       if (res.ok) {
-        await get().fetchWallet();
-        await get().fetchPointHistory();
+        await Promise.all([get().fetchWallet({ force: true }), get().fetchPointHistory()]);
         set({ isActionLoading: false });
         return { success: true, voucherCode: res.data.voucherCode };
       }
@@ -379,15 +399,17 @@ export const useWalletStore = create<WalletState>((set, get) => {
         tier: newTier,
       };
       set({ wallet: updatedWallet });
-      try {
-        const raw = localStorage.getItem('spacein_wallet_mock');
-        if (raw) {
-          const data = JSON.parse(raw);
-          data.points = newPoints;
-          data.tier = newTier;
-          localStorage.setItem('spacein_wallet_mock', JSON.stringify(data));
-        }
-      } catch { }
+      if (walletMockEnabled()) {
+        try {
+          const raw = localStorage.getItem('spacein_wallet_mock');
+          if (raw) {
+            const data = JSON.parse(raw);
+            data.points = newPoints;
+            data.tier = newTier;
+            localStorage.setItem('spacein_wallet_mock', JSON.stringify(data));
+          }
+        } catch { }
+      }
     },
 
     setPoints: (points: number) => {
@@ -401,18 +423,21 @@ export const useWalletStore = create<WalletState>((set, get) => {
         tier: newTier,
       };
       set({ wallet: updatedWallet });
-      try {
-        const raw = localStorage.getItem('spacein_wallet_mock');
-        if (raw) {
-          const data = JSON.parse(raw);
-          data.points = newPoints;
-          data.tier = newTier;
-          localStorage.setItem('spacein_wallet_mock', JSON.stringify(data));
-        }
-      } catch { }
+      if (walletMockEnabled()) {
+        try {
+          const raw = localStorage.getItem('spacein_wallet_mock');
+          if (raw) {
+            const data = JSON.parse(raw);
+            data.points = newPoints;
+            data.tier = newTier;
+            localStorage.setItem('spacein_wallet_mock', JSON.stringify(data));
+          }
+        } catch { }
+      }
     },
 
     reset: () => {
+      walletLastFetchedAt = 0;
       walletService.clearLocalData();
       set({
         wallet: null,
@@ -430,10 +455,13 @@ export const useWalletStore = create<WalletState>((set, get) => {
     },
 
     resetMock: async () => {
+      walletLastFetchedAt = 0;
       await walletService.resetMock();
-      await get().fetchWallet();
-      await get().fetchTransactions();
-      await get().fetchPointHistory();
+      await Promise.all([
+        get().fetchWallet({ force: true }),
+        get().fetchTransactions(),
+        get().fetchPointHistory(),
+      ]);
     },
   };
 });
