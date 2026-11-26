@@ -58,7 +58,7 @@ export const VerifiedProfileContactCard: React.FC<VerifiedProfileContactCardProp
       <div className="px-4 py-2.5 bg-gradient-to-r from-[var(--primary)]/15 to-[var(--primary)]/5 border-b border-[var(--border-main)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-7 h-7 flex items-center justify-center shrink-0">
-            <img src="/logo_icon.jpg" alt="Logo" className="w-7 h-7 rounded-lg object-cover" />
+            <img src="/landing/spacein-icon.png" alt="Logo" className="w-7 h-7 rounded-lg object-contain" />
           </div>
           <div className="min-w-0 flex items-center gap-2 flex-wrap">
             <span className="text-xs font-semibold text-[var(--text-main)]">{bannerText}</span>

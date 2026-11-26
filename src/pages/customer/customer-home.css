@@ -149,7 +149,7 @@
 .time-editor-title { display: flex; justify-content: center; align-items: center; gap: 5px; font-size: .82rem; font-weight: 700; color: var(--home-accent); }
 .time-editors input {
   display: block; width: 100%; min-width: 0; min-height: 36px; margin: 5px 0;
-  text-align: center; color: var(--text-main); font-size: .81rem; font-weight: 550; color-scheme: light;
+  text-align: center; color: var(--text-main); font-size: .81rem; font-weight: 550; color-scheme: inherit;
 }
 .time-editors input::-webkit-calendar-picker-indicator { cursor: pointer; }
 [data-theme=dark] .time-editors input::-webkit-calendar-picker-indicator {
