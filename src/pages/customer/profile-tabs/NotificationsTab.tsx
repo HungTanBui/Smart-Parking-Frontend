@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { notificationService, type NotificationDto } from '@/services/api/notification.service';
 import { useNotificationStore } from '@/stores/useNotificationStore';
@@ -307,9 +308,7 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
             }`}
           >
             {prefsMessage.isError && (
-              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-                error
-              </span>
+              <AlertCircle aria-hidden="true" className="size-[18px] shrink-0" />
             )}
             {prefsMessage.text}
           </p>
