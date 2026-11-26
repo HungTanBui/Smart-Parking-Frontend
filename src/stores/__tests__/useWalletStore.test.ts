@@ -193,6 +193,8 @@ describe('useWalletStore actions & error handling', () => {
     expect(getWalletSpy).toHaveBeenCalledTimes(1);
     expect(useWalletStore.getState().wallet?.id).toBe('w-1');
 
+    // A loaded wallet is reused for a short time, so clear it to force the next request.
+    useWalletStore.setState({ wallet: null });
     getWalletSpy.mockResolvedValueOnce({ ok: false, error: { code: 'NETWORK_ERROR', message: 'Lỗi ví' } });
     await useWalletStore.getState().fetchWallet();
     expect(useWalletStore.getState().error).toBe('Lỗi ví');

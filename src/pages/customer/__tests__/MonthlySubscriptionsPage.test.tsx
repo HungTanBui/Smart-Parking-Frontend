@@ -475,6 +475,8 @@ describe('Monthly subscriptions checkout', () => {
         clauses: [],
       } as any);
 
+      // The quote is requested after a short debounce; the pay button only works once it has arrived.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeEnabled());
       fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(

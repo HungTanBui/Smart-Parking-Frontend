@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mapApiVehicleToDomain, vehicleService } from '../vehicle.service';
 import { vehicleApiClient, ApiError } from '../apiClient';
 import type { Vehicle } from '@/domain/entities/vehicle.entity';
+import { formatVnDate } from '@/utils/dateTime';
 
 describe('vehicle response mapping and cache updates', () => {
   const raw = { id: 'vehicle', licensePlate: '51H-123.45', vehicleBrand: 'Toyota' };
@@ -63,7 +64,7 @@ describe('vehicle response mapping and cache updates', () => {
     {},
   ];
   const expectedShares = [
-    { id: 'one', name: 'An', email: 'an@example.com', avatarInitials: 'AN', status: 'active', invitedAt: new Date('2026-01-01').toLocaleDateString('vi-VN') },
+    { id: 'one', name: 'An', email: 'an@example.com', avatarInitials: 'AN', status: 'active', invitedAt: formatVnDate('2026-01-01') },
     { id: 'two', name: 'Binh', email: 'binh@example.com', avatarInitials: 'BI', status: 'pending', invitedAt: 'Yesterday' },
     { id: '', name: 'chi@example.com', email: 'chi@example.com', avatarInitials: 'CH', status: 'pending', invitedAt: 'Vừa xong' },
     { id: '', name: 'Người dùng', email: '', avatarInitials: 'ND', status: 'pending', invitedAt: 'Vừa xong' },
@@ -173,12 +174,10 @@ describe('vehicle response mapping and cache updates', () => {
     expect(await vehicleService.getVehicleImageBlobUrl('vehicle')).toBe('blob:third');
   });
 
-  it.each([true, false])('fetches an image without a token when a browser window is present: %s', async (browserPresent) => {
-    const fetch = vi.fn().mockResolvedValue({ ok: false });
-    vi.stubGlobal('fetch', fetch);
-    if (!browserPresent) vi.stubGlobal('window', undefined);
+  it('returns no image when the image response is not a blob', async () => {
+    const get = vi.spyOn(vehicleApiClient, 'get').mockResolvedValue({ success: true, data: {} } as any);
     expect(await vehicleService.getVehicleImageBlobUrl('anonymous/image')).toBeNull();
-    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/vehicles/anonymous%2Fimage/image'), { headers: {} });
+    expect(get).toHaveBeenCalledWith('/vehicles/anonymous%2Fimage/image', { responseType: 'blob' });
   });
 
   it('rejects invalid registration plates before contacting the API', async () => {
@@ -234,18 +233,18 @@ describe('vehicle response mapping and cache updates', () => {
     expect(first).toMatchObject({ success: true, data: { id: 'share-1000', name: 'an', email: 'an@example.com', avatarInitials: 'AN', status: 'pending', invitedAt: 'Vừa xong' } });
     expect(post).toHaveBeenCalledWith('/vehicles/vehicle/shares', { recipientEmail: 'an@example.com', recipientName: undefined });
     const second = await vehicleService.shareVehicle('vehicle', { recipientEmail: 'b@example.com', recipientName: ' Binh ' });
-    expect(second).toMatchObject({ success: true, data: { name: 'Binh', avatarInitials: 'BI', status: 'active', invitedAt: new Date('2026-01-01').toLocaleDateString('vi-VN') } });
+    expect(second).toMatchObject({ success: true, data: { name: 'Binh', avatarInitials: 'BI', status: 'active', invitedAt: formatVnDate('2026-01-01') } });
     expect(vehicleService.getDefaultVehicles()[0].sharedUsers).toEqual([first.data, second.data]);
   });
 
-  it.each([undefined, 404, 501])('revokes a cached invitation even when the endpoint is unavailable with status %s', async (status) => {
+  it.each([undefined, 404, 501])('keeps a cached invitation and reports the failure when revoking fails with status %s', async (status) => {
     await cacheVehicle({ ...raw, sharedUsers: shares });
     const del = vi.spyOn(vehicleApiClient, 'delete').mockRejectedValue(status ? new ApiError('', status) : null);
-    expect(await vehicleService.revokeVehicleShare('vehicle', 'one')).toEqual({ success: true });
-    expect(vehicleService.getDefaultVehicles()[0].sharedUsers.map(s => s.id)).toEqual(['two', '', '']);
+    expect(await vehicleService.revokeVehicleShare('vehicle', 'one')).toEqual({ success: false, error: 'Không thể thu hồi quyền chia sẻ.' });
+    expect(vehicleService.getDefaultVehicles()[0].sharedUsers.map(s => s.id)).toEqual(['one', 'two', '', '']);
     expect(del).toHaveBeenCalledWith('/vehicles/vehicle/shares/one');
     vi.spyOn(vehicleApiClient, 'post').mockRejectedValue(status ? new ApiError('', status) : null);
-    expect(await vehicleService.resendVehicleShare('vehicle', 'two')).toEqual({ success: true });
+    expect(await vehicleService.resendVehicleShare('vehicle', 'two')).toEqual({ success: false, error: 'Không thể gửi lại lời mời chia sẻ.' });
   });
 
   it('removes only the requested share after successful revocation', async () => {
@@ -514,28 +513,21 @@ describe('vehicle.service - full API & business logic', () => {
     putSpy.mockRejectedValueOnce(new ApiError('Upload fail', 500));
     expect((await vehicleService.uploadVehicleImage('v-img', file)).success).toBe(false);
 
-    localStorage.setItem('spacein_access_token', 'tok-123');
-    const fetchSpy = vi.fn().mockResolvedValue({
-      ok: true,
-      blob: async () => new Blob(['bytes']),
-    });
-    vi.stubGlobal('fetch', fetchSpy);
+    const imageGet = vi.spyOn(vehicleApiClient, 'get').mockResolvedValueOnce({ success: true, data: new Blob(['bytes']) } as any);
     const createObjSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
 
     const url1 = await vehicleService.getVehicleImageBlobUrl('img-cache-1');
     const url2 = await vehicleService.getVehicleImageBlobUrl('img-cache-1');
     expect(url1).toBe('blob:mock-url');
     expect(url2).toBe('blob:mock-url');
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/vehicles/img-cache-1/image'), {
-      headers: { Authorization: 'Bearer tok-123' },
-    });
+    expect(imageGet).toHaveBeenCalledTimes(1);
+    expect(imageGet).toHaveBeenCalledWith('/vehicles/img-cache-1/image', { responseType: 'blob' });
     expect(createObjSpy).toHaveBeenCalledTimes(1);
 
-    fetchSpy.mockResolvedValueOnce({ ok: false });
+    imageGet.mockResolvedValueOnce({ success: false } as any);
     expect(await vehicleService.getVehicleImageBlobUrl('img-fail-404')).toBeNull();
 
-    fetchSpy.mockRejectedValueOnce(new Error('net'));
+    imageGet.mockRejectedValueOnce(new Error('net'));
     expect(await vehicleService.getVehicleImageBlobUrl('img-fail-net')).toBeNull();
 
     const delSpy = vi.spyOn(vehicleApiClient, 'delete').mockResolvedValueOnce({
@@ -655,14 +647,14 @@ describe('vehicle.service - full API & business logic', () => {
     expect((await vehicleService.revokeVehicleShare('v-1', 'sh-2')).success).toBe(false);
 
     delSpy.mockRejectedValueOnce(new ApiError('Not found', 404));
-    expect((await vehicleService.revokeVehicleShare('v-1', 'sh-2')).success).toBe(true);
+    expect(await vehicleService.revokeVehicleShare('v-1', 'sh-2')).toEqual({ success: false, error: 'Not found' });
 
     postSpy.mockResolvedValueOnce({ success: true } as any);
     expect((await vehicleService.resendVehicleShare('v-1', 'sh-2')).success).toBe(true);
     postSpy.mockRejectedValueOnce(new ApiError('Server error', 500));
     expect((await vehicleService.resendVehicleShare('v-1', 'sh-2')).success).toBe(false);
     postSpy.mockRejectedValueOnce(new ApiError('Not found', 404));
-    expect((await vehicleService.resendVehicleShare('v-1', 'sh-2')).success).toBe(true);
+    expect(await vehicleService.resendVehicleShare('v-1', 'sh-2')).toEqual({ success: false, error: 'Not found' });
   });
 });
 
