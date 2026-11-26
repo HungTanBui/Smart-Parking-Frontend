@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { checkinService, lotAccessErrorMessage } from '../checkin.service';
-import { ApiError, sessionApiClient } from '../apiClient';
+import {
+  checkinService,
+  lotAccessErrorMessage,
+  peakSurchargeNote,
+  resolveSessionImageUrl,
+} from '../checkin.service';
+import { ApiError, sessionApiClient, SESSION_API_URL } from '../apiClient';
 
 const sessionDto = {
   id: 's1',
@@ -197,6 +202,216 @@ describe('checkinService', () => {
     it('returns null (not 0) when the estimate fails', async () => {
       vi.spyOn(sessionApiClient, 'get').mockRejectedValue(new ApiError('down'));
       expect(await checkinService.getFeeEstimate('lot-1', '2026-11-11T01:00:00Z')).toBeNull();
+    });
+
+    it('returns null when lotId or entryTimeUtc is missing or feeVnd is non-numeric', async () => {
+      expect(await checkinService.getFeeEstimate('', '2026-11-11T01:00:00Z')).toBeNull();
+      expect(await checkinService.getFeeEstimate('lot-1', '')).toBeNull();
+      vi.spyOn(sessionApiClient, 'get').mockResolvedValue({ success: true, message: '', data: {} } as never);
+      expect(await checkinService.getFeeEstimate('lot-1', '2026-11-11T01:00:00Z')).toBeNull();
+    });
+  });
+
+  describe('peakSurchargeNote & resolveSessionImageUrl', () => {
+    it('classifies surcharge notes for prepaid, walk-in, override, and zero surcharges', () => {
+      expect(peakSurchargeNote({ fee: 50000, peakSurchargeVnd: 0 })).toBeNull();
+      expect(peakSurchargeNote({ fee: 50000, peakSurchargeVnd: null })).toBeNull();
+      expect(peakSurchargeNote({ fee: 0, peakSurchargeVnd: 10000, reservationId: 'res-1' })).toBe('wholeStay');
+      expect(peakSurchargeNote({ fee: 0, peakSurchargeVnd: 10000, ticketType: 'Vé tháng' })).toBe('wholeStay');
+      expect(peakSurchargeNote({ fee: 0, peakSurchargeVnd: 10000, ticketType: 'Đặt trước' })).toBe('wholeStay');
+      expect(peakSurchargeNote({ fee: 50000, peakSurchargeVnd: 10000, ticketType: 'Vãng lai' })).toBe('included');
+      expect(peakSurchargeNote({ fee: 5000, peakSurchargeVnd: 10000, ticketType: 'Vãng lai' })).toBeNull();
+    });
+
+    it('resolves relative session image URLs against SESSION_API_URL origin and leaves external/data/blob URLs unchanged', () => {
+      const origin = SESSION_API_URL.replace(/\/api\/v1\/?$/, '');
+      expect(resolveSessionImageUrl(null)).toBe('');
+      expect(resolveSessionImageUrl('https://cdn.example/a.jpg')).toBe('https://cdn.example/a.jpg');
+      expect(resolveSessionImageUrl('http://localhost/a.jpg')).toBe('http://localhost/a.jpg');
+      expect(resolveSessionImageUrl('data:image/png;base64,AAA')).toBe('data:image/png;base64,AAA');
+      expect(resolveSessionImageUrl('blob:http://localhost/1')).toBe('blob:http://localhost/1');
+      expect(resolveSessionImageUrl('/api/v1/sessions/1/entry-image')).toBe(`${origin}/api/v1/sessions/1/entry-image`);
+      expect(resolveSessionImageUrl('/other/path.jpg')).toBe('/other/path.jpg');
+    });
+  });
+
+  describe('recognizeVehiclePlate success & lookup/history/detail endpoints', () => {
+    it('recognizes plate, resolves images, computes feeUnavailable and normalizes peakLines', async () => {
+      const post = vi.spyOn(sessionApiClient, 'post').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          sessionId: 's-1',
+          licensePlate: '51K-123.45',
+          entryLicensePlate: '51K-123.45',
+          confidence: 95,
+          fullImageUrl: '/api/v1/sessions/s-1/full',
+          croppedPlateUrl: '/api/v1/sessions/s-1/plate',
+          entryFullImageUrl: '/api/v1/sessions/s-1/entry-full',
+          entryCroppedPlateUrl: null,
+          checkInDate: '2026-11-11',
+          checkInTime: '08:00',
+          assignedSlot: 'A-01',
+          totalDuration: '1h',
+          estimatedFee: null,
+          status: 'valid',
+          peakSurchargeVnd: 5000,
+          peakLines: [{ kind: 'Peak', label: 'Cao điểm', start: '2026-11-11T01:00:00Z', end: '2026-11-11T02:00:00Z', scheduleStart: '08:00', scheduleEnd: '09:00', minutes: 60, multiplier: 1.2, amount: 5000 }],
+        },
+      } as never);
+
+      const file = new File(['x'], 'gate.jpg', { type: 'image/jpeg' });
+      const res = await checkinService.recognizeVehiclePlate(file, 'checkout', 'lot-1');
+      const form = post.mock.calls[0][1] as FormData;
+      expect(form.get('mode')).toBe('checkout');
+      expect(form.get('lotId')).toBe('lot-1');
+      expect(res.ticketType).toBe('Vãng lai');
+      expect(res.feeUnavailable).toBe(true);
+      expect(res.fullImageUrl).toContain('/api/v1/sessions/s-1/full');
+      expect(res.entryCroppedPlateUrl).toBe('');
+      expect(res.peakSurchargeVnd).toBe(5000);
+      expect(res.peakLines).toHaveLength(1);
+
+      post.mockResolvedValueOnce({ success: false, message: 'Mờ ảnh', data: null } as never);
+      await expect(checkinService.recognizeVehiclePlate(file, 'checkin')).rejects.toThrow('Mờ ảnh');
+    });
+
+    it('lookupBookingForCheckIn returns data on success and null on missing inputs or errors', async () => {
+      expect(await checkinService.lookupBookingForCheckIn('  ', 'lot-1')).toBeNull();
+      expect(await checkinService.lookupBookingForCheckIn('51K-123.45')).toBeNull();
+
+      const get = vi.spyOn(sessionApiClient, 'get');
+      get.mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { hasActiveBooking: true, reservationId: 'r-1', slotCode: 'A-01' },
+      } as never);
+      const found = await checkinService.lookupBookingForCheckIn(' 51K-123.45 ', 'lot-1');
+      expect(found?.hasActiveBooking).toBe(true);
+      expect(get).toHaveBeenCalledWith('/api/v1/sessions/booking-lookup?plate=51K-123.45&lotId=lot-1');
+
+      get.mockRejectedValueOnce(new Error('offline'));
+      expect(await checkinService.lookupBookingForCheckIn('51K-123.45', 'lot-1')).toBeNull();
+    });
+
+    it('lookupActiveSessionByPlate & lookupActiveSessionBySlot handle errors and fallback slot', async () => {
+      const get = vi.spyOn(sessionApiClient, 'get');
+
+      get.mockRejectedValueOnce(new ApiError('Not found', 404));
+      expect(await checkinService.lookupActiveSessionByPlate('51K-123.45', 'lot-1', { throwOnError: true })).toBeNull();
+
+      get.mockRejectedValueOnce(new ApiError('Server down', 503));
+      await expect(checkinService.lookupActiveSessionByPlate('51K-123.45', 'lot-1', { throwOnError: true })).rejects.toThrow('Server down');
+
+      get.mockRejectedValueOnce(new ApiError('Server down', 503));
+      expect(await checkinService.lookupActiveSessionByPlate('51K-123.45', 'lot-1')).toBeNull();
+
+      expect(await checkinService.lookupActiveSessionBySlot('   ')).toBeNull();
+      get.mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { ...sessionDto, slotCode: '' },
+      } as never);
+      const bySlot = await checkinService.lookupActiveSessionBySlot(' B-02 ', 'lot-1');
+      expect(bySlot?.assignedSlotCode).toBe('B-02');
+
+      get.mockRejectedValueOnce(new Error('err'));
+      expect(await checkinService.lookupActiveSessionBySlot('B-02', 'lot-1')).toBeNull();
+    });
+
+    it('confirmCheckIn & confirmCheckOut send FormData attachments and map returned session', async () => {
+      const post = vi.spyOn(sessionApiClient, 'post').mockResolvedValueOnce({
+        success: true,
+        message: '',
+        data: {
+          ...sessionDto,
+          entryFullImageUrl: '/api/v1/sessions/s1/entry',
+          entryCroppedPlateUrl: '/api/v1/sessions/s1/plate',
+        },
+      } as never);
+
+      const file = new File(['x'], 'in.jpg', { type: 'image/jpeg' });
+      const inRes = await checkinService.confirmCheckIn({
+        licensePlate: '51K-123.45',
+        checkInTime: '08:00',
+        assignedSlot: 'A-01',
+        confidence: 98,
+        fullImageFile: file,
+        croppedPlateUrl: 'data:image/jpeg;base64,abc',
+        staffName: 'Nhân viên A',
+        lotId: 'lot-1',
+      });
+      expect(inRes.success).toBe(true);
+      expect(inRes.message).toContain('51K-123.45');
+      expect(inRes.session?.entryFullImageUrl).toContain('/api/v1/sessions/s1/entry');
+      const inForm = post.mock.calls[0][1] as FormData;
+      expect(inForm.get('fullImage')).toBe(file);
+      expect(inForm.get('staffName')).toBe('Nhân viên A');
+
+      post.mockResolvedValueOnce({
+        success: true,
+        message: '',
+        data: { ...sessionDto, totalFeeVnd: 30000 },
+      } as never);
+      const outRes = await checkinService.confirmCheckOut({
+        ...checkoutPayload,
+        sessionId: 's1',
+        assignedSlot: 'A-01',
+        imageUrl: 'data:image/jpeg;base64,full',
+        croppedPlateUrl: 'data:image/jpeg;base64,crop',
+        staffName: 'Nhân viên B',
+      });
+      expect(outRes.success).toBe(true);
+      expect(outRes.session?.totalFee).toBe(30000);
+      const outForm = post.mock.calls[1][1] as FormData;
+      expect(outForm.get('sessionId')).toBe('s1');
+      expect(outForm.get('fullImageDataUrl')).toBe('data:image/jpeg;base64,full');
+    });
+
+    it('getSessionHistory and getSessionDetail build queries, normalize peakLines, and handle fallbacks', async () => {
+      const get = vi.spyOn(sessionApiClient, 'get');
+      get.mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { items: [{ id: 'h-1' }], totalCount: 1, page: 2, pageSize: 10, totalPages: 1 },
+      } as never);
+
+      const history = await checkinService.getSessionHistory({
+        search: '51K',
+        status: 'All',
+        lotId: 'lot-1',
+        page: 2,
+        pageSize: 10,
+      });
+      expect(history.items).toHaveLength(1);
+      const histUrl = String(get.mock.calls[0][0]);
+      expect(histUrl).toContain('search=51K');
+      expect(histUrl).not.toContain('status=All');
+
+      get.mockRejectedValueOnce(new Error('down'));
+      const emptyHist = await checkinService.getSessionHistory({ page: 3, pageSize: 15 });
+      expect(emptyHist).toEqual({
+        items: [],
+        totalCount: 0,
+        page: 3,
+        pageNumber: 3,
+        pageSize: 15,
+        totalPages: 1,
+      });
+
+      get.mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          id: 's1',
+          peakLines: [{ kind: 'Peak', label: 'Cao điểm', start: '2026-11-11T01:00:00Z', end: '2026-11-11T02:00:00Z', scheduleStart: '08:00', scheduleEnd: '09:00', minutes: 60, multiplier: 1.2, amount: 5000 }],
+        },
+      } as never);
+      const detail = await checkinService.getSessionDetail('s1');
+      expect(detail?.peakLines).toHaveLength(1);
+
+      get.mockRejectedValueOnce(new Error('down'));
+      expect(await checkinService.getSessionDetail('s1')).toBeNull();
     });
   });
 });

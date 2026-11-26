@@ -1,9 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useUserStore, normalizeRole, ROLE_LABELS } from '../useUserStore';
+import {
+  useUserStore,
+  normalizeRole,
+  ROLE_LABELS,
+  extractEmailFromJwt,
+  extractSessionIdFromJwt,
+  resolveUnmaskedEmail,
+  extractRoleFromJwt,
+  resolveAuthenticatedRole,
+  isUserRole,
+  isGuestRole,
+  homePathForRole,
+  sessionHandlers,
+} from '../useUserStore';
 import { userService } from '@/services/api/user.service';
 import { authService } from '@/services/api/auth.service';
+import { staffAssignmentService } from '@/services/api/staff-assignment.service';
 import { useWalletStore } from '../useWalletStore';
 import { useNotificationStore } from '../useNotificationStore';
+import { useParkingLotStore } from '../useParkingLotStore';
 
 describe('useUserStore and role helpers', () => {
   beforeEach(() => {
@@ -306,6 +321,164 @@ describe('useUserStore and role helpers', () => {
 
       // Assert
       expect(useUserStore.getState().assignedLots).toEqual([]);
+    });
+  });
+
+  describe('JWT helpers, assigned lots, sessionHandlers, and storage sync', () => {
+    const makeJwt = (payload: Record<string, unknown>) => {
+      const json = JSON.stringify(payload);
+      const utf8 = encodeURIComponent(json).replace(/%([0-9A-F]{2})/g, (_, h) =>
+        String.fromCharCode(parseInt(h, 16))
+      );
+      const b64 = btoa(utf8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return `hdr.${b64}.sig`;
+    };
+
+    it('extracts email, sessionId, role, and resolves unmasked email & home paths', () => {
+      const token = makeJwt({
+        email: 'jwt@spacein.vn',
+        sid: 'sess-99',
+        roles: ['User', 'Manager'],
+      });
+
+      expect(extractEmailFromJwt(token)).toBe('jwt@spacein.vn');
+      expect(extractEmailFromJwt('invalid')).toBeNull();
+      expect(extractSessionIdFromJwt(token)).toBe('sess-99');
+      expect(extractRoleFromJwt(token)).toBe('manager');
+      expect(
+        extractRoleFromJwt(
+          makeJwt({
+            'http://schemas.microsoft.com/ws/2008/06/identity/claims/role': 'Admin',
+          })
+        )
+      ).toBe('admin');
+      expect(extractRoleFromJwt(makeJwt({ role: 'Customer' }))).toBe('user');
+      expect(extractRoleFromJwt('bad.jwt.part')).toBeNull();
+
+      expect(resolveUnmaskedEmail('a***@x.vn', 'fallback@x.vn', token)).toBe('jwt@spacein.vn');
+      expect(resolveUnmaskedEmail('direct@x.vn', 'fallback@x.vn', token)).toBe('direct@x.vn');
+      expect(resolveUnmaskedEmail('a***@x.vn', 'fallback@x.vn', null)).toBe('fallback@x.vn');
+      expect(resolveUnmaskedEmail('a***@x.vn', null, null)).toBe('a***@x.vn');
+
+      expect(resolveAuthenticatedRole('guest', null)).toBe('user');
+      expect(resolveAuthenticatedRole('user', makeJwt({ role: 'Staff' }))).toBe('staff');
+
+      expect(isUserRole('User')).toBe(true);
+      expect(isUserRole('admin')).toBe(false);
+      expect(isGuestRole(null)).toBe(true);
+      expect(isGuestRole('customer')).toBe(true);
+      expect(isGuestRole('user')).toBe(false);
+
+      expect(homePathForRole('admin')).toBe('/admin');
+      expect(homePathForRole('manager')).toBe('/manager');
+      expect(homePathForRole('staff')).toBe('/check-in-out');
+      expect(homePathForRole('user')).toBe('/');
+      expect(homePathForRole('guest')).toBe('/find');
+    });
+
+    it('setRole and setFullName update state and localStorage correctly', () => {
+      useUserStore.getState().setRole('guest');
+      expect(useUserStore.getState().isLoggedIn).toBe(false);
+      expect(useUserStore.getState().userName).toBe('Khách vãng lai');
+
+      useUserStore.getState().setRole('user');
+      expect(useUserStore.getState().isLoggedIn).toBe(true);
+      expect(useUserStore.getState().userName).toBe('Khách hàng');
+
+      useUserStore.getState().setFullName('Trần Văn B');
+      expect(useUserStore.getState().fullName).toBe('Trần Văn B');
+      expect(JSON.parse(localStorage.getItem('spacein_user') || '{}').fullName).toBe('Trần Văn B');
+    });
+
+    it('fetchAssignedLots skips without token, sets activeLot when unset, preserves valid activeLot, and handles errors', async () => {
+      useParkingLotStore.getState().setActiveLot(null);
+      const lotSpy = vi.spyOn(staffAssignmentService, 'getMyAssignedLots');
+
+      await useUserStore.getState().fetchAssignedLots();
+      expect(lotSpy).not.toHaveBeenCalled();
+
+      localStorage.setItem('spacein_access_token', 'tok-1');
+      lotSpy.mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          staffUserId: 's1',
+          role: 'Staff',
+          isFullAccess: false,
+          assignedLots: [
+            { lotId: 'l1', lotName: 'Bãi 1', lotCode: 'L1', lotAddress: 'ĐC1', totalCapacity: 10, availableSlots: 5, assignedFrom: '2026-01-01', isActive: true },
+            { lotId: 'l2', lotName: 'Bãi 2', lotCode: 'L2', lotAddress: 'ĐC2', totalCapacity: 10, availableSlots: 5, assignedFrom: '2026-01-01', isActive: true },
+          ],
+        },
+      });
+
+      await Promise.all([
+        useUserStore.getState().fetchAssignedLots(),
+        useUserStore.getState().fetchAssignedLots(),
+      ]);
+      expect(lotSpy).toHaveBeenCalledTimes(1);
+      expect(useUserStore.getState().assignedLots).toHaveLength(2);
+      expect(useParkingLotStore.getState().activeLotId).toBe('l1');
+
+      useParkingLotStore.getState().setActiveLot({ id: 'l2', name: 'Bãi 2' });
+      lotSpy.mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          staffUserId: 's1',
+          role: 'Staff',
+          isFullAccess: false,
+          assignedLots: [
+            { lotId: 'l1', lotName: 'Bãi 1', lotCode: 'L1', lotAddress: 'ĐC1', totalCapacity: 10, availableSlots: 5, assignedFrom: '2026-01-01', isActive: true },
+            { lotId: 'l2', lotName: 'Bãi 2', lotCode: 'L2', lotAddress: 'ĐC2', totalCapacity: 10, availableSlots: 5, assignedFrom: '2026-01-01', isActive: true },
+          ],
+        },
+      });
+      await useUserStore.getState().fetchAssignedLots();
+      expect(useParkingLotStore.getState().activeLotId).toBe('l2');
+
+      lotSpy.mockRejectedValueOnce(new Error('network'));
+      await expect(useUserStore.getState().fetchAssignedLots()).resolves.not.toThrow();
+    });
+
+    it('sessionHandlers refresh tokens, end logged-in sessions, and sync storage events', () => {
+      localStorage.setItem('spacein_refresh_token', 'ref-1');
+      expect(sessionHandlers.getRefreshToken()).toBe('ref-1');
+
+      const staffJwt = makeJwt({ role: 'Staff' });
+      sessionHandlers.onRefreshed({ accessToken: staffJwt, refreshToken: 'ref-2' });
+      expect(localStorage.getItem('spacein_access_token')).toBe(staffJwt);
+      expect(useUserStore.getState().role).toBe('staff');
+
+      sessionHandlers.onRefreshed({ accessToken: 'opaque', refreshToken: 'ref-3' });
+      expect(useUserStore.getState().accessToken).toBe('opaque');
+
+      const originalLocation = window.location;
+      const assignMock = vi.fn();
+      Object.defineProperty(window, 'location', {
+        value: { ...originalLocation, assign: assignMock },
+        configurable: true,
+      });
+      try {
+        useUserStore.getState().logout({ remote: false });
+        sessionHandlers.onSessionEnded('expired');
+        expect(assignMock).not.toHaveBeenCalled();
+
+        useUserStore.getState().login({ userId: 'u1', email: 'u1@x.vn', accessToken: 't1' });
+        sessionHandlers.onSessionEnded('elsewhere');
+        expect(useUserStore.getState().isLoggedIn).toBe(false);
+        expect(assignMock).toHaveBeenCalledWith('/login?reason=elsewhere');
+      } finally {
+        Object.defineProperty(window, 'location', {
+          value: originalLocation,
+          configurable: true,
+        });
+      }
+
+      localStorage.setItem('spacein_is_logged_in', 'true');
+      localStorage.setItem('spacein_user', '{corrupt');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'spacein_user' }));
+      expect(useUserStore.getState().isLoggedIn).toBe(true);
     });
   });
 });
