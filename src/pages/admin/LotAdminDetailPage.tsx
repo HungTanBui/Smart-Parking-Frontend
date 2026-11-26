@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ArrowLeft, Info, LayoutGrid, Pencil, RefreshCw, type LucideIcon } from 'lucide-react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -24,9 +25,9 @@ import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useU
 
 type TabId = 'info' | 'structure';
 
-const TABS: { id: TabId; label: string; icon: string }[] = [
-  { id: 'info', label: 'Thông tin', icon: 'info' },
-  { id: 'structure', label: 'Tầng / Khu / Ô đỗ', icon: 'grid_view' },
+const TABS: { id: TabId; label: string; Icon: LucideIcon }[] = [
+  { id: 'info', label: 'Thông tin', Icon: Info },
+  { id: 'structure', label: 'Tầng / Khu / Ô đỗ', Icon: LayoutGrid },
 ];
 
 const fetchLot = (lotId: string) => parkingLotAdminService.getLot(lotId);
@@ -80,7 +81,7 @@ export const LotAdminDetailPage: React.FC = () => {
 
   const backLink = (
     <Link to="/manager/lots" className="text-sm text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-1 mb-3">
-      <span className="material-symbols-outlined text-[18px]">arrow_back</span>Danh sách bãi đỗ
+      <ArrowLeft className="size-[18px]" aria-hidden="true" />Danh sách bãi đỗ
     </Link>
   );
 
@@ -104,10 +105,10 @@ export const LotAdminDetailPage: React.FC = () => {
           {canManage && (
             <>
               <SecondaryButton onClick={() => setDialog('edit')}>
-                <span className="material-symbols-outlined text-[18px]">edit</span>Sửa
+                <Pencil className="size-[18px]" aria-hidden="true" />Sửa
               </SecondaryButton>
               <SecondaryButton onClick={() => setDialog('status')}>
-                <span className="material-symbols-outlined text-[18px]">sync_alt</span>Đổi trạng thái
+                <RefreshCw className="size-[18px]" aria-hidden="true" />Đổi trạng thái
               </SecondaryButton>
             </>
           )}
@@ -118,7 +119,9 @@ export const LotAdminDetailPage: React.FC = () => {
       {lotQuery.error && <Notice type="error" text={lotQuery.error} />}
 
       <div role="tablist" aria-label="Thông tin bãi đỗ" className="flex flex-wrap gap-1 mb-4 p-1 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] w-fit">
-        {TABS.map((t) => (
+        {TABS.map((t) => {
+          const TabIcon = t.Icon;
+          return (
           <button
             key={t.id}
             type="button"
@@ -129,10 +132,11 @@ export const LotAdminDetailPage: React.FC = () => {
               tab === t.id ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]'
             }`}
           >
-            <span className="material-symbols-outlined text-[18px]">{t.icon}</span>
+            <TabIcon className="size-[18px]" aria-hidden="true" />
             {t.label}
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {tab === 'info' && <LotInfoTab lot={lot} />}

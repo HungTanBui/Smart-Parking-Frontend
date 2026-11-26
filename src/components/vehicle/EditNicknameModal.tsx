@@ -66,7 +66,7 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!vehicle) return;
+    if (!isOpen || !vehicle) return;
 
     setPlate(vehicle.licensePlate || '');
     setNickname(vehicle.nickname || '');

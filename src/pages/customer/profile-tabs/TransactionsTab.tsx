@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { FileText, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
 import { profileService, UserData } from '../../../services/mock/profileService';
 import { bookingService, getPaidCancellationRefundOutcome } from '@/services/api/booking.service';
@@ -30,6 +31,8 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
   const [filterTab, setFilterTab] = useState<'all' | 'paid' | 'debt' | 'refunded'>('all');
   const [bookingList, setBookingList] = useState<BookingReservation[]>([]);
   const [paymentHistory, setPaymentHistory] = useState<PaymentTransactionResult[]>([]);
+  const [hasFetchedApi, setHasFetchedApi] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [selectedVatPaymentId, setSelectedVatPaymentId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,27 +48,35 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
     }
   }, [isActive, hasFetched]);
 
+  const loadRealTransactions = useCallback(async () => {
+    setApiError(null);
+    const [bookingsRes, paymentsRes] = await Promise.allSettled([
+      bookingService.getMyBookings({ pageSize: 50 }),
+      paymentService.getPaymentHistory({ page: 1, pageSize: 50 }),
+    ]);
+
+    if (bookingsRes.status === 'fulfilled') {
+      setBookingList(bookingsRes.value.items || []);
+    } else {
+      setBookingList([]);
+    }
+
+    if (paymentsRes.status === 'fulfilled') {
+      setPaymentHistory(paymentsRes.value.data?.items || []);
+    } else {
+      setPaymentHistory([]);
+    }
+
+    if (bookingsRes.status === 'rejected' && paymentsRes.status === 'rejected') {
+      setApiError('Không thể tải dữ liệu giao dịch từ máy chủ. Vui lòng thử lại.');
+    }
+    setHasFetchedApi(true);
+  }, []);
+
   useEffect(() => {
-    if (!isActive) return;
-
-    bookingService
-      .getMyBookings({ pageSize: 50 })
-      .then((res) => {
-        setBookingList(res.items || []);
-      })
-      .catch(() => {
-        setBookingList([]);
-      });
-
-    paymentService
-      .getPaymentHistory({ page: 1, pageSize: 50 })
-      .then((res) => {
-        setPaymentHistory(res.data?.items || []);
-      })
-      .catch(() => {
-        setPaymentHistory([]);
-      });
-  }, [isActive]);
+    if (!isActive || hasFetchedApi) return;
+    void loadRealTransactions();
+  }, [isActive, hasFetchedApi, loadRealTransactions]);
 
   const paymentByOrderRef = useMemo(() => {
     const map = new Map<string, PaymentTransactionResult>();
@@ -224,14 +235,26 @@ export const TransactionsTab: React.FC<{ isActive: boolean }> = ({ isActive }) =
               onClick={() => toast.info('Vui lòng chọn từng giao dịch đã thanh toán để xem hoặc in hóa đơn VAT.')}
               type="button"
             >
-              <span className="material-symbols-outlined text-[18px]">receipt_long</span> Hướng dẫn VAT
+              <FileText className="size-[18px]" aria-hidden="true" /> Hướng dẫn VAT
             </button>
           </div>
+          {apiError && (
+            <div role="alert" className="p-3.5 rounded-xl bg-[var(--status-error-bg)] border border-[var(--status-error-border)] text-[var(--danger-text)] text-xs flex items-center justify-between gap-3">
+              <span>{apiError}</span>
+              <button
+                type="button"
+                onClick={() => void loadRealTransactions()}
+                className="px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold hover:bg-[var(--bg-surface-hover)] cursor-pointer shrink-0"
+              >
+                Thử lại
+              </button>
+            </div>
+          )}
           {/* Outstanding Balance Banner */}
           <div className="p-space-md bg-surface-container rounded-xl flex items-center justify-between">
             <div className="flex items-center gap-space-md">
               <div className="w-12 h-12 rounded-xl bg-error-container text-on-error flex items-center justify-center font-bold">
-                <span className="material-symbols-outlined text-[24px]">receipt</span>
+                <Receipt className="size-6" aria-hidden="true" />
               </div>
               <div>
                 <span className="font-body-sm text-body-sm text-on-surface-variant">Tổng dư nợ chờ quyết toán:</span>

@@ -195,31 +195,31 @@ export const VneidCallbackPage: React.FC = () => {
   };
 
   const inputClass =
-    'mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-[#0f172a] focus:border-[#10b981] focus:outline-none';
+    'mt-1 w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-input)] px-3 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)] focus:outline-none';
   const primaryClass =
-    'mt-4 w-full rounded-lg bg-[#10b981] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#059669] disabled:opacity-60';
+    'mt-4 w-full rounded-lg bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-hover)] disabled:opacity-60';
 
   return (
-    <div className="min-h-screen bg-[#f7fdf9] flex items-center justify-center px-4" style={{ colorScheme: 'light' }}>
-      <div className="w-full max-w-md rounded-2xl border border-gray-100 bg-white p-8 shadow-sm text-center">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#d71920]/10 text-[#d71920]">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] flex items-center justify-center px-4">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-8 shadow-sm text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-500">
           {phase === 'code' ? <MailCheck size={26} aria-hidden /> : <ShieldCheck size={26} aria-hidden />}
         </div>
 
         {phase === 'working' && (
           <>
-            <h1 className="text-lg font-bold text-[#0f172a]">Đang xác thực với VNeID...</h1>
-            <div className="mx-auto mt-5 h-7 w-7 rounded-full border-2 border-[#d71920] border-t-transparent animate-spin" role="status" aria-label="Đang xử lý" />
+            <h1 className="text-lg font-bold text-[var(--text-main)]">Đang xác thực với VNeID...</h1>
+            <div className="mx-auto mt-5 h-7 w-7 rounded-full border-2 border-rose-500 border-t-transparent animate-spin" role="status" aria-label="Đang xử lý" />
           </>
         )}
 
         {phase === 'email' && (
           <form onSubmit={handleEmailSubmit} className="text-left">
-            <h1 className="text-center text-lg font-bold text-[#0f172a]">Thiết lập email</h1>
-            <p className="mt-2 text-center text-sm text-[#64748b]">
+            <h1 className="text-center text-lg font-bold text-[var(--text-main)]">Thiết lập email</h1>
+            <p className="mt-2 text-center text-sm text-[var(--text-muted)]">
               VNeID đã xác thực danh tính của bạn. Nhập email để nhận thông báo và khôi phục tài khoản SPACEIN; chúng tôi sẽ gửi mã xác minh tới email này.
             </p>
-            <label htmlFor="vneid-email" className="mt-5 block text-xs font-semibold text-[#334155]">Email</label>
+            <label htmlFor="vneid-email" className="mt-5 block text-xs font-semibold text-[var(--text-main)]">Email</label>
             <input
               id="vneid-email"
               type="email"
@@ -231,9 +231,9 @@ export const VneidCallbackPage: React.FC = () => {
               autoComplete="email"
               className={inputClass}
             />
-            {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
+            {error && <p className="mt-2 text-sm text-[var(--danger-text)]" role="alert">{error}</p>}
             {expiringSoon && (
-              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <div className="mt-3 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-sm text-[var(--status-warning)]">
                 {/* The ticking countdown stays outside the alert so screen readers announce the warning once */}
                 <p role="alert">Phiên thiết lập sắp hết hạn. Gửi mã xác minh để gia hạn 15 phút.</p>
                 <p aria-hidden>Còn {secondsLeft} giây</p>
@@ -242,9 +242,9 @@ export const VneidCallbackPage: React.FC = () => {
             <button type="submit" disabled={isSubmitting || !email.trim()} className={primaryClass}>
               {isSubmitting ? 'Đang gửi mã...' : 'Gửi mã xác minh'}
             </button>
-            <p className="mt-4 text-center text-sm text-[#64748b]">
+            <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
               Đã có tài khoản SPACEIN?{' '}
-              <Link to="/login" replace className="font-semibold text-[#0f172a] underline">
+              <Link to="/login" replace className="font-semibold text-[var(--primary-text)] underline">
                 Đăng nhập
               </Link>{' '}
               rồi liên kết VNeID ở trang Hồ sơ.
@@ -254,8 +254,8 @@ export const VneidCallbackPage: React.FC = () => {
 
         {phase === 'code' && (
           <form onSubmit={handleCodeSubmit}>
-            <h1 className="text-lg font-bold text-[#0f172a]">Xác minh email</h1>
-            {notice && <p className="mt-2 text-sm text-[#64748b]" role="status">{notice} Mã có hiệu lực 10 phút.</p>}
+            <h1 className="text-lg font-bold text-[var(--text-main)]">Xác minh email</h1>
+            {notice && <p className="mt-2 text-sm text-[var(--text-muted)]" role="status">{notice} Mã có hiệu lực 10 phút.</p>}
             <div className="mt-5 flex justify-center gap-2" role="group" aria-label="Mã xác minh 6 số">
               {digits.map((d, i) => (
                 <input
@@ -272,13 +272,13 @@ export const VneidCallbackPage: React.FC = () => {
                   autoComplete={i === 0 ? 'one-time-code' : 'off'}
                   aria-label={`Số thứ ${i + 1}`}
                   autoFocus={i === 0}
-                  className="h-12 w-11 rounded-lg border border-gray-200 text-center text-lg font-semibold text-[#0f172a] focus:border-[#10b981] focus:outline-none"
+                  className="h-12 w-11 rounded-lg border border-[var(--border-main)] bg-[var(--bg-input)] text-center text-lg font-semibold text-[var(--text-main)] focus:border-[var(--primary)] focus:outline-none"
                 />
               ))}
             </div>
-            {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
+            {error && <p className="mt-3 text-sm text-[var(--danger-text)]" role="alert">{error}</p>}
             {expiringSoon && (
-              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <div className="mt-3 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-sm text-[var(--status-warning)]">
                 <p role="alert">Phiên thiết lập sắp hết hạn.</p>
                 <p aria-hidden>Còn {secondsLeft} giây</p>
                 <button
@@ -301,7 +301,7 @@ export const VneidCallbackPage: React.FC = () => {
                   setError(null);
                   setPhase('email');
                 }}
-                className="font-semibold text-[#64748b] hover:text-[#0f172a]"
+                className="font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)]"
               >
                 Đổi email
               </button>
@@ -309,7 +309,7 @@ export const VneidCallbackPage: React.FC = () => {
                 type="button"
                 onClick={() => void sendCode()}
                 disabled={resendIn > 0 || isSubmitting}
-                className="font-semibold text-[#10b981] hover:text-[#059669] disabled:text-[#94a3b8]"
+                className="font-semibold text-[var(--primary-text)] hover:underline disabled:text-[var(--text-disabled)] disabled:no-underline"
               >
                 {resendIn > 0 ? `Gửi lại mã sau ${resendIn}s` : 'Gửi lại mã'}
               </button>
@@ -319,11 +319,11 @@ export const VneidCallbackPage: React.FC = () => {
 
         {phase === 'error' && (
           <>
-            <h1 className="text-lg font-bold text-[#0f172a]">
+            <h1 className="text-lg font-bold text-[var(--text-main)]">
               {purpose === 'link' ? 'Không thể liên kết VNeID' : 'Không thể đăng nhập bằng VNeID'}
             </h1>
-            <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>
-            <Link to={purpose === 'link' ? '/profile' : '/login'} replace className="mt-5 inline-block rounded-lg bg-[#10b981] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#059669]">
+            <p className="mt-2 text-sm text-[var(--danger-text)]" role="alert">{error}</p>
+            <Link to={purpose === 'link' ? '/profile' : '/login'} replace className="mt-5 inline-block rounded-lg bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]">
               {purpose === 'link' ? 'Quay lại Hồ sơ' : 'Quay lại đăng nhập'}
             </Link>
           </>

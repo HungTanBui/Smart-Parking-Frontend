@@ -8,7 +8,8 @@ import {
   validateVietnamesePlate, 
   VIETNAMESE_PROVINCES 
 } from '@/domain/entities/vehicle.entity';
-import { vehicleApiClient, ApiError, VEHICLE_API_URL } from './apiClient';
+import { vehicleApiClient, ApiError } from './apiClient';
+import { formatVnDate } from '@/utils/dateTime';
 
 /**
  * Backend response model for a vehicle
@@ -162,7 +163,7 @@ export function mapApiVehicleToDomain(raw: any, existingVehicle?: Vehicle): Vehi
   const hasImage = Boolean(raw.hasImage ?? existingVehicle?.hasImage ?? false);
   const rawImageUrl = raw.imageUrl ?? existingVehicle?.imageUrl ?? null;
   const createdAt = raw.createdAt || existingVehicle?.createdAt || new Date().toISOString();
-  const registrationDate = createdAt ? new Date(createdAt).toLocaleDateString('vi-VN') : (existingVehicle?.registrationDate || new Date().toLocaleDateString('vi-VN'));
+  const registrationDate = createdAt ? formatVnDate(createdAt) : (existingVehicle?.registrationDate || formatVnDate(new Date()));
 
   return {
     ...(existingVehicle || {}),
@@ -210,7 +211,7 @@ export function mapApiVehicleToDomain(raw: any, existingVehicle?: Vehicle): Vehi
           status: String(su.status).toLowerCase() === 'active' ? ('active' as const) : ('pending' as const),
           permissions: 'Chỉ quyền ra/vào bãi',
           avatarInitials: (su.recipientName || su.name || su.recipientEmail || 'ND').slice(0, 2).toUpperCase(),
-          invitedAt: su.createdAt ? new Date(su.createdAt).toLocaleDateString('vi-VN') : (su.invitedAt || 'Vừa xong'),
+          invitedAt: su.createdAt ? formatVnDate(su.createdAt) : (su.invitedAt || 'Vừa xong'),
         }))
       : (existingVehicle?.sharedUsers || []),
     parkingHistory: existingVehicle?.parkingHistory || [],
@@ -227,6 +228,12 @@ export const vehicleService = {
 
   resetInMemoryVehicles(): void {
     _inMemoryVehicles = [];
+    for (const url of _imageCache.values()) {
+      if (typeof URL !== 'undefined' && url.startsWith('blob:')) {
+        URL.revokeObjectURL(url);
+      }
+    }
+    _imageCache.clear();
   },
 
   /**
@@ -605,18 +612,14 @@ export const vehicleService = {
     }
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
-      const baseUrl = VEHICLE_API_URL.replace(/\/+$/, '');
-      const url = `${baseUrl}/vehicles/${encodeURIComponent(vehicleId)}/image`;
+      const response = await vehicleApiClient.get<Blob>(
+        `/vehicles/${encodeURIComponent(vehicleId)}/image`,
+        { responseType: 'blob' }
+      );
 
-      const response = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      if (!response.success || !(response.data instanceof Blob)) return null;
 
-      if (!response.ok) return null;
-
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
+      const objectUrl = URL.createObjectURL(response.data);
       _imageCache.set(vehicleId, objectUrl);
       return objectUrl;
     } catch (err) {
@@ -772,33 +775,6 @@ export const vehicleService = {
   },
 
   /**
-   * Checkout parking session (Payment & barrier open)
-   */
-  checkoutParking(vehicle: Vehicle): Vehicle {
-    const updated = { ...vehicle };
-    if (updated.activeParking) {
-      const historyItem = {
-        id: `TX-${Date.now()}`,
-        lotName: updated.activeParking.lotName,
-        floorZone: `${updated.activeParking.floor} - ${updated.activeParking.slotCode}`,
-        timeRange: `${updated.activeParking.entryTime} - Vừa xong`,
-        duration: updated.activeParking.durationFormatted,
-        fee: updated.activeParking.currentFee,
-        paymentMethod: 'Ví SPV',
-        paymentStatus: 'Đã thanh toán',
-        hasVatInvoice: true,
-        date: new Date().toLocaleDateString('vi-VN'),
-      };
-      updated.parkingHistory = [historyItem, ...(updated.parkingHistory || [])];
-      updated.totalParks = (updated.totalParks || 0) + 1;
-      updated.totalSpent = (updated.totalSpent || 0) + updated.activeParking.currentFee;
-      delete updated.activeParking;
-      updated.status = 'available';
-    }
-    return updated;
-  },
-
-  /**
    * Get shared users for a specific vehicle (Owner only)
    * GET /api/v1/vehicles/{id}/shares
    */
@@ -820,7 +796,7 @@ export const vehicleService = {
         status: String(su.status).toLowerCase() === 'active' ? 'active' : 'pending',
         permissions: 'Chỉ quyền ra/vào bãi',
         avatarInitials: (su.recipientName || su.name || su.recipientEmail || 'ND').slice(0, 2).toUpperCase(),
-        invitedAt: su.createdAt ? new Date(su.createdAt).toLocaleDateString('vi-VN') : (su.invitedAt || 'Vừa xong'),
+        invitedAt: su.createdAt ? formatVnDate(su.createdAt) : (su.invitedAt || 'Vừa xong'),
       }));
 
       return {
@@ -905,7 +881,7 @@ export const vehicleService = {
         status: String(raw.status).toLowerCase() === 'active' ? 'active' : 'pending',
         permissions: 'Chỉ quyền ra/vào bãi',
         avatarInitials: initials,
-        invitedAt: raw.createdAt ? new Date(raw.createdAt).toLocaleDateString('vi-VN') : 'Vừa xong',
+        invitedAt: raw.createdAt ? formatVnDate(raw.createdAt) : 'Vừa xong',
       };
 
       const vIndex = _inMemoryVehicles.findIndex((v) => v.id === vehicleId);
@@ -946,15 +922,6 @@ export const vehicleService = {
       }
       return { success: true };
     } catch (err: any) {
-      if (err?.status === 404 || err?.status === 501 || !err?.status) {
-        const vIndex = _inMemoryVehicles.findIndex((v) => v.id === vehicleId);
-        if (vIndex !== -1 && _inMemoryVehicles[vIndex].sharedUsers) {
-          _inMemoryVehicles[vIndex].sharedUsers = _inMemoryVehicles[vIndex].sharedUsers.filter(
-            (u) => u.id !== shareId
-          );
-        }
-        return { success: true };
-      }
       return {
         success: false,
         error: err?.message || 'Không thể thu hồi quyền chia sẻ.',
@@ -976,9 +943,6 @@ export const vehicleService = {
       );
       return { success: true };
     } catch (err: any) {
-      if (err?.status === 404 || err?.status === 501 || !err?.status) {
-        return { success: true };
-      }
       return {
         success: false,
         error: err?.message || 'Không thể gửi lại lời mời chia sẻ.',

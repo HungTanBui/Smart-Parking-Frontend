@@ -325,7 +325,7 @@ describe('NotificationsTab', () => {
       const status = within(screen.getByRole('group', { name: 'Kênh nhận thông báo' })).getByRole('status');
       await waitFor(() => expect(status).toHaveTextContent('Chưa lưu được cài đặt email. Vui lòng thử lại.'));
       expect(status).toHaveClass('text-rose-700');
-      expect(status.querySelector('[aria-hidden="true"]')).toHaveTextContent('error');
+      expect(status.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
       expect(toggle).toHaveAttribute('aria-checked', 'true');
     });
 

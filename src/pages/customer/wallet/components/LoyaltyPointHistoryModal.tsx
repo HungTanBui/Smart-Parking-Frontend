@@ -190,6 +190,7 @@ export const LoyaltyPointHistoryModal: React.FC<LoyaltyPointHistoryModalProps> =
                         <span className="flex items-center gap-1">
                           <Clock size={11} />
                           {new Date(item.timestamp).toLocaleString('vi-VN', {
+                            timeZone: 'Asia/Ho_Chi_Minh',
                             dateStyle: 'short',
                             timeStyle: 'short',
                           })}

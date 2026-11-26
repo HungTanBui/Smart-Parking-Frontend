@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BadgeCheck, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { isVneidEnabled } from '@/services/auth/vneid';
@@ -25,7 +26,7 @@ export const VneidIdentityCard: React.FC<VneidIdentityCardProps> = ({ verified, 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#d71920]/10 border border-[#d71920]/30 flex items-center justify-center text-[#d71920]">
-            <span className="material-symbols-outlined text-[22px]">verified_user</span>
+            <ShieldCheck className="size-[22px]" aria-hidden="true" />
           </div>
           <div>
             <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">Định danh điện tử VNeID</h3>
@@ -38,7 +39,7 @@ export const VneidIdentityCard: React.FC<VneidIdentityCardProps> = ({ verified, 
         </div>
         {verified ? (
           <span className="self-start sm:self-auto inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#d71920]/10 border border-[#d71920]/30 text-[#d71920] text-xs font-bold">
-            <span className="material-symbols-outlined text-[16px]">verified</span>
+            <BadgeCheck className="size-4" aria-hidden="true" />
             Đã định danh VNeID
           </span>
         ) : (

@@ -75,7 +75,7 @@ const storedAccessToken = () => (typeof window !== 'undefined' ? localStorage.ge
 // so a second refresh call with the old one would be refused and log the user out.
 let refreshing: Promise<string | null> | null = null;
 
-function refreshAccessToken(): Promise<string | null> {
+export function refreshAccessToken(): Promise<string | null> {
   refreshing ??= (async () => {
     const refreshToken = authHandlers?.getRefreshToken();
     if (!refreshToken) return null;

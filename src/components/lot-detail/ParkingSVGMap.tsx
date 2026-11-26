@@ -80,13 +80,13 @@ const FloorStaticOverlay = React.memo<FloorStaticOverlayProps>(({
 
       {/* ── Thang máy & Thang bộ ── */}
       <g transform="translate(-15, -22.5)">
-        <rect x="-6.5" y="-1.8" width="13" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
-        <text x="0" y="0.6" textAnchor="middle" fill="#000000" fontSize="1.5" fontWeight="bold">Thang máy</text>
+        <rect x="-6.5" y="-1.8" width="13" height="3.6" rx="0.6" fill="var(--bg-surface-2)" stroke="var(--border-main)" strokeWidth="0.3" />
+        <text x="0" y="0.6" textAnchor="middle" fill="var(--text-main)" fontSize="1.5" fontWeight="bold">Thang máy</text>
       </g>
 
       <g transform="translate(37, -22.5)">
-        <rect x="-6" y="-1.8" width="12" height="3.6" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
-        <text x="0" y="0.6" textAnchor="middle" fill="#000000" fontSize="1.5" fontWeight="bold">Thang bộ</text>
+        <rect x="-6" y="-1.8" width="12" height="3.6" rx="0.6" fill="var(--bg-surface-2)" stroke="var(--border-main)" strokeWidth="0.3" />
+        <text x="0" y="0.6" textAnchor="middle" fill="var(--text-main)" fontSize="1.5" fontWeight="bold">Thang bộ</text>
       </g>
 
       {/* ── Chú thích lối ra / vào theo từng tầng ── */}

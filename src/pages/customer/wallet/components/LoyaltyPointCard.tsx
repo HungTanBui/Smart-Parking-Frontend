@@ -148,10 +148,7 @@ export const LoyaltyPointCard: React.FC<LoyaltyPointCardProps> = ({
           <button
             type="button"
             onClick={onViewHistory}
-            className={`text-xs sm:text-[13px] font-serif italic underline hover:opacity-75 transition-opacity cursor-pointer ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
-            style={{
-              fontFamily: '"Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif',
-            }}
+            className={`text-xs sm:text-[13px] font-semibold underline hover:opacity-75 transition-opacity cursor-pointer ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
           >
             Lịch sử
           </button>
@@ -159,27 +156,18 @@ export const LoyaltyPointCard: React.FC<LoyaltyPointCardProps> = ({
           {/* Góc trên cùng bên phải: Điểm tích lũy khả dụng ở trên, Số điểm lớn nằm ở dưới */}
           <div className="text-right select-none">
             <span
-              className={`block font-serif text-xs sm:text-sm font-medium mb-0.5 ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
-              style={{
-                fontFamily: '"Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif',
-              }}
+              className={`block text-xs sm:text-sm font-medium mb-0.5 ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
             >
               Điểm tích lũy khả dụng
             </span>
             <div className="flex items-baseline justify-end gap-1.5">
               <span
-                className={`text-4xl sm:text-5xl lg:text-6xl font-serif font-bold tracking-tight leading-none tabular-nums ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
-                style={{
-                  fontFamily: '"Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif',
-                }}
+                className={`text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-none tabular-nums ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
               >
                 {points.toLocaleString('vi-VN')}
               </span>
               <span
-                className={`text-xl sm:text-2xl font-serif font-normal ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
-                style={{
-                  fontFamily: '"Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif',
-                }}
+                className={`text-xl sm:text-2xl font-normal ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
               >
                 pts
               </span>
@@ -189,21 +177,15 @@ export const LoyaltyPointCard: React.FC<LoyaltyPointCardProps> = ({
 
         {/* Phần giữa: Tiến độ thăng hạng (Lên hạng... | Còn... pts) và đường line tiến độ ngang toàn thẻ */}
         <div className="relative z-10 my-auto py-3">
-          <div className="flex items-center justify-between text-xs sm:text-[13px] mb-1 font-serif">
+          <div className="flex items-center justify-between text-xs sm:text-[13px] mb-1">
             <span
               className={`flex items-center gap-1.5 font-medium ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
-              style={{
-                fontFamily: '"Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif',
-              }}
             >
               <Award size={15} className={isDarkContent ? 'text-slate-950' : 'text-white'} />
               <span>Lên hạng {tierStyle.nextTier}</span>
             </span>
             <span
               className={`font-medium tabular-nums ${isDarkContent ? 'text-slate-950' : 'text-white'}`}
-              style={{
-                fontFamily: '"Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif',
-              }}
             >
               {remainingPoints > 0 ? `Còn ${remainingPoints.toLocaleString('vi-VN')} pts` : 'Đã đạt tối đa'}
             </span>
@@ -223,10 +205,7 @@ export const LoyaltyPointCard: React.FC<LoyaltyPointCardProps> = ({
           {/* Góc dưới bên trái: Chữ hạng thẻ to, đậm, luyến láy nghệ thuật (italic serif) */}
           <span
             data-testid="loyalty-tier-name"
-            className="font-serif italic font-bold text-3xl sm:text-4xl text-white tracking-wide leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]"
-            style={{
-              fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif',
-            }}
+            className="italic font-bold text-3xl sm:text-4xl text-white tracking-wide leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]"
           >
             {tierStyle.name}
           </span>

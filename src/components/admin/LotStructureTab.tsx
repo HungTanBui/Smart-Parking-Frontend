@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ArrowUpDown, ListPlus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   SLOT_STATUS_COLORS,
@@ -103,7 +104,7 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
             <h3 className="font-bold">Tầng ({floorList.length})</h3>
             {canManage && (
               <SecondaryButton onClick={() => setDialog({ kind: 'floor', floor: null })}>
-                <span className="material-symbols-outlined text-[18px]">add</span>Thêm tầng
+                <Plus className="size-[18px]" aria-hidden="true" />Thêm tầng
               </SecondaryButton>
             )}
           </div>
@@ -147,7 +148,7 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
             <h3 className="font-bold">Khu {floor ? `(${zoneList.length})` : ''}</h3>
             {canManage && floor && (
               <SecondaryButton onClick={() => setDialog({ kind: 'zone', zone: null })}>
-                <span className="material-symbols-outlined text-[18px]">add</span>Thêm khu
+                <Plus className="size-[18px]" aria-hidden="true" />Thêm khu
               </SecondaryButton>
             )}
           </div>
@@ -187,7 +188,7 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
             <h3 className="font-bold">Ô đỗ {zone ? `– khu ${zone.zoneCode} (${slotList.length})` : ''}</h3>
             {canManage && zone && (
               <PrimaryButton onClick={() => setDialog({ kind: 'bulk' })}>
-                <span className="material-symbols-outlined text-[18px]">library_add</span>Tạo ô hàng loạt
+                <ListPlus className="size-[18px]" aria-hidden="true" />Tạo ô hàng loạt
               </PrimaryButton>
             )}
           </div>
@@ -215,7 +216,11 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
                 <span className="text-[11px] text-[var(--text-muted)]">{SLOT_STATUS_LABELS[s.status]}</span>
                 <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
                   {SLOT_TYPE_LABELS[s.slotType]}
-                  {s.isNearElevator && <span className="material-symbols-outlined text-[14px]" title="Gần thang máy">elevator</span>}
+                  {s.isNearElevator && (
+                    <span title="Gần thang máy" className="inline-flex">
+                      <ArrowUpDown className="size-[14px]" aria-label="Gần thang máy" />
+                    </span>
+                  )}
                 </span>
                 {canManage && (
                   <div className="flex justify-end -mb-1">

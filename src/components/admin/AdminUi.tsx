@@ -1,10 +1,17 @@
 import React from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Pencil,
+  Trash2,
+  X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import AdminHeader from '@/components/admin/AdminHeader';
@@ -76,27 +83,36 @@ export const DangerButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement
   </button>
 );
 
+const ICON_MAP: Record<string, LucideIcon> = {
+  close: X,
+  edit: Pencil,
+  delete: Trash2,
+};
+
 export const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: string; label: string; danger?: boolean }> = ({
   icon,
   label,
   danger,
   className = '',
   ...props
-}) => (
-  <button
-    type="button"
-    title={label}
-    aria-label={label}
-    {...props}
-    className={`p-1.5 rounded-lg border border-transparent transition-colors cursor-pointer disabled:opacity-40 ${
-      danger
-        ? 'text-red-500 hover:bg-red-500/10 hover:border-red-500/30'
-        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] hover:border-[var(--border-main)]'
-    } ${className}`}
-  >
-    <span className="material-symbols-outlined text-[18px] block">{icon}</span>
-  </button>
-);
+}) => {
+  const Icon = ICON_MAP[icon] ?? X;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      {...props}
+      className={`p-1.5 rounded-lg border border-transparent transition-colors cursor-pointer disabled:opacity-40 ${
+        danger
+          ? 'text-red-500 hover:bg-red-500/10 hover:border-red-500/30'
+          : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] hover:border-[var(--border-main)]'
+      } ${className}`}
+    >
+      <Icon className="size-[18px] block" aria-hidden="true" />
+    </button>
+  );
+};
 
 export const LotStatusBadge: React.FC<{ status: LotStatus }> = ({ status }) => (
   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${LOT_STATUS_STYLES[status]}`}>
@@ -124,12 +140,12 @@ export const Notice: React.FC<{ type: 'success' | 'error'; text: string; onClose
     }`}
   >
     <div className="flex items-start gap-2">
-      <span className="material-symbols-outlined text-[20px]">{type === 'error' ? 'error' : 'check_circle'}</span>
+      {type === 'error' ? <AlertCircle className="size-5 shrink-0" aria-hidden="true" /> : <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />}
       <span className="font-medium">{text}</span>
     </div>
     {onClose && (
       <button type="button" onClick={onClose} aria-label="Đóng thông báo" className="opacity-70 hover:opacity-100">
-        <span className="material-symbols-outlined text-[18px]">close</span>
+        <X className="size-[18px]" aria-hidden="true" />
       </button>
     )}
   </div>
@@ -205,9 +221,7 @@ export const ConfirmDialog: React.FC<{
                 : 'bg-[var(--primary-soft)] text-[var(--primary)]'
             }`}
           >
-            <span className="material-symbols-outlined text-[20px]">
-              {danger ? 'warning' : 'check_circle'}
-            </span>
+            {danger ? <AlertTriangle className="size-5" aria-hidden="true" /> : <CheckCircle2 className="size-5" aria-hidden="true" />}
           </div>
           <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)] leading-snug">{title}</h3>
         </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Ban, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { profileService, UserData } from '../../../services/mock/profileService';
 
@@ -42,11 +43,11 @@ export const PrivacyTab: React.FC<{ isActive: boolean }> = ({ isActive }) => {
             {/* Danger Zone: Account Deletion */}
             <div className="mt-space-md p-space-md bg-error-container/10 rounded-xl flex flex-col gap-space-md">
               <span className="font-title-md text-title-md text-error flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px]">delete_forever</span> Vùng nguy hiểm: Yêu cầu xoá tài khoản
+                <Trash2 className="size-5" aria-hidden="true" /> Vùng nguy hiểm: Yêu cầu xoá tài khoản
               </span>
               {/* Scenario A: Blocked due to Debt */}
               <div className="p-space-sm bg-surface-container-low rounded-lg flex items-start gap-space-sm">
-                <span className="material-symbols-outlined text-error text-[20px] flex-shrink-0 mt-0.5">block</span>
+                <Ban className="size-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="flex flex-col text-body-sm">
                   <span className="font-semibold text-error">Kịch bản hiện tại: Bị khoá yêu cầu xoá</span>
                   <span className="text-on-surface-variant">Bạn đang có khoản công nợ <strong>{data.debtAmount.toLocaleString('vi-VN')} ₫</strong> chưa quyết toán. Theo điều khoản dịch vụ SpaceIn, tài khoản chỉ được phép xoá khi số dư nợ bằng 0 ₫.</span>

@@ -147,12 +147,17 @@ export const StaffManagementPage: React.FC = () => {
   useEffect(() => {
     loadData();
 
+    let signalRTimer: number | undefined;
     // SignalR real-time event listener when assignments change
     const unsub = SignalRService.onStaffAssignmentChanged(() => {
-      loadData();
+      if (signalRTimer !== undefined) window.clearTimeout(signalRTimer);
+      signalRTimer = window.setTimeout(() => {
+        void loadData();
+      }, 250);
     });
 
     return () => {
+      if (signalRTimer !== undefined) window.clearTimeout(signalRTimer);
       unsub();
     };
   }, [loadData]);
