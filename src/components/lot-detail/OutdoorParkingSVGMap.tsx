@@ -516,20 +516,6 @@ export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
     shouldIgnoreDragClick,
   } = useMapPanZoom();
 
-  // Tải cấu hình JSON nếu có sẵn
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/layouts/lot_outdoor.json')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled || !data?.slots) return;
-      })
-      .catch(() => { });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // Nạp dữ liệu slot ban đầu từ Parking API (chỉ khi không dùng spots từ Admin)
   useEffect(() => {
     if (spots && spots.length > 0) return;

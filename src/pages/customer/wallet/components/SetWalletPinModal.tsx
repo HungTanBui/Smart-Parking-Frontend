@@ -45,7 +45,7 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
 
       if (res.success) {
         toast.success('Thiết lập mã PIN ví thành công! Ví của bạn đã được kích hoạt đầy đủ.');
-        await fetchWallet();
+        await fetchWallet({ force: true });
         if (onSuccess) onSuccess();
         handleReset();
       } else {

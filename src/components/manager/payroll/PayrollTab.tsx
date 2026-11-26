@@ -8,6 +8,7 @@ import { SubTabs } from '@/components/manager/shifts/SubTabs';
 import { PayrollSettingsPanel } from '@/components/manager/payroll/PayrollSettingsPanel';
 import { CONTRACT_LABELS, type LotStaffPay, type PayrollPeriodStatus, type Payslip, type PayslipRow } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
+import { todayVnDate } from '@/utils/dateTime';
 
 const fetchPeriods = (lotId: string) => PayrollService.getLotPeriods(lotId);
 const fetchPeriod = (lotId: string, periodId: string) => PayrollService.getLotPeriod(lotId, periodId);
@@ -81,11 +82,19 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
     }
   };
 
-  const download = () =>
-    run(async () => {
+  const download = async () => {
+    setBusy(true);
+    setError(null);
+    try {
       const file = await PayrollService.downloadLotPeriod(lotId, period!.period.id);
       saveBlob(file.blob, file.fileName);
-    }, 'Đã tải bảng lương.');
+      onChanged('Đã tải bảng lương.');
+    } catch (e) {
+      setError(toApiErrorInfo(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const step = (action: 'approve' | 'reopen' | 'finalize' | 'mark-paid', message: string, paidOn?: string) =>
     run(() => PayrollService.changeLotPeriod(lotId, period!.period.id, action, paidOn), message);
@@ -390,29 +399,45 @@ const STEP_HINTS: Partial<Record<PayrollPeriodStatus, string>> = {
 
 /** Nhập ngày trả lương. */
 const PaidDialog: React.FC<{ onSave: (date: string) => Promise<void>; onClose: () => void }> = ({ onSave, onClose }) => {
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayVnDate());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSave = async () => {
+    if (!date || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave(date);
+      onClose();
+    } catch (err) {
+      setError(toApiErrorInfo(err, 'Không lưu được ngày trả lương.').message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Modal
       title="Ngày trả lương"
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       footer={
         <>
-          <SecondaryButton onClick={onClose}>Hủy</SecondaryButton>
-          <PrimaryButton
-            onClick={async () => {
-              await onSave(date);
-              onClose();
-            }}
-            disabled={!date}
-          >
-            Lưu
+          <SecondaryButton onClick={onClose} disabled={busy}>Hủy</SecondaryButton>
+          <PrimaryButton onClick={() => void handleSave()} disabled={!date || busy}>
+            {busy ? 'Đang lưu...' : 'Lưu'}
           </PrimaryButton>
         </>
       }
     >
-      <Field label="Ngày trả" htmlFor="paid-on">
-        <ReadableInput id="paid-on" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </Field>
+      <div className="flex flex-col gap-3">
+        {error && <Notice type="error" text={error} />}
+        <Field label="Ngày trả" htmlFor="paid-on">
+          <ReadableInput id="paid-on" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={busy} />
+        </Field>
+      </div>
     </Modal>
   );
 };

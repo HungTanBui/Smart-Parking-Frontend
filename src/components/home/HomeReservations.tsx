@@ -14,16 +14,12 @@ export function HomeReservations() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const found: BookingReservation[] = [];
       try {
-        let page = 1;
-        do {
-          const result = await bookingService.getMyBookings({ status: 'confirmed', pageSize: 50, page });
-          if (!active) return;
-          found.push(...result.items.filter(item => item.status === 'confirmed' && getBookingTimeRangeMs(item).endMs > Date.now()));
-          if (page >= result.totalPages || !result.items.length) break;
-          page++;
-        } while (active);
+        const result = await bookingService.getMyBookings({ status: 'confirmed', pageSize: 20, page: 1 });
+        if (!active) return;
+        const found = result.items.filter(
+          (item) => item.status === 'confirmed' && getBookingTimeRangeMs(item).endMs > Date.now()
+        );
         setUpcoming(found.sort((a, b) => getBookingTimeRangeMs(a).startMs - getBookingTimeRangeMs(b).startMs).slice(0, 2));
         setState('ready');
       } catch {
