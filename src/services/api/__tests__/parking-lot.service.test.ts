@@ -557,8 +557,8 @@ describe('ParkingLotService', () => {
       getSpy.mockResolvedValueOnce({ success: true, message: 'OK', data: { id: 's-1' } } as any);
       expect((await ParkingLotService.getSlotById('lot-1', 's-1'))?.id).toBe('s-1');
 
-      getSpy.mockResolvedValueOnce({ success: true, message: 'OK', data: { isActive: true, multiplier: 1.2 } } as any);
-      expect((await ParkingLotService.getDynamicPricing('lot-1'))?.isActive).toBe(true);
+      getSpy.mockResolvedValueOnce({ success: true, message: 'OK', data: { active: true, multiplier: 1.2 } } as any);
+      expect((await ParkingLotService.getDynamicPricing('lot-1'))?.active).toBe(true);
 
       getSpy.mockRejectedValueOnce(new Error('err'));
       expect(await ParkingLotService.getDynamicPricing('lot-1')).toBeNull();
@@ -769,6 +769,255 @@ describe('ParkingLotService', () => {
       await parkingLotAdminService.bulkCreateSlots('lot-1', 'z-1', { count: 5, slotType: 'EV' });
       await parkingLotAdminService.updateSlot('lot-1', 's-1', { slotType: 'Standard', isNearElevator: true });
       await parkingLotAdminService.deleteSlot('lot-1', 's-1');
+    });
+  });
+
+  describe('Lot list shape handling and cached aliases', () => {
+    beforeEach(() => {
+      ParkingLotService.clearLotCodeCache();
+    });
+
+    it('returns the paginated payload as-is when the backend sends items', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          items: [],
+          page: 2,
+          pageSize: 5,
+          totalCount: 11,
+          totalPages: 3,
+        },
+      });
+
+      const res = await ParkingLotService.getParkingLots({ page: 2, pageSize: 5 });
+
+      expect(getSpy.mock.calls[0][0]).toBe('/parking-lots?page=2&pageSize=5');
+      expect(res).toEqual({ items: [], page: 2, pageSize: 5, totalCount: 11, totalPages: 3 });
+    });
+
+    it('wraps a plain array reply into a one-page result', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: [
+          { id: '11111111-1111-1111-1111-111111111111', code: 'lot-a', name: 'Bãi A' },
+          { id: '22222222-2222-2222-2222-222222222222', code: 'lot-b', name: 'Bãi B' },
+        ],
+      } as any);
+
+      const res = await ParkingLotService.getParkingLots();
+
+      expect(res.items).toHaveLength(2);
+      expect(res.page).toBe(1);
+      expect(res.pageSize).toBe(2);
+      expect(res.totalCount).toBe(2);
+      expect(res.totalPages).toBe(1);
+    });
+
+    it('falls back to an empty page when the backend reply is not a list', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {},
+      } as any);
+
+      const res = await ParkingLotService.getParkingLots();
+
+      expect(res).toEqual({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 });
+    });
+
+    it('caches the aliases of the well-known lot codes for later lookups', async () => {
+      const centralGuid = '11111111-1111-1111-1111-111111111111';
+      const undergroundGuid = '22222222-2222-2222-2222-222222222222';
+      const diagonalGuid = '33333333-3333-3333-3333-333333333333';
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          items: [
+            { id: centralGuid, code: 'bai-xe-nguyen-hue', name: 'Bãi xe Nguyễn Huệ' },
+            { id: undergroundGuid, code: 'lot-underground', name: 'Bãi xe ngầm C' },
+            { id: diagonalGuid, code: 'lot-diagonal', name: 'Bãi xe ngoài trời D' },
+          ],
+          page: 1,
+          pageSize: 50,
+          totalCount: 3,
+          totalPages: 1,
+        },
+      } as any);
+
+      await ParkingLotService.getParkingLots();
+
+      expect(await ParkingLotService.resolveLotId('lot-central')).toBe(centralGuid);
+      expect(await ParkingLotService.resolveLotId('lot-a')).toBe(centralGuid);
+      expect(await ParkingLotService.resolveLotId('lot-c')).toBe(undergroundGuid);
+      expect(await ParkingLotService.resolveLotId('lot-d')).toBe(diagonalGuid);
+      expect(await ParkingLotService.resolveLotId('lot-outdoor-d')).toBe(diagonalGuid);
+      expect(getSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('matches a lot by its raw code or guid text when the alias does not apply', async () => {
+      const byCodeGuid = '44444444-4444-4444-4444-444444444444';
+      const byIdGuid = '55555555-5555-5555-5555-555555555555';
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          items: [
+            { id: byCodeGuid, code: 'lot-custom', name: 'Bãi tự đặt' },
+            { id: byIdGuid, code: 'bai-xyz', name: 'Bãi khác' },
+          ],
+          page: 1,
+          pageSize: 50,
+          totalCount: 2,
+          totalPages: 1,
+        },
+      } as any);
+
+      expect(await ParkingLotService.resolveLotId(' LOT-CUSTOM ')).toBe(byCodeGuid);
+      expect(await ParkingLotService.resolveLotId(byIdGuid)).toBe(byIdGuid);
+    });
+
+    it('resolves an alias from the cache filled by an earlier fetch even without a code match', async () => {
+      const outdoorGuid = '66666666-6666-6666-6666-666666666666';
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: [{ id: outdoorGuid, code: 'lot-outdoor', name: 'Bãi xe ngoài trời B' }],
+      } as any);
+
+      expect(await ParkingLotService.resolveLotId('lot-b')).toBe(outdoorGuid);
+    });
+
+    it('throws when the matching lot has no usable guid', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: [{ id: 'not-a-guid', code: 'lot-custom', name: 'Bãi tự đặt' }],
+      } as any);
+
+      await expect(ParkingLotService.resolveLotId('lot-custom')).rejects.toThrow(/Không tìm thấy/);
+    });
+  });
+
+  describe('Pricing and read fallbacks', () => {
+    beforeEach(() => {
+      ParkingLotService.clearLotCodeCache();
+    });
+
+    it('returns null for unknown lot codes and for a failed pricing lookup', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockRejectedValueOnce(new Error('down'));
+      expect(await ParkingLotService.getCurrentPricing('lot-not-known')).toBeNull();
+    });
+
+    it('resolves a known lot code, then returns null when its pricing request fails', async () => {
+      const outdoorGuid = '77777777-7777-7777-7777-777777777777';
+      vi.spyOn(parkingApiClient, 'get')
+        .mockResolvedValueOnce({ success: true, message: 'OK', data: [{ id: outdoorGuid, code: 'lot-outdoor', name: 'Bãi B' }] } as any)
+        .mockRejectedValueOnce(new Error('down'));
+
+      expect(await ParkingLotService.getCurrentPricing('lot-outdoor')).toBeNull();
+    });
+
+    it('returns null when a known lot code cannot be resolved', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({ success: true, message: 'OK', data: [] } as any);
+      expect(await ParkingLotService.getCurrentPricing('lot-diagonal')).toBeNull();
+    });
+
+    it('returns null when read endpoints reply without data', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValue({ success: true, message: 'OK', data: null } as any);
+
+      expect(await ParkingLotService.getManagedLot('lot-1')).toBeNull();
+      expect(await ParkingLotService.getDashboard('lot-1')).toBeNull();
+      expect(await ParkingLotService.getFloors('lot-1')).toEqual([]);
+      expect(await ParkingLotService.getFloorById('lot-1', 'f-1')).toBeNull();
+      expect(await ParkingLotService.getZones('lot-1', 'f-1')).toEqual([]);
+      expect(await ParkingLotService.getZoneById('lot-1', 'z-1')).toBeNull();
+      expect(await ParkingLotService.getSlotsByZone('lot-1', 'z-1')).toEqual([]);
+      expect(await ParkingLotService.getSlotById('lot-1', 's-1')).toBeNull();
+      expect(await ParkingLotService.getCurrentPricing('11111111-1111-1111-1111-111111111111')).toBeNull();
+      expect(await ParkingLotService.getDynamicPricing('lot-1')).toBeNull();
+      expect(await ParkingLotService.getPricingHistory('lot-1')).toEqual([]);
+      expect(await ParkingLotService.getLotById('lot-1')).toBeNull();
+    });
+
+    it('returns null when write endpoints reply without data', async () => {
+      vi.spyOn(parkingApiClient, 'post').mockResolvedValue({ success: true, message: 'OK', data: null } as any);
+      vi.spyOn(parkingApiClient, 'put').mockResolvedValue({ success: true, message: 'OK', data: null } as any);
+      vi.spyOn(parkingApiClient, 'patch').mockResolvedValue({ success: true, message: 'OK', data: null } as any);
+
+      expect(await ParkingLotService.createLot({ name: 'X' })).toBeNull();
+      expect(await ParkingLotService.updateLot('lot-1', { name: 'X' } as any)).toBeNull();
+      expect(await ParkingLotService.changeLotStatus('lot-1', 'Closed')).toBeNull();
+      expect(await ParkingLotService.deactivateLot('lot-1')).toBeNull();
+      expect(await ParkingLotService.activateLot('lot-1')).toBeNull();
+      expect(await ParkingLotService.createFloor('lot-1', {} as any)).toBeNull();
+      expect(await ParkingLotService.updateFloor('lot-1', 'f-1', {} as any)).toBeNull();
+      expect(await ParkingLotService.createZone('lot-1', 'f-1', {} as any)).toBeNull();
+      expect(await ParkingLotService.updateZone('lot-1', 'z-1', {} as any)).toBeNull();
+      expect(await ParkingLotService.bulkCreateSlots('lot-1', 'z-1', {} as any)).toBeNull();
+      expect(await ParkingLotService.updateSlot('lot-1', 's-1', {} as any)).toBeNull();
+      expect(await ParkingLotService.updatePricing('lot-1', {} as any)).toBeNull();
+    });
+
+    it('serves the dashboard without a date range and the staff fallbacks without data', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue({ success: true, message: 'OK', data: null } as any);
+
+      await ParkingLotService.getDashboard('lot-1');
+      expect(getSpy.mock.calls[0][0]).toBe('/manager/parking-lots/lot-1/dashboard');
+
+      expect(await ParkingLotService.getLotStaff('lot-1')).toEqual({
+        lotId: 'lot-1',
+        staff: [],
+        directoryAvailable: true,
+      });
+
+      vi.spyOn(parkingApiClient, 'post').mockResolvedValueOnce({ success: true, message: 'OK', data: null } as any);
+      expect(await ParkingLotService.assignLotStaff('lot-1', 's1', null)).toBeNull();
+
+      const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValueOnce({ success: true, message: 'OK', data: undefined } as any);
+      expect(await ParkingLotService.updateLotStaffNote('lot-1', 's1', null)).toBeNull();
+      expect(patchSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/staff/s1', { note: null });
+    });
+
+    it('returns empty lists when the nearby-lots query fails on a plain array reply', async () => {
+      vi.spyOn(parkingApiClient, 'get').mockResolvedValueOnce({ success: true, message: 'OK', data: null } as any);
+      expect(await ParkingLotService.getNearbyLots()).toEqual([]);
+    });
+  });
+
+  describe('Managed lot request builders', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('sends a null slot prefix when the floor form leaves it blank', async () => {
+      const fetchMock = vi.fn().mockImplementation(async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ success: true, message: 'OK', data: { id: 'f-9', floorNumber: 2 } }),
+      }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const floor = await parkingLotAdminService.createFloor('lot-1', {
+        floorNumber: 2,
+        name: 'Tầng 2',
+        shortName: undefined,
+        slotPrefix: '   ',
+        elevation: 0,
+        isRooftop: false,
+      });
+
+      expect(floor.floorNumber).toBe(2);
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        expect.stringContaining('/manager/parking-lots/lot-1/floors'),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ floorNumber: 2, name: 'Tầng 2', shortName: null, slotPrefix: null, elevation: 0, isRooftop: false }),
+        })
+      );
     });
   });
 });

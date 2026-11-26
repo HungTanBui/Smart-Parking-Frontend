@@ -12,6 +12,471 @@ import {
 } from '../wallet.service';
 import { paymentApiClient, ApiError, ApiResponse } from '../apiClient';
 
+describe('wallet service response handling', () => {
+  let mock: MockWalletService;
+  let service: ApiWalletService;
+  const payInput = { amount: 20000, orderReferenceId: 'a0000000-0000-0000-0000-000000000001', description: 'Parking', idempotencyKey: 'pay' };
+  const withdrawInput = { amount: 50000, bankCode: 'MB', bankName: 'MB', accountNumber: '123', accountName: 'Owner', pin: '123456', idempotencyKey: 'withdraw' };
+  const transferInput = { amount: 20000, recipientPhone: '0901234567', pin: '123456', idempotencyKey: 'transfer' };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('VITE_WALLET_MOCK', 'false');
+    mock = new MockWalletService();
+    service = new ApiWalletService(mock);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    window.history.replaceState({}, '', '/');
+    localStorage.clear();
+  });
+
+  it('enables the local wallet only in development with an explicit opt in', () => {
+    vi.stubEnv('VITE_WALLET_MOCK', 'true');
+    expect(walletMockEnabled()).toBe(true);
+    vi.stubEnv('DEV', false);
+    expect(walletMockEnabled()).toBe(false);
+  });
+
+  const operations = [
+    { name: 'wallet retrieval', call: (s: ApiWalletService) => s.getWallet() },
+    { name: 'transaction retrieval', call: (s: ApiWalletService) => s.getTransactions() },
+    { name: 'topup creation', call: (s: ApiWalletService) => s.initiateTopup({ amount: 50000, method: 'vietqr', idempotencyKey: 'topup' }) },
+    { name: 'booking payment', call: (s: ApiWalletService) => s.pay(payInput) },
+    { name: 'withdrawal', call: (s: ApiWalletService) => s.withdraw(withdrawInput) },
+    { name: 'transfer', call: (s: ApiWalletService) => s.transfer(transferInput) },
+    { name: 'wallet locking', call: (s: ApiWalletService) => s.toggleLock(true) },
+    { name: 'limit updates', call: (s: ApiWalletService) => s.setLimits({ perTransaction: 10000, perDay: 50000 }) },
+    { name: 'alert updates', call: (s: ApiWalletService) => s.setLowBalanceThreshold(10000) },
+    { name: 'wallet QR retrieval', call: (s: ApiWalletService) => s.getWalletQr() },
+    { name: 'recipient lookup', call: (s: ApiWalletService) => s.lookupRecipient('0901234567') },
+    { name: 'QR resolution', call: (s: ApiWalletService) => s.resolveQr('QR') },
+  ];
+
+  describe.each(operations)('$name', ({ name, call }) => {
+    it.each([
+      { success: false, data: null },
+      { success: true, data: null },
+    ])('reports an unavailable wallet for an unusable response %j', async (response) => {
+      vi.spyOn(paymentApiClient, 'get').mockResolvedValue(response as any);
+      vi.spyOn(paymentApiClient, 'post').mockResolvedValue(response as any);
+      vi.spyOn(paymentApiClient, 'put').mockResolvedValue(response as any);
+      expect(await call(service)).toEqual({ ok: false, error: { code: 'NETWORK_ERROR', message: expect.any(String) } });
+      expect(mock.wallet.balance).toBe(0);
+      expect(mock.transactions).toEqual([]);
+    });
+
+    it.each(name === 'booking payment' ? [new Error('offline')] : [new Error('offline'), new ApiError('', 0)])('reports an unavailable wallet when the request fails with %s', async (error) => {
+      vi.spyOn(paymentApiClient, 'get').mockRejectedValue(error);
+      vi.spyOn(paymentApiClient, 'post').mockRejectedValue(error);
+      vi.spyOn(paymentApiClient, 'put').mockRejectedValue(error);
+      expect(await call(service)).toEqual({ ok: false, error: { code: 'NETWORK_ERROR', message: expect.any(String) } });
+    });
+
+    it.each(['response', 'network'] as const)('uses the development wallet after a failed %s', async (failure) => {
+      vi.useFakeTimers();
+      vi.stubEnv('VITE_WALLET_MOCK', 'true');
+      mock.wallet.balance = 200000;
+      mock.wallet.withdrawableBalance = 200000;
+      mock.mockPin = '123456';
+      for (const method of ['get', 'post', 'put'] as const) {
+        const spy = vi.spyOn(paymentApiClient, method);
+        if (failure === 'response') spy.mockResolvedValue({ success: false } as any);
+        else spy.mockRejectedValue(new Error('offline'));
+      }
+      const resultPromise = call(service);
+      await vi.runAllTimersAsync();
+      const result = await resultPromise;
+      expect(result).toMatchObject({ ok: true, data: expect.any(Object) });
+      if (result.ok && 'balance' in result.data) expect(result.data.balance).toBe(mock.wallet.balance);
+      if (result.ok && 'balanceAfter' in result.data) {
+        expect(result.data.balanceAfter).toBe(mock.wallet.balance);
+        expect(mock.transactions).toContainEqual(result.data);
+      }
+      if (name === 'transaction retrieval') expect(result).toMatchObject({ data: { items: [], totalCount: 0 } });
+      if (name === 'topup creation') expect(result).toMatchObject({ data: { amount: 50000, method: 'vietqr', status: 'pending' } });
+      if (name === 'wallet QR retrieval') expect(result).toMatchObject({ data: { walletId: mock.wallet.id, cardNumber: mock.wallet.cardNumber } });
+      if (name === 'recipient lookup') expect(result).toMatchObject({ data: { userId: 'usr-recipient-01', maskedPhone: '090****567' } });
+      if (name === 'QR resolution') expect(result).toMatchObject({ data: { userId: 'usr-recipient-qr', maskedPhone: '090****888' } });
+    });
+  });
+
+  it.each([
+    ['toggleLock', () => service.toggleLock()],
+    ['setLimits', () => service.setLimits({ perTransaction: 1, perDay: 2 })],
+    ['setLowBalanceThreshold', () => service.setLowBalanceThreshold(1)],
+    ['getWalletQr', () => service.getWalletQr()],
+    ['lookupRecipient', () => service.lookupRecipient('0901')],
+    ['resolveQr', () => service.resolveQr('QR')],
+  ] as const)('preserves server errors from %s', async (_name, call) => {
+    for (const method of ['get', 'post', 'put'] as const) vi.spyOn(paymentApiClient, method).mockRejectedValue(new ApiError('Denied', 403));
+    expect(await call()).toEqual({ ok: false, error: { code: 'UNKNOWN', message: 'Denied' } });
+  });
+
+  it('maps missing wallet fields and preserves explicit zero settings', async () => {
+    delete (mock.wallet as Partial<typeof mock.wallet>).hideBalance;
+    const get = vi.spyOn(paymentApiClient, 'get').mockResolvedValueOnce({ success: true, data: { id: 'w-1', balance: '12', createdAt: '2026-01-01' } } as any);
+    expect(await service.getWallet()).toMatchObject({ ok: true, data: {
+      balance: 12, withdrawableBalance: 12, points: 0, lifetimePoints: 0, tier: 'Standard', status: 'active', hasPin: false,
+      hideBalance: false, lowBalanceThreshold: 50000, limits: { perTransaction: 1000000, perDay: 5000000 },
+    } });
+    get.mockResolvedValueOnce({ success: true, data: { id: 'w-2', balance: 0, loyaltyPoints: 7, hasPin: false, lowBalanceAlertThreshold: 0, pinFreePaymentLimit: 0, dailySpendingLimit: 0 } } as any);
+    expect(await service.getWallet()).toMatchObject({ ok: true, data: { lifetimePoints: 7, lowBalanceThreshold: 0, limits: { perTransaction: 0, perDay: 0 } } });
+  });
+
+  it.each([
+    ['topup', 'Topup'], ['withdraw', 'Withdraw'], ['parking_fee', 'Payment'], ['reservation_fee', 'Payment'],
+    ['subscription_fee', 'Payment'], ['refund', 'Refund'], ['all', undefined], ['transfer', undefined],
+  ] as const)('sends the backend transaction filter for %s', async (type, expected) => {
+    const get = vi.spyOn(paymentApiClient, 'get').mockResolvedValue({ success: true, data: { items: [], totalCount: 0, page: 2, pageSize: 3, totalPages: 0 } } as any);
+    expect(await service.getTransactions({ type, page: 2, pageSize: 3 })).toEqual({ ok: true, data: { items: [], totalCount: 0, page: 2, pageSize: 3, totalPages: 0 } });
+    expect(get).toHaveBeenCalledWith(`/wallet/transactions?page=2&pageSize=3${expected ? `&type=${expected}` : ''}`);
+  });
+
+  it.each([{}, { items: {} }])('rejects a transaction page with invalid items %j', async (data) => {
+    vi.spyOn(paymentApiClient, 'get').mockResolvedValue({ success: true, data } as any);
+    expect(await service.getTransactions()).toMatchObject({ ok: false, error: { code: 'NETWORK_ERROR' } });
+  });
+
+  it('maps transaction defaults and optional descriptions without losing payment references', async () => {
+    const rows = [
+      { transactionType: 'Withdraw', title: 'Rút tiền về tài khoản ngân hàng', amount: -10 },
+      { transactionType: 'TransferOut', title: 'Chuyển tiền ví SPACEIN', amount: -10 },
+      { transactionType: 'TransferIn', title: 'Nhận tiền ví SPACEIN', amount: 10 },
+      { transactionType: 'Payment', title: 'Thanh toán đỗ xe', amount: -10 },
+      { transactionType: 'Payment', description: 'đặt trước', title: 'Thanh toán giữ chỗ', amount: -10 },
+      { transactionType: 'Adjustment', title: 'Điều chỉnh số dư ví', amount: 10 },
+      { title: 'Thanh toán đỗ xe', amount: -10 },
+    ];
+    vi.spyOn(paymentApiClient, 'get').mockResolvedValue({ success: true, data: { items: rows.map((r, i) => ({
+      id: `tx-${i}`, transactionType: r.transactionType, description: r.description, amount: 10, balanceBefore: 0, balanceAfter: 10, paymentId: 'payment', referenceId: 'REF',
+    })) } } as any);
+    const result = await service.getTransactions();
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('Expected transactions');
+    expect(result.data.items.map(t => ({ title: t.title, amount: t.amount, status: t.status, paymentId: t.paymentId }))).toEqual(rows.map(r => ({ title: r.title, amount: r.amount, status: 'pending', paymentId: 'payment' })));
+  });
+
+  it.each([undefined, '', '000201EMV', 'https://gateway/qr', 'data:image/png;base64,a'])('uses only displayable gateway QR data %s', async (qrCode) => {
+    vi.spyOn(Date, 'now').mockReturnValue(1000);
+    vi.spyOn(paymentApiClient, 'post').mockResolvedValue({ success: true, data: { qrCode } } as any);
+    const result = await service.initiateTopup({ amount: 50000, method: 'vietqr', bonusAmount: 1000, idempotencyKey: 'topup' });
+    expect(result).toMatchObject({ ok: true, data: { id: 'topup-sess-1000', bonusAmount: 1000, paymentUrl: undefined, qrUrl: qrCode?.startsWith('https://') || qrCode?.startsWith('data:image/') ? qrCode : undefined } });
+    expect(await service.getTopup('topup-sess-1000')).toEqual(result);
+  });
+
+  it('uses the local return origin when creating a QR topup without a browser window', async () => {
+    vi.stubGlobal('window', undefined);
+    const post = vi.spyOn(paymentApiClient, 'post').mockResolvedValue({ success: true, data: { transactionId: 'server-topup' } } as any);
+    expect(await service.initiateTopup({ amount: 50000, method: 'vietqr', idempotencyKey: '' })).toMatchObject({ ok: true, data: { id: 'server-topup', amount: 50000 } });
+    expect(post).toHaveBeenCalledWith('/wallet/topup', expect.objectContaining({ returnUrl: 'http://localhost:5173/payment/payos-return', cancelUrl: 'http://localhost:5173/payment/payos-return?status=CANCELLED' }));
+  });
+
+  it.each([undefined, 'pending', 'success', 2])('waits for a completed ledger entry when the gateway status is %s', async (status) => {
+    const get = vi.spyOn(paymentApiClient, 'get').mockResolvedValueOnce({ data: status === undefined ? undefined : { status } } as any);
+    if (status === 'success' || status === 2) get.mockResolvedValueOnce({ data: { items: [{ id: 'session', status: undefined }] } } as any);
+    expect(await service.completeTopup('session')).toMatchObject({ ok: false, error: { code: 'UNKNOWN', message: expect.stringContaining('Chưa nhận được') } });
+    expect(get).toHaveBeenCalledTimes(status === 'success' || status === 2 ? 2 : 1);
+  });
+
+  it.each([{}, { data: {} }, { data: { items: [] } }])('waits when the completed payment has no ledger row %j', async (page) => {
+    vi.spyOn(paymentApiClient, 'get').mockResolvedValueOnce({ data: { status: 'Completed' } } as any).mockResolvedValueOnce(page as any);
+    expect(await service.completeTopup('missing')).toMatchObject({ ok: false, error: { code: 'UNKNOWN' } });
+  });
+
+  it('uses a generated booking code and supplied title when the payment response omits them', async () => {
+    vi.spyOn(paymentApiClient, 'post').mockResolvedValue({ success: true, data: { paymentId: 'ab-cd', amountPaid: 20, remainingBalance: 30 } } as any);
+    expect(await service.pay({ ...payInput, title: 'Reservation' })).toMatchObject({ ok: true, data: { code: 'WAL-PAY-abcd', title: 'Reservation', status: 'completed', amount: -20, balanceAfter: 30 } });
+    expect(mock.wallet.balance).toBe(30);
+  });
+
+  it.each([
+    ['số dư thấp', 'INSUFFICIENT_BALANCE'], ['không đủ', 'INSUFFICIENT_BALANCE'], ['đã khóa', 'WALLET_LOCKED'], ['', 'UNKNOWN'],
+  ])('classifies booking errors from the message %s', async (message, code) => {
+    vi.spyOn(paymentApiClient, 'post').mockRejectedValue(new ApiError(message, 400));
+    expect(await service.pay(payInput)).toEqual({ ok: false, error: { code, message } });
+  });
+
+  describe.each(['withdraw', 'transfer'] as const)('%s errors', (method) => {
+    it.each([
+      ['số dư thấp', undefined, 'INSUFFICIENT_BALANCE'], ['không đủ', undefined, 'INSUFFICIENT_BALANCE'],
+      ['Denied', 'WALLET_LOCKED', 'WALLET_LOCKED'], ['đã khóa', undefined, 'WALLET_LOCKED'],
+      ['Denied', 'INVALID_WALLET_PIN', 'PIN_INVALID'], ['pin sai', undefined, 'PIN_INVALID'], ['', undefined, 'UNKNOWN'],
+    ])('classifies the server message %s and code %s', async (message, backendCode, code) => {
+      vi.spyOn(paymentApiClient, 'post').mockRejectedValue(new ApiError(message, 400, undefined, backendCode));
+      const result = method === 'withdraw' ? await service.withdraw(withdrawInput) : await service.transfer(transferInput);
+      expect(result).toEqual({ ok: false, error: { code, message } });
+      expect(mock.transactions).toEqual([]);
+    });
+  });
+
+  it('uses the transfer note as the transaction description', async () => {
+    vi.spyOn(paymentApiClient, 'post').mockResolvedValue({ success: true, data: { transactionId: 'transfer-1', amount: 20, remainingBalance: 30 } } as any);
+    expect(await service.transfer({ ...transferInput, note: 'Lunch' })).toMatchObject({ ok: true, data: { description: 'Lunch', amount: -20 } });
+  });
+
+  it('maps an alert update and uses default limits when local settings are absent', async () => {
+    delete (mock.wallet as Partial<typeof mock.wallet>).limits;
+    const put = vi.spyOn(paymentApiClient, 'put').mockResolvedValue({ success: true, data: { id: 'w', balance: 0, lowBalanceAlertThreshold: 12 } } as any);
+    expect(await service.setLowBalanceThreshold(12)).toMatchObject({ ok: true, data: { lowBalanceThreshold: 12 } });
+    expect(put).toHaveBeenCalledWith('/wallet/settings', { lowBalanceAlertThreshold: 12, pinFreePaymentLimit: 1000000, dailySpendingLimit: 5000000 });
+  });
+
+  it('returns the recipient data supplied by the backend', async () => {
+    const data = { userId: 'user', fullName: 'Owner', maskedPhone: '090****567', isWalletActive: false };
+    vi.spyOn(paymentApiClient, 'get').mockResolvedValue({ success: true, data } as any);
+    expect(await service.lookupRecipient('0901234567')).toEqual({ ok: true, data });
+  });
+
+  it.each([{ success: false }, { success: true }, { success: true, data: {} }, { success: true, data: { items: [] } }])('returns no point history for an empty response %j', async (response) => {
+    vi.spyOn(paymentApiClient, 'get').mockResolvedValue(response as any);
+    expect(await service.getPointHistory()).toEqual([]);
+  });
+
+  it('retains the reference on a point transaction', async () => {
+    vi.spyOn(paymentApiClient, 'get').mockResolvedValue({ success: true, data: { items: [{ id: 'point', transactionType: 'Earn', pointsDelta: 1, balanceAfter: 2, referenceId: 'booking' }] } } as any);
+    expect(await service.getPointHistory()).toEqual([expect.objectContaining({ id: 'point', referenceId: 'booking', points: 1, balanceAfter: 2 })]);
+  });
+
+  it('reports redemption failure when its response omits data or the request fails', async () => {
+    const post = vi.spyOn(paymentApiClient, 'post').mockResolvedValueOnce({ success: true } as any);
+    expect(await service.redeemPoints(1)).toEqual({ ok: false, error: { code: 'UNKNOWN', message: 'Quy đổi điểm thất bại.' } });
+    post.mockRejectedValueOnce(new ApiError('offline', 503));
+    expect(await service.redeemPoints(1)).toEqual({ ok: false, error: { code: 'NETWORK_ERROR', message: 'offline' } });
+  });
+
+  it('uses local loyalty data and clears pending sessions on reset', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('VITE_WALLET_MOCK', 'true');
+    const history = service.getPointHistory();
+    await vi.runAllTimersAsync();
+    expect(await history).toEqual(mock.pointHistory);
+    const redeem = service.redeemPoints(100);
+    await vi.runAllTimersAsync();
+    expect(await redeem).toMatchObject({ ok: true, data: { redeemedPoints: 100, addedBonus: 10000, newBalance: 10000 } });
+    const reward = service.redeemReward({ id: 'park', title: 'Parking', points: 10 });
+    await vi.runAllTimersAsync();
+    expect(await reward).toMatchObject({ ok: true, data: { newPoints: 1140, voucherCode: expect.stringMatching(/^SP-PARK-/) } });
+    vi.spyOn(paymentApiClient, 'post').mockResolvedValue({ success: true, data: { transactionId: 'pending' } } as any);
+    expect((await service.initiateTopup({ amount: 50000, method: 'vietqr', idempotencyKey: 'new' })).ok).toBe(true);
+    await service.resetMock();
+    const session = service.getTopup('pending');
+    await vi.runAllTimersAsync();
+    expect(await session).toMatchObject({ ok: false });
+    expect(mock.transactions).toEqual([]);
+  });
+});
+
+describe('local wallet persistence and validation', () => {
+  let mock: MockWalletService;
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.useFakeTimers();
+    localStorage.clear();
+    mock = new MockWalletService();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+    window.history.replaceState({}, '', '/');
+    localStorage.clear();
+  });
+  async function finish<T>(promise: Promise<T>): Promise<T> {
+    await vi.runAllTimersAsync();
+    return promise;
+  }
+
+  it('loads saved wallet data, transactions, history, and idempotent payments', () => {
+    mock.wallet.balance = 42;
+    mock.pointHistory = [];
+    mock.idempotencyStore.set('payment', { id: 'paid' });
+    mock.saveToStorage();
+    const restored = new MockWalletService();
+    expect(restored.wallet.balance).toBe(42);
+    expect(restored.transactions).toEqual([]);
+    expect(restored.pointHistory).toEqual([]);
+    expect(restored.idempotencyStore.get('payment')).toEqual({ id: 'paid' });
+  });
+
+  it.each(['{', '{}', '{"wallet":{},"transactions":{}}'])('ignores invalid persisted wallet data %s', (saved) => {
+    localStorage.setItem('spacein_wallet_storage_v4', saved);
+    const restored = new MockWalletService();
+    expect(restored.wallet.balance).toBe(0);
+    expect(restored.transactions).toEqual([]);
+  });
+
+  it('retains initial point history when older saved data omits it', () => {
+    localStorage.setItem('spacein_wallet_storage_v4', JSON.stringify({ wallet: mock.wallet, transactions: [] }));
+    expect(new MockWalletService().pointHistory).toEqual(mock.pointHistory);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    expect(() => mock.saveToStorage()).not.toThrow();
+    expect(mock.wallet.balance).toBe(0);
+  });
+
+  it('works without browser storage or a browser window', async () => {
+    vi.stubGlobal('window', undefined);
+    const serverMock = new MockWalletService();
+    expect(() => serverMock.saveToStorage()).not.toThrow();
+    const payment = await finish(serverMock.pay({ amount: 0, description: '', orderReferenceId: '', idempotencyKey: '' }));
+    expect(payment).toMatchObject({ ok: false, error: { code: 'UNKNOWN' } });
+    await serverMock.resetMock();
+    serverMock.clearLocalData();
+    expect(serverMock.transactions).toEqual([]);
+    expect(serverMock.mockPin).toBeNull();
+  });
+
+  it('rejects withdrawals and PIN changes when the PIN is missing or incorrect', async () => {
+    const input = { amount: 1, bankName: 'MB', bankAccountNumber: '1', bankAccountHolder: 'A', pin: '123456' };
+    await expect(mock.apiWithdraw(input)).rejects.toThrow('Mã PIN');
+    await expect(mock.apiChangePin({ oldPin: '1', newPin: '2', confirmNewPin: '2' })).rejects.toThrow('Mã PIN cũ');
+    mock.mockPin = '123456';
+    await expect(mock.apiWithdraw({ ...input, pin: 'bad' })).rejects.toThrow('Mã PIN');
+    await expect(mock.apiWithdraw(input)).rejects.toThrow('Số dư');
+    await expect(mock.apiChangePin({ oldPin: 'bad', newPin: '2', confirmNewPin: '2' })).rejects.toThrow('Mã PIN cũ');
+    expect(mock.wallet.balance).toBe(0);
+  });
+
+  it('rejects locked payments, withdrawals, and transfers without changing the balance', async () => {
+    mock.wallet.status = 'locked';
+    const input = { amount: 50000, pin: '123456', idempotencyKey: '', description: '', orderReferenceId: '', bankCode: 'MB', bankName: 'MB', accountNumber: '1', accountName: 'A', recipientPhone: '0901' };
+    for (const method of ['pay', 'withdraw', 'transfer'] as const) {
+      expect(await finish(mock[method](input))).toMatchObject({ ok: false, error: { code: 'WALLET_LOCKED' } });
+    }
+    expect(mock.wallet.balance).toBe(0);
+    expect(await mock.apiGetWallet()).toMatchObject({ data: { status: 'Locked' } });
+    expect(await mock.apiUpdateSettings({ lowBalanceAlertThreshold: 1, pinFreePaymentLimit: 2, dailySpendingLimit: 3 })).toMatchObject({ data: { status: 'Locked' } });
+  });
+
+  it('rejects transfers with missing PINs, wrong PINs, and insufficient funds', async () => {
+    const input = { amount: 10000, recipientPhone: '0901', pin: '123456', idempotencyKey: '' };
+    expect(await finish(mock.transfer(input))).toMatchObject({ ok: false, error: { code: 'PIN_INVALID' } });
+    mock.mockPin = 'other';
+    expect(await finish(mock.transfer(input))).toMatchObject({ ok: false, error: { code: 'PIN_INVALID' } });
+    mock.mockPin = '123456';
+    expect(await finish(mock.transfer(input))).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_BALANCE' } });
+    const failed = mock.apiTransfer({ amount: 10000, pin: 'bad' });
+    const assertion = expect(failed).rejects.toThrow('Mã PIN');
+    await vi.runAllTimersAsync();
+    await assertion;
+    expect(mock.wallet.balance).toBe(0);
+  });
+
+  it('uses the default transfer phone and the requested receiver identifier', async () => {
+    mock.mockPin = '123456';
+    mock.wallet.balance = 100000;
+    const result = await finish(mock.apiTransfer({ amount: 10000, receiverUserId: 'receiver', pin: '123456' }));
+    expect(result.data).toMatchObject({ receiverUserId: 'receiver', amount: 10000, remainingBalance: 90000 });
+    expect(mock.transactions[0].title).toBe('Chuyển tiền đến 0900000000');
+    const named = await finish(mock.transfer({ amount: 10000, recipientPhone: '0901', recipientName: 'An', pin: '123456', idempotencyKey: '' }));
+    expect(named).toMatchObject({ ok: true, data: { title: 'Chuyển tiền đến An', description: 'Chuyển tiền đến An (0901)' } });
+  });
+
+  it('rejects invalid amounts and returns the original payment for a repeated key', async () => {
+    const input = { amount: 0, orderReferenceId: 'booking', description: 'Parking', idempotencyKey: 'same' };
+    expect(await finish(mock.pay(input))).toMatchObject({ ok: false, error: { code: 'UNKNOWN' } });
+    expect(await finish(mock.pay({ ...input, amount: 1 }))).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_BALANCE', details: { required: 1, available: 0, missing: 1 } } });
+    mock.wallet.balance = 100;
+    const first = await finish(mock.pay({ ...input, amount: 10, title: 'Parking fee' }));
+    expect(await finish(mock.pay({ ...input, amount: 10 }))).toEqual(first);
+    expect(mock.wallet.balance).toBe(90);
+    expect(mock.transactions).toHaveLength(1);
+    expect(await finish(mock.getTransactionById(mock.transactions[0].code))).toEqual(first);
+    expect(await finish(mock.refund(mock.transactions[0].code, 'Cancelled'))).toMatchObject({ ok: true, data: { amount: 10, balanceAfter: 100 } });
+  });
+
+  it.each(['topup', 'pay'] as const)('reports the requested simulated %s failure', async (method) => {
+    window.history.replaceState({}, '', `/?mockFail=${method}`);
+    const result = method === 'topup'
+      ? await finish(mock.initiateTopup({ amount: 10000, method: 'vietqr', idempotencyKey: '' }))
+      : await finish(mock.pay({ amount: 1, orderReferenceId: '', description: '', idempotencyKey: '' }));
+    expect(result).toMatchObject({ ok: false, error: { code: 'NETWORK_ERROR', message: expect.stringContaining('mô phỏng') } });
+    expect(mock.sessions.size).toBe(0);
+    expect(mock.transactions).toEqual([]);
+  });
+
+  it.each([
+    ['vnpay', 'VNPAY', 'Cổng thanh toán VNPay'], ['bank_card', 'Thẻ ngân hàng', 'Thẻ ghi nợ'],
+  ] as const)('credits a %s topup once and returns its stored transaction', async (method, label, paymentMethod) => {
+    const session = await finish(mock.initiateTopup({ amount: 10000, method, idempotencyKey: '' }));
+    expect(session.ok).toBe(true);
+    if (!session.ok) throw new Error('Expected a session');
+    const first = await finish(mock.completeTopup(session.data.id));
+    expect(first).toMatchObject({ ok: true, data: { amount: 10000, description: `Nạp tiền từ ngân hàng qua ${label}`, paymentMethod } });
+    expect(await finish(mock.completeTopup(session.data.id))).toEqual(first);
+    expect(mock.wallet.balance).toBe(10000);
+    expect(mock.transactions).toHaveLength(1);
+  });
+
+  it('toggles a wallet in both directions and honors explicit unlock requests', async () => {
+    expect(await finish(mock.apiToggleLock())).toMatchObject({ data: { status: 'Locked' } });
+    expect(await finish(mock.apiToggleLock())).toMatchObject({ data: { status: 'Active' } });
+    expect(await finish(mock.apiToggleLock({ lock: false }))).toMatchObject({ data: { status: 'Active' } });
+    expect(await mock.apiUpdateSettings({ lowBalanceAlertThreshold: 1, pinFreePaymentLimit: 2, dailySpendingLimit: 3 })).toMatchObject({ data: { status: 'Active' } });
+  });
+
+  it('rejects point and reward redemptions above the available points', async () => {
+    expect(await finish(mock.redeemPoints(mock.wallet.points + 1))).toMatchObject({ ok: false, error: { code: 'UNKNOWN' } });
+    expect(await finish(mock.redeemReward({ id: 'park', title: 'Parking', points: mock.wallet.points + 1 }))).toMatchObject({ ok: false, error: { code: 'UNKNOWN' } });
+    expect(mock.wallet.points).toBe(1250);
+  });
+
+  it('searches every displayed transaction field and applies dates, types, and pagination', async () => {
+    const tx = { id: 'id', code: 'code', type: 'topup' as const, status: 'completed' as const, idempotencyKey: '', title: 'title', description: 'description', amount: 1, balanceAfter: 1, timestamp: '2026-01-02T00:00:00Z' };
+    mock.transactions = [tx, { ...tx, id: 'older', timestamp: '2025-01-01T00:00:00Z', type: 'withdraw' }, { ...tx, id: 'newer', timestamp: '2027-01-01T00:00:00Z', lotName: 'Lot', plateNumber: '51H12345' }];
+    for (const q of ['code', 'title', 'description', 'Lot', '51H12345', 'missing', ' ']) {
+      const result = await finish(mock.getTransactions({ q }));
+      const ids = q === 'missing' ? [] : q === 'Lot' || q === '51H12345' ? ['newer'] : ['newer', 'id', 'older'];
+      expect(result).toMatchObject({ ok: true, data: { items: ids.map(id => expect.objectContaining({ id })), page: 1, pageSize: 10 } });
+    }
+    expect(await finish(mock.getTransactions({ type: 'all', from: '2026-01-01', to: '2026-12-31', page: 0, pageSize: 0 }))).toMatchObject({ ok: true, data: { items: [tx], totalCount: 1 } });
+    expect(await finish(mock.getTransactions({ type: 'withdraw', page: 1, pageSize: 1 }))).toMatchObject({ ok: true, data: { items: [expect.objectContaining({ id: 'older' })] } });
+  });
+
+  it.each(['apiSetPin', 'apiChangePin', 'apiForgotPin', 'apiResetPin'] as const)('falls back to the local PIN operation %s only for transport failures', async (method) => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('VITE_WALLET_MOCK', 'true');
+    mock.mockPin = 'old';
+    const service = new ApiWalletService(mock);
+    const call = () => {
+      if (method === 'apiSetPin') return service.apiSetPin({ pin: 'new', confirmPin: 'new' });
+      if (method === 'apiChangePin') return service.apiChangePin({ oldPin: 'old', newPin: 'new', confirmNewPin: 'new' });
+      if (method === 'apiForgotPin') return service.apiForgotPin({ channel: 'sms' });
+      return service.apiResetPin({ otp: '123456', newPin: 'new', confirmNewPin: 'new' });
+    };
+    const post = vi.spyOn(paymentApiClient, 'post').mockRejectedValue(new ApiError('offline', 0));
+    const put = vi.spyOn(paymentApiClient, 'put').mockRejectedValue(new ApiError('offline', 0));
+    expect(await call()).toMatchObject({ success: true });
+    if (method !== 'apiForgotPin') expect(mock.mockPin).toBe('new');
+    else expect(await call()).toMatchObject({ data: { channel: 'sms', expiresInSeconds: 300 } });
+    vi.stubEnv('VITE_WALLET_MOCK', 'false');
+    await expect(call()).rejects.toThrow('offline');
+    post.mockRejectedValue(new ApiError('Denied', 403));
+    put.mockRejectedValue(new ApiError('Denied', 403));
+    await expect(call()).rejects.toThrow('Denied');
+  });
+
+  it('completes a development topup and delegates local transaction lookup and refunds', async () => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('VITE_WALLET_MOCK', 'true');
+    const service = new ApiWalletService(mock);
+    const session = await finish(mock.initiateTopup({ amount: 50000, method: 'vietqr', idempotencyKey: '' }));
+    if (!session.ok) throw new Error('Expected session');
+    const result = await finish(service.completeTopup(session.data.id));
+    expect(result).toMatchObject({ ok: true, data: { amount: 50000, balanceAfter: 50000 } });
+    expect(await finish(service.getTopup(session.data.id))).toMatchObject({ ok: true, data: { status: 'completed' } });
+    expect(await finish(service.getTransactionById(mock.transactions[0].id))).toEqual(result);
+    expect(await finish(service.refund(mock.transactions[0].id, 'cancel'))).toMatchObject({ ok: true, data: { type: 'refund', amount: 50000 } });
+  });
+});
+
 describe('wallet.service API integration', () => {
   beforeEach(() => {
     vi.restoreAllMocks();

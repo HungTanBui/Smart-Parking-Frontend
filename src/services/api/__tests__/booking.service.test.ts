@@ -11,7 +11,12 @@ import {
   extractSlotFloorNumber,
   slotCodeMatchesTarget,
   doTimeIntervalsOverlap,
+  formatLocalDateTime,
+  getBookingTimeRangeMs,
+  getCancelRefundRule,
+  isPaidBookingCancellable,
 } from '../booking.service';
+import { ParkingLotService } from '../parking-lot.service';
 import { resolveEffectiveSlotData, setSlotOverrideKeys } from '@/utils/slotTimeOverride';
 import { bookingApiClient, parkingApiClient } from '../apiClient';
 
@@ -1091,6 +1096,1129 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
 
         expect(doTimeIntervalsOverlap(s1, e1, s2, e2)).toBe(false);
         expect(doTimeIntervalsOverlap(s1, e1, sOverlap, e2)).toBe(true);
+      });
+    });
+
+    describe('Slot code parsing and booking mapping details', () => {
+      it('returns null for a missing slot code and reads floor prefixes (F, G, B, plain number)', () => {
+        expect(extractSlotFloorNumber(null)).toBeNull();
+        expect(extractSlotFloorNumber('F2-A01')).toBe(2);
+        expect(extractSlotFloorNumber('B0-A01')).toBeNull();
+        expect(extractSlotFloorNumber('B1-A01')).toBe(0);
+        expect(extractSlotFloorNumber('2-A01')).toBe(2);
+      });
+
+      it('returns an empty string for a missing slot code and rejects empty targets', () => {
+        expect(normalizeBookingSlotCode(null)).toBe('');
+        expect(slotCodeMatchesTarget('G-A01', null, 0)).toBe(false);
+        expect(slotCodeMatchesTarget('G-A01', 'A02', 0)).toBe(false);
+      });
+
+      it('formats local date and time, falling back to empty text for missing or invalid ISO strings', () => {
+        expect(formatLocalDateTime(null)).toEqual({ date: '', time: '' });
+        expect(formatLocalDateTime('not-a-date')).toEqual({ date: '', time: '' });
+        const formatted = formatLocalDateTime('2026-11-20T02:05:00Z');
+        expect(formatted.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(formatted.time).toMatch(/^\d{2}:\d{2}$/);
+      });
+
+      it('maps gas/oil vehicles, monthly bookings and peak fields only when the API sends them', () => {
+        const base = {
+          id: 'res-detail',
+          reservationCode: 'RES-DETAIL',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T02:00:00Z',
+          endTime: '2026-11-20T05:00:00Z',
+          totalAmount: 75000,
+        };
+
+        const booking = toBooking({
+          ...base,
+          status: 'Completed',
+          vehicleType: 'Gas/Oil',
+          bookingType: 'Monthly',
+          peakSurcharge: 5000,
+          peakMinutes: 30,
+        });
+
+        expect(booking.vehicleEngineType).toBe('gas/oil');
+        expect(booking.isEvVehicle).toBeUndefined();
+        expect(booking.bookingType).toBe('monthly');
+        expect(booking.peakSurcharge).toBe(5000);
+        expect(booking.peakMinutes).toBe(30);
+        expect(booking.status).toBe('expired');
+        expect(booking.paymentStatus).toBe('paid');
+      });
+
+      it('leaves peak fields undefined and ISO times empty when the API does not send them', () => {
+        const booking = toBooking({
+          id: 'res-min',
+          reservationCode: 'RES-MIN',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '',
+          endTime: '',
+          status: 'Pending',
+          totalAmount: 50000,
+        } as BackendReservationDto);
+
+        expect(booking.peakSurcharge).toBeUndefined();
+        expect(booking.peakMinutes).toBeUndefined();
+        expect(booking.startTimeIso).toBeUndefined();
+        expect(booking.endTimeIso).toBeUndefined();
+        expect(booking.bookingType).toBe('hourly');
+      });
+
+      it('never refunds a cancelled booking without confirmation and refunds one that has a refund amount', () => {
+        const notConfirmed = toBooking({
+          id: 'res-cancel-1',
+          reservationCode: 'RES-C1',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T02:00:00Z',
+          endTime: '2026-11-20T05:00:00Z',
+          status: 'Cancelled',
+          totalAmount: 50000,
+        });
+        expect(notConfirmed.paymentStatus).toBe('unpaid');
+        expect(notConfirmed.cancellationRefundPercent).toBeUndefined();
+
+        const refunded = toBooking({
+          id: 'res-cancel-2',
+          reservationCode: 'RES-C2',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T02:00:00Z',
+          endTime: '2026-11-20T05:00:00Z',
+          status: 'Cancelled',
+          totalAmount: 50000,
+          refundAmount: 50000,
+        });
+        expect(refunded.paymentStatus).toBe('refunded');
+      });
+
+      it('uses the explicit refund percent of a confirmed cancellation even when it is zero', () => {
+        const booking = toBooking({
+          id: 'res-cancel-3',
+          reservationCode: 'RES-C3',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T02:00:00Z',
+          endTime: '2026-11-20T05:00:00Z',
+          status: 'Cancelled',
+          totalAmount: 50000,
+          confirmedAt: '2026-11-20T01:00:00Z',
+          cancellationRefundPercent: 0,
+        });
+        expect(booking.cancellationRefundPercent).toBe(0);
+        expect(booking.paymentStatus).toBe('paid');
+      });
+    });
+
+    describe('Booking time range and cancellation rules', () => {
+      it('parses dd/mm/yyyy, dd/mm/yy and ISO dates with a missing time as midnight', () => {
+        const fullDate = getBookingTimeRangeMs({ startDate: '20/11/2026', startTime: '09:00' });
+        expect(new Date(fullDate.startMs).getHours()).toBe(9);
+
+        const shortDate = getBookingTimeRangeMs({ startDate: '20/11/26', startTime: '09:00' });
+        expect(new Date(shortDate.startMs).getFullYear()).toBe(2026);
+
+        const isoDate = getBookingTimeRangeMs({ startDate: '2026-11-20T02:00:00Z' });
+        expect(new Date(isoDate.startMs).getHours()).toBe(0);
+      });
+
+      it('prefers ISO timestamps and falls back to the legacy date field', () => {
+        const range = getBookingTimeRangeMs({
+          startTimeIso: '2026-11-20T02:00:00Z',
+          endTimeIso: '2026-11-20T05:00:00Z',
+        });
+        expect(range.startMs).toBe(Date.parse('2026-11-20T02:00:00Z'));
+        expect(range.endMs).toBe(Date.parse('2026-11-20T05:00:00Z'));
+        expect(range.openMs).toBe(range.startMs - 10 * 60 * 1000);
+
+        const legacy = getBookingTimeRangeMs({ date: '2026-11-20', startTime: '09:00', endTime: '10:00' } as any);
+        expect(new Date(legacy.startMs).getHours()).toBe(9);
+        expect(new Date(legacy.endMs).getHours()).toBe(10);
+      });
+
+      it('returns NaN bounds when no date at all is given', () => {
+        const range = getBookingTimeRangeMs({});
+        expect(range.startMs).toBeNaN();
+        expect(range.endMs).toBeNaN();
+        expect(range.openMs).toBeNaN();
+      });
+
+      it('offers a full refund only when cancelling more than an hour before the start', () => {
+        const item = { startDate: '2026-11-20', startTime: '12:00' } as any;
+        const startMs = Date.parse('2026-11-20T12:00:00');
+
+        expect(getCancelRefundRule(item, startMs - 2 * 60 * 60 * 1000)).toEqual({ started: false, refundPercent: 100 });
+        expect(getCancelRefundRule(item, startMs - 30 * 60 * 1000)).toEqual({ started: false, refundPercent: 0 });
+        expect(getCancelRefundRule(item, startMs + 60 * 1000)).toEqual({ started: true, refundPercent: 0 });
+        expect(getCancelRefundRule({} as any, Date.now())).toEqual({ started: false, refundPercent: 0 });
+      });
+
+      it('allows a paid booking to be cancelled only while it is confirmed and more than 15 minutes before start', () => {
+        const item = {
+          status: 'confirmed',
+          paymentStatus: 'paid',
+          startDate: '2026-11-20',
+          endDate: '2026-11-20',
+          startTime: '12:00',
+          endTime: '14:00',
+        } as any;
+        const startMs = Date.parse('2026-11-20T12:00:00');
+
+        expect(isPaidBookingCancellable(item, startMs - 30 * 60 * 1000)).toBe(true);
+        expect(isPaidBookingCancellable(item, startMs - 5 * 60 * 1000)).toBe(false);
+        expect(isPaidBookingCancellable({ ...item, status: 'pending_payment' }, startMs - 30 * 60 * 1000)).toBe(false);
+        expect(isPaidBookingCancellable({} as any, Date.now())).toBe(false);
+      });
+
+      it('reports the refund outcome for legacy cancellations without a stored percent', () => {
+        const base = {
+          status: 'canceled',
+          paymentStatus: 'paid',
+          startDate: '2026-11-20',
+          startTime: '12:00',
+        } as any;
+
+        expect(getPaidCancellationRefundOutcome({ ...base })).toBe('no_refund');
+        expect(getPaidCancellationRefundOutcome({ ...base, cancellationRefundPercent: 0 })).toBe('no_refund');
+        expect(getPaidCancellationRefundOutcome({
+          ...base,
+          cancelledAt: '2026-11-20T08:00:00',
+        })).toBe('refunded');
+        expect(getPaidCancellationRefundOutcome({
+          ...base,
+          cancelledAt: '2026-11-20T11:30:00',
+        })).toBe('no_refund');
+        expect(getPaidCancellationRefundOutcome({
+          ...base,
+          paymentStatus: 'paid',
+          confirmedAt: '2026-11-20T06:00:00',
+          cancelledAt: 'not-a-date',
+        })).toBe('no_refund');
+      });
+    });
+
+    describe('Reservation quote', () => {
+      const lotGuid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+
+      it('requests the quote for the lot and maps the server amounts, including a monthly booking', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: {
+            parkingLotId: lotGuid,
+            startTime: '2026-11-20T02:00:00Z',
+            endTime: '2026-11-20T05:00:00Z',
+            bookingType: 'Monthly',
+            totalAmount: 1600000,
+            totalHours: 720,
+            hourlyRate: 0,
+            peakSurcharge: 0,
+          },
+        });
+
+        const quote = await bookingService.getReservationQuote(
+          lotGuid,
+          '2026-11-20T02:00:00Z',
+          '2026-11-20T05:00:00Z',
+          'monthly'
+        );
+
+        expect(getSpy.mock.calls[0][0]).toContain('/reservations/quote?lotId=' + lotGuid);
+        expect(getSpy.mock.calls[0][0]).toContain('bookingType=Monthly');
+        expect(quote?.bookingType).toBe('monthly');
+        expect(quote?.totalAmount).toBe(1600000);
+        expect(quote?.peakLines).toEqual([]);
+      });
+
+      it('passes the abort signal through and defaults the peak fields of an older API', async () => {
+        const signals: AbortSignal[] = [];
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockImplementation(async (_endpoint, options: any) => {
+          if (options?.signal) signals.push(options.signal);
+          return {
+            success: true,
+            message: 'OK',
+            data: {
+              parkingLotId: lotGuid,
+              startTime: '2026-11-20T02:00:00Z',
+              endTime: '2026-11-20T05:00:00Z',
+              totalAmount: 50000,
+            },
+          } as any;
+        });
+
+        const controller = new AbortController();
+        const quote = await bookingService.getReservationQuote(
+          lotGuid,
+          '2026-11-20T02:00:00Z',
+          '2026-11-20T05:00:00Z',
+          'hourly',
+          controller.signal
+        );
+
+        expect(getSpy.mock.calls[0][0]).toContain('bookingType=Hourly');
+        expect(signals[0]).toBe(controller.signal);
+        expect(quote).toMatchObject({
+          bookingType: 'hourly',
+          totalAmount: 50000,
+          baseAmount: 50000,
+          peakSurcharge: 0,
+          overnightAmount: 0,
+          peakMinutes: 0,
+          peakLines: [],
+          blocks: [],
+        });
+      });
+
+      it('keeps only the positive surcharge and its explanation lines', async () => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: {
+            parkingLotId: lotGuid,
+            startTime: '2026-11-20T02:00:00Z',
+            endTime: '2026-11-20T05:00:00Z',
+            totalAmount: 55000,
+            peakSurcharge: 5000,
+            overnightAmount: 0,
+            peakMinutes: 30,
+            peakLines: [
+              {
+                kind: 'Peak',
+                label: 'Cao điểm',
+                start: '2026-11-20T02:00:00Z',
+                end: '2026-11-20T02:30:00Z',
+                scheduleStart: '09:00',
+                scheduleEnd: '09:30',
+                minutes: 30,
+                multiplier: 1.2,
+                amount: 5000,
+              },
+            ],
+          },
+        });
+
+        const quote = await bookingService.getReservationQuote(
+          lotGuid,
+          '2026-11-20T02:00:00Z',
+          '2026-11-20T05:00:00Z'
+        );
+
+        expect(quote?.peakSurcharge).toBe(5000);
+        expect(quote?.peakLines).toHaveLength(1);
+        expect(quote?.baseAmount).toBe(50000);
+      });
+
+      it('returns null when the lot cannot be resolved and throws when the quote has no amount', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get');
+        expect(
+          await bookingService.getReservationQuote('', '2026-11-20T02:00:00Z', '2026-11-20T05:00:00Z')
+        ).toBeNull();
+        expect(getSpy).not.toHaveBeenCalled();
+
+        vi.spyOn(ParkingLotService, 'resolveLotId').mockRejectedValueOnce(new Error('offline'));
+        expect(
+          await bookingService.getReservationQuote('lot-unknown', '2026-11-20T02:00:00Z', '2026-11-20T05:00:00Z')
+        ).toBeNull();
+
+        vi.spyOn(ParkingLotService, 'resolveLotId').mockResolvedValueOnce('not-a-guid');
+        expect(
+          await bookingService.getReservationQuote('lot-unknown', '2026-11-20T02:00:00Z', '2026-11-20T05:00:00Z')
+        ).toBeNull();
+
+        getSpy.mockResolvedValueOnce({ success: false, message: 'Bãi này đang đóng cửa.' } as any);
+        await expect(
+          bookingService.getReservationQuote(lotGuid, '2026-11-20T02:00:00Z', '2026-11-20T05:00:00Z')
+        ).rejects.toThrow('Bãi này đang đóng cửa.');
+
+        getSpy.mockResolvedValueOnce({ success: false } as any);
+        await expect(
+          bookingService.getReservationQuote(lotGuid, '2026-11-20T02:00:00Z', '2026-11-20T05:00:00Z')
+        ).rejects.toThrow('Không lấy được báo giá đặt chỗ.');
+      });
+    });
+
+    describe('Reservation request edge cases', () => {
+      const lotGuid = '7ff6456d-4d25-4e80-84a0-5b4a4bf11659';
+
+      it('creates a monthly booking and lets the backend allocate the slot when no slot code is given', async () => {
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: {
+            id: 'res-monthly',
+            reservationCode: 'RES-MONTHLY',
+            parkingLotId: lotGuid,
+            slotId: 'slot-auto',
+            slotCode: 'A-09',
+            plateNumber: '51H-999.99',
+            startTime: '2026-11-20T02:00:00Z',
+            endTime: '2026-11-20T05:00:00Z',
+            status: 'Confirmed',
+            totalAmount: 1600000,
+            bookingType: 'Monthly',
+          },
+        });
+
+        const res = await bookingService.createBooking({
+          lotId: lotGuid,
+          slotCode: '',
+          vehicleId: 'veh-1',
+          licensePlate: ' 51h-999.99 ',
+          isEvVehicle: true,
+          bookingType: 'monthly',
+          date: '2026-11-20',
+          startTime: '09:00',
+          endTime: '12:00',
+        });
+
+        expect(postSpy).toHaveBeenCalledWith('/reservations/pending', expect.objectContaining({
+          slotId: null,
+          plateNumber: '51H-999.99',
+          vehicleType: 'ev',
+          bookingType: 'Monthly',
+        }));
+        expect(res.bookingType).toBe('monthly');
+        expect(res.status).toBe('confirmed');
+      });
+
+      it('rolls the end time to the next day for a booking that crosses midnight', async () => {
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: {
+            id: 'res-overnight',
+            reservationCode: 'RES-OVERNIGHT',
+            parkingLotId: lotGuid,
+            slotId: 'slot-auto',
+            slotCode: 'A-09',
+            plateNumber: '51H-999.99',
+            startTime: '2026-11-20T15:00:00Z',
+            endTime: '2026-11-21T01:00:00Z',
+            status: 'Pending',
+            totalAmount: 120000,
+          },
+        });
+
+        await bookingService.createBooking({
+          lotId: lotGuid,
+          slotCode: '',
+          vehicleId: 'veh-1',
+          licensePlate: '51H-999.99',
+          date: '2026-11-20',
+          startTime: '22:00',
+          endTime: '06:00',
+        });
+
+        const body = postSpy.mock.calls[0][1] as { startTime: string; endTime: string };
+        expect(new Date(body.endTime).getTime() - new Date(body.startTime).getTime()).toBe(8 * 60 * 60 * 1000);
+      });
+
+      it('rejects an unreadable start time before calling the backend', async () => {
+        const postSpy = vi.spyOn(bookingApiClient, 'post');
+        await expect(
+          bookingService.createBooking({
+            lotId: lotGuid,
+            slotCode: '',
+            vehicleId: 'veh-1',
+            licensePlate: '51H-999.99',
+            date: '2026-13-45',
+            startTime: '09:00',
+            endTime: '12:00',
+          })
+        ).rejects.toThrow('Thời gian bắt đầu đặt chỗ không hợp lệ.');
+        expect(postSpy).not.toHaveBeenCalled();
+      });
+
+      it('rejects a free-text slot code when the lot id resolves to nothing', async () => {
+        vi.spyOn(ParkingLotService, 'resolveLotId').mockResolvedValueOnce('');
+        const postSpy = vi.spyOn(bookingApiClient, 'post');
+
+        await expect(
+          bookingService.createBooking({
+            lotId: 'lot-ghost',
+            slotCode: 'A-01',
+            vehicleId: 'veh-1',
+            licensePlate: '51H-999.99',
+            date: '2026-11-20',
+            startTime: '09:00',
+            endTime: '12:00',
+          })
+        ).rejects.toThrow('Không tìm thấy thông tin ô đỗ xe hợp lệ.');
+        expect(postSpy).not.toHaveBeenCalled();
+      });
+
+      it('throws the backend message when the pending reservation returns no data', async () => {
+        vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: false,
+          message: 'Chủ bãi đã đóng cửa.',
+          data: undefined,
+        } as any);
+
+        await expect(
+          bookingService.createBooking({
+            lotId: lotGuid,
+            slotCode: '',
+            vehicleId: 'veh-1',
+            licensePlate: '51H-999.99',
+            date: '2026-11-20',
+            startTime: '09:00',
+            endTime: '12:00',
+          })
+        ).rejects.toThrow('Chủ bãi đã đóng cửa.');
+      });
+
+      it('falls back to a generic message when the pending reservation fails without one', async () => {
+        vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: false,
+          message: '',
+          data: undefined,
+        } as any);
+
+        await expect(
+          bookingService.createBooking({
+            lotId: lotGuid,
+            slotCode: '',
+            vehicleId: 'veh-1',
+            licensePlate: '51H-999.99',
+            date: '2026-11-20',
+            startTime: '09:00',
+            endTime: '12:00',
+          })
+        ).rejects.toThrow('Không thể tạo đơn đặt chỗ.');
+      });
+    });
+
+    describe('Booking history filters and fallbacks', () => {
+      it('maps every lifecycle status filter to its backend value', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValue({
+          success: true,
+          message: 'OK',
+          data: { items: [], totalCount: 0, page: 1, pageSize: 10 },
+        });
+
+        await bookingService.getMyBookings({ status: 'pending_payment' });
+        await bookingService.getMyBookings({ status: 'canceled' });
+        await bookingService.getMyBookings({ status: 'cancelled' });
+        await bookingService.getMyBookings({ status: 'expired' });
+
+        expect(getSpy.mock.calls[0][0]).toContain('status=Pending');
+        expect(getSpy.mock.calls[1][0]).toContain('status=Cancelled');
+        expect(getSpy.mock.calls[2][0]).toContain('status=Cancelled');
+        expect(getSpy.mock.calls[3][0]).toContain('status=Expired');
+      });
+
+      it('sends only the search term and keeps the default paging of an empty history reply', async () => {
+        const filter = { status: 'all' as const, search: '  RES-7  ' };
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: { items: [], totalCount: 0 } as any,
+        });
+
+        const res = await bookingService.getMyBookings(filter);
+
+        expect(getSpy.mock.calls[0][0]).toBe('/reservations/mine?search=RES-7');
+        expect(res).toEqual({ items: [], totalCount: 0, page: 1, pageSize: 10, totalPages: 0 });
+      });
+
+      it('returns an empty page when the history endpoint has no body', async () => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: false,
+          message: 'empty',
+          data: undefined,
+        } as any);
+
+        const res = await bookingService.getMyBookings({ page: 3, pageSize: 5 });
+
+        expect(res).toEqual({ items: [], totalCount: 0, page: 3, pageSize: 5, totalPages: 0 });
+      });
+
+      it('uses the requested paging when the backend reply omits it', async () => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: { items: [], totalCount: 12 } as any,
+        });
+
+        const res = await bookingService.getMyBookings({ page: 2, pageSize: 6 });
+
+        expect(res.page).toBe(2);
+        expect(res.pageSize).toBe(6);
+        expect(res.totalPages).toBe(2);
+      });
+
+      it('leaves a booking untouched when its lot has no matching slot metadata', async () => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: {
+            items: [
+              {
+                id: 'res-no-slot',
+                reservationCode: 'RES-NOSLOT',
+                parkingLotId: 'lot-9',
+                slotId: 'slot-missing',
+                slotCode: 'A-01',
+                plateNumber: '51H-123.45',
+                startTime: '2026-11-09T02:00:00Z',
+                endTime: '2026-11-09T05:00:00Z',
+                status: 'Confirmed',
+                totalAmount: 75000,
+              },
+            ],
+            totalCount: 1,
+            page: 1,
+            pageSize: 10,
+          },
+        });
+        vi.spyOn(parkingApiClient, 'get').mockImplementation(async (endpoint) => {
+          if (String(endpoint).startsWith('/slots?')) {
+            return { success: true, message: 'OK', data: [] } as any;
+          }
+          return { success: true, message: 'OK', data: [] } as any;
+        });
+
+        const res = await bookingService.getMyBookings();
+
+        expect(res.items[0].floorNumber).toBeUndefined();
+        expect(res.items[0].floorName).toBeUndefined();
+        expect(res.items[0].status).toBe('confirmed');
+      });
+
+      it('does not mark a booking active while its start time is unreadable', async () => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: {
+            items: [
+              {
+                id: 'res-bad-time',
+                reservationCode: 'RES-BADTIME',
+                parkingLotId: 'lot-1',
+                slotId: 'slot-1',
+                slotCode: 'A-01',
+                plateNumber: '51H-123.45',
+                startTime: 'not-a-date',
+                endTime: 'not-a-date',
+                status: 'Confirmed',
+                totalAmount: 75000,
+              },
+            ],
+            totalCount: 1,
+            page: 1,
+            pageSize: 10,
+          },
+        });
+        vi.spyOn(parkingApiClient, 'get').mockImplementation(async (endpoint) => {
+          if (String(endpoint).startsWith('/slots?')) {
+            return {
+              success: true,
+              message: 'OK',
+              data: [{ id: 'slot-1', floorId: 'floor-1', status: 'Occupied' }],
+            } as any;
+          }
+          return {
+            success: true,
+            message: 'OK',
+            data: [{ id: 'floor-1', floorNumber: 1, name: 'Tầng 1' }],
+          } as any;
+        });
+
+        const res = await bookingService.getMyBookings();
+
+        expect(res.items[0].status).toBe('confirmed');
+        expect(res.items[0].floorNumber).toBe(1);
+      });
+
+      it('returns null for a summary without data and for a reservation detail that is missing', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: undefined,
+        } as any);
+        expect(await bookingService.getMyBookingSummary()).toBeNull();
+        expect(getSpy).toHaveBeenCalledWith('/reservations/mine/summary');
+
+        getSpy.mockResolvedValueOnce({ success: true, message: 'OK', data: undefined } as any);
+        expect(await bookingService.getBookingById('res-missing')).toBeNull();
+
+        getSpy.mockRejectedValueOnce(Object.assign(new Error('not found'), { status: 404 }));
+        expect(await bookingService.getBookingById('res-404')).toBeNull();
+
+        getSpy.mockRejectedValueOnce(Object.assign(new Error('server down'), { status: 500 }));
+        await expect(bookingService.getBookingById('res-500')).rejects.toThrow('server down');
+      });
+
+      it('throws the backend message when confirming or cancelling returns no reservation', async () => {
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: false,
+          message: 'Thanh toán chưa được xác nhận.',
+          data: undefined,
+        } as any);
+        await expect(bookingService.confirmPayment('res-1')).rejects.toThrow('Thanh toán chưa được xác nhận.');
+
+        postSpy.mockResolvedValueOnce({ success: false, message: '', data: undefined } as any);
+        await expect(bookingService.confirmPayment('res-1')).rejects.toThrow('Không thể xác nhận thanh toán.');
+
+        const patchSpy = vi.spyOn(bookingApiClient, 'patch').mockResolvedValueOnce({
+          success: false,
+          message: 'Đơn đã quá giờ thanh toán.',
+          data: undefined,
+        } as any);
+        await expect(bookingService.cancelBooking('res-1')).rejects.toThrow('Đơn đã quá giờ thanh toán.');
+
+        patchSpy.mockResolvedValueOnce({ success: false, message: '', data: undefined } as any);
+        await expect(bookingService.cancelBooking('res-1')).rejects.toThrow('Không thể hủy đơn đặt chỗ.');
+      });
+
+      it('looks reservations up by code or by plate and tolerates an empty reply', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [
+            {
+              id: 'res-lookup',
+              reservationCode: 'RES-LOOKUP',
+              parkingLotId: 'lot-1',
+              slotId: 'slot-1',
+              slotCode: 'A-01',
+              plateNumber: '51H-123.45',
+              startTime: '2026-11-09T02:00:00Z',
+              endTime: '2026-11-09T05:00:00Z',
+              status: 'Pending',
+              totalAmount: 75000,
+            },
+          ],
+        });
+
+        const byCode = await bookingService.lookupReservations('lot-1', { code: 'RES-LOOKUP', plate: '51H-123.45' });
+        expect(getSpy.mock.calls[0][0]).toBe('/reservations/lookup?lotId=lot-1&code=RES-LOOKUP');
+        expect(byCode[0].bookingCode).toBe('RES-LOOKUP');
+
+        getSpy.mockResolvedValueOnce({ success: true, message: 'OK', data: undefined } as any);
+        const byPlate = await bookingService.lookupReservations('lot-1', { plate: '51H-123.45' });
+        expect(getSpy.mock.calls[1][0]).toBe('/reservations/lookup?lotId=lot-1&plate=51H-123.45');
+        expect(byPlate).toEqual([]);
+      });
+
+      it('lists a staff lot with a search term and returns null when the reply has no body', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: { items: [], totalCount: 0, totalPages: 0 },
+        });
+        const controller = new AbortController();
+
+        const res = await bookingService.getStaffReservations('lot-1', 2, ' 51H ', controller.signal);
+
+        expect(getSpy.mock.calls[0][0]).toBe('/reservations/staff?lotId=lot-1&page=2&search=51H');
+        expect(getSpy.mock.calls[0][1]).toEqual({ signal: controller.signal });
+        expect(res).toEqual({ items: [], totalCount: 0, totalPages: 0 });
+
+        getSpy.mockResolvedValueOnce({ success: true, message: 'OK', data: undefined } as any);
+        expect(await bookingService.getStaffReservations('lot-1', 1, '   ')).toBeNull();
+        expect(getSpy.mock.calls[1][0]).toBe('/reservations/staff?lotId=lot-1&page=1');
+      });
+    });
+
+    describe('Availability and schedule queries', () => {
+      const lotGuid = '11111111-1111-1111-1111-111111111111';
+
+      it('returns an empty availability list for a lot that cannot be resolved', async () => {
+        vi.spyOn(ParkingLotService, 'resolveLotId').mockRejectedValueOnce(new Error('offline'));
+        expect(await bookingService.getAvailability('', 'a', 'b')).toEqual([]);
+        expect(await bookingService.getAvailability('nope', 'a', 'b')).toEqual([]);
+      });
+
+      it('unwraps a legacy { data } availability payload and omits the floor filter', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [{ id: 'slot-1', slotCode: 'A-01' }],
+        } as any);
+
+        const slots = await bookingService.getAvailability(lotGuid, '2026-11-20T03:00:00.000Z', '2026-11-20T05:00:00.000Z');
+
+        expect(getSpy.mock.calls[0][0]).not.toContain('&floor=');
+        expect(slots).toHaveLength(1);
+      });
+
+      it('returns no slots when the availability reply is not a list', async () => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce(null as any);
+        expect(await bookingService.getAvailability(lotGuid, 'a', 'b')).toEqual([]);
+      });
+
+      it('returns no schedules for an unresolved lot and tolerates a non-list reply', async () => {
+        expect(await bookingService.getSlotSchedules('', 'a', 'b')).toEqual([]);
+
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce(null as any);
+        const schedules = await bookingService.getSlotSchedules(lotGuid, 'a', 'b');
+        expect(schedules).toEqual([]);
+        expect(getSpy.mock.calls[0][0]).not.toContain('slotCode=');
+      });
+    });
+
+    describe('Fee tariff and duration fallbacks', () => {
+      it('charges a full 24 hours plus extension blocks for a stay longer than a day', () => {
+        const longStay = bookingService.calculateFees(30);
+        // 24h = 30.000 first block + 23 hourly hours; 6h over = one 720-minute extension block.
+        expect(longStay.estimatedParkingFee).toBe(30000 + 23 * 10000 + 75000);
+        expect(longStay.totalFee).toBe(longStay.estimatedParkingFee);
+      });
+
+      it('charges no base fee when the stay has no measurable duration', () => {
+        const zero = bookingService.calculateFees(0);
+        expect(zero.estimatedParkingFee).toBe(0);
+        expect(zero.overnightFee).toBe(0);
+        expect(zero.totalFee).toBe(0);
+      });
+
+      it('ignores date parameters that do not parse into a real day and falls back to the duration hours', () => {
+        const fees = bookingService.calculateFees(2, 'standard', null, {
+          startDate: '2026-13-45',
+          startTime: '10:00',
+          endDate: '2026-13-45',
+          endTime: '12:00',
+        });
+        expect(fees.estimatedParkingFee).toBe(40000);
+        expect(fees.isOvernightApplied).toBe(false);
+      });
+
+      it('skips the overnight surcharge when the end time is not after the start time', () => {
+        const backwards = bookingService.calculateFees(2, 'standard', null, {
+          startDate: '2026-11-04',
+          startTime: '06:00',
+          endDate: '2026-11-03',
+          endTime: '22:00',
+        });
+        expect(backwards.isOvernightApplied).toBe(false);
+        expect(backwards.overnightFee).toBe(0);
+      });
+
+      it('accepts a custom overnight window and rounds partial hours up', () => {
+        const fees = bookingService.calculateFees(2.1, 'standard', {
+          id: 'p-overnight',
+          parkingLotId: 'lot-1',
+          version: 1,
+          effectiveFrom: '2026-01-01T00:00:00Z',
+          graceMinutes: 0,
+          roundingMinutes: 30,
+          firstBlockMinutes: 60,
+          firstBlockPrice: 20000,
+          hourlyPrice: 10000,
+          extendedBlockMinutes: 720,
+          extendedBlockPrice: 60000,
+          overnightFee: 40000,
+          overnightStart: '23:00',
+          overnightEnd: '05:00',
+          monthlyFee: 1500000,
+          maxDynamicMultiplier: 1.5,
+        }, {
+          startDate: '2026-11-03',
+          startTime: '23:30',
+          endDate: '2026-11-04',
+          endTime: '05:30',
+        });
+        expect(fees.isOvernightApplied).toBe(true);
+        expect(fees.overnightFee).toBe(40000);
+      });
+
+      it('falls back to parsing hour:minute parts when the full date-time is unreadable', () => {
+        expect(bookingService.calculateDurationHoursWithDates('2026-13-45', '08:00', '2026-13-45', '10:00')).toBe(2);
+        expect(bookingService.calculateDurationHoursWithDates('2026-11-20', '10:00', '2026-11-20', '09:00')).toBe(0.25);
+        expect(bookingService.calculateDurationHoursWithDates('', '', '', '')).toBe(0.25);
+      });
+
+      it('returns the quantity-based fee for a monthly booking without a discount', () => {
+        const monthly = bookingService.calculateFees(720, 'standard', {
+          id: 'p-monthly-2',
+          parkingLotId: 'lot-1',
+          version: 1,
+          effectiveFrom: '2026-01-01T00:00:00Z',
+          graceMinutes: 0,
+          roundingMinutes: 15,
+          firstBlockMinutes: 90,
+          firstBlockPrice: 30000,
+          hourlyPrice: 10000,
+          extendedBlockMinutes: 720,
+          extendedBlockPrice: 75000,
+          overnightFee: 50000,
+          overnightStart: '22:00',
+          overnightEnd: '06:00',
+          monthlyFee: 2000000,
+          maxDynamicMultiplier: 1.5,
+        }, undefined, 'monthly');
+        expect(monthly.totalFee).toBe(2000000);
+        expect(monthly.hourlyRate).toBe(0);
+        expect(monthly.isOvernightApplied).toBe(false);
+      });
+    });
+
+    describe('status, refund and fee helpers with unusual input', () => {
+      it('treats non-finite interval bounds as no overlap', () => {
+        expect(doTimeIntervalsOverlap(Number.NaN, 10, 0, 10)).toBe(false);
+        expect(doTimeIntervalsOverlap(0, Number.POSITIVE_INFINITY, 0, 10)).toBe(false);
+      });
+
+      it('falls back to pending_payment for an unrecognised backend status', () => {
+        const booking = toBooking({
+          id: 'res-unknown',
+          reservationCode: 'RES-UNKNOWN',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T02:00:00Z',
+          endTime: '2026-11-20T05:00:00Z',
+          status: 'SomethingNew',
+          totalAmount: 50000,
+        });
+        expect(booking.status).toBe('pending_payment');
+        expect(booking.paymentStatus).toBe('unpaid');
+      });
+
+      it('falls back to pending_payment when the backend sends no status at all', () => {
+        const booking = toBooking({
+          id: 'res-no-status',
+          reservationCode: 'RES-NOSTATUS',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T02:00:00Z',
+          endTime: '2026-11-20T05:00:00Z',
+          totalAmount: 50000,
+        } as BackendReservationDto);
+        expect(booking.status).toBe('pending_payment');
+        expect(booking.paymentStatus).toBe('unpaid');
+      });
+
+      it('keeps a confirmed cancellation paid when it has no cancelled time to judge the refund by', () => {
+        const booking = toBooking({
+          id: 'res-cancel-legacy',
+          reservationCode: 'RES-CLEGACY',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T12:00:00Z',
+          endTime: '2026-11-20T15:00:00Z',
+          status: 'Cancelled',
+          totalAmount: 50000,
+          confirmedAt: '2026-11-20T06:00:00Z',
+        });
+        expect(booking.cancellationRefundPercent).toBe(0);
+        expect(booking.paymentStatus).toBe('paid');
+      });
+
+      it('derives a full refund for a confirmed cancellation made more than an hour before start', () => {
+        const booking = toBooking({
+          id: 'res-cancel-early',
+          reservationCode: 'RES-CEARLY',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T12:00:00Z',
+          endTime: '2026-11-20T15:00:00Z',
+          status: 'Cancelled',
+          totalAmount: 50000,
+          confirmedAt: '2026-11-20T06:00:00Z',
+          cancelledAt: '2026-11-20T08:00:00Z',
+        });
+        expect(booking.cancellationRefundPercent).toBe(100);
+        expect(booking.paymentStatus).toBe('refunded');
+      });
+
+      it('marks an unpaid expired booking as refunded when it carries a refund amount', () => {
+        const booking = toBooking({
+          id: 'res-expired-refund',
+          reservationCode: 'RES-EXPREF',
+          parkingLotId: 'lot-1',
+          slotId: 'slot-1',
+          slotCode: 'A-01',
+          plateNumber: '51H-123.45',
+          startTime: '2026-11-20T02:00:00Z',
+          endTime: '2026-11-20T05:00:00Z',
+          status: 'Expired',
+          totalAmount: 50000,
+          refundAmount: 50000,
+        });
+        expect(booking.status).toBe('canceled');
+        expect(booking.paymentStatus).toBe('refunded');
+      });
+
+      it('returns null refund outcomes for bookings that were never cancelled', () => {
+        expect(getPaidCancellationRefundOutcome({
+          status: 'confirmed',
+          paymentStatus: 'paid',
+        } as any)).toBeNull();
+      });
+
+      it('skips the overnight surcharge when the tariff night window cannot be read', () => {
+        const fees = bookingService.calculateFees(8, 'standard', {
+          id: 'p-bad-night',
+          parkingLotId: 'lot-1',
+          version: 1,
+          effectiveFrom: '2026-01-01T00:00:00Z',
+          graceMinutes: 0,
+          roundingMinutes: 15,
+          firstBlockMinutes: 90,
+          firstBlockPrice: 30000,
+          hourlyPrice: 10000,
+          extendedBlockMinutes: 720,
+          extendedBlockPrice: 75000,
+          overnightFee: 50000,
+          overnightStart: 'not-a-time',
+          overnightEnd: '06:00',
+          monthlyFee: 1600000,
+          maxDynamicMultiplier: 1.5,
+        }, {
+          startDate: '2026-11-03',
+          startTime: '22:00',
+          endDate: '2026-11-04',
+          endTime: '06:00',
+        });
+        expect(fees.isOvernightApplied).toBe(false);
+        expect(fees.overnightFee).toBe(0);
+      });
+
+      it('counts an overnight stay whose night window does not cross midnight', () => {
+        const fees = bookingService.calculateFees(4, 'standard', {
+          id: 'p-early-night',
+          parkingLotId: 'lot-1',
+          version: 1,
+          effectiveFrom: '2026-01-01T00:00:00Z',
+          graceMinutes: 0,
+          roundingMinutes: 15,
+          firstBlockMinutes: 90,
+          firstBlockPrice: 30000,
+          hourlyPrice: 10000,
+          extendedBlockMinutes: 720,
+          extendedBlockPrice: 75000,
+          overnightFee: 20000,
+          overnightStart: '00:00',
+          overnightEnd: '05:00',
+          monthlyFee: 1600000,
+          maxDynamicMultiplier: 1.5,
+        }, {
+          startDate: '2026-11-03',
+          startTime: '01:00',
+          endDate: '2026-11-03',
+          endTime: '04:00',
+        });
+        expect(fees.isOvernightApplied).toBe(true);
+        expect(fees.overnightFee).toBe(20000);
+      });
+
+      it('ignores date parameters whose time part is not HH:mm', () => {
+        const fees = bookingService.calculateFees(2, 'standard', null, {
+          startDate: '2026/11/03',
+          startTime: '10:00',
+          endDate: '2026/11/03',
+          endTime: '12:00',
+        });
+        expect(fees.estimatedParkingFee).toBe(40000);
+      });
+
+      it('falls back to the minimum duration when only the date-time is unreadable', () => {
+        expect(bookingService.calculateDurationHoursWithDates('2026-13-45', 'ab:00', '2026-13-45', '12:00')).toBe(0.25);
+      });
+
+      it('defaults the times of a booking that omits them', async () => {
+        const postSpy = vi.spyOn(bookingApiClient, 'post').mockResolvedValueOnce({
+          success: true,
+          message: 'Created',
+          data: {
+            id: 'res-default-times',
+            reservationCode: 'RES-DEFAULTS',
+            parkingLotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
+            slotId: 'slot-auto',
+            slotCode: 'A-09',
+            plateNumber: '51H-999.99',
+            startTime: '2026-11-20T02:00:00Z',
+            endTime: '2026-11-20T05:00:00Z',
+            status: 'Pending',
+            totalAmount: 50000,
+          },
+        });
+
+        await bookingService.createBooking({
+          lotId: '7ff6456d-4d25-4e80-84a0-5b4a4bf11659',
+          slotCode: '',
+          vehicleId: 'veh-1',
+          licensePlate: '51H-999.99',
+          date: '2026-11-20',
+        } as any);
+
+        const body = postSpy.mock.calls[0][1] as { startTime: string; endTime: string };
+        expect(new Date(body.startTime).getHours()).toBe(9);
+        expect(new Date(body.endTime).getHours()).toBe(12);
+      });
+
+      it('drops an unknown status filter instead of guessing a backend value', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: { items: [], totalCount: 0 },
+        } as any);
+
+        await bookingService.getMyBookings({ status: 'weird' as any });
+
+        expect(getSpy.mock.calls[0][0]).toBe('/reservations/mine');
+      });
+
+      it('fills the paging defaults of an empty history reply when no filter paging was sent', async () => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: false,
+          message: 'no body',
+          data: undefined,
+        } as any);
+
+        const res = await bookingService.getMyBookings({ status: 'confirmed' });
+
+        expect(res).toEqual({ items: [], totalCount: 0, page: 1, pageSize: 10, totalPages: 0 });
+      });
+
+      it('handles a history reply that omits items and total count', async () => {
+        vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: { page: 1, pageSize: 10 } as any,
+        });
+
+        const res = await bookingService.getMyBookings();
+
+        expect(res.items).toEqual([]);
+        expect(res.totalCount).toBe(0);
+        expect(res.totalPages).toBe(0);
+      });
+
+      it('sends a staff lookup with neither a code nor a plate as a plain lot query', async () => {
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: [],
+        });
+
+        expect(await bookingService.lookupReservations('lot-1', {})).toEqual([]);
+        expect(getSpy.mock.calls[0][0]).toBe('/reservations/lookup?lotId=lot-1');
       });
     });
   });

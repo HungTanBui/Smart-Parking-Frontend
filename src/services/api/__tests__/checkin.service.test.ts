@@ -414,4 +414,316 @@ describe('checkinService', () => {
       expect(await checkinService.getSessionDetail('s1')).toBeNull();
     });
   });
+
+  describe('session mapping fallbacks', () => {
+    it('maps a session DTO with legacy date fields and no total amount', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockResolvedValue({
+        success: true,
+        message: '',
+        data: {
+          id: 's-legacy',
+          entryLicensePlate: '51K-123.45',
+          slotCode: 'A-01',
+          status: 'Active',
+          checkInDate: '2026-11-11',
+          checkInTime: '08:00',
+          checkOutDate: '2026-11-11',
+          checkOutTime: '10:00',
+          totalDuration: '2h',
+          entryConfidence: 91,
+          entryFullImageUrl: '',
+        },
+      } as never);
+
+      const res = await checkinService.lookupActiveSessionByPlate('51K-123.45', 'lot-1');
+
+      expect(res?.checkInDate).toBe('2026-11-11');
+      expect(res?.checkInTime).toBe('08:00');
+      expect(res?.checkOutDate).toBe('2026-11-11');
+      expect(res?.checkOutTime).toBe('10:00');
+      expect(res?.totalFee).toBe(0);
+      expect(res?.peakSurchargeVnd).toBeUndefined();
+      expect(res?.peakLines).toBeUndefined();
+    });
+
+    it('maps peak fields of a session DTO that has them', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockResolvedValue({
+        success: true,
+        message: '',
+        data: {
+          ...sessionDto,
+          peakSurchargeVnd: 7000,
+          peakLines: [{ kind: 'Peak', label: 'Cao điểm', start: '2026-11-11T01:00:00Z', end: '2026-11-11T02:00:00Z', scheduleStart: '08:00', scheduleEnd: '09:00', minutes: 60, multiplier: 1.2, amount: 7000 }],
+        },
+      } as never);
+
+      const res = await checkinService.lookupActiveSessionByPlate('51K-123.45', 'lot-1');
+
+      expect(res?.peakSurchargeVnd).toBe(7000);
+      expect(res?.peakLines).toHaveLength(1);
+    });
+
+    it('looks a session up without a lot id when the lane has no lot selected', async () => {
+      const getSpy = vi.spyOn(sessionApiClient, 'get').mockResolvedValue({
+        success: true,
+        message: '',
+        data: sessionDto,
+      } as never);
+
+      await checkinService.lookupActiveSessionByTicket('A1B2C3');
+      await checkinService.lookupActiveSessionBySlot('A-01');
+      await checkinService.lookupActiveSessionByPlate('51K-123.45');
+
+      expect(getSpy.mock.calls[0][0]).toBe('/api/v1/sessions/active-lookup?ticket=A1B2C3');
+      expect(getSpy.mock.calls[1][0]).toBe('/api/v1/sessions/active-lookup?slotCode=A-01');
+      expect(getSpy.mock.calls[2][0]).toBe('/api/v1/sessions/active-lookup?plate=51K-123.45');
+    });
+
+    it('returns null when a lookup succeeds without a session', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockResolvedValue({ success: true, message: '', data: null } as never);
+
+      expect(await checkinService.lookupActiveSessionByPlate('51K-123.45', 'lot-1')).toBeNull();
+      expect(await checkinService.lookupActiveSessionByTicket('A1B2C3', 'lot-1')).toBeNull();
+      expect(await checkinService.lookupActiveSessionBySlot('A-01', 'lot-1')).toBeNull();
+    });
+
+    it('gets a detail session without peak lines as-is', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { id: 's2', totalFeeVnd: 25000 },
+      } as never);
+
+      expect(await checkinService.getSessionDetail('s2')).toEqual({ id: 's2', totalFeeVnd: 25000 });
+    });
+  });
+
+  describe('check-in and check-out request details', () => {
+    it('sends a full image data URL on check-in when no file is uploaded', async () => {
+      const postSpy = vi.spyOn(sessionApiClient, 'post').mockResolvedValue({
+        success: true,
+        message: '',
+        data: undefined,
+      } as never);
+
+      const res = await checkinService.confirmCheckIn({
+        licensePlate: '51K-123.45',
+        checkInTime: '08:00',
+        assignedSlot: 'A-01',
+        confidence: 90,
+        imageUrl: 'data:image/jpeg;base64,full',
+        lotId: 'lot-1',
+      });
+
+      const form = postSpy.mock.calls[0][1] as FormData;
+      expect(form.get('fullImageDataUrl')).toBe('data:image/jpeg;base64,full');
+      expect(form.has('fullImage')).toBe(false);
+      expect(form.get('lotId')).toBe('lot-1');
+      expect(res.session).toBeUndefined();
+      expect(res.message).toBe('Đã cho xe 51K-123.45 vào bãi');
+    });
+
+    it('reports a non-ApiError exception on check-in as a network problem', async () => {
+      vi.spyOn(sessionApiClient, 'post').mockRejectedValue(new Error('boom'));
+      const res = await checkinService.confirmCheckIn({
+        licensePlate: '51K-123.45',
+        checkInTime: '08:00',
+        assignedSlot: 'A-01',
+        confidence: 90,
+      });
+      expect(res).toEqual({
+        success: false,
+        message: 'Không kết nối được hệ thống, chưa ghi nhận xe vào. Vui lòng thử lại.',
+      });
+    });
+
+    it('keeps the server message for an HTTP error on check-in', async () => {
+      vi.spyOn(sessionApiClient, 'post').mockRejectedValue(new ApiError('Ô đỗ không còn trống.', 409));
+      const res = await checkinService.confirmCheckIn({
+        licensePlate: '51K-123.45',
+        checkInTime: '08:00',
+        assignedSlot: 'A-01',
+        confidence: 90,
+      });
+      expect(res).toEqual({ success: false, message: 'Ô đỗ không còn trống.' });
+    });
+
+    it('sends the cropped plate image and skips the optional fields a lane does not fill', async () => {
+      const postSpy = vi.spyOn(sessionApiClient, 'post').mockResolvedValue({
+        success: true,
+        message: 'ok',
+        data: undefined,
+      } as never);
+
+      await checkinService.confirmCheckOut({
+        entryLicensePlate: '51K-123.45',
+        exitLicensePlate: '51K-123.45',
+        checkInTime: 'x',
+        checkOutTime: 'y',
+        croppedPlateUrl: 'data:image/jpeg;base64,crop',
+        lostTicketReason: '   ',
+      });
+
+      const form = postSpy.mock.calls[0][1] as FormData;
+      expect(form.get('croppedPlateDataUrl')).toBe('data:image/jpeg;base64,crop');
+      expect(form.has('lostTicketReason')).toBe(false);
+      expect(form.has('staffName')).toBe(false);
+      expect(form.has('assignedSlot')).toBe(false);
+      expect(form.has('lotId')).toBe(false);
+      expect(form.get('confidence')).toBe('0');
+    });
+
+    it('falls back to the generic checkout message when the backend sends none', async () => {
+      vi.spyOn(sessionApiClient, 'post').mockResolvedValue({
+        success: true,
+        message: '',
+        data: undefined,
+      } as never);
+      const res = await checkinService.confirmCheckOut(checkoutPayload);
+      expect(res.message).toBe('Đã cho xe 51K-123.45 ra bãi');
+      expect(res.session).toBeUndefined();
+    });
+  });
+
+  describe('history and detail edge cases', () => {
+    it('loads history without filters and falls back to a single page when the reply is empty', async () => {
+      const getSpy = vi.spyOn(sessionApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: null,
+      } as never);
+
+      const history = await checkinService.getSessionHistory();
+
+      expect(getSpy.mock.calls[0][0]).toBe('/api/v1/sessions/history');
+      expect(history).toEqual({
+        items: [],
+        totalCount: 0,
+        page: 1,
+        pageNumber: 1,
+        pageSize: 20,
+        totalPages: 1,
+      });
+    });
+
+    it('passes a concrete status filter through to the query', async () => {
+      const getSpy = vi.spyOn(sessionApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { items: [], totalCount: 0, page: 1, pageSize: 20, totalPages: 1 },
+      } as never);
+
+      await checkinService.getSessionHistory({ status: 'Active', lotId: 'lot-1' });
+
+      const url = String(getSpy.mock.calls[0][0]);
+      expect(url).toContain('status=Active');
+      expect(url).toContain('lotId=lot-1');
+    });
+  });
+
+  describe('recognizeVehiclePlate fallbacks', () => {
+    it('labels a booking recognition as a reservation and keeps a zero cockpit fee visible', async () => {
+      vi.spyOn(sessionApiClient, 'post').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          sessionId: 's-2',
+          licensePlate: '51K-123.45',
+          entryLicensePlate: '51K-123.45',
+          reservationId: 'res-1',
+          confidence: 95,
+          fullImageUrl: '',
+          croppedPlateUrl: '',
+          checkInDate: '2026-11-11',
+          checkInTime: '08:00',
+          assignedSlot: 'A-01',
+          totalDuration: '0h',
+          estimatedFee: 0,
+          status: 'valid',
+        },
+      } as never);
+
+      const res = await checkinService.recognizeVehiclePlate(new File(['x'], 'gate.jpg'), 'checkin', 'lot-1');
+
+      expect(res.ticketType).toBe('Đặt trước');
+      expect(res.feeUnavailable).toBe(false);
+      expect(res.peakSurchargeVnd).toBeUndefined();
+      expect(res.peakLines).toBeUndefined();
+    });
+
+    it('throws the default message when the recognition reply carries no body at all', async () => {
+      vi.spyOn(sessionApiClient, 'post').mockResolvedValueOnce({
+        success: false,
+        message: '',
+        data: null,
+      } as never);
+
+      await expect(
+        checkinService.recognizeVehiclePlate(new File(['x'], 'a.jpg'), 'checkin')
+      ).rejects.toThrow('Không nhận diện được biển số.');
+    });
+  });
+
+  describe('uploaded images replace inline data URLs', () => {
+    it('sends the uploaded exit image and skips the inline URL', async () => {
+      const postSpy = vi.spyOn(sessionApiClient, 'post').mockResolvedValue({
+        success: true,
+        message: 'ok',
+        data: undefined,
+      } as never);
+
+      const file = new File(['x'], 'exit.jpg', { type: 'image/jpeg' });
+      await checkinService.confirmCheckOut({
+        ...checkoutPayload,
+        fullImageFile: file,
+        imageUrl: 'data:image/jpeg;base64,ignored',
+      });
+
+      const form = postSpy.mock.calls[0][1] as FormData;
+      expect(form.get('fullImage')).toBe(file);
+      expect(form.has('fullImageDataUrl')).toBe(false);
+    });
+  });
+
+  describe('lookups that return no session body', () => {
+    it('returns null from the booking lookup when the success reply has no data', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: '',
+        data: null,
+      } as never);
+
+      expect(await checkinService.lookupBookingForCheckIn('51K-123.45', 'lot-1')).toBeNull();
+    });
+
+    it('returns null when the session detail reply is empty', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: '',
+        data: null,
+      } as never);
+
+      expect(await checkinService.getSessionDetail('s-empty')).toBeNull();
+    });
+
+    it('keeps the requested page and page size in the history fallback after an error', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockRejectedValueOnce(new Error('down'));
+
+      const history = await checkinService.getSessionHistory({ page: 4, pageSize: 25 });
+
+      expect(history.page).toBe(4);
+      expect(history.pageNumber).toBe(4);
+      expect(history.pageSize).toBe(25);
+    });
+
+    it('defaults to the first page of 20 rows when a filtered history request fails', async () => {
+      vi.spyOn(sessionApiClient, 'get').mockRejectedValueOnce(new Error('down'));
+
+      const history = await checkinService.getSessionHistory({ search: '51K' });
+
+      expect(history.page).toBe(1);
+      expect(history.pageNumber).toBe(1);
+      expect(history.pageSize).toBe(20);
+    });
+  });
 });

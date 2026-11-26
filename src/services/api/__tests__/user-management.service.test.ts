@@ -166,6 +166,215 @@ describe('UserManagementService', () => {
     expect(deleteSpy).not.toHaveBeenCalled();
   });
 
+  describe('current user detection', () => {
+    beforeEach(() => {
+      useUserStore.setState({ userId: null, email: null, userName: '', role: 'admin', isLoggedIn: true });
+    });
+
+    const managedUser = (overrides: Record<string, unknown> = {}) => ({
+      id: 'u-1',
+      email: 'u1@example.com',
+      fullName: 'User One',
+      role: 'user',
+      isActive: true,
+      createdAt: '2026-10-27T00:00:00Z',
+      ...overrides,
+    });
+
+    it('matches the signed-in account by user id regardless of casing', () => {
+      useUserStore.setState({ userId: 'SELF-1' });
+
+      expect(UserManagementService.isCurrentLoggedInUser(managedUser({ id: 'self-1' }) as any)).toBe(true);
+    });
+
+    it('matches the signed-in account by email when the ids differ', () => {
+      useUserStore.setState({ userId: 'other', email: ' Me@Example.com ' });
+
+      expect(UserManagementService.isCurrentLoggedInUser(managedUser({ email: 'ME@example.com' }) as any)).toBe(true);
+    });
+
+    it('matches the signed-in account by display name as a last resort', () => {
+      useUserStore.setState({ userId: 'other', email: 'other@example.com', userName: 'User One' });
+
+      expect(UserManagementService.isCurrentLoggedInUser(managedUser() as any)).toBe(true);
+    });
+
+    it('reports someone else as not the signed-in account', () => {
+      useUserStore.setState({ userId: 'other', email: 'other@example.com', userName: 'Another' });
+
+      expect(UserManagementService.isCurrentLoggedInUser(managedUser() as any)).toBe(false);
+    });
+
+    it('never matches when no account is signed in', () => {
+      useUserStore.setState({ userId: null, email: null, userName: '' });
+
+      expect(UserManagementService.isCurrentLoggedInUser(managedUser({ id: '', email: '', fullName: '' }) as any)).toBe(false);
+    });
+  });
+
+  describe('query defaults', () => {
+    it('clamps a page below one and a zero page size to one', async () => {
+      const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { items: [], page: 1, pageSize: 1, totalCount: 0, totalPages: 0 },
+      });
+
+      await UserManagementService.getUsers({ page: 0, pageSize: 0 });
+
+      expect(getSpy).toHaveBeenCalledWith('/admin/users?page=1&pageSize=1&role=all&status=all');
+    });
+
+    it('ignores a blank search term', async () => {
+      const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { items: [], page: 1, pageSize: 7, totalCount: 0, totalPages: 0 },
+      });
+
+      await UserManagementService.getUsers({ search: '   ' });
+
+      expect(getSpy).toHaveBeenCalledWith(
+        `/admin/users?page=1&pageSize=${DEFAULT_USER_PAGE_SIZE}&role=all&status=all`
+      );
+    });
+
+    it('normalizes unknown and upper-case roles and keeps supported ones', async () => {
+      vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          items: [
+            { id: 'a', email: 'a@x.vn', fullName: 'A', role: 'WIZARD', isActive: true, createdAt: '' },
+            { id: 'b', email: 'b@x.vn', fullName: 'B', role: 'ADMIN', isActive: true, createdAt: '' },
+            { id: 'c', email: 'c@x.vn', fullName: 'C', role: undefined, isActive: true, createdAt: '' },
+            { id: 'd', email: 'd@x.vn', fullName: 'D', role: 'Staff', isActive: true, createdAt: '' },
+          ],
+          page: 1,
+          pageSize: 7,
+          totalCount: 4,
+          totalPages: 1,
+        },
+      });
+
+      const result = await UserManagementService.getUsers();
+
+      expect(result.items.map((u) => u.role)).toEqual(['user', 'admin', 'user', 'staff']);
+    });
+  });
+
+  describe('missing data responses', () => {
+    it('throws the server message when the user list has no data', async () => {
+      vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ success: false, message: 'Server bận' });
+
+      await expect(UserManagementService.getUsers()).rejects.toThrow('Server bận');
+    });
+
+    it('throws a default message when the user list has no data and no message', async () => {
+      vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ success: false, message: '' } as any);
+
+      await expect(UserManagementService.getUsers()).rejects.toThrow(/Không thể tải danh sách tài khoản/);
+    });
+
+    it('throws when the statistics have no data', async () => {
+      vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ success: false, message: 'Lỗi thống kê' });
+
+      await expect(UserManagementService.getStats()).rejects.toThrow('Lỗi thống kê');
+    });
+
+    it('throws when a single user cannot be found', async () => {
+      vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ success: false, message: 'Không có' });
+
+      await expect(UserManagementService.getUserById('u-x')).rejects.toThrow('Không có');
+    });
+
+    it('throws when created user data is missing', async () => {
+      vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ success: false, message: 'Trùng email' });
+
+      await expect(
+        UserManagementService.createUser({
+          fullName: 'Dup',
+          email: 'dup@example.com',
+          password: 'Init@1234',
+          role: 'user',
+        })
+      ).rejects.toThrow('Trùng email');
+    });
+
+    it('falls back to the built-in wording when a response carries no message', async () => {
+      vi.spyOn(apiClient, 'get')
+        .mockResolvedValueOnce({ success: false } as any)
+        .mockResolvedValueOnce({ success: false } as any);
+      vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ success: false } as any);
+      vi.spyOn(apiClient, 'patch')
+        .mockResolvedValueOnce({ success: false } as any)
+        .mockResolvedValueOnce({ success: false } as any);
+
+      await expect(UserManagementService.getStats()).rejects.toThrow(/Không thể tải thống kê tài khoản/);
+      await expect(UserManagementService.getUserById('u-x')).rejects.toThrow(/Không tìm thấy thông tin tài khoản/);
+      await expect(
+        UserManagementService.createUser({ fullName: 'A', email: 'a@x.vn', password: 'Init@1234', role: 'user' })
+      ).rejects.toThrow(/Không thể tạo tài khoản mới/);
+      await expect(UserManagementService.updateUserRole('u-3', 'staff', 'lý do')).rejects.toThrow(
+        /Không thể cập nhật vai trò người dùng/
+      );
+      await expect(UserManagementService.toggleUserStatus('u-3', true, 'lý do')).rejects.toThrow(
+        /Không thể cập nhật trạng thái tài khoản/
+      );
+    });
+
+    it('throws when the role update returns no data', async () => {
+      vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({ success: false, message: 'Bị từ chối' });
+
+      await expect(UserManagementService.updateUserRole('u-3', 'staff', 'lý do')).rejects.toThrow('Bị từ chối');
+    });
+
+    it('throws when the status update returns no data', async () => {
+      vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({ success: false, message: 'Bị khóa' });
+
+      await expect(UserManagementService.toggleUserStatus('u-3', true, 'lý do')).rejects.toThrow('Bị khóa');
+    });
+  });
+
+  it('trims supplied fields and keeps a false isActive when creating a user', async () => {
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      success: true,
+      message: 'OK',
+      data: { id: 'u-3', email: 'u3@example.com', fullName: 'User Three', role: 'user', isActive: false, createdAt: '' },
+    });
+
+    const created = await UserManagementService.createUser({
+      fullName: '  User Three  ',
+      email: '  u3@example.com  ',
+      phoneNumber: '  0988  ',
+      password: '  Init@1234  ',
+      role: 'user',
+      isActive: false,
+    });
+
+    expect(postSpy).toHaveBeenCalledWith('/admin/users', {
+      fullName: 'User Three',
+      email: 'u3@example.com',
+      phoneNumber: '0988',
+      role: 'user',
+      isActive: false,
+      password: 'Init@1234',
+    });
+    expect(created.isActive).toBe(false);
+  });
+
+  it('normalizes the role returned when looking a user up', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      success: true,
+      message: 'OK',
+      data: { id: 'u-1', email: 'u1@example.com', fullName: 'User One', role: 'MANAGER', isActive: true, createdAt: '' },
+    });
+
+    const user = await UserManagementService.getUserById('u-1');
+
+    expect(user.role).toBe('manager');
+  });
+
   it('calls DELETE /admin/users/:userId', async () => {
     const deleteSpy = vi.spyOn(apiClient, 'delete').mockResolvedValueOnce({
       success: true,
