@@ -350,7 +350,7 @@ describe('VehiclesPage', () => {
       <MemoryRouter initialEntries={['/vehicles']}>
         <Routes>
           <Route path="/vehicles" element={<VehiclesPage />} />
-          <Route path="/lots/:lotId/map" element={<div data-testid="lot-map">lot-42 map</div>} />
+          <Route path="/lots/lot-42/map" element={<div data-testid="lot-map">lot-42 map</div>} />
         </Routes>
       </MemoryRouter>
     );

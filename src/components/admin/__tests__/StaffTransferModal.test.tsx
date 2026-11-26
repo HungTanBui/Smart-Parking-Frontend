@@ -25,7 +25,7 @@ const staffList: StaffUserItem[] = [
     phoneNumber: '0901112222',
     status: true,
     roleName: 'Staff',
-    createdAt: '2026-10-01T00:00:00Z',
+    createdAt: '2026-10-01T12:00:00Z',
   },
   {
     userId: 'st-2',
@@ -45,7 +45,7 @@ const assignments: StaffAssignmentItem[] = [
     parkingLotId: 'lot-1',
     lotName: 'Bãi Trung Tâm',
     lotCode: 'LOT-1',
-    assignedFrom: '2026-10-01T00:00:00Z',
+    assignedFrom: '2026-10-01T12:00:00Z',
     isActive: true,
   },
 ];

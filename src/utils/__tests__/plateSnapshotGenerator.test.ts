@@ -147,7 +147,7 @@ describe('plateSnapshotGenerator', () => {
       expect(exitFile.name).toBe('sim-checkout-unknown.jpg');
     });
 
-    it('falls back to minimal JPEG when canvas.toBlob returns null or throws', async () => {
+    it('falls back to minimal JPEG when the canvas cannot be used', async () => {
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
         throw new Error('canvas unsupported');
       });

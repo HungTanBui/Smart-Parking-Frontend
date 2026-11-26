@@ -1,4 +1,5 @@
 @echo off
+setlocal
 title Smart Parking FE - Unit Test and Code Coverage
 echo =====================================================================
 echo    SMART PARKING FRONTEND - UNIT TEST + COVERAGE (VITEST, NGUONG 92%%)
@@ -6,16 +7,20 @@ echo =====================================================================
 echo.
 rem Cach dung: test-coverage.bat [duong-dan-node.exe]
 rem Vitest + jsdom can Node 24 tro len (Node 22 bi loi undici/jsdom).
-rem Thu tu chon Node: tham so 1, bien moi truong NODE24, D:\smart-parking\tools\node24, roi node tren PATH.
+rem Thu tu chon Node: tham so 1, bien moi truong NODE24, roi node tren PATH.
 
 cd /d "%~dp0"
 
-set NODE_EXE=%~1
-if "%NODE_EXE%"=="" if not "%NODE24%"=="" set NODE_EXE=%NODE24%
-if "%NODE_EXE%"=="" if exist "D:\smart-parking\tools\node24\node_modules\node\bin\node.exe" set NODE_EXE=D:\smart-parking\tools\node24\node_modules\node\bin\node.exe
-if "%NODE_EXE%"=="" set NODE_EXE=node
+set "NODE_EXE=%~1"
+if not defined NODE_EXE if defined NODE24 set "NODE_EXE=%NODE24:"=%"
+if not defined NODE_EXE set "NODE_EXE=node"
 
 echo [1/3] Kiem tra Node (%NODE_EXE%)...
+"%NODE_EXE%" --version >nul 2>&1
+if errorlevel 1 (
+    echo [LOI] Khong chay duoc Node "%NODE_EXE%". Cai Node 24 hoac truyen duong dan node.exe vao tham so 1.
+    exit /b 1
+)
 "%NODE_EXE%" -e "process.exit(Number(process.versions.node.split('.')[0]) >= 24 ? 0 : 1)"
 if %ERRORLEVEL% NEQ 0 (
     echo [CANH BAO] Node dang dung nho hon 24, test giao dien co the loi. Truyen duong dan node 24 vao tham so 1.

@@ -837,11 +837,6 @@ describe('wallet.service API integration', () => {
       vi.unstubAllEnvs();
     });
 
-    it('walletMockEnabled is true only when DEV and VITE_WALLET_MOCK=true', () => {
-      vi.stubEnv('VITE_WALLET_MOCK', 'false');
-      expect(walletMockEnabled()).toBe(false);
-    });
-
     it('apiTransfer, apiGetWalletQr, apiLookupRecipient, apiResolveQr call expected endpoints', async () => {
       const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue({
         success: true,

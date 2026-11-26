@@ -764,7 +764,7 @@ describe('useUserStore and role helpers', () => {
       expect(extractRoleFromJwt(makeJwt({ roles: [] }))).toBeNull();
     });
 
-    it('reports empty role strings as neither user nor guest', () => {
+    it('treats an empty role string as a guest, not a user', () => {
       // Act & Assert
       expect(isUserRole('')).toBe(false);
       expect(isUserRole(null)).toBe(false);
