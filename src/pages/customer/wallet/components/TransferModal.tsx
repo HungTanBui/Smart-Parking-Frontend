@@ -90,6 +90,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
     setRecipientName('');
     setAmountStr('');
     setNote('');
+    setPin('');
     onClose();
   };
 

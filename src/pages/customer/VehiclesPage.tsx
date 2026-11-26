@@ -962,7 +962,7 @@ export const VehiclesPage: React.FC = () => {
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => navigate('/lots/lot-central/map')}
+                                onClick={() => navigate(`/lots/${selectedVehicle.activeParking!.lotId}/map`)}
                                 className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Navigation className="size-3.5" />
