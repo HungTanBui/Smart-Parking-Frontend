@@ -38,7 +38,7 @@ export function CheckoutPaymentMethods({
           onClick={() => setPaymentMethod('payos')}
           className={`p-4 rounded-xl border-2 transition-all cursor-pointer focus-within:ring-2 focus-within:ring-[var(--primary)] ${paymentMethod === 'payos'
             ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/25'
-            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-slate-300'
+            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-[var(--border-hover)]'
             }`}
         >
           <div className="flex items-start gap-3">
@@ -75,7 +75,7 @@ export function CheckoutPaymentMethods({
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  <span className="text-sm sm:text-base font-bold text-[var(--text-main)]">
                     VietQR
                   </span>
                   <img
@@ -118,7 +118,7 @@ export function CheckoutPaymentMethods({
           onClick={() => setPaymentMethod('vnpay')}
           className={`p-4 rounded-xl border-2 transition-all cursor-pointer focus-within:ring-2 focus-within:ring-[var(--primary)] ${paymentMethod === 'vnpay'
             ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/25'
-            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-slate-300'
+            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-[var(--border-hover)]'
             }`}
         >
           <div className="flex items-center justify-between gap-3">
@@ -147,7 +147,7 @@ export function CheckoutPaymentMethods({
                   {paymentMethod === 'vnpay' && <div className="w-2 h-2 rounded-full bg-[var(--on-primary)]" />}
               </div>
               <div className="min-w-0">
-                <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                <div className="text-sm sm:text-base font-bold text-[var(--text-main)]">
                   VNPay (Thẻ ATM &amp; Quốc tế)
                 </div>
                 <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
@@ -172,7 +172,7 @@ export function CheckoutPaymentMethods({
           onClick={() => setPaymentMethod('wallet')}
           className={`p-4 rounded-xl border-2 transition-all cursor-pointer focus-within:ring-2 focus-within:ring-[var(--primary)] ${paymentMethod === 'wallet'
             ? 'border-[var(--primary)] bg-[var(--primary)]/5 ring-1 ring-[var(--primary)]/25'
-            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-slate-300'
+            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/30 hover:border-[var(--border-hover)]'
             }`}
         >
           <div className="flex items-center justify-between gap-3">
@@ -202,7 +202,7 @@ export function CheckoutPaymentMethods({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  <span className="text-sm sm:text-base font-bold text-[var(--text-main)]">
                     SPACEIN PAY (Ví điện tử)
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-semibold">
@@ -211,7 +211,7 @@ export function CheckoutPaymentMethods({
                 </div>
                 <div className="text-xs text-[var(--text-muted)] mt-0.5 flex items-center gap-2 flex-wrap">
                   <span>Số dư ví:</span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
+                  <span className="font-bold text-[var(--text-main)] tabular-nums">
                     {wallet ? `${wallet.balance.toLocaleString('vi-VN')} ₫` : '...'}
                   </span>
                   {walletUnavailableMessage && !missingAmount ? (

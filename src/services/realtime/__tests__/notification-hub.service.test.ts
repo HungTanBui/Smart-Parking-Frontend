@@ -42,11 +42,11 @@ vi.mock('@microsoft/signalr', () => ({
   },
 }));
 
-vi.mock('../../api/notification.service', () => ({
-  notificationService: { getUnreadCount: vi.fn() },
+vi.mock('../../api/apiClient', () => ({
+  refreshAccessToken: vi.fn(),
 }));
 
-import { notificationService } from '../../api/notification.service';
+import { refreshAccessToken } from '../../api/apiClient';
 import { startNotificationHub, stopNotificationHub, isTokenExpired, hubLogger } from '../notification-hub.service';
 
 const jwt = (exp: number) => `h.${btoa(JSON.stringify({ exp })).replace(/=+$/, '')}.s`;
@@ -95,17 +95,18 @@ describe('notification-hub.service', () => {
   it('accessTokenFactory_WhenTokenValid_ShouldReturnStoredToken', async () => {
     const token = jwt(Math.floor(Date.now() / 1000) + 600);
     localStorage.setItem('spacein_access_token', token);
+    vi.mocked(refreshAccessToken).mockClear();
     await startNotificationHub(handlers);
 
     expect(await hub.options.accessTokenFactory!()).toBe(token);
-    expect(notificationService.getUnreadCount).not.toHaveBeenCalled();
+    expect(refreshAccessToken).not.toHaveBeenCalled();
   });
 
   it('accessTokenFactory_WhenTokenExpired_ShouldTriggerRefreshAndReturnNewToken', async () => {
     localStorage.setItem('spacein_access_token', jwt(1));
-    vi.mocked(notificationService.getUnreadCount).mockImplementation(async () => {
+    vi.mocked(refreshAccessToken).mockImplementation(async () => {
       localStorage.setItem('spacein_access_token', 'fresh');
-      return 0;
+      return 'fresh';
     });
     await startNotificationHub(handlers);
 
@@ -114,7 +115,7 @@ describe('notification-hub.service', () => {
 
   it('accessTokenFactory_WhenRefreshFailsOrNoToken_ShouldNotThrow', async () => {
     localStorage.setItem('spacein_access_token', jwt(1));
-    vi.mocked(notificationService.getUnreadCount).mockRejectedValue(new Error('401'));
+    vi.mocked(refreshAccessToken).mockRejectedValue(new Error('401'));
     await startNotificationHub(handlers);
 
     expect(await hub.options.accessTokenFactory!()).toBe(jwt(1));

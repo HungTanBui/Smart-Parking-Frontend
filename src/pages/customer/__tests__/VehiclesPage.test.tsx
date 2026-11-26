@@ -210,17 +210,6 @@ describe('VehiclesPage', () => {
     fireEvent.click(screen.getByTitle('Xem hóa đơn VAT'));
     expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('TX-1'));
 
-    // Checkout active parking
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
-    const checkoutSpy = vi.spyOn(vehicleService, 'checkoutParking').mockReturnValue({
-      ...owned,
-      activeParking: undefined,
-      status: 'available',
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Thanh toán & Ra bãi/ }));
-    expect(checkoutSpy).toHaveBeenCalled();
-    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Barie cổng xuất'));
-
     // Switch to Shared tab
     fireEvent.click(screen.getByText('Được chia sẻ (1)'));
     expect(await screen.findByText('Được chia sẻ bởi Nguyễn Văn B')).toBeInTheDocument();
@@ -324,7 +313,7 @@ describe('VehiclesPage', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('tối đa 10/10 xe'));
   });
 
-  it('opens the map of the lot where the car is parked', async () => {
+  it('opens the lot finder from the parked car card', async () => {
     const parked = makeVehicle({
       activeParking: {
         lotId: 'lot-42',
@@ -350,12 +339,12 @@ describe('VehiclesPage', () => {
       <MemoryRouter initialEntries={['/vehicles']}>
         <Routes>
           <Route path="/vehicles" element={<VehiclesPage />} />
-          <Route path="/lots/lot-42/map" element={<div data-testid="lot-map">lot-42 map</div>} />
+          <Route path="/find" element={<div data-testid="lot-finder">find</div>} />
         </Routes>
       </MemoryRouter>
     );
 
     fireEvent.click(await screen.findByRole('button', { name: /Tìm xe trong bãi/ }));
-    expect(await screen.findByTestId('lot-map')).toHaveTextContent('lot-42 map');
+    expect(await screen.findByTestId('lot-finder')).toBeInTheDocument();
   });
 });

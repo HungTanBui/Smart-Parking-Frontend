@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { BottomNavigationBar } from '../BottomNavigationBar';
 import { useUserStore } from '@/stores/useUserStore';
@@ -30,7 +30,7 @@ describe('BottomNavigationBar', () => {
   });
 
   it('renders guest navigation tabs when logged out', () => {
-    renderAt('/');
+    renderAt('/find');
 
     const nav = screen.getByTestId('bottom-nav');
     expect(nav).toBeInTheDocument();
@@ -41,6 +41,31 @@ describe('BottomNavigationBar', () => {
     // Booking and Vehicles are hidden for guest
     expect(screen.queryByText('Đặt chỗ')).not.toBeInTheDocument();
     expect(screen.queryByText('Xe')).not.toBeInTheDocument();
+  });
+
+  it('hides completely on the public landing page', () => {
+    renderAt('/');
+    expect(screen.queryByTestId('bottom-nav')).not.toBeInTheDocument();
+    cleanup();
+
+    renderAt('/landing');
+    expect(screen.queryByTestId('bottom-nav')).not.toBeInTheDocument();
+    cleanup();
+
+    act(() => {
+      useUserStore.getState().login({
+        name: 'Nguyen Van A',
+        email: 'user@example.com',
+        role: 'user',
+      });
+    });
+
+    renderAt('/landing');
+    expect(screen.queryByTestId('bottom-nav')).not.toBeInTheDocument();
+    cleanup();
+
+    renderAt('/');
+    expect(screen.getByTestId('bottom-nav')).toBeInTheDocument();
   });
 
   it('renders customer navigation tabs without booking tab when user is signed in', () => {

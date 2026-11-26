@@ -23,7 +23,7 @@ export const isConflictingReservation = (value: unknown): value is ConflictingRe
   && typeof (value as ConflictingReservation).canCancel === 'boolean';
 
 const time = (iso: string) =>
-  new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 
 interface Props {
   conflict: ConflictingReservation;

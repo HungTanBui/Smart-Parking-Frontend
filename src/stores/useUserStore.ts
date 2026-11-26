@@ -6,10 +6,15 @@ import { configureAuth, type SessionEndReason } from '@/services/api/apiClient';
 import { authService } from '@/services/api/auth.service';
 import { useWalletStore } from './useWalletStore';
 import { useNotificationStore } from './useNotificationStore';
+import { usePendingBookingStore } from './usePendingBookingStore';
+import { vehicleService } from '@/services/api/vehicle.service';
 import { clearAllBookingDrafts, purgeLegacyBookingDrafts } from '@/utils/bookingDraft';
 
+const USER_FETCH_TTL_MS = 60_000;
 let inFlightFetchProfile: Promise<void> | null = null;
 let inFlightFetchAssignedLots: Promise<void> | null = null;
+let profileLastFetchedAt = 0;
+let assignedLotsLastFetchedAt = 0;
 
 export type UserRole = 'guest' | 'user' | 'manager' | 'staff' | 'admin' | 'customer';
 
@@ -88,6 +93,27 @@ export const extractEmailFromJwt = (token?: string | null): string | null => {
   const payload = decodeJwtPayload(token);
   if (!payload) return null;
   for (const key of JWT_EMAIL_CLAIM_KEYS) {
+    const val = payload[key];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return null;
+};
+
+/**
+ * Trích xuất userId từ payload của JWT accessToken.
+ */
+export const extractUserIdFromJwt = (token?: string | null): string | null => {
+  const payload = decodeJwtPayload(token);
+  if (!payload) return null;
+  for (const key of [
+    'sub',
+    'nameid',
+    'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier',
+    'userId',
+    'uid',
+  ]) {
     const val = payload[key];
     if (typeof val === 'string' && val.trim()) {
       return val.trim();
@@ -215,8 +241,8 @@ interface UserState {
   setAvatarUrl: (avatarUrl: string | null) => void;
   setIsLoggedIn: (isLoggedIn: boolean) => void;
   setAssignedLots: (lots: AssignedLot[]) => void;
-  fetchProfile: () => Promise<void>;
-  fetchAssignedLots: () => Promise<void>;
+  fetchProfile: (options?: { force?: boolean }) => Promise<void>;
+  fetchAssignedLots: (options?: { force?: boolean }) => Promise<void>;
   login: (userData: {
     userId?: string;
     email?: string;
@@ -242,7 +268,7 @@ const readSessionSnapshot = () => {
   let fullName: string | null = null;
   let email: string | null = null;
   let phoneNumber: string | null = null;
-  let userId: string | null = savedLogin ? 'USR-001' : null;
+  let userId: string | null = savedLogin ? (extractUserIdFromJwt(savedAccessToken) || 'USR-001') : null;
   let role: UserRole = savedLogin ? resolveAuthenticatedRole(undefined, savedAccessToken) : 'guest';
   let avatarUrl: string | null = null;
 
@@ -334,15 +360,20 @@ export const useUserStore = create<UserState>((set) => ({
   setIsLoggedIn: (isLoggedIn) => set({ isLoggedIn }),
   setAssignedLots: (assignedLots) => set({ assignedLots }),
 
-  fetchProfile: async () => {
+  fetchProfile: async (options) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
     if (!token) return;
+    if (!options?.force && profileLastFetchedAt > 0 && Date.now() - profileLastFetchedAt < USER_FETCH_TTL_MS) {
+      return;
+    }
     if (inFlightFetchProfile) return inFlightFetchProfile;
     inFlightFetchProfile = (async () => {
       try {
         const res = await userService.getProfile();
         if (res.data) {
-          const u = res.data as typeof res.data & { role?: string; roleName?: string };
+          profileLastFetchedAt = Date.now();
+          const u = res.data as typeof res.data & { id?: string; userId?: string; role?: string; roleName?: string };
+          const apiUserId = (u.userId || u.id || '').trim() || extractUserIdFromJwt(token);
           const rawRole = u.roleName || u.role;
           const targetRole = rawRole ? resolveAuthenticatedRole(rawRole, null) : undefined;
           let resolvedEmail = resolveUnmaskedEmail(u.email, null, token);
@@ -355,6 +386,7 @@ export const useUserStore = create<UserState>((set) => ({
                 'spacein_user',
                 JSON.stringify({
                   ...parsed,
+                  ...(apiUserId && (!parsed.userId || parsed.userId === 'USR-001') ? { userId: apiUserId } : {}),
                   email: resolvedEmail,
                   phoneNumber: u.phoneNumber?.trim() || null,
                   name: u.fullName || parsed.name,
@@ -366,6 +398,10 @@ export const useUserStore = create<UserState>((set) => ({
             } catch {}
           }
           set((state) => ({
+            userId:
+              apiUserId && (!state.userId || state.userId === 'USR-001')
+                ? apiUserId
+                : state.userId,
             email: resolveUnmaskedEmail(resolvedEmail, state.email, token),
             phoneNumber: u.phoneNumber?.trim() || null,
             userName: u.fullName || state.userName,
@@ -383,14 +419,18 @@ export const useUserStore = create<UserState>((set) => ({
     return inFlightFetchProfile;
   },
 
-  fetchAssignedLots: async () => {
+  fetchAssignedLots: async (options) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('spacein_access_token') : null;
     if (!token) return;
+    if (!options?.force && assignedLotsLastFetchedAt > 0 && Date.now() - assignedLotsLastFetchedAt < USER_FETCH_TTL_MS) {
+      return;
+    }
     if (inFlightFetchAssignedLots) return inFlightFetchAssignedLots;
     inFlightFetchAssignedLots = (async () => {
       try {
         const assignedRes = await staffAssignmentService.getMyAssignedLots();
         if (assignedRes.data?.assignedLots) {
+          assignedLotsLastFetchedAt = Date.now();
           const mappedLots: AssignedLot[] = assignedRes.data.assignedLots.map((l) => ({
             id: l.lotId,
             name: l.lotName,
@@ -416,11 +456,19 @@ export const useUserStore = create<UserState>((set) => ({
 
   login: (userData) => {
     purgeLegacyBookingDrafts();
+    profileLastFetchedAt = 0;
+    assignedLotsLastFetchedAt = 0;
+    useParkingLotStore.getState().setActiveLot(null);
+    useParkingLotStore.getState().setRememberedLotPath(null);
+    useWalletStore.getState().reset();
+    useNotificationStore.getState().reset();
+    usePendingBookingStore?.getState?.()?.clearPendingBooking?.();
+    vehicleService?.resetInMemoryVehicles?.();
     const resolvedEmail = resolveUnmaskedEmail(userData.email, null, userData.accessToken);
     const displayName = userData.fullName || userData.name || (resolvedEmail ? resolvedEmail.split('@')[0] : 'Khách hàng');
     const resolvedFullName = userData.fullName || userData.name || null;
     const targetRole = resolveAuthenticatedRole(userData.role || (userData as any).roleName, userData.accessToken);
-    const resolvedUserId = userData.userId || 'USR-001';
+    const resolvedUserId = userData.userId || extractUserIdFromJwt(userData.accessToken) || 'USR-001';
     const avatarUrl = userData.avatarUrl || null;
 
     if (typeof window !== 'undefined') {
@@ -474,10 +522,14 @@ export const useUserStore = create<UserState>((set) => ({
       localStorage.removeItem('spacein_access_token');
       localStorage.removeItem('spacein_refresh_token');
     }
+    profileLastFetchedAt = 0;
+    assignedLotsLastFetchedAt = 0;
     useParkingLotStore.getState().setActiveLot(null);
     useParkingLotStore.getState().setRememberedLotPath(null);
     useWalletStore.getState().reset();
     useNotificationStore.getState().reset();
+    usePendingBookingStore?.getState?.()?.clearPendingBooking?.();
+    vehicleService?.resetInMemoryVehicles?.();
     set({
       userId: null,
       userName: 'Khách vãng lai',

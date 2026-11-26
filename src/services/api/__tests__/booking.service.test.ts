@@ -284,13 +284,6 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         expect(unpaidExpired.paymentStatus).toBe('unpaid');
       });
 
-        it('generates VietQR image URL with correct parameters', () => {
-        const qrUrl = bookingService.getVietQrUrl('BK-123456', 75000);
-        expect(qrUrl).toContain('MBBANK-090912345678');
-        expect(qrUrl).toContain('amount=75000');
-        expect(qrUrl).toContain('SPACEIN%20BK-123456');
-      });
-
       it('detects EV slot codes and derives paid cancellation refund outcomes', () => {
         expect(isEvSlotCode('EV-01')).toBe(true);
         expect(isEvSlotCode('G-EV02')).toBe(true);

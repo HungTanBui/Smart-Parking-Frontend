@@ -113,6 +113,10 @@ export interface ParkingLotListParams {
  * - /api/v1/manager/parking-lots/... : chủ bãi (Manager) quản lý bãi của mình
  * - /api/v1/admin/parking-lots/... : Admin tạo bãi, giao Manager, ngừng / mở lại
  */
+const _publicFloorsCache = new Map<string, { data: ParkingFloor[]; cachedAt: number }>();
+const _inFlightPublicFloors = new Map<string, Promise<ParkingFloor[]>>();
+const PUBLIC_FLOORS_TTL_MS = import.meta.env.MODE === 'test' ? 0 : 5 * 60_000;
+
 export class ParkingLotService {
   // ==========================================
   // 1. QUẢN LÝ BÃI ĐỖ XE (ParkingLotsController)
@@ -393,15 +397,34 @@ export class ParkingLotService {
 
   /** Loads floor labels through the public read endpoint for customer-facing views. */
   static async getPublicFloors(lotId: string): Promise<ParkingFloor[]> {
-    try {
-      const res = await parkingApiClient.get<ParkingFloor[]>(
-        `/parking-lots/${encodeURIComponent(lotId)}/floors`
-      );
-      return res.data || [];
-    } catch (err) {
-      console.warn(`[ParkingLotService] getPublicFloors(${lotId}) error:`, err);
-      return [];
+    const cacheKey = (lotId || '').trim().toLowerCase();
+    const cached = _publicFloorsCache.get(cacheKey);
+    if (PUBLIC_FLOORS_TTL_MS > 0 && cached && Date.now() - cached.cachedAt < PUBLIC_FLOORS_TTL_MS) {
+      return cached.data;
     }
+    const existing = _inFlightPublicFloors.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+    const pending = (async () => {
+      try {
+        const res = await parkingApiClient.get<ParkingFloor[]>(
+          `/parking-lots/${encodeURIComponent(lotId)}/floors`
+        );
+        const floors = res.data || [];
+        if (floors.length > 0 && PUBLIC_FLOORS_TTL_MS > 0) {
+          _publicFloorsCache.set(cacheKey, { data: floors, cachedAt: Date.now() });
+        }
+        return floors;
+      } catch (err) {
+        console.warn(`[ParkingLotService] getPublicFloors(${lotId}) error:`, err);
+        return [];
+      }
+    })().finally(() => {
+      _inFlightPublicFloors.delete(cacheKey);
+    });
+    _inFlightPublicFloors.set(cacheKey, pending);
+    return pending;
   }
 
   /**

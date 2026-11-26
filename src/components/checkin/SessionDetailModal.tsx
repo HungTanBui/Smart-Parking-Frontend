@@ -441,16 +441,16 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               Thông số chi tiết phiên
             </h3>
 
-            {/* Khung nền trắng với các ô viền đen chỉ chứa nội dung, tiêu đề đặt bên ngoài */}
-            <div className="p-3.5 sm:p-5 rounded-md border border-black bg-white text-slate-900 shadow-xs">
+            {/* Khung nội dung chi tiết phiên gửi xe (hỗ trợ Dark Mode trên màn hình, giữ nền trắng khi in) */}
+            <div className="p-3.5 sm:p-5 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-main)] print:border-black print:bg-white print:text-slate-900 shadow-xs">
               {/* Mã vé & nút sao chép nhanh */}
               <div className="flex flex-col gap-1.5 mb-3.5 sm:mb-4">
-                <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                  <Ticket className="size-3.5 text-black shrink-0" aria-hidden="true" />
+                <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                  <Ticket className="size-3.5 text-[var(--primary)] print:text-black shrink-0" aria-hidden="true" />
                   Mã vé
                 </span>
-                <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center justify-between gap-2">
-                  <span className="font-semibold text-sm sm:text-base text-black tracking-wider tabular-nums truncate">
+                <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center justify-between gap-2">
+                  <span className="font-semibold text-sm sm:text-base text-[var(--text-main)] print:text-black tracking-wider tabular-nums truncate">
                     {data.sessionCode || '--'}
                   </span>
                   {data.sessionCode && (
@@ -459,7 +459,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       onClick={() => void handleCopyTicketCode()}
                       aria-label="Sao chép mã vé"
                       title="Sao chép mã vé"
-                      className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 hover:text-black transition-colors cursor-pointer shrink-0"
+                      className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)] print:hidden transition-colors cursor-pointer shrink-0"
                     >
                       {copied ? (
                         <Check className="size-4 text-[var(--primary)]" aria-hidden="true" />
@@ -474,12 +474,12 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                 {/* 1. Biển số xe vào */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <Car className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Car className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Biển số xe vào
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
-                    <span className="font-semibold text-sm sm:text-base text-black tracking-wider">
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
+                    <span className="font-semibold text-sm sm:text-base text-[var(--text-main)] print:text-black tracking-wider">
                       {data.entryLicensePlate || '--'}
                     </span>
                   </div>
@@ -487,12 +487,12 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 {/* 2. Biển số xe ra */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <Car className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Car className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Biển số xe ra
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
-                    <span className="font-semibold text-sm sm:text-base text-black tracking-wider">
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
+                    <span className="font-semibold text-sm sm:text-base text-[var(--text-main)] print:text-black tracking-wider">
                       {isActive ? '--' : (data.exitLicensePlate || '--')}
                     </span>
                   </div>
@@ -500,12 +500,12 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 {/* 3. Vị trí ô đỗ */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <MapPin className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <MapPin className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Vị trí ô đỗ
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
-                    <span className="font-semibold text-sm sm:text-base text-black">
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
+                    <span className="font-semibold text-sm sm:text-base text-[var(--text-main)] print:text-black">
                       {data.slotCode || '--'}
                     </span>
                   </div>
@@ -513,15 +513,15 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 {/* 4. Thời điểm xe vào */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <Calendar className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Calendar className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Thời điểm xe vào
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center justify-between gap-2">
-                    <span className="font-semibold text-xs sm:text-sm text-black">
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center justify-between gap-2">
+                    <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)] print:text-black">
                       {data.entryTime}
                     </span>
-                    <span className="text-[11px] font-medium text-slate-600">
+                    <span className="text-[11px] font-medium text-[var(--text-muted)] print:text-slate-600">
                       {data.entryDate}
                     </span>
                   </div>
@@ -529,22 +529,22 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 {/* 5. Thời điểm xe ra */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <Calendar className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Calendar className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Thời điểm xe ra
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center justify-between gap-2">
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center justify-between gap-2">
                     {!isActive && data.exitTime && data.exitDate ? (
                       <>
-                        <span className="font-semibold text-xs sm:text-sm text-black">
+                        <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)] print:text-black">
                           {data.exitTime}
                         </span>
-                        <span className="text-[11px] font-medium text-slate-600">
+                        <span className="text-[11px] font-medium text-[var(--text-muted)] print:text-slate-600">
                           {data.exitDate}
                         </span>
                       </>
                     ) : (
-                      <span className="font-medium text-xs sm:text-sm text-slate-500">
+                      <span className="font-medium text-xs sm:text-sm text-[var(--text-dim)] print:text-slate-500">
                         --
                       </span>
                     )}
@@ -553,12 +553,12 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 {/* 6. Tổng thời gian đỗ */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <Clock className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Clock className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Tổng thời gian đỗ
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
-                    <span className="font-semibold text-xs sm:text-sm text-black">
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
+                    <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)] print:text-black">
                       {data.totalDuration || '--'}
                     </span>
                   </div>
@@ -566,12 +566,12 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 {/* 7. Nhân viên trực Làn Vào */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <UserCheck className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <UserCheck className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Nhân viên trực Làn Vào
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
-                    <span className="font-semibold text-xs sm:text-sm text-black truncate" title={displayCheckInStaff}>
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
+                    <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)] print:text-black truncate" title={displayCheckInStaff}>
                       {displayCheckInStaff}
                     </span>
                   </div>
@@ -579,12 +579,12 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 {/* 8. Nhân viên trực Làn Ra */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <UserCheck className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <UserCheck className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Nhân viên trực Làn Ra
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
-                    <span className="font-semibold text-xs sm:text-sm text-black truncate" title={displayCheckOutStaff}>
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
+                    <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)] print:text-black truncate" title={displayCheckOutStaff}>
                       {displayCheckOutStaff}
                     </span>
                   </div>
@@ -592,17 +592,17 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
                 {/* 9. Tổng phí gửi xe */}
                 <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                    <Banknote className="size-3.5 text-black shrink-0" />
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Banknote className="size-3.5 text-[var(--primary)] print:text-black shrink-0" />
                     Tổng phí gửi xe
                   </span>
-                  <div className="h-11 px-3 rounded-md border border-black bg-white flex items-center">
-                    <span className="font-semibold text-sm sm:text-base text-black">
+                  <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
+                    <span className="font-semibold text-sm sm:text-base text-[var(--text-main)] print:text-black">
                       {isActive ? '--' : (data.totalFeeVnd ? `${data.totalFeeVnd.toLocaleString('vi-VN')} ₫` : '0 ₫')}
                     </span>
                   </div>
                   {peakNote && (
-                    <div data-testid="session-peak-surcharge" className="text-[11px] text-slate-700">
+                    <div data-testid="session-peak-surcharge" className="text-[11px] text-[var(--text-muted)] print:text-slate-700">
                       <span className="block font-semibold">
                         {peakNote === 'wholeStay'
                           ? `Phí theo thời gian cả lượt (trước khi trừ trả trước) gồm phụ thu ${peakSurchargeVnd.toLocaleString('vi-VN')} ₫`

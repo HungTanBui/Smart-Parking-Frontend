@@ -175,7 +175,7 @@ describe('PayosReturnPage', () => {
     expect(screen.getByText('179436879062227')).toBeInTheDocument();
   });
 
-  it('falls back to success when status=PAID is in URL even if getPayosPaymentStatus throws network error', async () => {
+  it('shows failed state when getPayosPaymentStatus fails even if status=PAID is in URL query', async () => {
     vi.spyOn(paymentService, 'getPayosPaymentStatus').mockRejectedValue(new Error('Network error'));
 
     render(
@@ -185,7 +185,7 @@ describe('PayosReturnPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId('payos-return-success')).toBeInTheDocument();
+      expect(screen.getByTestId('payos-return-failed')).toBeInTheDocument();
     });
   });
 

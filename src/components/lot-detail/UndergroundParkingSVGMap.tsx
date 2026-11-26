@@ -143,20 +143,20 @@ const UndergroundFloorStaticOverlay = React.memo<UndergroundFloorStaticOverlayPr
       {/* ── Các hộp tiện ích đỉnh (Top Edge - cùng hàng với Dãy A) ── */}
       {/* 1. Phòng PCCC (Góc Tây Bắc - mở rộng to hơn để vừa khít mép bản đồ 2D) */}
       <g transform="translate(-37.8, -27.4)">
-        <rect x="-6.1" y="-2.5" width="12.2" height="5.0" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
-        <text x="0" y="0.5" textAnchor="middle" fill="#000000" fontSize="1.3" fontWeight="bold">Phòng PCCC</text>
+        <rect x="-6.1" y="-2.5" width="12.2" height="5.0" rx="0.6" fill="var(--bg-surface-2)" stroke="var(--border-main)" strokeWidth="0.3" />
+        <text x="0" y="0.5" textAnchor="middle" fill="var(--text-main)" fontSize="1.3" fontWeight="bold">Phòng PCCC</text>
       </g>
 
       {/* 2. Thang máy (Ở giữa - có khoảng gap nhỏ xíu để không bị dính với các ô đỗ A10 và A11) */}
       <g transform="translate(0, -27.4)">
-        <rect x="-3.5" y="-2.5" width="7.0" height="5.0" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
-        <text x="0" y="0.5" textAnchor="middle" fill="#000000" fontSize="1.2" fontWeight="bold">Thang máy</text>
+        <rect x="-3.5" y="-2.5" width="7.0" height="5.0" rx="0.6" fill="var(--bg-surface-2)" stroke="var(--border-main)" strokeWidth="0.3" />
+        <text x="0" y="0.5" textAnchor="middle" fill="var(--text-main)" fontSize="1.2" fontWeight="bold">Thang máy</text>
       </g>
 
       {/* 3. Thang bộ (Góc Đông Bắc - mở rộng to hơn để vừa khít mép bản đồ 2D) */}
       <g transform="translate(37.8, -27.4)">
-        <rect x="-6.1" y="-2.5" width="12.2" height="5.0" rx="0.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.3" />
-        <text x="0" y="0.5" textAnchor="middle" fill="#000000" fontSize="1.3" fontWeight="bold">Thang bộ</text>
+        <rect x="-6.1" y="-2.5" width="12.2" height="5.0" rx="0.6" fill="var(--bg-surface-2)" stroke="var(--border-main)" strokeWidth="0.3" />
+        <text x="0" y="0.5" textAnchor="middle" fill="var(--text-main)" fontSize="1.3" fontWeight="bold">Thang bộ</text>
       </g>
 
       {/* ── Lối vào và EXIT ở hàng F (Chỉ có ở tầng B1 kết nối ra ngoài trời) ── */}

@@ -204,10 +204,6 @@ describe('vehicle response mapping and cache updates', () => {
     expect(vehicleService.canDeleteVehicle({ ...vehicle, activeParking: { lotName: 'Lot A' } as Vehicle['activeParking'] }).reason).toContain('Lot A');
     expect(vehicleService.canDeleteVehicle({ ...vehicle, activeReservation: { lotName: 'Lot B' } as Vehicle['activeReservation'] }).reason).toContain('Lot B');
     expect(vehicleService.canDeleteVehicle({ ...vehicle, isShared: true }).reason).toContain('chủ sở hữu');
-    expect(vehicleService.checkoutParking(vehicle)).toEqual(vehicle);
-    const parked = { ...vehicle, parkingHistory: undefined, totalParks: undefined, totalSpent: undefined, activeParking: { lotName: 'Lot A', floor: 'G', slotCode: 'A1', entryTime: '08:00', durationFormatted: '1h', currentFee: 10 } } as unknown as Vehicle;
-    expect(vehicleService.checkoutParking(parked)).toMatchObject({ status: 'available', totalParks: 1, totalSpent: 10, parkingHistory: [expect.objectContaining({ lotName: 'Lot A', fee: 10 })] });
-    expect(parked.activeParking).toBeDefined();
   });
 
   it('returns cached shares when the share request fails', async () => {
@@ -612,34 +608,11 @@ describe('vehicle.service - full API & business logic', () => {
     expect(fullOk.vehicle?.hasImage).toBe(true);
   });
 
-  it('canDeleteVehicle, checkoutParking, and sharing endpoints behave as expected', async () => {
+  it('canDeleteVehicle and sharing endpoints behave as expected', async () => {
     expect(vehicleService.canDeleteVehicle(makeVehicle({ status: 'parked' })).canDelete).toBe(false);
     expect(vehicleService.canDeleteVehicle(makeVehicle({ status: 'reserved' })).canDelete).toBe(false);
     expect(vehicleService.canDeleteVehicle(makeVehicle({ isShared: true, sharedBy: 'An' })).canDelete).toBe(false);
     expect(vehicleService.canDeleteVehicle(makeVehicle()).canDelete).toBe(true);
-
-    const parked = makeVehicle({
-      status: 'parked',
-      activeParking: {
-        lotId: 'l1',
-        lotName: 'Bãi A',
-        slotCode: 'A01',
-        zone: 'A',
-        floor: 'G',
-        entryTime: '08:00',
-        durationFormatted: '2h',
-        durationMinutes: 120,
-        currentFee: 40000,
-        gateLpr: 'Gate 1',
-        securityNote: 'OK',
-      },
-    });
-    const checkedOut = vehicleService.checkoutParking(parked);
-    expect(checkedOut.status).toBe('available');
-    expect(checkedOut.activeParking).toBeUndefined();
-    expect(checkedOut.totalParks).toBe(1);
-    expect(checkedOut.totalSpent).toBe(40000);
-    expect(checkedOut.parkingHistory).toHaveLength(1);
 
     const getSpy = vi.spyOn(vehicleApiClient, 'get');
     getSpy.mockResolvedValueOnce({

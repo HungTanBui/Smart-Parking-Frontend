@@ -22,6 +22,7 @@ import {
 } from '@/domain/entities/wallet.entity';
 import { paymentApiClient, ApiResponse, ApiError } from './apiClient';
 import { getVnpayReturnUrl } from './paymentReturn';
+import { todayVnDate } from '@/utils/dateTime';
 
 /** The local wallet mock is a dev-only aid: it must never answer for the real backend in a production build. */
 export const walletMockEnabled = (): boolean =>
@@ -829,7 +830,7 @@ export class MockWalletService implements WalletService {
 
     session.status = 'completed';
 
-    const txCode = `WAL-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+    const txCode = `WAL-${todayVnDate().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     const tx: WalletTransaction = {
       id: `tx-${Date.now()}`,
       code: txCode,
@@ -912,7 +913,7 @@ export class MockWalletService implements WalletService {
     const earnedPoints = Math.max(1, Math.floor(input.amount / 20000));
     this.wallet.points += earnedPoints;
 
-    const txCode = `WAL-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+    const txCode = `WAL-${todayVnDate().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     const tx: WalletTransaction = {
       id: `tx-${Date.now()}`,
       code: txCode,
@@ -955,7 +956,7 @@ export class MockWalletService implements WalletService {
     this.wallet.balance += refundAmount;
     this.wallet.withdrawableBalance += refundAmount;
 
-    const txCode = `WAL-REF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+    const txCode = `WAL-REF-${todayVnDate().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     const tx: WalletTransaction = {
       id: `tx-ref-${Date.now()}`,
       code: txCode,
@@ -1007,7 +1008,7 @@ export class MockWalletService implements WalletService {
     this.wallet.balance -= input.amount;
     this.wallet.withdrawableBalance -= input.amount;
 
-    const txCode = `WAL-WD-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+    const txCode = `WAL-WD-${todayVnDate().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     const tx: WalletTransaction = {
       id: `tx-wd-${Date.now()}`,
       code: txCode,
@@ -1056,7 +1057,7 @@ export class MockWalletService implements WalletService {
     this.wallet.balance -= input.amount;
     this.wallet.withdrawableBalance = Math.max(0, this.wallet.withdrawableBalance - input.amount);
 
-    const txCode = `WAL-TF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+    const txCode = `WAL-TF-${todayVnDate().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     const tx: WalletTransaction = {
       id: `tx-tf-${Date.now()}`,
       code: txCode,
@@ -1114,7 +1115,7 @@ export class MockWalletService implements WalletService {
     this.wallet.points -= points;
     this.wallet.balance += addedBonus;
 
-    const txCode = `WAL-REW-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+    const txCode = `WAL-REW-${todayVnDate().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     const tx: WalletTransaction = {
       id: `tx-rew-${Date.now()}`,
       code: txCode,
@@ -1218,13 +1219,34 @@ export class MockWalletService implements WalletService {
   }
 }
 
+const HIDE_BALANCE_STORAGE_KEY = 'spacein_wallet_hide_balance';
+
+const readHideBalancePref = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(HIDE_BALANCE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+
+const writeHideBalancePref = (hide: boolean): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(HIDE_BALANCE_STORAGE_KEY, hide ? 'true' : 'false');
+  } catch {
+    // Ignore storage access errors
+  }
+};
+
 /**
  * Cài đặt ApiWalletService kết nối trực tiếp các endpoint Backend của SmartParking.Payment.API
- * Fallback thông minh sang MockWalletService khi không có kết nối hoặc trong môi trường test độc lập.
+ * Chỉ dùng MockWalletService khi `walletMockEnabled()` bật (dev mode).
  */
 export class ApiWalletService implements WalletService {
   private mockService: MockWalletService;
   private pendingSessions: Map<string, TopupSession> = new Map();
+  private lastWalletInfo: WalletInfo | null = null;
 
   constructor(mockService?: MockWalletService) {
     this.mockService = mockService || new MockWalletService();
@@ -1289,8 +1311,13 @@ export class ApiWalletService implements WalletService {
   public async apiSetPin(data: SetWalletPinRequest): Promise<ApiResponse<object | null>> {
     try {
       const res = await paymentApiClient.post<object | null>('/wallet/pin', data);
-      this.mockService.wallet.hasPin = true;
-      this.mockService.saveToStorage();
+      if (this.lastWalletInfo) {
+        this.lastWalletInfo = { ...this.lastWalletInfo, hasPin: true };
+      }
+      if (walletMockEnabled()) {
+        this.mockService.wallet.hasPin = true;
+        this.mockService.saveToStorage();
+      }
       return res;
     } catch (err: any) {
       if (err instanceof ApiError && err.status) {
@@ -1386,7 +1413,13 @@ export class ApiWalletService implements WalletService {
   }
 
   public async getTransactionById(id: string): Promise<WalletResult<WalletTransaction>> {
-    return this.mockService.getTransactionById(id);
+    if (walletMockEnabled()) {
+      return this.mockService.getTransactionById(id);
+    }
+    return {
+      ok: false,
+      error: { code: 'UNKNOWN', message: 'Không tìm thấy chi tiết giao dịch.' },
+    };
   }
 
   public async initiateTopup(input: TopupInput): Promise<WalletResult<TopupSession>> {
@@ -1427,13 +1460,13 @@ export class ApiWalletService implements WalletService {
     } catch (err) {
       if (!walletMockEnabled()) return walletUnavailable(err);
     }
-    return this.mockService.initiateTopup(input);
+    return walletMockEnabled() ? this.mockService.initiateTopup(input) : walletUnavailable();
   }
 
   public async getTopup(sessionId: string): Promise<WalletResult<TopupSession>> {
     const session = this.pendingSessions.get(sessionId);
     if (session) return { ok: true, data: session };
-    return this.mockService.getTopup(sessionId);
+    return walletMockEnabled() ? this.mockService.getTopup(sessionId) : walletUnavailable();
   }
 
   /**
@@ -1500,9 +1533,11 @@ export class ApiWalletService implements WalletService {
             plateNumber: input.plateNumber,
             paymentMethod: 'Ví SPACEIN',
           };
-          this.mockService.wallet.balance = tx.balanceAfter;
-          this.mockService.transactions.unshift(tx);
-          this.mockService.saveToStorage();
+          if (walletMockEnabled()) {
+            this.mockService.wallet.balance = tx.balanceAfter;
+            this.mockService.transactions.unshift(tx);
+            this.mockService.saveToStorage();
+          }
           return { ok: true, data: tx };
         }
       } catch (err: any) {
@@ -1559,9 +1594,11 @@ export class ApiWalletService implements WalletService {
           timestamp: data.createdAt,
           paymentMethod: `${data.bankName} - ${data.bankAccountNumber}`,
         };
-        this.mockService.wallet.balance = tx.balanceAfter;
-        this.mockService.transactions.unshift(tx);
-        this.mockService.saveToStorage();
+        if (walletMockEnabled()) {
+          this.mockService.wallet.balance = tx.balanceAfter;
+          this.mockService.transactions.unshift(tx);
+          this.mockService.saveToStorage();
+        }
         return { ok: true, data: tx };
       }
     } catch (err: any) {
@@ -1601,9 +1638,11 @@ export class ApiWalletService implements WalletService {
           timestamp: data.createdAt,
           paymentMethod: 'Ví SPACEIN',
         };
-        this.mockService.wallet.balance = tx.balanceAfter;
-        this.mockService.transactions.unshift(tx);
-        this.mockService.saveToStorage();
+        if (walletMockEnabled()) {
+          this.mockService.wallet.balance = tx.balanceAfter;
+          this.mockService.transactions.unshift(tx);
+          this.mockService.saveToStorage();
+        }
         return { ok: true, data: tx };
       }
     } catch (err: any) {
@@ -1647,9 +1686,16 @@ export class ApiWalletService implements WalletService {
 
   public async setLimits(limits: WalletLimits): Promise<WalletResult<WalletInfo>> {
     try {
-      const currentThreshold = this.mockService.wallet.lowBalanceThreshold ?? 50000;
+      let currentThreshold = this.lastWalletInfo?.lowBalanceThreshold;
+      if (currentThreshold === undefined && !walletMockEnabled()) {
+        const current = await this.getWallet();
+        if (current.ok) currentThreshold = current.data.lowBalanceThreshold;
+      }
+      if (currentThreshold === undefined && walletMockEnabled()) {
+        currentThreshold = this.mockService.wallet.lowBalanceThreshold;
+      }
       const res = await this.apiUpdateSettings({
-        lowBalanceAlertThreshold: currentThreshold,
+        lowBalanceAlertThreshold: currentThreshold ?? 50000,
         pinFreePaymentLimit: limits.perTransaction,
         dailySpendingLimit: limits.perDay,
       });
@@ -1667,11 +1713,19 @@ export class ApiWalletService implements WalletService {
 
   public async setLowBalanceThreshold(threshold: number): Promise<WalletResult<WalletInfo>> {
     try {
-      const currentLimits = this.mockService.wallet.limits || { perTransaction: 1000000, perDay: 5000000 };
+      let currentLimits = this.lastWalletInfo?.limits;
+      if (!currentLimits && !walletMockEnabled()) {
+        const current = await this.getWallet();
+        if (current.ok) currentLimits = current.data.limits;
+      }
+      if (!currentLimits && walletMockEnabled()) {
+        currentLimits = this.mockService.wallet.limits;
+      }
+      const resolvedLimits = currentLimits || { perTransaction: 1000000, perDay: 5000000 };
       const res = await this.apiUpdateSettings({
         lowBalanceAlertThreshold: threshold,
-        pinFreePaymentLimit: currentLimits.perTransaction,
-        dailySpendingLimit: currentLimits.perDay,
+        pinFreePaymentLimit: resolvedLimits.perTransaction,
+        dailySpendingLimit: resolvedLimits.perDay,
       });
       if (res.success && res.data) {
         const updated = this.mapWalletDtoToInfo(res.data);
@@ -1728,7 +1782,16 @@ export class ApiWalletService implements WalletService {
   }
 
   public async setHideBalance(hide: boolean): Promise<WalletResult<WalletInfo>> {
-    return this.mockService.setHideBalance(hide);
+    if (walletMockEnabled()) {
+      return this.mockService.setHideBalance(hide);
+    }
+    writeHideBalancePref(hide);
+    if (!this.lastWalletInfo) {
+      const cur = await this.getWallet();
+      if (!cur.ok) return cur;
+    }
+    this.lastWalletInfo = { ...this.lastWalletInfo!, hideBalance: hide };
+    return { ok: true, data: this.lastWalletInfo };
   }
 
   public async redeemPoints(points: number): Promise<WalletResult<{ redeemedPoints: number; addedBonus: number; newBalance: number }>> {
@@ -1802,26 +1865,39 @@ export class ApiWalletService implements WalletService {
   }
 
   public async redeemReward(reward: { id: string; title: string; points: number }): Promise<WalletResult<{ voucherCode: string; newPoints: number }>> {
-    return this.mockService.redeemReward(reward);
+    if (walletMockEnabled()) {
+      return this.mockService.redeemReward(reward);
+    }
+    return {
+      ok: false,
+      error: { code: 'UNKNOWN', message: 'Tính năng đổi quà voucher chưa khả dụng trên máy chủ.' },
+    };
   }
 
   public async getTopupPackages(): Promise<TopupPackage[]> {
-    return this.mockService.getTopupPackages();
+    return walletMockEnabled() ? this.mockService.getTopupPackages() : DEFAULT_PACKAGES;
   }
 
   public async resetMock(): Promise<void> {
     this.pendingSessions.clear();
+    this.lastWalletInfo = null;
     await this.mockService.resetMock();
   }
 
   public clearLocalData(): void {
     this.pendingSessions.clear();
+    this.lastWalletInfo = null;
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(HIDE_BALANCE_STORAGE_KEY);
+    }
     this.mockService.clearLocalData();
   }
 
   private mapWalletDtoToInfo(dto: WalletDto): WalletInfo {
-    const currentMock = this.mockService.wallet;
     const balanceNum = Number(dto.balance);
+    const hideBalance = walletMockEnabled()
+      ? (this.mockService.wallet.hideBalance ?? false)
+      : readHideBalancePref();
     const walletInfo: WalletInfo = {
       id: dto.id,
       userId: dto.id,
@@ -1833,7 +1909,7 @@ export class ApiWalletService implements WalletService {
       cardNumber: this.formatCardNumber(dto.id),
       status: dto.status?.toLowerCase() === 'locked' ? 'locked' : 'active',
       hasPin: dto.hasPin ?? false,
-      hideBalance: currentMock.hideBalance ?? false,
+      hideBalance,
       lowBalanceThreshold: Number(dto.lowBalanceAlertThreshold ?? 50000),
       limits: {
         perTransaction: Number(dto.pinFreePaymentLimit ?? 1000000),
@@ -1841,8 +1917,11 @@ export class ApiWalletService implements WalletService {
       },
       createdAt: dto.createdAt,
     };
-    this.mockService.wallet = { ...walletInfo };
-    this.mockService.saveToStorage();
+    this.lastWalletInfo = walletInfo;
+    if (walletMockEnabled()) {
+      this.mockService.wallet = { ...walletInfo };
+      this.mockService.saveToStorage();
+    }
     return walletInfo;
   }
 

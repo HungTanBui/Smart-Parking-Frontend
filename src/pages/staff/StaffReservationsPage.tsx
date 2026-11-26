@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { BookingDetailModal } from '@/components/booking/BookingDetailModal';
@@ -181,7 +181,13 @@ function ReservationsTable({ lotId, lotName }: { lotId: string; lotName: string 
       <BookingDetailModal
         isOpen={Boolean(selectedReservation)}
         viewerRole="staff"
-        booking={selectedReservation ? toBooking({ ...selectedReservation, parkingLotName: selectedReservation.parkingLotName || lotName }) : null}
+        booking={useMemo(
+          () =>
+            selectedReservation
+              ? toBooking({ ...selectedReservation, parkingLotName: selectedReservation.parkingLotName || lotName })
+              : null,
+          [selectedReservation, lotName]
+        )}
         bookingId={selectedReservation?.id}
         onClose={() => setSelectedReservation(null)}
       />

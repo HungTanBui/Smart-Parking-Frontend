@@ -45,7 +45,7 @@ describe('wallet service response handling', () => {
   });
 
   it('keeps a zero low-balance alert when only the spending limits change', async () => {
-    mock.wallet.lowBalanceThreshold = 0;
+    vi.spyOn(service, 'getWallet').mockResolvedValue({ ok: true, data: { ...mock.wallet, lowBalanceThreshold: 0 } } as any);
     const update = vi.spyOn(service, 'apiUpdateSettings').mockRejectedValue(new ApiError('Bad limit', 400));
     await service.setLimits({ perTransaction: 10000, perDay: 50000 });
     expect(update).toHaveBeenCalledWith({ lowBalanceAlertThreshold: 0, pinFreePaymentLimit: 10000, dailySpendingLimit: 50000 });

@@ -22,11 +22,18 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
 
   useEffect(() => {
     const cleanPhone = recipientPhone.replace(/\D/g, '');
-    if (cleanPhone.length >= 10) {
-      setIsLookingUp(true);
+    if (cleanPhone.length < 10) {
+      setIsLookingUp(false);
+      setRecipientName('');
+      return;
+    }
+    let cancelled = false;
+    setIsLookingUp(true);
+    const timer = window.setTimeout(() => {
       walletService
         .lookupRecipient(cleanPhone)
         .then((res) => {
+          if (cancelled) return;
           setIsLookingUp(false);
           if (res.ok) {
             setRecipientName(res.data.fullName);
@@ -35,12 +42,15 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
           }
         })
         .catch(() => {
+          if (cancelled) return;
           setIsLookingUp(false);
           setRecipientName('');
         });
-    } else {
-      setRecipientName('');
-    }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [recipientPhone]);
 
   if (!isOpen || !wallet) return null;
@@ -109,7 +119,9 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
             </div>
           </div>
           <button
+            type="button"
             onClick={handleReset}
+            aria-label="Đóng"
             className="p-1.5 rounded-xl hover:bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
           >
             <X size={18} />

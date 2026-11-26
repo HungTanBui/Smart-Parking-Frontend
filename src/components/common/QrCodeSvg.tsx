@@ -5,6 +5,7 @@ interface QrCodeSvgProps {
   value: string;
   className?: string;
   quietZone?: number;
+  ariaLabel?: string;
 }
 
 /**
@@ -14,6 +15,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({
   value,
   className = 'w-40 h-40',
   quietZone = 4,
+  ariaLabel,
 }) => {
   const { viewBoxSize, pathData, version } = useMemo(() => {
     const encoded = encodeQrMatrix(value);
@@ -29,7 +31,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({
       viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
       className={className}
       role="img"
-      aria-label={`Mã QR vé ${value}`}
+      aria-label={ariaLabel || `Mã QR vé ${value}`}
       data-qr-version={version}
       shapeRendering="crispEdges"
     >
