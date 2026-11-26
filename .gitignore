@@ -30,3 +30,6 @@ screenshot_*.png
 .env
 .env.*
 !.env.example
+
+# JUnit output of test-coverage.bat
+test-results/

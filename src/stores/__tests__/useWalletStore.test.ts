@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useWalletStore } from '../useWalletStore';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { useWalletStore, calculateTierFromPoints } from '../useWalletStore';
 import { walletService } from '@/services/api/wallet.service';
 
 // These invariants are exercised on the local wallet mock, which only exists behind this dev flag.
@@ -149,6 +149,218 @@ describe('useWalletStore & Wallet Invariants', () => {
 
     useWalletStore.getState().setPoints(300); // Standard (<500)
     expect(useWalletStore.getState().wallet?.tier).toBe('Standard');
+  });
+});
+
+describe('useWalletStore actions & error handling', () => {
+  const sampleWallet = {
+    id: 'w-1',
+    userId: 'u-1',
+    balance: 500000,
+    withdrawableBalance: 500000,
+    points: 1000,
+    tier: 'Gold' as const,
+    cardNumber: '8899 0000 0000 2026',
+    status: 'active' as const,
+    hasPin: true,
+    hideBalance: false,
+    lowBalanceThreshold: 50000,
+    limits: { perTransaction: 1000000, perDay: 5000000 },
+    createdAt: '2026-11-01T00:00:00Z',
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useWalletStore.getState().reset();
+  });
+
+  it('calculateTierFromPoints maps all point thresholds accurately', () => {
+    expect(calculateTierFromPoints(0)).toBe('Standard');
+    expect(calculateTierFromPoints(499)).toBe('Standard');
+    expect(calculateTierFromPoints(500)).toBe('Silver');
+    expect(calculateTierFromPoints(999)).toBe('Silver');
+    expect(calculateTierFromPoints(1000)).toBe('Gold');
+    expect(calculateTierFromPoints(1999)).toBe('Gold');
+    expect(calculateTierFromPoints(2000)).toBe('Premium');
+  });
+
+  it('deduplicates concurrent fetchWallet and fetchTransactions and records errors', async () => {
+    const getWalletSpy = vi.spyOn(walletService, 'getWallet').mockResolvedValueOnce({
+      ok: true,
+      data: sampleWallet,
+    });
+    await Promise.all([useWalletStore.getState().fetchWallet(), useWalletStore.getState().fetchWallet()]);
+    expect(getWalletSpy).toHaveBeenCalledTimes(1);
+    expect(useWalletStore.getState().wallet?.id).toBe('w-1');
+
+    getWalletSpy.mockResolvedValueOnce({ ok: false, error: { code: 'NETWORK_ERROR', message: 'Lỗi ví' } });
+    await useWalletStore.getState().fetchWallet();
+    expect(useWalletStore.getState().error).toBe('Lỗi ví');
+
+    getWalletSpy.mockRejectedValueOnce(new Error('Crash ví'));
+    await useWalletStore.getState().fetchWallet();
+    expect(useWalletStore.getState().error).toBe('Crash ví');
+
+    const getTxSpy = vi.spyOn(walletService, 'getTransactions').mockResolvedValueOnce({
+      ok: true,
+      data: { items: [], totalCount: 0, page: 1, pageSize: 10, totalPages: 1 },
+    });
+    await Promise.all([
+      useWalletStore.getState().fetchTransactions({ page: 1 }),
+      useWalletStore.getState().fetchTransactions({ page: 1 }),
+    ]);
+    expect(getTxSpy).toHaveBeenCalledTimes(1);
+
+    getTxSpy.mockResolvedValueOnce({ ok: false, error: { code: 'NETWORK_ERROR', message: 'Lỗi GD' } });
+    await useWalletStore.getState().fetchTransactions({ page: 2 });
+    expect(useWalletStore.getState().error).toBe('Lỗi GD');
+
+    getTxSpy.mockRejectedValueOnce(new Error('Crash GD'));
+    await useWalletStore.getState().fetchTransactions({ page: 3 });
+    expect(useWalletStore.getState().error).toBe('Crash GD');
+  });
+
+  it('handles initiateTopup, confirmTopup, cancelTopup, and pay error branches', async () => {
+    const initSpy = vi.spyOn(walletService, 'initiateTopup');
+    initSpy.mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'Tạo phiên lỗi' } });
+    expect(await useWalletStore.getState().initiateTopup(50000, 'vietqr')).toBeNull();
+    expect(useWalletStore.getState().error).toBe('Tạo phiên lỗi');
+
+    initSpy.mockRejectedValueOnce(new Error('Exception topup'));
+    expect(await useWalletStore.getState().initiateTopup(50000, 'vietqr')).toBeNull();
+    expect(useWalletStore.getState().error).toBe('Exception topup');
+
+    useWalletStore.setState({
+      activeTopupSession: {
+        id: 'sess-1',
+        amount: 50000,
+        bonusAmount: 0,
+        method: 'vietqr',
+        expiresAt: '2026-11-01T00:15:00Z',
+        status: 'pending',
+      },
+    });
+    useWalletStore.getState().cancelTopup();
+    expect(useWalletStore.getState().activeTopupSession).toBeNull();
+
+    const compSpy = vi.spyOn(walletService, 'completeTopup');
+    compSpy.mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'Chưa nhận tiền' } });
+    expect(await useWalletStore.getState().confirmTopup('sess-1')).toBe(false);
+    expect(useWalletStore.getState().error).toBe('Chưa nhận tiền');
+
+    compSpy.mockRejectedValueOnce(new Error('Complete crash'));
+    expect(await useWalletStore.getState().confirmTopup('sess-1')).toBe(false);
+    expect(useWalletStore.getState().error).toBe('Complete crash');
+
+    vi.spyOn(walletService, 'pay').mockRejectedValueOnce(new Error('Pay crash'));
+    const payCrash = await useWalletStore.getState().pay({
+      amount: 10000,
+      orderReferenceId: 'ref-1',
+      description: 'desc',
+    });
+    expect(payCrash).toEqual({ success: false, error: { code: 'UNKNOWN', message: 'Pay crash' } });
+  });
+
+  it('handles withdraw, transfer, refund, settings, lock, and loyalty actions', async () => {
+    vi.spyOn(walletService, 'getWallet').mockResolvedValue({ ok: true, data: sampleWallet });
+    vi.spyOn(walletService, 'getTransactions').mockResolvedValue({
+      ok: true,
+      data: { items: [], totalCount: 0, page: 1, pageSize: 20, totalPages: 1 },
+    });
+    vi.spyOn(walletService, 'getPointHistory').mockResolvedValue([
+      { id: 'pt-1', type: 'earn', points: 10, title: 'Tích', description: 'D', timestamp: '2026-11-01T00:00:00Z', balanceAfter: 1010 },
+    ]);
+
+    const txMock = {
+      id: 'tx-1',
+      code: 'WAL-1',
+      idempotencyKey: 'k1',
+      type: 'withdraw' as const,
+      status: 'pending' as const,
+      title: 'Rút tiền',
+      description: 'desc',
+      amount: -50000,
+      balanceAfter: 450000,
+      timestamp: '2026-11-01T00:00:00Z',
+    };
+
+    const wdSpy = vi.spyOn(walletService, 'withdraw');
+    wdSpy.mockResolvedValueOnce({ ok: true, data: txMock });
+    const wdOk = await useWalletStore.getState().withdraw({
+      amount: 50000,
+      bankCode: 'MB',
+      bankName: 'MB',
+      accountNumber: '123',
+      accountName: 'A',
+      pin: '123456',
+    });
+    expect(wdOk.success).toBe(true);
+
+    wdSpy.mockResolvedValueOnce({ ok: false, error: { code: 'PIN_INVALID', message: 'Sai PIN' } });
+    expect((await useWalletStore.getState().withdraw({ amount: 50000, bankCode: 'MB', bankName: 'MB', accountNumber: '123', accountName: 'A', pin: '000000' })).success).toBe(false);
+
+    wdSpy.mockRejectedValueOnce(new Error('WD crash'));
+    expect((await useWalletStore.getState().withdraw({ amount: 50000, bankCode: 'MB', bankName: 'MB', accountNumber: '123', accountName: 'A', pin: '123456' })).error?.message).toBe('WD crash');
+
+    const trSpy = vi.spyOn(walletService, 'transfer');
+    trSpy.mockResolvedValueOnce({ ok: true, data: { ...txMock, type: 'transfer' } });
+    expect((await useWalletStore.getState().transfer({ amount: 20000, recipientPhone: '0901234567', pin: '123456' })).success).toBe(true);
+
+    trSpy.mockResolvedValueOnce({ ok: false, error: { code: 'INSUFFICIENT_BALANCE', message: 'Thiếu tiền' } });
+    expect((await useWalletStore.getState().transfer({ amount: 20000, recipientPhone: '0901234567', pin: '123456' })).success).toBe(false);
+
+    trSpy.mockRejectedValueOnce(new Error('TR crash'));
+    expect((await useWalletStore.getState().transfer({ amount: 20000, recipientPhone: '0901234567', pin: '123456' })).error?.message).toBe('TR crash');
+
+    const refSpy = vi.spyOn(walletService, 'refund');
+    refSpy.mockResolvedValueOnce({ ok: true, data: { ...txMock, type: 'refund', amount: 50000 } });
+    expect(await useWalletStore.getState().refund('tx-1', 'huỷ')).toBe(true);
+    refSpy.mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'Fail' } });
+    expect(await useWalletStore.getState().refund('tx-1', 'huỷ')).toBe(false);
+    refSpy.mockRejectedValueOnce(new Error('Ref crash'));
+    expect(await useWalletStore.getState().refund('tx-1', 'huỷ')).toBe(false);
+
+    vi.spyOn(walletService, 'toggleLock').mockResolvedValueOnce({ ok: false, error: { code: 'PIN_INVALID', message: 'Sai PIN khóa' } });
+    expect(await useWalletStore.getState().toggleLockWallet(false, '000000')).toBe(false);
+    expect(useWalletStore.getState().lockErrorCode).toBe('PIN_INVALID');
+
+    vi.spyOn(walletService, 'setLowBalanceThreshold').mockResolvedValueOnce({ ok: true, data: { ...sampleWallet, lowBalanceThreshold: 99000 } });
+    await useWalletStore.getState().setLowBalanceThreshold(99000);
+    expect(useWalletStore.getState().wallet?.lowBalanceThreshold).toBe(99000);
+
+    vi.spyOn(walletService, 'setLimits').mockResolvedValueOnce({ ok: true, data: { ...sampleWallet, limits: { perTransaction: 200000, perDay: 1000000 } } });
+    await useWalletStore.getState().setLimits({ perTransaction: 200000, perDay: 1000000 });
+    expect(useWalletStore.getState().wallet?.limits.perTransaction).toBe(200000);
+
+    await useWalletStore.getState().fetchPointHistory();
+    expect(useWalletStore.getState().pointHistory).toHaveLength(1);
+
+    const rewSpy = vi.spyOn(walletService, 'redeemReward');
+    rewSpy.mockResolvedValueOnce({ ok: true, data: { voucherCode: 'SP-123', newPoints: 800 } });
+    expect(await useWalletStore.getState().redeemReward({ id: 'r1', title: 'V', points: 200 })).toEqual({ success: true, voucherCode: 'SP-123' });
+    rewSpy.mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'Không đủ điểm' } });
+    expect(await useWalletStore.getState().redeemReward({ id: 'r1', title: 'V', points: 200 })).toEqual({ success: false, error: 'Không đủ điểm' });
+
+    const ptsSpy = vi.spyOn(walletService, 'redeemPoints');
+    ptsSpy.mockResolvedValueOnce({ ok: true, data: { redeemedPoints: 100, addedBonus: 10000, newBalance: 510000 } });
+    expect(await useWalletStore.getState().redeemPoints(100)).toBe(true);
+    ptsSpy.mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'Lỗi đổi điểm' } });
+    expect(await useWalletStore.getState().redeemPoints(100)).toBe(false);
+
+    // adjustPoints / setPoints persistence & cross-tab sync event
+    localStorage.setItem('spacein_wallet_mock', JSON.stringify({ points: 1000, tier: 'Gold' }));
+    useWalletStore.getState().adjustPoints(-5000);
+    expect(useWalletStore.getState().wallet?.points).toBe(0);
+    expect(JSON.parse(localStorage.getItem('spacein_wallet_mock')!).tier).toBe('Standard');
+
+    window.dispatchEvent(new CustomEvent('spacein_wallet_sync', { detail: { wallet: { ...sampleWallet, balance: 999999 } } }));
+    expect(useWalletStore.getState().wallet?.balance).toBe(999999);
+
+    useWalletStore.getState().reset();
+    expect(useWalletStore.getState().wallet).toBeNull();
+    useWalletStore.getState().adjustPoints(100);
+    useWalletStore.getState().setPoints(100);
+    expect(useWalletStore.getState().wallet).toBeNull();
   });
 });
 
