@@ -44,6 +44,13 @@ describe('wallet service response handling', () => {
     expect(walletMockEnabled()).toBe(false);
   });
 
+  it('keeps a zero low-balance alert when only the spending limits change', async () => {
+    mock.wallet.lowBalanceThreshold = 0;
+    const update = vi.spyOn(service, 'apiUpdateSettings').mockRejectedValue(new ApiError('Bad limit', 400));
+    await service.setLimits({ perTransaction: 10000, perDay: 50000 });
+    expect(update).toHaveBeenCalledWith({ lowBalanceAlertThreshold: 0, pinFreePaymentLimit: 10000, dailySpendingLimit: 50000 });
+  });
+
   const operations = [
     { name: 'wallet retrieval', call: (s: ApiWalletService) => s.getWallet() },
     { name: 'transaction retrieval', call: (s: ApiWalletService) => s.getTransactions() },

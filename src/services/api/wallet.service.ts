@@ -1647,7 +1647,7 @@ export class ApiWalletService implements WalletService {
 
   public async setLimits(limits: WalletLimits): Promise<WalletResult<WalletInfo>> {
     try {
-      const currentThreshold = this.mockService.wallet.lowBalanceThreshold || 50000;
+      const currentThreshold = this.mockService.wallet.lowBalanceThreshold ?? 50000;
       const res = await this.apiUpdateSettings({
         lowBalanceAlertThreshold: currentThreshold,
         pinFreePaymentLimit: limits.perTransaction,
