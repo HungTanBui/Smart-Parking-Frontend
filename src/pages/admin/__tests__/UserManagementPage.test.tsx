@@ -144,4 +144,12 @@ describe('UserManagementPage', () => {
       );
     });
   });
+  it('requires at least five characters for a status change reason', async () => {
+    vi.mocked(UserManagementService.getUsers).mockResolvedValue({ items: [{ id: 'other', email: 'other@example.com', fullName: 'Other User', role: 'user', isActive: true, createdAt: '2026-10-27T00:00:00Z' }], page: 1, pageSize: 6, totalCount: 1, totalPages: 1 });
+    renderWithRouter(<UserManagementPage />);
+    await screen.findByText('Other User');
+    fireEvent.click(screen.getByTitle('Bấm để vô hiệu hóa tài khoản'));
+    fireEvent.change(screen.getByLabelText(/Nhập lý do/), { target: { value: 'abc' } });
+    expect((screen.getByRole('button', { name: 'Xác nhận' }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

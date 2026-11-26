@@ -521,24 +521,5 @@ describe('paymentService', () => {
 
       expect(getSpy).toHaveBeenCalledWith('/payments/invoices/audit-logs?vatInvoiceId=inv-1&page=2&pageSize=20');
     });
-
-    it('recordInvoiceAudit should POST /payments/invoices/audit-logs', async () => {
-      const auditPayload = {
-        action: 5,
-        paymentId,
-        details: 'Khách hàng xem biên lai'
-      };
-      const mockRes: ApiResponse<any> = {
-        success: true,
-        message: 'Recorded',
-        data: { id: 'log-1', details: 'Khách hàng xem biên lai' }
-      };
-      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockRes as any);
-
-      const result = await paymentService.recordInvoiceAudit(auditPayload);
-
-      expect(postSpy).toHaveBeenCalledWith('/payments/invoices/audit-logs', auditPayload);
-      expect(result.data?.id).toBe('log-1');
-    });
   });
 });

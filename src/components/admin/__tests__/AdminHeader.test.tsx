@@ -33,8 +33,10 @@ describe('AdminHeader responsive layout', () => {
       'Bãi đỗ',
       'Sơ đồ',
       'Bảng giá',
+      'Chính sách',
       'Nhân viên',
       'Ca làm',
+      'Nhật ký',
     ];
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(tabs);
     for (const label of tabs) {
@@ -69,7 +71,7 @@ describe('AdminHeader responsive layout', () => {
 
     fireEvent.click(menuButton);
     const mobileNav = screen.getByRole('navigation', { name: 'Điều hướng di động' });
-    expect(within(mobileNav).getAllByRole('link')).toHaveLength(6);
+    expect(within(mobileNav).getAllByRole('link')).toHaveLength(8);
     expect(within(mobileNav).getByRole('link', { name: 'Bãi đỗ' })).toHaveAttribute('aria-current', 'page');
     expect(within(mobileNav).queryByRole('link', { name: 'Hồ sơ của tôi' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đóng menu điều hướng' })).toHaveAttribute(

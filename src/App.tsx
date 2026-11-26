@@ -25,6 +25,7 @@ const AdminPayrollPage = lazy(() => import('./pages/admin/AdminPayrollPage'));
 const StaffManagementPage = lazy(() => import('./pages/admin/StaffManagementPage'));
 const LotAdminDetailPage = lazy(() => import('./pages/admin/LotAdminDetailPage'));
 const LotLayoutEditorPage = lazy(() => import('./pages/admin/LotLayoutEditorPage'));
+const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
 const UserManagementPage = lazy(() => import('./pages/admin/UserManagementPage'));
 const LoginPage = lazy(() => import('./pages/customer/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/customer/RegisterPage'));
@@ -307,6 +308,8 @@ export const AppRoutes: React.FC = () => (
         </ProtectedRoute>
       }
     />
+    <Route path="/admin/audit-logs" element={<ProtectedRoute allowedRoles={['admin']}><AuditLogPage /></ProtectedRoute>} />
+    <Route path="/manager/audit-logs" element={<ProtectedRoute allowedRoles={['manager']}><AuditLogPage /></ProtectedRoute>} />
     <Route
       path="/admin/*"
       element={
