@@ -2245,7 +2245,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
                 </div>
               ) : (
                 <Link
-                  to={monthlySubscriptionRoute(lotId, slotId)}
+                  to={monthlySubscriptionRoute(lotId)}
                   className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--on-primary)] text-xs sm:text-sm font-black shadow-md shadow-[var(--primary)]/20 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 group"
                 >
                   <span>Đặt vé tháng</span>

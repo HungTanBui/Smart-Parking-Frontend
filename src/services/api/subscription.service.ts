@@ -124,8 +124,8 @@ export interface PagedSubscriptionsResult {
 
 export interface CreateSubscriptionPayload {
   parkingLotId: string;
-  planType: SubscriptionPlanType;
-  slotId?: string | null;
+  planType?: SubscriptionPlanType;
+  slotId?: null;
   plateNumber: string;
   vehicleType?: string;
   startDate: string;
@@ -135,7 +135,7 @@ export interface CreateSubscriptionPayload {
 export const subscriptionService = {
   async getQuote(
     lotId: string,
-    planType: SubscriptionPlanType,
+    planType: SubscriptionPlanType = 'Random',
     startDateUtcIso: string,
     months: number
   ): Promise<ApiResponse<SubscriptionQuoteDto>> {
