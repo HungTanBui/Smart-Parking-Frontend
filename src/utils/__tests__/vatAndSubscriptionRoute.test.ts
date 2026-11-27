@@ -4,13 +4,9 @@ import { calculateInclusiveVat, isWalletTopupPaymentType, STANDARD_VAT_RATE } fr
 import { PaymentType } from '@/services/api/payment.service';
 
 describe('monthlySubscriptionRoute', () => {
-  it('builds subscription route with optional lotId and slotId', () => {
+  it('builds subscription route with optional lotId', () => {
     expect(monthlySubscriptionRoute()).toBe('/subscriptions?tab=register');
-    expect(monthlySubscriptionRoute(undefined, 'slot-ignored')).toBe('/subscriptions?tab=register');
     expect(monthlySubscriptionRoute('lot-1')).toBe('/subscriptions?tab=register&lotId=lot-1');
-    expect(monthlySubscriptionRoute('lot-1', 'slot-2')).toBe(
-      '/subscriptions?tab=register&lotId=lot-1&slotId=slot-2'
-    );
   });
 });
 
