@@ -4,6 +4,7 @@ import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRout
 
 import { useUserStore, homePathForRole, extractRoleFromJwt } from './stores/useUserStore';
 import { useParkingLotStore } from './stores/useParkingLotStore';
+import { useThemeStore } from './stores/useThemeStore';
 import { Toaster } from 'sonner';
 import NaviChatbot from './components/landing/NaviChatbot';
 import BottomNavigationBar from './components/common/BottomNavigationBar';
@@ -25,6 +26,7 @@ const AdminPayrollPage = lazy(() => import('./pages/admin/AdminPayrollPage'));
 const StaffManagementPage = lazy(() => import('./pages/admin/StaffManagementPage'));
 const LotAdminDetailPage = lazy(() => import('./pages/admin/LotAdminDetailPage'));
 const LotLayoutEditorPage = lazy(() => import('./pages/admin/LotLayoutEditorPage'));
+const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
 const UserManagementPage = lazy(() => import('./pages/admin/UserManagementPage'));
 const LoginPage = lazy(() => import('./pages/customer/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/customer/RegisterPage'));
@@ -89,7 +91,8 @@ export const GlobalNavi: React.FC = () => {
   const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? role) : 'guest';
   if (NAVI_HIDDEN_ROLES.includes(effectiveRole)) return null;
   if (NAVI_HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
-  return <NaviChatbot launcherLifted={!!matchPath('/lots/:lotId', pathname)} />;
+  const isLandingPage = pathname === '/landing' || (pathname === '/' && effectiveRole !== 'user');
+  return <NaviChatbot launcherLifted={!!matchPath('/lots/:lotId', pathname)} forceLightTheme={isLandingPage} />;
 };
 
 export const AppRoutes: React.FC = () => (
@@ -307,6 +310,8 @@ export const AppRoutes: React.FC = () => (
         </ProtectedRoute>
       }
     />
+    <Route path="/admin/audit-logs" element={<ProtectedRoute allowedRoles={['admin']}><AuditLogPage /></ProtectedRoute>} />
+    <Route path="/manager/audit-logs" element={<ProtectedRoute allowedRoles={['manager']}><AuditLogPage /></ProtectedRoute>} />
     <Route
       path="/admin/*"
       element={
@@ -401,9 +406,11 @@ export const AppRoutes: React.FC = () => (
 // - Nhân viên (Staff): Truy cập trang Check-in / Check-out (/check-in-out)
 // - Bên trong (Protected): Bắt buộc phải đăng nhập mới truy cập được (/lots, /profile, /admin, /manager)
 function App() {
+  const theme = useThemeStore((s) => s.theme);
   return (
     <BrowserRouter>
       <Toaster
+        theme={theme}
         richColors
         position="top-right"
         closeButton

@@ -37,15 +37,15 @@ interface DiagonalFloorStaticOverlayProps {
 
 // ── Bảng màu kiến trúc phẳng (Cỏ màu xám theo yêu cầu) ──
 const C = {
-  boxFill: '#f8fafc',
-  boxStroke: '#cbd5e1',
-  text: '#1e293b',
-  canopyFill: '#eef2f7',
-  canopyStroke: '#cbd5e1',
-  canopyText: '#64748b',
-  grass: '#cbd5e1', // Toàn bộ cỏ màu xám kiến trúc (nhạt hơn theo yêu cầu)
-  grassStroke: '#94a3b8',
-  plaza: '#f1f5f9',
+  boxFill: 'var(--bg-surface)',
+  boxStroke: 'var(--border-main)',
+  text: 'var(--text-main)',
+  canopyFill: 'var(--bg-surface-2)',
+  canopyStroke: 'var(--border-strong)',
+  canopyText: 'var(--text-muted)',
+  grass: 'var(--bg-surface-2)',
+  grassStroke: 'var(--border-strong)',
+  plaza: 'var(--bg-page)',
   entry: '#10b981',
   exit: '#ef4444',
   yellow: '#fbbf24',

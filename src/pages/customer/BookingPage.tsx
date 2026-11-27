@@ -422,33 +422,39 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
       }
       setLotPricingStatus('loading');
       try {
-        const pricing = await ParkingLotService.getCurrentPricing(lotId);
+        const [pricingResult, infoResult] = await Promise.allSettled([
+          ParkingLotService.getCurrentPricing(lotId),
+          typeof ParkingSpotService?.getFacilityInfo === 'function'
+            ? ParkingSpotService.getFacilityInfo(lotId)
+            : Promise.resolve(null),
+        ]);
         if (!isMounted) return;
-        if (pricing) {
-          setLotPricing(pricing);
+
+        if (pricingResult.status === 'fulfilled' && pricingResult.value) {
+          setLotPricing(pricingResult.value);
           setLotPricingStatus('loaded');
         } else {
+          if (pricingResult.status === 'rejected') {
+            console.warn('[BookingPage] Error fetching lot pricing:', pricingResult.reason);
+          }
           setLotPricing(null);
           setLotPricingStatus('error');
+        }
+
+        if (infoResult.status === 'fulfilled') {
+          const info = infoResult.value;
+          setFacilityProfile(info ?? null);
+          if (!queryLotName && info?.name) {
+            setLotName((prev) => (prev === inferLotName(lotId, null) ? info.name : prev));
+          }
+        } else if (infoResult.status === 'rejected') {
+          console.warn('[BookingPage] Error fetching facility info:', infoResult.reason);
         }
       } catch (err) {
         console.warn('[BookingPage] Error fetching lot pricing:', err);
         if (isMounted) {
           setLotPricing(null);
           setLotPricingStatus('error');
-        }
-      }
-
-      if (typeof ParkingSpotService?.getFacilityInfo === 'function') {
-        try {
-          const info = await ParkingSpotService.getFacilityInfo(lotId);
-          if (!isMounted) return;
-          setFacilityProfile(info ?? null);
-          if (!queryLotName && info?.name) {
-            setLotName((prev) => (prev === inferLotName(lotId, null) ? info.name : prev));
-          }
-        } catch (err) {
-          console.warn('[BookingPage] Error fetching facility info:', err);
         }
       }
     };

@@ -175,7 +175,7 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByAltText('Logo')).toHaveAttribute('src', '/logo_icon.jpg');
+    expect(await screen.findByAltText('Logo')).toHaveAttribute('src', '/landing/spacein-icon.png');
   });
 
   it('displays SPACEIN PAY option with balance on Step 2 and allows 1-click wallet checkout', async () => {

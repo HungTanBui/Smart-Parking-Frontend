@@ -66,7 +66,7 @@ const toLocalDateInput = (d: Date): string => {
 const formatDateVi = (iso: string): string => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
 /** Formats an ISO timestamp as date + time (`HH:mm dd/MM/yyyy`) using Vietnamese locale. */
@@ -74,6 +74,7 @@ const formatDateTimeVi = (iso: string): string => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
     day: '2-digit',
@@ -330,33 +331,36 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     }
     let cancelled = false;
     setLoadingQuote(true);
-    subscriptionService
-      .getQuote(selectedLotId, planType, startIsoUtc, months)
-      .then((res) => {
-        if (cancelled) return;
-        if (res.success && res.data && res.data.monthlyFee > 0) {
-          setQuote(res.data);
-          setQuoteError(null);
-        } else {
-          setQuote(null);
-          setQuoteError('Chưa thể tải báo giá vé tháng hiện hành cho bãi đỗ này. Vui lòng thử lại sau.');
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setQuote(null);
-          setQuoteError(
-            err instanceof ApiError
-              ? err.message
-              : 'Không thể kết nối dịch vụ báo giá vé tháng. Vui lòng thử lại.'
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingQuote(false);
-      });
+    const timer = window.setTimeout(() => {
+      subscriptionService
+        .getQuote(selectedLotId, planType, startIsoUtc, months)
+        .then((res) => {
+          if (cancelled) return;
+          if (res.success && res.data && res.data.monthlyFee > 0) {
+            setQuote(res.data);
+            setQuoteError(null);
+          } else {
+            setQuote(null);
+            setQuoteError('Chưa thể tải báo giá vé tháng hiện hành cho bãi đỗ này. Vui lòng thử lại sau.');
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setQuote(null);
+            setQuoteError(
+              err instanceof ApiError
+                ? err.message
+                : 'Không thể kết nối dịch vụ báo giá vé tháng. Vui lòng thử lại.'
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingQuote(false);
+        });
+    }, 200);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [selectedLotId, planType, startIsoUtc, months, startDate]);
 
@@ -507,7 +511,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
           toast.success('Thanh toán vé tháng qua ví thành công!');
         }
         setActiveTab('list');
-        await Promise.all([fetchWallet(), loadSubscriptions()]);
+        await Promise.all([fetchWallet({ force: true }), loadSubscriptions()]);
       } else {
         toast.error(res.message || 'Thanh toán thất bại.');
       }
@@ -1226,7 +1230,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                       inputAriaLabel="Ngày bắt đầu"
                       buttonAriaLabel="Chọn ngày bắt đầu"
                       inputClassName="w-full min-w-0 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] pl-3 pr-10 py-2.5 text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] cursor-pointer"
-                      buttonClassName="absolute right-1.5 h-7 w-7 rounded-lg flex items-center justify-center text-black dark:bg-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 cursor-pointer"
+                      buttonClassName="absolute right-1.5 h-7 w-7 rounded-lg flex items-center justify-center bg-white text-black dark:bg-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 cursor-pointer"
                       iconClassName="size-4 text-black"
                       dropdownTestId="monthly-start-date-dropdown"
                       onChange={(nextDate) => setStartDate(nextDate)}
@@ -1283,6 +1287,12 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                   endDate={quote ? formatDateVi(quote.endDate) : undefined}
                   months={months}
                 />
+                <div className="mx-4 mb-4 flex items-start gap-2 border-t border-[var(--border-main)] pt-3 text-[11px] leading-relaxed text-[var(--status-avail-text)]">
+                  <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    Huỷ trước giờ bắt đầu hơn 1 giờ: hoàn 100% (tiền mặt hoàn tại quầy). Dưới 1 giờ: không hoàn. Dưới 15 phút: không huỷ được.
+                  </span>
+                </div>
               </div>
               <div className="order-3 w-full overflow-hidden rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
                 <details open className="group p-3.5 sm:p-4">
@@ -1325,13 +1335,6 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                   <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[var(--status-avail-text)]">
                     <Lock className="size-3" aria-hidden="true" /> Thanh toán an toàn
                   </p>
-                </div>
-
-                <div className="flex items-start gap-2 text-[11px] text-emerald-600 dark:text-emerald-400">
-                  <ShieldCheck className="size-3.5 shrink-0 mt-0.5" />
-                  <span>
-                    Huỷ trước giờ bắt đầu hơn 1 giờ: hoàn 100% (tiền mặt hoàn tại quầy). Dưới 1 giờ: không hoàn. Dưới 15 phút: không huỷ được.
-                  </span>
                 </div>
               </div>
             </aside>

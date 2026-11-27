@@ -9,7 +9,7 @@ export interface CashRefundPanelProps {
 }
 
 const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
-const time = (iso: string) => new Date(iso).toLocaleString('vi-VN');
+const time = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 export const CashRefundPanel: React.FC<CashRefundPanelProps> = ({ lotId }) => {
   const [open, setOpen] = useState(false);

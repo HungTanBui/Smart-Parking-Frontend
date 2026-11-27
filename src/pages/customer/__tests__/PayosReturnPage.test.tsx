@@ -1,10 +1,19 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { PayosReturnPage } from '../PayosReturnPage';
-import { paymentService } from '@/services/api/payment.service';
+import { paymentService, PaymentType } from '@/services/api/payment.service';
 import { bookingService } from '@/services/api/booking.service';
+
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
 
 describe('PayosReturnPage', () => {
   beforeEach(() => {
@@ -166,7 +175,7 @@ describe('PayosReturnPage', () => {
     expect(screen.getByText('179436879062227')).toBeInTheDocument();
   });
 
-  it('falls back to success when status=PAID is in URL even if getPayosPaymentStatus throws network error', async () => {
+  it('shows failed state when getPayosPaymentStatus fails even if status=PAID is in URL query', async () => {
     vi.spyOn(paymentService, 'getPayosPaymentStatus').mockRejectedValue(new Error('Network error'));
 
     render(
@@ -176,7 +185,177 @@ describe('PayosReturnPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId('payos-return-success')).toBeInTheDocument();
+      expect(screen.getByTestId('payos-return-failed')).toBeInTheDocument();
+    });
+  });
+
+  describe('additional return flows, polling, printing, VAT modal, and navigation', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      mockNavigate.mockReset();
+    });
+
+    it('reads payosOrderCode from sessionStorage, skips booking confirm for MonthlySubscription, and clears context', async () => {
+      sessionStorage.setItem(
+        'payment_context',
+        JSON.stringify({
+          orderReferenceId: 'sub-ord-1',
+          paymentType: PaymentType.MonthlySubscription,
+          redirectAfterSuccess: '/subscriptions',
+          sourceTitle: 'Vé tháng của tôi',
+          payosOrderCode: 778899,
+        })
+      );
+      vi.spyOn(paymentService, 'getPayosPaymentStatus').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          id: 'pay-sub-1',
+          transactionReference: '778899',
+          amount: 1600000,
+          paymentMethod: 'PayOs',
+          paymentType: PaymentType.MonthlySubscription,
+          status: 'Success',
+          completedAt: '2026-11-11T04:00:00Z',
+        },
+      });
+      const confirmSpy = vi.spyOn(bookingService, 'confirmPayment');
+
+      render(
+        <MemoryRouter initialEntries={['/payment/payos-return']}>
+          <PayosReturnPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByTestId('payos-return-success')).toBeInTheDocument();
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem('payment_context')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: /Quay lại Vé tháng của tôi/ }));
+      expect(mockNavigate).toHaveBeenCalledWith('/subscriptions', { replace: true });
+    });
+
+    it('polls Pending transactions and fails after 5 attempts or failure response', async () => {
+      vi.useFakeTimers();
+      try {
+        const statusSpy = vi
+          .spyOn(paymentService, 'getPayosPaymentStatus')
+          .mockResolvedValue({
+            success: true,
+            message: 'Pending',
+            data: {
+              id: 'pay-pend',
+              transactionReference: '112233',
+              amount: 50000,
+              paymentMethod: 'PayOs',
+              paymentType: PaymentType.BookingDeposit,
+              status: 'Pending',
+            },
+          });
+
+        render(
+          <MemoryRouter initialEntries={['/payment/payos-return?orderCode=112233']}>
+            <PayosReturnPage />
+          </MemoryRouter>
+        );
+
+        expect(screen.getByTestId('payos-return-verifying')).toBeInTheDocument();
+
+        for (let i = 0; i < 4; i++) {
+          await act(async () => {
+            await Promise.resolve();
+          });
+          await act(async () => {
+            vi.advanceTimersByTime(2000);
+          });
+        }
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        expect(statusSpy).toHaveBeenCalledTimes(5);
+        expect(screen.getByTestId('payos-return-failed')).toBeInTheDocument();
+        expect(screen.getByText(/Giao dịch đang chờ xử lý từ ngân hàng/)).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+
+      fireEvent.click(screen.getByRole('button', { name: /Thực hiện lại thanh toán/ }));
+      expect(mockNavigate).toHaveBeenCalledWith('/find', { replace: true });
+    });
+
+    it('renders failed state when MonthlySubscription throws even with status=PAID in query', async () => {
+      sessionStorage.setItem(
+        'payment_context',
+        JSON.stringify({ paymentType: PaymentType.MonthlySubscription, redirectAfterSuccess: '/subscriptions' })
+      );
+      vi.spyOn(paymentService, 'getPayosPaymentStatus').mockRejectedValueOnce(new Error('500 Server Error'));
+
+      render(
+        <MemoryRouter initialEntries={['/payment/payos-return?orderCode=555&status=PAID']}>
+          <PayosReturnPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByTestId('payos-return-failed')).toBeInTheDocument();
+      expect(screen.getByText('500 Server Error')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Thực hiện lại thanh toán/ }));
+      expect(mockNavigate).toHaveBeenCalledWith('/subscriptions', { replace: true });
+    });
+
+    it('prints receipt via popup HTML or window.print fallback and opens VatInvoiceModal', async () => {
+      vi.spyOn(paymentService, 'getPayosPaymentStatus').mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          id: 'pay-prn-1',
+          transactionReference: '445566',
+          amount: 110000,
+          paymentMethod: 'PayOs',
+          paymentType: PaymentType.SessionFee,
+          status: 2 as any,
+          completedAt: '2026-11-11T05:00:00Z',
+        },
+      });
+      vi.spyOn(paymentService, 'getReceiptHtml')
+        .mockResolvedValueOnce({ success: true, message: 'OK', data: '<html>Receipt</html>' })
+        .mockResolvedValueOnce({ success: false, message: 'No HTML', data: '' });
+      vi.spyOn(paymentService, 'getVatInvoice').mockResolvedValueOnce({
+        success: false,
+        message: 'Not found',
+        data: null as any,
+      });
+
+      const popupPrint = vi.fn();
+      const fakeWin = {
+        document: { write: vi.fn(), close: vi.fn() },
+        focus: vi.fn(),
+        print: popupPrint,
+      } as unknown as Window;
+      const openSpy = vi.spyOn(window, 'open').mockReturnValue(fakeWin);
+      const winPrintSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+      render(
+        <MemoryRouter initialEntries={['/payment/payos-return?orderCode=445566']}>
+          <PayosReturnPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByTestId('payos-return-success')).toBeInTheDocument();
+
+      // Print with popup
+      fireEvent.click(screen.getByRole('button', { name: /In biên lai/ }));
+      await waitFor(() => expect(openSpy).toHaveBeenCalledWith('', '_blank'));
+      expect(fakeWin.document.write).toHaveBeenCalledWith('<html>Receipt</html>');
+
+      // Print fallback when receipt HTML fails
+      fireEvent.click(screen.getByRole('button', { name: /In biên lai/ }));
+      await waitFor(() => expect(winPrintSpy).toHaveBeenCalled());
+
+      // Open VAT modal
+      fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/ }));
+      expect(await screen.findByText('Yêu cầu xuất hóa đơn điện tử VAT')).toBeInTheDocument();
     });
   });
 });

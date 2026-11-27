@@ -49,16 +49,21 @@ export const useParkingLotStore = create<ParkingLotState>((set) => ({
   activeFloorId: null,
   activeSpotId: null,
   rememberedLotPath: readStoredRememberedLotPath(),
-  setActiveLotId: (lotId) => set({ activeLotId: lotId }),
+  setActiveLotId: (lotId) =>
+    set((state) => ({
+      activeLotId: lotId,
+      ...(lotId !== state.activeLotId ? { activeFloorId: null, activeSpotId: null } : {}),
+    })),
   setActiveFloorId: (floorId) => set({ activeFloorId: floorId }),
   setActiveSpotId: (spotId) => set({ activeSpotId: spotId }),
   setActiveLot: (lot) =>
-    set({
+    set((state) => ({
       activeLotId: lot ? lot.id : null,
       activeLotName: lot?.name ?? null,
       activeLotCode: lot?.code ?? null,
       activeLotAddress: lot?.address ?? null,
-    }),
+      ...(lot?.id !== state.activeLotId ? { activeFloorId: null, activeSpotId: null } : {}),
+    })),
   setRememberedLotPath: (path) => {
     const normalized = path && path.startsWith('/lots/') ? path : null;
     writeStoredRememberedLotPath(normalized);

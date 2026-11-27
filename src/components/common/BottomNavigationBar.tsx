@@ -31,7 +31,7 @@ export interface BottomNavItem {
   badge?: string | number;
 }
 
-const HIDDEN_PREFIXES = ['/admin', '/manager', '/login', '/register', '/forgot-password', '/auth', '/payment', '/booking'];
+const HIDDEN_PREFIXES = ['/admin', '/manager', '/login', '/register', '/forgot-password', '/auth', '/payment', '/booking', '/landing'];
 const HIDDEN_ROLES = ['admin', 'manager'];
 
 export const BottomNavigationBar: React.FC = () => {
@@ -41,9 +41,10 @@ export const BottomNavigationBar: React.FC = () => {
   const rememberedLotPath = useParkingLotStore((s) => s.rememberedLotPath);
   const role = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : 'guest';
 
-  // Do not render bottom nav on desktop admin/manager pages or auth pages
+  // Do not render bottom nav on desktop admin/manager pages, auth pages, or the public landing page
   if (HIDDEN_ROLES.includes(role)) return null;
   if (HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  if (pathname === '/' && role === 'guest') return null;
 
   const isStaff = role === 'staff';
   const isUser = role === 'user';

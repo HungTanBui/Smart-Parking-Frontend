@@ -23,6 +23,8 @@ import {
 import { bookingService } from '@/services/api/booking.service';
 import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
 import { calculateInclusiveVat, isWalletTopupPaymentType } from '@/utils/vat';
+import { usePendingBookingStore } from '@/stores/usePendingBookingStore';
+import { formatVnDateTime } from '@/utils/dateTime';
 
 type ReturnPhase = 'verifying' | 'success' | 'failed';
 
@@ -80,8 +82,10 @@ export const PayosReturnPage: React.FC = () => {
 
   const [isVatModalOpen, setIsVatModalOpen] = useState<boolean>(false);
   const [isPrintingReceipt, setIsPrintingReceipt] = useState<boolean>(false);
+  const [confirmWarning, setConfirmWarning] = useState<string | null>(null);
 
   const verifiedRef = useRef(false);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handlePrintReceipt = async () => {
     if (!transaction?.id) return;
@@ -125,9 +129,13 @@ export const PayosReturnPage: React.FC = () => {
 
     if (!effectiveOrderCode) return;
 
+    let cancelled = false;
+
     const verifyStatus = async (attempt: number): Promise<void> => {
+      if (cancelled) return;
       try {
         const res = await paymentService.getPayosPaymentStatus(effectiveOrderCode);
+        if (cancelled) return;
 
         if (res.success && res.data) {
           setTransaction(res.data);
@@ -139,23 +147,39 @@ export const PayosReturnPage: React.FC = () => {
             txStatus === 'Completed' ||
             (txStatus as string) === 'Success' ||
             (txStatus as any) === 2 ||
-            (txStatus as any) === '2' ||
-            (!isMonthly && searchParams.get('status') === 'PAID');
+            (txStatus as any) === '2';
 
           if (isSuccess) {
             setPhase('success');
             sessionStorage.removeItem('payment_context');
+            usePendingBookingStore.getState().clearPendingBooking();
             const refId = res.data.orderReferenceId || savedContext?.orderReferenceId;
             if (refId && !isMonthly) {
-              bookingService.confirmPayment(refId).catch(() => {
-                // Ignore if not a local booking
-              });
+              try {
+                const confirmRes = await bookingService.confirmPayment(refId);
+                if (
+                  !cancelled &&
+                  confirmRes &&
+                  confirmRes.status === 'pending_payment' &&
+                  confirmRes.paymentStatus !== 'paid'
+                ) {
+                  setConfirmWarning(
+                    'Thanh toán đã ghi nhận nhưng đồng bộ đặt chỗ chưa hoàn tất. Vui lòng kiểm tra Lịch sử đặt chỗ.'
+                  );
+                }
+              } catch {
+                if (!cancelled) {
+                  setConfirmWarning(
+                    'Thanh toán đã ghi nhận nhưng không thể xác nhận đặt chỗ ngay lúc này. Vui lòng kiểm tra Lịch sử đặt chỗ.'
+                  );
+                }
+              }
             }
             return;
           }
 
           if (txStatus === 'Pending' && attempt < 5) {
-            setTimeout(() => {
+            pollTimerRef.current = setTimeout(() => {
               void verifyStatus(attempt + 1);
             }, 2000);
             return;
@@ -169,34 +193,13 @@ export const PayosReturnPage: React.FC = () => {
                 : 'Giao dịch thanh toán qua PayOS (VietQR) không thành công hoặc đã bị hủy.')
           );
         } else {
-          // Fallback: If gateway returned status=PAID in query, accept as success
-          if (!isMonthlyContext && searchParams.get('status') === 'PAID') {
-            setPhase('success');
-            sessionStorage.removeItem('payment_context');
-            const refId = savedContext?.orderReferenceId;
-            if (refId) {
-              bookingService.confirmPayment(refId).catch(() => {});
-            }
-            return;
-          }
-
           setPhase('failed');
           setErrorMessage(
             res.message || 'Không thể xác thực trạng thái giao dịch từ cổng PayOS.'
           );
         }
       } catch (err: any) {
-        // Fallback: If gateway returned status=PAID in query, accept as success despite network glitch
-        if (!isMonthlyContext && searchParams.get('status') === 'PAID') {
-          setPhase('success');
-          sessionStorage.removeItem('payment_context');
-          const refId = savedContext?.orderReferenceId;
-          if (refId) {
-            bookingService.confirmPayment(refId).catch(() => {});
-          }
-          return;
-        }
-
+        if (cancelled) return;
         setPhase('failed');
         setErrorMessage(
           err?.message || 'Không thể kết nối máy chủ thanh toán để đối soát giao dịch PayOS.'
@@ -205,6 +208,14 @@ export const PayosReturnPage: React.FC = () => {
     };
 
     void verifyStatus(1);
+
+    return () => {
+      cancelled = true;
+      if (pollTimerRef.current) {
+        clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
   }, [effectiveOrderCode, isExplicitlyCancelled, isMonthlyContext, savedContext?.orderReferenceId]);
 
   const formatCurrency = (amount?: number | null) => {
@@ -212,22 +223,7 @@ export const PayosReturnPage: React.FC = () => {
     return `${amount.toLocaleString('vi-VN')} đ`;
   };
 
-  const formatDateTime = (dateStr?: string | null) => {
-    if (!dateStr) return '—';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleString('vi-VN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      });
-    } catch {
-      return dateStr;
-    }
-  };
+  const formatDateTime = (dateStr?: string | null) => formatVnDateTime(dateStr);
 
   const handleReturnToTarget = () => {
     if (savedContext?.redirectAfterSuccess) {
@@ -303,6 +299,16 @@ export const PayosReturnPage: React.FC = () => {
                   : 'Giao dịch PayOS (VietQR) của bạn đã được xác nhận trên hệ thống Smart Parking.'}
               </p>
             </div>
+
+            {confirmWarning && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-300"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{confirmWarning}</span>
+              </div>
+            )}
 
             {/* Amount display */}
             <div className="bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl p-5 text-center border border-emerald-100 dark:border-emerald-900/40">

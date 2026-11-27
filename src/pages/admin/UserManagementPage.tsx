@@ -106,6 +106,9 @@ export const UserManagementPage: React.FC = () => {
   const [selectedUserForRoleModal, setSelectedUserForRoleModal] = useState<ManagedUser | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [reason, setReason] = useState('');
+  const [pendingAction, setPendingAction] = useState<((reason: string) => void) | null>(null);
+  const askReason = (action: (reason: string) => void) => { setReason(''); setPendingAction(() => action); };
 
   // Form state for creating user
   const [formData, setFormData] = useState<CreateUserDto>({
@@ -131,43 +134,66 @@ export const UserManagementPage: React.FC = () => {
     return UserManagementService.isCurrentLoggedInUser(user);
   }, []);
 
-  const loadData = useCallback(async () => {
+  const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadStats = useCallback(async () => {
+    try {
+      const statsData = await UserManagementService.getStats();
+      setStats(statsData);
+    } catch {
+      // Non-critical summary cards keep previous or null stats on transient error
+    }
+  }, []);
+
+  const loadUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const [pagedResult, statsData] = await Promise.all([
-        UserManagementService.getUsers({
-          search: searchQuery,
-          role: selectedRoleFilter,
-          status: selectedStatusFilter,
-          page: currentPage,
-          pageSize,
-        }),
-        UserManagementService.getStats(),
-      ]);
+      const pagedResult = await UserManagementService.getUsers({
+        search: debouncedSearch,
+        role: selectedRoleFilter,
+        status: selectedStatusFilter,
+        page: currentPage,
+        pageSize,
+      });
       setUsers(pagedResult.items);
       setTotalCount(pagedResult.totalCount);
       setTotalPages(Math.max(1, pagedResult.totalPages));
       if (pagedResult.page !== currentPage && pagedResult.totalPages > 0) {
         setCurrentPage(pagedResult.page);
       }
-      setStats(statsData);
     } catch (e: any) {
       console.error('Lỗi khi tải danh sách người dùng:', e);
       setUsers([]);
       setTotalCount(0);
       setTotalPages(1);
-      setStats(null);
       showToast(e?.message || 'Không thể tải danh sách tài khoản từ máy chủ', 'error');
     } finally {
       setLoading(false);
     }
-  }, [searchQuery, selectedRoleFilter, selectedStatusFilter, currentPage, pageSize]);
+  }, [debouncedSearch, selectedRoleFilter, selectedStatusFilter, currentPage, pageSize]);
+
+  const loadData = useCallback(async () => {
+    await Promise.all([loadUsers(), loadStats()]);
+  }, [loadUsers, loadStats]);
 
   useEffect(() => {
     if (!isUnauthorizedLoggedIn) {
-      loadData();
+      void loadStats();
     }
-  }, [loadData, isUnauthorizedLoggedIn]);
+  }, [loadStats, isUnauthorizedLoggedIn]);
+
+  useEffect(() => {
+    if (!isUnauthorizedLoggedIn) {
+      void loadUsers();
+    }
+  }, [loadUsers, isUnauthorizedLoggedIn]);
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
@@ -193,7 +219,7 @@ export const UserManagementPage: React.FC = () => {
     }
   };
 
-  const handleRoleChange = async (user: ManagedUser, newRole: ManagedUserRole) => {
+  const handleRoleChange = async (user: ManagedUser, newRole: ManagedUserRole, reason: string) => {
     if (user.role === newRole) {
       return;
     }
@@ -204,7 +230,7 @@ export const UserManagementPage: React.FC = () => {
     }
 
     try {
-      const updated = await UserManagementService.updateUserRole(user.id, newRole);
+      const updated = await UserManagementService.updateUserRole(user.id, newRole, reason);
       setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
       if (selectedUserForDetail && selectedUserForDetail.id === user.id) {
         setSelectedUserForDetail(updated);
@@ -218,7 +244,7 @@ export const UserManagementPage: React.FC = () => {
     }
   };
 
-  const handleToggleStatus = async (user: ManagedUser) => {
+  const handleToggleStatus = async (user: ManagedUser, reason: string) => {
     // Safeguard: Admin cannot deactivate their currently using account
     const isSelf = isCurrentUser(user);
 
@@ -229,7 +255,7 @@ export const UserManagementPage: React.FC = () => {
 
     try {
       const targetStatus = !user.isActive;
-      const updated = await UserManagementService.toggleUserStatus(user.id, targetStatus);
+      const updated = await UserManagementService.toggleUserStatus(user.id, targetStatus, reason);
       setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
       if (selectedUserForDetail && selectedUserForDetail.id === user.id) {
         setSelectedUserForDetail(updated);
@@ -247,7 +273,7 @@ export const UserManagementPage: React.FC = () => {
     }
   };
 
-  const handleDeleteUser = async (user: ManagedUser) => {
+  const handleDeleteUser = async (user: ManagedUser, reason: string) => {
     if (isCurrentUser(user)) {
       showToast('Không thể xóa tài khoản bạn đang trực tiếp đăng nhập!', 'error');
       return;
@@ -255,7 +281,7 @@ export const UserManagementPage: React.FC = () => {
 
     setIsDeleting(true);
     try {
-      await UserManagementService.deleteUser(user.id);
+      await UserManagementService.deleteUser(user.id, reason);
       if (selectedUserForDetail && selectedUserForDetail.id === user.id) {
         setSelectedUserForDetail(null);
       }
@@ -681,7 +707,7 @@ export const UserManagementPage: React.FC = () => {
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => handleToggleStatus(user)}
+                              onClick={() => askReason((value) => handleToggleStatus(user, value))}
                               disabled={isSelf}
                               aria-disabled={isSelf}
                               className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${user.isActive
@@ -722,7 +748,7 @@ export const UserManagementPage: React.FC = () => {
                         <td className="py-3.5 px-4 hidden lg:table-cell text-xs text-[var(--text-muted)]">
                           <div className="flex items-center gap-1 font-medium">
                             <Calendar size={12} className="opacity-70" />
-                            <span>{new Date(user.createdAt).toLocaleDateString('vi-VN')}</span>
+                            <span>{new Date(user.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                           </div>
                         </td>
 
@@ -836,6 +862,21 @@ export const UserManagementPage: React.FC = () => {
           </div>
         </div>
       </main>
+
+      {pendingAction && (
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="reason-title" className="w-full max-w-md rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-6 shadow-2xl">
+            <h2 id="reason-title" className="text-lg font-bold">Lý do</h2>
+            <label htmlFor="action-reason" className="block mt-4 text-sm">Nhập lý do (5–500 ký tự)</label>
+            <textarea id="action-reason" autoFocus maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-2 w-full rounded-xl border border-[var(--border-main)] bg-[var(--bg-page)] p-3 focus-visible:outline-2 focus-visible:outline-[var(--primary)]" />
+            <p className="text-right text-sm text-[var(--text-muted)]">{reason.length}/500</p>
+            <div className="mt-4 flex justify-end gap-3">
+              <button type="button" onClick={() => setPendingAction(null)} className="rounded-xl border border-[var(--border-main)] px-4 py-2">Huỷ</button>
+              <button type="button" disabled={reason.trim().length < 5 || reason.length > 500} onClick={() => { const action = pendingAction; setPendingAction(null); action(reason.trim()); }} className="rounded-xl bg-[var(--primary)] text-[var(--on-primary)] px-4 py-2 disabled:opacity-50">Xác nhận</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL 1: Create New User */}
       {isCreateModalOpen && (
@@ -1102,7 +1143,7 @@ export const UserManagementPage: React.FC = () => {
                     <Calendar size={13} /> Ngày tạo tài khoản
                   </span>
                   <span className="font-semibold text-[var(--text-main)]">
-                    {new Date(selectedUserForDetail.createdAt).toLocaleString('vi-VN')}
+                    {new Date(selectedUserForDetail.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                   </span>
                 </div>
               </div>
@@ -1122,7 +1163,7 @@ export const UserManagementPage: React.FC = () => {
                 ) : (
                   <>
                     <button
-                      onClick={() => handleToggleStatus(selectedUserForDetail)}
+                      onClick={() => askReason((value) => handleToggleStatus(selectedUserForDetail, value))}
                       className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${selectedUserForDetail.isActive
                         ? 'border-amber-500/30 text-amber-500 hover:bg-amber-500/10'
                         : 'border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10'
@@ -1144,7 +1185,7 @@ export const UserManagementPage: React.FC = () => {
                     <button
                       type="button"
                       disabled={isDeleting}
-                      onClick={() => handleDeleteUser(selectedUserForDetail)}
+                      onClick={() => askReason((value) => handleDeleteUser(selectedUserForDetail, value))}
                       className="py-2 px-3 rounded-xl text-xs font-bold border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
                       title="Xóa tài khoản vĩnh viễn"
                     >
@@ -1220,7 +1261,7 @@ export const UserManagementPage: React.FC = () => {
                     key={r.value}
                     disabled={isDisabledForSelf}
                     onClick={() => {
-                      handleRoleChange(selectedUserForRoleModal, r.value);
+                      askReason((value) => handleRoleChange(selectedUserForRoleModal, r.value, value));
                       setSelectedUserForRoleModal(null);
                     }}
                     className={`w-full flex items-start gap-3.5 p-3.5 rounded-xl border text-left text-xs transition-all ${

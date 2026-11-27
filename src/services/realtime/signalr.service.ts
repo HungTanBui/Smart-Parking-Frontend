@@ -32,6 +32,9 @@ export class SignalRService {
   private static staffListeners = new Set<StaffAssignmentListener>();
   private static isConnecting = false;
   private static startPromise: Promise<signalR.HubConnection | null> | null = null;
+  private static joinedStaffGroups = new Set<string>();
+  private static joinedLotGroups = new Set<string>();
+  private static joinedFloorGroups = new Set<string>();
 
   /**
    * Khởi động kết nối SignalR Hub nếu chưa kết nối
@@ -132,6 +135,7 @@ export class SignalRService {
 
           this.connection.onreconnected((connectionId) => {
             console.info('[SignalRService] Đã kết nối lại thành công, connectionId:', connectionId);
+            void this.rejoinDesiredGroups();
             this.reconnectListeners.forEach((listener) => listener());
           });
 
@@ -243,64 +247,64 @@ export class SignalRService {
     };
   }
 
-  public static async joinStaffGroup(staffUserId: string) {
-    if (this.connection?.state === signalR.HubConnectionState.Connected) {
+  private static async rejoinDesiredGroups() {
+    if (this.connection?.state !== signalR.HubConnectionState.Connected) return;
+    await Promise.allSettled([
+      ...[...this.joinedStaffGroups].map((id) => this.connection!.invoke('JoinStaffGroup', id)),
+      ...[...this.joinedLotGroups].map((id) => this.connection!.invoke('JoinLotGroup', id)),
+      ...[...this.joinedFloorGroups].map((id) => this.connection!.invoke('JoinFloorGroup', id)),
+    ]);
+  }
+
+  private static async ensureGroupJoined(set: Set<string>, hubMethod: string, groupId: string, logName: string) {
+    if (!groupId) return;
+    set.add(groupId);
+    const conn = this.connection?.state === signalR.HubConnectionState.Connected
+      ? this.connection
+      : await this.startConnection();
+    if (!set.has(groupId)) return;
+    if (conn?.state === signalR.HubConnectionState.Connected) {
       try {
-        await this.connection.invoke('JoinStaffGroup', staffUserId);
+        await conn.invoke(hubMethod, groupId);
       } catch (err) {
-        console.warn(`[SignalRService] Lỗi khi joinStaffGroup ${staffUserId}:`, err);
+        console.warn(`[SignalRService] Lỗi khi ${logName} ${groupId}:`, err);
       }
     }
+  }
+
+  private static async leaveGroup(set: Set<string>, hubMethod: string, groupId: string, logName: string) {
+    set.delete(groupId);
+    if (this.connection?.state === signalR.HubConnectionState.Connected) {
+      try {
+        await this.connection.invoke(hubMethod, groupId);
+      } catch (err) {
+        console.warn(`[SignalRService] Lỗi khi ${logName} ${groupId}:`, err);
+      }
+    }
+  }
+
+  public static async joinStaffGroup(staffUserId: string) {
+    await this.ensureGroupJoined(this.joinedStaffGroups, 'JoinStaffGroup', staffUserId, 'joinStaffGroup');
   }
 
   public static async leaveStaffGroup(staffUserId: string) {
-    if (this.connection?.state === signalR.HubConnectionState.Connected) {
-      try {
-        await this.connection.invoke('LeaveStaffGroup', staffUserId);
-      } catch (err) {
-        console.warn(`[SignalRService] Lỗi khi leaveStaffGroup ${staffUserId}:`, err);
-      }
-    }
+    await this.leaveGroup(this.joinedStaffGroups, 'LeaveStaffGroup', staffUserId, 'leaveStaffGroup');
   }
 
   public static async joinLotGroup(lotId: string) {
-    if (this.connection?.state === signalR.HubConnectionState.Connected) {
-      try {
-        await this.connection.invoke('JoinLotGroup', lotId);
-      } catch (err) {
-        console.warn(`[SignalRService] Lỗi khi joinLotGroup ${lotId}:`, err);
-      }
-    }
+    await this.ensureGroupJoined(this.joinedLotGroups, 'JoinLotGroup', lotId, 'joinLotGroup');
   }
 
   public static async leaveLotGroup(lotId: string) {
-    if (this.connection?.state === signalR.HubConnectionState.Connected) {
-      try {
-        await this.connection.invoke('LeaveLotGroup', lotId);
-      } catch (err) {
-        console.warn(`[SignalRService] Lỗi khi leaveLotGroup ${lotId}:`, err);
-      }
-    }
+    await this.leaveGroup(this.joinedLotGroups, 'LeaveLotGroup', lotId, 'leaveLotGroup');
   }
 
   public static async joinFloorGroup(floorId: string) {
-    if (this.connection?.state === signalR.HubConnectionState.Connected) {
-      try {
-        await this.connection.invoke('JoinFloorGroup', floorId);
-      } catch (err) {
-        console.warn(`[SignalRService] Lỗi khi joinFloorGroup ${floorId}:`, err);
-      }
-    }
+    await this.ensureGroupJoined(this.joinedFloorGroups, 'JoinFloorGroup', floorId, 'joinFloorGroup');
   }
 
   public static async leaveFloorGroup(floorId: string) {
-    if (this.connection?.state === signalR.HubConnectionState.Connected) {
-      try {
-        await this.connection.invoke('LeaveFloorGroup', floorId);
-      } catch (err) {
-        console.warn(`[SignalRService] Lỗi khi leaveFloorGroup ${floorId}:`, err);
-      }
-    }
+    await this.leaveGroup(this.joinedFloorGroups, 'LeaveFloorGroup', floorId, 'leaveFloorGroup');
   }
 }
 

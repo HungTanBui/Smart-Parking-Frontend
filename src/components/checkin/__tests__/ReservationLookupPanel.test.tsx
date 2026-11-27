@@ -90,9 +90,12 @@ describe('ReservationLookupPanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Thu tiền mặt/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã thu' }));
     expect(await screen.findByText('Đặt chỗ đã hết hạn')).toBeDefined();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    // Closing goes through a state update; under a loaded full run it lands after the next tick.
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The Escape listener is re-attached in an effect once the request is no longer busy; under a loaded full run that
+    // effect can run after the error is shown, so keep pressing Escape until the dialog closes.
+    await waitFor(() => {
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Thu tiền mặt/ }));
   });
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { todayVnDate } from '@/utils/dateTime';
 import { Field, Modal, Notice, PrimaryButton, SecondaryButton, SelectInput, TextArea, TextInput, Checkbox, DangerButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo } from '@/components/admin/adminHelpers';
 import {
@@ -16,10 +17,8 @@ import {
 } from '@/domain/entities/payroll.entity';
 import { formatMoney } from '@/services/api/payroll.service';
 
-// TODO(global-css): index.css forces dark text (#0b3b2c, !important) on every input and select, so they are unreadable
-// on dark surfaces; fix it there (owned by the shared UI) and remove these wrappers.
-/** Keeps the text of payroll inputs readable in the dark theme despite the global input colour. */
-const readable = '![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]';
+/** Keeps payroll inputs aligned with the active theme text colour. */
+const readable = 'text-[var(--text-main)]';
 
 /**
  * Chọn năm để xem danh sách ngày nghỉ (năm trước / năm sau). Chỉ để lọc danh sách, không liên quan đến ngày đang thêm.
@@ -248,7 +247,7 @@ const emptyProfile = (grades: PayGrade[]): SalaryProfileFormValues => ({
   mealAllowance: 730000,
   dependents: 0,
   longTermContract: true,
-  employmentStartDate: new Date().toISOString().slice(0, 10),
+  employmentStartDate: todayVnDate(),
 });
 
 /** Sửa hồ sơ lương: hợp đồng, bậc, phụ cấp, người phụ thuộc. */

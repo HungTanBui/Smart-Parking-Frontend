@@ -172,7 +172,9 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const { role, userId, assignedLots, fetchProfile, fetchAssignedLots } = useUserStore();
   const { activeLotId, setActiveLot } = useParkingLotStore();
 
-  const isGateSimulatorEnabled = import.meta.env.VITE_ENABLE_GATE_SIMULATOR !== 'false';
+  const isGateSimulatorEnabled = import.meta.env.PROD
+    ? import.meta.env.VITE_ENABLE_GATE_SIMULATOR === 'true'
+    : import.meta.env.VITE_ENABLE_GATE_SIMULATOR !== 'false';
 
   const isStaff = role === 'staff';
   const effectiveLotId = (isStaff ? (activeLotId || assignedLots[0]?.id) : activeLotId) || undefined;

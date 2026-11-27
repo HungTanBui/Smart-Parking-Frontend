@@ -125,10 +125,10 @@ export class UserManagementService {
    * 3.5. PATCH /api/admin/users/{userId}/role
    * Cập nhật vai trò người dùng [admin, manager, staff, user]
    */
-  static async updateUserRole(userId: string, newRole: ManagedUserRole): Promise<ManagedUser> {
+  static async updateUserRole(userId: string, newRole: ManagedUserRole, reason: string): Promise<ManagedUser> {
     const res = await apiClient.patch<ManagedUser>(
       `/admin/users/${encodeURIComponent(userId)}/role`,
-      { role: newRole }
+      { role: newRole, reason }
     );
     if (!res.data) {
       throw new Error(res.message || 'Không thể cập nhật vai trò người dùng');
@@ -140,7 +140,7 @@ export class UserManagementService {
    * 3.6. PATCH /api/admin/users/{userId}/status
    * Kích hoạt hoặc Vô hiệu hóa tài khoản người dùng (isActive: boolean)
    */
-  static async toggleUserStatus(userId: string, isActive: boolean): Promise<ManagedUser> {
+  static async toggleUserStatus(userId: string, isActive: boolean, reason: string): Promise<ManagedUser> {
     const currentId = useUserStore.getState().userId;
     if (!isActive && currentId && userId.toLowerCase() === String(currentId).toLowerCase()) {
       throw new Error('Không thể vô hiệu hóa tài khoản bạn đang trực tiếp đăng nhập!');
@@ -148,7 +148,7 @@ export class UserManagementService {
 
     const res = await apiClient.patch<ManagedUser>(
       `/admin/users/${encodeURIComponent(userId)}/status`,
-      { isActive }
+      { isActive, reason }
     );
     if (!res.data) {
       throw new Error(res.message || 'Không thể cập nhật trạng thái tài khoản');
@@ -160,13 +160,13 @@ export class UserManagementService {
    * 3.7. DELETE /api/admin/users/{userId}
    * Xóa tài khoản người dùng
    */
-  static async deleteUser(userId: string): Promise<void> {
+  static async deleteUser(userId: string, reason: string): Promise<void> {
     const currentId = useUserStore.getState().userId;
     if (currentId && userId.toLowerCase() === String(currentId).toLowerCase()) {
       throw new Error('Không thể xóa tài khoản bạn đang trực tiếp đăng nhập!');
     }
 
-    await apiClient.delete<void>(`/admin/users/${encodeURIComponent(userId)}`);
+    await apiClient.delete<void>(`/admin/users/${encodeURIComponent(userId)}`, { body: JSON.stringify({ reason }) });
   }
 }
 
