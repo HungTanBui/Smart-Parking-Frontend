@@ -34,6 +34,7 @@ export const WalletPage: React.FC = () => {
     wallet,
     transactions,
     isLoading,
+    error,
     fetchWallet,
     fetchTransactions,
     toggleHideBalance,
@@ -84,6 +85,25 @@ export const WalletPage: React.FC = () => {
       <LotDetailHeader activeTab="profile" />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-12">
+        {error && !isLoading && (
+          <div
+            role="alert"
+            className="mb-4 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-between gap-3 text-xs sm:text-sm text-rose-700 dark:text-rose-300"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => {
+                void fetchWallet({ force: true });
+                void fetchTransactions();
+              }}
+              className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 font-semibold shrink-0 cursor-pointer"
+            >
+              Thử lại
+            </button>
+          </div>
+        )}
+
         {/* Page Title & Status */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
           <div>

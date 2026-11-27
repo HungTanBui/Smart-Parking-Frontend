@@ -155,6 +155,7 @@ export const IoTSimulatorPanel: React.FC<IoTSimulatorPanelProps> = ({
     if (!clientAutoSimActive || !isStaffOnly) return;
     const ms = Math.max(2, Math.min(60, autoIntervalSec)) * 1000;
     const timer = window.setInterval(async () => {
+      if (document.hidden) return;
       try {
         await sensorService.simulateBatch({
           lotCode: lotCode || undefined,
@@ -502,7 +503,7 @@ export const IoTSimulatorPanel: React.FC<IoTSimulatorPanelProps> = ({
                 <label htmlFor="iot-distance-range" className="font-semibold text-[var(--text-main)]">
                   Khoảng cách siêu âm
                 </label>
-                <span className="font-mono font-bold text-[var(--primary)]">
+                <span className="font-sans tabular-nums font-bold text-[var(--primary)]">
                   {distanceCm.toFixed(1)} cm ({distanceCm < 100 ? 'Có xe' : 'Trống'})
                 </span>
               </div>
@@ -572,7 +573,7 @@ export const IoTSimulatorPanel: React.FC<IoTSimulatorPanelProps> = ({
                     Kết quả: {lastOutcome.reason} ({lastOutcome.payload.slotCode})
                   </span>
                 </div>
-                <div className="font-mono text-[10px] opacity-85 break-all">
+                <div className="font-sans text-[10px] opacity-85 break-all">
                   Topic: {lastOutcome.topic}
                 </div>
               </div>

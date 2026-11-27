@@ -200,6 +200,9 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelNotice, setCancelNotice] = useState<string | null>(null);
+  const [unpaidCancelTarget, setUnpaidCancelTarget] = useState<BookingReservation | null>(null);
+  const [unpaidCancelBusy, setUnpaidCancelBusy] = useState(false);
+  const [unpaidCancelError, setUnpaidCancelError] = useState<string | null>(null);
 
   const [qrTarget, setQrTarget] = useState<BookingReservation | null>(null);
   const [invoiceTarget, setInvoiceTarget] = useState<BookingReservation | null>(null);
@@ -330,7 +333,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
     if (!hasPendingPayment && !hasTimeSensitiveBooking) return;
     const intervalMs = hasPendingPayment ? 1000 : 15_000;
     const intervalId = window.setInterval(() => {
-      setNowMs(Date.now());
+      if (!document.hidden) setNowMs(Date.now());
     }, intervalMs);
     return () => window.clearInterval(intervalId);
   }, [hasPendingPayment, hasTimeSensitiveBooking]);
@@ -381,10 +384,11 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
     }
   };
 
-  const handleCancelUnpaid = async (booking: BookingReservation) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn hủy đặt chỗ ${booking.bookingCode} tại ô ${booking.slotCode}?`)) {
-      return;
-    }
+  const handleConfirmCancelUnpaid = async () => {
+    const booking = unpaidCancelTarget;
+    if (!booking || unpaidCancelBusy) return;
+    setUnpaidCancelBusy(true);
+    setUnpaidCancelError(null);
     try {
       const cancelled = await bookingService.cancelBooking(booking.id);
       if (usePendingBookingStore.getState().pendingBooking?.id === booking.id) {
@@ -397,14 +401,19 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             ? `Đã hủy đặt chỗ ${booking.bookingCode}. Đã tạo yêu cầu hoàn tiền mặt ${amountText} đ tại quầy.`
             : `Đã hủy đặt chỗ ${booking.bookingCode}. ${amountText} đ đã được hoàn vào ví SPACEIN.`;
         toast.success(msg);
-        useWalletStore.getState().fetchWallet?.().catch(() => {});
+        useWalletStore.getState().fetchWallet?.({ force: true }).catch(() => {});
         useWalletStore.getState().fetchTransactions?.().catch(() => {});
       } else {
         toast.success(`Đã hủy đặt chỗ ${booking.bookingCode}`);
       }
+      setUnpaidCancelTarget(null);
       loadData();
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể hủy đặt chỗ.');
+      const msg = err?.message || 'Không thể hủy đặt chỗ.';
+      setUnpaidCancelError(msg);
+      toast.error(msg);
+    } finally {
+      setUnpaidCancelBusy(false);
     }
   };
 
@@ -438,7 +447,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
       toast.success(note);
       setCancelTarget(null);
       if (actualPercent > 0 || (actualAmount ?? 0) > 0) {
-        useWalletStore.getState().fetchWallet?.().catch(() => {});
+        useWalletStore.getState().fetchWallet?.({ force: true }).catch(() => {});
         useWalletStore.getState().fetchTransactions?.().catch(() => {});
       }
       loadData();
@@ -509,7 +518,10 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => handleCancelUnpaid(b)}
+            onClick={() => {
+              setUnpaidCancelError(null);
+              setUnpaidCancelTarget(b);
+            }}
             className={`${baseBtnClass} bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/25`}
             aria-label={`Hủy đặt chỗ ${b.bookingCode}`}
             title="Hủy đặt chỗ"
@@ -747,7 +759,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                 {/* Card Header: Booking Code & Status */}
                 <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-main)] flex items-center justify-between gap-2.5">
                   <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                    <span className="font-mono font-bold text-sm text-[var(--text-main)] tracking-tight">
+                    <span className="font-sans tabular-nums font-bold text-sm text-[var(--text-main)] tracking-tight">
                       {b.bookingCode}
                     </span>
                     <button
@@ -783,7 +795,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                       remainingPaymentSeconds !== null && remainingPaymentSeconds > 0 ? (
                         <span
                           data-testid="payment-countdown"
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/25 text-[11px] font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/25 text-[11px] font-sans font-bold tabular-nums text-amber-700 dark:text-amber-300"
                         >
                           <Clock className="size-3 shrink-0" />
                           <span>Còn {formatCountdown(remainingPaymentSeconds)}</span>
@@ -898,7 +910,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                       ) : null}
                     </div>
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] font-mono font-bold text-xs text-[var(--text-main)] shrink-0">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] font-sans tabular-nums font-bold text-xs text-[var(--text-main)] shrink-0">
                         {b.licensePlate}
                       </span>
                       {resolvedVehicleModel && (
@@ -1176,6 +1188,25 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         </aside>
       </div>
 
+      {/* Unpaid Cancellation Dialog */}
+      {unpaidCancelTarget && (
+        <ConfirmDialog
+          title={`Huỷ đặt chỗ ${unpaidCancelTarget.bookingCode}`}
+          confirmLabel="Xác nhận huỷ đặt chỗ"
+          danger
+          busy={unpaidCancelBusy}
+          error={unpaidCancelError}
+          onConfirm={handleConfirmCancelUnpaid}
+          onClose={() => setUnpaidCancelTarget(null)}
+          message={
+            <p>
+              Bạn có chắc chắn muốn hủy đặt chỗ <strong>{unpaidCancelTarget.bookingCode}</strong> tại ô{' '}
+              <strong>{unpaidCancelTarget.slotCode}</strong>?
+            </p>
+          }
+        />
+      )}
+
       {/* Paid Cancellation Dialog */}
       {cancelTarget && (
         <ConfirmDialog
@@ -1236,7 +1267,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
 
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
-                  <span className="font-mono font-extrabold text-sm tracking-wider text-[var(--text-main)]">
+                  <span className="font-sans tabular-nums font-extrabold text-sm tracking-wider text-[var(--text-main)]">
                     {qrTarget.bookingCode}
                   </span>
                   <button
@@ -1270,7 +1301,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--text-muted)]">Biển số xe</span>
-                  <span className="font-mono font-bold text-[var(--text-main)]">{qrTarget.licensePlate}</span>
+                  <span className="font-sans tabular-nums font-bold text-[var(--text-main)]">{qrTarget.licensePlate}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--text-muted)]">Khung giờ</span>
@@ -1332,7 +1363,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               <div className="space-y-2.5 p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
                 <div className="flex justify-between gap-3">
                   <span className="text-[var(--text-muted)]">Mã đơn đặt chỗ</span>
-                  <span className="font-mono font-bold text-[var(--text-main)]">{invoiceTarget.bookingCode}</span>
+                  <span className="font-sans tabular-nums font-bold text-[var(--text-main)]">{invoiceTarget.bookingCode}</span>
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="text-[var(--text-muted)]">Bãi đỗ xe</span>
@@ -1348,7 +1379,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="text-[var(--text-muted)]">Biển số xe</span>
-                  <span className="font-mono font-bold text-[var(--text-main)]">{invoiceTarget.licensePlate}</span>
+                  <span className="font-sans tabular-nums font-bold text-[var(--text-main)]">{invoiceTarget.licensePlate}</span>
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="text-[var(--text-muted)]">Thời gian</span>

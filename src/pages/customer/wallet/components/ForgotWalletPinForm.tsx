@@ -55,7 +55,7 @@ export const ForgotWalletPinForm: React.FC<ForgotWalletPinFormProps> = ({ onDone
     setError(null);
     try {
       await walletService.apiResetPin({ otp, newPin, confirmNewPin: confirmPin });
-      await fetchWallet();
+      await fetchWallet({ force: true });
       toast.success('Đã đặt lại mã PIN và mở khóa ví.');
       onDone();
     } catch (err) {

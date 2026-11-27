@@ -60,14 +60,14 @@ export const GateCameraSimulatorBar: React.FC<GateCameraSimulatorBarProps> = ({
           .map((item) => toBooking(item))
           .filter((b) => (b.status === 'confirmed' || b.status === 'active') && b.paymentStatus === 'paid');
         setPendingBookings(mapped);
-        if (mapped.length > 0 && !selectedBookingPlate) {
-          setSelectedBookingPlate(mapped[0].licensePlate);
+        if (mapped.length > 0) {
+          setSelectedBookingPlate((prev) => prev || mapped[0].licensePlate);
         }
       }
     } finally {
       setLoadingLists(false);
     }
-  }, [lotId, selectedBookingPlate]);
+  }, [lotId]);
 
   useEffect(() => {
     if (open && lotId) {

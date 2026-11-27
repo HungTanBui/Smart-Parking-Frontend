@@ -19,7 +19,7 @@ import { motion, AnimatePresence, useMotionValue, useDragControls } from 'framer
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '@/services/api/apiClient';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
-import { useUserStore } from '@/stores/useUserStore';
+import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import { NaviPriceCard, parsePriceReply } from './NaviPriceCard';
 import {
   assistantService,
@@ -253,7 +253,10 @@ const isPhoneWidth = () => window.matchMedia(PHONE_QUERY).matches;
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /** launcherLifted: the page has a bar at the bottom (lot map legend) that the launcher would cover. */
-export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLifted = false }) => {
+export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?: boolean }> = ({
+  launcherLifted = false,
+  forceLightTheme,
+}) => {
   // Lot chips ask about the lot the page shows; with none on screen they name no lot
   const activeLotName = useParkingLotStore((st) => st.activeLotName);
   const [isOpen, setIsOpen] = useState(false);
@@ -269,6 +272,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
   const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState('');
   const userId = useUserStore((st) => (st.isLoggedIn ? st.userId : null));
+  const effectiveRole = useUserStore((st) => (st.isLoggedIn ? (extractRoleFromJwt(st.accessToken) ?? st.role) : 'guest'));
   const historyKey = `${HISTORY_KEY_PREFIX}${userId ?? 'guest'}`;
   const [messages, setMessages] = useState<Message[]>(() => loadHistory(historyKey));
   // Signing in or out switches to that account's history
@@ -626,8 +630,10 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean }> = ({ launcherLi
   const micLabel = isSpeaking ? 'Dừng đọc' : isListening ? 'Dừng nghe' : 'Hỏi bằng giọng nói';
 
   const isLandingRoute =
-    typeof window !== 'undefined' &&
-    (window.location.pathname === '/' || window.location.pathname === '/landing');
+    forceLightTheme ??
+    (typeof window !== 'undefined' &&
+      (window.location.pathname === '/landing' ||
+        (window.location.pathname === '/' && effectiveRole !== 'user')));
 
   return (
     <div data-theme={isLandingRoute ? 'light' : undefined}>

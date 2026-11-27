@@ -65,13 +65,18 @@ export const TopupModal: React.FC<TopupModalProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !isActionLoading) {
         handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, isActionLoading]);
+
+  // The user cannot dismiss the dialog while a top-up request is running.
+  const handleDismiss = () => {
+    if (!isActionLoading) handleClose();
+  };
 
   if (!isOpen) return null;
 
@@ -128,7 +133,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={handleClose}
+      onClick={handleDismiss}
     >
       <AccessibleDialog
         label="Nạp tiền vào Ví SPACEIN"
@@ -151,7 +156,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
           </div>
 
           <button
-            onClick={handleClose}
+            onClick={handleDismiss}
             className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
             aria-label="Đóng hộp thoại"
           >

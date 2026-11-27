@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Search,
   RefreshCw,
@@ -37,7 +37,9 @@ export const StaffSessionHistoryPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedSession, setSelectedSession] = useState<SessionHistoryItem | null>(null);
+  const historyRequestSeqRef = useRef(0);
 
   // Debounce search input (300ms)
   useEffect(() => {
@@ -50,13 +52,16 @@ export const StaffSessionHistoryPage: React.FC = () => {
 
   // Load history from Backend API
   const loadHistory = async () => {
+    const reqId = ++historyRequestSeqRef.current;
     if (isStaffWithoutLot) {
       setItems([]);
       setTotalCount(0);
       setTotalPages(1);
+      setLoadError(null);
       return;
     }
     setIsLoading(true);
+    setLoadError(null);
     try {
       const res = await checkinService.getSessionHistory({
         search: debouncedSearch,
@@ -65,15 +70,20 @@ export const StaffSessionHistoryPage: React.FC = () => {
         page,
         pageSize,
       });
+      if (reqId !== historyRequestSeqRef.current) return;
       setItems(res.items || []);
       setTotalCount(res.totalCount || 0);
       setTotalPages(res.totalPages || 1);
-    } catch {
+    } catch (err: any) {
+      if (reqId !== historyRequestSeqRef.current) return;
       setItems([]);
       setTotalCount(0);
       setTotalPages(1);
+      setLoadError(err?.message || 'Không thể tải lịch sử gửi xe từ máy chủ.');
     } finally {
-      setIsLoading(false);
+      if (reqId === historyRequestSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   };
 
@@ -228,14 +238,31 @@ export const StaffSessionHistoryPage: React.FC = () => {
                     <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
                       <div className="flex flex-col items-center justify-center gap-1.5">
                         <Car className="size-8 stroke-1 text-[var(--text-muted)]" />
-                        <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)]">
-                          Không tìm thấy phiên gửi xe nào
-                        </span>
-                        <span className="text-xs text-[var(--text-muted)]">
-                          {debouncedSearch
-                            ? `Không có kết quả khớp với "${debouncedSearch}".`
-                            : 'Chưa có dữ liệu phiên xe vào ra trong bãi.'}
-                        </span>
+                        {loadError ? (
+                          <>
+                            <span role="alert" className="font-semibold text-xs sm:text-sm text-[var(--danger-text)]">
+                              {loadError}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void loadHistory()}
+                              className="mt-1 px-3 py-1.5 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                            >
+                              Thử lại
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-xs sm:text-sm text-[var(--text-main)]">
+                              Không tìm thấy phiên gửi xe nào
+                            </span>
+                            <span className="text-xs text-[var(--text-muted)]">
+                              {debouncedSearch
+                                ? `Không có kết quả khớp với "${debouncedSearch}".`
+                                : 'Chưa có dữ liệu phiên xe vào ra trong bãi.'}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -443,6 +443,7 @@ export default function FindParkingPage() {
 
   const [showLocationErrorToast, setShowLocationErrorToast] = useState(false);
   const [facilityInfoMap, setFacilityInfoMap] = useState<Record<string, ParkingFacilityInfoDto>>({});
+  const [facilityError, setFacilityError] = useState(false);
   // Current tariff per lot from the Parking service, so the card shows what the exit gate and Navi charge
   const [pricingMap, setPricingMap] = useState<Record<string, LotPricingPolicy>>({});
   // Card id -> backend lot id (Guid), needed to ask whether the lot is raising its price
@@ -572,7 +573,12 @@ export default function FindParkingPage() {
         if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
         next[id] = info;
       }
-      if (Object.keys(next).length) setFacilityInfoMap((prev) => ({ ...prev, ...next }));
+      if (Object.keys(next).length > 0) {
+        setFacilityError(false);
+        setFacilityInfoMap((prev) => ({ ...prev, ...next }));
+      } else if (requested.length === lotIds.length) {
+        setFacilityError(true);
+      }
       if (refreshAll || pending.size || pendingFloors.size) scheduleRefresh();
     };
 
@@ -686,14 +692,15 @@ export default function FindParkingPage() {
       selectedLot.name.toLowerCase().includes('ngầm');
 
     const dbInfo = facilityInfoMap[selectedLot.id];
+    const hasLiveCapacity = Boolean(dbInfo);
 
     const name = dbInfo?.name || selectedLot.name;
     const address = dbInfo?.address || selectedLot.address;
-    const totalCapacity = dbInfo?.totalCapacity || (isDiagonal ? 144 : isUnderground ? 272 : isOutdoor ? 232 : 401);
-    const availableSlots = dbInfo?.availableSlots ?? selectedLot.availableSpots;
-    const occupiedSlots = dbInfo?.occupiedSlots ?? (isDiagonal ? 60 : isUnderground ? 65 : isOutdoor ? 108 : 195);
-    const reservedSlots = dbInfo?.reservedSlots ?? (isDiagonal ? 22 : isUnderground ? 22 : isOutdoor ? 56 : 99);
-    const maintenanceSlots = dbInfo?.maintenanceSlots ?? 0;
+    const totalCapacity = dbInfo?.totalCapacity || selectedLot.totalSpots;
+    const availableSlots = dbInfo ? dbInfo.availableSlots : null;
+    const occupiedSlots = dbInfo ? dbInfo.occupiedSlots : null;
+    const reservedSlots = dbInfo ? dbInfo.reservedSlots : null;
+    const maintenanceSlots = dbInfo ? (dbInfo.maintenanceSlots ?? 0) : null;
     const totalFloors = dbInfo?.totalFloors || (isUnderground ? 2 : (isDiagonal || isOutdoor) ? 1 : 4);
     const width = dbInfo?.width || (isDiagonal ? 116 : isUnderground ? 88 : isOutdoor ? 120 : 86);
     const depth = dbInfo?.depth || (isDiagonal ? 120 : isUnderground ? 49.2 : isOutdoor ? 60 : 42);
@@ -717,24 +724,12 @@ export default function FindParkingPage() {
     const floors: ParkingFloorSummaryDto[] =
       dbInfo?.floors && dbInfo.floors.length > 0
         ? dbInfo.floors.map((f) => ({ ...f, name: cleanFloor(f.name) }))
-        : isUnderground
-          ? [
-            { floorNumber: 0, name: 'Tầng B1', totalSlots: 133, availableSlots: 85 },
-            { floorNumber: 1, name: 'Tầng B2', totalSlots: 139, availableSlots: 100 },
-          ]
-        : (isDiagonal || isOutdoor)
-          ? [{ floorNumber: 0, name: 'Ngoài trời', totalSlots: totalCapacity, availableSlots }]
-          : [
-            { floorNumber: 0, name: 'Tầng G', totalSlots: 101, availableSlots: 23 },
-            { floorNumber: 1, name: 'Tầng 1', totalSlots: 98, availableSlots: 22 },
-            { floorNumber: 2, name: 'Tầng 2', totalSlots: 98, availableSlots: 22 },
-            { floorNumber: 3, name: 'Tầng 3', totalSlots: 104, availableSlots: 19 },
-          ];
+        : [];
 
-    const availPercent = Math.round((availableSlots / totalCapacity) * 100);
-    const occPercent = Math.round((occupiedSlots / totalCapacity) * 100);
-    const resPercent = Math.round((reservedSlots / totalCapacity) * 100);
-    const maintPercent = Math.round((maintenanceSlots / totalCapacity) * 100);
+    const availPercent = availableSlots !== null && totalCapacity > 0 ? Math.round((availableSlots / totalCapacity) * 100) : 0;
+    const occPercent = occupiedSlots !== null && totalCapacity > 0 ? Math.round((occupiedSlots / totalCapacity) * 100) : 0;
+    const resPercent = reservedSlots !== null && totalCapacity > 0 ? Math.round((reservedSlots / totalCapacity) * 100) : 0;
+    const maintPercent = maintenanceSlots !== null && totalCapacity > 0 ? Math.round((maintenanceSlots / totalCapacity) * 100) : 0;
 
     const eta = etaMap[selectedLot.id];
     const distanceText = eta?.distanceText || selectedLot.distance;
@@ -743,6 +738,7 @@ export default function FindParkingPage() {
     const lng = selectedLot.lng;
 
     return {
+      hasLiveCapacity,
       name,
       address,
       areaSubtext,
@@ -2586,7 +2582,11 @@ export default function FindParkingPage() {
                         <div className="flex-1 min-w-0 space-y-2">
                           <div className="flex items-center justify-between">
                             <div className="text-sm font-bold text-[var(--text-main)]">
-                              {isLotFull(selectedLot) ? (
+                              {!lotDetails.hasLiveCapacity ? (
+                                <span className="text-xs font-medium text-[var(--text-muted)]">
+                                  Chưa đồng bộ số chỗ trống ({lotDetails.totalCapacity} chỗ)
+                                </span>
+                              ) : isLotFull(selectedLot) ? (
                                 <div className="flex items-center gap-2">
                                   <span className="text-base font-black text-rose-600 dark:text-rose-400">
                                     0 chỗ trống
@@ -2613,9 +2613,11 @@ export default function FindParkingPage() {
                                 : 'text-[var(--primary)]'
                                 }`}
                             >
-                              {isLotFull(selectedLot)
-                                ? 'Hết chỗ'
-                                : `${lotDetails.availPercent}% còn trống`}
+                              {!lotDetails.hasLiveCapacity
+                                ? (facilityError ? 'Mất kết nối máy chủ' : 'Đang đồng bộ...')
+                                : isLotFull(selectedLot)
+                                  ? 'Hết chỗ'
+                                  : `${lotDetails.availPercent}% còn trống`}
                             </span>
                           </div>
 
@@ -2624,22 +2626,22 @@ export default function FindParkingPage() {
                             <div
                               style={{ width: `${lotDetails.availPercent}%` }}
                               className="bg-[var(--status-avail)] h-full"
-                              title={`Còn trống: ${lotDetails.availableSlots}`}
+                              title={`Còn trống: ${lotDetails.availableSlots ?? '—'}`}
                             />
                             <div
                               style={{ width: `${lotDetails.occPercent}%` }}
                               className="bg-[var(--status-occ)] h-full"
-                              title={`Đang đỗ: ${lotDetails.occupiedSlots}`}
+                              title={`Đang đỗ: ${lotDetails.occupiedSlots ?? '—'}`}
                             />
                             <div
                               style={{ width: `${lotDetails.resPercent}%` }}
                               className="bg-[var(--status-res)] h-full"
-                              title={`Đã đặt trước: ${lotDetails.reservedSlots}`}
+                              title={`Đã đặt trước: ${lotDetails.reservedSlots ?? '—'}`}
                             />
                             <div
                               style={{ width: `${lotDetails.maintPercent}%` }}
                               className="bg-[var(--status-maint)] h-full"
-                              title={`Bảo trì: ${lotDetails.maintenanceSlots}`}
+                              title={`Bảo trì: ${lotDetails.maintenanceSlots ?? '—'}`}
                             />
                           </div>
 
@@ -2651,7 +2653,7 @@ export default function FindParkingPage() {
                                 Còn trống:
                               </span>
                               <span className="font-bold text-[var(--text-main)]">
-                                {lotDetails.availableSlots}
+                                {lotDetails.availableSlots ?? '—'}
                               </span>
                             </div>
                             <div className="flex items-center justify-between text-[var(--text-muted)]">
@@ -2660,7 +2662,7 @@ export default function FindParkingPage() {
                                 Đang đỗ:
                               </span>
                               <span className="font-bold text-[var(--text-main)]">
-                                {lotDetails.occupiedSlots}
+                                {lotDetails.occupiedSlots ?? '—'}
                               </span>
                             </div>
                             <div className="flex items-center justify-between text-[var(--text-muted)]">
@@ -2669,7 +2671,7 @@ export default function FindParkingPage() {
                                 Đã đặt trước:
                               </span>
                               <span className="font-bold text-[var(--text-main)]">
-                                {lotDetails.reservedSlots}
+                                {lotDetails.reservedSlots ?? '—'}
                               </span>
                             </div>
                             <div className="flex items-center justify-between text-[var(--text-muted)]">
@@ -2678,7 +2680,7 @@ export default function FindParkingPage() {
                                 Bảo trì:
                               </span>
                               <span className="font-bold text-[var(--text-main)]">
-                                {lotDetails.maintenanceSlots}
+                                {lotDetails.maintenanceSlots ?? '—'}
                               </span>
                             </div>
                           </div>

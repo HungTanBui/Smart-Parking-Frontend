@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AlertCircle, Car, CheckCircle2, Loader2, Send, ShieldCheck, UserPlus, UserSearch, X } from 'lucide-react';
 import { Vehicle } from '@/domain/entities/vehicle.entity';
 import { vehicleService, CheckRecipientResult } from '@/services/api/vehicle.service';
 
@@ -126,7 +127,7 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center justify-center">
-              <span className="material-symbols-outlined text-[24px]">person_add</span>
+              <UserPlus className="size-6" aria-hidden="true" />
             </div>
             <div>
               <h3 className="text-base font-bold text-[var(--text-main)]">
@@ -143,14 +144,14 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
             className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer disabled:opacity-50"
             aria-label="Đóng modal"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <X className="size-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Vehicle Info */}
         <div className="p-3 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-[var(--primary)]">directions_car</span>
+            <Car className="size-[18px] text-[var(--primary)]" aria-hidden="true" />
             <span className="text-xs font-semibold text-[var(--text-main)]">{vehicle.brand} {vehicle.model}</span>
           </div>
           <span className="text-xs font-bold tracking-widest text-[var(--primary)] bg-[var(--bg-surface-3)] px-2.5 py-1 rounded border border-[var(--border-main)]">
@@ -194,9 +195,9 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
                 title="Kiểm tra người dùng trong CSDL hệ thống"
               >
                 {isChecking ? (
-                  <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <span className="material-symbols-outlined text-[16px]">person_search</span>
+                  <UserSearch className="size-4" aria-hidden="true" />
                 )}
                 <span>Kiểm tra</span>
               </button>
@@ -225,7 +226,7 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
                   </div>
                 </div>
               </div>
-              <span className="material-symbols-outlined text-emerald-400 text-[20px]">check_circle</span>
+              <CheckCircle2 className="text-emerald-400 size-5 shrink-0" aria-hidden="true" />
             </div>
           )}
 
@@ -246,7 +247,7 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
           {/* Fixed Entry-Only Permission Notice */}
           <div className="p-3.5 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)]/40 flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] flex items-center justify-center shrink-0 mt-0.5">
-              <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
+              <ShieldCheck className="size-[18px]" aria-hidden="true" />
             </div>
             <div className="text-xs">
               <span className="font-bold text-[var(--text-main)] block mb-0.5">
@@ -260,7 +261,7 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
 
           {error && (
             <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400 flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px] shrink-0">error</span>
+              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
@@ -281,12 +282,12 @@ export const ShareVehicleModal: React.FC<ShareVehicleModalProps> = ({
             >
               {isSubmitting ? (
                 <>
-                  <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                   <span>Đang gửi lời mời...</span>
                 </>
               ) : (
                 <>
-                  <span className="material-symbols-outlined text-[16px]">send</span>
+                  <Send className="size-4" aria-hidden="true" />
                   <span>Gửi lời mời chia sẻ</span>
                 </>
               )}

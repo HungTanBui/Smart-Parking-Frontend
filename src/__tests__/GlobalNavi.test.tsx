@@ -5,8 +5,8 @@ import { GlobalNavi } from '@/App';
 import { useUserStore } from '@/stores/useUserStore';
 
 vi.mock('@/components/landing/NaviChatbot', () => ({
-  default: ({ launcherLifted }: { launcherLifted?: boolean }) => (
-    <div data-testid="navi" data-lifted={String(!!launcherLifted)} />
+  default: ({ launcherLifted, forceLightTheme }: { launcherLifted?: boolean; forceLightTheme?: boolean }) => (
+    <div data-testid="navi" data-lifted={String(!!launcherLifted)} data-force-light={String(!!forceLightTheme)} />
   ),
 }));
 
@@ -53,5 +53,21 @@ describe('GlobalNavi', () => {
     useUserStore.setState({ isLoggedIn: true, role: 'customer', accessToken: null });
     renderAt('/history');
     expect(screen.getByTestId('navi')).toBeInTheDocument();
+  });
+
+  it('forces light theme only on the public LandingPage', () => {
+    renderAt('/');
+    expect(screen.getByTestId('navi')).toHaveAttribute('data-force-light', 'true');
+
+    useUserStore.setState({ isLoggedIn: true, role: 'user', accessToken: null });
+    renderAt('/');
+    expect(screen.getAllByTestId('navi')[1]).toHaveAttribute('data-force-light', 'false');
+
+    renderAt('/landing');
+    expect(screen.getAllByTestId('navi')[2]).toHaveAttribute('data-force-light', 'true');
+
+    useUserStore.getState().logout();
+    renderAt('/find');
+    expect(screen.getAllByTestId('navi')[3]).toHaveAttribute('data-force-light', 'false');
   });
 });

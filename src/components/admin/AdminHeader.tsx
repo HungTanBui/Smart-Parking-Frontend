@@ -15,7 +15,7 @@ import { useThemeStore } from '@/stores/useThemeStore';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useUserStore, ROLE_LABELS, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
-type AdminTab = 'overview' | 'lots' | 'staff' | 'shifts' | 'layout-editor' | 'pricing' | 'policy' | 'design-import' | 'users' | 'payroll' | 'profile';
+type AdminTab = 'overview' | 'lots' | 'staff' | 'shifts' | 'layout-editor' | 'pricing' | 'policy' | 'design-import' | 'users' | 'payroll' | 'profile' | 'audit-logs';
 
 interface AdminHeaderProps {
   activeTab?: AdminTab;
@@ -27,6 +27,7 @@ const ADMIN_NAV = [
   { id: 'staff' as const, label: 'Nhân sự', path: '/admin/staff' },
   { id: 'users' as const, label: 'Tài khoản', path: '/admin/users' },
   { id: 'payroll' as const, label: 'Lương', path: '/admin/payroll' },
+  { id: 'audit-logs' as const, label: 'Nhật ký', path: '/admin/audit-logs' },
   { id: 'profile' as const, label: 'Hồ sơ của tôi', path: '/profile' },
 ];
 
@@ -38,6 +39,7 @@ const MANAGER_NAV = [
   { id: 'policy' as const, label: 'Chính sách', path: '/manager/policy' },
   { id: 'staff' as const, label: 'Nhân viên', path: '/manager/staff' },
   { id: 'shifts' as const, label: 'Ca làm', path: '/manager/shifts' },
+  { id: 'audit-logs' as const, label: 'Nhật ký', path: '/manager/audit-logs' },
 ];
 
 const getInitials = (name?: string): string => {
@@ -74,6 +76,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
       ? 'layout-editor'
       : propActiveTab !== undefined
         ? propActiveTab
+        : location.pathname.includes('/audit-logs')
+          ? 'audit-logs'
         : location.pathname.includes('/layout-editor') || location.pathname.includes('/design-import')
           ? 'layout-editor'
           : location.pathname.includes('/pricing')

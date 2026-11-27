@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   buildSimulatorCommentMetadata,
   createMinimalJpegWithComment,
@@ -81,5 +81,97 @@ describe('plateSnapshotGenerator', () => {
     expect(bytes[0]).toBe(0xff);
     expect(bytes[1]).toBe(0xd8);
     expect(decodeLatin1(bytes)).toContain('PLATE:51K-882.99 SIM_CONF:65');
+  });
+
+  describe('canvas rendering and edge cases', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it('renders camera frame onto 2D canvas for checkin (roundRect) and checkout (rect fallback)', async () => {
+      const fillText = vi.fn();
+      const roundRect = vi.fn();
+      const rect = vi.fn();
+      const baseCtx = {
+        createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+        fillRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        stroke: vi.fn(),
+        fill: vi.fn(),
+        strokeRect: vi.fn(),
+        fillText,
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        textAlign: 'left',
+        textBaseline: 'alphabetic',
+        font: '',
+      };
+
+      const fakeJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x02, 0xff, 0xd9]);
+      const getContextSpy = vi
+        .spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockReturnValueOnce({ ...baseCtx, roundRect } as unknown as CanvasRenderingContext2D)
+        .mockReturnValueOnce({ ...baseCtx, rect } as unknown as CanvasRenderingContext2D);
+
+      vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => {
+        cb(new Blob([fakeJpeg], { type: 'image/jpeg' }));
+      });
+
+      const entryFile = await generatePlateSnapshotFile({
+        plate: '51K-123.45',
+        lane: 'checkin',
+        clarity: 'high',
+        lotName: 'Bãi A',
+        slotCode: 'A01',
+        timestampText: '10:00:00',
+      });
+      expect(getContextSpy).toHaveBeenCalledWith('2d');
+      expect(roundRect).toHaveBeenCalled();
+      expect(fillText).toHaveBeenCalledWith('CAM LÀN VÀO • ENTRY ANPR SIM', 16, 21);
+      expect(fillText).toHaveBeenCalledWith('A01 | 10:00:00', 624, 21);
+      expect(fillText).toHaveBeenCalledWith('Bãi A', 16, 342);
+      expect(entryFile.name).toBe('sim-checkin-51k-12345.jpg');
+
+      const exitFile = await generatePlateSnapshotFile({
+        plate: '',
+        lane: 'checkout',
+        clarity: 'unreadable',
+      });
+      expect(rect).toHaveBeenCalled();
+      expect(fillText).toHaveBeenCalledWith('CAM LÀN RA • EXIT ANPR SIM', 16, 21);
+      expect(fillText).toHaveBeenCalledWith('???-???.??', 320, 238);
+      expect(exitFile.name).toBe('sim-checkout-unknown.jpg');
+    });
+
+    it('falls back to minimal JPEG when the canvas cannot be used', async () => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+        throw new Error('canvas unsupported');
+      });
+      const file = await generatePlateSnapshotFile({ plate: '30A-111.22', lane: 'checkin' });
+      const bytes = await readFileBytes(file);
+      expect(bytes[0]).toBe(0xff);
+      expect(bytes[1]).toBe(0xd8);
+      expect(decodeLatin1(bytes)).toContain('PLATE:30A-111.22 SIM_CONF:96');
+    });
+
+    it('truncates oversized JPEG comments and supports TextEncoder fallback', () => {
+      vi.stubGlobal('TextEncoder', undefined);
+      const huge = 'A'.repeat(70000);
+      const bytes = createMinimalJpegWithComment(huge);
+      const segLen = (bytes[4] << 8) | bytes[5];
+      expect(segLen).toBe(65532); // 65530 payload + 2 length bytes
+    });
+
+    it('handles non-digit suffix in generateMismatchedPlate and collision fallback in generateRandomWalkInPlate', () => {
+      expect(generateMismatchedPlate('51H-ABC')).toBe('51H-ABC1');
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const excluded = ['51K-100.10'];
+      const fallbackPlate = generateRandomWalkInPlate(excluded);
+      expect(fallbackPlate).toBe('51K-100.88');
+    });
   });
 });
