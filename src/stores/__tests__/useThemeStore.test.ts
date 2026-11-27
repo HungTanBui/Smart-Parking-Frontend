@@ -55,4 +55,33 @@ describe('useThemeStore', () => {
 
     localStorage.setItem = originalSetItem;
   });
+
+  it('initializes theme from localStorage, matchMedia, or SSR default', async () => {
+    localStorage.setItem('smart-parking-theme', 'light');
+    vi.resetModules();
+    let mod = await import('../useThemeStore');
+    expect(mod.useThemeStore.getState().theme).toBe('light');
+
+    localStorage.setItem('smart-parking-theme', 'dark');
+    vi.resetModules();
+    mod = await import('../useThemeStore');
+    expect(mod.useThemeStore.getState().theme).toBe('dark');
+
+    localStorage.removeItem('smart-parking-theme');
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    vi.resetModules();
+    mod = await import('../useThemeStore');
+    expect(mod.useThemeStore.getState().theme).toBe('light');
+
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false }));
+    vi.resetModules();
+    mod = await import('../useThemeStore');
+    expect(mod.useThemeStore.getState().theme).toBe('dark');
+
+    vi.stubGlobal('window', undefined);
+    vi.resetModules();
+    mod = await import('../useThemeStore');
+    expect(mod.useThemeStore.getState().theme).toBe('dark');
+    vi.unstubAllGlobals();
+  });
 });

@@ -17,7 +17,7 @@ interface LeaveReviewDialogProps {
 }
 
 /** Hộp thoại duyệt đơn nghỉ phép, kèm danh sách ca bị ảnh hưởng và chọn người thay (không bắt buộc). */
-export const LeaveReviewDialog: React.FC<LeaveReviewDialogProps> = ({ lotId, item, onReview, onClose }) => {
+const LeaveReviewDialog: React.FC<LeaveReviewDialogProps> = ({ lotId, item, onReview, onClose }) => {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -49,7 +49,7 @@ export interface SubscriptionDto {
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 /** BE refuses a driver's cancel within 15 minutes of start, matching hourly bookings. */
-export const SUBSCRIPTION_CANCEL_CUTOFF_MS = 15 * 60 * 1000;
+const SUBSCRIPTION_CANCEL_CUTOFF_MS = 15 * 60 * 1000;
 
 /** Refund rule for cancelling a paid subscription: 100% when more than 1 hour before startDate, else 0%. */
 export const getSubscriptionCancelRefundRule = (
@@ -124,8 +124,8 @@ export interface PagedSubscriptionsResult {
 
 export interface CreateSubscriptionPayload {
   parkingLotId: string;
-  planType: SubscriptionPlanType;
-  slotId?: string | null;
+  planType?: SubscriptionPlanType;
+  slotId?: null;
   plateNumber: string;
   vehicleType?: string;
   startDate: string;
@@ -135,7 +135,7 @@ export interface CreateSubscriptionPayload {
 export const subscriptionService = {
   async getQuote(
     lotId: string,
-    planType: SubscriptionPlanType,
+    planType: SubscriptionPlanType = 'Random',
     startDateUtcIso: string,
     months: number
   ): Promise<ApiResponse<SubscriptionQuoteDto>> {

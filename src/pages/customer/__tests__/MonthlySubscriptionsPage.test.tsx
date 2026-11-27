@@ -1,15 +1,29 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import MonthlySubscriptionsPage from '../MonthlySubscriptionsPage';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { bookingService } from '@/services/api/booking.service';
-import { subscriptionService } from '@/services/api/subscription.service';
+import { subscriptionService, type SubscriptionDto } from '@/services/api/subscription.service';
 import { walletService } from '@/services/api/wallet.service';
+import { paymentService } from '@/services/api/payment.service';
+import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { resolvePostLoginPath } from '@/components/auth/ProtectedRoute';
 import { useUserStore } from '@/stores/useUserStore';
+import { ApiError } from '@/services/api/apiClient';
+import { POLICY_ERROR_CODES } from '@/domain/entities/parking-policy.entity';
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+  },
+}));
 
 vi.mock('@/components/lot-detail/LotDetailHeader', () => ({ default: () => null }));
 vi.mock('@/services/api/parking-lot.service', () => ({
@@ -51,11 +65,39 @@ vi.mock('@/services/api/booking.service', async () => {
   };
 });
 vi.mock('@/services/api/parking-policy.service', () => ({
-  parkingPolicyService: { getLotPolicy: async () => null },
+  parkingPolicyService: {
+    getLotPolicy: vi.fn().mockResolvedValue(null),
+    acceptLotPolicy: vi.fn(),
+  },
 }));
-vi.mock('@/services/api/subscription.service', () => ({
-  subscriptionService: { getQuote: vi.fn(), getMySubscriptions: vi.fn(), createSubscription: vi.fn() },
-}));
+vi.mock('@/services/api/subscription.service', async () => {
+  const actual = await vi.importActual<typeof import('@/services/api/subscription.service')>(
+    '@/services/api/subscription.service'
+  );
+  return {
+    ...actual,
+    subscriptionService: {
+      getQuote: vi.fn(),
+      getMySubscriptions: vi.fn(),
+      createSubscription: vi.fn(),
+      renewSubscription: vi.fn(),
+      cancelSubscription: vi.fn(),
+    },
+  };
+});
+vi.mock('@/services/api/payment.service', async () => {
+  const actual = await vi.importActual<typeof import('@/services/api/payment.service')>(
+    '@/services/api/payment.service'
+  );
+  return {
+    ...actual,
+    paymentService: {
+      ...actual.paymentService,
+      createVnpayPaymentUrl: vi.fn(),
+      createPayosPaymentUrl: vi.fn(),
+    },
+  };
+});
 vi.mock('@/services/api/wallet.service', () => ({
   walletService: { apiPayBooking: vi.fn() },
 }));
@@ -147,10 +189,10 @@ describe('Monthly subscriptions checkout', () => {
     expect(resolvePostLoginPath('manager', '/subscriptions', query)).toBe('/manager');
   });
 
-  it('opens the advertised lot 2D map and slot, then pays the pending order from the inline checkout', async () => {
+  it('opens the random-slot monthly registration for the selected lot, then pays the pending order from the inline checkout', async () => {
     vi.mocked(walletService.apiPayBooking).mockResolvedValue({ success: true, message: 'Đã thanh toán' });
     render(
-      <MemoryRouter initialEntries={['/subscriptions?tab=register&lotId=bai-xe-nguyen-hue&slotId=slot-m1']}>
+      <MemoryRouter initialEntries={['/subscriptions?tab=register&lotId=bai-xe-nguyen-hue']}>
         <MonthlySubscriptionsPage />
       </MemoryRouter>
     );
@@ -168,35 +210,21 @@ describe('Monthly subscriptions checkout', () => {
     expect(calendarBtn).toHaveClass('text-black');
     expect(calendarBtn.querySelector('svg')).toHaveClass('text-black');
 
-    const selectedSlot = await screen.findByRole(
-      'button',
-      { name: 'Ô M01, còn trống' },
-      { timeout: 4000 }
-    );
-    expect(selectedSlot).toHaveAttribute('aria-pressed', 'true');
-
-    const unavailableSlot = await screen.findByRole('button', { name: 'Ô M02, đã đặt trước' });
-    fireEvent.click(unavailableSlot);
-    expect(
-      await screen.findByText(/Ô M02 hiện không khả dụng cho kỳ vé tháng đã chọn/i)
-    ).toBeInTheDocument();
-    expect(selectedSlot).toHaveAttribute('aria-pressed', 'true');
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Tầng 1' }));
-    const floor1Slot = await screen.findByRole('button', { name: 'Ô G01, còn trống' });
-    fireEvent.click(floor1Slot);
-    expect(await screen.findByText(/Ô G01 · Tầng 1/)).toBeInTheDocument();
+    expect(screen.getByText('Gói mặc định duy nhất — bãi tự động phân ô còn trống khi xe vào.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chỗ cố định/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /51A-12345/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
+    const submitBtn = screen.getByRole('button', { name: 'Tiếp tục thanh toán' });
+    await waitFor(() => expect(submitBtn).toBeEnabled(), { timeout: 4000 });
+    fireEvent.click(submitBtn);
 
     const paymentHeading = await screen.findByRole('heading', { name: 'Bạn muốn thanh toán thế nào?' });
     await waitFor(() => expect(paymentHeading).toHaveFocus());
     expect(subscriptionService.createSubscription).toHaveBeenCalledWith(
       expect.objectContaining({
         parkingLotId: 'lot-a',
-        slotId: 'slot-g1',
-        planType: 'Fixed',
+        slotId: null,
+        planType: 'Random',
         plateNumber: '51A-12345',
       })
     );
@@ -216,5 +244,235 @@ describe('Monthly subscriptions checkout', () => {
       )
     );
     expect(await screen.findByRole('heading', { name: 'Vé tháng của tôi' })).toBeInTheDocument();
+  });
+
+  describe('list, filter, cancel, renew, policy, and gateway checkout', () => {
+    const makeSub = (over: Partial<SubscriptionDto> = {}): SubscriptionDto => ({
+      id: 'sub-1',
+      subscriptionCode: 'SUB-100',
+      parkingLotId: 'lot-a',
+      parkingLotName: 'Bãi xe nhiều tầng A',
+      planType: 'Random',
+      plateNumber: '51A-11111',
+      vehicleType: 'car4',
+      startDate: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+      endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      totalMonths: 1,
+      monthlyFee: 1_500_000,
+      totalAmount: 1_500_000,
+      status: 'Active',
+      holdExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      remainingHoldSeconds: 900,
+      activatedAt: new Date().toISOString(),
+      orders: [
+        {
+          id: 'ord-1',
+          orderCode: 'ORD-1',
+          monthlySubscriptionId: 'sub-1',
+          orderType: 'Registration',
+          months: 1,
+          unitMonthlyFee: 1_500_000,
+          amount: 1_500_000,
+          newEndDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          status: 'Paid',
+          holdExpiresAt: new Date().toISOString(),
+          remainingHoldSeconds: 0,
+        },
+      ],
+      ...over,
+    });
+
+    it('renders empty state, filters by status, expands order history, and cancels Pending subscription', async () => {
+      const pendingSub = makeSub({
+        id: 'sub-pend',
+        subscriptionCode: 'SUB-PEND',
+        status: 'Pending',
+        activatedAt: null,
+        pendingOrderId: 'ord-pend',
+      });
+      const cancelledSub = makeSub({
+        id: 'sub-can',
+        subscriptionCode: 'SUB-CAN',
+        status: 'Cancelled',
+        cancellationRefundPercent: 100,
+      });
+
+      vi.mocked(subscriptionService.getMySubscriptions)
+        .mockResolvedValueOnce({
+          success: true,
+          message: '',
+          data: { items: [], totalCount: 0, page: 1, pageSize: 30, totalPages: 0 },
+        })
+        .mockResolvedValue({
+          success: true,
+          message: '',
+          data: { items: [pendingSub, cancelledSub], totalCount: 2, page: 1, pageSize: 30, totalPages: 1 },
+        });
+      vi.mocked(subscriptionService.cancelSubscription).mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { ...pendingSub, status: 'Cancelled', refundAmount: 0 },
+      });
+
+      render(
+        <MemoryRouter initialEntries={['/subscriptions']}>
+          <MonthlySubscriptionsPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('Chưa có vé tháng nào phù hợp bộ lọc hiện tại.')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Đang hiệu lực' }));
+      await waitFor(() =>
+        expect(subscriptionService.getMySubscriptions).toHaveBeenCalledWith(1, 30, 'Active')
+      );
+
+      expect(await screen.findByText('SUB-PEND')).toBeInTheDocument();
+      expect(screen.getByText('Đã hủy vé (đã hoàn tiền)')).toBeInTheDocument();
+
+      fireEvent.click(screen.getAllByRole('button', { name: /Lịch sử đăng ký \/ gia hạn/ })[0]);
+      expect(screen.getByText('(ORD-1)')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hủy vé tháng SUB-PEND' }));
+      await waitFor(() => expect(subscriptionService.cancelSubscription).toHaveBeenCalledWith('sub-pend'));
+      expect(toast.success).toHaveBeenCalledWith('Đã hủy vé tháng.');
+    });
+
+    it('cancels paid Active subscription with 100% refund dialog and handles error', async () => {
+      const activeSub = makeSub({ id: 'sub-act', subscriptionCode: 'SUB-ACT' });
+      vi.mocked(subscriptionService.getMySubscriptions).mockResolvedValue({
+        success: true,
+        message: '',
+        data: { items: [activeSub], totalCount: 1, page: 1, pageSize: 30, totalPages: 1 },
+      });
+      vi.mocked(subscriptionService.cancelSubscription)
+        .mockRejectedValueOnce(new ApiError('Không thể hủy lúc này', 400))
+        .mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: { ...activeSub, status: 'Cancelled', cancellationRefundPercent: 100, refundAmount: 1_500_000, refundChannel: 'Wallet' },
+        });
+
+      render(
+        <MemoryRouter initialEntries={['/subscriptions']}>
+          <MonthlySubscriptionsPage />
+        </MemoryRouter>
+      );
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Huỷ vé SUB-ACT' }));
+      expect(await screen.findByText(/Hoàn 100% nếu huỷ sớm trước 1h/)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
+      expect(await screen.findByText('Không thể hủy lúc này')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
+      expect(await screen.findByRole('status')).toHaveTextContent(/1\.500\.000 đ đã được hoàn vào ví SPACEIN/);
+    });
+
+    it('opens renewal modal, creates renewal order, and pays via VNPay/PayOS gateway', async () => {
+      const activeSub = makeSub({ id: 'sub-ren', subscriptionCode: 'SUB-REN' });
+      vi.mocked(subscriptionService.getMySubscriptions).mockResolvedValue({
+        success: true,
+        message: '',
+        data: { items: [activeSub], totalCount: 1, page: 1, pageSize: 30, totalPages: 1 },
+      });
+      vi.mocked(subscriptionService.renewSubscription).mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: {
+          id: 'ord-ren-1',
+          orderCode: 'ORD-REN-1',
+          monthlySubscriptionId: 'sub-ren',
+          orderType: 'Renewal',
+          months: 3,
+          unitMonthlyFee: 1_500_000,
+          amount: 4_500_000,
+          newEndDate: '2027-04-01T00:00:00Z',
+          status: 'Pending',
+          holdExpiresAt: '2027-01-01T00:15:00Z',
+          remainingHoldSeconds: 900,
+        },
+      });
+      vi.mocked(paymentService.createPayosPaymentUrl).mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { paymentUrl: 'https://pay.payos.vn/ren', orderCode: 123456 } as any,
+      });
+
+      const originalLocation = window.location;
+      const locProxy = { ...originalLocation, origin: 'http://localhost:5173', href: '' };
+      Object.defineProperty(window, 'location', { value: locProxy, configurable: true });
+
+      try {
+        render(
+          <MemoryRouter initialEntries={['/subscriptions']}>
+            <MonthlySubscriptionsPage />
+          </MemoryRouter>
+        );
+
+        fireEvent.click(await screen.findByRole('button', { name: /Gia hạn vé tháng/ }));
+        expect(screen.getByText('Gia hạn vé tháng SUB-REN')).toBeInTheDocument();
+
+        const modalSelect = screen.getByDisplayValue('+1 tháng');
+        fireEvent.change(modalSelect, { target: { value: '3' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
+
+        expect(await screen.findByRole('heading', { name: 'Thanh toán vé tháng' })).toBeInTheDocument();
+        expect(subscriptionService.renewSubscription).toHaveBeenCalledWith('sub-ren', 3);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Thanh toán & Hiển thị mã QR' }));
+        await waitFor(() =>
+          expect(paymentService.createPayosPaymentUrl).toHaveBeenCalledWith(
+            expect.objectContaining({ orderReferenceId: 'ord-ren-1', amount: 4_500_000 })
+          )
+        );
+        expect(locProxy.href).toBe('https://pay.payos.vn/ren');
+      } finally {
+        Object.defineProperty(window, 'location', { value: originalLocation, configurable: true });
+      }
+    });
+
+    it('enforces parking policy modal consent, handles POLICY_VERSION_OUTDATED, and shows quote error', async () => {
+      vi.mocked(parkingPolicyService.getLotPolicy).mockResolvedValueOnce({
+        policyVersionId: 'pv-1',
+        title: 'Nội quy bãi A',
+        accepted: false,
+        clauses: [{ id: 'c1', heading: 'Điều 1', body: 'Không đậu sai ô' }],
+      } as any);
+      vi.mocked(parkingPolicyService.acceptLotPolicy).mockRejectedValueOnce(
+        new ApiError('Old version', 400, undefined, POLICY_ERROR_CODES.versionOutdated)
+      );
+
+      render(
+        <MemoryRouter initialEntries={['/subscriptions?tab=register']}>
+          <MonthlySubscriptionsPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('Tôi đã đọc và đồng ý với chính sách bãi đỗ.')).toBeInTheDocument();
+      expect((await screen.findAllByText('1.600.000 VND')).length).toBeGreaterThanOrEqual(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Xem chính sách' }));
+      expect(await screen.findByText('Nội quy bãi A')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Đã đọc & Đồng ý' }));
+
+      vi.mocked(parkingPolicyService.getLotPolicy).mockResolvedValueOnce({
+        policyVersionId: 'pv-2',
+        title: 'Nội quy bãi A v2',
+        accepted: false,
+        clauses: [],
+      } as any);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Chính sách bãi đỗ vừa được cập nhật. Vui lòng đọc và xác nhận lại.'
+        )
+      );
+
+      // Quote error
+      vi.mocked(subscriptionService.getQuote).mockRejectedValueOnce(new ApiError('Bãi chưa cấu hình vé tháng', 400));
+      fireEvent.change(screen.getByLabelText('Thời hạn vé tháng'), { target: { value: '6' } });
+      expect(await screen.findByRole('alert')).toHaveTextContent('Bãi chưa cấu hình vé tháng');
+    });
   });
 });

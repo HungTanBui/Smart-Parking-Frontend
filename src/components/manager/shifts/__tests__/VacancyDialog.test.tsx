@@ -97,4 +97,30 @@ describe('VacancyDialog', () => {
     expect(await screen.findByText('Ca trống đã được đóng trước đó.')).toBeInTheDocument();
     expect(onResolved).not.toHaveBeenCalled();
   });
+
+  it('shows load error, retries, and handles unknown candidate/former staff names', async () => {
+    const getSpy = vi
+      .spyOn(ShiftService, 'getVacancyCandidates')
+      .mockRejectedValueOnce(new ApiError('Lỗi tải ứng viên', 400))
+      .mockResolvedValueOnce([{ staffUserId: 'u2', fullName: null as any, available: true, reason: null }]);
+    vi.spyOn(ShiftService, 'fillVacancy').mockResolvedValue({ id: 'a-new' } as never);
+    const onResolved = vi.fn();
+
+    render(
+      <VacancyDialog
+        lotId="lot-1"
+        vacancy={{ ...vacancy, formerStaffName: null }}
+        onResolved={onResolved}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText('Lỗi tải ứng viên')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Không rõ tên/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xếp người này' }));
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalledWith('Đã xếp Không rõ tên vào Ca sáng ngày 25/11/2026.'));
+    expect(getSpy).toHaveBeenCalledTimes(2);
+  });
 });

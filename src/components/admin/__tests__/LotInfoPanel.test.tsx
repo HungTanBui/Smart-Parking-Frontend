@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
@@ -146,5 +146,102 @@ describe('LotInfoPanel', () => {
     expect(screen.queryByRole('button', { name: /Lưu thông tin/ })).not.toBeInTheDocument();
     expect(screen.getByText('Chế độ xem: chỉ chủ bãi được sửa thông tin bãi.')).toBeInTheDocument();
     expect(ParkingLotService.getManagedLot).not.toHaveBeenCalled();
+  });
+
+  it('validates entrance bounds, length/time/decimal rules, null/empty defaults, and error fallbacks', async () => {
+    vi.spyOn(ParkingLotService, 'getManagedLot').mockResolvedValueOnce(
+      lot({
+        name: undefined as unknown as string,
+        address: undefined as unknown as string,
+        description: null,
+        openTime: null,
+        closeTime: null,
+        contactPhone: null,
+        heightLimitMeters: null,
+        is24Hours: undefined as unknown as boolean,
+        isCovered: undefined as unknown as boolean,
+        amenities: null as unknown as never,
+        searchRadiusMeters: undefined as unknown as number,
+      })
+    );
+    const update = vi
+      .spyOn(ParkingLotService, 'updateLot')
+      .mockRejectedValueOnce(new ApiError('Dữ liệu sai', 400, { address: ['Địa chỉ không hợp lệ'] }))
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockResolvedValueOnce(null as unknown as ParkingLot);
+
+    render(<LotInfoPanel lotId="L" />);
+    expect(await screen.findByLabelText(/Bán kính tìm kiếm/)).toHaveValue('1000');
+
+    // Trigger over-length name/address/description, invalid lng, out-of-bounds entrance pair, invalid times & non-numeric height
+    fireEvent.click(screen.getByLabelText('Mở cửa 24/7')); // now !is24Hours
+    fireEvent.change(screen.getByLabelText(/Tên bãi đỗ/), { target: { value: 'N'.repeat(151) } });
+    fireEvent.change(screen.getByLabelText(/Địa chỉ/), { target: { value: 'A'.repeat(256) } });
+    fireEvent.change(screen.getByLabelText(/Mô tả/), { target: { value: 'D'.repeat(1001) } });
+    fireEvent.change(screen.getByLabelText(/Kinh độ \(longitude\)/), { target: { value: '195' } });
+    fireEvent.change(screen.getByLabelText('Vĩ độ cổng vào'), { target: { value: '95' } });
+    fireEvent.change(screen.getByLabelText('Kinh độ cổng vào'), { target: { value: '195' } });
+    fireEvent.change(screen.getByLabelText(/Giờ mở cửa/), { target: { value: '99:00' } });
+    fireEvent.change(screen.getByLabelText(/Giờ đóng cửa/), { target: { value: 'bad' } });
+    fireEvent.change(screen.getByLabelText(/Giới hạn chiều cao/), { target: { value: 'abc' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thông tin/ }));
+
+    expect(await screen.findByText('Tên bãi đỗ tối đa 150 ký tự.')).toBeInTheDocument();
+    expect(screen.getByText('Địa chỉ tối đa 255 ký tự.')).toBeInTheDocument();
+    expect(screen.getByText('Mô tả tối đa 1000 ký tự.')).toBeInTheDocument();
+    expect(screen.getByText('Kinh độ phải nằm trong khoảng -180 đến 180.')).toBeInTheDocument();
+    expect(screen.getByText('Vĩ độ cổng vào phải từ -90 đến 90.')).toBeInTheDocument();
+    expect(screen.getByText('Kinh độ cổng vào phải từ -180 đến 180.')).toBeInTheDocument();
+    expect(screen.getByText('Giờ mở cửa phải có dạng HH:mm, ví dụ 06:00.')).toBeInTheDocument();
+    expect(screen.getByText('Giờ đóng cửa phải có dạng HH:mm, ví dụ 22:00.')).toBeInTheDocument();
+
+    // Fix fields with valid entrance coordinates, blank radius/description/phone, toggle covered & uncheck amenity
+    fireEvent.change(screen.getByLabelText(/Tên bãi đỗ/), { target: { value: 'Bãi Hợp Lệ' } });
+    fireEvent.change(screen.getByLabelText(/Địa chỉ/), { target: { value: '10 Lê Lợi' } });
+    fireEvent.change(screen.getByLabelText(/Mô tả/), { target: { value: '   ' } });
+    fireEvent.change(screen.getByLabelText(/Kinh độ \(longitude\)/), { target: { value: '106.7' } });
+    fireEvent.change(screen.getByLabelText('Vĩ độ cổng vào'), { target: { value: '10.77' } });
+    fireEvent.change(screen.getByLabelText('Kinh độ cổng vào'), { target: { value: '106.70' } });
+    fireEvent.change(screen.getByLabelText(/Giờ mở cửa/), { target: { value: '06:00' } });
+    fireEvent.change(screen.getByLabelText(/Giờ đóng cửa/), { target: { value: '22:00' } });
+    fireEvent.change(screen.getByLabelText(/Giới hạn chiều cao/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/Bán kính tìm kiếm/), { target: { value: '' } });
+    fireEvent.click(screen.getByLabelText('Có mái che'));
+    fireEvent.click(screen.getByLabelText('Sạc xe điện'));
+    fireEvent.click(screen.getByLabelText('Sạc xe điện')); // toggle off again
+
+    // 1st save -> ApiError with field errors
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thông tin/ }));
+    expect(await screen.findByText('Địa chỉ không hợp lệ')).toBeInTheDocument();
+
+    // 2nd save -> non-ApiError fallback message
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thông tin/ }));
+    expect(await screen.findByText('Không lưu được thông tin bãi đỗ. Vui lòng thử lại.')).toBeInTheDocument();
+
+    // 3rd save -> resolves null, still sets notice
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thông tin/ }));
+    expect(await screen.findByText('Đã lưu thông tin bãi đỗ.')).toBeInTheDocument();
+    expect(update).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows load error when lot is null and ignores late response after unmount', async () => {
+    vi.spyOn(ParkingLotService, 'getManagedLot').mockResolvedValueOnce(null);
+    const { unmount } = render(<LotInfoPanel lotId="missing" />);
+    expect(await screen.findByText('Không tải được thông tin bãi đỗ.')).toBeInTheDocument();
+    unmount();
+
+    let resolveLate!: (v: ParkingLot | null) => void;
+    const onSaved = vi.fn();
+    vi.spyOn(ParkingLotService, 'getManagedLot').mockImplementationOnce(
+      () => new Promise((r) => { resolveLate = r; })
+    );
+    const second = render(<LotInfoPanel lotId="late" onSaved={onSaved} />);
+    second.unmount();
+    await act(async () => {
+      resolveLate(lot());
+    });
+    expect(second.container).toBeEmptyDOMElement();
+    expect(screen.queryByLabelText(/Tên bãi đỗ/)).not.toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildGuideRoute, buildOutdoorRoute, buildUndergroundRoute, dist, naviSizeFor, routeSteps, stepAlong, walkDuration, type Pt } from '../naviRoute';
+import { buildDiagonalRoute, buildGuideRoute, buildOutdoorRoute, buildUndergroundRoute, dist, naviSizeFor, routeSteps, stepAlong, walkDuration, type Pt } from '../naviRoute';
 
 const slot = (x: number, z: number, rotationY: number) => ({ position: { x, z }, rotationY });
 
@@ -240,6 +240,25 @@ describe('naviRoute (AAA Pattern)', () => {
 
       // Assert
       expect(route).toEqual([[-6.5, 31], [0, 31], [0, -31.8], [-1, -31.8], [-1, -35.8]]);
+    });
+  });
+
+  describe('buildDiagonalRoute (lot D)', () => {
+    it.each([
+      ['EV', 1, 10, 17, 11.75],
+      ['A', 5, 10, 3, -4.75],
+      ['A', 22, 10, 8, 11.75],
+      ['B', 5, 10, -14, -21.25],
+      ['B', 22, 10, -9, -4.75],
+      ['C', 5, 10, -30, -37.75],
+      ['C', 22, 10, -25, -21.25],
+      ['D', 5, 10, -43, -37.75],
+    ])('routes zone %s col %d along aisle z=%s', (zoneCode, col, x, z, expectedAisleZ) => {
+      const route = buildDiagonalRoute({ zoneCode, col, position: { x, z } });
+      expect(route[0]).toEqual([-48.4, 34.5]);
+      expect(route[1]).toEqual([-48.4, expectedAisleZ]);
+      expect(route[2]).toEqual([x, expectedAisleZ]);
+      expect(route.at(-1)).toEqual([x, z]);
     });
   });
 

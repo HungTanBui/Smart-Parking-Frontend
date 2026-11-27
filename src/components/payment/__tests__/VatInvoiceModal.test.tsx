@@ -318,4 +318,168 @@ describe('VatInvoiceModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Hoàn tất/i }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('validates form fields, handles API failures, and switches tabs with defaultCorporate props', async () => {
+    vi.mocked(paymentService.getVatInvoice).mockRejectedValueOnce(new Error('Load failed'));
+
+    render(
+      <VatInvoiceModal
+        paymentId={paymentId}
+        isOpen={true}
+        onClose={onClose}
+        defaultCompanyName="Công ty Mặc Định"
+      />
+    );
+
+    // Starts on Corporate tab because defaultCompanyName is provided
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Doanh nghiệp \(Công ty\)/i })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    // 1. Missing/invalid email
+    fireEvent.change(screen.getByPlaceholderText(/ketoan@congty.com/i), { target: { value: 'invalid-email' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+    expect(await screen.findByText(/Vui lòng nhập địa chỉ email hợp lệ/i)).toBeInTheDocument();
+
+    // Fix email -> 2. Empty company name
+    fireEvent.change(screen.getByPlaceholderText(/ketoan@congty.com/i), { target: { value: 'valid@corp.vn' } });
+    fireEvent.change(screen.getByPlaceholderText(/CÔNG TY TNHH/i), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+    expect(await screen.findByText(/Vui lòng nhập tên công ty/i)).toBeInTheDocument();
+
+    // Fill company & valid 13-digit tax code -> 3. Missing address
+    fireEvent.change(screen.getByPlaceholderText(/CÔNG TY TNHH/i), { target: { value: 'Công ty B' } });
+    fireEvent.change(screen.getByPlaceholderText(/0318999888/i), { target: { value: '0318999888-001' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+    expect(await screen.findByText(/Vui lòng nhập địa chỉ trụ sở công ty/i)).toBeInTheDocument();
+
+    // Fill address -> 4. Invalid optional corporate phone
+    fireEvent.change(screen.getByPlaceholderText(/Tòa nhà Bitexco/i), { target: { value: '10 Nguyễn Huệ' } });
+    fireEvent.change(screen.getByPlaceholderText(/0901234567/i), { target: { value: '12345' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+    expect(await screen.findByText(/Số điện thoại liên hệ không hợp lệ/i)).toBeInTheDocument();
+
+    // Valid optional phone + buyerName -> 5. API returns success: false without message
+    fireEvent.change(screen.getByPlaceholderText(/0901234567/i), { target: { value: '0901 234 567' } });
+    fireEvent.change(screen.getByPlaceholderText(/Nguyễn Văn A/i), { target: { value: 'Trần Đại Diện' } });
+    vi.mocked(paymentService.createVatInvoice).mockResolvedValueOnce({
+      success: false,
+      message: '',
+    } as any);
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+    expect(await screen.findByText('Không thể tạo hóa đơn VAT. Vui lòng thử lại.')).toBeInTheDocument();
+
+    // 6. API throws exception
+    vi.mocked(paymentService.createVatInvoice).mockRejectedValueOnce({});
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+    expect(await screen.findByText('Lỗi xử lý yêu cầu xuất hóa đơn điện tử.')).toBeInTheDocument();
+
+    // Switch to Individual tab -> clears error & validates invalid individual phone
+    fireEvent.click(screen.getByRole('button', { name: /Khách lẻ \(Cá nhân\)/i }));
+    expect(screen.queryByText('Lỗi xử lý yêu cầu xuất hóa đơn điện tử.')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/0901234567/i), { target: { value: 'bad-phone' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xuất hóa đơn VAT/i }));
+    expect(await screen.findByText(/Số điện thoại không hợp lệ/i)).toBeInTheDocument();
+  });
+
+  it('fetches existing invoice on open, copies invoice number, and prints via HTML popup or window.print fallbacks', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    const windowPrintSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    // Corporate invoice with optional buyerName/buyerPhone, fetched via getVatInvoice
+    const fetchedInvoice: VatInvoiceDto = {
+      id: 'inv-fetched',
+      invoiceNumber: '0000888',
+      invoiceSerial: '1C26TAA',
+      invoiceType: 'Corporate',
+      paymentId,
+      sellerName: 'Smart Parking',
+      sellerTaxCode: '0318999888',
+      sellerAddress: 'HCM',
+      buyerCompanyName: 'Công ty Z',
+      buyerTaxCode: '0301122334',
+      buyerAddress: 'Q1, HCM',
+      buyerEmail: 'z@co.vn',
+      buyerName: 'Lê Đại Diện',
+      buyerPhone: '0909888777',
+      vatRate: 0,
+      vatAmount: Number.NaN,
+      totalAmount: 110000,
+      amountInWords: 'Một trăm mười nghìn đồng',
+      status: 'Issued',
+    };
+    vi.mocked(paymentService.getVatInvoice).mockResolvedValueOnce({
+      success: true,
+      data: fetchedInvoice,
+    } as any);
+
+    const { rerender } = render(
+      <VatInvoiceModal paymentId={paymentId} isOpen={true} onClose={onClose} />
+    );
+
+    expect(await screen.findByText('0000888')).toBeInTheDocument();
+    expect(screen.getByText('Lê Đại Diện')).toBeInTheDocument();
+    expect(screen.getByText(/0909888777/)).toBeInTheDocument();
+    // Missing issuedAt renders '—' and NaN vatAmount renders '0 ₫'
+    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getByText('0 ₫')).toBeInTheDocument();
+
+    // Copy invoice serial + number
+    fireEvent.click(screen.getByTitle('Sao chép số HĐ'));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('1C26TAA-0000888');
+
+    // Print case 1: getVatInvoiceHtml succeeds and popup window opens
+    const mockPopup = {
+      document: { write: vi.fn(), close: vi.fn() },
+      focus: vi.fn(),
+      print: vi.fn(),
+    };
+    const openSpy = vi.spyOn(window, 'open').mockReturnValueOnce(mockPopup as any);
+    vi.mocked(paymentService.getVatInvoiceHtml).mockResolvedValueOnce({
+      success: true,
+      data: '<html><body>Invoice</body></html>',
+    } as any);
+
+    fireEvent.click(screen.getByRole('button', { name: /In hóa đơn A4/i }));
+    await waitFor(() => expect(mockPopup.document.write).toHaveBeenCalledWith('<html><body>Invoice</body></html>'));
+    await waitFor(() => expect(mockPopup.print).toHaveBeenCalled(), { timeout: 2000 });
+
+    // Print case 2: getVatInvoiceHtml succeeds but popup blocked (window.open -> null)
+    openSpy.mockReturnValueOnce(null);
+    vi.mocked(paymentService.getVatInvoiceHtml).mockResolvedValueOnce({
+      success: true,
+      data: '<html></html>',
+    } as any);
+    fireEvent.click(screen.getByRole('button', { name: /In hóa đơn A4/i }));
+    await waitFor(() => expect(windowPrintSpy).toHaveBeenCalledTimes(1));
+
+    // Print case 3: getVatInvoiceHtml returns success: false
+    vi.mocked(paymentService.getVatInvoiceHtml).mockResolvedValueOnce({ success: false } as any);
+    fireEvent.click(screen.getByRole('button', { name: /In hóa đơn A4/i }));
+    await waitFor(() => expect(windowPrintSpy).toHaveBeenCalledTimes(2));
+
+    // Print case 4: getVatInvoiceHtml rejects + inferred Individual view without invoiceType/buyerName
+    vi.mocked(paymentService.getVatInvoiceHtml).mockRejectedValueOnce(new Error('fail'));
+    rerender(
+      <VatInvoiceModal
+        paymentId={paymentId}
+        isOpen={true}
+        onClose={onClose}
+        initialVatInvoice={{
+          ...fetchedInvoice,
+          invoiceType: undefined as any,
+          buyerCompanyName: null,
+          buyerTaxCode: null,
+          buyerName: '',
+          buyerPhone: '0901234567',
+          issuedAt: '2026-11-20T10:00:00Z',
+        }}
+      />
+    );
+    const retailPrintBtn = await screen.findByRole('button', { name: /In phiếu VAT/i });
+    fireEvent.click(retailPrintBtn);
+    await waitFor(() => expect(windowPrintSpy).toHaveBeenCalledTimes(3));
+  });
 });

@@ -60,7 +60,7 @@ function rsGeneratorPoly(degree: number): Uint8Array {
   return Uint8Array.from(poly);
 }
 
-export function computeReedSolomonEc(data: Uint8Array, ecCount: number): Uint8Array {
+function computeReedSolomonEc(data: Uint8Array, ecCount: number): Uint8Array {
   const gen = rsGeneratorPoly(ecCount);
   const res = new Uint8Array(ecCount);
   for (let i = 0; i < data.length; i++) {

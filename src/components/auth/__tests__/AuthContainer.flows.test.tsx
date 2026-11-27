@@ -28,6 +28,11 @@ vi.mock('framer-motion', () => ({
   },
   AnimatePresence: ({ children }: any) => <>{children}</>,
 }));
+// The Google button only renders when a client id is configured; do not depend on the local .env
+vi.mock('../googleAuthConfig', () => ({
+  GOOGLE_CLIENT_ID: 'test-client-id',
+  isGoogleAuthEnabled: true,
+}));
 vi.mock('../GoogleSignInButton', () => ({
   GoogleSignInButton: ({ onCredential }: any) => (
     <button type="button" data-testid="mock-google-button" onClick={() => onCredential?.('mock-id-token')}>

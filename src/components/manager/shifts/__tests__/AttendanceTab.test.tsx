@@ -128,3 +128,74 @@ it('changes the date range and closes the edit dialog', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^Hủy$/ }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it('handles status filter, pagination, anomaly badges, skipped approvals, and load error retry', async () => {
+  const get = vi
+    .spyOn(ShiftService, 'getAttendance')
+    .mockRejectedValueOnce(new Error('Lỗi tải'))
+    .mockResolvedValue({
+      items: [
+        {
+          ...row,
+          assignmentId: 'a-full',
+          fullName: null,
+          hasPendingCorrection: true,
+          isEarlyLeave: true,
+          earlyLeaveMinutes: 10,
+          clockInOutsideGeofence: true,
+          clockOutOutsideGeofence: true,
+          workedMinutes: 0,
+        },
+        {
+          ...row,
+          assignmentId: 'a-clean',
+          fullName: 'Bình',
+          isLate: false,
+          isLocked: true,
+          reviewStatus: 'Approved',
+        },
+      ],
+      page: 1,
+      pageSize: 10,
+      totalCount: 25,
+      totalPages: 3,
+    });
+  vi.spyOn(ShiftService, 'approveAttendance')
+    .mockResolvedValueOnce({ approved: 1, skipped: 2 })
+    .mockRejectedValueOnce(new Error(''));
+  const changed = vi.fn();
+
+  render(<AttendanceTab lotId="lot" version={0} onChanged={changed} />);
+  expect(await screen.findByText('Lỗi tải')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+
+  expect(await screen.findByText('Có giải trình')).toBeInTheDocument();
+  expect(screen.getByText('Sớm 10p')).toBeInTheDocument();
+  expect(screen.getByText('Vào ngoài vùng')).toBeInTheDocument();
+  expect(screen.getByText('Ra ngoài vùng')).toBeInTheDocument();
+  expect(screen.getByText('Đã chốt kỳ')).toBeInTheDocument();
+
+  // Change status filter
+  fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'late' } });
+  await waitFor(() => expect(get).toHaveBeenCalledWith('lot', expect.objectContaining({ status: 'late' }), 1, expect.any(Number)));
+
+  // Approve with skipped message
+  fireEvent.click(screen.getByRole('checkbox', { name: /Chọn Không rõ tên/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Duyệt \(1\)/ }));
+  await waitFor(() => expect(changed).toHaveBeenCalledWith('Đã duyệt 1 dòng chấm công. 2 dòng bị bỏ qua (chưa chấm công hoặc đã chốt kỳ).'));
+
+  // Approve fallback error message
+  fireEvent.click(screen.getByRole('checkbox', { name: /Chọn Không rõ tên/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Duyệt \(1\)/ }));
+  expect(await screen.findByText('Không duyệt được chấm công. Vui lòng thử lại.')).toBeInTheDocument();
+
+  // Pagination next page
+  fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+  await waitFor(() => expect(get).toHaveBeenCalledWith('lot', expect.any(Object), 2, expect.any(Number)));
+
+  // Invalid date range shows error
+  const dates = screen.getAllByDisplayValue(/^2026-11-/);
+  fireEvent.change(dates[0], { target: { value: '2026-11-28' } });
+  fireEvent.change(dates[1], { target: { value: '2026-11-01' } });
+  expect(screen.getByText('Ngày kết thúc phải sau ngày bắt đầu.')).toBeInTheDocument();
+});

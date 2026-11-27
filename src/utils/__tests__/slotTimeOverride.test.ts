@@ -75,5 +75,31 @@ describe('slotTimeOverride', () => {
         plate: null,
       });
     });
+
+    it('handles blank slot codes, null overrides, unprefixed floor lookups, and non-available/reserved overrides', () => {
+      const overrides: Record<string, string> = {};
+      setSlotOverrideKeys(overrides, '   ', 'available');
+      expect(Object.keys(overrides)).toHaveLength(0);
+
+      expect(resolveEffectiveSlotData({ status: 'available' }, null, 'A01')).toEqual({
+        status: 'available',
+      });
+
+      setSlotOverrideKeys(overrides, 'A03', 'reserved');
+      expect(resolveEffectiveSlotData({ status: 'available', plate: '51A' }, overrides, 'A03')).toEqual({
+        status: 'reserved',
+        plate: null,
+      });
+
+      setSlotOverrideKeys(overrides, 'A04', 'maintenance');
+      expect(resolveEffectiveSlotData({ status: 'available', plate: '51B' }, overrides, 'A04')).toEqual({
+        status: 'maintenance',
+        plate: '51B',
+      });
+
+      expect(resolveEffectiveSlotData({ status: 'available' }, overrides, 'UNMATCHED')).toEqual({
+        status: 'available',
+      });
+    });
   });
 });

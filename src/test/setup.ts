@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// findBy*/waitFor wait 1 s by default; a full parallel run on a busy machine can render slower than that
+configure({ asyncUtilTimeout: 5000 });
 
 // Polyfill window.matchMedia for JSDOM
 if (typeof window !== 'undefined') {

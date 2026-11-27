@@ -1,18 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { toast } from 'sonner';
 import { HomeOffers } from '../HomeOffers';
 import type { ParkingVoucher } from '@/pages/customer/wallet/mockParkingVouchers';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-describe('HomeOffers real account vouchers', () => {
+describe('HomeOffers', () => {
   beforeEach(() => {
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
-  it('renders available account vouchers without sample-data label', () => {
+  it('renders available account and system vouchers without sample-data label', async () => {
     const vouchers: ParkingVoucher[] = [
       {
         code: 'SP20K-ABCD',
@@ -38,12 +39,20 @@ describe('HomeOffers real account vouchers', () => {
       },
     ];
 
+    const writeText = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('Clipboard denied'));
+    Object.assign(navigator, { clipboard: { writeText } });
+
     render(
       <MemoryRouter>
         <HomeOffers vouchers={vouchers} />
       </MemoryRouter>
     );
 
+    expect(screen.getByRole('heading', { name: 'Ưu đãi gửi xe' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Chọn bãi mua vé tháng/i })).toBeInTheDocument();
     expect(screen.getByText('Voucher của bạn')).toBeInTheDocument();
     expect(screen.queryByText('Dữ liệu mẫu')).not.toBeInTheDocument();
     expect(screen.getByText('2 mã khả dụng · Đổi thêm')).toBeInTheDocument();
@@ -52,10 +61,18 @@ describe('HomeOffers real account vouchers', () => {
     expect(screen.getByText('SP20K-ABCD')).toBeInTheDocument();
     expect(screen.getByText('SPACEIN20K')).toBeInTheDocument();
 
-    const copySpy = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText: copySpy } });
     fireEvent.click(screen.getByRole('button', { name: 'Sao chép mã SP20K-ABCD' }));
-    expect(copySpy).toHaveBeenCalledWith('SP20K-ABCD');
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('SP20K-ABCD');
+      expect(toast.success).toHaveBeenCalledWith('Đã sao chép mã SP20K-ABCD');
+      expect(screen.getByText('Đã chép')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sao chép mã SPACEIN20K' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('SPACEIN20K');
+      expect(toast.error).toHaveBeenCalledWith('Chưa sao chép được. Bạn có thể chọn và chép mã trên thẻ.');
+    });
   });
 
   it('shows empty state with link to wallet when account has no available vouchers', () => {
@@ -65,6 +82,7 @@ describe('HomeOffers real account vouchers', () => {
       </MemoryRouter>
     );
 
+    expect(screen.getByRole('heading', { name: 'Ưu đãi gửi xe' })).toBeInTheDocument();
     expect(screen.getByText(/Tài khoản của bạn hiện chưa có voucher khả dụng/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Đổi voucher ngay' })).toHaveAttribute('href', '/wallet');
   });
