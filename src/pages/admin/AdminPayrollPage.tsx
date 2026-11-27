@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, Gavel } from 'lucide-react';
+import { toast } from 'sonner';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Checkbox, DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
@@ -24,10 +25,9 @@ const fetchRules = () => PayrollService.getRuleSets();
  */
 export const AdminPayrollPage: React.FC = () => {
   const [tab, setTab] = useState<Tab>('rules');
-  const [notice, setNotice] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const changed = (message: string) => {
-    setNotice(message);
+    toast.success(message);
     setVersion((v) => v + 1);
   };
 
@@ -61,7 +61,6 @@ export const AdminPayrollPage: React.FC = () => {
             </button>
           ))}
         </div>
-        {notice && <Notice type="success" text={notice} onClose={() => setNotice(null)} />}
         {tab === 'rules' && <RulesPanel version={version} onChanged={changed} />}
         {tab === 'holidays' && <HolidaysPanel version={version} onChanged={changed} />}
       </main>
@@ -81,20 +80,17 @@ const HolidaysPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
   const [yearly, setYearly] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const run = async (action: () => Promise<unknown>, message: string) => {
-    setError(null);
     try {
       await action();
       onChanged(message);
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      toast.error(toApiErrorInfo(e).message);
     }
   };
 
   return (
     <section className="flex flex-col gap-3" aria-label="Ngày lễ quốc gia">
-      {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Ngày" htmlFor="h-date">
           <ReadableInput id="h-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -186,6 +182,10 @@ const RulesPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
   const [viewing, setViewing] = useState<RuleSet | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = rules.data?.[0]?.values;
+  const closeDraft = () => {
+    setDraft(null);
+    setError(null);
+  };
   return (
     <section className="flex flex-col gap-3" aria-label="Tham số luật">
       <div className="flex flex-wrap items-start gap-2">
@@ -233,21 +233,23 @@ const RulesPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
       {draft && (
         <Modal
           title="Bộ tham số luật mới"
-          onClose={() => setDraft(null)}
+          onClose={closeDraft}
           wide
           footer={
             <>
-              <SecondaryButton onClick={() => setDraft(null)}>Hủy</SecondaryButton>
+              <SecondaryButton onClick={closeDraft}>Hủy</SecondaryButton>
               <PrimaryButton
                 disabled={!draft.effectiveFrom}
                 onClick={async () => {
                   setError(null);
                   try {
                     await PayrollService.addRuleSet(draft);
-                    setDraft(null);
+                    closeDraft();
                     onChanged('Đã thêm bộ tham số luật.');
                   } catch (e) {
-                    setError(toApiErrorInfo(e).message);
+                    const message = toApiErrorInfo(e).message;
+                    setError(message);
+                    toast.error(message);
                   }
                 }}
               >
