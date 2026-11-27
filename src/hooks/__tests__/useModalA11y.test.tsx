@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, renderHook, fireEvent } from '@testing-library/react';
 import { useModalA11y } from '../useModalA11y';

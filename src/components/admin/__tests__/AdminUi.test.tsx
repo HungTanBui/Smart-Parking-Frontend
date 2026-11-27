@@ -198,7 +198,7 @@ describe('adminHelpers', () => {
     useUserStore.getState().logout();
   });
 
-  it('evaluates useCanManageLots, parseNumberInput, and toApiErrorInfo branches', () => {
+  it('evaluates useCanManageLots, parseNumberInput, and toApiErrorInfo behavior', () => {
     useUserStore.getState().login({ name: 'Mgr', role: 'manager' });
     const { result, rerender } = renderHook(() => useCanManageLots());
     expect(result.current).toBe(true);

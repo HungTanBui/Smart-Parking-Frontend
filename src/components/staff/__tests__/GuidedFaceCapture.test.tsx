@@ -192,7 +192,7 @@ describe('GuidedFaceCapture', () => {
   it('handles turnRight challenge, non-frontal frame during FRONTAL, partial turn, and >1s face loss during TURN', async () => {
     const darkFace: FacePoseCheck = {
       faceFound: true,
-      issue: 'TOO_DARK',
+      issue: 'TOO_DARK' as never,
       yaw: null,
       frontal: false,
       box: null,
@@ -327,7 +327,7 @@ describe('GuidedFaceCapture', () => {
     expect(stopTrack).toHaveBeenCalled();
   });
 
-  it('covers null canvas 2d context, dpr/play fallbacks, empty-message check errors, and mid-sleep cancellations', async () => {
+  it('handles null canvas 2d context, dpr/play fallbacks, empty-message check errors, and mid-sleep cancellations', async () => {
     Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 0 });
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(undefined as unknown as Promise<void>);
 
@@ -357,6 +357,7 @@ describe('GuidedFaceCapture', () => {
     await act(async () => {
       resolvePose(noFace());
     });
+    expect(inFlight.onDone).not.toHaveBeenCalled();
 
     // 3. Cancel during 300ms post-frontal sleep (also hits flash timer after unmount)
     poseQueue = [frontal(0), frontal(0), frontal(0)];
@@ -385,5 +386,6 @@ describe('GuidedFaceCapture', () => {
     for (let i = 0; i < 6; i += 1) await advance(260);
     midTurn.view.unmount();
     await advance(350);
+    expect(midTurn.onDone).not.toHaveBeenCalled();
   });
 });

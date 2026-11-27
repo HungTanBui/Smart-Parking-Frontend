@@ -9,6 +9,7 @@ import { useThemeStore } from '@/stores/useThemeStore';
 describe('AdminHeader responsive layout', () => {
   afterEach(() => {
     useUserStore.getState().logout();
+    useThemeStore.setState({ theme: 'dark' });
   });
 
   it('keeps manager navigation in normal flex flow with single-line non-wrapping tabs', () => {
