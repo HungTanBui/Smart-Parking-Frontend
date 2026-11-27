@@ -588,7 +588,7 @@ export const getCancelRefundRule = (
 };
 
 /** BE refuses a driver's cancel this close to start: check-in may already have matched the booking. */
-export const CANCEL_CUTOFF_MS = 15 * 60 * 1000;
+const CANCEL_CUTOFF_MS = 15 * 60 * 1000;
 
 /** A paid (confirmed) booking can be cancelled until 15 minutes before its start time. */
 export const isPaidBookingCancellable = (item: BookingReservation, nowMs = Date.now()): boolean => {

@@ -144,7 +144,7 @@ describe('GoogleSignInButton', () => {
     expect(wrapper.className).toContain('opacity-60');
   });
 
-  it('should adjust button width when container resizes', () => {
+  it('should adjust button width when container resizes and clamp to [200, 400]', () => {
     // Arrange
     const onCredential = vi.fn();
     const onError = vi.fn();
@@ -156,12 +156,38 @@ describe('GoogleSignInButton', () => {
       />
     );
 
-    // Act: Trigger resize callback
+    // Act: Trigger resize callback with 320, same 320, below min (120), above max (600)
     act(() => {
       resizeCallback?.([{ contentRect: { width: 320 } }]);
     });
-
-    // Assert
     expect(capturedProps.width).toBe(320);
+
+    act(() => {
+      resizeCallback?.([{ contentRect: { width: 320 } }]);
+    });
+    expect(capturedProps.width).toBe(320);
+
+    act(() => {
+      resizeCallback?.([{ contentRect: { width: 120 } }]);
+    });
+    expect(capturedProps.width).toBe(200);
+
+    act(() => {
+      resizeCallback?.([{ contentRect: { width: 600 } }]);
+    });
+    expect(capturedProps.width).toBe(400);
+  });
+
+  it('should render nothing when Google Auth is disabled', async () => {
+    vi.resetModules();
+    vi.doMock('../googleAuthConfig', () => ({
+      isGoogleAuthEnabled: false,
+      GOOGLE_CLIENT_ID: '',
+    }));
+    const { GoogleSignInButton: DisabledBtn } = await import('../GoogleSignInButton');
+    const { container } = render(
+      <DisabledBtn text="signin_with" onCredential={vi.fn()} onError={vi.fn()} />
+    );
+    expect(container.firstChild).toBeNull();
   });
 });

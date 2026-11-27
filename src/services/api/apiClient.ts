@@ -1,9 +1,9 @@
-export const IDENTITY_API_URL = import.meta.env.VITE_IDENTITY_API_URL || 'http://localhost:5001/api/v1';
-export const VEHICLE_API_URL = import.meta.env.VITE_VEHICLE_API_URL || 'http://localhost:5003/api/v1';
-export const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
+const IDENTITY_API_URL = import.meta.env.VITE_IDENTITY_API_URL || 'http://localhost:5001/api/v1';
+const VEHICLE_API_URL = import.meta.env.VITE_VEHICLE_API_URL || 'http://localhost:5003/api/v1';
+const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
 export const SESSION_API_URL = import.meta.env.VITE_SESSION_API_URL || 'http://localhost:5004/api/v1';
-export const PAYMENT_API_URL = import.meta.env.VITE_PAYMENT_API_URL || 'http://localhost:5007/api/v1';
-export const BOOKING_API_URL = import.meta.env.VITE_BOOKING_API_URL || 'http://localhost:5008/api/v1';
+const PAYMENT_API_URL = import.meta.env.VITE_PAYMENT_API_URL || 'http://localhost:5007/api/v1';
+const BOOKING_API_URL = import.meta.env.VITE_BOOKING_API_URL || 'http://localhost:5008/api/v1';
 /** Workforce service: ca trực, chấm công, khuôn mặt, lương, đơn từ (tách khỏi Parking). */
 export const WORKFORCE_API_URL = import.meta.env.VITE_WORKFORCE_API_URL || 'http://localhost:5010/api/v1';
 

@@ -151,8 +151,12 @@ describe('AddVehicleModal', () => {
   });
 
   it('shows submission error when onSubmit rejects', async () => {
-    const onSubmit = vi.fn().mockRejectedValue(new Error('Biển số đã tồn tại trên hệ thống'));
-    render(<AddVehicleModal isOpen onClose={vi.fn()} onSubmit={onSubmit} />);
+    const onSubmit = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Biển số đã tồn tại trên hệ thống'))
+      .mockRejectedValueOnce({});
+    const onClose = vi.fn();
+    const { container } = render(<AddVehicleModal isOpen onClose={onClose} onSubmit={onSubmit} />);
 
     fireEvent.paste(screen.getByPlaceholderText('51'), {
       clipboardData: { getData: () => '51H-123.45' },
@@ -162,5 +166,98 @@ describe('AddVehicleModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thêm xe' }));
 
     expect(await screen.findByText('Biển số đã tồn tại trên hệ thống')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm xe' }));
+    expect(await screen.findByText('Không thể thêm xe, vui lòng thử lại.')).toBeInTheDocument();
+
+    // Backdrop click closes modal when idle
+    fireEvent.click(container.firstElementChild!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('covers keyboard dropzones, >5MB vehicle photo, OCR catch/fallback branches, color review clearing, and photo replacement/removal', async () => {
+    render(<AddVehicleModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} />);
+
+    const certInput = screen.getByTestId('vehicle-cert-input') as HTMLInputElement;
+    const imageInput = screen.getByTestId('vehicle-image-input') as HTMLInputElement;
+    const certClickSpy = vi.spyOn(certInput, 'click');
+    const imageClickSpy = vi.spyOn(imageInput, 'click');
+
+    // Empty file selections return early
+    fireEvent.change(certInput, { target: { files: [] } });
+    fireEvent.change(imageInput, { target: { files: [] } });
+
+    // Keyboard & click triggers on both upload dropzones
+    const certDropzone = screen.getByText('Ảnh cà vẹt').closest('[role="button"]')!;
+    fireEvent.click(certDropzone);
+    fireEvent.keyDown(certDropzone, { key: 'Enter' });
+    fireEvent.keyDown(certDropzone, { key: ' ' });
+    fireEvent.keyDown(certDropzone, { key: 'Escape' });
+    expect(certClickSpy).toHaveBeenCalledTimes(3);
+
+    const imageDropzone = screen.getByText('Ảnh xe').closest('[role="button"]')!;
+    fireEvent.click(imageDropzone);
+    fireEvent.keyDown(imageDropzone, { key: 'Enter' });
+    fireEvent.keyDown(imageDropzone, { key: ' ' });
+    fireEvent.keyDown(imageDropzone, { key: 'Escape' });
+    expect(imageClickSpy).toHaveBeenCalledTimes(3);
+
+    // > 5MB vehicle photo error
+    const bigPhoto = new File(['x'], 'huge.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(bigPhoto, 'size', { value: 6 * 1024 * 1024 });
+    fireEvent.change(imageInput, { target: { files: [bigPhoto] } });
+    expect(screen.getByText('Ảnh xe cần nhỏ hơn hoặc bằng 5MB.')).toBeInTheDocument();
+
+    // Valid vehicle photo -> test Đổi ảnh and Xóa ảnh xe buttons
+    const goodPhoto = new File(['img'], 'front.png', { type: 'image/png' });
+    fireEvent.change(imageInput, { target: { files: [goodPhoto] } });
+    expect(screen.getByText('front.png')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi ảnh' }));
+    expect(imageClickSpy).toHaveBeenCalledTimes(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa ảnh xe' }));
+    expect(screen.queryByText('front.png')).not.toBeInTheDocument();
+
+    // OCR error with only status prefix -> fallback message, plus Đổi ảnh on cert card
+    const certFile = new File(['cert'], 'cert.webp', { type: 'image/webp' });
+    vi.mocked(vehicleService.addVehicleCertificate).mockResolvedValueOnce({
+      status: 500,
+      success: false,
+      error: '(500):   ',
+    });
+    fireEvent.change(certInput, { target: { files: [certFile] } });
+    expect(
+      await screen.findByText('Không đọc được thông tin từ ảnh, bạn hãy nhập tay bên dưới nhé.')
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi ảnh' }));
+    expect(certClickSpy).toHaveBeenCalledTimes(4);
+
+    // OCR throws Error with status prefix and empty message fallback
+    vi.mocked(vehicleService.addVehicleCertificate)
+      .mockRejectedValueOnce(new Error('(503): Dịch vụ OCR tạm ngưng'))
+      .mockRejectedValueOnce({});
+    fireEvent.change(certInput, { target: { files: [certFile] } });
+    expect(await screen.findByText('Dịch vụ OCR tạm ngưng')).toBeInTheDocument();
+
+    fireEvent.change(certInput, { target: { files: [certFile] } });
+    expect(await screen.findByText('Không thể tải ảnh lên.')).toBeInTheDocument();
+
+    // OCR returns partial data with needsReview on licensePlate & vehicleColor -> editing clears both
+    vi.mocked(vehicleService.addVehicleCertificate).mockResolvedValueOnce({
+      status: 200,
+      success: true,
+      data: {
+        needsReview: ['licensePlate', 'vehicleColor'],
+      } as any,
+    });
+    fireEvent.change(certInput, { target: { files: [certFile] } });
+    expect(await screen.findByText('Cần kiểm tra')).toBeInTheDocument();
+
+    fireEvent.paste(screen.getByPlaceholderText('51'), {
+      clipboardData: { getData: () => '51H-222.33' },
+    });
+    expect(screen.queryByText('Bạn kiểm tra lại biển số vừa tự điền nhé')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đỏ' }));
+    expect(screen.queryByText('Cần kiểm tra')).not.toBeInTheDocument();
   });
 });

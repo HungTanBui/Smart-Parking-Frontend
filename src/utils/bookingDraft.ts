@@ -1,6 +1,6 @@
-export const DRAFT_TTL_MS = 30 * 60 * 1000;
-export const LEGACY_DRAFT_PREFIX = 'spacein_booking_draft_';
-export const DRAFT_V2_PREFIX = 'spacein_booking_draft_v2_';
+const DRAFT_TTL_MS = 30 * 60 * 1000;
+const LEGACY_DRAFT_PREFIX = 'spacein_booking_draft_';
+const DRAFT_V2_PREFIX = 'spacein_booking_draft_v2_';
 
 export interface BookingDraft {
   ownerKey: string;

@@ -3,7 +3,7 @@ import { addDays, todayVn } from '@/components/manager/dashboardData';
 
 export { addDays, todayVn };
 
-export const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
@@ -69,7 +69,7 @@ export const vnInputToIso = (value: string): string | null => {
   return new Date(utc).toISOString();
 };
 
-export const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 /** "yyyy-MM-dd" → "T2 02/11". */
 export const weekdayDateLabel = (date: string): string => {

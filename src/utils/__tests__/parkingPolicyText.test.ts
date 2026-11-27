@@ -269,4 +269,27 @@ describe('parsePastedPolicy – PDF-only repairs', () => {
     expect(parsePastedPolicy(text).clauses[0].body).toBe('Hút thuốc\nXả rác\nĐể xe qua đêm');
     expect(parsePastedPolicy(text, { fromPdf: true }).clauses[0].body).toBe('- Hút thuốc\n- Xả rác\n- Để xe qua đêm');
   });
+
+  it('handles subtractive Roman numerals (IV), single Roman heading, PDF intro unwrap with blank lines, and signed note signatures', () => {
+    expect(splitPolicyText(null as unknown as string)).toEqual([]);
+
+    const singleRoman = splitPolicyText('I. Quy định chung\nGiữ vé cẩn thận.');
+    expect(singleRoman).toEqual([{ title: 'Quy định chung', body: 'Giữ vé cẩn thận.' }]);
+
+    const fourRoman = splitPolicyText(
+      'I. Mục một\nA.\nII. Mục hai\nB.\nIII. Mục ba\nC.\nIV. Mục bốn\nD.'
+    );
+    expect(fourRoman).toHaveLength(4);
+    expect(fourRoman[3]).toEqual({ title: 'Mục bốn', body: 'D.' });
+
+    const pdfWithIntroAndSig = parsePastedPolicy(
+      'NỘI QUY BÃI XE\nCăn cứ quy chế vận hành của\nđơn vị quản lý.\n\n1. Giờ hoạt động\nMở cửa cả tuần.\n\nÁp dụng cho ô tô.\nNgày 10 tháng 11 năm 2026\nGIÁM ĐỐC\n(Đã ký)\nNguyễn Văn An',
+      { fromPdf: true }
+    );
+    expect(pdfWithIntroAndSig.title).toBe('NỘI QUY BÃI XE');
+    expect(pdfWithIntroAndSig.droppedIntro).toEqual([
+      'Căn cứ quy chế vận hành của đơn vị quản lý.',
+    ]);
+    expect(pdfWithIntroAndSig.droppedSignature).toContain('Nguyễn Văn An');
+  });
 });

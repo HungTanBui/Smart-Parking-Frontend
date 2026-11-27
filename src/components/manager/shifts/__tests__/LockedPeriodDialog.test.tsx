@@ -54,3 +54,30 @@ it('shows a summary load failure', async () => {
   render(<LockedPeriodDialog lotId="lot" lock={lock} onClose={vi.fn()} />);
   expect(await screen.findByText('Summary failed')).toBeInTheDocument();
 });
+
+it('downloads CSV successfully and renders null staff name with anomalies', async () => {
+  vi.spyOn(ShiftService, 'getSummary').mockResolvedValue([
+    {
+      staffUserId: 'u2',
+      fullName: null,
+      shifts: 1,
+      workedMinutes: 480,
+      nightMinutes: 0,
+      lateCount: 0,
+      earlyLeaveCount: 1,
+      absentCount: 1,
+      missingClockOutCount: 0,
+      pendingCount: 0,
+    },
+  ]);
+  Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:lock'), revokeObjectURL: vi.fn() });
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const download = vi.spyOn(ShiftService, 'downloadSummaryCsv').mockResolvedValue({ blob: new Blob(['x']), fileName: 'lock.csv' });
+
+  render(<LockedPeriodDialog lotId="lot" lock={lock} onClose={vi.fn()} />);
+  expect(await screen.findByRole('rowheader', { name: 'Không rõ tên' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Tải CSV' }));
+  await waitFor(() => expect(download).toHaveBeenCalledWith('lot', '2026-11-01', '2026-11-30'));
+  expect(clickSpy).toHaveBeenCalled();
+  clickSpy.mockRestore();
+});

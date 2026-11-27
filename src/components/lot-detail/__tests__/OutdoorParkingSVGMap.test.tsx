@@ -329,4 +329,65 @@ describe('OutdoorParkingSVGMap (US-2.2)', () => {
     expect(resetBtn).toBeDisabled();
     expect(transformContainer.style.transform).toBe('translate(0px, 0px) scale(1)');
   });
+
+  it('handles slot hover/leave, surface & svg background clear clicks, foreign lot SignalR events, and admin pending spots', () => {
+    const onSlotSelect = vi.fn();
+    const { container, rerender } = render(
+      <OutdoorParkingSVGMap lotId="lot-outdoor" floorId={0} onSlotSelect={onSlotSelect} />
+    );
+
+    // Foreign lot SignalR event is ignored
+    signalRHandler?.({ lotId: 'other-lot', slotCode: 'A01', status: 1, currentPlateNumber: '99A-111.11' });
+    expect(container.querySelector('[data-slot-id="A01"] rect')).not.toHaveAttribute('fill', 'var(--status-occ)');
+
+    // Hover and leave slot
+    const slotA01 = container.querySelector('[data-slot-id="A01"]')!;
+    fireEvent.mouseEnter(slotA01);
+    fireEvent.mouseLeave(slotA01);
+    // Non-Enter/Space key is ignored
+    fireEvent.keyDown(slotA01, { key: 'Escape' });
+    expect(onSlotSelect).not.toHaveBeenCalled();
+
+    // Background surface and SVG clicks clear selection
+    fireEvent.click(container.querySelector('[data-lot-surface="true"]')!);
+    expect(onSlotSelect).toHaveBeenCalledWith(null);
+    onSlotSelect.mockClear();
+
+    fireEvent.click(container.querySelector('svg')!);
+    expect(onSlotSelect).toHaveBeenCalledWith(null);
+
+    // Admin mode with pendingState & plateNumber
+    const adminSpot: any = {
+      id: 'spot-a01',
+      code: 'A01',
+      zoneCode: 'A',
+      type: 'car',
+      lotState: 'available',
+      lotStatus: 'occupied',
+      status: 'occupied',
+      plateNumber: '51G-777.77',
+      pendingState: 'maintenance',
+      positionX: 0,
+      positionY: 0,
+      positionZ: 0,
+      rotationY: 0,
+      row: 1,
+      col: 1,
+      orientation: 'horizontal',
+    };
+    rerender(
+      <OutdoorParkingSVGMap
+        lotId="lot-outdoor"
+        floorId={0}
+        spots={[adminSpot]}
+        isEditable
+        onSlotSelect={onSlotSelect}
+      />
+    );
+    const adminNode = container.querySelector('[data-slot-id="A01"]')!;
+    expect(adminNode.querySelector('title')?.textContent).toContain('51G-777.77');
+    expect(adminNode.querySelector('circle')).toBeInTheDocument();
+    fireEvent.click(adminNode);
+    expect(onSlotSelect).toHaveBeenLastCalledWith(adminSpot);
+  });
 });

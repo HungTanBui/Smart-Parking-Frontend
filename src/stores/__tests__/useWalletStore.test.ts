@@ -193,12 +193,16 @@ describe('useWalletStore actions & error handling', () => {
     expect(getWalletSpy).toHaveBeenCalledTimes(1);
     expect(useWalletStore.getState().wallet?.id).toBe('w-1');
 
-    getWalletSpy.mockResolvedValueOnce({ ok: false, error: { code: 'NETWORK_ERROR', message: 'Lỗi ví' } });
+    // Within 60s TTL, non-forced fetchWallet uses the cached wallet
     await useWalletStore.getState().fetchWallet();
+    expect(getWalletSpy).toHaveBeenCalledTimes(1);
+
+    getWalletSpy.mockResolvedValueOnce({ ok: false, error: { code: 'NETWORK_ERROR', message: 'Lỗi ví' } });
+    await useWalletStore.getState().fetchWallet({ force: true });
     expect(useWalletStore.getState().error).toBe('Lỗi ví');
 
     getWalletSpy.mockRejectedValueOnce(new Error('Crash ví'));
-    await useWalletStore.getState().fetchWallet();
+    await useWalletStore.getState().fetchWallet({ force: true });
     expect(useWalletStore.getState().error).toBe('Crash ví');
 
     const getTxSpy = vi.spyOn(walletService, 'getTransactions').mockResolvedValueOnce({
@@ -353,8 +357,57 @@ describe('useWalletStore actions & error handling', () => {
     expect(useWalletStore.getState().wallet?.points).toBe(0);
     expect(JSON.parse(localStorage.getItem('spacein_wallet_mock')!).tier).toBe('Standard');
 
+    useWalletStore.getState().setPoints(1500);
+    expect(useWalletStore.getState().wallet?.points).toBe(1500);
+    expect(JSON.parse(localStorage.getItem('spacein_wallet_mock')!).tier).toBe('Gold');
+
+    // Invalid JSON in spacein_wallet_mock is ignored without throwing
+    localStorage.setItem('spacein_wallet_mock', '{bad');
+    expect(() => useWalletStore.getState().setPoints(200)).not.toThrow();
+    expect(() => useWalletStore.getState().adjustPoints(100)).not.toThrow();
+
     window.dispatchEvent(new CustomEvent('spacein_wallet_sync', { detail: { wallet: { ...sampleWallet, balance: 999999 } } }));
     expect(useWalletStore.getState().wallet?.balance).toBe(999999);
+    window.dispatchEvent(new CustomEvent('spacein_wallet_sync', { detail: {} }));
+    expect(useWalletStore.getState().wallet?.balance).toBe(999999);
+
+    // resetMock reloads wallet, transactions, and point history
+    const resetMockSpy = vi.spyOn(walletService, 'resetMock').mockResolvedValueOnce();
+    await useWalletStore.getState().resetMock();
+    expect(resetMockSpy).toHaveBeenCalledTimes(1);
+
+    // Non-ok responses on toggleHideBalance, setLowBalanceThreshold, setLimits & fallback error messages
+    vi.spyOn(walletService, 'setHideBalance').mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'fail' } });
+    await useWalletStore.getState().toggleHideBalance();
+    vi.spyOn(walletService, 'setLowBalanceThreshold').mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'fail' } });
+    await useWalletStore.getState().setLowBalanceThreshold(1000);
+    vi.spyOn(walletService, 'setLimits').mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'fail' } });
+    await useWalletStore.getState().setLimits({ perTransaction: 1000, perDay: 2000 });
+
+    vi.spyOn(walletService, 'getWallet').mockRejectedValueOnce({});
+    await useWalletStore.getState().fetchWallet({ force: true });
+    expect(useWalletStore.getState().error).toBe('Không thể tải thông tin ví');
+
+    vi.spyOn(walletService, 'getTransactions').mockRejectedValueOnce({});
+    await useWalletStore.getState().fetchTransactions({ page: 99 });
+    expect(useWalletStore.getState().error).toBe('Không thể tải lịch sử giao dịch');
+
+    vi.spyOn(walletService, 'initiateTopup').mockRejectedValueOnce({});
+    expect(await useWalletStore.getState().initiateTopup(50000, 'vnpay')).toBeNull();
+    expect(useWalletStore.getState().error).toBe('Lỗi khởi tạo nạp tiền');
+
+    vi.spyOn(walletService, 'completeTopup').mockRejectedValueOnce({});
+    expect(await useWalletStore.getState().confirmTopup('s-x')).toBe(false);
+    expect(useWalletStore.getState().error).toBe('Lỗi hoàn tất nạp tiền');
+
+    vi.spyOn(walletService, 'pay').mockRejectedValueOnce({});
+    expect((await useWalletStore.getState().pay({ amount: 1000, orderReferenceId: 'o', description: 'd' })).error?.message).toBe('Lỗi xử lý thanh toán');
+
+    wdSpy.mockRejectedValueOnce({});
+    expect((await useWalletStore.getState().withdraw({ amount: 50000, bankCode: 'MB', bankName: 'MB', accountNumber: '1', accountName: 'A', pin: '123456' })).error?.message).toBe('Lỗi rút tiền');
+
+    trSpy.mockRejectedValueOnce({});
+    expect((await useWalletStore.getState().transfer({ amount: 20000, recipientPhone: '0901234567', pin: '123456' })).error?.message).toBe('Lỗi chuyển tiền');
 
     useWalletStore.getState().reset();
     expect(useWalletStore.getState().wallet).toBeNull();
