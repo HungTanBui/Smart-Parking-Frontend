@@ -105,7 +105,7 @@ describe('LicensePlateBlockInput', () => {
     expect(province.value).toBe('00');
   });
 
-  it('covers remaining series/number routing, cursor-aware ArrowLeft, separator keys, and non-province paste', () => {
+  it('handles series/number routing, cursor-aware ArrowLeft, separator keys, and non-province paste', () => {
     const onChange = vi.fn();
     render(<LicensePlateBlockInput value="5" onChange={onChange} />);
     const { province, series, numbers } = getInputs();

@@ -89,21 +89,21 @@ describe('ShiftService', () => {
       expect(getSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1/positions?includeInactive=true');
 
       const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'pos-2' }) as any);
-      expect((await ShiftService.createPosition('lot-1', { name: 'Cổng ra', displayOrder: 1 }))?.id).toBe('pos-2');
+      expect((await ShiftService.createPosition('lot-1', { name: 'Cổng ra', sortOrder: 1 }))?.id).toBe('pos-2');
       postSpy.mockResolvedValueOnce(empty as any);
-      expect(await ShiftService.createPosition('lot-1', { name: 'Cổng ra', displayOrder: 1 })).toBeNull();
+      expect(await ShiftService.createPosition('lot-1', { name: 'Cổng ra', sortOrder: 1 })).toBeNull();
 
       const putSpy = vi.spyOn(workforceApiClient, 'put').mockResolvedValueOnce(ok({ id: 'pos-2' }) as any);
       expect(
-        (await ShiftService.updatePosition('lot-1', 'pos/2', { name: 'Cổng A', displayOrder: 2, isActive: true }))?.id
+        (await ShiftService.updatePosition('lot-1', 'pos/2', { name: 'Cổng A', sortOrder: 2, isActive: true }))?.id
       ).toBe('pos-2');
       expect(putSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/positions/pos%2F2', {
         name: 'Cổng A',
-        displayOrder: 2,
+        sortOrder: 2,
         isActive: true,
       });
       putSpy.mockResolvedValueOnce(empty as any);
-      expect(await ShiftService.updatePosition('lot-1', 'pos-2', { name: 'Cổng A', displayOrder: 2, isActive: false })).toBeNull();
+      expect(await ShiftService.updatePosition('lot-1', 'pos-2', { name: 'Cổng A', sortOrder: 2, isActive: false })).toBeNull();
 
       const deleteSpy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValueOnce(empty as any);
       await ShiftService.deactivatePosition('lot-1', 'pos/2');

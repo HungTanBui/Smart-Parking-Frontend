@@ -22,6 +22,7 @@ describe('LotDetailHeader', () => {
     window.sessionStorage.clear();
     useParkingLotStore.getState().setRememberedLotPath(null);
     useUserStore.getState().logout();
+    useWalletStore.getState().reset();
     useThemeStore.setState({ theme: 'dark' });
   });
 
