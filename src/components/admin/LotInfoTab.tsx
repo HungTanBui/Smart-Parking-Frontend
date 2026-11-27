@@ -66,7 +66,6 @@ export const LotInfoTab: React.FC<{ lot: ManagedParkingLot }> = ({ lot }) => {
 
       <Card className="p-5">
         <dl>
-          <Row label="Mã bãi"><span className="font-semibold text-[var(--text-main)]">{lot.code}</span></Row>
           <Row label="Trạng thái">
             <div className="flex flex-wrap items-center gap-2">
               <LotStatusBadge status={lot.status} />

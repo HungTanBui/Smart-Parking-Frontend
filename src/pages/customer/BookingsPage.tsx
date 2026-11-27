@@ -31,7 +31,7 @@ export const BookingsPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-main)]">
           <div>
             <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)]">
-              Đơn đặt chỗ của tôi
+              Lịch sử đặt chỗ
             </h1>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Tra cứu vé đỗ xe, tiếp tục thanh toán đơn đang giữ chỗ và xem trạng thái đặt trước

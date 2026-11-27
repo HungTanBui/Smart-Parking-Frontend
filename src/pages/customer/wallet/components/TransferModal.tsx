@@ -130,7 +130,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose })
         {isSuccess ? (
           /* Success Screen */
           <div className="p-6 text-center space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center mx-auto animate-bounce">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center mx-auto">
               <CheckCircle2 size={36} />
             </div>
             <div>

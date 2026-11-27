@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import MonthlySubscriptionsPage from '../MonthlySubscriptionsPage';
@@ -8,6 +8,7 @@ import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { vehicleService } from '@/services/api/vehicle.service';
 import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import { useWalletStore } from '@/stores/useWalletStore';
+import { toast } from 'sonner';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/components/lot-detail/LotDetailHeader', () => ({
@@ -135,14 +136,16 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
 
     fireEvent.click(cancelBtn);
     const dialog = screen.getByRole('dialog', { name: /Huỷ vé tháng SUB-100/i });
-    expect(dialog.textContent).toMatch(/hoàn 100% vào ví/i);
-    expect(dialog.textContent).toMatch(/Tiền mặt được hoàn tại quầy/i);
+    expect(dialog.textContent).toMatch(/hoàn 100% vào ví SPACEIN/i);
+    expect(dialog.textContent).not.toMatch(/tại quầy/i);
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
 
     await waitFor(() => expect(cancelSpy).toHaveBeenCalledWith('sub-1'));
-    const notice = await screen.findByRole('status');
-    expect(notice.textContent).toMatch(/1\.600\.000 đ đã được hoàn vào ví SPACEIN/i);
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/1\.600\.000 đ đã được hoàn vào ví SPACEIN/i))
+    );
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(fetchWalletSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(fetchTransactionsSpy).toHaveBeenCalled();
@@ -178,8 +181,10 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
 
-    const notice = await screen.findByRole('status');
-    expect(notice.textContent).toMatch(/không được hoàn tiền/i);
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/không được hoàn tiền/i))
+    );
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('keeps dialog open and shows error when cancel fails', async () => {
@@ -243,5 +248,61 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
     await screen.findByText('SUB-REF');
     expect(screen.getByText('Đã hủy vé (đã hoàn tiền)')).toBeInTheDocument();
     expect(screen.getByText('(không hoàn tiền)')).toBeInTheDocument();
+  });
+
+  it('renders booking-history layout: top search + sort, Shopee tabs with counts, footer code, timeline, and vehicle photo', async () => {
+    vi.spyOn(vehicleService, 'getMyVehicles').mockResolvedValue({
+      success: true,
+      vehicles: [
+        {
+          id: 'veh-m1',
+          licensePlate: '51A-12345',
+          brand: 'Toyota',
+          model: 'Camry',
+          type: 'gas/oil',
+          hasImage: true,
+          imageUrl: '/api/vehicles/veh-m1/image',
+        },
+      ],
+    } as never);
+    const imgSpy = vi
+      .spyOn(vehicleService, 'getVehicleImageBlobUrl')
+      .mockResolvedValue('blob:http://localhost/sub-car');
+
+    mockList([
+      makeSub({ id: 's1', subscriptionCode: 'SUB-A', totalAmount: 1_600_000, status: 'Active' }),
+      makeSub({ id: 's2', subscriptionCode: 'SUB-P', totalAmount: 3_200_000, status: 'Pending' }),
+    ]);
+
+    render(<MemoryRouter><MonthlySubscriptionsPage /></MemoryRouter>);
+
+    const codeNode = await screen.findByText('SUB-A');
+    expect(codeNode.className).toContain('text-[11px]');
+
+    const toolbar = screen.getByRole('region', { name: 'Tìm kiếm và sắp xếp vé tháng' });
+    const sortSelect = within(toolbar).getByRole('combobox', {
+      name: 'Sắp xếp vé tháng',
+    }) as HTMLSelectElement;
+    expect(sortSelect).toBeInTheDocument();
+
+    const tabsNav = screen.getByRole('navigation', { name: 'Trạng thái vé tháng' });
+    expect(within(within(tabsNav).getByRole('button', { name: 'Tất cả' })).getByText('2')).toBeInTheDocument();
+    expect(within(within(tabsNav).getByRole('button', { name: 'Đang hiệu lực' })).getByText('1')).toBeInTheDocument();
+    expect(within(within(tabsNav).getByRole('button', { name: 'Chờ thanh toán' })).getByText('1')).toBeInTheDocument();
+
+    const card = codeNode.closest('article')!;
+    expect(within(card).getByText('Hiệu lực từ')).toBeInTheDocument();
+    expect(within(card).getByText('Hết hạn')).toBeInTheDocument();
+
+    const thumb = await within(card).findByRole('img', { name: 'Toyota Camry (51A-12345)' });
+    expect(imgSpy).toHaveBeenCalledWith('veh-m1');
+    expect(thumb.getAttribute('src')).toBe('blob:http://localhost/sub-car');
+
+    const searchInput = within(toolbar).getByPlaceholderText(
+      'Tìm theo mã vé tháng, bãi đỗ, ô đỗ, biển số xe...'
+    );
+    fireEvent.change(searchInput, { target: { value: 'SUB-P' } });
+    expect(screen.queryByText('SUB-A')).toBeNull();
+    expect(screen.getByText('SUB-P')).toBeInTheDocument();
   });
 });

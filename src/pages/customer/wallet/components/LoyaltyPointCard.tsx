@@ -228,7 +228,7 @@ export const LoyaltyPointCard: React.FC<LoyaltyPointCardProps> = ({
 
       {/* Real Loyalty Policy Summary */}
       <div className="pt-2 mt-2 border-t border-[var(--border-main)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-        <span>Tích điểm: 10.000 đ = 1 điểm • Quy đổi: 100 điểm = 10.000 đ</span>
+        <span>Tích điểm: 10.000 đ = 1 điểm • Đổi Voucher: 50 / 100 / 200 điểm</span>
         <span className="font-semibold text-[var(--primary)] tabular-nums">
           {lifetimePoints.toLocaleString('vi-VN')} pts tích lũy
         </span>

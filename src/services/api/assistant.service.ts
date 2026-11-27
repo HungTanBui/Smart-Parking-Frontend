@@ -1,7 +1,8 @@
-import { apiClient } from './apiClient';
+import { createApiClient } from './apiClient';
 
 const ASSISTANT_URL = import.meta.env.VITE_ASSISTANT_API_URL || 'http://localhost:8080/api/assistant';
 const TIMEOUT_MS = 300_000;
+const assistantClient = createApiClient(ASSISTANT_URL);
 
 export interface AssistantAction {
   type: 'navigate' | 'start_navigation' | 'route_map' | 'contact_support' | 'select_slot' | 'open_payment' | string;
@@ -51,8 +52,8 @@ export const assistantService = {
     channel: 'text' | 'voice' = 'text',
     signal?: AbortSignal,
   ) =>
-    apiClient.post<ChatReply>(
-      `${ASSISTANT_URL}/chat`,
+    assistantClient.post<ChatReply>(
+      '/chat',
       { message, conversationId, channel, location },
       timeout(signal),
     ),
@@ -61,12 +62,12 @@ export const assistantService = {
   speechUrl: (speechId: string) => `${ASSISTANT_URL}/speech/${speechId}`,
 
   resolveAction: (conversationId: string, actionId: string, confirm: boolean, signal?: AbortSignal) =>
-    apiClient.post<ChatReply>(
-      `${ASSISTANT_URL}/conversations/${conversationId}/actions/${actionId}/confirm`,
+    assistantClient.post<ChatReply>(
+      `/conversations/${conversationId}/actions/${actionId}/confirm`,
       { confirm },
       timeout(signal),
     ),
 
   endConversation: (conversationId: string) =>
-    apiClient.delete(`${ASSISTANT_URL}/conversations/${conversationId}`),
+    assistantClient.delete(`/conversations/${conversationId}`),
 };

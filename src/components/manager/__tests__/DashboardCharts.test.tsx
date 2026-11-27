@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { DonutChart, Meter, PairedLineChart } from '../DashboardCharts';
+import { DonutChart, Meter, PairedLineChart, PieChart } from '../DashboardCharts';
 
 describe('DashboardCharts', () => {
   it('renders steady dots when PairedLineChart receives a single day point', () => {
@@ -108,5 +108,24 @@ describe('DashboardCharts', () => {
     expect(xLabels).toContain('01/11');
     expect(xLabels).toContain('29/11');
     expect(xLabels).not.toContain('28/11');
+  });
+
+  it('renders solid PieChart wedges with percentage labels and legend', () => {
+    render(
+      <PieChart
+        ariaLabel="Biểu đồ phương thức thanh toán"
+        surface="#ffffff"
+        segments={[
+          { key: 'wallet', label: 'Ví SPACEIN', value: 42, color: '#10b981' },
+          { key: 'payos', label: 'VietQR', value: 58, color: '#0284c7' },
+        ]}
+      />
+    );
+
+    expect(screen.getByRole('img', { name: 'Biểu đồ phương thức thanh toán' })).toBeInTheDocument();
+    expect(screen.getByText('42%')).toBeInTheDocument();
+    expect(screen.getByText('58%')).toBeInTheDocument();
+    expect(screen.getByText('Ví SPACEIN')).toBeInTheDocument();
+    expect(screen.getByText('VietQR')).toBeInTheDocument();
   });
 });

@@ -49,12 +49,9 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.queryByRole('button', { name: /Quay lại/i })).not.toBeInTheDocument();
   });
 
-  it('calls onBack when clicking back button', () => {
-    const onBack = vi.fn();
-    render(<LotDetailSidebar activeTab="overview" onTabChange={vi.fn()} onBack={onBack} />);
-
-    fireEvent.click(screen.getByRole('button', { name: /Quay lại/i }));
-    expect(onBack).toHaveBeenCalledTimes(1);
+  it('does not render back button inside sidebar header', () => {
+    render(<LotDetailSidebar activeTab="overview" onTabChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /Quay lại/i })).not.toBeInTheDocument();
   });
 
   it('renders provided facilityInfo data accurately', () => {
@@ -109,8 +106,8 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
 
     // Assert
     const aside = container.querySelector('aside');
-    expect(aside).toHaveClass('w-0');
-    expect(aside).toHaveClass('opacity-0');
+    expect(aside).toHaveClass('lg:w-0');
+    expect(aside).toHaveClass('lg:opacity-0');
 
     // Nút mở rộng cạnh bên vẫn hiển thị và click được khi thu vào
     const expandBtn = screen.getByTitle('Mở rộng thông tin tòa nhà');
