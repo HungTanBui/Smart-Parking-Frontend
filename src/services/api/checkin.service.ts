@@ -93,6 +93,8 @@ export interface CheckOutRequestPayload {
   exitTicketCode?: string;
   /** US-5.5: why the driver leaves without the code; used instead of the code. */
   lostTicketReason?: string;
+  /** IDs of uploaded ID/registration photos supporting lostTicketReason. */
+  lostTicketDocumentIds?: string[];
 }
 
 export interface ParkingSessionSummary {
@@ -553,6 +555,49 @@ export const checkinService = {
   },
 
   /**
+   * Tải lên ảnh giấy tờ xác minh chủ xe khi khách mất vé
+   * [POST /api/v1/sessions/{sessionId}/lost-ticket-documents].
+   */
+  async uploadLostTicketDocuments(
+    sessionId: string,
+    files: File[]
+  ): Promise<{
+    success: boolean;
+    message: string;
+    documentIds?: string[];
+  }> {
+    try {
+      const formData = new FormData();
+      for (const file of files) {
+        formData.append('files', file);
+      }
+      const response = await sessionApiClient.post<string[]>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/lost-ticket-documents`,
+        formData
+      );
+      const ids = Array.isArray(response.data) ? response.data : [];
+      if (!response.success || ids.length === 0) {
+        return {
+          success: false,
+          message: response.message || 'Không tải được ảnh giấy tờ. Vui lòng thử lại.',
+        };
+      }
+      return {
+        success: true,
+        message: response.message || 'Đã tải lên ảnh giấy tờ xác minh.',
+        documentIds: ids,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        message:
+          lotAccessErrorMessage(err) ??
+          (err instanceof ApiError && err.status ? err.message : NETWORK_ERROR_MESSAGE('ra')),
+      };
+    }
+  },
+
+  /**
    * Gọi API xác nhận xe ra [POST /api/v1/sessions/check-out].
    * Không gửi totalFee: backend tự tính phí. errorCode PLATE_MISMATCH (HTTP 400) -> plateMismatch=true để hỏi xác nhận.
    */
@@ -581,6 +626,14 @@ export const checkinService = {
       }
       if (payload.lostTicketReason?.trim()) {
         formData.append('lostTicketReason', payload.lostTicketReason.trim());
+      }
+      if (payload.lostTicketDocumentIds?.length) {
+        for (const id of payload.lostTicketDocumentIds) {
+          const trimmedId = id.trim();
+          if (trimmedId) {
+            formData.append('lostTicketDocumentIds', trimmedId);
+          }
+        }
       }
       if (payload.fullImageFile) {
         formData.append('fullImage', payload.fullImageFile);
