@@ -559,24 +559,20 @@ export default function FindParkingPage() {
       refreshAll = false;
 
       inFlight = true;
-      const results = await Promise.allSettled(requested.map(async (id) => {
+      let hasFacilityInfo = false;
+      await Promise.allSettled(requested.map(async (id) => {
         const info = await ParkingSpotService.getFacilityInfo(FACILITY_CODES[id]);
-        return { id, info };
+        if (disposed || !info) return;
+
+        if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
+        hasFacilityInfo = true;
+        setFacilityError(false);
+        setFacilityInfoMap((prev) => ({ ...prev, [id]: info }));
       }));
       inFlight = false;
       if (disposed) return;
 
-      const next: Record<string, ParkingFacilityInfoDto> = {};
-      for (const result of results) {
-        if (result.status !== 'fulfilled' || !result.value.info) continue;
-        const { id, info } = result.value;
-        if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
-        next[id] = info;
-      }
-      if (Object.keys(next).length > 0) {
-        setFacilityError(false);
-        setFacilityInfoMap((prev) => ({ ...prev, ...next }));
-      } else if (requested.length === lotIds.length) {
+      if (!hasFacilityInfo && requested.length === lotIds.length) {
         setFacilityError(true);
       }
       if (refreshAll || pending.size || pendingFloors.size) scheduleRefresh();

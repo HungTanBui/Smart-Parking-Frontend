@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import FindParkingPage from '../FindParkingPage';
@@ -272,6 +272,30 @@ describe('FindParkingPage', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByText(/Hình ảnh thực tế/i)).not.toBeInTheDocument();
+  });
+
+  it('should show live availability for one lot while another lot is still loading', async () => {
+    mockOutdoorSlots = 55;
+    const loadFacility = vi.mocked(ParkingSpotService.getFacilityInfo);
+    const loadNormally = loadFacility.getMockImplementation()!;
+    let finishSlowRequest: (info: null) => void = () => {};
+    const slowFacility = new Promise<null>((resolve) => { finishSlowRequest = resolve; });
+    loadFacility.mockImplementation((lotId) =>
+      lotId === 'bai-xe-nguyen-hue' ? slowFacility : loadNormally(lotId),
+    );
+
+    try {
+      render(
+        <MemoryRouter>
+          <FindParkingPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('55 chỗ trống')).toBeInTheDocument();
+    } finally {
+      await act(async () => { finishSlowRequest(null); });
+      loadFacility.mockImplementation(loadNormally);
+    }
   });
 
   it('should synchronize live available spots from API and update in realtime when SignalR fires', async () => {
