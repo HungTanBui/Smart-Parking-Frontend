@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { formatPeakLineLabel, formatPeakLines, normalizePeakLines, surchargePercent, type PeakLine } from '../pricing.types';
+import {
+  formatPeakLineLabel,
+  formatPeakLines,
+  normalizeFeeBlocks,
+  normalizePeakLines,
+  surchargePercent,
+  type PeakLine,
+} from '../pricing.types';
 
 const peak = (overrides: Partial<PeakLine> = {}): PeakLine => ({
   kind: 'Peak',
@@ -39,10 +46,64 @@ describe('pricing.types surcharge lines', () => {
     expect(new Set(rows.map((r) => r.key)).size).toBe(2);
   });
 
-  it('drops missing, unknown and zero lines', () => {
+  it('drops missing, unknown and zero lines and normalizes malformed line fields', () => {
     expect(normalizePeakLines(undefined)).toEqual([]);
     expect(normalizePeakLines('x')).toEqual([]);
-    expect(normalizePeakLines([peak({ amount: 0 }), { kind: 'X' }, peak()])).toHaveLength(1);
+    expect(normalizePeakLines([null, peak({ amount: 0 }), { kind: 'X' }, peak()])).toHaveLength(1);
+    expect(
+      normalizePeakLines([
+        {
+          kind: 'Peak',
+          label: 123,
+          start: null,
+          end: undefined,
+          scheduleStart: 9,
+          scheduleEnd: 10,
+          minutes: -5,
+          multiplier: 'bad',
+          amount: 5000,
+        },
+      ])
+    ).toEqual([
+      {
+        kind: 'Peak',
+        label: '',
+        start: '',
+        end: '',
+        scheduleStart: null,
+        scheduleEnd: null,
+        minutes: 0,
+        multiplier: 1,
+        amount: 5000,
+      },
+    ]);
+  });
+
+  it('handles missing schedule hours and unreadable dates when formatting peak labels', () => {
+    expect(
+      formatPeakLineLabel(
+        peak({ scheduleStart: null, scheduleEnd: null, start: 'not-a-date', multiplier: 1.3, minutes: 30 }),
+        true
+      )
+    ).toBe('Phụ thu giờ cao điểm (30 phút, +30%)');
+  });
+
+  it('normalizes fee blocks and drops non-array or invalid entries', () => {
+    expect(normalizeFeeBlocks(undefined)).toEqual([]);
+    expect(normalizeFeeBlocks('bad')).toEqual([]);
+    expect(
+      normalizeFeeBlocks([
+        null,
+        { kind: 'Unknown', minutes: 10, price: 1000 },
+        { kind: 'FirstBlock', start: 's', end: 'e', minutes: 90, price: 30000 },
+        { kind: 'Hourly', start: 1, end: 2, minutes: Number.NaN, price: -100 },
+        { kind: 'Extended', start: 's2', end: 'e2', minutes: 720, price: 75000 },
+      ])
+    ).toEqual([
+      { kind: 'FirstBlock', start: 's', end: 'e', minutes: 90, price: 30000 },
+      { kind: 'Hourly', start: '', end: '', minutes: 0, price: 0 },
+      { kind: 'Extended', start: 's2', end: 'e2', minutes: 720, price: 75000 },
+    ]);
   });
 
   it('rounds the percent of a multiplier', () => {

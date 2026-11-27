@@ -10,11 +10,9 @@ import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 import { useUserStore } from '@/stores/useUserStore';
 import { buildAdminSpotsLookup, resolveAdminSpot, matchesAdminSelection } from '@/utils/lotLayoutKind';
 import { useMapPanZoom } from '@/hooks/useMapPanZoom';
-import { buildDiagonalRoute, walkFacing } from './naviRoute';
+import { buildDiagonalRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { slotStatusLabel } from './slotStatusLabel';
-
-export { walkFacing };
 
 interface DiagonalParkingSVGMapProps {
   lotId?: string;
@@ -544,7 +542,7 @@ DiagonalSlotItem.displayName = 'DiagonalSlotItem';
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN COMPONENT: DIAGONAL PARKING SVG MAP (BÃI NGOÀI TRỜI D) CÓ ZOOM & PAN
 // ─────────────────────────────────────────────────────────────────────────────
-export const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
+const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
   lotId,
   floorId: _floorId,
   selectedSlotId,

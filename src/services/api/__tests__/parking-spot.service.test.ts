@@ -31,12 +31,18 @@ describe('ParkingSpotService and status enum mappings', () => {
 
       expect(normalizeSlotStatus('Occupied')).toBe('occupied');
       expect(normalizeSlotStatus(2)).toBe('occupied');
+      expect(normalizeSlotStatus('UNKNOWN_STATUS')).toBe('available');
       expect(normalizeSlotStatus(null)).toBe('available');
+      expect(normalizeSlotStatus({} as unknown as string)).toBe('available');
 
       expect(normalizeSlotType('EV')).toBe('ev');
+      expect(normalizeSlotType('ev')).toBe('ev');
       expect(normalizeSlotType(3)).toBe('ev');
       expect(normalizeSlotType('Standard')).toBe('car');
       expect(normalizeSlotType(0)).toBe('car');
+      expect(normalizeSlotType(null)).toBe('car');
+      expect(normalizeSlotType(undefined)).toBe('car');
+      expect(normalizeSlotType({} as unknown as string)).toBe('car');
       // Legacy removed slot types normalize safely to Standard ('car')
       expect(normalizeSlotType('Handicap')).toBe('car');
       expect(normalizeSlotType('VIP')).toBe('car');
@@ -124,6 +130,20 @@ describe('ParkingSpotService and status enum mappings', () => {
       // Assert
       expect(result).toEqual([]);
     });
+
+    it('should query slots by lotId with and without floorNumber', async () => {
+      const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue({
+        success: true,
+        message: 'OK',
+        data: [{ id: 's4', slotCode: 'C-01', status: 0 }],
+      } as any);
+
+      await ParkingSpotService.getSlots(null, 'lot-99');
+      expect(getSpy).toHaveBeenNthCalledWith(1, '/slots?lotId=lot-99');
+
+      await ParkingSpotService.getSlots(3, 'lot-99');
+      expect(getSpy).toHaveBeenNthCalledWith(2, '/slots?floor=3&lotId=lot-99');
+    });
   });
 
   describe('ParkingSpotService.getFacilityInfo', () => {
@@ -189,6 +209,31 @@ describe('ParkingSpotService and status enum mappings', () => {
       // Assert
       expect(result).toBeNull();
     });
+
+    it('should query with lotId and deduplicate concurrent in-flight requests', async () => {
+      const mockFacility = { id: 'lot-dup', code: 'LOT-DUP', name: 'Dup Lot' };
+      let resolveFetch!: (v: any) => void;
+      const fetchSpy = vi.fn().mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveFetch = r;
+          })
+      );
+      global.fetch = fetchSpy;
+
+      const p1 = ParkingSpotService.getFacilityInfo('lot-dup');
+      const p2 = ParkingSpotService.getFacilityInfo(' LOT-DUP ');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/slots/facility-info?lotId=lot-dup'));
+
+      resolveFetch({
+        ok: true,
+        json: async () => ({ success: true, data: mockFacility }),
+      });
+      const [r1, r2] = await Promise.all([p1, p2]);
+      expect(r1).toEqual(mockFacility);
+      expect(r2).toEqual(mockFacility);
+    });
   });
 
   describe('ParkingSpotService.updateSlotStatus', () => {
@@ -211,6 +256,16 @@ describe('ParkingSpotService and status enum mappings', () => {
     it('should propagate errors instead of swallowing them', async () => {
       vi.spyOn(parkingApiClient, 'patch').mockRejectedValue(new ApiError('Không có quyền', 403));
       await expect(ParkingSpotService.updateSlotStatus('A-01', 2)).rejects.toThrow('Không có quyền');
+    });
+
+    it('should include reason when provided without lotId', async () => {
+      const patchSpy = vi.spyOn(parkingApiClient, 'patch').mockResolvedValue({ success: true } as any);
+      await ParkingSpotService.updateSlotStatus('B-02', 3, undefined, { reason: 'Bảo trì' });
+      expect(patchSpy).toHaveBeenCalledWith('/slots/B-02/status', {
+        status: 3,
+        plateNumber: undefined,
+        reason: 'Bảo trì',
+      });
     });
   });
 });

@@ -14,7 +14,7 @@ interface ProtectedRouteProps {
   allowedRoles?: UserRole[];
 }
 
-export const isRoleAllowed = (currentRole: UserRole, allowedRoles?: UserRole[]): boolean => {
+const isRoleAllowed = (currentRole: UserRole, allowedRoles?: UserRole[]): boolean => {
   if (!allowedRoles || allowedRoles.length === 0) return true;
   return allowedRoles.some((r) => {
     if (r === currentRole) return true;

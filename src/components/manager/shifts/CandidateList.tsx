@@ -16,7 +16,7 @@ interface CandidateListProps {
 }
 
 /** Danh sách ứng viên thay thế dạng radio: người sẵn sàng lên trước, người bận xám kèm lý do. */
-export const CandidateList: React.FC<CandidateListProps> = ({
+const CandidateList: React.FC<CandidateListProps> = ({
   name,
   legend,
   candidates,

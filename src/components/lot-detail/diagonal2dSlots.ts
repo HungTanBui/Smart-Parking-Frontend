@@ -24,9 +24,9 @@ export const PER_GROUP = 6; // 6 ô mỗi cụm
 // Bước nhảy chuẩn (pitch) cho 18 ô chia thành 3 cụm:
 // Tính dựa trên chiều cao dãy đôi 11m để tất cả các hàng (kể cả hàng đơn EV/D)
 // đều có các cột và đảo phân cách thẳng hàng tuyệt đối 1:1 theo trục đứng.
-export const STANDARD_DOUBLE_HEIGHT = 11.0;
-export const STANDARD_DX = STANDARD_DOUBLE_HEIGHT * SLANT; // 6.05
-export const STANDARD_SPAN = 42.0 - STANDARD_DX - (-42.0); // 77.95
+const STANDARD_DOUBLE_HEIGHT = 11.0;
+const STANDARD_DX = STANDARD_DOUBLE_HEIGHT * SLANT; // 6.05
+const STANDARD_SPAN = 42.0 - STANDARD_DX - (-42.0); // 77.95
 export const STANDARD_PITCH = (STANDARD_SPAN - (GROUPS - 1) * 2.5) / (GROUPS * PER_GROUP); // ~4.0528
 // Cân chỉnh lùi lề X_SLOT_OFFSET (+1.51) để bù độ vát xương cá, giúp diện tích đảo cỏ 2 bên (Trái & Phải) đối xứng đều tuyệt đối
 export const X_SLOT_OFFSET = 1.51;
@@ -51,7 +51,7 @@ const round2 = (num: number): number => Math.round(num * 100) / 100;
  * Tăng chiều ngang slot (pitch ~ 4.05) để chữ hiển thị rộng rãi, rõ nét.
  * Có khe hở trắng nhỏ slotGap / gapY giữa các ô.
  */
-export const buildDiagonalSlots = (rows: RowCfg[] = ROWS): Diagonal2DSlot[] => {
+const buildDiagonalSlots = (rows: RowCfg[] = ROWS): Diagonal2DSlot[] => {
   const slots: Diagonal2DSlot[] = [];
   let globalIndex = 1;
   const slotGap = 0.22; // Khoảng trắng nhỏ theo chiều ngang giữa các ô

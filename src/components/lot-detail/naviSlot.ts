@@ -2,7 +2,7 @@ import type { AssistantAction } from '@/services/api/assistant.service';
 
 // The Navi chat (on every page) and the lot map page talk through window events: neither renders the other.
 export const OPEN_NAVI_CHAT = 'open-navi-chat';
-export const SELECT_SLOT = 'navi-select-slot';
+const SELECT_SLOT = 'navi-select-slot';
 
 export interface OpenNaviChatDetail {
   message?: string;

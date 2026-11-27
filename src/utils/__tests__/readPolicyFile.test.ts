@@ -8,7 +8,7 @@ vi.mock('pdfjs-dist', () => ({
 }));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/pdf.worker.min.mjs' }));
 
-import { pageItemsToText, POLICY_FILE_LIMITS, PolicyFileError, readPolicyFile } from '../readPolicyFile';
+import { isPolicyPdf, pageItemsToText, POLICY_FILE_LIMITS, PolicyFileError, readPolicyFile } from '../readPolicyFile';
 
 const pdfBytes = (extra = 'rest') => new TextEncoder().encode(`%PDF-1.7\n${extra}`);
 const fileOf = (parts: BlobPart[], name: string, type: string) => new File(parts, name, { type });
@@ -117,17 +117,31 @@ describe('readPolicyFile', () => {
   it('every refusal is a PolicyFileError, so the page can show its message as is', async () => {
     await expect(readPolicyFile(fileOf(['x'], 'a.png', 'image/png'))).rejects.toBeInstanceOf(PolicyFileError);
   });
+
+  it('falls back to FileReader when File.arrayBuffer is unavailable, detects extensions without MIME, and handles null pdf errors', async () => {
+    expect(isPolicyPdf(fileOf([], 'DOC.PDF', ''))).toBe(true);
+
+    const legacyTxt = fileOf(['Điều 1. Nội dung'], 'PLAIN.TXT', '');
+    Object.defineProperty(legacyTxt, 'arrayBuffer', { value: undefined });
+    expect(await readPolicyFile(legacyTxt)).toBe('Điều 1. Nội dung');
+
+    const rejected = Promise.reject(null);
+    rejected.catch(() => undefined);
+    getDocumentMock.mockReturnValueOnce({ promise: rejected, destroy: vi.fn().mockResolvedValue(undefined) });
+    await expect(readPolicyFile(fileOf([pdfBytes()], 'broken.pdf', ''))).rejects.toThrow(/File có thể bị hỏng/);
+  });
 });
 
 describe('pageItemsToText', () => {
   it('starts a new line when the baseline moves even without hasEOL, and skips marked-content items', () => {
     expect(
       pageItemsToText([
+        { str: 'Mở đầu ' },
         { str: 'Điều 1.', transform: [1, 0, 0, 1, 0, 700] },
         { str: ' Giờ mở cửa', transform: [1, 0, 0, 1, 40, 700] },
         {},
         { str: 'Mở 24/7.', transform: [1, 0, 0, 1, 0, 680] },
       ])
-    ).toBe('Điều 1. Giờ mở cửa\nMở 24/7.');
+    ).toBe('Mở đầu Điều 1. Giờ mở cửa\nMở 24/7.');
   });
 });

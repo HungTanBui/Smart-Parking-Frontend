@@ -8,7 +8,7 @@ import { LotLayoutKind, resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
 
 const ParkingCanvas = lazy(() => import('@/three-engine/ParkingCanvas'));
 
-export interface LotMapViewerProps {
+interface LotMapViewerProps {
   viewMode: '2d' | '3d' | 'sky';
   lotId: string;
   lotCode?: string | null;
@@ -32,7 +32,7 @@ export interface LotMapViewerProps {
  * Shared 2D SVG and 3D WebGL lot viewer used by both customer/staff lot overview
  * and manager layout editor screens so visuals and lot-type routing stay 100% consistent.
  */
-export const LotMapViewer: React.FC<LotMapViewerProps> = ({
+const LotMapViewer: React.FC<LotMapViewerProps> = ({
   viewMode,
   lotId,
   lotCode,

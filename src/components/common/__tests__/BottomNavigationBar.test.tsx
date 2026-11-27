@@ -203,5 +203,57 @@ describe('BottomNavigationBar', () => {
     expect(findTab?.querySelector('svg')).toHaveAttribute('fill', 'currentColor');
     expect(homeTab?.querySelector('svg')).toHaveAttribute('fill', 'none');
   });
+
+  it('highlights every staff route tab and falls back to checkin on unknown staff paths', () => {
+    act(() => {
+      useUserStore.setState({ isLoggedIn: true, role: 'staff', accessToken: null });
+    });
+
+    const cases: Array<[string, string]> = [
+      ['/staff/check-in-out', 'checkin'],
+      ['/staff/history', 'history'],
+      ['/staff/reservations', 'reservations'],
+      ['/staff/map', 'map'],
+      ['/staff/shifts', 'shifts'],
+      ['/staff/other-unknown', 'checkin'],
+    ];
+
+    for (const [path, expectedTab] of cases) {
+      renderAt(path);
+      const activeBtn = screen.getByTestId('bottom-nav').querySelector(`[data-tab-id="${expectedTab}"]`);
+      expect(activeBtn).toHaveAttribute('data-active', 'true');
+      cleanup();
+    }
+  });
+
+  it('highlights every customer route tab, extracts role from JWT when present, and falls back to home', () => {
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const payload = btoa(JSON.stringify({ role: 'Customer' }));
+    const token = `${header}.${payload}.sig`;
+
+    act(() => {
+      useUserStore.setState({ isLoggedIn: true, role: 'user', accessToken: token });
+    });
+
+    const cases: Array<[string, string]> = [
+      ['/subscriptions', 'subscriptions'],
+      ['/history', 'home'],
+      ['/cars', 'vehicles'],
+      ['/wallet', 'profile'],
+      ['/some-other-customer-page', 'home'],
+    ];
+
+    for (const [path, expectedTab] of cases) {
+      renderAt(path);
+      if (path === '/history') {
+        // 'history' is returned by getActiveTab() even though customer nav doesn't render a history button
+        expect(screen.getByTestId('bottom-nav')).toBeInTheDocument();
+      } else {
+        const activeBtn = screen.getByTestId('bottom-nav').querySelector(`[data-tab-id="${expectedTab}"]`);
+        expect(activeBtn).toHaveAttribute('data-active', 'true');
+      }
+      cleanup();
+    }
+  });
 });
 

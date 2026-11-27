@@ -325,6 +325,9 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
   });
 
   it('renders Traveloka Header with Rating, 2-Step Stepper (Xem lại ── Thanh toán), and Sidebar with [Đổi] button', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 12, 8, 0));
+
     render(
       <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-05&floor=1&floorName=T%E1%BA%A7ng%201']}>
         <BookingPage />
@@ -456,6 +459,9 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
   });
 
   it('advances from Step 1 (Xem lại) to Step 2 (Thanh toán), shows countdown banner and allows going back to previous step', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 12, 8, 0));
+
     const createSpy = vi.mocked(bookingService.createBooking);
     const payosSpy = vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
       success: false,

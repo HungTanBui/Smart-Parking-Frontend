@@ -79,6 +79,37 @@ describe('ShiftService', () => {
       expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/shifts/shift-1');
     });
 
+    it('manages lot positions (get, create, update, deactivate)', async () => {
+      const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValueOnce(ok([{ id: 'pos-1' }]) as any);
+      expect(await ShiftService.getPositions('lot-1')).toEqual([{ id: 'pos-1' }]);
+      expect(getSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/positions?includeInactive=false');
+
+      getSpy.mockResolvedValueOnce(empty as any);
+      expect(await ShiftService.getPositions('lot-1', true)).toEqual([]);
+      expect(getSpy).toHaveBeenLastCalledWith('/manager/parking-lots/lot-1/positions?includeInactive=true');
+
+      const postSpy = vi.spyOn(workforceApiClient, 'post').mockResolvedValueOnce(ok({ id: 'pos-2' }) as any);
+      expect((await ShiftService.createPosition('lot-1', { name: 'Cổng ra', displayOrder: 1 }))?.id).toBe('pos-2');
+      postSpy.mockResolvedValueOnce(empty as any);
+      expect(await ShiftService.createPosition('lot-1', { name: 'Cổng ra', displayOrder: 1 })).toBeNull();
+
+      const putSpy = vi.spyOn(workforceApiClient, 'put').mockResolvedValueOnce(ok({ id: 'pos-2' }) as any);
+      expect(
+        (await ShiftService.updatePosition('lot-1', 'pos/2', { name: 'Cổng A', displayOrder: 2, isActive: true }))?.id
+      ).toBe('pos-2');
+      expect(putSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/positions/pos%2F2', {
+        name: 'Cổng A',
+        displayOrder: 2,
+        isActive: true,
+      });
+      putSpy.mockResolvedValueOnce(empty as any);
+      expect(await ShiftService.updatePosition('lot-1', 'pos-2', { name: 'Cổng A', displayOrder: 2, isActive: false })).toBeNull();
+
+      const deleteSpy = vi.spyOn(workforceApiClient, 'delete').mockResolvedValueOnce(empty as any);
+      await ShiftService.deactivatePosition('lot-1', 'pos/2');
+      expect(deleteSpy).toHaveBeenCalledWith('/manager/parking-lots/lot-1/positions/pos%2F2');
+    });
+
     it('getSchedule builds the date query and defaults to an empty schedule', async () => {
       const getSpy = vi.spyOn(workforceApiClient, 'get').mockResolvedValue(
         ok({ from: '2026-11-02', to: '2026-11-08', staff: [], assignments: [] }) as any
@@ -469,6 +500,27 @@ describe('ShiftService', () => {
         message: 'Khoảng thống kê tối đa 31 ngày.',
         status: 400,
         code: 'ATTENDANCE_TIME_INVALID',
+      });
+
+      // Malformed filename* and invalid JSON error body without token
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        blob: async () => new Blob(['csv']),
+        headers: { get: () => "attachment; filename*=UTF-8''%E0%A4%A" },
+      });
+      const malformed = await ShiftService.downloadSummaryCsv('lot-1', '2026-11-01', '2026-11-30');
+      expect(malformed.fileName).toBe('cham-cong-2026-11-01-2026-11-30.csv');
+
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        json: async () => {
+          throw new Error('not json');
+        },
+      });
+      await expect(ShiftService.downloadSummaryCsv('lot-1', '2026-11-01', '2026-11-30')).rejects.toMatchObject({
+        message: 'Lỗi máy chủ (503)',
+        status: 503,
       });
     });
 

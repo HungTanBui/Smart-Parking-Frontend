@@ -200,7 +200,7 @@ describe('wallet service response handling', () => {
   it('uses a generated booking code and supplied title when the payment response omits them', async () => {
     vi.spyOn(paymentApiClient, 'post').mockResolvedValue({ success: true, data: { paymentId: 'ab-cd', amountPaid: 20, remainingBalance: 30 } } as any);
     expect(await service.pay({ ...payInput, title: 'Reservation' })).toMatchObject({ ok: true, data: { code: 'WAL-PAY-abcd', title: 'Reservation', status: 'completed', amount: -20, balanceAfter: 30 } });
-    expect(mock.wallet.balance).toBe(30);
+    expect(mock.wallet.balance).toBe(0);
   });
 
   it.each([

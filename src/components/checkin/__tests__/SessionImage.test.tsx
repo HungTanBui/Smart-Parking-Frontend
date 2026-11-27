@@ -39,4 +39,40 @@ describe('SessionImage', () => {
     expect(screen.getByAltText('local').getAttribute('src')).toBe('blob:local');
     expect(get).not.toHaveBeenCalled();
   });
+
+  it('rejects empty non-Blob responses and ignores late resolutions or rejections after unmount', async () => {
+    const onError = vi.fn();
+    vi.spyOn(sessionApiClient, 'get').mockResolvedValueOnce({
+      success: true,
+      message: 'OK',
+      data: null as never,
+    });
+
+    const { unmount } = render(<SessionImage alt="broken" src={SRC} className="w-10 h-10" onError={onError} />);
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('img', { name: 'broken' })).toHaveClass('w-10', 'h-10');
+    unmount();
+
+    // Unmount before resolution
+    let resolveBlob!: (val: { success: boolean; message: string; data: Blob }) => void;
+    vi.spyOn(sessionApiClient, 'get').mockReturnValueOnce(
+      new Promise((res) => {
+        resolveBlob = res;
+      }) as never
+    );
+    const v1 = render(<SessionImage alt="late-ok" src={SRC} />);
+    v1.unmount();
+    resolveBlob({ success: true, message: 'OK', data: new Blob(['a']) });
+
+    // Unmount before rejection
+    let rejectBlob!: (err: Error) => void;
+    vi.spyOn(sessionApiClient, 'get').mockReturnValueOnce(
+      new Promise((_, rej) => {
+        rejectBlob = rej;
+      }) as never
+    );
+    const v2 = render(<SessionImage alt="late-err" src={SRC} />);
+    v2.unmount();
+    rejectBlob(new Error('Cancelled'));
+  });
 });

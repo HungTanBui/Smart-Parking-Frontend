@@ -2,7 +2,7 @@ import { workforceApiClient, ApiError, WORKFORCE_API_URL } from './apiClient';
 import type { PagedResult } from '@/domain/entities/parking-lot-management.entity';
 
 /** Số dòng mỗi trang của các bảng quản lý ca. */
-export const SHIFT_PAGE_SIZE = 20;
+const SHIFT_PAGE_SIZE = 20;
 
 const emptyPage = <T,>(page: number): PagedResult<T> => ({
   items: [],

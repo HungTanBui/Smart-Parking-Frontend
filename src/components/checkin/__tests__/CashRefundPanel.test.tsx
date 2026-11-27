@@ -90,4 +90,45 @@ describe('CashRefundPanel', () => {
     expect(trigger).toHaveFocus();
     expect(paid).not.toHaveBeenCalled();
   });
+
+  it('handles missing lotId, empty list, load errors, unsuccessful response, and CASH_REFUND_NOT_FOUND', async () => {
+    const { rerender } = render(<CashRefundPanel />);
+    fireEvent.click(screen.getByRole('button', { name: /Hoàn tiền mặt chờ trả/ }));
+    expect(screen.getByText('Chưa chọn bãi.')).toBeInTheDocument();
+
+    // Switch to a lot whose load fails with empty error message -> fallback loadError
+    const getSpy = vi
+      .spyOn(paymentService, 'getPendingCashRefunds')
+      .mockRejectedValueOnce({})
+      .mockResolvedValueOnce({ success: true, message: '', data: undefined as never })
+      .mockResolvedValueOnce({ success: true, message: '', data: [refund] });
+
+    rerender(<CashRefundPanel lotId="lot-err" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải danh sách hoàn tiền mặt.');
+
+    // Switch lot -> empty list (data: undefined -> [])
+    rerender(<CashRefundPanel lotId="lot-empty" />);
+    expect(await screen.findByText('Không có khoản hoàn tiền mặt nào đang chờ.')).toBeInTheDocument();
+
+    // Switch lot -> has 1 item; test res.success = false without message, then CASH_REFUND_NOT_FOUND
+    rerender(<CashRefundPanel lotId="lot-2" />);
+    await screen.findByText(/RES-100/);
+    expect(getSpy).toHaveBeenCalledTimes(3);
+
+    const paidSpy = vi
+      .spyOn(paymentService, 'markCashRefundPaidOut')
+      .mockResolvedValueOnce({ success: false, message: '' } as never)
+      .mockRejectedValueOnce(new ApiError('', 404, undefined, 'CASH_REFUND_NOT_FOUND'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đã trả tiền' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã trả' }));
+    expect(await screen.findByText('Không thể xác nhận đã trả tiền.')).toBeInTheDocument();
+
+    // Second attempt: 404 CASH_REFUND_NOT_FOUND removes item and shows fallback error
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã trả' }));
+    await waitFor(() => expect(paidSpy).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('button', { name: 'Đã trả tiền' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

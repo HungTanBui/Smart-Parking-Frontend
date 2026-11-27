@@ -464,6 +464,7 @@ describe('Monthly subscriptions checkout', () => {
       );
 
       expect(await screen.findByText('Tôi đã đọc và đồng ý với chính sách bãi đỗ.')).toBeInTheDocument();
+      expect((await screen.findAllByText('1.600.000 VND')).length).toBeGreaterThanOrEqual(1);
       fireEvent.click(screen.getByRole('button', { name: 'Xem chính sách' }));
       expect(await screen.findByText('Nội quy bãi A')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đã đọc & Đồng ý' }));

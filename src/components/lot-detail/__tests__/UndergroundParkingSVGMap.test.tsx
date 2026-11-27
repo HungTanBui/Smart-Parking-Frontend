@@ -183,4 +183,100 @@ describe('UndergroundParkingSVGMap (SPACEIN Tower Bãi xe ngầm C)', () => {
     const slot = container.querySelector('[data-slot-id="A01"]');
     expect(slot).toBeInTheDocument();
   });
+
+  it('covers Navi guide, API error/non-array guard, SignalR edge cases, maintenance block, hover/clear, and admin pending spot', async () => {
+    const proto = SVGElement.prototype as any;
+    const savedCtm = proto.getScreenCTM;
+    proto.getScreenCTM = () => null;
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      (ParkingSpotService.getSlots as any).mockRejectedValueOnce(new Error('DB down'));
+      const onSlotSelect = vi.fn();
+
+      const { container, rerender } = render(
+        <UndergroundParkingSVGMap
+          lotId="lot-underground"
+          floorId={null}
+          selectedSlotId="A01"
+          onSlotSelect={onSlotSelect}
+        />
+      );
+      await waitFor(() => expect(warnSpy).toHaveBeenCalled());
+
+      // Customer with selectedSlotId="A01" renders NaviGuide
+      expect(container.querySelector('[data-testid="navi-guide"]')).toBeInTheDocument();
+
+      // SignalR edge cases: null, foreign lot, empty cleaned code, and status update without plate preserving existing plate
+      signalRCallback?.(null);
+      signalRCallback?.({ lotId: 'other-lot', slotCode: 'B1-A01', status: 1 });
+      signalRCallback?.({ slotCode: 'B1-', status: 1 });
+      signalRCallback?.({ slotCode: 'B1-B01', status: 1, currentPlateNumber: '51F-888.88' });
+      signalRCallback?.({ slotCode: 'B1-B01', status: 1, currentPlateNumber: undefined });
+      signalRCallback?.({ slotCode: 'B1-C01', status: 3, currentPlateNumber: null });
+
+      // Hover & leave on available slot A01, non-Enter key ignored
+      const slotA01 = container.querySelector('[data-slot-id="A01"]')!;
+      fireEvent.mouseEnter(slotA01);
+      fireEvent.mouseLeave(slotA01);
+      fireEvent.keyDown(slotA01, { key: 'Escape' });
+
+      // Clicking occupied B01 passes live plate in vehicle
+      await waitFor(() => {
+        const b01 = container.querySelector('[data-slot-id="B01"]')!;
+        fireEvent.click(b01);
+        expect(onSlotSelect).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 'B01', vehicle: expect.objectContaining({ plate: '51F-888.88' }) })
+        );
+      });
+
+      // Maintenance slot C01 is blocked for user (click & keyDown ignored)
+      onSlotSelect.mockClear();
+      const slotC01 = container.querySelector('[data-slot-id="C01"]')!;
+      fireEvent.mouseEnter(slotC01);
+      fireEvent.mouseLeave(slotC01);
+      fireEvent.click(slotC01);
+      fireEvent.keyDown(slotC01, { key: 'Enter' });
+      expect(onSlotSelect).not.toHaveBeenCalled();
+
+      // Background SVG and floor rect clear selection
+      fireEvent.click(container.querySelector('svg')!);
+      expect(onSlotSelect).toHaveBeenCalledWith(null);
+
+      // Admin editable mode with pendingState & unavailable opacity
+      const adminSpot: any = {
+        id: 'spot-u1',
+        code: 'B1-A01',
+        zoneCode: 'A',
+        type: 'car',
+        lotState: 'unavailable',
+        lotStatus: 'free',
+        status: 'unavailable',
+        pendingState: 'maintenance',
+        positionX: 0,
+        positionY: 0,
+        positionZ: 0,
+        rotationY: 0,
+        row: 1,
+        col: 1,
+        orientation: 'vertical',
+      };
+      rerender(
+        <UndergroundParkingSVGMap
+          lotId="lot-underground"
+          floorId={0}
+          spots={[adminSpot]}
+          isEditable
+          onSlotSelect={onSlotSelect}
+        />
+      );
+      const editableA01 = container.querySelector('[data-slot-id="A01"]') as HTMLElement;
+      expect(editableA01.querySelector('circle')).toBeInTheDocument();
+      fireEvent.click(editableA01);
+      expect(onSlotSelect).toHaveBeenLastCalledWith(adminSpot);
+    } finally {
+      proto.getScreenCTM = savedCtm;
+      warnSpy.mockRestore();
+    }
+  });
 });
