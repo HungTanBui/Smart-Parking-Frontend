@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PayrollSettingsPanel } from '../PayrollSettingsPanel';
+import { addedLotDayMessage } from '@/components/payroll/dayOffMessages';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 import { ApiError } from '@/services/api/apiClient';
 import { grade } from '@/components/payroll/__tests__/payrollFixtures';
@@ -181,7 +182,7 @@ describe('PayrollSettingsPanel', () => {
       expect(addButton).toBeEnabled();
       fireEvent.click(addButton);
 
-      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi.'));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi 10/07/2026 – Thành lập.'));
       expect(add).toHaveBeenCalledWith('lot-a', '2026-07-10', 'Thành lập', true);
       expect(within(daysOff()).getByLabelText('Lặp lại hằng năm')).not.toBeChecked();
     });
@@ -205,7 +206,7 @@ describe('PayrollSettingsPanel', () => {
       fireEvent.change(within(daysOff()).getByLabelText('Tên ngày nghỉ của bãi'), { target: { value: 'Kỷ niệm' } });
       fireEvent.click(within(daysOff()).getByRole('button', { name: 'Thêm ngày nghỉ' }));
 
-      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi.'));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi 05/01/2031 – Kỷ niệm.'));
       expect(within(daysOff()).getByText('Ngày nghỉ năm 2031')).toBeInTheDocument();
       await waitFor(() => expect(PayrollService.getLotHolidays).toHaveBeenLastCalledWith('lot-a', 2031));
     });
@@ -226,7 +227,7 @@ describe('PayrollSettingsPanel', () => {
       fireEvent.change(within(daysOff()).getByLabelText('Tên ngày nghỉ của bãi'), { target: { value: ' Tiệc cuối năm ' } });
       fireEvent.click(addButton);
 
-      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi.'));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi 24/12/2026 – Tiệc cuối năm.'));
       expect(add).toHaveBeenCalledWith('lot-a', '2026-12-24', 'Tiệc cuối năm', false);
       expect(within(daysOff()).getByLabelText('Ngày')).toHaveValue('');
 
@@ -239,6 +240,24 @@ describe('PayrollSettingsPanel', () => {
       expect(await within(daysOff()).findByText('Không tìm thấy ngày nghỉ.')).toBeInTheDocument();
       fireEvent.click(within(daysOff()).getByRole('button', { name: 'Đóng thông báo' }));
       expect(within(daysOff()).queryByText('Không tìm thấy ngày nghỉ.')).not.toBeInTheDocument();
+    });
+
+    it('shows the API message when the lot day off cannot be added', async () => {
+      vi.spyOn(PayrollService, 'addLotHoliday').mockRejectedValue(new ApiError('Ngày nghỉ 15/03/2026 đã có trong năm.', 400));
+      const onChanged = setup();
+      await within(daysOff()).findByText('02/09/2026');
+
+      fireEvent.change(within(daysOff()).getByLabelText('Ngày'), { target: { value: '2026-03-15' } });
+      fireEvent.change(within(daysOff()).getByLabelText('Tên ngày nghỉ của bãi'), { target: { value: 'Ngày thành lập' } });
+      fireEvent.click(within(daysOff()).getByRole('button', { name: 'Thêm ngày nghỉ' }));
+
+      expect(await within(daysOff()).findByText('Ngày nghỉ 15/03/2026 đã có trong năm.')).toBeInTheDocument();
+      expect(onChanged).not.toHaveBeenCalled();
+    });
+
+    it('names the date and day off in the success message and drops the dash without a name', () => {
+      expect(addedLotDayMessage('2026-03-15', ' Ngày thành lập ')).toBe('Đã thêm ngày nghỉ của bãi 15/03/2026 – Ngày thành lập.');
+      expect(addedLotDayMessage('2026-03-15', '   ')).toBe('Đã thêm ngày nghỉ của bãi 15/03/2026.');
     });
 
     it('switches year with the stepper, shows an empty year and a load error', async () => {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AdminPayrollPage from '../AdminPayrollPage';
+import { addedHolidayMessage } from '@/components/payroll/dayOffMessages';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 import { ApiError } from '@/services/api/apiClient';
 import { ruleSet } from '@/components/payroll/__tests__/payrollFixtures';
@@ -159,7 +160,7 @@ describe('AdminPayrollPage', () => {
       fireEvent.change(screen.getByLabelText('Tên ngày lễ / nghỉ bù'), { target: { value: ' Nghỉ bù ' } });
       fireEvent.click(addButton);
 
-      expect(await screen.findByText('Đã thêm ngày lễ.')).toBeInTheDocument();
+      expect(await screen.findByText('Đã thêm ngày lễ 31/12/2026 – Nghỉ bù.')).toBeInTheDocument();
       expect(add).toHaveBeenCalledWith('2026-12-31', 'Nghỉ bù', false);
       expect(screen.getByLabelText('Ngày')).toHaveValue('');
       expect(screen.getByLabelText('Tên ngày lễ / nghỉ bù')).toHaveValue('');
@@ -189,7 +190,26 @@ describe('AdminPayrollPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
 
       await waitFor(() => expect(add).toHaveBeenCalledWith('2026-04-30', 'Giải phóng miền Nam', true));
-      expect(await screen.findByText('Đã thêm ngày lễ.')).toBeInTheDocument();
+      expect(await screen.findByText('Đã thêm ngày lễ 30/04/2026 – Giải phóng miền Nam.')).toBeInTheDocument();
+    });
+
+    it('shows the API message when the holiday cannot be added', async () => {
+      vi.spyOn(PayrollService, 'addHoliday').mockRejectedValue(new ApiError('Ngày lễ 02/09/2026 đã có trong năm.', 400));
+      render(<AdminPayrollPage />);
+      openTab('Ngày lễ quốc gia');
+      await screen.findByText('02/09/2026');
+
+      fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '2026-09-02' } });
+      fireEvent.change(screen.getByLabelText('Tên ngày lễ / nghỉ bù'), { target: { value: 'Quốc khánh' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+
+      expect(await screen.findByText('Ngày lễ 02/09/2026 đã có trong năm.')).toBeInTheDocument();
+      expect(screen.queryByText(/^Đã thêm ngày lễ/)).not.toBeInTheDocument();
+    });
+
+    it('names the date and holiday in the success message and drops the dash without a name', () => {
+      expect(addedHolidayMessage('2026-09-02', ' Quốc khánh ')).toBe('Đã thêm ngày lễ 02/09/2026 – Quốc khánh.');
+      expect(addedHolidayMessage('2026-09-02', '   ')).toBe('Đã thêm ngày lễ 02/09/2026.');
     });
 
     it('switches year with the stepper and shows an empty year', async () => {

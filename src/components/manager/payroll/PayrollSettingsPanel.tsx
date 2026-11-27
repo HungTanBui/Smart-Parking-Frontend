@@ -3,6 +3,7 @@ import { CalendarDays, Layers, MapPinned } from 'lucide-react';
 import { Checkbox, DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import { Empty, TableCard, cell, headRow, vnDate, ReadableInput, ReadableSelect, YearStepper, YearlyTag, PastDivider, isLeapDay, orderDaysOff, yearOf } from '@/components/payroll/PayrollUi';
+import { addedLotDayMessage } from '@/components/payroll/dayOffMessages';
 import { CATEGORY_LABELS, WEEKDAY_LABELS, type PayGrade, type PayGradeCategory, type PayGradeFormValues, type WeekDay } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
@@ -308,7 +309,7 @@ const DaysOffSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, o
               setDate('');
               setName('');
               setYearly(false);
-            }, 'Đã thêm ngày nghỉ của bãi.')
+            }, addedLotDayMessage(date, name))
           }
         >
           Thêm ngày nghỉ

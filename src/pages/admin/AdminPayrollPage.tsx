@@ -4,6 +4,7 @@ import AdminHeader from '@/components/admin/AdminHeader';
 import { Checkbox, DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import { Empty, TableCard, cell, headRow, vnDate, ReadableInput, YearStepper, YearlyTag, PastDivider, isLeapDay, orderDaysOff, yearOf } from '@/components/payroll/PayrollUi';
+import { addedHolidayMessage } from '@/components/payroll/dayOffMessages';
 import type { PayrollRuleValues, RuleSet } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
@@ -113,7 +114,7 @@ const HolidaysPanel: React.FC<PanelProps> = ({ version, onChanged }) => {
               setDate('');
               setName('');
               setYearly(false);
-            }, 'Đã thêm ngày lễ.')
+            }, addedHolidayMessage(date, name))
           }
         >
           Thêm
