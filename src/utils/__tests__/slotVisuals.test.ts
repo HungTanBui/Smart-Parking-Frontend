@@ -131,7 +131,7 @@ describe('getSlotVisuals', () => {
     expect(fromNumeric.fillOpacity).toBe(0);
   });
 
-  it('covers numeric fallback, numeric liveData, hover strokes for admin/user, and selected admin unavailable opacity', () => {
+  it('handles numeric fallback, numeric liveData, hover strokes for admin/user, and selected admin unavailable opacity', () => {
     expect(getSlotVisuals(0).isAvailable).toBe(true);
     expect(getSlotVisuals({}).isAvailable).toBe(true);
     expect(getSlotVisuals({ status: 'available' }, { liveData: { status: 2 } }).isReserved).toBe(true);

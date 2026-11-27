@@ -175,7 +175,7 @@ describe('AddVehicleModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('covers keyboard dropzones, >5MB vehicle photo, OCR catch/fallback branches, color review clearing, and photo replacement/removal', async () => {
+  it('handles keyboard dropzones, >5MB vehicle photo, OCR fallback errors, color review clearing, and photo replacement/removal', async () => {
     render(<AddVehicleModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} />);
 
     const certInput = screen.getByTestId('vehicle-cert-input') as HTMLInputElement;

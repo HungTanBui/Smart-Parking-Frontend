@@ -48,6 +48,7 @@ const sampleBooking: BookingReservation = {
 describe('BookingDetailModal & BookingHistoryView detail trigger', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    useUserStore.getState().logout();
   });
 
   it('fetches and displays booking details when opened by bookingId', async () => {

@@ -213,7 +213,7 @@ describe('EditNicknameModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('covers empty vehicle field defaults, failed blob preview load, keyboard dropzone, and image upload/delete error fallbacks', async () => {
+  it('handles empty vehicle field defaults, failed blob preview load, keyboard dropzone, and image upload/delete error fallbacks', async () => {
     vi.mocked(vehicleService.getVehicleImageBlobUrl).mockRejectedValueOnce(new Error('404'));
 
     const sparseVehicle: Vehicle = {

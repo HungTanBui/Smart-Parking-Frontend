@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { HomeReservations } from '../HomeReservations';
 import { bookingService } from '@/services/api/booking.service';
@@ -30,21 +30,16 @@ const makeBooking = (overrides: Partial<BookingReservation>): BookingReservation
   lotName: 'Bãi Nguyễn Huệ',
   slotId: 'slot-1',
   slotCode: 'A-01',
-  zone: 'Khu A',
   vehicleId: 'v-1',
   licensePlate: '51G-123.45',
-  vehicleType: 'car',
   startDate: '2026-05-15',
   startTime: '14:00',
   endDate: '2026-05-15',
   endTime: '16:00',
-  durationMinutes: 120,
-  advanceBookingFee: 20000,
-  estimatedParkingFee: 40000,
-  totalPayableNow: 20000,
+  durationHours: 2,
+  totalFee: 40000,
   paymentMethod: 'wallet',
   status: 'confirmed',
-  qrToken: 'qr-1',
   createdAt: '2026-05-15T08:00:00Z',
   ...overrides,
 });
@@ -205,6 +200,10 @@ describe('HomeReservations', () => {
       </MemoryRouter>
     );
     view.unmount();
-    rejectLate(new Error('Late error'));
+    await act(async () => {
+      rejectLate(new Error('Late error'));
+    });
+    expect(view.container).toBeEmptyDOMElement();
+    expect(screen.queryByText('Chưa tải được lượt đặt')).not.toBeInTheDocument();
   });
 });

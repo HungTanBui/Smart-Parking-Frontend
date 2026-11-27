@@ -519,7 +519,7 @@ describe('LotPricingPanel', () => {
     expect(ParkingLotService.getPricingHistory).not.toHaveBeenCalled();
   });
 
-  it('covers cancel edit, empty/invalid field & overnight inputs, missing schedule date, unchanged history diff, and fallback errors', async () => {
+  it('handles cancel edit, empty/invalid field & overnight inputs, missing schedule date, unchanged history diff, and fallback errors', async () => {
     // History with two identical versions + missing peakMultiplier fallback
     const legacyPolicy = policy({ peakMultiplier: undefined });
     vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValueOnce(legacyPolicy);

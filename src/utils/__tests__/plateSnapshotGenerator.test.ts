@@ -174,7 +174,7 @@ describe('plateSnapshotGenerator', () => {
       expect(fallbackPlate).toBe('51K-100.88');
     });
 
-    it('covers low-clarity default plate text, missing toBlob/getContext, and non-alphanumeric slug fallback', async () => {
+    it('handles low-clarity default plate text, missing toBlob/getContext, and non-alphanumeric slug fallback', async () => {
       const fillText = vi.fn();
       const baseCtx = {
         createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),

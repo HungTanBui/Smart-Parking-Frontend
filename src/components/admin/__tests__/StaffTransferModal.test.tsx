@@ -210,7 +210,7 @@ describe('StaffTransferModal', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 
-  it('handles alternate API shapes in loadData, form guard validations, phone clearing, unassigning via select, and exception branches', async () => {
+  it('handles alternate API shapes in loadData, form guard validations, phone clearing, unassigning via select, and API exceptions', async () => {
     // 1. Alternate loadData shapes: assignments as { items }, staff as direct array, then raw array / non-array
     vi.spyOn(staffAssignmentService, 'getAssignments')
       .mockResolvedValueOnce({ success: true, message: 'OK', data: { items: assignments } as never })
@@ -317,7 +317,7 @@ describe('StaffTransferModal', () => {
     unmountMain();
   });
 
-  it('covers rejected loadData promises, profile-only save, profile failure continuing to lot assign/unassign success, and empty fallback messages', async () => {
+  it('handles rejected loadData promises, profile-only save, profile failure continuing to lot assign/unassign success, and empty fallback messages', async () => {
     // 1. Rejected promises in loadData
     vi.spyOn(staffAssignmentService, 'getAssignments').mockRejectedValueOnce(new Error('net'));
     vi.spyOn(userService, 'getStaffUsers').mockRejectedValueOnce(new Error('net'));
@@ -334,6 +334,7 @@ describe('StaffTransferModal', () => {
         phoneNumber: '',
         status: true,
         roleName: 'Staff',
+        createdAt: '',
       },
     ];
     const updateSpy = vi

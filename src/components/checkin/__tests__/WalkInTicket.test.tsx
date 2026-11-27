@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WalkInTicketDialog, WalkInTicketPanel, printTicket, ticketPrintHtml, ticketPriceLines } from '../WalkInTicket';
 import { checkinService, type ParkingSessionSummary, type SessionTicket } from '@/services/api/checkin.service';
 import { ApiError } from '@/services/api/apiClient';
@@ -204,13 +204,23 @@ describe('WalkInTicket', () => {
         .mockReturnValueOnce(new Promise((r) => { resolveLate = r; }))
         .mockReturnValueOnce(new Promise((_, r) => { rejectLate = r; }));
 
-      const u1 = render(<WalkInTicketDialog sessionId="s-u1" onClose={vi.fn()} />);
+      const u1Close = vi.fn();
+      const u1 = render(<WalkInTicketDialog sessionId="s-u1" onlyWalkIn onClose={u1Close} />);
       u1.unmount();
-      resolveLate(ticket());
+      await act(async () => {
+        resolveLate(ticket({ ticketType: 'Vé tháng' }));
+      });
+      expect(u1Close).not.toHaveBeenCalled();
+      expect(u1.container).toBeEmptyDOMElement();
 
-      const u2 = render(<WalkInTicketDialog sessionId="s-u2" onClose={vi.fn()} />);
+      const u2Close = vi.fn();
+      const u2 = render(<WalkInTicketDialog sessionId="s-u2" onClose={u2Close} />);
       u2.unmount();
-      rejectLate(new Error('late'));
+      await act(async () => {
+        rejectLate(new Error('late'));
+      });
+      expect(u2Close).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
       // Direct submit with blank input does not call lookupActiveSessionByTicket
       const lookupSpy = vi.spyOn(checkinService, 'lookupActiveSessionByTicket');

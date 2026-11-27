@@ -282,7 +282,10 @@ it('shows query errors and pagination for corrections and summary', async () => 
   render(<CorrectionsSummaryTab lotId="lot" version={0} onChanged={vi.fn()} />);
   expect(await screen.findByRole('rowheader', { name: 'Không rõ tên' })).toBeInTheDocument();
   const nextButtons = screen.getAllByRole('button', { name: 'Trang sau' });
+  expect(nextButtons).toHaveLength(2);
   fireEvent.click(nextButtons[0]);
   await waitFor(() => expect(correctionsSpy).toHaveBeenCalledWith('lot', 'Pending', 2, 5));
-  if (nextButtons[1]) fireEvent.click(nextButtons[1]);
+  fireEvent.click(nextButtons[1]);
+  expect(screen.getByRole('rowheader', { name: 'NV 19' })).toBeInTheDocument();
+  expect(screen.queryByRole('rowheader', { name: 'NV 0' })).not.toBeInTheDocument();
 });

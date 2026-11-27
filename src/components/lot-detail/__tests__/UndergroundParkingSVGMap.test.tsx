@@ -3,8 +3,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UndergroundParkingSVGMap } from '../UndergroundParkingSVGMap';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
-// @ts-ignore
-import { bus } from '@/three-engine/building/core/EventBus.js';
 
 vi.mock('@/services/api/parking-spot.service', async () => {
   const actual = await vi.importActual<any>('@/services/api/parking-spot.service');
@@ -184,7 +182,7 @@ describe('UndergroundParkingSVGMap (SPACEIN Tower Bãi xe ngầm C)', () => {
     expect(slot).toBeInTheDocument();
   });
 
-  it('covers Navi guide, API error/non-array guard, SignalR edge cases, maintenance block, hover/clear, and admin pending spot', async () => {
+  it('renders Navi guide, handles API errors, SignalR updates, maintenance blocking, hover/clear, and admin pending spots', async () => {
     const proto = SVGElement.prototype as any;
     const savedCtm = proto.getScreenCTM;
     proto.getScreenCTM = () => null;
@@ -278,5 +276,91 @@ describe('UndergroundParkingSVGMap (SPACEIN Tower Bãi xe ngầm C)', () => {
       proto.getScreenCTM = savedCtm;
       warnSpy.mockRestore();
     }
+  });
+
+  it('deactivates unavailable slots for non-admin users, parses alternate slot/SignalR keys, and ignores drag-clicks', async () => {
+    (ParkingSpotService.getSlots as any)
+      .mockResolvedValueOnce([
+        { slotCode: 'B1-A01', status: 'Unavailable', currentPlateNumber: null },
+        { code: 'B1-A02', status: 0, currentPlateNumber: null },
+        { name: 'B1-A03', status: 1, currentPlateNumber: null },
+        { id: 'B1-A04', status: 2, currentPlateNumber: '51G-111.22' },
+        { status: 0 },
+      ])
+      .mockResolvedValueOnce(null);
+
+    const onSlotSelect = vi.fn();
+    const { container, rerender, unmount } = render(
+      <UndergroundParkingSVGMap
+        lotId="lot-underground"
+        floorId={0}
+        selectedSlotId="B1-A02"
+        onSlotSelect={onSlotSelect}
+      />
+    );
+
+    // Unavailable slot A01 is deactivated for regular users (no button role, pointer-events none)
+    await waitFor(() => {
+      const deactivated = container.querySelector('[data-slot-id="A01"]');
+      expect(deactivated).toHaveAttribute('data-slot-status', 'unavailable');
+      expect(deactivated).not.toHaveAttribute('role');
+      expect(deactivated).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    // SignalR updates using code, id, and missing key
+    signalRCallback?.({ code: 'B1-A02', status: 2, currentPlateNumber: '51A-222.33' });
+    signalRCallback?.({ id: 'B1-A03', status: 0, currentPlateNumber: null });
+    signalRCallback?.({ status: 1 });
+
+    // Zoom in and drag > 10px so subsequent click is ignored as drag-click
+    const wrapper = container.firstElementChild as HTMLElement;
+    fireEvent.click(screen.getByTitle('Phóng to bản đồ'));
+    fireEvent.mouseDown(wrapper, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(wrapper, { clientX: 130, clientY: 130 });
+    fireEvent.mouseUp(wrapper);
+
+    const slotA02 = container.querySelector('[data-slot-id="A02"]')!;
+    fireEvent.click(slotA02);
+    fireEvent.click(container.querySelector('svg')!);
+    expect(onSlotSelect).not.toHaveBeenCalled();
+
+    // Non-array API response on floor switch and editable/clear without onSlotSelect callback
+    rerender(
+      <UndergroundParkingSVGMap
+        lotId="lot-underground"
+        floorId={1}
+        spots={[
+          {
+            id: 'sp-b2',
+            code: 'B2-I01',
+            zoneCode: 'I',
+            type: 'car',
+            lotState: 'available',
+            lotStatus: 'free',
+            status: 'available',
+            positionX: 0,
+            positionY: 0,
+            positionZ: 0,
+            rotationY: 0,
+            row: 1,
+            col: 1,
+            orientation: 'vertical',
+          } as any,
+        ]}
+        isEditable
+      />
+    );
+    const editableI01 = container.querySelector('[data-slot-id="I01"]')!;
+    fireEvent.click(editableI01);
+    fireEvent.click(container.querySelector('svg')!);
+    expect(editableI01).toBeInTheDocument();
+    unmount();
+
+    // Unmount before pending getSlots resolves
+    let resolveLate!: (v: any) => void;
+    (ParkingSpotService.getSlots as any).mockReturnValueOnce(new Promise((r) => { resolveLate = r; }));
+    const late = render(<UndergroundParkingSVGMap lotId="lot-underground" floorId={0} />);
+    late.unmount();
+    resolveLate([{ slotCode: 'B1-A01', status: 0 }]);
   });
 });

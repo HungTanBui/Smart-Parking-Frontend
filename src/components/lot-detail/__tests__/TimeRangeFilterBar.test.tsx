@@ -75,7 +75,7 @@ describe('TimeRangeFilterBar', () => {
     expect(onStartTimeChange).toHaveBeenLastCalledWith('14:15');
   });
 
-  it('covers time input click/exact-match typing, outside mousedown, Escape close, loading/active summary badges, clear, and error alert', () => {
+  it('handles time input click/exact-match typing, outside mousedown, Escape close, loading/active summary badges, clear, and error alert', () => {
     const onStartTimeChange = vi.fn();
     const onEndTimeChange = vi.fn();
     const onApplyFilter = vi.fn();

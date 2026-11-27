@@ -188,7 +188,7 @@ describe('ReservationLookupPanel', () => {
   it('shows completed rejection badge, fallback error message, and discards stale rejections on lot switch', async () => {
     const lookup = vi.spyOn(bookingService, 'lookupReservations');
     lookup.mockResolvedValueOnce([
-      { ...confirmed, id: 'comp-1', bookingCode: 'RES-DONE', status: 'completed', paymentStatus: 'paid', lotId: 'lot-1' },
+      { ...confirmed, id: 'comp-1', bookingCode: 'RES-DONE', status: 'completed' as never, paymentStatus: 'paid', lotId: 'lot-1' },
     ]);
 
     const { rerender } = render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={vi.fn()} />);
