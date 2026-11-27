@@ -1,18 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { DEFAULT_PARKING_POLICY, ParkingPolicyContent } from '../ParkingPolicyContent';
+import { DEFAULT_PARKING_POLICY, ParkingPolicyContent, PolicyRichText } from '../ParkingPolicyContent';
 
 describe('ParkingPolicyContent', () => {
-  it('numbers the clauses and turns **x** into <strong>', () => {
-    render(<ParkingPolicyContent clauses={[{ title: 'Tốc độ', body: 'Đi **dưới 5 km/h** nhé' }, { title: 'Hàng cấm', body: 'Không' }]} />);
+  it('numbers the clauses, applies optional className, and turns **x** into <strong>', () => {
+    render(
+      <ParkingPolicyContent
+        className="extra-policy-class"
+        clauses={[{ title: 'Tốc độ', body: 'Đi **dưới 5 km/h** nhé' }, { title: 'Hàng cấm', body: 'Không' }]}
+      />
+    );
 
+    expect(screen.getByRole('list', { name: 'Điều khoản chính sách bãi đỗ' })).toHaveClass('extra-policy-class');
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent('1Tốc độĐi dưới 5 km/h nhé');
     expect(items[1]).toHaveTextContent('2Hàng cấm');
     const strong = screen.getByText('dưới 5 km/h');
     expect(strong.tagName).toBe('STRONG');
+  });
+
+  it('handles nullish text in PolicyRichText safely as empty string', () => {
+    const { container } = render(<PolicyRichText text={undefined as unknown as string} />);
+    expect(container.textContent).toBe('');
   });
 
   it('shows markup typed by the lot owner as plain text, never as HTML', () => {

@@ -188,4 +188,202 @@ describe('GuidedFaceCapture', () => {
 
     expect(stopTrack).toHaveBeenCalled();
   });
+
+  it('handles turnRight challenge, non-frontal frame during FRONTAL, partial turn, and >1s face loss during TURN', async () => {
+    const darkFace: FacePoseCheck = {
+      faceFound: true,
+      issue: 'TOO_DARK',
+      yaw: null,
+      frontal: false,
+      box: null,
+      imageWidth: 480,
+      imageHeight: 360,
+    };
+    const unknownIssueFace: FacePoseCheck = {
+      faceFound: true,
+      issue: 'SOMETHING_NEW' as never,
+      yaw: null,
+      frontal: false,
+      box: null,
+      imageWidth: 480,
+      imageHeight: 360,
+    };
+
+    poseQueue = [
+      darkFace,
+      unknownIssueFace,
+      // Usable face but not frontal yet -> prompts "Nhìn thẳng vào camera"
+      turned(-0.25),
+      // 3 frontal frames (including yaw: null)
+      { ...frontal(0), yaw: null },
+      frontal(0),
+      frontal(0),
+      // In TURN (turnRight): partial turn first (0 < ratio < 1), then >1s face loss triggers restart()
+      turned(-0.1),
+      noFace(),
+      noFace(),
+      noFace(),
+      noFace(),
+      noFace(),
+      noFace(),
+      // After restart: 3 frontals + 2 right turns (-0.25) -> completes!
+      frontal(0),
+      frontal(0),
+      frontal(0),
+      turned(-0.25),
+      turned(-0.26),
+    ];
+
+    const { onDone } = renderCapture({ challenge: 'turnRight' });
+    await act(async () => {});
+    await advanceUntilDone(onDone, 60);
+
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone.mock.calls[0][0]).toHaveLength(5);
+  });
+
+  it('recovers from transient checkFacePose errors, surfaces 5 consecutive errors, and retries cleanly', async () => {
+    let calls = 0;
+    vi.spyOn(ShiftService, 'checkFacePose').mockImplementation(async () => {
+      calls += 1;
+      if (calls <= 5) {
+        throw new Error(calls === 5 ? 'Vision bận' : '');
+      }
+      return poseQueue.shift() ?? frontal(0);
+    });
+
+    const { onDone } = renderCapture();
+    await act(async () => {});
+    for (let i = 0; i < 12; i += 1) await advance(450);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Vision bận');
+    expect(screen.getByText('Không kiểm tra được khung hình – thử lại')).toBeInTheDocument();
+
+    // Retry succeeds even with 1 transient error first
+    let retryCalls = 0;
+    poseQueue = [frontal(0.01), frontal(0.01), frontal(0.01), turned(0.25), turned(0.26)];
+    vi.spyOn(ShiftService, 'checkFacePose').mockImplementation(async () => {
+      retryCalls += 1;
+      if (retryCalls === 1) throw new Error('temp');
+      return poseQueue.shift() ?? noFace();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
+    await act(async () => {});
+    await advanceUntilDone(onDone, 40);
+
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows camera error when mediaDevices is unsupported or getUserMedia rejects, and stops stale streams', async () => {
+    // 1. Missing mediaDevices
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: undefined,
+    });
+
+    const first = renderCapture();
+    await act(async () => {});
+    expect(screen.getByRole('alert')).toHaveTextContent('Thiết bị/trình duyệt không hỗ trợ camera.');
+    first.view.unmount();
+
+    // 2. getUserMedia rejects with non-Error object, then rejects with Error on retry
+    const getUserMedia = vi
+      .fn()
+      .mockRejectedValueOnce({})
+      .mockRejectedValueOnce(new Error('Người dùng từ chối quyền camera'));
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+
+    const second = renderCapture();
+    await act(async () => {});
+    expect(screen.getByRole('alert')).toHaveTextContent('Không mở được camera.');
+
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
+    await act(async () => {});
+    expect(screen.getByRole('alert')).toHaveTextContent('Người dùng từ chối quyền camera');
+    second.view.unmount();
+
+    // 3. Unmount while getUserMedia is still pending -> stops tracks immediately upon resolution
+    let resolveStream!: (s: { getTracks: () => Array<{ stop: () => void }> }) => void;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockReturnValueOnce(
+          new Promise((res) => {
+            resolveStream = res;
+          })
+        ),
+      },
+    });
+
+    const third = renderCapture();
+    third.view.unmount();
+    await act(async () => {
+      resolveStream({ getTracks: () => [getTrack()] });
+    });
+    expect(stopTrack).toHaveBeenCalled();
+  });
+
+  it('covers null canvas 2d context, dpr/play fallbacks, empty-message check errors, and mid-sleep cancellations', async () => {
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 0 });
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(undefined as unknown as Promise<void>);
+
+    // 1. 5 consecutive empty-message errors + null 2d context -> fallback error text
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(ShiftService, 'checkFacePose').mockRejectedValue(new Error(''));
+
+    const errRun = renderCapture();
+    await act(async () => {});
+    for (let i = 0; i < 10; i += 1) await advance(450);
+    expect(screen.getByRole('alert')).toHaveTextContent('Không kiểm tra được khung hình.');
+    errRun.view.unmount();
+
+    // Restore 2d context for cancellation paths
+    installBrowserMocks();
+
+    // 2. Cancel while checkFacePose is in flight
+    let resolvePose!: (p: FacePoseCheck) => void;
+    vi.spyOn(ShiftService, 'checkFacePose').mockReturnValueOnce(
+      new Promise((res) => {
+        resolvePose = res;
+      })
+    );
+    const inFlight = renderCapture();
+    await act(async () => {});
+    inFlight.view.unmount();
+    await act(async () => {
+      resolvePose(noFace());
+    });
+
+    // 3. Cancel during 300ms post-frontal sleep (also hits flash timer after unmount)
+    poseQueue = [frontal(0), frontal(0), frontal(0)];
+    vi.spyOn(ShiftService, 'checkFacePose').mockImplementation(async () => poseQueue.shift() ?? noFace());
+    const midFrontal = renderCapture();
+    await act(async () => {});
+    await advance(250);
+    await advance(250);
+    // 3rd frontal just resolved and started sleep(300) + setTimeout(120)
+    midFrontal.view.unmount();
+    await advance(350);
+    expect(midFrontal.onDone).not.toHaveBeenCalled();
+
+    // 4. Cancel during final 300ms post-turn sleep (and yaw: null during TURN)
+    poseQueue = [
+      frontal(0),
+      frontal(0),
+      frontal(0),
+      { ...turned(0), yaw: null },
+      turned(0.25),
+      turned(0.26),
+    ];
+    const midTurn = renderCapture();
+    await act(async () => {});
+    // Advance through 3 frontals + 300ms transition + null-yaw turn + 2 valid turns (enters final 300ms sleep)
+    for (let i = 0; i < 6; i += 1) await advance(260);
+    midTurn.view.unmount();
+    await advance(350);
+  });
 });

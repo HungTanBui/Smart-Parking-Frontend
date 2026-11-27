@@ -175,4 +175,116 @@ describe('FixedSubscriptionSlotMap', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
+
+  it('handles underground multi-floor facility info, floor tab switching, slot deselection, and empty floor fallback', async () => {
+    const onSelect = vi.fn();
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockResolvedValue({
+      id: 'lot-underground',
+      code: 'lot-underground',
+      name: 'Bãi ngầm B1-B3',
+      floors: [
+        { floorNumber: 0, name: 'B1', totalSlots: 20, availableSlots: 5 },
+        { floorNumber: 1, name: 'B2', totalSlots: 20, availableSlots: 5 },
+        { floorNumber: 2, name: 'B3', totalSlots: 20, availableSlots: 0 },
+      ],
+    } as Awaited<ReturnType<typeof ParkingSpotService.getFacilityInfo>>);
+
+    vi.mocked(ParkingSpotService.getSlots).mockResolvedValue([
+      { id: 'slot-occ', slotCode: 'B1-A02', status: 1 }, // occupied physical slot
+    ] as Awaited<ReturnType<typeof ParkingSpotService.getSlots>>);
+
+    const { rerender } = render(
+      <FixedSubscriptionSlotMap
+        lotId="lot-underground"
+        availableSlots={[
+          // Bookable slot not present in physicalSlots exercises fallback override loop
+          { id: 'slot-b1-a01', slotCode: 'B1-A01', floorNumber: 0, zoneName: 'A', slotType: 'Standard' },
+        ]}
+        selectedSlotId="slot-b1-a01"
+        loading={false}
+        onSelect={onSelect}
+      />
+    );
+
+    expect(await screen.findByRole('tab', { name: 'Tầng B3' })).toBeInTheDocument();
+    const selectedSlotBtn = await screen.findByRole('button', { name: /Ô A01, còn trống/i });
+
+    // Clicking the already-selected slot on the map deselects it
+    fireEvent.click(selectedSlotBtn);
+    expect(onSelect).toHaveBeenCalledWith('');
+
+    // Clicking 'Bỏ chọn' button in footer also deselects
+    onSelect.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn' }));
+    expect(onSelect).toHaveBeenCalledWith('');
+
+    // Switch to floor B3 (floorNumber = 2) which has 0 bookable slots
+    fireEvent.click(screen.getByRole('tab', { name: 'Tầng B3' }));
+    expect(await screen.findByText('Tầng này chưa có ô khả dụng cho kỳ vé đã chọn.')).toBeInTheDocument();
+    // Selected slot footer still shows its own floor label while viewing another floor
+    expect(screen.getByText(/Ô A01 · Tầng B1/)).toBeInTheDocument();
+
+    // Rerender building lot when getFacilityInfo & FixedSubscriptionSlotMap's getSlots reject, deriving floors from availableSlots then empty default
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockImplementation(async (id) => {
+      if (id === 'lot-building-fallback') throw new Error('offline');
+      return null;
+    });
+    vi.mocked(ParkingSpotService.getSlots).mockImplementation(async (_floor, id) => {
+      if (id === 'lot-building-fallback') throw new Error('offline');
+      return [] as Awaited<ReturnType<typeof ParkingSpotService.getSlots>>;
+    });
+
+    rerender(
+      <FixedSubscriptionSlotMap
+        lotId="lot-building-fallback"
+        lotName="Bãi cao tầng X"
+        availableSlots={[
+          { id: 's-f0', slotCode: 'G-A01', floorNumber: 0, zoneName: 'A', slotType: 'Standard' },
+          { id: 's-f2', slotCode: '2-A01', floorNumber: 2, zoneName: 'A', slotType: 'Standard' },
+        ]}
+        selectedSlotId=""
+        loading={true}
+        onSelect={onSelect}
+      />
+    );
+
+    expect(await screen.findByRole('tab', { name: 'Tầng G' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Tầng 2' })).toBeInTheDocument();
+    expect(screen.getByText('Đang kiểm tra chỗ trống…')).toBeInTheDocument();
+
+    // Empty availableSlots + no facilityInfo falls back to default 4 building floors (G, 1, 2, 3)
+    rerender(
+      <FixedSubscriptionSlotMap
+        lotId="lot-building-empty"
+        lotName="Bãi cao tầng Y"
+        availableSlots={[]}
+        selectedSlotId=""
+        loading={false}
+        onSelect={onSelect}
+      />
+    );
+    expect(await screen.findByRole('tab', { name: 'Tầng 3' })).toBeInTheDocument();
+
+    // Expand dialog -> test non-Escape key, backdrop click, X close button, and Thu gọn button
+    fireEvent.click(screen.getByRole('button', { name: 'Mở rộng sơ đồ 2D' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Chọn ô đỗ cố định trên sơ đồ 2D' });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    // Backdrop click closes dialog
+    fireEvent.click(dialog);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Re-open and close via X button ('Đóng sơ đồ mở rộng')
+    fireEvent.click(screen.getByRole('button', { name: 'Mở rộng sơ đồ 2D' }));
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng sơ đồ mở rộng' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Re-open and close via 'Thu gọn sơ đồ 2D'
+    fireEvent.click(screen.getByRole('button', { name: 'Mở rộng sơ đồ 2D' }));
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn sơ đồ 2D' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

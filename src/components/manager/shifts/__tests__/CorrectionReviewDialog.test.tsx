@@ -84,3 +84,28 @@ it('returns from the rejection form', () => {
   fireEvent.click(screen.getByRole('button', { name: /^Quay lại$/ }));
   expect(screen.getByRole('button', { name: /^Duyệt$/ })).toBeInTheDocument();
 });
+
+it('approves with a note, shows requestedClockOut, and falls back to Không rõ tên', async () => {
+  const onApprove = vi.fn().mockResolvedValue(undefined);
+  const onDone = vi.fn();
+  render(
+    <CorrectionReviewDialog
+      correction={{
+        ...correction,
+        staffName: null,
+        requestedClockIn: null,
+        requestedClockOut: '2026-11-01T09:00:00Z',
+      }}
+      onApprove={onApprove}
+      onReject={vi.fn()}
+      onDone={onDone}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.getByText('Không rõ tên')).toBeInTheDocument();
+  expect(screen.getByText('01/11/2026 16:00')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/Ghi chú duyệt/), { target: { value: '  Đã đối chiếu  ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
+  await waitFor(() => expect(onApprove).toHaveBeenCalledWith('Đã đối chiếu'));
+  expect(onDone).toHaveBeenCalledWith('Đã duyệt giải trình của Không rõ tên.');
+});

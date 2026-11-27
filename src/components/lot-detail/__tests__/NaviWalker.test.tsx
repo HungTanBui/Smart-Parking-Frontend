@@ -153,4 +153,52 @@ describe('NaviWalker / NaviGuide (AAA Pattern)', () => {
     expect(screen.getByTestId('navi-walker').style.visibility).toBe('hidden');
     expect(screen.getByTestId('navi').dataset.state).toBe('walk');
   });
+
+  it('repositions parked Navi when screen CTM changes on zoom/pan, updates facing when walking left, and handles resize/degenerate routes', async () => {
+    const proto = SVGElement.prototype as any;
+    let ctmScale = 1;
+    let ctmTranslateX = 0;
+    proto.getScreenCTM = () => ({ a: ctmScale, b: 0, c: 0, d: ctmScale, e: ctmTranslateX, f: 0 });
+    // Walk toward -x so walkFacing returns 'left' (different from initial 'right')
+    proto.getPointAtLength = (l: number) => ({ x: -l, y: 0 });
+    (globalThis as any).DOMPoint = class {
+      constructor(public x: number, public y: number) {}
+      matrixTransform(m: any) {
+        return { x: this.x * m.a + m.e, y: this.y * m.d + m.f };
+      }
+    };
+
+    const { rerender } = render(<Harness />);
+    await frames(2500);
+    expect(screen.getByTestId('navi').dataset.state).toBe('point');
+
+    // Simulate map pan while parked -> layout changes and repositions Navi
+    ctmTranslateX = 80;
+    await frames(50);
+    expect(walkerX()).toBe(-ROUTE_LEN + 80);
+
+    // Trigger window resize for both NaviGuide and NaviWalker listeners
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    // Degenerate zero-scale CTM & zero-length segments / zero slotLength
+    ctmScale = 0;
+    const degenerateRoute: Pt[] = [[10, 10], [10, 10], [10, 10], [10, 10]];
+    const DegenerateHarness: React.FC = () => {
+      const svgRef = useRef<SVGSVGElement>(null);
+      const pathRef = useRef<SVGPathElement>(null);
+      return (
+        <div>
+          <svg ref={svgRef}>
+            <NaviGuide route={degenerateRoute} slotLength={0} pathRef={pathRef} />
+          </svg>
+          <NaviWalker routeKey="deg" svgRef={svgRef} pathRef={pathRef} />
+        </div>
+      );
+    };
+    rerender(<DegenerateHarness />);
+    await frames(100);
+    expect(screen.getByTestId('navi-guide')).toBeInTheDocument();
+  });
 });

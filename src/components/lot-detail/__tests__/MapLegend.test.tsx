@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MapLegend } from '../MapLegend';
+import { MapLegend, formatZoneLocation } from '../MapLegend';
 import { SpotInfo } from '../SelectedSpotCard';
 
 describe('MapLegend', () => {
@@ -227,5 +227,50 @@ describe('MapLegend', () => {
       /Ô này đã có lịch đặt trong khung giờ bạn chọn/i
     );
     expect(screen.getByRole('button', { name: /Xác nhận đặt/i })).toBeDisabled();
+  });
+
+  it('formats outdoor, ground, and fallback zone locations cleanly', () => {
+    expect(formatZoneLocation('Ngoài trời', 'Khu B')).toBe('Ngoài trời - Zone B');
+    expect(formatZoneLocation('Ngoài trời', '')).toBe('Ngoài trời');
+    expect(formatZoneLocation('Ngoài trời', 'Ngoài trời - Zone C')).toBe('Ngoài trời - Zone C');
+    expect(formatZoneLocation('Tầng trệt', 'Zone A')).toBe('Tầng G - Zone A');
+    expect(formatZoneLocation('Ground Floor', 'Khu B')).toBe('Tầng G - Zone B');
+    expect(formatZoneLocation('', '')).toBe('Tầng G');
+  });
+
+  it('renders unavailable badges, loading schedules, overflow schedules, and staff fallback plate', () => {
+    const onOpenStaffDetail = vi.fn();
+    const unavailableSpot: SpotInfo = { id: 'U-01', status: 'unavailable' };
+    const { rerender } = render(<MapLegend selectedSpot={unavailableSpot} isLoadingSchedules={true} />);
+
+    expect(screen.getByText('Tạm khóa')).toBeInTheDocument();
+    expect(screen.getByText('Vô hiệu hóa')).toBeInTheDocument();
+    expect(screen.getByText('Đang tải lịch đặt...')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xác nhận đặt/i })).toBeDisabled();
+
+    const manySchedules = Array.from({ length: 6 }, (_, i) => ({
+      slotCode: 'A-01',
+      normalizedSlotCode: 'A01',
+      startTime: `2026-11-20T0${i}:00:00.000Z`,
+      endTime: `2026-11-20T0${i + 1}:00:00.000Z`,
+      startDate: '2026-11-20',
+      startTimeLocal: `0${i + 7}:00`,
+      endDate: '2026-11-20',
+      endTimeLocal: `0${i + 8}:00`,
+    }));
+
+    rerender(
+      <MapLegend
+        selectedSpot={{ id: 'A-01', status: 'occupied' }}
+        isStaff={true}
+        onOpenStaffDetail={onOpenStaffDetail}
+        selectedSpotSchedules={manySchedules}
+      />
+    );
+
+    expect(screen.getByText('Đang cập nhật')).toBeInTheDocument();
+    expect(screen.getByText('+2 khung giờ khác')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Chi tiết/i }));
+    expect(onOpenStaffDetail).toHaveBeenCalledTimes(1);
   });
 });

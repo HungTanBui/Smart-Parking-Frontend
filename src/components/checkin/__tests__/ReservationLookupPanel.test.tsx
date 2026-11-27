@@ -184,4 +184,39 @@ describe('ReservationLookupPanel', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Dùng cho check-in' })).toBeNull());
     expect(screen.queryByText(/RES-200/)).toBeNull();
   });
+
+  it('shows completed rejection badge, fallback error message, and discards stale rejections on lot switch', async () => {
+    const lookup = vi.spyOn(bookingService, 'lookupReservations');
+    lookup.mockResolvedValueOnce([
+      { ...confirmed, id: 'comp-1', bookingCode: 'RES-DONE', status: 'completed', paymentStatus: 'paid', lotId: 'lot-1' },
+    ]);
+
+    const { rerender } = render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={vi.fn()} />);
+    open();
+
+    // Blank query submit -> ignored
+    submitQuery('   ');
+    expect(lookup).not.toHaveBeenCalled();
+
+    submitQuery('RES-DONE');
+    expect(await screen.findByText('Vé đã hoàn tất')).toBeInTheDocument();
+
+    // Error without message -> fallback
+    lookup.mockRejectedValueOnce({});
+    submitQuery('RES-ERR');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tra cứu vé.');
+
+    // Stale rejection after switching lot
+    let rejectStale!: (err: Error) => void;
+    lookup.mockReturnValueOnce(
+      new Promise((_, rej) => {
+        rejectStale = rej;
+      })
+    );
+    submitQuery('RES-STALE');
+    rerender(<ReservationLookupPanel lotId="lot-2" onUseForCheckIn={vi.fn()} />);
+    rejectStale(new Error('Stale fail'));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
 });

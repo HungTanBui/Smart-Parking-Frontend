@@ -95,4 +95,16 @@ describe('sensorService', () => {
       expect.objectContaining({ enabled: true, intervalSeconds: 5, lotCode: 'LOT-01' })
     );
   });
+
+  it('returns null or empty array fallbacks when API envelopes omit data', async () => {
+    vi.spyOn(parkingApiClient, 'get').mockResolvedValue({ success: true, data: undefined } as any);
+    vi.spyOn(parkingApiClient, 'post').mockResolvedValue({ success: true, data: undefined } as any);
+
+    expect(await sensorService.getStatus()).toBeNull();
+    expect(await sensorService.getTelemetryFeed()).toEqual([]);
+    expect(await sensorService.ingestTelemetry({ slotCode: 'A1' })).toBeNull();
+    expect(await sensorService.simulateSingle({ slotCode: 'A1', occupied: true })).toBeNull();
+    expect(await sensorService.simulateBatch({ count: 2 })).toBeNull();
+    expect(await sensorService.configureAutoSimulation({ enabled: false })).toBeNull();
+  });
 });

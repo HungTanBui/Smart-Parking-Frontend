@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { StaffTransferModal } from '../StaffTransferModal';
@@ -52,8 +52,14 @@ const assignments: StaffAssignmentItem[] = [
 
 describe('StaffTransferModal', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
     vi.restoreAllMocks();
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('renders nothing when isOpen is false', () => {
@@ -202,5 +208,201 @@ describe('StaffTransferModal', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(revokeSpy).toHaveBeenCalledWith('as-1', 'Gỡ khỏi bãi hiện tại');
     expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles alternate API shapes in loadData, form guard validations, phone clearing, unassigning via select, and exception branches', async () => {
+    // 1. Alternate loadData shapes: assignments as { items }, staff as direct array, then raw array / non-array
+    vi.spyOn(staffAssignmentService, 'getAssignments')
+      .mockResolvedValueOnce({ success: true, message: 'OK', data: { items: assignments } as never })
+      .mockResolvedValueOnce(assignments as never)
+      .mockResolvedValueOnce({ success: true, message: 'OK', data: {} as never });
+    vi.spyOn(userService, 'getStaffUsers')
+      .mockResolvedValueOnce({ success: true, message: 'OK', data: staffList as never })
+      .mockResolvedValueOnce(staffList as never)
+      .mockResolvedValueOnce({ success: true, message: 'OK', data: {} as never });
+
+    const { unmount } = render(<StaffTransferModal isOpen onClose={vi.fn()} lots={lots} />);
+    await waitFor(() => expect(staffAssignmentService.getAssignments).toHaveBeenCalledTimes(1));
+
+    // Submit with no staff selected -> toast error
+    fireEvent.submit(document.querySelector('form')!);
+    expect(toast.error).toHaveBeenCalledWith('Vui lòng chọn nhân viên cần thao tác.');
+    unmount();
+
+    const secondLoad = render(<StaffTransferModal isOpen onClose={vi.fn()} lots={lots} />);
+    await waitFor(() => expect(staffAssignmentService.getAssignments).toHaveBeenCalledTimes(2));
+    secondLoad.unmount();
+
+    const thirdLoad = render(<StaffTransferModal isOpen onClose={vi.fn()} lots={lots} />);
+    await waitFor(() => expect(staffAssignmentService.getAssignments).toHaveBeenCalledTimes(3));
+    thirdLoad.unmount();
+
+    // 2. Staff with >=10 day/month createdAt, submit when !canSave, profile update error with & without lot change, and unassign via dropdown
+    const octNovStaff: StaffUserItem[] = [
+      {
+        userId: 'st-1',
+        email: 'an@spacein.vn',
+        fullName: 'Nguyễn Văn An',
+        phoneNumber: '0901112222',
+        status: true,
+        roleName: 'Staff',
+        createdAt: '2026-10-12T12:00:00Z',
+      },
+    ];
+
+    const updateSpy = vi
+      .spyOn(userService, 'updateStaffUser')
+      .mockRejectedValueOnce({}) // profile error without lot change -> stops early with fallback msg
+      .mockResolvedValueOnce({ success: false, message: 'Fail' }); // profile returns success: false while lot changes
+    const revokeSpy = vi
+      .spyOn(staffAssignmentService, 'revokeAssignment')
+      .mockResolvedValueOnce({ success: false, message: '' }) // unassign via select fails with fallback msg
+      .mockRejectedValueOnce({}); // quick revoke throws exception
+
+    const { container, unmount: unmountMain } = render(
+      <StaffTransferModal
+        isOpen
+        onClose={vi.fn()}
+        lots={lots}
+        initialStaffUserId="st-1"
+        staffList={octNovStaff}
+        assignments={assignments}
+      />
+    );
+
+    expect(screen.getByText('12/10/2026')).toBeInTheDocument();
+    expect(screen.getByText('3 ngày')).toBeInTheDocument();
+
+    // Direct submit when nothing changed (!canSave) -> returns early
+    fireEvent.submit(container.querySelector('form')!);
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    // Clear phone number -> profile changed, updateStaffUser rejects -> stops early
+    fireEvent.change(screen.getByPlaceholderText('0912 345 678'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Có lỗi xảy ra khi cập nhật thông tin nhân viên.')
+    );
+
+    // Now also unassign lot via dropdown (targetLotId = '') -> updateStaffUser returns success:false, revokeAssignment returns success:false
+    const lotSelect = container.querySelectorAll('select')[0];
+    fireEvent.change(lotSelect, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Không thể gỡ bãi đỗ xe.')
+    );
+
+    // Quick revoke button throws exception -> fallback error toast
+    fireEvent.click(screen.getByRole('button', { name: 'Gỡ khỏi bãi hiện tại' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Có lỗi xảy ra khi gỡ phân công.')
+    );
+    expect(revokeSpy).toHaveBeenCalledTimes(2);
+
+    // Transfer fails with success:false & transfer throws exception -> outer catch
+    vi.spyOn(staffAssignmentService, 'transferStaff')
+      .mockResolvedValueOnce({ success: false, message: '' })
+      .mockRejectedValueOnce({});
+    fireEvent.change(screen.getByPlaceholderText('0912 345 678'), { target: { value: '0901112222' } });
+    fireEvent.change(lotSelect, { target: { value: 'lot-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Không thể điều chuyển nhân viên.')
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Có lỗi xảy ra khi lưu dữ liệu.')
+    );
+    unmountMain();
+  });
+
+  it('covers rejected loadData promises, profile-only save, profile failure continuing to lot assign/unassign success, and empty fallback messages', async () => {
+    // 1. Rejected promises in loadData
+    vi.spyOn(staffAssignmentService, 'getAssignments').mockRejectedValueOnce(new Error('net'));
+    vi.spyOn(userService, 'getStaffUsers').mockRejectedValueOnce(new Error('net'));
+    const rejectedView = render(<StaffTransferModal isOpen onClose={vi.fn()} lots={lots} />);
+    await waitFor(() => expect(staffAssignmentService.getAssignments).toHaveBeenCalled());
+    rejectedView.unmount();
+
+    // 2. Staff with empty fullName/email fallbacks + profile-only save + assignStaff success & empty message fallback
+    const minimalStaff: StaffUserItem[] = [
+      {
+        userId: 'st-min',
+        email: '',
+        fullName: '',
+        phoneNumber: '',
+        status: true,
+        roleName: 'Staff',
+      },
+    ];
+    const updateSpy = vi
+      .spyOn(userService, 'updateStaffUser')
+      .mockResolvedValueOnce({ success: true, message: 'OK' })
+      .mockRejectedValueOnce(new Error('Lỗi hồ sơ'))
+      .mockResolvedValueOnce({ success: true, message: 'OK' });
+    const assignSpy = vi
+      .spyOn(staffAssignmentService, 'assignStaff')
+      .mockResolvedValueOnce({ success: false, message: '' })
+      .mockResolvedValueOnce({ success: true, message: 'OK', data: assignments[0] });
+
+    const onClose = vi.fn();
+    const { container, unmount } = render(
+      <StaffTransferModal
+        isOpen
+        onClose={onClose}
+        lots={lots}
+        initialStaffUserId="st-min"
+        staffList={minimalStaff}
+        assignments={assignments}
+      />
+    );
+
+    // Profile-only save (isLotChanged = false)
+    fireEvent.change(screen.getByPlaceholderText('Ví dụ: Nguyễn Văn A'), {
+      target: { value: 'Tên Mới' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+
+    // Profile update throws WHILE lot is ALSO changed -> continues to assignStaff (1st: fails with fallback msg, 2nd: succeeds!)
+    const lotSelect = container.querySelectorAll('select')[0];
+    fireEvent.change(lotSelect, { target: { value: 'lot-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Không thể chỉ định bãi trực.')
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(assignSpy).toHaveBeenCalledTimes(2));
+    unmount();
+
+    // 3. Unassign via dropdown succeeds & quick revoke empty message fallback
+    vi.spyOn(staffAssignmentService, 'revokeAssignment')
+      .mockResolvedValueOnce({ success: false, message: '' })
+      .mockResolvedValueOnce({ success: true, message: 'OK', data: true });
+
+    const assignedView = render(
+      <StaffTransferModal
+        isOpen
+        onClose={vi.fn()}
+        lots={lots}
+        initialStaffUserId="st-1"
+        staffList={staffList}
+        assignments={assignments}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Gỡ khỏi bãi hiện tại' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Không thể gỡ phân công.')
+    );
+
+    fireEvent.change(assignedView.container.querySelectorAll('select')[0], { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Đã cập nhật thông tin nhân sự!')
+    );
+    assignedView.unmount();
   });
 });

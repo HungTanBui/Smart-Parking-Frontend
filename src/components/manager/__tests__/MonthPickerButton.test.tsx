@@ -59,4 +59,44 @@ describe('MonthPickerButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tháng hiện tại' }));
     expect(onChange).toHaveBeenCalledWith(currentMonthVn());
   });
+
+  it('handles invalid value fallback, right alignment, next year button, close button, and maxMonth before today', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <MonthPickerButton value="" maxMonth="2025-05" align="right" onChange={onChange} />
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Tháng thống kê' });
+    // Toggle open & close via trigger click
+    fireEvent.click(trigger);
+    expect(container.querySelector('.right-0.left-auto')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tháng hiện tại' })).toBeDisabled();
+
+    // Inside click and non-Escape key do not close
+    const dialog = screen.getByRole('dialog', { name: 'Lịch chọn tháng thống kê' });
+    fireEvent.mouseDown(dialog);
+    fireEvent.keyDown(document, { key: 'Enter' });
+    expect(dialog).toBeInTheDocument();
+
+    // Close via trigger toggle
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Open again with malformed value and advance year after going back
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Năm trước' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Năm trước' }));
+    const nextYearBtn = screen.getByRole('button', { name: 'Năm sau' });
+    expect(nextYearBtn).not.toBeDisabled();
+    fireEvent.click(nextYearBtn);
+
+    // Close via footer "Đóng" button
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('falls back gracefully when value is malformed string', () => {
+    render(<MonthPickerButton value="not-a-month" onChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Tháng thống kê' })).toBeInTheDocument();
+  });
 });
