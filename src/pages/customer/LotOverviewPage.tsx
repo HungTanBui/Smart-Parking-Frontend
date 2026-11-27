@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
-import { ShieldAlert } from 'lucide-react';
+import { ChevronRight, ShieldAlert } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { todayVnDate } from '@/utils/dateTime';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
@@ -1077,15 +1077,6 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
         <LotDetailSidebar
           facilityInfo={facilityInfo}
           pricing={lotPricing}
-          onBack={
-            isStaff
-              ? undefined
-              : () => {
-                  isLeavingForFindRef.current = true;
-                  setRememberedLotPath(null);
-                  navigate('/find');
-                }
-          }
           selectedSpotId={selectedSpot?.id || 'Chưa chọn'}
           onBookSpot={handleBookSpot}
           onBookRandomSpot={handleBookRandomSpot}
@@ -1112,9 +1103,16 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
           <MapToolbar
             viewMode={viewMode}
             onViewModeChange={handleViewModeChange}
+            onBack={
+              isStaff
+                ? undefined
+                : () => {
+                    isLeavingForFindRef.current = true;
+                    setRememberedLotPath(null);
+                    navigate('/find');
+                  }
+            }
             onSelectOptimalSpot={handleSelectOptimalSpot}
-            isSidebarCollapsed={isSidebarCollapsed}
-            onToggleSidebar={() => setIsSidebarCollapsed(false)}
             isStaff={isStaff}
             canSimulateIoT={canSimulateIoT}
             isIoTSimulatorOpen={isIoTSimulatorOpen}
@@ -1135,29 +1133,44 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               totalCapacity={facilityInfo?.totalCapacity}
               errorMessage={timeFilterError}
               onStartDateChange={(val) => {
+                const nextEndDate = filterEndDate < val ? val : filterEndDate;
                 setFilterStartDate(val);
                 if (filterEndDate < val) setFilterEndDate(val);
                 setTimeFilterError(null);
+                void applyTimeRangeFilter(val, filterStartTime, nextEndDate, filterEndTime);
               }}
               onStartTimeChange={(val) => {
                 setFilterStartTime(val);
                 setTimeFilterError(null);
+                void applyTimeRangeFilter(filterStartDate, val, filterEndDate, filterEndTime);
               }}
               onEndDateChange={(val) => {
                 setFilterEndDate(val);
                 setTimeFilterError(null);
+                void applyTimeRangeFilter(filterStartDate, filterStartTime, val, filterEndTime);
               }}
               onEndTimeChange={(val) => {
                 setFilterEndTime(val);
                 setTimeFilterError(null);
+                void applyTimeRangeFilter(filterStartDate, filterStartTime, filterEndDate, val);
               }}
-              onApplyFilter={() => applyTimeRangeFilter()}
               onClearFilter={handleClearTimeFilter}
             />
           )}
 
             {/* 3D / 2D Map Area */}
           <div className="flex-1 relative w-full h-full overflow-hidden bg-[var(--scene-bg)]">
+            {isSidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => setIsSidebarCollapsed(false)}
+                aria-label="Mở thông tin bãi"
+                title="Thông tin bãi"
+                className="lg:hidden absolute left-0 top-1/2 -translate-y-1/2 z-30 h-14 w-8 rounded-r-2xl bg-[var(--bg-surface)]/95 backdrop-blur-sm border border-l-0 border-[var(--border-main)] shadow-lg flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary-soft)] active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+              >
+                <ChevronRight className="size-5" aria-hidden="true" />
+              </button>
+            )}
             {facilityError && !facilityInfo && (
               <div
                 role="alert"

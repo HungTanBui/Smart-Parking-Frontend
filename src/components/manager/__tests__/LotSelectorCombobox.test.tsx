@@ -23,9 +23,10 @@ describe('LotSelectorCombobox', () => {
     const listbox = screen.getByRole('listbox', { name: 'Chọn bãi' });
     expect(listbox).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText(/Tìm tên, mã hoặc địa chỉ/i);
+    const searchInput = screen.getByPlaceholderText(/Tìm tên hoặc địa chỉ/i);
     fireEvent.change(searchInput, { target: { value: 'Thủ Đức' } });
 
+    expect(screen.queryByText('LOT-01')).not.toBeInTheDocument();
     expect(within(listbox).queryByRole('button', { name: /Bãi Trung Tâm/ })).not.toBeInTheDocument();
     const targetOption = within(listbox).getByRole('button', { name: /Bãi Công Nghệ/ });
     fireEvent.click(targetOption);
@@ -69,7 +70,7 @@ describe('LotSelectorCombobox', () => {
     const popup = container.querySelector('.right-0.left-auto');
     expect(popup).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText(/Tìm tên, mã hoặc địa chỉ/i);
+    const searchInput = screen.getByPlaceholderText(/Tìm tên hoặc địa chỉ/i);
     fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
     fireEvent.keyDown(searchInput, { key: 'Enter' });
 

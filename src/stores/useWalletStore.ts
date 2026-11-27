@@ -15,6 +15,8 @@ import {
   WalletError,
   WalletErrorCode,
   PointTransaction,
+  RedeemedVoucher,
+  LoyaltyVoucherTierKey,
 } from '@/domain/entities/wallet.entity';
 import { walletService, walletMockEnabled } from '@/services/api/wallet.service';
 
@@ -27,6 +29,7 @@ interface WalletState {
   wallet: WalletInfo | null;
   transactions: WalletTransaction[];
   pointHistory: PointTransaction[];
+  vouchers: RedeemedVoucher[];
   totalTransactionsCount: number;
   currentPage: number;
   totalPages: number;
@@ -74,6 +77,12 @@ interface WalletState {
   setLimits: (limits: WalletLimits) => Promise<void>;
   redeemPoints: (points: number) => Promise<boolean>;
   fetchPointHistory: () => Promise<void>;
+  fetchVouchers: () => Promise<void>;
+  redeemVoucher: (params: {
+    voucherAmount: number;
+    tierKey?: LoyaltyVoucherTierKey;
+  }) => Promise<{ success: boolean; voucher?: RedeemedVoucher; error?: string }>;
+  markVoucherUsed: (code: string, referenceId?: string) => Promise<boolean>;
   redeemReward: (reward: { id: string; title: string; points: number }) => Promise<{ success: boolean; voucherCode?: string; error?: string }>;
   adjustPoints: (delta: number) => void;
   setPoints: (points: number) => void;
@@ -103,6 +112,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
     wallet: null,
     transactions: [],
     pointHistory: [],
+    vouchers: [],
     totalTransactionsCount: 0,
     currentPage: 1,
     totalPages: 1,
@@ -362,11 +372,45 @@ export const useWalletStore = create<WalletState>((set, get) => {
       set({ pointHistory: history });
     },
 
+    fetchVouchers: async () => {
+      const vouchers = await walletService.getVouchers();
+      set({ vouchers });
+    },
+
+    redeemVoucher: async (params) => {
+      set({ isActionLoading: true, error: null });
+      const res = await walletService.redeemVoucher(params);
+      if (res.ok) {
+        await Promise.all([
+          get().fetchWallet({ force: true }),
+          get().fetchPointHistory(),
+          get().fetchVouchers(),
+        ]);
+        set({ isActionLoading: false });
+        return { success: true, voucher: res.data.voucher };
+      }
+      set({ isActionLoading: false, error: res.error.message });
+      return { success: false, error: res.error.message };
+    },
+
+    markVoucherUsed: async (code, referenceId) => {
+      const res = await walletService.markVoucherUsed(code, referenceId);
+      if (res.ok) {
+        await get().fetchVouchers();
+        return true;
+      }
+      return false;
+    },
+
     redeemReward: async (reward) => {
       set({ isActionLoading: true });
       const res = await walletService.redeemReward(reward);
       if (res.ok) {
-        await Promise.all([get().fetchWallet({ force: true }), get().fetchPointHistory()]);
+        await Promise.all([
+          get().fetchWallet({ force: true }),
+          get().fetchPointHistory(),
+          get().fetchVouchers(),
+        ]);
         set({ isActionLoading: false });
         return { success: true, voucherCode: res.data.voucherCode };
       }
@@ -443,6 +487,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
         wallet: null,
         transactions: [],
         pointHistory: [],
+        vouchers: [],
         totalTransactionsCount: 0,
         currentPage: 1,
         totalPages: 1,

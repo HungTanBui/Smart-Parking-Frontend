@@ -666,7 +666,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                 <form onSubmit={handleSignInSubmit} className="space-y-4">
                   {/* Email / Username Input */}
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
+                    <label htmlFor="auth-signin-email" className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
                       Email hoặc Tên tài khoản
                     </label>
                     <div className="relative">
@@ -674,6 +674,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <Mail size={16} />
                       </div>
                       <input
+                        id="auth-signin-email"
                         type="text"
                         required
                         value={signInEmail}
@@ -688,7 +689,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
 
                   {/* Password Input with eye/eye-off toggle */}
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
+                    <label htmlFor="auth-signin-password" className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
                       Mật khẩu
                     </label>
                     <div className="relative">
@@ -696,6 +697,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <Lock size={16} />
                       </div>
                       <input
+                        id="auth-signin-password"
                         type={showSignInPassword ? 'text' : 'password'}
                         required
                         value={signInPassword}
@@ -703,14 +705,13 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         placeholder="••••••••"
                         spellCheck={false}
                         autoComplete="current-password"
-                        className="w-full pl-10 pr-10 py-2.5 bg-[var(--bg-input)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--primary)] focus:ring-4 focus:ring-[var(--primary)]/15 transition-all font-medium"
+                        className="w-full pl-10 pr-11 py-2.5 bg-[var(--bg-input)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--primary)] focus:ring-4 focus:ring-[var(--primary)]/15 transition-all font-medium"
                       />
                       <button
                         type="button"
                         onClick={() => setShowSignInPassword(!showSignInPassword)}
                         aria-label={showSignInPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer"
-                        tabIndex={-1}
+                        className="absolute inset-y-0 right-0 min-w-10 px-3 flex items-center justify-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer rounded-r-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                       >
                         {showSignInPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -834,7 +835,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                 <form onSubmit={handleSignUpSubmit} className="space-y-3.5">
                   {/* Full Name */}
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                    <label htmlFor="auth-signup-name" className="block text-xs font-semibold text-[var(--text-main)] mb-1">
                       Họ và tên
                     </label>
                     <div className="relative">
@@ -842,6 +843,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <User size={16} />
                       </div>
                       <input
+                        id="auth-signup-name"
                         type="text"
                         required
                         value={signUpName}
@@ -856,7 +858,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
 
                   {/* Email */}
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                    <label htmlFor="auth-signup-email" className="block text-xs font-semibold text-[var(--text-main)] mb-1">
                       Email
                     </label>
                     <div className="relative">
@@ -864,6 +866,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <Mail size={16} />
                       </div>
                       <input
+                        id="auth-signup-email"
                         type="email"
                         required
                         value={signUpEmail}
@@ -878,7 +881,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
 
                   {/* Password */}
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                    <label htmlFor="auth-signup-password" className="block text-xs font-semibold text-[var(--text-main)] mb-1">
                       Mật khẩu
                     </label>
                     <div className="relative">
@@ -886,6 +889,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <Lock size={16} />
                       </div>
                       <input
+                        id="auth-signup-password"
                         type={showSignUpPassword ? 'text' : 'password'}
                         required
                         value={signUpPassword}
@@ -893,14 +897,13 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         placeholder="Mật khẩu"
                         spellCheck={false}
                         autoComplete="new-password"
-                        className="w-full pl-10 pr-10 py-2.5 bg-[var(--bg-input)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--primary)] focus:ring-4 focus:ring-[var(--primary)]/15 transition-all font-medium"
+                        className="w-full pl-10 pr-11 py-2.5 bg-[var(--bg-input)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--primary)] focus:ring-4 focus:ring-[var(--primary)]/15 transition-all font-medium"
                       />
                       <button
                         type="button"
                         onClick={() => setShowSignUpPassword(!showSignUpPassword)}
                         aria-label={showSignUpPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer"
-                        tabIndex={-1}
+                        className="absolute inset-y-0 right-0 min-w-10 px-3 flex items-center justify-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer rounded-r-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                       >
                         {showSignUpPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -937,7 +940,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
 
                   {/* Confirm Password */}
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                    <label htmlFor="auth-signup-confirm-password" className="block text-xs font-semibold text-[var(--text-main)] mb-1">
                       Xác nhận mật khẩu
                     </label>
                     <div className="relative">
@@ -945,6 +948,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <Lock size={16} />
                       </div>
                       <input
+                        id="auth-signup-confirm-password"
                         type={showSignUpConfirmPassword ? 'text' : 'password'}
                         required
                         value={signUpConfirmPassword}
@@ -952,7 +956,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         placeholder="Nhập lại mật khẩu"
                         spellCheck={false}
                         autoComplete="new-password"
-                        className={`w-full pl-10 pr-10 py-2.5 bg-[var(--bg-input)] border rounded-xl text-xs sm:text-sm text-[var(--text-main)] font-medium placeholder:text-[var(--text-placeholder)] focus:outline-none focus:ring-4 transition-all ${isConfirmPasswordInvalid
+                        className={`w-full pl-10 pr-11 py-2.5 bg-[var(--bg-input)] border rounded-xl text-xs sm:text-sm text-[var(--text-main)] font-medium placeholder:text-[var(--text-placeholder)] focus:outline-none focus:ring-4 transition-all ${isConfirmPasswordInvalid
                           ? 'border-[var(--status-error)] focus:border-[var(--status-error)] focus:ring-[var(--status-error)]/15'
                           : isConfirmPasswordMatched
                             ? 'border-[var(--primary)] focus:border-[var(--primary)] focus:ring-[var(--primary)]/15'
@@ -963,8 +967,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         type="button"
                         onClick={() => setShowSignUpConfirmPassword(!showSignUpConfirmPassword)}
                         aria-label={showSignUpConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer"
-                        tabIndex={-1}
+                        className="absolute inset-y-0 right-0 min-w-10 px-3 flex items-center justify-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer rounded-r-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                       >
                         {showSignUpConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -1079,7 +1082,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
 
                 <form onSubmit={handleForgotSubmit} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
+                    <label htmlFor="auth-forgot-email" className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
                       Email đăng ký tài khoản
                     </label>
                     <div className="relative">
@@ -1087,6 +1090,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <Mail size={16} />
                       </div>
                       <input
+                        id="auth-forgot-email"
                         type="email"
                         required
                         value={forgotEmail}
@@ -1296,7 +1300,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                 <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
                   {/* New Password */}
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                    <label htmlFor="auth-reset-new-password" className="block text-xs font-semibold text-[var(--text-main)] mb-1">
                       Mật khẩu mới
                     </label>
                     <div className="relative">
@@ -1304,6 +1308,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <Lock size={16} />
                       </div>
                       <input
+                        id="auth-reset-new-password"
                         type={showNewPassword ? 'text' : 'password'}
                         required
                         value={newPassword}
@@ -1311,14 +1316,13 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         placeholder="Mật khẩu mới"
                         spellCheck={false}
                         autoComplete="new-password"
-                        className="w-full pl-10 pr-10 py-2.5 bg-[var(--bg-input)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--primary)] focus:ring-4 focus:ring-[var(--primary)]/15 transition-all font-medium"
+                        className="w-full pl-10 pr-11 py-2.5 bg-[var(--bg-input)] border border-[var(--border-main)] rounded-xl text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--primary)] focus:ring-4 focus:ring-[var(--primary)]/15 transition-all font-medium"
                       />
                       <button
                         type="button"
                         onClick={() => setShowNewPassword(!showNewPassword)}
                         aria-label={showNewPassword ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer"
-                        tabIndex={-1}
+                        className="absolute inset-y-0 right-0 min-w-10 px-3 flex items-center justify-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer rounded-r-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                       >
                         {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -1355,7 +1359,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
 
                   {/* Confirm New Password */}
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+                    <label htmlFor="auth-reset-confirm-password" className="block text-xs font-semibold text-[var(--text-main)] mb-1">
                       Xác nhận mật khẩu mới
                     </label>
                     <div className="relative">
@@ -1363,6 +1367,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         <Lock size={16} />
                       </div>
                       <input
+                        id="auth-reset-confirm-password"
                         type={showConfirmNewPassword ? 'text' : 'password'}
                         required
                         value={confirmNewPassword}
@@ -1370,7 +1375,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         placeholder="Nhập lại mật khẩu mới"
                         spellCheck={false}
                         autoComplete="new-password"
-                        className={`w-full pl-10 pr-10 py-2.5 bg-[var(--bg-input)] border rounded-xl text-xs sm:text-sm text-[var(--text-main)] font-medium placeholder:text-[var(--text-placeholder)] focus:outline-none focus:ring-4 transition-all ${isConfirmNewPasswordInvalid
+                        className={`w-full pl-10 pr-11 py-2.5 bg-[var(--bg-input)] border rounded-xl text-xs sm:text-sm text-[var(--text-main)] font-medium placeholder:text-[var(--text-placeholder)] focus:outline-none focus:ring-4 transition-all ${isConfirmNewPasswordInvalid
                           ? 'border-[var(--status-error)] focus:border-[var(--status-error)] focus:ring-[var(--status-error)]/15'
                           : isConfirmNewPasswordMatched
                             ? 'border-[var(--primary)] focus:border-[var(--primary)] focus:ring-[var(--primary)]/15'
@@ -1381,8 +1386,7 @@ const currentRole = useUserStore.getState().role || normalizeRole(data.user.role
                         type="button"
                         onClick={() => setShowConfirmNewPassword(!showConfirmNewPassword)}
                         aria-label={showConfirmNewPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer"
-                        tabIndex={-1}
+                        className="absolute inset-y-0 right-0 min-w-10 px-3 flex items-center justify-center text-[var(--text-dim)] hover:text-[var(--text-main)] cursor-pointer rounded-r-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                       >
                         {showConfirmNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>

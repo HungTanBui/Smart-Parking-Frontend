@@ -582,24 +582,12 @@ html {
 }
 
 .filter-chip-scrollbar {
-  scrollbar-color: #94a3b8 transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .filter-chip-scrollbar::-webkit-scrollbar {
-  height: 6px;
-}
-
-.filter-chip-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.filter-chip-scrollbar::-webkit-scrollbar-thumb {
-  background: #94a3b8;
-  border-radius: 9999px;
-}
-
-.filter-chip-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #cbd5e1;
+  display: none;
 }
 
 /* Animations for simulated map & GPS route */
@@ -675,11 +663,20 @@ html {
 }
 
 .animate-pbot-hop {
-  animation: pbotHop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: pbotHop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .animate-pbot-wiggle {
   animation: pbotWiggle 0.6s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bounce-subtle,
+  .animate-pbot-float,
+  .animate-pbot-hop,
+  .animate-pbot-wiggle {
+    animation: none;
+  }
 }
 
 /* ==========================================================================

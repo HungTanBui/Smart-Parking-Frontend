@@ -326,7 +326,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
 
   it('renders Traveloka Header with Rating, 2-Step Stepper (Xem lại ── Thanh toán), and Sidebar with [Đổi] button', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 10, 12, 8, 0));
+    vi.setSystemTime(new Date(2026, 10, 12, 10, 0));
 
     render(
       <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-05&floor=1&floorName=T%E1%BA%A7ng%201']}>
@@ -460,7 +460,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
 
   it('advances from Step 1 (Xem lại) to Step 2 (Thanh toán), shows countdown banner and allows going back to previous step', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 10, 12, 8, 0));
+    vi.setSystemTime(new Date(2026, 10, 12, 10, 0));
 
     const createSpy = vi.mocked(bookingService.createBooking);
     const payosSpy = vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
@@ -595,6 +595,47 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(payosSpy).toHaveBeenCalledTimes(2);
     });
     expect(createSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies an eligible account voucher and passes the discounted amount to payment checkout', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 12, 10, 0));
+
+    const payosSpy = vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
+      success: false,
+      message: 'Không thể tạo liên kết PayOS.',
+    } as any);
+
+    render(
+      <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
+        <BookingPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('booking-voucher-section')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Chọn voucher/i }));
+    const dialog = screen.getByRole('dialog', { name: /Chọn voucher ưu đãi/i });
+    const applyBtns = within(dialog).getAllByRole('button', { name: /^Áp dụng$/i });
+    fireEvent.click(applyBtns[1]); // First item in dialog after form submit is SPACEIN20K
+
+    await waitFor(() => {
+      expect(screen.getAllByText('30.000 VND').length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Thanh toán & Hiển thị mã QR/i }));
+    await waitFor(() => {
+      expect(payosSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 30000 })
+      );
+    });
   });
 
   it.each(['PLATE_TIME_CONFLICT', 'ACTIVE_RESERVATION_EXISTS'])('cancels the conflicting booking before retrying checkout for %s', async (code) => {
@@ -749,17 +790,15 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     });
   });
 
-  it('links the monthly pass promotion to subscription checkout with the selected lot and slot', async () => {
+  it('omits the monthly pass promotional banner to keep hourly checkout focused', async () => {
     render(
       <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotId=slot-selected']}>
         <BookingPage />
       </MemoryRouter>
     );
 
-    const banner = await screen.findByTestId('monthly-subscription-promo-banner');
-    const link = within(banner).getByRole('link', { name: 'Đặt vé tháng' });
-    expect(link).toHaveAttribute('href', '/subscriptions?tab=register&lotId=bai-xe-nguyen-hue&slotId=slot-selected');
-    expect(screen.getByText('Thời gian kết thúc')).toBeInTheDocument();
+    expect(await screen.findByText('Thời gian kết thúc')).toBeInTheDocument();
+    expect(screen.queryByTestId('monthly-subscription-promo-banner')).not.toBeInTheDocument();
   });
 
   it('sets the end time with one tap and blocks hourly stays longer than 7 days', async () => {
@@ -1506,7 +1545,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeDisabled();
     });
 
-    it('renders calculated promo comparison from real pricing and facility address from API when URL omits lotAddress', async () => {
+    it('renders facility address from API when URL omits lotAddress and keeps checkout free of promo clutter', async () => {
       vi.mocked(ParkingLotService.getCurrentPricing).mockResolvedValueOnce({
         id: 'p-real',
         parkingLotId: '00000000-0000-0000-0000-000000000077',
@@ -1552,9 +1591,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
         expect(screen.getAllByText('99 Nguyễn Trãi, Thanh Xuân, Hà Nội').length).toBeGreaterThanOrEqual(1);
       });
       expect(screen.queryByText(/332 Tô Hiến Thành/)).not.toBeInTheDocument();
-      const promoBanner = screen.getByTestId('monthly-subscription-promo-banner');
-      expect(within(promoBanner).getByText('2.100.000')).toBeInTheDocument();
-      expect(within(promoBanner).queryByText(/2\.880\.000/)).not.toBeInTheDocument();
+      expect(screen.queryByTestId('monthly-subscription-promo-banner')).not.toBeInTheDocument();
     });
   });
 });

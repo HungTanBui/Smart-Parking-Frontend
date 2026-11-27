@@ -59,36 +59,23 @@ describe('StaffCheckInOutPage wave 2 (lookup + cash)', () => {
     useParkingLotStore.setState({ activeLotId: null });
   });
 
-  it('collects the session fee in cash at check-out', async () => {
+  it('completes check-out directly without showing manual cash collection and resets the exit lane', async () => {
     vi.spyOn(checkinService, 'confirmCheckOut').mockResolvedValue({
-      success: true, message: 'Đã cho xe ra', session: completedSession,
+      success: true, message: 'Đã cho xe ra · 46.000 ₫', session: completedSession,
     });
-    const cash = vi.spyOn(paymentService, 'recordCashPayment').mockResolvedValue({ success: true, message: '', data: {} as never });
+    const cash = vi.spyOn(paymentService, 'recordCashPayment');
     renderPage({ initialCheckOutState: 'success', initialCheckOutData: checkout });
-    const ticket = screen.getByLabelText('Loại vé checkout');
+    const lane = within(screen.getByLabelText('Làn Ra Check-out'));
+    const ticket = lane.getByLabelText('Loại vé checkout');
     expect(ticket).toHaveValue('Vãng lai');
     expect(ticket).toHaveClass('bg-white');
-    expect(screen.queryByRole('button', { name: /Thu tiền mặt/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận Check-out/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Thu tiền mặt/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã thu' }));
-    await waitFor(() =>
-      expect(cash).toHaveBeenCalledWith({ orderReferenceId: 'sess-1', paymentType: 'SessionFee', amount: 46000, lotId: 'lot-1' })
-    );
-    expect(await screen.findByRole('status')).toBeDefined();
-    expect(screen.queryByRole('button', { name: /Thu tiền mặt/ })).toBeNull();
-  });
-
-  it('shows the API error when the session was already paid', async () => {
-    vi.spyOn(checkinService, 'confirmCheckOut').mockResolvedValue({
-      success: true, message: 'Đã cho xe ra', session: completedSession,
-    });
-    vi.spyOn(paymentService, 'recordCashPayment').mockRejectedValue(new Error('Phiên đã được thanh toán'));
-    renderPage({ initialCheckOutState: 'success', initialCheckOutData: checkout });
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận Check-out/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Thu tiền mặt/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã thu' }));
-    expect(await screen.findByText('Phiên đã được thanh toán')).toBeDefined();
+    expect(lane.queryByRole('button', { name: /Thu tiền mặt/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Hoàn tiền mặt chờ trả/ })).toBeNull();
+    fireEvent.click(lane.getByRole('button', { name: /Xác nhận Check-out/i }));
+    await waitFor(() => expect(lane.getByText('Chờ xe...')).toBeDefined());
+    expect(toast.success).toHaveBeenCalledWith('Đã cho xe ra · 46.000 ₫');
+    expect(cash).not.toHaveBeenCalled();
+    expect(lane.queryByRole('button', { name: /Thu tiền mặt/ })).toBeNull();
   });
 
   it('keeps the prepaid checkout quote and shows the ticket type without a cash action', async () => {
