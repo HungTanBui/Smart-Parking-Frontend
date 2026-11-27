@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { MapPin } from 'lucide-react';
 import { Field, Notice, PrimaryButton, SecondaryButton, TextArea } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
@@ -64,6 +65,7 @@ export const ReplaceStaffDialog: React.FC<ReplaceStaffDialogProps> = ({
       const newName = chosen?.fullName ?? 'Không rõ tên';
       onReplaced(`Đã đổi ${currentStaffName} sang ${newName}`);
     } catch (err) {
+      toast.error(errorText(err, 'Không đổi được nhân viên. Vui lòng thử lại.'));
       setSubmitError(errorText(err, 'Không đổi được nhân viên. Vui lòng thử lại.'));
       setBusy(false);
     }

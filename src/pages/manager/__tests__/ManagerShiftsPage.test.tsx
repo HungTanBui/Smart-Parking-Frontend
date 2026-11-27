@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import ManagerShiftsPage from '../ManagerShiftsPage';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ShiftService } from '@/services/api/shift.service';
@@ -174,7 +175,7 @@ const enrollment = (overrides: Partial<FaceEnrollmentInfo> = {}): FaceEnrollment
 const renderPage = (url = '/manager/shifts') =>
   render(
     <MemoryRouter initialEntries={[url]}>
-      <ManagerShiftsPage />
+      <><ManagerShiftsPage /><Toaster position="top-right" /></>
     </MemoryRouter>
   );
 

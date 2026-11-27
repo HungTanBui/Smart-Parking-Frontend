@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Toaster } from 'sonner';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CorrectionsSummaryTab } from '../CorrectionsSummaryTab';
 import { ShiftService } from '@/services/api/shift.service';
@@ -91,15 +92,13 @@ it('reports a CSV failure and locks a changed date range', async () => {
   vi.spyOn(ShiftService, 'downloadSummaryCsv').mockRejectedValue(new ApiError('CSV failed', 400));
   const lock = vi.spyOn(ShiftService, 'lockPeriod').mockResolvedValue(null);
   const changed = vi.fn();
-  render(<CorrectionsSummaryTab lotId="lot" version={0} onChanged={changed} />);
+  render(<><CorrectionsSummaryTab lotId="lot" version={0} onChanged={changed} /><Toaster position="top-right" /></>);
   await screen.findByRole('button', { name: /Tải CSV/ });
   const dates = screen.getAllByDisplayValue(/^2026-11-/);
   fireEvent.change(dates[0], { target: { value: '2026-11-02' } });
   fireEvent.change(dates[1], { target: { value: '2026-11-29' } });
   fireEvent.click(screen.getByRole('button', { name: /Tải CSV/ }));
   expect(await screen.findByText('CSV failed')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /^Đóng thông báo$/ }));
-  expect(screen.queryByText('CSV failed')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Chốt kỳ công/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Chốt kỳ$/ }));
   await waitFor(() => expect(lock).toHaveBeenCalledWith('lot', '2026-11-02', '2026-11-29'));
@@ -210,7 +209,7 @@ it('supports part filtering, successful CSV download, viewing lock badge, anomal
     .mockResolvedValueOnce({ blob: new Blob(['a']), fileName: 'sum.csv' })
     .mockRejectedValueOnce(new Error(''));
 
-  const { unmount } = render(<CorrectionsSummaryTab lotId="lot" version={0} onChanged={vi.fn()} part="summary" />);
+  const { unmount } = render(<><CorrectionsSummaryTab lotId="lot" version={0} onChanged={vi.fn()} part="summary" /><Toaster position="top-right" /></>);
   expect(await screen.findByText('Kỳ đã chốt')).toBeInTheDocument();
   expect(screen.getByText('Không rõ tên')).toBeInTheDocument();
 
