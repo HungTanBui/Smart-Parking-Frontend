@@ -250,7 +250,7 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
     expect(screen.getByText('(không hoàn tiền)')).toBeInTheDocument();
   });
 
-  it('renders booking-history layout: top search + sort, Shopee tabs with counts, footer code, timeline, and vehicle photo', async () => {
+  it('renders booking-history layout: top search + sort, Shopee tabs with counts, left stripe, lot photo, 2-column summary, and payment status', async () => {
     vi.spyOn(vehicleService, 'getMyVehicles').mockResolvedValue({
       success: true,
       vehicles: [
@@ -260,14 +260,9 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
           brand: 'Toyota',
           model: 'Camry',
           type: 'gas/oil',
-          hasImage: true,
-          imageUrl: '/api/vehicles/veh-m1/image',
         },
       ],
     } as never);
-    const imgSpy = vi
-      .spyOn(vehicleService, 'getVehicleImageBlobUrl')
-      .mockResolvedValue('blob:http://localhost/sub-car');
 
     mockList([
       makeSub({ id: 's1', subscriptionCode: 'SUB-A', totalAmount: 1_600_000, status: 'Active' }),
@@ -291,12 +286,20 @@ describe('MonthlySubscriptionsPage paid subscription cancellation and refund UI'
     expect(within(within(tabsNav).getByRole('button', { name: 'Chờ thanh toán' })).getByText('1')).toBeInTheDocument();
 
     const card = codeNode.closest('article')!;
-    expect(within(card).getByText('Hiệu lực từ')).toBeInTheDocument();
-    expect(within(card).getByText('Hết hạn')).toBeInTheDocument();
+    expect(within(card).getByTestId('subscription-status-stripe').className).toContain('bg-emerald-600');
+    expect(within(card).queryByText('Đang hiệu lực')).toBeNull();
+    expect(within(card).getByText('Thời gian')).toBeInTheDocument();
+    expect(within(card).getByText('Vị trí & Xe')).toBeInTheDocument();
+    expect(within(card).getByText('Bắt đầu:')).toBeInTheDocument();
+    expect(within(card).getByText('Kết thúc:')).toBeInTheDocument();
+    expect(within(card).getByText('Ô A-01')).toBeInTheDocument();
+    expect(within(card).getByText('51A-12345')).toBeInTheDocument();
+    expect(within(card).getByText('Toyota Camry')).toBeInTheDocument();
+    const paidStatus = within(card).getByText('Đã thanh toán');
+    expect(paidStatus.parentElement?.querySelector('svg')).not.toBeNull();
 
-    const thumb = await within(card).findByRole('img', { name: 'Toyota Camry (51A-12345)' });
-    expect(imgSpy).toHaveBeenCalledWith('veh-m1');
-    expect(thumb.getAttribute('src')).toBe('blob:http://localhost/sub-car');
+    const thumb = within(card).getByRole('img', { name: 'Bãi Trung Tâm' });
+    expect(thumb.getAttribute('src')).toContain('/parking-thumbnails/');
 
     const searchInput = within(toolbar).getByPlaceholderText(
       'Tìm theo mã vé tháng, bãi đỗ, ô đỗ, biển số xe...'

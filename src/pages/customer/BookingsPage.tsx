@@ -29,14 +29,9 @@ export const BookingsPage: React.FC = () => {
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-main)]">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)]">
-              Lịch sử đặt chỗ
-            </h1>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Tra cứu vé đỗ xe, tiếp tục thanh toán đơn đang giữ chỗ và xem trạng thái đặt trước
-            </p>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)]">
+            Lịch sử đặt chỗ
+          </h1>
           <button
             type="button"
             onClick={() => navigate('/find')}

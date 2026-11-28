@@ -492,10 +492,9 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       expect(screen.getByTestId('payment-option-vnpay')).toBeInTheDocument();
     });
 
-    const priceDetailsButton = screen.getByRole('button', { name: /Mở chi tiết giá/i });
-    expect(priceDetailsButton).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(priceDetailsButton);
-    expect(priceDetailsButton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByText(/Mã đặt chỗ sẽ được cấp khi bắt đầu thanh toán/i)).not.toBeInTheDocument();
+    expect(document.getElementById('booking-payment-price-details')).not.toHaveClass('hidden');
+    expect(screen.getByText('Chi tiết thanh toán')).toBeInTheDocument();
     expect(screen.getByTestId('booking-hourly-tariff-note')).toHaveTextContent(/90 phút đầu:\s*30\.000 VND/);
     expect(screen.getByTestId('booking-hourly-tariff-note')).toHaveTextContent(
       /1 giờ 30 phút tiếp theo \(tính tròn 2 giờ\):\s*20\.000 VND/
@@ -1592,6 +1591,124 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       });
       expect(screen.queryByText(/332 Tô Hiến Thành/)).not.toBeInTheDocument();
       expect(screen.queryByTestId('monthly-subscription-promo-banner')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Voucher breakdown visibility and resume flow', () => {
+    it('always shows Step 2 price breakdown, removes placeholder code text, and renders borderless responsive back button', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 12, 10, 0));
+
+      render(
+        <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      const backBtn = screen.getByRole('button', { name: /Quay lại bãi xe/i });
+      expect(backBtn.className).not.toMatch(/\bbg-|\bborder\b/);
+      expect(backBtn).toHaveClass('text-[var(--text-main)]', 'font-medium');
+      expect(backBtn.parentElement).toHaveClass('items-center');
+      expect(within(backBtn).getByText('Quay lại bãi xe')).toHaveClass('hidden', 'sm:inline');
+
+      await waitFor(() => {
+        expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }));
+      await waitFor(() => {
+        expect(screen.getByTestId('booking-voucher-section')).toBeInTheDocument();
+      });
+
+      const detailsEl = document.getElementById('booking-payment-price-details')!;
+      expect(detailsEl).not.toHaveClass('hidden');
+      expect(screen.queryByText(/Mã đặt chỗ sẽ được cấp khi bắt đầu thanh toán/i)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Chọn voucher/i }));
+      const dialog = screen.getByRole('dialog', { name: /Chọn voucher ưu đãi/i });
+      const applyBtns = within(dialog).getAllByRole('button', { name: /^Áp dụng$/i });
+      fireEvent.click(applyBtns[1]); // SPACEIN20K
+
+      await waitFor(() => {
+        expect(detailsEl).not.toHaveClass('hidden');
+        expect(within(detailsEl).getByTestId('booking-subtotal-amount')).toHaveTextContent(/Tổng tiền:\s*50\.000 VND/);
+        expect(within(detailsEl).getByTestId('booking-voucher-discount-row')).toHaveTextContent('-20.000 VND');
+        expect(screen.getByText('Tổng tiền sau giảm giá')).toBeInTheDocument();
+        expect(screen.getByTestId('booking-payment-total-amount')).toHaveTextContent('30.000 VND');
+      });
+
+      const tariffEl = within(detailsEl).getByTestId('booking-hourly-tariff-note');
+      const subtotalEl = within(detailsEl).getByTestId('booking-subtotal-amount');
+      const discountEl = within(detailsEl).getByTestId('booking-voucher-discount-row');
+      const finalTotalEl = screen.getByTestId('booking-payment-total-amount');
+      expect(tariffEl.compareDocumentPosition(subtotalEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(subtotalEl.compareDocumentPosition(discountEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(discountEl.compareDocumentPosition(finalTotalEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('resumes a discounted pending booking without false price increase or voucher rejection', async () => {
+      const payosSpy = vi.spyOn(paymentService, 'createPayosPaymentUrl').mockResolvedValue({
+        success: false,
+        message: 'PayOS tắt (test).',
+      } as any);
+
+      mockBookings = [{
+        id: 'pending-voucher-1',
+        bookingCode: 'RES-20261128-30000',
+        lotId: 'bai-xe-nguyen-hue',
+        lotName: 'Bãi xe nhiều tầng A',
+        floorName: 'Tầng G',
+        slotCode: 'A-01',
+        slotType: 'standard',
+        licensePlate: '51H-888.88',
+        vehicleModel: 'Mercedes-Benz C200',
+        startDate: '2026-11-28',
+        endDate: '2026-11-28',
+        startTime: '09:00',
+        endTime: '12:00',
+        originalFee: 50000,
+        baseAmount: 50000,
+        overnightAmount: 0,
+        peakSurcharge: 0,
+        voucherCode: 'SPACEIN20K',
+        discountAmount: 20000,
+        totalFee: 30000,
+        status: 'pending_payment',
+        paymentStatus: 'unpaid',
+        paymentExpiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        remainingSeconds: 600,
+      }];
+
+      render(
+        <MemoryRouter initialEntries={['/booking?resume=pending-voucher-1']}>
+          <BookingPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+
+      const detailsEl = document.getElementById('booking-payment-price-details')!;
+      expect(detailsEl).not.toHaveClass('hidden');
+      expect(within(detailsEl).getByTestId('booking-hourly-tariff-note')).toHaveTextContent(/90 phút đầu:\s*30\.000 VND/);
+      expect(within(detailsEl).getByTestId('booking-subtotal-amount')).toHaveTextContent(/Tổng tiền:\s*50\.000 VND/);
+      expect(within(detailsEl).getByTestId('booking-voucher-discount-row')).toHaveTextContent(
+        /Ưu đãi voucher \(SPACEIN20K\):\s*-20\.000 VND/
+      );
+      expect(screen.getByText('Tổng tiền sau giảm giá')).toBeInTheDocument();
+      expect(screen.getByTestId('booking-payment-total-amount')).toHaveTextContent('30.000 VND');
+
+      const voucherSection = screen.getByTestId('booking-voucher-section');
+      expect(within(voucherSection).getByText('Đang áp dụng SPACEIN20K')).toBeInTheDocument();
+      expect(within(voucherSection).queryByText(/Đơn từ 40\.000/i)).not.toBeInTheDocument();
+      expect(within(voucherSection).queryByRole('button', { name: /Chọn voucher|Đổi voucher|Bỏ chọn/i })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Thanh toán & Hiển thị mã QR/i }));
+
+      await waitFor(() => {
+        expect(payosSpy).toHaveBeenCalledWith(expect.objectContaining({ amount: 30000 }));
+      });
+      expect(screen.queryByTestId('booking-price-updated-note')).not.toBeInTheDocument();
+      expect(bookingService.createBooking).not.toHaveBeenCalled();
     });
   });
 });
