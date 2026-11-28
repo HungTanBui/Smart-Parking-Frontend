@@ -515,7 +515,7 @@ describe('BookingHistoryView status-based actions and modals', () => {
     );
   });
 
-  it('renders booking code compactly in bottom footer, vehicle thumbnail image, and 3-column timeline schedule', async () => {
+  it('renders booking code compactly in bottom footer, parking lot photo, and 2-column time & vehicle summary', async () => {
     load([
       mk({
         id: 'card-1',
@@ -529,9 +529,6 @@ describe('BookingHistoryView status-based actions and modals', () => {
         durationHours: 3,
       }),
     ]);
-    const imageSpy = vi
-      .spyOn(vehicleService, 'getVehicleImageBlobUrl')
-      .mockResolvedValue('blob:http://localhost/car-1');
 
     render(
       <BookingHistoryView
@@ -544,8 +541,6 @@ describe('BookingHistoryView status-based actions and modals', () => {
             brand: 'Mazda',
             model: 'CX-5',
             type: 'gas/oil',
-            hasImage: true,
-            imageUrl: '/api/vehicles/veh-1/image',
           } as any,
         ]}
       />
@@ -555,15 +550,24 @@ describe('BookingHistoryView status-based actions and modals', () => {
     expect(codeNode.className).toContain('text-[11px]');
 
     const card = codeNode.closest('article')!;
-    expect(within(card).getByText('Nhận chỗ')).toBeDefined();
-    expect(within(card).getByText('Rời bãi')).toBeDefined();
-    expect(within(card).getByText('Từ 08:00')).toBeDefined();
-    expect(within(card).getByText('Trước 11:00')).toBeDefined();
+    expect(within(card).getByText('Thời gian')).toBeDefined();
+    expect(within(card).getByText('Vị trí & Xe')).toBeDefined();
+    expect(within(card).getByText('Vào:')).toBeDefined();
+    expect(within(card).getByText('08:00 · 10/05')).toBeDefined();
+    expect(within(card).getByText('Ra:')).toBeDefined();
+    expect(within(card).getByText('11:00 · 10/05')).toBeDefined();
+    expect(within(card).queryByText('Chờ gửi xe')).toBeNull();
+    expect(within(card).getByTestId('booking-status-stripe').className).toContain('bg-emerald-600');
+    const paidStatus = within(card).getByText('Đã thanh toán');
+    expect(paidStatus.parentElement?.querySelector('svg')).not.toBeNull();
+    expect(within(card).queryByText('Theo giờ')).toBeNull();
     expect(within(card).getByText('3 giờ')).toBeDefined();
+    expect(within(card).getByText('Ô A-01')).toBeDefined();
+    expect(within(card).getByText('51A-123.45')).toBeDefined();
+    expect(within(card).getByText('Mazda CX-5')).toBeDefined();
 
-    const thumb = await within(card).findByRole('img', { name: 'Mazda CX-5 (51A-123.45)' });
-    expect(imageSpy).toHaveBeenCalledWith('veh-1');
-    expect(thumb.getAttribute('src')).toBe('blob:http://localhost/car-1');
+    const thumb = within(card).getByRole('img', { name: 'Bãi Trung Tâm' });
+    expect(thumb.getAttribute('src')).toContain('/parking-thumbnails/');
   });
 });
 

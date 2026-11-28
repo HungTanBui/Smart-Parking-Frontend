@@ -8,25 +8,18 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  XCircle,
-  CreditCard,
   QrCode,
   Receipt,
   RotateCcw,
   Copy,
   Check,
-  MapPin,
+  CheckCircle2,
   Clock,
-  Car,
-  Zap,
-  Leaf,
   ShieldCheck,
   Printer,
   Building2,
   X,
-  ArrowRight,
   ArrowUpDown,
-  Eye,
 } from 'lucide-react';
 import {
   BookingHistorySummary,
@@ -53,6 +46,7 @@ import { BookingDetailModal } from './BookingDetailModal';
 import { BookingCancelDialog } from './BookingCancelDialog';
 import { BookingFeeBreakdown, buildBookingReceiptPrintHtml } from './BookingFeeBreakdown';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
+import { LOT_MEDIA, resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { useUserStore } from '@/stores/useUserStore';
@@ -90,15 +84,13 @@ function getBookingCreatedMs(booking: BookingReservation): number {
   return getBookingStartMs(booking);
 }
 
-const WEEKDAY_VI = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-
-function formatBookingDayLabel(rawDate?: string): string {
-  const datePart = (rawDate || '').slice(0, 10);
-  const [y, m, d] = datePart.split('-').map(Number);
-  if (!y || !m || !d) return formatToDdMmYy(rawDate) || '--';
-  const dt = new Date(y, m - 1, d);
-  if (Number.isNaN(dt.getTime())) return formatToDdMmYy(rawDate) || '--';
-  return `${WEEKDAY_VI[dt.getDay()]}, ${d} thg ${m}`;
+function formatShortDdMm(rawDate?: string): string {
+  const s = (rawDate || '').trim();
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (ymd) return `${ymd[3]}/${ymd[2]}`;
+  const dmy = /^(\d{2})\/(\d{2})\/\d{4}/.exec(s);
+  if (dmy) return `${dmy[1]}/${dmy[2]}`;
+  return formatToDdMmYy(rawDate) || '--';
 }
 
 function formatBookingDurationLabel(booking: BookingReservation, isMonthly: boolean): string {
@@ -122,15 +114,6 @@ function formatBookingDurationLabel(booking: BookingReservation, isMonthly: bool
   return m === 0 ? `${h} giờ` : `${h} giờ ${m} phút`;
 }
 
-const STATUS_ACCENT_BAR_CLASS: Record<BookingStatus, string> = {
-  pending_payment: 'bg-amber-500',
-  confirmed: 'bg-emerald-500',
-  active: 'bg-blue-500',
-  canceled: 'bg-rose-500',
-  cancelled: 'bg-rose-500',
-  expired: 'bg-[var(--text-dim)]',
-};
-
 const STATUS_FILTER_OPTIONS: Array<{
   val: BookingStatus | 'all';
   label: string;
@@ -143,13 +126,16 @@ const STATUS_FILTER_OPTIONS: Array<{
   { val: 'canceled', label: 'Đã hủy' },
 ];
 
-const STATUS_DOT_CLASS: Record<BookingStatus, string> = {
-  pending_payment: 'bg-amber-500',
-  confirmed: 'bg-emerald-500',
-  active: 'bg-blue-500 animate-pulse',
-  canceled: 'bg-rose-500',
-  cancelled: 'bg-rose-500',
-  expired: 'bg-[var(--text-dim)]',
+const STATUS_APPEARANCE: Record<BookingStatus, { badge: string; stripe: string }> = {
+  pending_payment: { badge: 'bg-amber-600 text-white', stripe: 'bg-amber-600' },
+  confirmed: { badge: 'bg-emerald-600 text-white', stripe: 'bg-emerald-600' },
+  active: { badge: 'bg-blue-600 text-white', stripe: 'bg-blue-600' },
+  canceled: { badge: 'bg-red-600 text-white', stripe: 'bg-red-600' },
+  cancelled: { badge: 'bg-red-600 text-white', stripe: 'bg-red-600' },
+  expired: {
+    badge: 'bg-slate-600 text-white dark:bg-slate-500',
+    stripe: 'bg-slate-600 dark:bg-slate-500',
+  },
 };
 
 function getRemainingPaymentSeconds(
@@ -272,10 +258,6 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   const [vatPaymentId, setVatPaymentId] = useState<string | null>(null);
   const [isCheckingVatPayment, setIsCheckingVatPayment] = useState(false);
 
-  const [vehicleImageMap, setVehicleImageMap] = useState<Record<string, string>>({});
-  const [failedVehicleImages, setFailedVehicleImages] = useState<Record<string, boolean>>({});
-  const requestedVehicleImageIdsRef = useRef<Set<string>>(new Set());
-
   useEffect(() => {
     const trimmed = searchTerm.trim();
     if (trimmed === debouncedSearch) return;
@@ -369,38 +351,6 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
       cancelled = true;
     };
   }, [isLoggedIn, vehicles]);
-
-  useEffect(() => {
-    if (typeof vehicleService.getVehicleImageBlobUrl !== 'function') return;
-    let active = true;
-    const source = vehicles ?? fetchedVehicles;
-    for (const v of source) {
-      const hasInlineImage =
-        typeof v.imageUrl === 'string' &&
-        (v.imageUrl.startsWith('data:') || v.imageUrl.startsWith('blob:'));
-      if (
-        v.id &&
-        (v.hasImage || Boolean(v.imageUrl)) &&
-        !hasInlineImage &&
-        !requestedVehicleImageIdsRef.current.has(v.id)
-      ) {
-        requestedVehicleImageIdsRef.current.add(v.id);
-        vehicleService
-          .getVehicleImageBlobUrl(v.id)
-          .then((url) => {
-            if (active && url) {
-              setVehicleImageMap((prev) => (prev[v.id] === url ? prev : { ...prev, [v.id]: url }));
-            }
-          })
-          .catch(() => {
-            // Optional thumbnail enrichment; fall back cleanly to vehicle icon.
-          });
-      }
-    }
-    return () => {
-      active = false;
-    };
-  }, [vehicles, fetchedVehicles]);
 
   const { vehiclesById, vehiclesByPlate } = useMemo(() => {
     const source = vehicles ?? fetchedVehicles;
@@ -606,43 +556,47 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   const getStatusBadge = (item: BookingReservation) => {
     const effectiveStatus = getEffectiveBookingStatus(item, nowMs);
     const cfg = BOOKING_STATUS_CONFIG[effectiveStatus] || BOOKING_STATUS_CONFIG.pending_payment;
-    const dotClass = STATUS_DOT_CLASS[effectiveStatus] || 'bg-[var(--text-dim)]';
+    const badgeClass =
+      STATUS_APPEARANCE[effectiveStatus]?.badge || 'bg-slate-600 text-white dark:bg-slate-500';
     return (
-      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${cfg.badgeClass}`}>
-        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
+      <span
+        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold leading-tight whitespace-nowrap ${badgeClass}`}
+      >
         {cfg.label}
       </span>
     );
   };
 
   const renderActionButtons = (b: BookingReservation, effectiveStatus: BookingStatus) => {
-    const baseBtnClass =
-      'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap border';
+    const secondaryBtnClass =
+      'h-8 px-3.5 rounded-lg text-xs font-medium border border-[var(--border-main)] bg-transparent hover:bg-[var(--bg-surface-2)] text-[var(--text-main)] transition-colors inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
+    const dangerBtnClass =
+      'h-8 px-3.5 rounded-lg text-xs font-medium border border-[var(--border-main)] bg-transparent hover:bg-rose-500/10 hover:border-rose-500/30 text-rose-600 dark:text-rose-400 transition-colors inline-flex items-center justify-center cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--primary)]';
+    const primaryBtnClass =
+      'h-8 px-4 rounded-lg text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
 
     if (effectiveStatus === 'pending_payment') {
       return (
         <>
           <button
             type="button"
-            onClick={() => onContinuePayment(b)}
-            className={`${baseBtnClass} bg-amber-500/12 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30 font-bold`}
-            title="Tiếp tục thanh toán"
-          >
-            <CreditCard className="size-3.5" />
-            <span>Tiếp tục thanh toán</span>
-          </button>
-          <button
-            type="button"
             onClick={() => {
               setUnpaidCancelError(null);
               setUnpaidCancelTarget(b);
             }}
-            className={`${baseBtnClass} bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/25`}
+            className={dangerBtnClass}
             aria-label={`Hủy đặt chỗ ${b.bookingCode}`}
             title="Hủy đặt chỗ"
           >
-            <XCircle className="size-3.5" />
-            <span>Huỷ</span>
+            Huỷ
+          </button>
+          <button
+            type="button"
+            onClick={() => onContinuePayment(b)}
+            className={primaryBtnClass}
+            title="Tiếp tục thanh toán"
+          >
+            Tiếp tục thanh toán
           </button>
         </>
       );
@@ -655,12 +609,11 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           <button
             type="button"
             onClick={() => setInvoiceTarget(b)}
-            className={`${baseBtnClass} bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] border-[var(--border-main)]`}
+            className={secondaryBtnClass}
             aria-label={`Xem hoá đơn ${b.bookingCode}`}
             title="Xem hoá đơn / biên lai"
           >
-            <Receipt className="size-3.5" />
-            <span>Hoá đơn</span>
+            Hoá đơn
           </button>
           {canCancel ? (
             <button
@@ -669,22 +622,20 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                 setCancelError(null);
                 setCancelTarget(b);
               }}
-              className={`${baseBtnClass} bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30 font-bold focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
+              className={dangerBtnClass}
               aria-label={`Huỷ vé ${b.bookingCode}`}
             >
-              <XCircle className="size-3.5" />
-              <span>Huỷ vé</span>
+              Huỷ vé
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setQrTarget(b)}
-              className={`${baseBtnClass} bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-bold`}
+              className={primaryBtnClass}
               aria-label={`Xem mã QR ${b.bookingCode}`}
               title="Xem mã QR vé gửi xe"
             >
-              <QrCode className="size-3.5" />
-              <span>Mã QR</span>
+              Mã QR
             </button>
           )}
         </>
@@ -696,23 +647,21 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         <>
           <button
             type="button"
-            onClick={() => setQrTarget(b)}
-            className={`${baseBtnClass} bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/25`}
-            aria-label={`Xem mã QR ${b.bookingCode}`}
-            title="Xem mã QR vé gửi xe"
-          >
-            <QrCode className="size-3.5" />
-            <span>Mã QR</span>
-          </button>
-          <button
-            type="button"
             onClick={() => setInvoiceTarget(b)}
-            className={`${baseBtnClass} bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] border-[var(--border-main)]`}
+            className={secondaryBtnClass}
             aria-label={`Xem hoá đơn ${b.bookingCode}`}
             title="Xem hoá đơn / biên lai"
           >
-            <Receipt className="size-3.5" />
-            <span>Hoá đơn</span>
+            Hoá đơn
+          </button>
+          <button
+            type="button"
+            onClick={() => setQrTarget(b)}
+            className={primaryBtnClass}
+            aria-label={`Xem mã QR ${b.bookingCode}`}
+            title="Xem mã QR vé gửi xe"
+          >
+            Mã QR
           </button>
         </>
       );
@@ -725,23 +674,21 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
             <button
               type="button"
               onClick={() => setInvoiceTarget(b)}
-              className={`${baseBtnClass} bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] border-[var(--border-main)]`}
+              className={secondaryBtnClass}
               aria-label={`Xem hoá đơn ${b.bookingCode}`}
               title="Xem hoá đơn / biên lai"
             >
-              <Receipt className="size-3.5" />
-              <span>Hoá đơn</span>
+              Hoá đơn
             </button>
           )}
           <button
             type="button"
             onClick={() => handleTriggerRebook(b)}
-            className={`${baseBtnClass} bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] border-[var(--primary)]/25`}
+            className={primaryBtnClass}
             aria-label={`Đặt lại ${b.bookingCode}`}
             title="Đặt lại vị trí này"
           >
-            <RotateCcw className="size-3.5" />
-            <span>Đặt lại</span>
+            Đặt lại
           </button>
         </>
       );
@@ -752,12 +699,11 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
       <button
         type="button"
         onClick={() => handleTriggerRebook(b)}
-        className={`${baseBtnClass} bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] border-[var(--primary)]/25`}
+        className={primaryBtnClass}
         aria-label={`Đặt lại ${b.bookingCode}`}
         title="Đặt lại vị trí này"
       >
-        <RotateCcw className="size-3.5" />
-        <span>Đặt lại</span>
+        Đặt lại
       </button>
     );
   };
@@ -949,18 +895,13 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                 (matchedVehicle
                   ? `${matchedVehicle.brand || ''} ${matchedVehicle.model || ''}`.trim() || matchedVehicle.nickname
                   : undefined);
-              const inlineVehicleImageUrl =
-                typeof matchedVehicle?.imageUrl === 'string' &&
-                (matchedVehicle.imageUrl.startsWith('data:') ||
-                  matchedVehicle.imageUrl.startsWith('blob:'))
-                  ? matchedVehicle.imageUrl
-                  : undefined;
-              const rawVehicleImageUrl =
-                (matchedVehicle?.id ? vehicleImageMap[matchedVehicle.id] : undefined) ||
-                inlineVehicleImageUrl;
-              const hasValidVehicleImage = Boolean(
-                rawVehicleImageUrl && !failedVehicleImages[b.id]
-              );
+              const { kind: lotKind } = resolveLotLayoutInfo({
+                lotId: b.lotId,
+                lotName: b.lotName,
+                floorName: b.floorName,
+              });
+              const lotMedia = LOT_MEDIA[lotKind];
+              const resolvedLotAddress = b.lotAddress?.trim() || lotMedia.defaultAddress;
               const isEvSlot = b.slotType === 'ev' || isEvSlotCode(b.slotCode);
               const isHybridVehicle = Boolean(
                 b.vehicleEngineType === 'hybrid' ||
@@ -981,189 +922,171 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
               const rawStartDate = b.startDate || (b as any).date;
               const rawEndDate = b.endDate || rawStartDate;
               const isMonthly = b.bookingType === 'monthly' || (b.durationHours ?? 0) >= 720;
-              const startDayLabel = formatBookingDayLabel(rawStartDate);
-              const endDayLabel = formatBookingDayLabel(rawEndDate);
+              const startShortDate = formatShortDdMm(rawStartDate);
+              const endShortDate = formatShortDdMm(rawEndDate);
+              const startTimeDisplay = b.startTime ? `${b.startTime} · ${startShortDate}` : startShortDate;
+              const endTimeDisplay = b.endTime ? `${b.endTime} · ${endShortDate}` : endShortDate;
               const durationLabel = formatBookingDurationLabel(b, isMonthly);
-              const accentBarClass = STATUS_ACCENT_BAR_CLASS[effectiveStatus] || 'bg-[var(--text-dim)]';
               const hasPolicyHint =
                 (canCancelPaid && refundPercent === 100) ||
                 effectiveStatus === 'pending_payment' ||
                 effectiveStatus === 'active';
 
+              const statusStripeClass =
+                STATUS_APPEARANCE[effectiveStatus]?.stripe || 'bg-slate-600 dark:bg-slate-500';
+              const statusLabel =
+                (BOOKING_STATUS_CONFIG[effectiveStatus] || BOOKING_STATUS_CONFIG.pending_payment).label;
+
               return (
                 <article
                   key={b.id}
-                  className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--primary)]/40 hover:shadow-md transition-all shadow-xs overflow-hidden flex flex-col"
+                  onClick={() => setDetailTarget(b)}
+                  className="relative rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--border-strong)] transition-colors overflow-hidden cursor-pointer pl-1"
                 >
-                  {/* Top Status Accent Bar */}
-                  <div className={`h-1 w-full ${accentBarClass}`} />
-
-                  {/* Card Header: Lot Name & Status */}
-                  <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-main)] flex items-center justify-between gap-2.5">
-                    <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                      <Building2 className="size-4 text-[var(--primary)] shrink-0" />
-                      <h4 className="text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
-                        {b.lotName || 'Bãi đỗ xe'}
-                      </h4>
-                      <span
-                        className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md border whitespace-nowrap ${
-                          isMonthly
-                            ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
-                            : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]'
-                        }`}
-                      >
-                        {isMonthly ? 'Vé tháng' : 'Theo giờ'}
-                      </span>
+                  <span
+                    aria-hidden="true"
+                    title={statusLabel}
+                    data-testid="booking-status-stripe"
+                    className={`absolute inset-y-0 left-0 w-1 ${statusStripeClass}`}
+                  />
+                  {/* Main Content: Parking Lot Photo (Left) + Top Row (Lot/Address + Centered Price/Payment) & 2-Column Details (Right) */}
+                  <div className="p-3.5 sm:p-4 flex items-stretch gap-3.5 sm:gap-4">
+                    <div className="w-24 h-24 sm:w-32 sm:h-28 rounded-xl overflow-hidden bg-[var(--bg-surface-2)] shrink-0">
+                      <img
+                        src={lotMedia.thumb}
+                        srcSet={`${lotMedia.thumb} 192w, ${lotMedia.full} ${lotMedia.fullWidth}w`}
+                        sizes="(max-width: 640px) 96px, 128px"
+                        alt={b.lotName || 'Bãi đỗ xe'}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-                      {getStatusBadge(b)}
-                      {effectiveStatus === 'pending_payment' && (
-                        <BookingPaymentCountdown booking={b} loadedAtMs={loadedAtMs} />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Card Body */}
-                  <div className="px-4 sm:px-5 py-3.5 flex-1 space-y-3">
-                    {/* Top Summary Row: Slot Details & Total Fee */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="text-xs text-[var(--text-muted)] flex items-center flex-wrap gap-1.5 min-w-0">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--primary)]/10 text-[var(--primary)] font-bold">
-                          <MapPin className="size-3" />
-                          {b.slotCode}
-                        </span>
-                        {b.floorName && (
-                          <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[11px] font-medium">
-                            {b.floorName}
-                          </span>
-                        )}
-                        {isEvSlot && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/20">
-                            <Zap className="size-2.5" />
-                            Ô sạc EV
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <div className="text-base sm:text-lg font-extrabold text-[var(--text-main)] tabular-nums leading-tight">
-                          {b.totalFee.toLocaleString('vi-VN')} đ
-                        </div>
-                        {(b.peakSurcharge ?? 0) > 0 && (
-                          <div className="text-[11px] font-normal text-[var(--text-muted)] mt-0.5">
-                            Đã gồm phụ thu giờ cao điểm {(b.peakSurcharge ?? 0).toLocaleString('vi-VN')} ₫
+                    <div className="min-w-0 flex-1 flex flex-col justify-between">
+                      {/* Top Block: Lot Name & Address (Left) + Vertically Centered Large Price & Payment Status (Right) */}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
+                              {b.lotName || 'Bãi đỗ xe'}
+                            </h4>
+                            {effectiveStatus === 'pending_payment' && (
+                              <BookingPaymentCountdown booking={b} loadedAtMs={loadedAtMs} />
+                            )}
                           </div>
-                        )}
-                        <div className="text-[11px] mt-0.5 font-medium">
-                          {paidCancelOutcome === 'refunded' ? (
-                            <span className="text-emerald-600 dark:text-emerald-400">
-                              Đã hủy đơn (đã hoàn tiền)
-                            </span>
-                          ) : paidCancelOutcome === 'no_refund' ? (
-                            <span>
-                              <span className="text-emerald-600 dark:text-emerald-400">Đã hủy đơn </span>
-                              <span className="text-rose-600 dark:text-rose-400">(không hoàn tiền)</span>
-                            </span>
-                          ) : b.paymentStatus === 'paid' ? (
-                            <span className="text-emerald-600 dark:text-emerald-400">Đã thanh toán</span>
-                          ) : b.paymentStatus === 'refunded' ? (
-                            <span className="text-emerald-600 dark:text-emerald-400">Đã hoàn tiền</span>
-                          ) : effectiveStatus === 'canceled' ? (
-                            <span className="text-[var(--text-muted)]">Chưa thanh toán</span>
-                          ) : (
-                            <span className="text-amber-600 dark:text-amber-400">Chờ thanh toán</span>
-                          )}
+
+                          <p className="text-xs text-[var(--text-muted)] truncate">
+                            {resolvedLotAddress}
+                          </p>
+                        </div>
+
+                        <div className="shrink-0 flex flex-col items-end justify-center text-right">
+                          <span className="text-lg sm:text-xl font-bold text-[var(--checkout-price)] tabular-nums whitespace-nowrap leading-tight">
+                            {b.totalFee.toLocaleString('vi-VN')} đ
+                          </span>
+                          <span className="text-[11px] font-medium whitespace-nowrap mt-0.5">
+                            {paidCancelOutcome === 'refunded' ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                Đã hủy đơn (đã hoàn tiền)
+                              </span>
+                            ) : paidCancelOutcome === 'no_refund' ? (
+                              <span>
+                                <span className="text-emerald-600 dark:text-emerald-400">Đã hủy đơn </span>
+                                <span className="text-rose-600 dark:text-rose-400">(không hoàn tiền)</span>
+                              </span>
+                            ) : b.paymentStatus === 'paid' ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                                <span>Đã thanh toán</span>
+                              </span>
+                            ) : b.paymentStatus === 'refunded' ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">Đã hoàn tiền</span>
+                            ) : effectiveStatus === 'canceled' ? (
+                              <span className="text-[var(--text-muted)]">Chưa thanh toán</span>
+                            ) : (
+                              <span className="text-amber-600 dark:text-amber-400">Chờ thanh toán</span>
+                            )}
+                          </span>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Schedule (3-Column Timeline from BookingPage) & Vehicle Thumbnail Box */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center justify-between gap-2">
+                      <div className="border-t border-[var(--border-main)]/60 my-2.5" />
+
+                      {/* Bottom 2-Column Grid: Thời gian & Vị trí / Xe */}
+                      <div className="grid grid-cols-2 gap-3 sm:gap-6">
                         <div className="min-w-0">
-                          <span className="text-[10px] text-[var(--text-muted)] block">Nhận chỗ</span>
-                          <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] block whitespace-nowrap">
-                            {startDayLabel}
-                          </span>
-                          <span className="text-[10px] text-[var(--text-muted)] block tabular-nums">
-                            Từ {b.startTime || '--:--'}
-                          </span>
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1 flex-wrap">
+                            <span>Thời gian</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="normal-case tabular-nums">{durationLabel}</span>
+                            {isMonthly && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="normal-case">Vé tháng</span>
+                              </>
+                            )}
+                          </div>
+                          <div className="mt-1 space-y-0.5 text-xs font-medium tabular-nums">
+                            <div className="flex items-baseline gap-1.5 min-w-0">
+                              <span className="text-[var(--text-muted)] w-7 shrink-0">Vào:</span>
+                              <span className="text-[var(--text-main)] truncate">
+                                {startTimeDisplay}
+                              </span>
+                            </div>
+                            <div className="flex items-baseline gap-1.5 min-w-0">
+                              <span className="text-[var(--text-muted)] w-7 shrink-0">Ra:</span>
+                              <span className="text-[var(--text-main)] truncate">
+                                {endTimeDisplay}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex flex-col items-center justify-center shrink-0 px-1">
-                          <span className="text-[10px] text-[var(--text-muted)] font-medium whitespace-nowrap tabular-nums">
-                            {durationLabel}
-                          </span>
-                          <ArrowRight className="size-3.5 text-[var(--text-main)] mt-0.5" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0 text-right">
-                          <span className="text-[10px] text-[var(--text-muted)] block">Rời bãi</span>
-                          <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] block whitespace-nowrap">
-                            {endDayLabel}
-                          </span>
-                          <span className="text-[10px] text-[var(--text-muted)] block tabular-nums">
-                            Trước {b.endTime || '--:--'}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-xl overflow-hidden border border-[var(--border-main)] bg-[var(--bg-surface)] shrink-0 flex items-center justify-center">
-                          {hasValidVehicleImage ? (
-                            <img
-                              src={rawVehicleImageUrl!}
-                              alt={
-                                resolvedVehicleModel
-                                  ? `${resolvedVehicleModel} (${b.licensePlate})`
-                                  : `Ảnh xe ${b.licensePlate}`
-                              }
-                              onError={() =>
-                                setFailedVehicleImages((prev) => ({ ...prev, [b.id]: true }))
-                              }
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Car className="size-5 text-[var(--text-muted)]" aria-hidden="true" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                              Phương tiện
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                            Vị trí &amp; Xe
+                          </div>
+                          <div className="mt-1 text-xs font-medium text-[var(--text-main)] flex items-center gap-1.5 flex-wrap">
+                            <span>Ô {b.slotCode}</span>
+                            {b.floorName && (
+                              <span className="text-[var(--text-muted)]">
+                                · {b.floorName}
+                              </span>
+                            )}
+                            {isEvSlot && (
+                              <span className="text-blue-600 dark:text-blue-400">
+                                Ô sạc EV
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-xs font-medium text-[var(--text-muted)] flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[var(--text-main)] tabular-nums">
+                              {b.licensePlate}
                             </span>
+                            {resolvedVehicleModel && (
+                              <span className="truncate">{resolvedVehicleModel}</span>
+                            )}
                             {isHybridVehicle ? (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/25 shrink-0">
-                                <Leaf className="size-2.5" />
+                              <span className="text-emerald-600 dark:text-emerald-400">
                                 Hybrid
                               </span>
                             ) : isEvVehicle ? (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25 shrink-0">
-                                <Zap className="size-2.5" />
+                              <span className="text-blue-600 dark:text-blue-400">
                                 Xe điện EV
                               </span>
                             ) : null}
                           </div>
-                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] font-sans tabular-nums font-bold text-xs text-[var(--text-main)] shrink-0">
-                              {b.licensePlate}
-                            </span>
-                            {resolvedVehicleModel && (
-                              <span className="text-xs text-[var(--text-muted)] truncate">
-                                {resolvedVehicleModel}
-                              </span>
-                            )}
-                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Card Footer: Bottom-Left Small Booking Code + Policy Hint & Bottom-Right Actions */}
-                  <div className="px-4 sm:px-5 py-2.5 bg-[var(--bg-surface-2)]/40 border-t border-[var(--border-main)] flex items-center justify-between gap-2.5 flex-wrap">
+                  {/* Compact Footer: Booking Code + Policy + Clean Actions */}
+                  <div className="px-3.5 sm:px-4 py-2.5 border-t border-[var(--border-main)]/60 flex items-center justify-between gap-2.5 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap min-w-0 text-[11px]">
                       <div className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                         <span>Mã:</span>
-                        <span className="font-sans tabular-nums font-semibold text-[11px] text-[var(--text-main)]">
+                        <span className="font-sans tabular-nums font-medium text-[11px] text-[var(--text-main)]">
                           {b.bookingCode}
                         </span>
                         <button
@@ -1184,12 +1107,23 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                         </button>
                       </div>
 
+                      {(b.peakSurcharge ?? 0) > 0 && (
+                        <>
+                          <span className="text-[var(--border-strong)] hidden sm:inline" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="text-[var(--text-muted)]">
+                            Đã gồm phụ thu giờ cao điểm {(b.peakSurcharge ?? 0).toLocaleString('vi-VN')} ₫
+                          </span>
+                        </>
+                      )}
+
                       {hasPolicyHint && (
                         <>
                           <span className="text-[var(--border-strong)] hidden sm:inline" aria-hidden="true">
                             ·
                           </span>
-                          <div className="font-medium">
+                          <span>
                             {canCancelPaid && refundPercent === 100 ? (
                               <span className="text-emerald-600 dark:text-emerald-400">
                                 Hoàn 100% nếu huỷ sớm trước 1h
@@ -1203,24 +1137,23 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
                                 Sử dụng mã QR hoặc biển số khi ra bãi
                               </span>
                             ) : null}
-                          </div>
+                          </span>
                         </>
                       )}
                     </div>
 
                     <div
-                      className="inline-flex items-center justify-end flex-wrap gap-1.5"
+                      className="inline-flex items-center justify-end flex-wrap gap-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
                         type="button"
                         onClick={() => setDetailTarget(b)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap border bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] border-[var(--border-main)]"
+                        className="h-8 px-3.5 rounded-lg text-xs font-medium border border-[var(--border-main)] bg-transparent hover:bg-[var(--bg-surface-2)] text-[var(--text-main)] transition-colors inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
                         aria-label={`Xem chi tiết ${b.bookingCode}`}
                         title="Xem chi tiết đơn đặt chỗ"
                       >
-                        <Eye className="size-3.5" />
-                        <span>Chi tiết</span>
+                        Chi tiết
                       </button>
                       {renderActionButtons(b, effectiveStatus)}
                     </div>
