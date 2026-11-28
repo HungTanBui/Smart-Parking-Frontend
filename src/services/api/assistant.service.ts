@@ -5,7 +5,8 @@ const TIMEOUT_MS = 300_000;
 const assistantClient = createApiClient(ASSISTANT_URL);
 
 export interface AssistantAction {
-  type: 'navigate' | 'start_navigation' | 'route_map' | 'contact_support' | 'select_slot' | 'open_payment' | string;
+  /** quick_reply: a "Ý bạn là …?" chip; tapping it sends `detail` as the next message. */
+  type: 'navigate' | 'start_navigation' | 'route_map' | 'contact_support' | 'select_slot' | 'open_payment' | 'quick_reply' | string;
   label: string;
   url?: string | null;
   lotId?: number | null;
