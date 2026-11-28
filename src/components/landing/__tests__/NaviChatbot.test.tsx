@@ -199,6 +199,28 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(chat.mock.calls[1][2]).toBeUndefined();
   });
 
+  it('sends the text of a "Ý bạn là" chip and spends the chips once answered', async () => {
+    // Arrange
+    chat.mockResolvedValueOnce(reply({
+      reply: 'Ý bạn là **Bãi đỗ Công viên Tao Đàn · 55C Nguyễn Thị Minh Khai**?',
+      actions: [
+        { type: 'quick_reply', label: 'Bãi đỗ Công viên Tao Đàn · 55C Nguyễn Thị Minh Khai', detail: 'Bãi Tao Đàn còn chỗ không' },
+        { type: 'quick_reply', label: 'Không phải', detail: 'Không phải' },
+      ],
+    })).mockResolvedValueOnce(reply({ reply: 'Còn 12 chỗ.', actions: [] }));
+    render(<NaviChatbot />);
+    act(() => askNavi('Bãi Tao Đần còn chỗ không'));
+    const chip = await screen.findByRole('button', { name: 'Trả lời: Bãi đỗ Công viên Tao Đàn · 55C Nguyễn Thị Minh Khai' });
+
+    // Act
+    fireEvent.click(chip);
+
+    // Assert
+    await waitFor(() => expect(chat).toHaveBeenCalledTimes(2));
+    expect(chat.mock.calls[1][0]).toBe('Bãi Tao Đàn còn chỗ không');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Trả lời: Không phải' })).toBeDisabled());
+  });
+
   it('still opens the chat for a normal question', async () => {
     // Arrange
     chat.mockResolvedValue(reply());
