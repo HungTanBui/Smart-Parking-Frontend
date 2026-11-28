@@ -16,6 +16,7 @@ vi.mock('@/services/voice/naviVoice', () => ({
   unlockAudio: vi.fn(),
 }));
 vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
+vi.mock('../NaviPaymentCard', () => ({ NaviPaymentCard: ({ bookingRef }: { bookingRef: string }) => <div data-testid="payment-card">{bookingRef}</div> }));
 const navigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -281,7 +282,7 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(chat).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the fixed booking history route from the payment button and ignores the action url', async () => {
+  it('pays inside the chat: the card gets the booking code, the chat stays open and the action url is ignored', async () => {
     // Arrange
     navigate.mockReset();
     chat.mockResolvedValue(
@@ -294,12 +295,13 @@ describe('NaviChatbot quiet slot suggestion', () => {
     act(() => askNavi('Đặt chỗ trước giúp mình'));
 
     // Act
-    fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán' }));
+    const card = await screen.findByTestId('payment-card');
 
-    // Assert
-    expect(navigate).toHaveBeenCalledWith('/bookings');
+    // Assert (plan 27/11 GĐ 6: no page change, the chat stays open)
+    expect(card).toHaveTextContent('r-42');
+    expect(navigate).not.toHaveBeenCalled();
     expect(document.querySelector('a[href*="evil.example"]')).toBeNull();
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Trợ lý ảo Navi' })).toBeInTheDocument();
   });
 
   it('lifts the launcher above the lot page bottom bar', () => {
