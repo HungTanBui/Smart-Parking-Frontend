@@ -35,7 +35,7 @@ export const DEFAULT_PARKING_POLICY: LotPolicy = {
     },
     {
       title: 'Chính sách hủy đơn & Hoàn tiền',
-      body: 'Áp dụng cho cả đặt chỗ theo giờ và vé tháng. Hủy trước giờ bắt đầu **hơn 60 phút** sẽ được **hoàn 100% tiền** vào ví SPACEIN (thanh toán tiền mặt hoàn tại quầy). Hủy trong khoảng **15 đến 60 phút** trước giờ bắt đầu vẫn được hủy nhưng **không hoàn tiền (0%)**. **Không thể hủy** trong vòng **15 phút** trước giờ bắt đầu, sau giờ bắt đầu hoặc sau khi xe đã vào bãi.',
+      body: 'Áp dụng cho cả đặt chỗ theo giờ và vé tháng. Hủy trước giờ bắt đầu **hơn 60 phút** sẽ được **hoàn 100% tiền** vào ví SPACEIN. Hủy trong khoảng **15 đến 60 phút** trước giờ bắt đầu vẫn được hủy nhưng **không hoàn tiền (0%)**. **Không thể hủy** trong vòng **15 phút** trước giờ bắt đầu, sau giờ bắt đầu hoặc sau khi xe đã vào bãi.',
     },
     {
       title: 'Tính năng Khóa xe thông minh (Lock Vehicle)',

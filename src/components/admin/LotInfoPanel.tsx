@@ -245,17 +245,9 @@ export const LotInfoPanel: React.FC<LotInfoPanelProps> = ({ lotId, onSaved }) =>
             <div>
               <h4 className="font-bold text-xs sm:text-sm text-[var(--text-main)] flex items-center gap-2">
                 Thông tin bãi đỗ
-                {lot && (
-                  <span
-                    className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]"
-                    title="Mã bãi không đổi được sau khi tạo"
-                  >
-                    {lot.code}
-                  </span>
-                )}
               </h4>
               <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                {canEdit ? 'Lưu là cập nhật toàn bộ thông tin bãi. Mã bãi không đổi được.' : 'Chế độ xem: chỉ chủ bãi được sửa thông tin bãi.'}
+                {canEdit ? 'Lưu là cập nhật toàn bộ thông tin bãi.' : 'Chế độ xem: chỉ chủ bãi được sửa thông tin bãi.'}
               </p>
             </div>
           </div>

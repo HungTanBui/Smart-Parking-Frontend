@@ -40,6 +40,28 @@ describe('assistantService (AAA Pattern)', () => {
       expect(JSON.parse(init.body)).toEqual({ message: 'Chỉ đường', conversationId: 'c1', channel: 'voice', location });
     });
 
+    it('keeps chat and action requests under the same-origin assistant route', async () => {
+      vi.stubEnv('VITE_ASSISTANT_API_URL', '/api/assistant');
+      vi.resetModules();
+      const fetchMock = vi.fn().mockResolvedValue(okJson(null));
+      global.fetch = fetchMock;
+
+      try {
+        const { assistantService: fresh } = await import('../assistant.service');
+        await fresh.chat('hi');
+        await fresh.resolveAction('c1', 'a1', true);
+        await fresh.endConversation('c1');
+
+        expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+          '/api/assistant/chat',
+          '/api/assistant/conversations/c1/actions/a1/confirm',
+          '/api/assistant/conversations/c1',
+        ]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     it('should abort the request when the caller signal is aborted', async () => {
       // Arrange
       const controller = new AbortController();

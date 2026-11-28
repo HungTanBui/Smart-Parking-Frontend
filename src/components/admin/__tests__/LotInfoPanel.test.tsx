@@ -44,11 +44,11 @@ describe('LotInfoPanel', () => {
     useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
   });
 
-  it('loads every field of the lot; the code is shown read-only', async () => {
+  it('loads every field of the lot without exposing the lot code to manager', async () => {
     render(<LotInfoPanel lotId="L" />);
 
     expect(await screen.findByLabelText(/Tên bãi đỗ/)).toHaveValue('Bãi xe Nguyễn Huệ');
-    expect(screen.getByText('bai-xe-nguyen-hue')).toBeInTheDocument();
+    expect(screen.queryByText('bai-xe-nguyen-hue')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Mô tả/)).toHaveValue('Bãi nhiều tầng');
     expect(screen.getByLabelText(/Giờ mở cửa/)).toHaveValue('06:00');
     expect(screen.getByLabelText(/Điện thoại liên hệ/)).toHaveValue('0901234567');

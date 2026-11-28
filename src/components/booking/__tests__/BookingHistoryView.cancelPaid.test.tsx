@@ -50,20 +50,27 @@ const load = (items: BookingReservation[], totalCount = items.length, page = 1, 
 describe('BookingHistoryView paid-booking cancellation', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.clearAllMocks();
     useUserStore.setState({ isLoggedIn: true, role: 'user' });
   });
 
-  it('cancels a booking more than 1h ahead with a 100% refund note', async () => {
+  it('cancels a booking more than 1h ahead with a 100% wallet refund toast without duplicating an inline banner', async () => {
     const list = load([mk()]);
     const cancel = vi.spyOn(bookingService, 'cancelBooking').mockResolvedValue(mk());
     render(<BookingHistoryView onContinuePayment={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Huỷ vé RES-1' }));
-    expect(screen.getByRole('dialog', { name: /Huỷ vé RES-1/ }).textContent).toMatch(/hoàn 100%/);
-    screen.getByRole('button', { name: 'Xác nhận huỷ vé' }).focus();
+    const dialog = screen.getByRole('dialog', { name: /Huỷ vé RES-1/ });
+    expect(dialog.textContent).toMatch(/hoàn 100% vào ví SPACEIN/);
+    expect(dialog.textContent).not.toMatch(/tại quầy/i);
+    const confirmBtn = screen.getByRole('button', { name: 'Xác nhận huỷ vé' });
+    expect(confirmBtn.className).toContain('bg-rose-600');
+    expect(confirmBtn.className).toContain('text-white');
+    confirmBtn.focus();
     expect(document.activeElement?.tagName).toBe('BUTTON');
     fireEvent.click(document.activeElement as HTMLElement);
     await waitFor(() => expect(cancel).toHaveBeenCalledWith('b1'));
-    expect((await screen.findByRole('status')).textContent).toMatch(/hoàn vào ví/);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/hoàn vào ví SPACEIN/)));
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(1));
   });
@@ -75,7 +82,8 @@ describe('BookingHistoryView paid-booking cancellation', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Huỷ vé RES-1' }));
     expect(screen.getByRole('dialog').textContent).toMatch(/không được hoàn tiền \(0%\)/);
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
-    expect((await screen.findByRole('status')).textContent).toMatch(/không được hoàn tiền/);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/không được hoàn tiền/)));
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('shows the API error when the window already started', async () => {
@@ -334,7 +342,7 @@ describe('BookingHistoryView status-based actions and modals', () => {
     expect(screen.getByText('RES-F-PEND')).toBeDefined();
   });
 
-  it('uses getMyBookingSummary for KPI totals and reports Wallet vs CashCounter cancel settlement', async () => {
+  it('uses getMyBookingSummary for KPI totals and reports SPACEIN wallet cancel settlement via Sonner only', async () => {
     const fetchWallet = vi.fn().mockResolvedValue(undefined);
     const fetchTransactions = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(useWalletStore, 'getState').mockReturnValue({
@@ -387,19 +395,30 @@ describe('BookingHistoryView status-based actions and modals', () => {
     render(<BookingHistoryView onContinuePayment={vi.fn()} />);
 
     await screen.findByText('RES-WALLET');
-    expect(screen.getByText('12')).toBeDefined();
-    expect(screen.getByText('4')).toBeDefined(); // 3 confirmed + 1 active
-    expect(screen.getByText('6')).toBeDefined(); // 4 expired + 2 cancelled
+    const statusTabs = screen.getByRole('navigation', { name: 'Trạng thái đặt chỗ' });
+    expect(screen.queryByText('Thống kê đặt chỗ')).toBeNull();
+    expect(within(within(statusTabs).getByRole('button', { name: 'Tất cả' })).getByText('12')).toBeDefined();
+    expect(within(within(statusTabs).getByRole('button', { name: 'Chờ thanh toán' })).getByText('2')).toBeDefined();
+    expect(within(within(statusTabs).getByRole('button', { name: 'Chờ gửi xe' })).getByText('3')).toBeDefined();
+    expect(within(within(statusTabs).getByRole('button', { name: 'Đang hoạt động' })).getByText('1')).toBeDefined();
+    expect(within(within(statusTabs).getByRole('button', { name: 'Hết hạn' })).getByText('4')).toBeDefined();
+    expect(within(within(statusTabs).getByRole('button', { name: 'Đã hủy' })).getByText('2')).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Huỷ vé RES-WALLET' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
-    expect((await screen.findByRole('status')).textContent).toMatch(/70\.000 đ đã được hoàn vào ví SPACEIN/);
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/70\.000 đ đã được hoàn vào ví SPACEIN/))
+    );
+    expect(screen.queryByRole('status')).toBeNull();
     expect(fetchWallet).toHaveBeenCalledTimes(1);
     expect(fetchTransactions).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Huỷ vé RES-CASH' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
-    expect((await screen.findByRole('status')).textContent).toMatch(/hoàn tiền mặt 90\.000 đ tại quầy/);
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/90\.000 đ đã được hoàn vào ví SPACEIN/))
+    );
+    expect(screen.queryByRole('status')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Đang hoạt động' }));
     await waitFor(() =>
@@ -436,7 +455,7 @@ describe('BookingHistoryView status-based actions and modals', () => {
     expect(getPayRef.mock.calls[1][0]).toBe('RES-P-1');
   });
 
-  it('splits layout into left history region and right stats/sort sidebar, reorders by sort, and resets filters', async () => {
+  it('places search + sort horizontally on top, shows Shopee status tabs without sidebar stats, and resets filters', async () => {
     const listSpy = load([
       mk({ id: 's1', bookingCode: 'RES-MID', totalFee: 50000 }),
       mk({ id: 's2', bookingCode: 'RES-LOW', totalFee: 20000 }),
@@ -446,17 +465,18 @@ describe('BookingHistoryView status-based actions and modals', () => {
     render(<BookingHistoryView onContinuePayment={vi.fn()} />);
 
     const listRegion = await screen.findByRole('region', { name: 'Danh sách lịch sử đặt chỗ' });
-    const sidebar = screen.getByRole('complementary', { name: 'Thống kê và bộ lọc đặt chỗ' });
+    const toolbar = screen.getByRole('region', { name: 'Tìm kiếm và sắp xếp đặt chỗ' });
+    const statusTabs = screen.getByRole('navigation', { name: 'Trạng thái đặt chỗ' });
 
-    expect(within(sidebar).getByText('Thống kê đặt chỗ')).toBeDefined();
-    expect(within(sidebar).getByText('Bộ lọc & Sắp xếp')).toBeDefined();
+    expect(screen.queryByText('Thống kê đặt chỗ')).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
     expect(within(listRegion).getAllByRole('article').map((el) => el.textContent)).toEqual([
       expect.stringContaining('RES-MID'),
       expect.stringContaining('RES-LOW'),
       expect.stringContaining('RES-HIGH'),
     ]);
 
-    const sortSelect = within(sidebar).getByRole('combobox', {
+    const sortSelect = within(toolbar).getByRole('combobox', {
       name: 'Sắp xếp lịch sử đặt chỗ',
     }) as HTMLSelectElement;
 
@@ -474,25 +494,76 @@ describe('BookingHistoryView status-based actions and modals', () => {
       expect.stringContaining('RES-HIGH'),
     ]);
 
-    const searchInput = within(sidebar).getByPlaceholderText(
+    const searchInput = within(toolbar).getByPlaceholderText(
       'Tìm theo mã đặt chỗ, ô đỗ, biển số xe...'
     ) as HTMLInputElement;
     fireEvent.change(searchInput, { target: { value: 'RES-HIGH' } });
-    fireEvent.click(within(sidebar).getByRole('button', { name: 'Chờ gửi xe' }));
+    fireEvent.click(within(statusTabs).getByRole('button', { name: 'Chờ gửi xe' }));
 
-    const resetBtn = within(sidebar).getByRole('button', { name: 'Đặt lại bộ lọc' });
+    const resetBtn = within(toolbar).getByRole('button', { name: 'Đặt lại bộ lọc' });
     fireEvent.click(resetBtn);
 
     expect(sortSelect.value).toBe('newest');
     expect(searchInput.value).toBe('');
     expect(
-      within(sidebar).getByRole('button', { name: 'Tất cả' }).getAttribute('aria-pressed')
+      within(statusTabs).getByRole('button', { name: 'Tất cả' }).getAttribute('aria-pressed')
     ).toBe('true');
     await waitFor(() =>
       expect(listSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({ status: 'all', search: '', page: 1 })
       )
     );
+  });
+
+  it('renders booking code compactly in bottom footer, vehicle thumbnail image, and 3-column timeline schedule', async () => {
+    load([
+      mk({
+        id: 'card-1',
+        bookingCode: 'RES-THM',
+        lotName: 'Bãi Trung Tâm',
+        licensePlate: '51A-123.45',
+        startDate: '2030-05-10',
+        startTime: '08:00',
+        endDate: '2030-05-10',
+        endTime: '11:00',
+        durationHours: 3,
+      }),
+    ]);
+    const imageSpy = vi
+      .spyOn(vehicleService, 'getVehicleImageBlobUrl')
+      .mockResolvedValue('blob:http://localhost/car-1');
+
+    render(
+      <BookingHistoryView
+        onContinuePayment={vi.fn()}
+        vehicles={[
+          {
+            id: 'veh-1',
+            userId: 'u1',
+            licensePlate: '51A-123.45',
+            brand: 'Mazda',
+            model: 'CX-5',
+            type: 'gas/oil',
+            hasImage: true,
+            imageUrl: '/api/vehicles/veh-1/image',
+          } as any,
+        ]}
+      />
+    );
+
+    const codeNode = await screen.findByText('RES-THM');
+    expect(codeNode.className).toContain('text-[11px]');
+
+    const card = codeNode.closest('article')!;
+    expect(within(card).getByText('Nhận chỗ')).toBeDefined();
+    expect(within(card).getByText('Rời bãi')).toBeDefined();
+    expect(within(card).getByText('Từ 08:00')).toBeDefined();
+    expect(within(card).getByText('Trước 11:00')).toBeDefined();
+    expect(within(card).getByText('3 giờ')).toBeDefined();
+
+    const thumb = await within(card).findByRole('img', { name: 'Mazda CX-5 (51A-123.45)' });
+    expect(imageSpy).toHaveBeenCalledWith('veh-1');
+    expect(thumb.getAttribute('src')).toBe('blob:http://localhost/car-1');
   });
 });
 
@@ -612,7 +683,7 @@ describe('BookingHistoryView extended flows and edge cases', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Hủy đặt chỗ RES-UNPAID-1' }));
     expect(screen.getByRole('dialog', { name: /Huỷ đặt chỗ RES-UNPAID-1/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Giữ lại' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Hủy đặt chỗ RES-UNPAID-1' }));
@@ -624,7 +695,7 @@ describe('BookingHistoryView extended flows and edge cases', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ đặt chỗ' }));
     await waitFor(() => expect(clearPending).toHaveBeenCalledTimes(1));
-    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('hoàn tiền mặt 20.000 đ tại quầy'));
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('20.000 đ đã được hoàn vào ví SPACEIN'));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Hủy đặt chỗ RES-UNPAID-2' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ đặt chỗ' }));
@@ -757,9 +828,10 @@ describe('BookingHistoryView extended flows and edge cases', () => {
       expect(await screen.findByText('Không thể hủy vé.')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Xác nhận huỷ vé' }));
-      expect((await screen.findByRole('status')).textContent).toMatch(/vào ví và quầy thu ngân/);
-      fireEvent.click(screen.getByRole('button', { name: 'Đóng thông báo' }));
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/1\.200\.000 đ đã được hoàn vào ví SPACEIN/))
+      );
+      expect(screen.queryByRole('status')).toBeNull();
 
       // Open detail modals for enriched vehicle models (brand+model and nickname fallback)
       vi.spyOn(bookingService, 'getBookingById').mockResolvedValue(null as any);
