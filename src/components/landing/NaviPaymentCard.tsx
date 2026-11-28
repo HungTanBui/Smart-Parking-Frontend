@@ -7,9 +7,11 @@ import type { BookingReservation } from '@/domain/entities/booking.entity';
 import { CheckoutPaymentMethods, type CheckoutPaymentMethod } from '@/components/booking/CheckoutPaymentMethods';
 
 const POLL_MS = 4000;
+const POLL_LIMIT_MS = 15 * 60_000;   // the hold lasts 15 minutes; after that the user checks again by hand
+const PAY_HOSTS = [/(^|\.)payos\.vn$/, /(^|\.)vnpayment\.vn$/, /(^|\.)vnpay\.vn$/];
 const PAID: ReadonlySet<string> = new Set(['confirmed', 'active', 'completed']);
 
-type Phase = 'loading' | 'ready' | 'paying' | 'waiting' | 'paid' | 'error';
+type Phase = 'loading' | 'ready' | 'paying' | 'waiting' | 'stale' | 'paid' | 'error';
 
 interface NaviPaymentCardProps {
   /** Booking code (or id) from Navi's open_payment action. The amount is always read from the Backend, never from the reply. */
@@ -59,7 +61,10 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
       .then((b) => {
         if (!alive) return;
         if (!b) { setPhase('error'); setMessage('Không tìm thấy đơn đặt chỗ này trong tài khoản của bạn.'); return; }
-        if (!settle(b)) setPhase('ready');
+        if (settle(b)) return;
+        // Only a hold still waiting for payment can be paid: a cancelled or expired one must never be charged
+        if (b.status && b.status !== 'pending_payment') { setPhase('error'); setMessage('Đơn này không còn chờ thanh toán.'); return; }
+        setPhase('ready');
       })
       .catch(() => { if (alive) { setPhase('error'); setMessage('Chưa tải được đơn đặt chỗ. Bạn thử lại sau nhé.'); } });
     return () => { alive = false; };
@@ -69,9 +74,10 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
   useEffect(() => {
     if (phase !== 'waiting') return;
     const timer = window.setInterval(() => { void load().then(settle).catch(() => undefined); }, POLL_MS);
+    const stop = window.setTimeout(() => setPhase('stale'), POLL_LIMIT_MS);
     const onFocus = () => { void load().then(settle).catch(() => undefined); };
     window.addEventListener('focus', onFocus);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+    return () => { window.clearInterval(timer); window.clearTimeout(stop); window.removeEventListener('focus', onFocus); };
   }, [phase, load, settle]);
 
   if (phase === 'loading') {
@@ -100,6 +106,9 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
     setPhase('paying');
     setMessage(null);
     try {
+      // Paid meanwhile (another card, another tab)? Never charge twice
+      const latest = await load();
+      if (settle(latest)) return;
       if (method === 'wallet') {
         const res = await pay({
           amount,
@@ -130,7 +139,7 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
           returnUrl: `${window.location.origin}/payment/payos-return`,
           cancelUrl: `${window.location.origin}/payment/payos-return?status=CANCELLED`,
         });
-      const url = res.data?.paymentUrl;
+      const url = safePaymentUrl(res.data?.paymentUrl);
       if (!res.success || !url) { setPhase('ready'); setMessage(res.message || 'Chưa tạo được liên kết thanh toán.'); return; }
       // A new tab keeps the chat open; the card watches the booking until it is paid
       window.open(url, '_blank', 'noopener,noreferrer');
@@ -140,6 +149,15 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
       setMessage('Chưa thanh toán được. Bạn thử lại nhé.');
     }
   };
+
+  if (phase === 'stale') {
+    return (
+      <button type="button" onClick={() => { void load().then((b) => { if (!settle(b)) setPhase('waiting'); }); }}
+        className="mt-2.5 px-3 py-1.5 rounded-lg border border-[var(--border-main)] text-xs font-semibold cursor-pointer">
+        Kiểm tra lại thanh toán
+      </button>
+    );
+  }
 
   return (
     <form
@@ -178,4 +196,14 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
       )}
     </form>
   );
+}
+
+/** Only an https page of PayOS or VNPay is opened: a misconfigured or tampered response must not open anything else. */
+function safePaymentUrl(raw?: string | null): string | null {
+  try {
+    const url = new URL(raw ?? '');
+    return url.protocol === 'https:' && PAY_HOSTS.some((h) => h.test(url.hostname)) ? url.href : null;
+  } catch {
+    return null;
+  }
 }

@@ -31,6 +31,7 @@ describe('NaviPaymentCard', () => {
     // Arrange
     vi.mocked(bookingService.getMyBookings)
       .mockResolvedValueOnce({ items: [booking('pending_payment')] } as never)
+      .mockResolvedValueOnce({ items: [booking('pending_payment')] } as never)   // re-checked right before paying
       .mockResolvedValueOnce({ items: [booking('confirmed', 'paid')] } as never);
     pay.mockResolvedValue({ success: true });
     const onPaid = vi.fn();
@@ -73,6 +74,25 @@ describe('NaviPaymentCard', () => {
     // Assert
     await waitFor(() => expect(open).toHaveBeenCalledWith('https://pay.payos.vn/x', '_blank', 'noopener,noreferrer'));
     expect(screen.getByRole('status')).toHaveTextContent('Đang chờ hệ thống xác nhận thanh toán');
+  });
+
+  it('never offers to pay a cancelled or expired hold', async () => {
+    vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('cancelled')] } as never);
+    render(<NaviPaymentCard bookingRef="RES-1" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Đơn này không còn chờ thanh toán.');
+    expect(screen.queryByRole('button', { name: /Thanh toán/ })).not.toBeInTheDocument();
+  });
+
+  it('opens no page that is not PayOS or VNPay over https', async () => {
+    vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('pending_payment')] } as never);
+    vi.mocked(paymentService.createPayosPaymentUrl).mockResolvedValue({ success: true, data: { paymentUrl: 'https://evil.example/pay' } } as never);
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    open.mockClear();
+    render(<NaviPaymentCard bookingRef="RES-1" />);
+    fireEvent.click(await screen.findByLabelText('VietQR (PayOS)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Thanh toán 46.000đ' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('says so when the booking is not the user\'s', async () => {
