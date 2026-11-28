@@ -162,9 +162,19 @@ const derivePendingBookingBreakdown = (
   quote: ReservationQuote | null,
   localOvernightFee: number
 ): ServerPriceBreakdown => {
-  const totalFee = Math.max(0, booking.totalFee);
-  const peakSurcharge = Math.min(totalFee, Math.max(0, booking.peakSurcharge ?? 0));
-  if (quote && quote.totalAmount === totalFee && quote.peakSurcharge === peakSurcharge) {
+  const discountAmount =
+    booking.voucherCode && (booking.discountAmount ?? 0) > 0
+      ? Math.max(0, booking.discountAmount ?? 0)
+      : 0;
+  const netTotalFee = Math.max(0, booking.totalFee);
+  const grossFee = Math.max(
+    netTotalFee,
+    typeof booking.originalFee === 'number' && Number.isFinite(booking.originalFee)
+      ? Math.max(0, booking.originalFee)
+      : netTotalFee + discountAmount
+  );
+  const peakSurcharge = Math.min(grossFee, Math.max(0, booking.peakSurcharge ?? 0));
+  if (quote && quote.totalAmount === grossFee && quote.peakSurcharge === peakSurcharge) {
     return {
       baseAmount: quote.baseAmount,
       overnightAmount: quote.overnightAmount,
@@ -174,9 +184,20 @@ const derivePendingBookingBreakdown = (
       peakMinutes: quote.peakMinutes,
     };
   }
-  const overnightAmount = Math.min(totalFee - peakSurcharge, Math.max(0, quote?.overnightAmount ?? localOvernightFee));
+  const rawOvernight =
+    typeof booking.overnightAmount === 'number' && Number.isFinite(booking.overnightAmount)
+      ? Math.max(0, booking.overnightAmount)
+      : Math.max(0, quote?.overnightAmount ?? localOvernightFee);
+  const overnightAmount = Math.min(grossFee - peakSurcharge, rawOvernight);
+  const baseAmount =
+    typeof booking.baseAmount === 'number' &&
+    Number.isFinite(booking.baseAmount) &&
+    booking.baseAmount >= 0 &&
+    booking.baseAmount + overnightAmount + peakSurcharge === grossFee
+      ? booking.baseAmount
+      : Math.max(0, grossFee - peakSurcharge - overnightAmount);
   return {
-    baseAmount: totalFee - peakSurcharge - overnightAmount,
+    baseAmount,
     overnightAmount,
     peakSurcharge,
     peakLines: [],
@@ -328,7 +349,6 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
   const [isExitConfirmOpen, setIsExitConfirmOpen] = useState<boolean>(false);
   const [isCancelingPending, setIsCancelingPending] = useState<boolean>(false);
   const [isPriceDetailExpanded, setIsPriceDetailExpanded] = useState<boolean>(true);
-  const [isStep2PriceExpanded, setIsStep2PriceExpanded] = useState<boolean>(false);
 
   // The reservation hold starts only after the backend creates the booking.
   const [countdownSeconds, setCountdownSeconds] = useState<number>(15 * 60);
@@ -1131,10 +1151,25 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
     }
   }, [isVoucherModalOpen, fetchVouchers]);
 
-  const displayedTotalFee = pendingPaymentBooking?.totalFee ?? displayedQuote?.totalAmount ?? fees.totalFee;
+  const isBookingLocked = Boolean(pendingPaymentBooking);
+  const lockedBookingVoucherCode =
+    pendingPaymentBooking?.voucherCode && (pendingPaymentBooking.discountAmount ?? 0) > 0
+      ? pendingPaymentBooking.voucherCode
+      : null;
+  const lockedBookingDiscountAmount = lockedBookingVoucherCode
+    ? Math.max(0, pendingPaymentBooking?.discountAmount ?? 0)
+    : 0;
+  const displayedGrossFee = pendingPaymentBooking
+    ? Math.max(
+        Math.max(0, pendingPaymentBooking.totalFee),
+        typeof pendingPaymentBooking.originalFee === 'number' && Number.isFinite(pendingPaymentBooking.originalFee)
+          ? Math.max(0, pendingPaymentBooking.originalFee)
+          : Math.max(0, pendingPaymentBooking.totalFee) + lockedBookingDiscountAmount
+      )
+    : (displayedQuote?.totalAmount ?? fees.totalFee);
   const voucherCtx = useMemo(
-    () => ({ subtotal: displayedTotalFee, lotId, lotName, paymentMethod }),
-    [displayedTotalFee, lotId, lotName, paymentMethod]
+    () => ({ subtotal: displayedGrossFee, lotId, lotName, paymentMethod }),
+    [displayedGrossFee, lotId, lotName, paymentMethod]
   );
   const accountRedeemedVouchers = useMemo<ParkingVoucher[]>(() => {
     if (!Array.isArray(vouchers)) return [];
@@ -1156,6 +1191,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
   );
   const selectedVoucher: ParkingVoucher | null =
     selectedVoucherEntry && selectedVoucherEntry.evalResult.eligible ? selectedVoucherEntry.voucher : null;
+  const activeVoucherCode = lockedBookingVoucherCode ?? selectedVoucher?.code ?? null;
   const showQuoteFallbackNote = !pendingPaymentBooking && isQuoteFailed;
   const showQuoteInvalidNote = !pendingPaymentBooking && Boolean(quoteInvalidReason);
   // A quote for the current inputs is loading: the total is labelled as not final and Tiếp tục waits for it.
@@ -1164,21 +1200,34 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
   const isBreakdownStale = isTotalUpdating && Boolean(displayedQuote);
   // A rejected or locally invalid window (e.g. over 24h) has no price, so the estimate must not be shown.
   const hasNoValidTotal = showQuoteInvalidNote || (!pendingPaymentBooking && Boolean(timeErrorNotice));
-  const voucherDiscountAmount =
-    !hasNoValidTotal && selectedVoucherEntry?.evalResult.eligible
+  const voucherDiscountAmount = lockedBookingVoucherCode
+    ? lockedBookingDiscountAmount
+    : !hasNoValidTotal && selectedVoucherEntry?.evalResult.eligible
       ? selectedVoucherEntry.evalResult.discountAmount
       : 0;
-  const payableTotalFee = Math.max(0, displayedTotalFee - voucherDiscountAmount);
+  const payableTotalFee =
+    lockedBookingVoucherCode && pendingPaymentBooking
+      ? Math.max(0, pendingPaymentBooking.totalFee)
+      : Math.max(0, displayedGrossFee - voucherDiscountAmount);
   const formattedDisplayedTotal = `${payableTotalFee.toLocaleString('vi-VN')} VND`;
   const totalAmountText = hasNoValidTotal ? '—' : formattedDisplayedTotal;
 
   const handleSelectPaymentMethod = (nextMethod: 'payos' | 'wallet' | 'vnpay') => {
+    if (lockedBookingVoucherCode) {
+      if (lockedBookingVoucherCode.toUpperCase() === 'VNPAY5K' && nextMethod !== 'wallet') {
+        toast.info('Voucher VNPAY5K đã áp dụng cho đơn này chỉ hỗ trợ thanh toán bằng Ví SPACEIN.');
+        return;
+      }
+      setPaymentMethod(nextMethod);
+      return;
+    }
+
     setPaymentMethod(nextMethod);
     if (selectedVoucherCode) {
       const targetVoucher = allAccountVouchers.find((v) => v.code === selectedVoucherCode);
       if (targetVoucher) {
         const nextEval = evaluateParkingVoucher(targetVoucher, {
-          subtotal: displayedTotalFee,
+          subtotal: displayedGrossFee,
           lotId,
           lotName,
           paymentMethod: nextMethod,
@@ -1312,7 +1361,8 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
     }
 
     // The amount on screen at the press; a booking that costs more is never paid without a second press.
-    const shownTotal = displayedTotalFee;
+    const isCreatingNewBooking = !pendingPaymentBooking;
+    const shownPayableTotal = payableTotalFee;
     setPriceChange(null);
     setIsSubmitting(true);
     try {
@@ -1369,19 +1419,6 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
         return next;
       }, { replace: true });
 
-      const serverGrossFee = booking.originalFee ?? booking.totalFee;
-      if (serverGrossFee > shownTotal) {
-        // The booking holds the place; the screen now shows its higher total and the customer confirms by pressing again.
-        // A lower or equal total is paid at once: the customer never pays more than they saw.
-        setPriceChange({
-          bookingId: booking.id,
-          from: shownTotal,
-          to: serverGrossFee,
-          includesPeak: (booking.peakSurcharge ?? 0) > 0,
-        });
-        return;
-      }
-
       const serverAppliedVoucher = Boolean(booking.voucherCode && (booking.discountAmount ?? 0) > 0);
       const appliedDiscount = !serverAppliedVoucher && selectedVoucher
         ? evaluateParkingVoucher(selectedVoucher, {
@@ -1394,6 +1431,20 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
       const finalPayableAmount = serverAppliedVoucher
         ? booking.totalFee
         : Math.max(0, booking.totalFee - appliedDiscount);
+
+      if (isCreatingNewBooking && finalPayableAmount > shownPayableTotal) {
+        // The booking holds the place; the screen now shows its higher total and the customer confirms by pressing again.
+        // A lower or equal total is paid at once: the customer never pays more than they saw.
+        setPriceChange({
+          bookingId: booking.id,
+          from: shownPayableTotal,
+          to: finalPayableAmount,
+          includesPeak: (booking.peakSurcharge ?? 0) > 0,
+        });
+        return;
+      }
+
+      const appliedVoucherCodeForPay = (serverAppliedVoucher ? booking.voucherCode : selectedVoucher?.code) ?? null;
 
       if (paymentMethod === 'wallet') {
         if ((wallet?.balance ?? 0) < finalPayableAmount) {
@@ -1411,7 +1462,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
           amount: finalPayableAmount,
           orderReferenceId: booking.id,
           title: 'Đặt trước chỗ đỗ xe',
-          description: `Thanh toán giữ chỗ ${booking.slotCode} tại ${lotName}${selectedVoucher ? ` (Voucher ${selectedVoucher.code})` : ''}`,
+          description: `Thanh toán giữ chỗ ${booking.slotCode} tại ${lotName}${appliedVoucherCodeForPay ? ` (Voucher ${appliedVoucherCodeForPay})` : ''}`,
           lotName,
           plateNumber: booking.licensePlate,
           pin: walletPin.trim() || undefined,
@@ -1423,8 +1474,11 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
           return;
         }
 
-        if (selectedVoucher?.source === 'redeemed') {
-          void markVoucherUsed?.(selectedVoucher.code, booking.id);
+        if (
+          selectedVoucher?.source === 'redeemed' ||
+          (serverAppliedVoucher && booking.voucherCode && /^SP(5|10|20)K-/i.test(booking.voucherCode))
+        ) {
+          void markVoucherUsed?.(booking.voucherCode || selectedVoucher!.code, booking.id);
         }
 
         if (payRes.transaction?.status === 'pending') {
@@ -1567,7 +1621,8 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
 
     const remainingSeconds = getRemainingHoldSeconds(booking);
     setCountdownSeconds(remainingSeconds);
-    setPaymentMethod('payos');
+    setSelectedVoucherCode(booking.voucherCode || null);
+    setPaymentMethod(booking.voucherCode?.toUpperCase() === 'VNPAY5K' ? 'wallet' : 'payos');
     setCurrentStep(2);
     usePendingBookingStore.getState().setPendingBooking(booking);
   }, []);
@@ -1773,7 +1828,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
       ) : (
         <div className="flex justify-between items-start text-[var(--text-muted)]">
           <span>Vé tháng (30 ngày):</span>
-          <span className="tabular-nums">{fees.estimatedParkingFee.toLocaleString('vi-VN')} VND</span>
+          <span className="tabular-nums">{(pendingPaymentBooking ? displayedGrossFee : fees.estimatedParkingFee).toLocaleString('vi-VN')} VND</span>
         </div>
       )}
 
@@ -1805,15 +1860,26 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
       )}
 
       {bookingType === 'hourly' && priceTimeline && <PriceTimeline model={priceTimeline} />}
-      {voucherDiscountAmount > 0 && selectedVoucher && (
-        <div
-          data-testid="booking-voucher-discount-row"
-          className="flex justify-between items-center gap-3 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 pt-1 border-t border-dashed border-[var(--border-main)]"
-        >
-          <span>Ưu đãi voucher ({selectedVoucher.code}):</span>
-          <span className="tabular-nums whitespace-nowrap">
-            -{voucherDiscountAmount.toLocaleString('vi-VN')} VND
-          </span>
+      {voucherDiscountAmount > 0 && activeVoucherCode && (
+        <div className="pt-1.5 border-t border-dashed border-[var(--border-main)] space-y-1.5">
+          <div
+            data-testid="booking-subtotal-amount"
+            className="flex justify-between items-center gap-3 text-[11px] text-[var(--text-muted)]"
+          >
+            <span>Tổng tiền:</span>
+            <span className="font-semibold text-[var(--text-main)] tabular-nums whitespace-nowrap">
+              {displayedGrossFee.toLocaleString('vi-VN')} VND
+            </span>
+          </div>
+          <div
+            data-testid="booking-voucher-discount-row"
+            className="flex justify-between items-center gap-3 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
+          >
+            <span>Ưu đãi voucher ({activeVoucherCode}):</span>
+            <span className="tabular-nums whitespace-nowrap">
+              -{voucherDiscountAmount.toLocaleString('vi-VN')} VND
+            </span>
+          </div>
         </div>
       )}
       </>
@@ -1974,25 +2040,21 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
               </button>
             )}
           </div>
-          <div className="text-[11px] text-[var(--text-muted)] flex items-center justify-between gap-2 flex-wrap">
-            {pendingPaymentBooking ? (
-              <>
-                <span>
-                  Mã đặt chỗ: <span className="font-sans tabular-nums font-medium">{pendingPaymentBooking.bookingCode}</span>
+          {pendingPaymentBooking && (
+            <div className="text-[11px] text-[var(--text-muted)] flex items-center justify-between gap-2 flex-wrap">
+              <span>
+                Mã đặt chỗ: <span className="font-sans tabular-nums font-medium">{pendingPaymentBooking.bookingCode}</span>
+              </span>
+              {countdownSeconds > 0 ? (
+                <span className="text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
+                  Giữ chỗ còn {String(Math.floor(countdownSeconds / 60)).padStart(2, '0')}:
+                  {String(countdownSeconds % 60).padStart(2, '0')}
                 </span>
-                {countdownSeconds > 0 ? (
-                  <span className="text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
-                    Giữ chỗ còn {String(Math.floor(countdownSeconds / 60)).padStart(2, '0')}:
-                    {String(countdownSeconds % 60).padStart(2, '0')}
-                  </span>
-                ) : (
-                  <span className="text-rose-500 font-semibold">Đã hết thời gian giữ chỗ</span>
-                )}
-              </>
-            ) : (
-              'Mã đặt chỗ sẽ được cấp khi bắt đầu thanh toán'
-            )}
-          </div>
+              ) : (
+                <span className="text-rose-500 font-semibold">Đã hết thời gian giữ chỗ</span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Card Body: Parking Lot info & Schedule */}
@@ -2070,35 +2132,36 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
           </div>
         </div>
 
-        {/* Card Footer: Total Price & Pay Button */}
+        {/* Card Footer: Price Breakdown -> Subtotal -> Discount -> Final Total -> Pay Button */}
         <div className="p-4 bg-[var(--bg-surface-2)]/30 border-t border-[var(--border-main)] space-y-3">
-          <div className="flex justify-between items-baseline">
-            <span className="font-bold text-xs sm:text-sm text-[var(--text-main)]">Tổng giá tiền</span>
-            <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">
+            <Tag className="size-3.5 text-[var(--primary)]" />
+            <span>Chi tiết thanh toán</span>
+          </div>
+
+          <div id="booking-payment-price-details">
+            {renderPriceBreakdownDetails()}
+          </div>
+
+          <div className="pt-2.5 border-t border-[var(--border-main)] space-y-1">
+            <div className="flex justify-between items-baseline gap-2">
+              <span className="font-bold text-xs sm:text-sm text-[var(--text-main)]">
+                {voucherDiscountAmount > 0 ? 'Tổng tiền sau giảm giá' : 'Tổng thanh toán'}
+              </span>
               <span
                 data-testid="booking-payment-total-amount"
                 className="font-extrabold text-xl text-[var(--checkout-price)] tabular-nums"
               >
                 {pricingUnavailable ? 'Chưa có báo giá' : totalAmountText}
               </span>
-              <button
-                type="button"
-                aria-label={isStep2PriceExpanded ? 'Thu gọn chi tiết giá' : 'Mở chi tiết giá'}
-                aria-expanded={isStep2PriceExpanded}
-                aria-controls="booking-payment-price-details"
-                onClick={() => setIsStep2PriceExpanded((expanded) => !expanded)}
-                className="min-h-9 min-w-9 flex items-center justify-center rounded-md p-1 text-[var(--text-muted)] transition-colors hover:text-[var(--text-main)]"
-              >
-                <ChevronDown className={`size-4 transition-transform ${isStep2PriceExpanded ? 'rotate-180' : ''}`} />
-              </button>
             </div>
+            {renderTotalPendingNote()}
+            {peakReasonText && (
+              <p data-testid="booking-payment-peak-included" className="text-[11px] text-[var(--text-muted)] text-right">
+                {peakReasonText}
+              </p>
+            )}
           </div>
-          {renderTotalPendingNote()}
-          {peakReasonText && (
-            <p data-testid="booking-payment-peak-included" className="text-[11px] text-[var(--text-muted)] text-right">
-              {peakReasonText}
-            </p>
-          )}
           {/* Not a live region: the note takes focus, so a live region would make screen readers read it twice. */}
           <div data-testid="booking-price-change-region">
             {activePriceChange && (
@@ -2114,12 +2177,6 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
             )}
           </div>
           {renderQuoteFallbackNote()}
-          <div
-            id="booking-payment-price-details"
-            className={`border-t border-[var(--border-main)] pt-2.5 ${isStep2PriceExpanded ? '' : 'hidden'}`}
-          >
-            {renderPriceBreakdownDetails()}
-          </div>
 
           <button
             type="button"
@@ -2204,15 +2261,16 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
             {/* Subheader checkout gọn: quay lại bãi + tên bãi + stepper 1·2 */}
             <div className="pb-3 border-b border-[var(--border-main)] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               {/* Lot Name & Address */}
-              <div className="min-w-0 flex items-start gap-2.5">
+              <div className="min-w-0 flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handleAttemptLeaveToLot}
+                  aria-label="Quay lại bãi xe"
                   title="Quay lại bãi xe"
-                  className="mt-0.5 px-2.5 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors cursor-pointer shrink-0 px-1 py-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                 >
-                  <ArrowLeft className="size-3.5" />
-                  <span>Quay lại bãi xe</span>
+                  <ArrowLeft className="size-4 sm:size-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Quay lại bãi xe</span>
                 </button>
                 <div className="min-w-0">
                   <h1 className="font-bold text-sm sm:text-base text-[var(--text-main)] truncate">
@@ -2740,40 +2798,56 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">
-                            {selectedVoucher
-                              ? `Đang áp dụng ${selectedVoucher.code}`
-                              : 'Áp dụng voucher / mã giảm giá của bạn'}
+                            {activeVoucherCode
+                              ? `Đang áp dụng ${activeVoucherCode}`
+                              : isBookingLocked
+                                ? 'Không áp dụng voucher cho đơn này'
+                                : 'Áp dụng voucher / mã giảm giá của bạn'}
                           </div>
                           <div className="text-[11px] text-[var(--text-muted)] truncate">
-                            {selectedVoucher
-                              ? `${selectedVoucher.discount} · Giảm ${voucherDiscountAmount.toLocaleString('vi-VN')} VND vào đơn này`
-                              : `${voucherOptions.filter((v) => v.evalResult.eligible).length}/${voucherOptions.length} voucher khả dụng cho đơn này`}
+                            {activeVoucherCode
+                              ? isBookingLocked
+                                ? `${selectedVoucher ? `${selectedVoucher.discount} · ` : ''}Giảm ${voucherDiscountAmount.toLocaleString('vi-VN')} VND · Đã khóa theo đơn ${pendingPaymentBooking?.bookingCode}`
+                                : `${selectedVoucher?.discount} · Giảm ${voucherDiscountAmount.toLocaleString('vi-VN')} VND vào đơn này`
+                              : isBookingLocked
+                                ? 'Voucher chỉ chọn trước khi tạo đơn giữ chỗ. Hủy giữ chỗ nếu muốn đặt lại với voucher.'
+                                : `${voucherOptions.filter((v) => v.evalResult.eligible).length}/${voucherOptions.length} voucher khả dụng cho đơn này`}
                           </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        {selectedVoucher && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedVoucherCode(null);
-                              toast.info(`Đã bỏ voucher ${selectedVoucher.code}`);
-                            }}
-                            className="min-h-9 px-3 py-1.5 rounded-xl border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] text-xs font-semibold transition-colors cursor-pointer"
-                          >
-                            Bỏ chọn
-                          </button>
+                        {isBookingLocked ? (
+                          activeVoucherCode && (
+                            <span className="px-3 py-1 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] text-xs font-bold">
+                              Đã áp dụng
+                            </span>
+                          )
+                        ) : (
+                          <>
+                            {selectedVoucher && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedVoucherCode(null);
+                                  toast.info(`Đã bỏ voucher ${selectedVoucher.code}`);
+                                }}
+                                className="min-h-9 px-3 py-1.5 rounded-xl border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] text-xs font-semibold transition-colors cursor-pointer"
+                              >
+                                Bỏ chọn
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVoucherInput('');
+                                setIsVoucherModalOpen(true);
+                              }}
+                              className="min-h-9 px-4 py-1.5 rounded-xl border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)]/10 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                            >
+                              {selectedVoucher ? 'Đổi voucher' : 'Chọn voucher'}
+                            </button>
+                          </>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setVoucherInput('');
-                            setIsVoucherModalOpen(true);
-                          }}
-                          className="min-h-9 px-4 py-1.5 rounded-xl border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)]/10 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
-                        >
-                          {selectedVoucher ? 'Đổi voucher' : 'Chọn voucher'}
-                        </button>
                       </div>
                     </div>
                   </div>
