@@ -31,7 +31,6 @@ import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
 import { useWalletStore } from '@/stores/useWalletStore';
 import {
-  mockParkingVouchers,
   evaluateParkingVoucher,
   redeemedVoucherToParkingVoucher,
   type ParkingVoucher,
@@ -1143,7 +1142,8 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
       .map(redeemedVoucherToParkingVoucher);
   }, [vouchers]);
   const allAccountVouchers = useMemo(
-    () => [...accountRedeemedVouchers, ...mockParkingVouchers],
+    // Only vouchers the account really holds: sample codes were offered at checkout (real data only, Khôi 28/11)
+    () => accountRedeemedVouchers,
     [accountRedeemedVouchers]
   );
   const voucherOptions = useMemo(

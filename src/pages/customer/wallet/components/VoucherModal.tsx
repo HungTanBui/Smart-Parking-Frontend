@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { X, Copy, Check, TicketPercent, Gift, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
-import { mockParkingVouchers } from '../mockParkingVouchers';
+import type { ParkingVoucher } from '../mockParkingVouchers';
+
+// System-wide vouchers come from the Backend once it serves them; sample codes are not shown (real data only, Khôi 28/11)
+const systemVouchers: ParkingVoucher[] = [];
 
 interface VoucherModalProps {
   isOpen: boolean;
@@ -168,11 +171,11 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose, onO
           </div>
 
           {/* System Vouchers */}
-          <div className="space-y-2.5">
+          {systemVouchers.length > 0 && <div className="space-y-2.5">
             <h4 className="text-xs font-semibold text-[var(--text-muted)]">
               Ưu đãi hệ thống SPACEIN
             </h4>
-            {mockParkingVouchers.map((v) => (
+            {systemVouchers.map((v) => (
               <div
                 key={v.code}
                 className="p-4 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-between gap-3 relative overflow-hidden group hover:border-[var(--primary)] transition-all"
@@ -202,7 +205,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose, onO
                 </button>
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       </div>
     </div>
