@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -605,6 +606,14 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       success: false,
       message: 'Không thể tạo liên kết PayOS.',
     } as any);
+    // A voucher the account really holds (sample codes are no longer offered – real data only, Khôi 28/11)
+    useWalletStore.setState({
+      vouchers: [{
+        id: 'v1', code: 'SPACEIN20K', title: 'Giảm 20.000 ₫', description: '', discountAmount: 20000, minOrderAmount: 40000,
+        pointsCost: 200, status: 'available', expiresAt: '2026-12-31T00:00:00Z', createdAt: '2026-11-01T00:00:00Z',
+      }],
+      fetchVouchers: async () => undefined,
+    } as never);
 
     render(
       <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
