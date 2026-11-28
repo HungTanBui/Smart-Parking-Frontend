@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore, lazy, Suspense } from 'react';
+import { NaviPaymentCard } from './NaviPaymentCard';
 import {
   X,
   Send,
@@ -925,13 +926,13 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                   );
                                 }
                                 if (a.type === 'open_payment') {
-                                  return (
+                                  // Paid inside the chat (plan 27/11 GĐ 6); without a booking reference fall back to the bookings page
+                                  return a.detail ? <NaviPaymentCard key={i} bookingRef={a.detail} /> : (
                                     <button
                                       key={i}
                                       type="button"
                                       onClick={() => {
                                         navigate(PAYMENT_PATH);
-                                        // A full-page link used to close the chat; keep that so the payment page is visible
                                         setIsOpen(false);
                                       }}
                                       className="px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"

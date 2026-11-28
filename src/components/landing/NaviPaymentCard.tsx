@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react';
+import { bookingService } from '@/services/api/booking.service';
+import { paymentService, PaymentType } from '@/services/api/payment.service';
+import { useWalletStore } from '@/stores/useWalletStore';
+import type { BookingReservation } from '@/domain/entities/booking.entity';
+import { CheckoutPaymentMethods, type CheckoutPaymentMethod } from '@/components/booking/CheckoutPaymentMethods';
+
+const POLL_MS = 4000;
+const PAID: ReadonlySet<string> = new Set(['confirmed', 'active', 'completed']);
+
+type Phase = 'loading' | 'ready' | 'paying' | 'waiting' | 'paid' | 'error';
+
+interface NaviPaymentCardProps {
+  /** Booking code (or id) from Navi's open_payment action. The amount is always read from the Backend, never from the reply. */
+  bookingRef: string;
+  /** Tells Navi the payment is done, so the chat can say so only after the Backend confirmed it. */
+  onPaid?: (booking: BookingReservation) => void;
+}
+
+const money = (vnd: number) => `${vnd.toLocaleString('vi-VN')}đ`;
+const isPaid = (b: BookingReservation | null) => Boolean(b && (b.paymentStatus === 'paid' || (b.status && PAID.has(b.status))));
+
+/**
+ * Pays a reservation inside the chat (plan 27/11 GĐ 6): wallet + PIN, PayOS or VNPay, straight to the Payment API with the
+ * user's own session – never through the assistant. The PIN lives only in this card's state: it is not a chat message,
+ * not stored, not logged. "Đã thanh toán" shows only once the Backend reports the booking paid.
+ */
+export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
+  const { wallet, fetchWallet, pay } = useWalletStore();
+  const [booking, setBooking] = useState<BookingReservation | null>(null);
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [message, setMessage] = useState<string | null>(null);
+  const [method, setMethod] = useState<CheckoutPaymentMethod>('wallet');
+  const [pin, setPin] = useState('');
+  const reported = useRef(false);
+
+  const load = useCallback(async (): Promise<BookingReservation | null> => {
+    const page = await bookingService.getMyBookings({ search: bookingRef, pageSize: 5 });
+    const found = page.items.find((b) => b.bookingCode === bookingRef || b.id === bookingRef) ?? null;
+    setBooking(found);
+    return found;
+  }, [bookingRef]);
+
+  const settle = useCallback((b: BookingReservation | null) => {
+    if (!isPaid(b)) return false;
+    setPhase('paid');
+    if (!reported.current && b) {
+      reported.current = true;
+      onPaid?.(b);
+    }
+    return true;
+  }, [onPaid]);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchWallet?.();
+    load()
+      .then((b) => {
+        if (!alive) return;
+        if (!b) { setPhase('error'); setMessage('Không tìm thấy đơn đặt chỗ này trong tài khoản của bạn.'); return; }
+        if (!settle(b)) setPhase('ready');
+      })
+      .catch(() => { if (alive) { setPhase('error'); setMessage('Chưa tải được đơn đặt chỗ. Bạn thử lại sau nhé.'); } });
+    return () => { alive = false; };
+  }, [load, settle, fetchWallet]);
+
+  // PayOS / VNPay are paid in another tab: check the booking until the Backend confirms it
+  useEffect(() => {
+    if (phase !== 'waiting') return;
+    const timer = window.setInterval(() => { void load().then(settle).catch(() => undefined); }, POLL_MS);
+    const onFocus = () => { void load().then(settle).catch(() => undefined); };
+    window.addEventListener('focus', onFocus);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, [phase, load, settle]);
+
+  if (phase === 'loading') {
+    return <div className="mt-2.5 flex items-center gap-2 text-xs text-[var(--text-muted)]"><Loader2 size={14} className="animate-spin" /> Đang tải đơn cần thanh toán…</div>;
+  }
+  if (phase === 'error' || !booking) {
+    return <p role="alert" className="mt-2.5 text-xs text-[var(--status-error)]">{message}</p>;
+  }
+  if (phase === 'paid') {
+    return (
+      <p role="status" className="mt-2.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--status-avail-text)]">
+        <CheckCircle2 size={14} /> Đã thanh toán {money(booking.totalFee)} cho đơn {booking.bookingCode}.
+      </p>
+    );
+  }
+
+  const amount = booking.totalFee;
+  const missingAmount = Math.max(0, amount - (wallet?.balance ?? 0));
+  const walletMessage = !wallet ? 'Chưa tải được số dư ví.'
+    : wallet.status === 'locked' ? 'Ví SPACEIN đang bị khóa.'
+      : missingAmount > 0 ? 'Số dư ví chưa đủ cho đơn này.' : null;
+  const requiresPin = Boolean(wallet && wallet.limits.perTransaction > 0 && amount > wallet.limits.perTransaction);
+  const disabled = phase === 'paying' || (method === 'wallet' && (Boolean(walletMessage) || (requiresPin && pin.length !== 6)));
+
+  const submit = async () => {
+    setPhase('paying');
+    setMessage(null);
+    try {
+      if (method === 'wallet') {
+        const res = await pay({
+          amount,
+          orderReferenceId: booking.id,
+          title: 'Đặt trước chỗ đỗ xe',
+          description: `Thanh toán giữ chỗ ${booking.slotCode}${booking.lotName ? ` tại ${booking.lotName}` : ''}`,
+          lotName: booking.lotName,
+          plateNumber: booking.licensePlate,
+          pin: pin || undefined,
+        });
+        setPin('');
+        if (!res.success) { setPhase('ready'); setMessage(res.error?.message || 'Thanh toán ví chưa thành công.'); return; }
+        const fresh = await load();
+        if (!settle(fresh)) setPhase('waiting');   // the wallet debit is confirmed a moment later
+        return;
+      }
+
+      const common = {
+        amount,
+        orderInfo: `Thanh toan dat cho ${booking.bookingCode}`,
+        paymentType: PaymentType.BookingDeposit,
+        orderReferenceId: booking.id,
+      };
+      const res = method === 'vnpay'
+        ? await paymentService.createVnpayPaymentUrl({ ...common, returnUrl: `${window.location.origin}/payment/vnpay-return` })
+        : await paymentService.createPayosPaymentUrl({
+          ...common,
+          returnUrl: `${window.location.origin}/payment/payos-return`,
+          cancelUrl: `${window.location.origin}/payment/payos-return?status=CANCELLED`,
+        });
+      const url = res.data?.paymentUrl;
+      if (!res.success || !url) { setPhase('ready'); setMessage(res.message || 'Chưa tạo được liên kết thanh toán.'); return; }
+      // A new tab keeps the chat open; the card watches the booking until it is paid
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setPhase('waiting');
+    } catch {
+      setPhase('ready');
+      setMessage('Chưa thanh toán được. Bạn thử lại nhé.');
+    }
+  };
+
+  return (
+    <form
+      className="mt-2.5 space-y-2"
+      aria-label={`Thanh toán đơn ${booking.bookingCode}`}
+      onSubmit={(e) => { e.preventDefault(); if (!disabled) void submit(); }}
+    >
+      <p className="text-xs">
+        Đơn <strong>{booking.bookingCode}</strong> · ô {booking.slotCode} · <strong className="tabular-nums">{money(amount)}</strong>
+      </p>
+      <CheckoutPaymentMethods
+        paymentMethod={method}
+        setPaymentMethod={(m) => { if (phase !== 'paying') { setMethod(m); setPin(''); } }}
+        wallet={wallet}
+        hasSufficientBalance={!walletMessage}
+        missingAmount={missingAmount}
+        requiresWalletPin={requiresPin}
+        walletPin={pin}
+        setWalletPin={setPin}
+        walletUnavailableMessage={walletMessage || undefined}
+      />
+      {message && <p role="alert" className="text-xs text-[var(--status-error)]">{message}</p>}
+      {phase === 'waiting' ? (
+        <p role="status" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+          <Loader2 size={13} className="animate-spin" /> Đang chờ hệ thống xác nhận thanh toán…
+          {method !== 'wallet' && <ExternalLink size={12} aria-hidden="true" />}
+        </p>
+      ) : (
+        <button
+          type="submit"
+          disabled={disabled}
+          className="w-full px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {phase === 'paying' ? 'Đang xử lý…' : `Thanh toán ${money(amount)}`}
+        </button>
+      )}
+    </form>
+  );
+}
