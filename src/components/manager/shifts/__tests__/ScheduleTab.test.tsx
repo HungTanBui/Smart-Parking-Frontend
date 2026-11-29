@@ -296,7 +296,7 @@ describe('vacancies, late marks and replacement flow', () => {
     await waitFor(() => expect(getSchedule).toHaveBeenCalledTimes(2));
   });
 
-  it('covers archived shift vacancies, warnings, errors, and closing replace/vacancy dialogs', async () => {
+  it('renders archived shift vacancies, warnings, errors, and closes replace/vacancy dialogs', async () => {
     vi.spyOn(ShiftService, 'getSchedule')
       .mockRejectedValueOnce(new Error('Lỗi tải lịch'))
       .mockResolvedValue({
@@ -343,7 +343,7 @@ describe('vacancies, late marks and replacement flow', () => {
             reasonText: 'nghỉ phép',
           },
         ],
-        warnings: [{ staffUserId: 'u1', code: 'MAX_HOURS', date: '2026-11-16', message: 'Vượt 48 giờ' }],
+        warnings: [{ staffUserId: 'u1', code: 'OVER_WEEKLY_HOURS', date: '2026-11-16', message: 'Vượt 48 giờ' }],
       });
     vi.spyOn(ShiftService, 'getShifts').mockResolvedValue([shift]);
     vi.spyOn(ShiftService, 'getPositions').mockResolvedValue([{ id: 'p1', name: 'Cổng', sortOrder: 10, isActive: true }]);
@@ -369,7 +369,7 @@ describe('vacancies, late marks and replacement flow', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('covers keepVacancy removal, staff view break/late chips, and assign triggers', async () => {
+  it('removes assignments with keepVacancy checked, shows staff break/late chips, and opens assign dialogs', async () => {
     vi.spyOn(ShiftService, 'getSchedule').mockResolvedValue({
       from: '2026-11-16',
       to: '2026-11-22',
@@ -408,10 +408,11 @@ describe('vacancies, late marks and replacement flow', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Sáng 06:00–14:00 Cổng ngày 17\/11\/2026 của Không rõ tên/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Bỏ phân công$/ }));
-    const keepVacCheckbox = screen.queryByRole('checkbox');
-    if (keepVacCheckbox) fireEvent.click(keepVacCheckbox);
+    const keepVacCheckbox = screen.getByRole('checkbox', { name: 'Giữ ô trống để tìm người thay' });
+    fireEvent.click(keepVacCheckbox);
+    expect(keepVacCheckbox).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: /^Bỏ phân công$/ }));
-    await waitFor(() => expect(removeSpy).toHaveBeenCalled());
+    await waitFor(() => expect(removeSpy).toHaveBeenCalledWith('lot', 'a-upcoming', true));
 
     fireEvent.click(screen.getByRole('button', { name: /^Phân công$/ }));
     expect(screen.getByRole('dialog', { name: 'Phân công ca' })).toBeInTheDocument();

@@ -25,8 +25,10 @@ describe('bookingDuration & bookingEntryWindow', () => {
   it('formats single-day, multi-day, and dateless booked intervals', () => {
     expect(
       formatBookedInterval({
-        startUtc: '2026-11-23T02:00:00Z',
-        endUtc: '2026-11-23T05:00:00Z',
+        slotCode: 'A01',
+        normalizedSlotCode: 'A01',
+        startTime: '2026-11-23T02:00:00Z',
+        endTime: '2026-11-23T05:00:00Z',
         startDate: '2026-11-23',
         endDate: '2026-11-23',
         startTimeLocal: '09:00',
@@ -36,8 +38,10 @@ describe('bookingDuration & bookingEntryWindow', () => {
 
     expect(
       formatBookedInterval({
-        startUtc: '2026-11-23T02:00:00Z',
-        endUtc: '2026-11-30T02:00:00Z',
+        slotCode: 'A01',
+        normalizedSlotCode: 'A01',
+        startTime: '2026-11-23T02:00:00Z',
+        endTime: '2026-11-30T02:00:00Z',
         startDate: '2026-11-23',
         endDate: '2026-11-30',
         startTimeLocal: '09:00',
@@ -47,8 +51,10 @@ describe('bookingDuration & bookingEntryWindow', () => {
 
     expect(
       formatBookedInterval({
-        startUtc: '',
-        endUtc: '',
+        slotCode: 'A01',
+        normalizedSlotCode: 'A01',
+        startTime: '',
+        endTime: '',
         startDate: '',
         endDate: '',
         startTimeLocal: '08:00',

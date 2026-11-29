@@ -108,10 +108,10 @@ describe('dashboardData', () => {
     expect(resolvePaymentPlate({ vehiclePlate: '51A-842.19', orderInfo: 'ignored' })).toBe('51A-842.19');
     expect(resolvePaymentPlate({ vehiclePlate: '', orderInfo: 'Thu thủ công tại cổng ra 51G-661.20 · Ô tô (Xăng)' })).toBe('51G-661.20');
     expect(resolvePaymentPlate({ vehiclePlate: '', orderInfo: 'Không có biển số' })).toBe('–');
-    expect(resolvePaymentPlate({ vehiclePlate: null, orderInfo: null })).toBe('–');
+    expect(resolvePaymentPlate({ vehiclePlate: null as unknown as string, orderInfo: null as unknown as string })).toBe('–');
   });
 
-  it('covers number/percent/short-date formatters, unknown label fallbacks, null CSV cells, and empty slug filename', () => {
+  it('formats numbers, percents, short dates, unknown labels, null CSV cells, and empty slug filenames', () => {
     expect(formatNumber(1200)).toBe('1.200');
     expect(formatVnd(20000)).toBe('20.000đ');
     expect(formatPercent(40.6)).toBe('41%');

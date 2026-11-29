@@ -27,10 +27,10 @@ const PAYMENTS: DashboardPaymentItem[] = [
     paymentType: 'SessionFee',
     orderReferenceId: 'ORD-2',
     paidAtUtc: '2026-11-20T05:00:00Z',
-    orderInfo: null,
-    vehiclePlate: null,
-    vehicleType: null,
-    transactionType: null,
+    orderInfo: null as unknown as string,
+    vehiclePlate: null as unknown as string,
+    vehicleType: null as unknown as string,
+    transactionType: null as unknown as string,
   },
 ];
 

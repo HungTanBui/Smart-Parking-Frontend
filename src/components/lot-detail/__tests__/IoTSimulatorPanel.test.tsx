@@ -194,7 +194,7 @@ describe('IoTSimulatorPanel', () => {
     expect(batchSpy).toHaveBeenCalledWith(expect.objectContaining({ lotCode: 'LOT-01', count: 1, occupied: null }));
   });
 
-  it('covers SignalR slot updates, slot select statuses, manual slot input, distance/battery/occupied controls, outcomes, and errors', async () => {
+  it('handles SignalR slot updates, slot select statuses, manual slot input, distance/battery/occupied controls, outcomes, and errors', async () => {
     let signalRHandler: ((slot: any) => void) | null = null;
     vi.spyOn(SignalRService, 'onSlotStatusChanged').mockImplementation((cb: any) => {
       signalRHandler = cb;
@@ -332,7 +332,7 @@ describe('IoTSimulatorPanel', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('covers batch modes/scopes/errors, auto-sim disable & error, staff hidden-tab & error interval, and feed badges', async () => {
+  it('handles batch modes/scopes/errors, auto-sim disable & error, staff hidden-tab & error interval, and feed badges', async () => {
     vi.spyOn(sensorService, 'getStatus').mockResolvedValue({
       ...BASE_STATUS,
       autoSimulationEnabled: true,
@@ -463,5 +463,92 @@ describe('IoTSimulatorPanel', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Dừng tự động/i }));
     expect(screen.getByText('Đang tắt')).toBeInTheDocument();
+  });
+
+  it('falls back to lotId when lotCode is empty, handles null API responses, and preserves valid slot on unmatched map selection', async () => {
+    vi.spyOn(sensorService, 'getStatus').mockResolvedValue(null as any);
+    vi.spyOn(ParkingSpotService, 'getSlots')
+      .mockResolvedValueOnce(null as any)
+      .mockResolvedValue([
+        { id: 's1', lotId: 'lot-only', slotCode: 'G-A01', floorNumber: 0, status: 'Available' } as any,
+      ]);
+    vi.spyOn(sensorService, 'getTelemetryFeed').mockResolvedValue(null as any);
+
+    const ingestSpy = vi.spyOn(sensorService, 'ingestTelemetry').mockResolvedValue(null as any);
+    const singleSpy = vi.spyOn(sensorService, 'simulateSingle').mockResolvedValue(null as any);
+    const batchSpy = vi.spyOn(sensorService, 'simulateBatch').mockResolvedValue(null as any);
+    const autoSpy = vi.spyOn(sensorService, 'configureAutoSimulation').mockResolvedValue(null as any);
+
+    const { rerender } = render(
+      <IoTSimulatorPanel
+        lotId="lot-only"
+        lotCode=""
+        lotName="Bãi LotId"
+        currentFloor={0}
+        selectedSlotCode="ZZ99"
+        onClose={vi.fn()}
+      />
+    );
+
+    await waitFor(() => expect(sensorService.getStatus).toHaveBeenCalledWith('lot-only'));
+
+    // Single telemetry without plate -> ingestTelemetry receives lotCode: undefined, handles null result
+    fireEvent.click(screen.getByRole('button', { name: /Phát tín hiệu cảm biến/i }));
+    await waitFor(() =>
+      expect(ingestSpy).toHaveBeenCalledWith(expect.objectContaining({ lotId: 'lot-only', lotCode: undefined }))
+    );
+
+    // After refreshAll loaded G-A01, unmatched selectedSlotCode falls back to first slot (G-A01)
+    await waitFor(() => expect((screen.getByLabelText(/Ô đỗ mục tiêu/i) as HTMLSelectElement).value).toBe('G-A01'));
+
+    // Changing selectedSlotCode to another unmatched value keeps current valid slotCodeInput (G-A01)
+    rerender(
+      <IoTSimulatorPanel
+        lotId="lot-only"
+        lotCode=""
+        lotName="Bãi LotId"
+        currentFloor={0}
+        selectedSlotCode="YY88"
+        onClose={vi.fn()}
+      />
+    );
+    expect((screen.getByLabelText(/Ô đỗ mục tiêu/i) as HTMLSelectElement).value).toBe('G-A01');
+
+    // Single telemetry with plate -> simulateSingle receives lotCode: undefined, handles null result
+    fireEvent.change(screen.getByLabelText(/Biển số \(tùy chọn\)/i), { target: { value: '51A-123.45' } });
+    fireEvent.click(screen.getByRole('button', { name: /Phát tín hiệu cảm biến/i }));
+    await waitFor(() =>
+      expect(singleSpy).toHaveBeenCalledWith(expect.objectContaining({ lotId: 'lot-only', lotCode: undefined }))
+    );
+
+    // Batch simulation & Manager auto-sim when status is null & lotCode is empty
+    fireEvent.click(screen.getByRole('button', { name: /Hàng loạt/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Giả lập 5 ô ngay/i }));
+    await waitFor(() =>
+      expect(batchSpy).toHaveBeenCalledWith(expect.objectContaining({ lotId: 'lot-only', lotCode: undefined }))
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Bật tự động/i }));
+    await waitFor(() =>
+      expect(autoSpy).toHaveBeenCalledWith(expect.objectContaining({ lotId: 'lot-only', lotCode: undefined, enabled: true }))
+    );
+
+    // Staff auto-sim interval with empty lotCode uses lotKey for refresh calls
+    vi.useFakeTimers();
+    rerender(
+      <IoTSimulatorPanel
+        lotId="lot-only"
+        lotCode=""
+        lotName="Bãi LotId"
+        currentFloor={0}
+        isStaffOnly
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Bật tự động/i }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(batchSpy).toHaveBeenLastCalledWith(expect.objectContaining({ lotId: 'lot-only', lotCode: undefined, count: 1 }));
   });
 });

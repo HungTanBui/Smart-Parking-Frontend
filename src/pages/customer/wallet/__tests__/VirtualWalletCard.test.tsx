@@ -21,16 +21,14 @@ describe('VirtualWalletCard Component', () => {
     createdAt: '2026-01-01T00:00:00Z',
   };
 
-  it('renders wallet details correctly with convenient eye button next to amount', () => {
+  it('renders wallet details correctly with convenient eye button next to amount and no withdraw button', () => {
     const onOpenTopup = vi.fn();
-    const onOpenWithdraw = vi.fn();
 
     render(
       <VirtualWalletCard
         wallet={mockWallet}
         onToggleHideBalance={vi.fn()}
         onOpenTopup={onOpenTopup}
-        onOpenWithdraw={onOpenWithdraw}
       />
     );
 
@@ -38,13 +36,10 @@ describe('VirtualWalletCard Component', () => {
     expect(screen.getByText('250.000')).toBeInTheDocument();
     expect(screen.getByText('Sẵn sàng thanh toán')).toBeInTheDocument();
     expect(screen.getByText('Nạp tiền ngay')).toBeInTheDocument();
-    expect(screen.getByText('Chuyển / Rút')).toBeInTheDocument();
+    expect(screen.queryByText('Chuyển / Rút')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Nạp tiền ngay/ }));
     expect(onOpenTopup).toHaveBeenCalledOnce();
-
-    fireEvent.click(screen.getByRole('button', { name: /Chuyển \/ Rút/ }));
-    expect(onOpenWithdraw).toHaveBeenCalledOnce();
   });
 
   it('masks balance when hideBalance is true', () => {

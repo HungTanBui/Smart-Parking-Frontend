@@ -404,14 +404,13 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
       );
 
       expect(screen.getByTestId('time-range-filter-bar')).toBeInTheDocument();
-
-      fireEvent.change(screen.getByLabelText('Ngày bắt đầu lọc'), { target: { value: targetDate } });
-      fireEvent.change(screen.getByLabelText('Giờ bắt đầu lọc'), { target: { value: '14:00' } });
-      fireEvent.change(screen.getByLabelText('Ngày kết thúc lọc'), { target: { value: targetDate } });
-      fireEvent.change(screen.getByLabelText('Giờ kết thúc lọc'), { target: { value: '16:00' } });
+      expect(screen.queryByRole('button', { name: /Lọc chỗ trống/i })).not.toBeInTheDocument();
 
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /Lọc chỗ trống/i }));
+        fireEvent.change(screen.getByLabelText('Ngày bắt đầu lọc'), { target: { value: targetDate } });
+        fireEvent.change(screen.getByLabelText('Giờ bắt đầu lọc'), { target: { value: '14:00' } });
+        fireEvent.change(screen.getByLabelText('Ngày kết thúc lọc'), { target: { value: targetDate } });
+        fireEvent.change(screen.getByLabelText('Giờ kết thúc lọc'), { target: { value: '16:00' } });
       });
 
       await waitFor(() => {
@@ -488,13 +487,11 @@ describe('LotOverviewPage - Multi-lot & 2D Vector Map (US-2.2)', () => {
         </MemoryRouter>
       );
 
-      fireEvent.change(screen.getByLabelText('Ngày bắt đầu lọc'), { target: { value: targetDate } });
-      fireEvent.change(screen.getByLabelText('Giờ bắt đầu lọc'), { target: { value: '10:00' } });
-      fireEvent.change(screen.getByLabelText('Ngày kết thúc lọc'), { target: { value: targetDate } });
-      fireEvent.change(screen.getByLabelText('Giờ kết thúc lọc'), { target: { value: '12:00' } });
-
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /Lọc chỗ trống/i }));
+        fireEvent.change(screen.getByLabelText('Ngày bắt đầu lọc'), { target: { value: targetDate } });
+        fireEvent.change(screen.getByLabelText('Giờ bắt đầu lọc'), { target: { value: '10:00' } });
+        fireEvent.change(screen.getByLabelText('Ngày kết thúc lọc'), { target: { value: targetDate } });
+        fireEvent.change(screen.getByLabelText('Giờ kết thúc lọc'), { target: { value: '12:00' } });
       });
 
       await waitFor(() => {

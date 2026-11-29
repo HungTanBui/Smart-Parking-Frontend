@@ -283,12 +283,12 @@ describe('parsePastedPolicy – PDF-only repairs', () => {
     expect(fourRoman[3]).toEqual({ title: 'Mục bốn', body: 'D.' });
 
     const pdfWithIntroAndSig = parsePastedPolicy(
-      'NỘI QUY BÃI XE\nCăn cứ quy chế vận hành của\nđơn vị quản lý.\n\n1. Giờ hoạt động\nMở cửa cả tuần.\n\nÁp dụng cho ô tô.\nNgày 10 tháng 11 năm 2026\nGIÁM ĐỐC\n(Đã ký)\nNguyễn Văn An',
+      'NỘI QUY BÃI XE\nCăn cứ quy chế vận hành và nội quy quản lý của\nđơn vị quản lý.\n\n1. Giờ hoạt động\nMở cửa cả tuần.\n\nÁp dụng cho ô tô.\nNgày 10 tháng 11 năm 2026\nGIÁM ĐỐC\n(Đã ký)\nNguyễn Văn An',
       { fromPdf: true }
     );
     expect(pdfWithIntroAndSig.title).toBe('NỘI QUY BÃI XE');
     expect(pdfWithIntroAndSig.droppedIntro).toEqual([
-      'Căn cứ quy chế vận hành của đơn vị quản lý.',
+      'Căn cứ quy chế vận hành và nội quy quản lý của đơn vị quản lý.',
     ]);
     expect(pdfWithIntroAndSig.droppedSignature).toContain('Nguyễn Văn An');
   });

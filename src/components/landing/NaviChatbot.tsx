@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore, lazy, Suspense } from 'react';
+import { NaviPaymentCard } from './NaviPaymentCard';
 import {
   X,
   Send,
@@ -131,9 +132,18 @@ export const saveHistory = (key: string, messages: Message[]) => {
 const savedLauncherOffset = (): { x: number; y: number } => {
   try {
     const saved = JSON.parse(localStorage.getItem(LAUNCHER_POSITION_KEY) ?? 'null');
-    // A smaller window than when it was saved could leave the launcher off screen: start from the corner then
-    if (typeof saved?.x === 'number' && typeof saved?.y === 'number'
-      && Math.abs(saved.x) < window.innerWidth - 80 && Math.abs(saved.y) < window.innerHeight - 80) return saved;
+    const maxX = Math.max(0, window.innerWidth - 96);
+    const maxY = Math.max(0, window.innerHeight - 160);
+    // Keep the launcher within the current safe band between top header and bottom nav
+    if (
+      typeof saved?.x === 'number' &&
+      typeof saved?.y === 'number' &&
+      Math.abs(saved.x) <= maxX &&
+      saved.y <= 0 &&
+      Math.abs(saved.y) <= maxY
+    ) {
+      return saved;
+    }
   } catch {
     // storage blocked or corrupt: the default corner is fine
   }
@@ -219,7 +229,7 @@ const ThinkingStage: React.FC<{ onCancel: () => void }> = ({ onCancel }) => {
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col items-center gap-1.5 py-2 text-center"
     >
-      <Suspense fallback={<img src="/mascot/pbot_waving.png" alt="" className="w-24 h-24 object-contain animate-bounce" />}>
+      <Suspense fallback={<img src="/mascot/pbot_waving.png" alt="" className="w-24 h-24 object-contain motion-safe:animate-pulse" />}>
         <Navi state="think" size={130} fidget={false} className="navi-pop" />
       </Suspense>
       <span className="text-xs font-semibold text-[var(--text-main)]">
@@ -308,6 +318,20 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
   const [launcherStart] = useState(savedLauncherOffset);
   const launcherX = useMotionValue(launcherStart.x);
   const launcherY = useMotionValue(launcherStart.y);
+  useEffect(() => {
+    const clampLauncherOnResize = () => {
+      const minX = -Math.max(0, window.innerWidth - 96);
+      const minY = -Math.max(0, window.innerHeight - 160);
+      if (launcherX.get() < minX || launcherX.get() > 0) {
+        launcherX.set(Math.min(0, Math.max(minX, launcherX.get())));
+      }
+      if (launcherY.get() < minY || launcherY.get() > 0) {
+        launcherY.set(Math.min(0, Math.max(minY, launcherY.get())));
+      }
+    };
+    window.addEventListener('resize', clampLauncherOnResize);
+    return () => window.removeEventListener('resize', clampLauncherOnResize);
+  }, [launcherX, launcherY]);
   const openChat = () => {
     setNotice(null);
     setIsOpen(true);
@@ -629,18 +653,33 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
 
   const micLabel = isSpeaking ? 'Dừng đọc' : isListening ? 'Dừng nghe' : 'Hỏi bằng giọng nói';
 
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
   const isLandingRoute =
     forceLightTheme ??
-    (typeof window !== 'undefined' &&
-      (window.location.pathname === '/landing' ||
-        (window.location.pathname === '/' && effectiveRole !== 'user')));
+    (pathname === '/landing' || (pathname === '/' && effectiveRole !== 'user'));
+  const hasMobileBottomNav = !['/login', '/register', '/forgot-password', '/auth', '/payment', '/booking', '/landing'].some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+  const launcherBottomClass = launcherLifted
+    ? 'bottom-[calc(7.25rem+env(safe-area-inset-bottom))] lg:bottom-24'
+    : hasMobileBottomNav
+      ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6'
+      : 'bottom-[calc(1rem+env(safe-area-inset-bottom))] lg:bottom-6';
 
   return (
     <div data-theme={isLandingRoute ? 'light' : undefined}>
-      {/* Bounds of the draggable launcher: the whole viewport */}
-      <div ref={dragArea} className="fixed inset-0 pointer-events-none" aria-hidden="true" />
+      {/* Bounds of the draggable launcher: stays clear of top header and mobile bottom navigation */}
+      <div
+        ref={dragArea}
+        className={`fixed inset-x-2 top-[4.5rem] lg:bottom-4 pointer-events-none ${
+          hasMobileBottomNav
+            ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
+        }`}
+        aria-hidden="true"
+      />
 
-      {/* Floating Navi Avatar Trigger (Bottom-Right), draggable anywhere on screen */}
+      {/* Floating Navi Avatar Trigger (Bottom-Right), draggable within safe viewport bounds */}
       {!isOpen && (
         <motion.div
           initial={{ opacity: 0, scale: 0.8 }}
@@ -659,7 +698,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
           }}
           onDragEnd={saveLauncherOffset}
           title="Kéo để di chuyển Navi"
-          className={`fixed ${launcherLifted ? 'bottom-[calc(7.25rem+env(safe-area-inset-bottom))] lg:bottom-24' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6'} right-4 lg:right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing`}
+          className={`fixed ${launcherBottomClass} right-4 lg:right-6 z-40 flex items-center gap-3 cursor-grab active:cursor-grabbing`}
         >
           {notice && (
             // Clicks inside the bubble must not start a launcher drag
@@ -675,7 +714,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                 ) : (
                   <button
                     onClick={openChat}
-                    className="px-3 py-1.5 rounded-lg bg-[#047857] hover:bg-[#065f46] text-white text-xs font-semibold cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-semibold cursor-pointer"
                   >
                     {notice.action ?? 'Xem lý do'}
                   </button>
@@ -802,7 +841,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                 role="log"
                 className="absolute inset-0 px-4 py-4 overflow-y-auto overscroll-contain space-y-4 bg-[var(--bg-surface)]"
               >
-                {messages.map((msg) => {
+                {messages.map((msg, msgIndex) => {
                   const isNavi = msg.sender === 'navi';
                   if (msg.isNote) {
                     return (
@@ -856,10 +895,32 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                             </button>
                           )}
 
+                          {/* "Ý bạn là …?" chips: tapping one sends its text; once answered (a later message exists) they are spent */}
+                          {msg.actions?.some((a) => a.type === 'quick_reply') && (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Gợi ý trả lời">
+                              {msg.actions.filter((a) => a.type === 'quick_reply' && a.detail).map((a, i) => {
+                                const answered = msgIndex < messages.length - 1;
+                                return (
+                                  <button
+                                    key={i}
+                                    type="button"
+                                    disabled={answered || isThinking}
+                                    onClick={() => handleSend(a.detail!)}
+                                    aria-label={`Trả lời: ${a.label}`}
+                                    className="px-3 py-1.5 rounded-full border border-[var(--primary)] text-[var(--primary-text,var(--primary))] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed font-semibold text-xs text-left cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                                  >
+                                    {a.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
                           {/* Server-built buttons (directions, support) – URLs come from the server, not the model */}
-                          {msg.actions && msg.actions.length > 0 && (
+                          {msg.actions && msg.actions.some((a) => a.type !== 'quick_reply') && (
                             <div className="pt-2.5 mt-2.5 border-t border-[var(--border-main)] flex flex-col gap-1.5">
                               {msg.actions.map((a, i) => {
+                                if (a.type === 'quick_reply') return null;
                                 const slot = slotOf(a);
                                 if (slot) {
                                   if (!slotLink(slot)) return null;
@@ -887,13 +948,13 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                   );
                                 }
                                 if (a.type === 'open_payment') {
-                                  return (
+                                  // Paid inside the chat (plan 27/11 GĐ 6); without a booking reference fall back to the bookings page
+                                  return a.detail ? <NaviPaymentCard key={i} bookingRef={a.detail} /> : (
                                     <button
                                       key={i}
                                       type="button"
                                       onClick={() => {
                                         navigate(PAYMENT_PATH);
-                                        // A full-page link used to close the chat; keep that so the payment page is visible
                                         setIsOpen(false);
                                       }}
                                       className="px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"

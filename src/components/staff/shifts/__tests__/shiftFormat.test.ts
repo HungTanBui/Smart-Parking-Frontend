@@ -138,7 +138,7 @@ describe('vnWeekRange', () => {
 });
 
 describe('attendanceHistoryRange', () => {
-  it('covers the last 30 days including today (Vietnam time)', () => {
+  it('spans the last 30 days including today (Vietnam time)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-04T03:00:00Z'));
     expect(attendanceHistoryRange()).toEqual({ from: '2026-10-05', to: '2026-11-04' });

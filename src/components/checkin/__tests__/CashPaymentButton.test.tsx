@@ -117,7 +117,7 @@ describe('CashPaymentButton', () => {
     render(
       <CashPaymentButton
         orderReferenceId="ord-2"
-        paymentType="ParkingFee"
+        paymentType="SessionFee"
         amount={40000}
         lotId="lot-1"
         description="lượt xe 51G-111.22"

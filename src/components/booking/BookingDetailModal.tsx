@@ -32,6 +32,7 @@ import {
 } from '@/services/api/booking.service';
 import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 import { useUserStore } from '@/stores/useUserStore';
+import { BookingFeeBreakdown, computeBookingFeeBreakdown } from './BookingFeeBreakdown';
 
 export interface BookingDetailModalProps {
   /** Whether the modal should be visible. */
@@ -458,8 +459,19 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
         </div>
 
         {/* Footer: Total Fee + Payment Status + Action Buttons */}
-        {data && (
+        {data && (() => {
+          const feeDetails = computeBookingFeeBreakdown(data);
+          const hasBreakdownLines =
+            feeDetails.overnightAmount > 0 ||
+            feeDetails.peakAmount > 0 ||
+            feeDetails.discountAmount > 0;
+          return (
           <div className="p-4 bg-[var(--bg-surface-2)]/40 border-t border-[var(--border-main)] space-y-3 shrink-0">
+            {hasBreakdownLines && (
+              <div className="pb-2.5 border-b border-dashed border-[var(--border-main)]">
+                <BookingFeeBreakdown booking={data} showVatLines={false} />
+              </div>
+            )}
             <div className="flex items-baseline justify-between gap-3">
               <div>
                 <div className="font-bold text-xs sm:text-sm text-[var(--text-main)]">
@@ -549,7 +561,8 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
       </AccessibleDialog>
     </div>
   );

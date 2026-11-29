@@ -138,6 +138,8 @@ describe('PriceTimeline', () => {
       minutes: 60,
       multiplier: 1.5,
       amount: 5_000,
+      scheduleStart: null,
+      scheduleEnd: null,
     };
     const withUnscheduledPeak = buildPriceTimeline({
       blocks: narrowBlocks,

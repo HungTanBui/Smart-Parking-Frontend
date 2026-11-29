@@ -92,7 +92,7 @@ describe('TransferModal', () => {
     await waitFor(() => expect(screen.queryByText('Trần Thị B')).not.toBeInTheDocument());
   });
 
-  it('submits transfer, shows error on failure, and displays success receipt on completion', async () => {
+  it('submits transfer, shows error on failure, and displays success receipt after transfer finishes', async () => {
     vi.spyOn(walletService, 'lookupRecipient').mockResolvedValue({
       ok: true,
       data: { userId: 'u-2', fullName: 'Trần Thị B', maskedPhone: '091****678', isWalletActive: true },

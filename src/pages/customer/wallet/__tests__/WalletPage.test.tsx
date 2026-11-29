@@ -35,8 +35,8 @@ describe('WalletPage Integration', () => {
     expect(screen.getByTestId('mock-header')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Ví điện tử SPACEIN PAY/ })).toBeInTheDocument();
 
-    // Tools next to card
-    expect(screen.getByRole('button', { name: /Rút tiền.*Về tài khoản ngân hàng/ })).toBeInTheDocument();
+    // Tools next to card (withdraw removed)
+    expect(screen.queryByRole('button', { name: /Rút tiền/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Chuyển tiền.*Tới SĐT \/ ví bạn bè/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Mã QR Ví.*Nhận tiền & thanh toán/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Cài đặt ví.*Hạn mức & bảo mật PIN/ })).toBeInTheDocument();
@@ -65,15 +65,17 @@ describe('WalletPage Integration', () => {
     const redeemBtn = await screen.findByRole('button', { name: /Đổi điểm/ });
     fireEvent.click(redeemBtn);
 
-    expect(await screen.findByText('Đổi ưu đãi điểm thưởng')).toBeInTheDocument();
-    expect(screen.getByText('Đổi 20.000 đ vào Ví SPACEIN')).toBeInTheDocument();
+    expect(await screen.findByText('Đổi điểm lấy Voucher')).toBeInTheDocument();
+    expect(screen.getByText('Voucher giảm 5.000 ₫')).toBeInTheDocument();
+    expect(screen.getByText('Voucher giảm 10.000 ₫')).toBeInTheDocument();
+    expect(screen.getByText('Voucher giảm 20.000 ₫')).toBeInTheDocument();
 
-    // Select reward 200 pts
-    const selectBtn = screen.getByRole('button', { name: /200 pts/ });
+    // Select 20k voucher (200 pts)
+    const selectBtn = screen.getByRole('button', { name: /Voucher giảm 20\.000/ });
     fireEvent.click(selectBtn);
 
     // Confirmation step must be visible
-    expect(screen.getByText('Xác nhận đổi ưu đãi')).toBeInTheDocument();
+    expect(screen.getByText('Xác nhận đổi voucher')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Xác nhận đổi/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hủy bỏ/ })).toBeInTheDocument();
   });

@@ -19,8 +19,9 @@ const makeStatus = (overrides: Partial<DynamicPricingStatus> = {}): DynamicPrici
   active: true,
   multiplier: 1.2,
   reason: 'PeakHour',
+  peakStart: '07:00',
+  peakEnd: '09:00',
   occupancyRate: 0.5,
-  evaluatedAt: '2026-11-23T10:30:00Z',
   ...overrides,
 });
 

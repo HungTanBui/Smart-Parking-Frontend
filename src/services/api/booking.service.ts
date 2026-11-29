@@ -192,6 +192,11 @@ export interface BackendReservationDto {
   customerEmail?: string | null;
   peakSurcharge?: number | null; // peak surcharge already in totalAmount; null or missing = booked under the old rule
   peakMinutes?: number | null;
+  originalAmount?: number | null;
+  baseAmount?: number | null;
+  overnightAmount?: number | null;
+  voucherCode?: string | null;
+  discountAmount?: number | null;
 }
 
 /**
@@ -383,6 +388,19 @@ export function toBooking(dto: BackendReservationDto): BookingReservation {
     status,
     paymentStatus,
     totalFee: dto.totalAmount,
+    originalFee: typeof dto.originalAmount === 'number' && Number.isFinite(dto.originalAmount)
+      ? Math.max(0, dto.originalAmount)
+      : undefined,
+    baseAmount: typeof dto.baseAmount === 'number' && Number.isFinite(dto.baseAmount)
+      ? Math.max(0, dto.baseAmount)
+      : undefined,
+    overnightAmount: typeof dto.overnightAmount === 'number' && Number.isFinite(dto.overnightAmount)
+      ? Math.max(0, dto.overnightAmount)
+      : undefined,
+    voucherCode: dto.voucherCode || undefined,
+    discountAmount: typeof dto.discountAmount === 'number' && Number.isFinite(dto.discountAmount)
+      ? Math.max(0, dto.discountAmount)
+      : undefined,
     // null = booked before segmented pricing (no surcharge info): left undefined so nothing is shown.
     peakSurcharge: typeof dto.peakSurcharge === 'number' && Number.isFinite(dto.peakSurcharge)
       ? Math.max(0, dto.peakSurcharge)
@@ -837,6 +855,7 @@ export const bookingService = {
       startTime: startTimeUtc,
       endTime: endTimeUtc,
       bookingType: isMonthly ? 'Monthly' : 'Hourly',
+      ...(dto.voucherCode ? { voucherCode: dto.voucherCode, paymentMethod: dto.paymentMethod } : {}),
     };
 
     const res = await apiClient.post<BackendReservationDto>('/reservations/pending', requestBody);
