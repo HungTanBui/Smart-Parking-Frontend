@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { SessionImage } from './SessionImage';
+import { LostTicketDocumentsSection } from './LostTicketDocumentsSection';
 import {
   X,
   Clock,
@@ -41,7 +42,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   const [entryPlateError, setEntryPlateError] = useState(false);
   const [exitFullError, setExitFullError] = useState(false);
   const [exitPlateError, setExitPlateError] = useState(false);
-  const [zoomImage, setZoomImage] = useState<{ src: string; title: string } | null>(null);
+  const [zoomImage, setZoomImage] = useState<{ sessionId: string; src: string; title: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -131,6 +132,8 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   }, [onClose]);
 
   if (!session) return null;
+
+  const activeZoomImage = zoomImage?.sessionId === session.id ? zoomImage : null;
 
   const data = detail || {
     id: session.id,
@@ -277,7 +280,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                     }`}
                     onClick={() => {
                       if (entryFullSrc && !entryFullError) {
-                        setZoomImage({ src: entryFullSrc, title: 'Ảnh toàn xe lúc vào' });
+                        setZoomImage({ sessionId: session.id, src: entryFullSrc, title: 'Ảnh toàn xe lúc vào' });
                       }
                     }}
                   >
@@ -310,7 +313,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                     }`}
                     onClick={() => {
                       if (entryPlateSrc && !entryPlateError) {
-                        setZoomImage({ src: entryPlateSrc, title: `Ảnh biển số lúc vào (${data.entryLicensePlate || ''})` });
+                        setZoomImage({ sessionId: session.id, src: entryPlateSrc, title: `Ảnh biển số lúc vào (${data.entryLicensePlate || ''})` });
                       }
                     }}
                   >
@@ -371,7 +374,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                         }`}
                         onClick={() => {
                           if (exitFullSrc && !exitFullError) {
-                            setZoomImage({ src: exitFullSrc, title: 'Ảnh toàn xe lúc ra' });
+                            setZoomImage({ sessionId: session.id, src: exitFullSrc, title: 'Ảnh toàn xe lúc ra' });
                           }
                         }}
                       >
@@ -404,7 +407,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                         }`}
                         onClick={() => {
                           if (exitPlateSrc && !exitPlateError) {
-                            setZoomImage({ src: exitPlateSrc, title: `Ảnh biển số lúc ra (${data.exitLicensePlate || ''})` });
+                            setZoomImage({ sessionId: session.id, src: exitPlateSrc, title: `Ảnh biển số lúc ra (${data.exitLicensePlate || ''})` });
                           }
                         }}
                       >
@@ -619,11 +622,17 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* 3. ẢNH GIẤY TỜ MẤT VÉ (chỉ hiển thị khi phiên có ảnh hoặc lỗi tải) */}
+          <LostTicketDocumentsSection
+            sessionId={session.id}
+            onPreviewImage={(img) => setZoomImage({ sessionId: session.id, ...img })}
+          />
         </div>
       </div>
 
       {/* Modal phóng to ảnh (Lightbox Zoom) */}
-      {zoomImage && (
+      {activeZoomImage && (
         <div
           className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
           onClick={() => setZoomImage(null)}
@@ -635,7 +644,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-main)] shrink-0">
               <span className="text-sm sm:text-base font-bold text-[var(--text-main)] flex items-center gap-2">
                 <ZoomIn size={16} className="text-[var(--primary)]" />
-                {zoomImage.title}
+                {activeZoomImage.title}
               </span>
               <button
                 type="button"
@@ -649,8 +658,8 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
             </div>
             <div className="flex-1 min-h-0 flex items-center justify-center bg-black/10 rounded-xl p-2 overflow-hidden">
               <SessionImage
-                src={zoomImage.src}
-                alt={zoomImage.title}
+                src={activeZoomImage.src}
+                alt={activeZoomImage.title}
                 className="max-w-full max-h-[78vh] object-contain rounded-lg shadow-sm"
               />
             </div>

@@ -179,6 +179,17 @@ export interface SessionHistoryItem {
   reservationId?: string;
   ticketType?: string;
   peakSurchargeVnd?: number | null;
+  hasLostTicket?: boolean;
+}
+
+export interface LostTicketDocumentItem {
+  id: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedByUserId: string;
+  uploadedAtUtc: string;
+  expiresAtUtc: string;
+  isAvailable: boolean;
 }
 
 export interface PagedSessionHistory {
@@ -313,6 +324,24 @@ export function lotAccessErrorMessage(err: unknown): string | null {
   if (!(err instanceof ApiError) || !err.code) return null;
   if (err.code === 'STAFF_NOT_ASSIGNED_TO_LOT') return err.message;
   return LOT_ACCESS_MESSAGES[err.code] ?? null;
+}
+
+function mapLostTicketDocumentError(err: unknown, fallbackMessage: string): ApiError {
+  const accessMessage = lotAccessErrorMessage(err);
+  if (accessMessage) {
+    return new ApiError(
+      accessMessage,
+      err instanceof ApiError ? err.status : undefined,
+      undefined,
+      err instanceof ApiError ? err.code : undefined
+    );
+  }
+  if (err instanceof ApiError) {
+    return err;
+  }
+  return new ApiError(
+    err instanceof Error && err.message ? err.message : fallbackMessage
+  );
 }
 
 export const checkinService = {
@@ -594,6 +623,47 @@ export const checkinService = {
           lotAccessErrorMessage(err) ??
           (err instanceof ApiError && err.status ? err.message : NETWORK_ERROR_MESSAGE('ra')),
       };
+    }
+  },
+
+  /**
+   * Lấy danh sách ảnh giấy tờ mất vé của một phiên gửi xe
+   * [GET /api/v1/sessions/{sessionId}/lost-ticket-documents].
+   */
+  async getLostTicketDocuments(sessionId: string): Promise<LostTicketDocumentItem[]> {
+    const fallbackMessage = 'Không thể tải danh sách ảnh giấy tờ mất vé.';
+    try {
+      const response = await sessionApiClient.get<LostTicketDocumentItem[]>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/lost-ticket-documents`
+      );
+      if (!response.success) {
+        throw new ApiError(response.message || fallbackMessage);
+      }
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (err) {
+      throw mapLostTicketDocumentError(err, fallbackMessage);
+    }
+  },
+
+  /**
+   * Tải dữ liệu nhị phân (Blob) của một ảnh giấy tờ mất vé đã xác thực
+   * [GET /api/v1/sessions/{sessionId}/lost-ticket-documents/{documentId}].
+   */
+  async getLostTicketDocumentBlob(sessionId: string, documentId: string): Promise<Blob> {
+    const fallbackMessage = 'Không thể tải ảnh giấy tờ mất vé.';
+    try {
+      const response = await sessionApiClient.get<Blob>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/lost-ticket-documents/${encodeURIComponent(documentId)}`,
+        { responseType: 'blob' }
+      );
+      if (!response.success || !(response.data instanceof Blob)) {
+        throw new ApiError(
+          !response.success && response.message ? response.message : fallbackMessage
+        );
+      }
+      return response.data;
+    } catch (err) {
+      throw mapLostTicketDocumentError(err, fallbackMessage);
     }
   },
 

@@ -21,6 +21,8 @@ vi.mock('@/services/api/checkin.service', async () => {
     ...actual,
     checkinService: {
       getSessionDetail: vi.fn().mockResolvedValue(null),
+      getLostTicketDocuments: vi.fn().mockResolvedValue([]),
+      getLostTicketDocumentBlob: vi.fn(),
     },
     resolveSessionImageUrl: (url?: string) => url || '',
   };
@@ -256,5 +258,48 @@ describe('SessionDetailModal', () => {
     expect(toast.error).toHaveBeenCalledWith('Không thể sao chép mã vé.');
 
     unmount();
+  });
+
+  it('shows lost-ticket photos in the modal, opens them in the lightbox, and revokes object URLs on close', async () => {
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    const createUrl = vi.fn(() => 'blob:lost-doc-1');
+    const revokeUrl = vi.fn();
+    URL.createObjectURL = createUrl;
+    URL.revokeObjectURL = revokeUrl;
+
+    try {
+      vi.mocked(checkinService.getLostTicketDocuments).mockResolvedValueOnce([
+        {
+          id: 'doc-1',
+          contentType: 'image/jpeg',
+          sizeBytes: 1024,
+          uploadedByUserId: 'staff-1',
+          uploadedAtUtc: '2026-11-29T03:00:00Z',
+          expiresAtUtc: '2026-12-29T03:00:00Z',
+          isAvailable: true,
+        },
+      ]);
+      vi.mocked(checkinService.getLostTicketDocumentBlob).mockResolvedValueOnce(
+        new Blob(['img'], { type: 'image/jpeg' })
+      );
+
+      const { rerender } = render(<SessionDetailModal session={mockSession} onClose={vi.fn()} />);
+
+      const thumb = await screen.findByAltText('Ảnh giấy tờ mất vé 1');
+      expect(thumb).toHaveAttribute('src', 'blob:lost-doc-1');
+      expect(screen.getByText('Ảnh giấy tờ mất vé')).toBeInTheDocument();
+      expect(screen.getByText('Ảnh tự xoá sau 30 ngày (hết hạn 29/12/2026)')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Phóng to Ảnh giấy tờ mất vé 1' }));
+      expect(screen.getByLabelText('Đóng phóng to ảnh')).toBeInTheDocument();
+
+      // Closing the modal (session -> null) revokes the created object URL
+      rerender(<SessionDetailModal session={null} onClose={vi.fn()} />);
+      expect(revokeUrl).toHaveBeenCalledWith('blob:lost-doc-1');
+    } finally {
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+    }
   });
 });
