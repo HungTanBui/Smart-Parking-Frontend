@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef, startTransition } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, startTransition } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   CalendarCheck,
@@ -12,13 +12,9 @@ import {
   Sparkles,
   XCircle,
   ArrowLeft,
-  ArrowRight,
   ArrowUpDown,
-  Building2,
-  Car,
   Check,
   Copy,
-  Leaf,
   Lock,
   RotateCcw,
   Search,
@@ -28,7 +24,6 @@ import {
   ChevronUp,
   FileText,
   X,
-  Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -62,6 +57,7 @@ import { walletService } from '@/services/api/wallet.service';
 import { paymentService, PaymentType } from '@/services/api/payment.service';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { ApiError } from '@/services/api/apiClient';
+import { LOT_MEDIA, resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
 
 const toLocalDateInput = (d: Date): string => {
   const y = d.getFullYear();
@@ -82,19 +78,14 @@ const toSubscriptionStart = (date: string) => {
   return (chosen > now ? chosen : now).toISOString();
 };
 
-const getRemainingDaysInfo = (startIso: string, endIso: string, status: string) => {
-  const start = new Date(startIso).getTime();
+const getRemainingDaysInfo = (endIso: string, status: string) => {
   const end = new Date(endIso).getTime();
   const now = Date.now();
-  const totalMs = Math.max(1, end - start);
   const remainingMs = end - now;
   const remainingDays = Math.ceil(remainingMs / (1000 * 60 * 60 * 24));
-  const elapsedPercent = Math.min(100, Math.max(0, ((now - start) / totalMs) * 100));
   const isExpiringSoon = status === 'Active' && remainingDays > 0 && remainingDays <= 7;
-  return { remainingDays, elapsedPercent, isExpiringSoon };
+  return { remainingDays, isExpiringSoon };
 };
-
-const WEEKDAY_VI = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 
 const normalizePlateKey = (plate?: string | null): string =>
   (plate || '').replace(/[-\s.]/g, '').toUpperCase();
@@ -107,28 +98,6 @@ type SubscriptionSortOption =
   | 'fee_desc'
   | 'fee_asc';
 
-const formatSubDayLabel = (iso: string): string => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-    .formatToParts(d)
-    .reduce<Record<string, string>>((acc, p) => {
-      acc[p.type] = p.value;
-      return acc;
-    }, {});
-  const y = Number(parts.year);
-  const m = Number(parts.month);
-  const day = Number(parts.day);
-  if (!y || !m || !day) return formatDateVi(iso);
-  const localDt = new Date(y, m - 1, day);
-  return `${WEEKDAY_VI[localDt.getDay()]}, ${day} thg ${m}`;
-};
-
 const formatSubTimeLabel = (iso: string): string => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '--:--';
@@ -139,12 +108,12 @@ const formatSubTimeLabel = (iso: string): string => {
   });
 };
 
-const SUB_ACCENT_BAR_CLASS: Record<string, string> = {
-  Pending: 'bg-amber-500',
-  Active: 'bg-emerald-500',
-  Expired: 'bg-[var(--text-dim)]',
-  Cancelled: 'bg-rose-500',
-  Failed: 'bg-rose-500',
+const SUB_STATUS_STRIPE: Record<string, string> = {
+  Pending: 'bg-amber-600',
+  Active: 'bg-emerald-600',
+  Expired: 'bg-slate-600 dark:bg-slate-500',
+  Cancelled: 'bg-red-600',
+  Failed: 'bg-red-600',
 };
 
 const SUB_STATUS_TABS: Array<{ id: SubscriptionStatus | 'ALL'; label: string }> = [
@@ -161,14 +130,6 @@ const STATUS_LABEL: Record<string, string> = {
   Expired: 'Hết hạn',
   Cancelled: 'Đã hủy',
   Failed: 'Thất bại',
-};
-
-const STATUS_CLASS: Record<string, string> = {
-  Pending: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
-  Active: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
-  Expired: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
-  Cancelled: 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]',
-  Failed: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
 };
 
 function MonthlyReviewCard({ title, icon: Icon, children }: { title: string; icon: typeof Clock; children: React.ReactNode }) {
@@ -209,10 +170,6 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     Cancelled: null,
     Failed: null,
   });
-  const [vehicleImageMap, setVehicleImageMap] = useState<Record<string, string>>({});
-  const [failedVehicleImages, setFailedVehicleImages] = useState<Record<string, boolean>>({});
-  const requestedVehicleImageIdsRef = useRef<Set<string>>(new Set());
-
   // Master data
   const [lots, setLots] = useState<ParkingLot[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -311,36 +268,13 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     }
   }, [statusFilter]);
 
-  useEffect(() => {
-    if (typeof vehicleService.getVehicleImageBlobUrl !== 'function') return;
-    let active = true;
-    for (const v of vehicles) {
-      const hasInlineImage =
-        typeof v.imageUrl === 'string' &&
-        (v.imageUrl.startsWith('data:') || v.imageUrl.startsWith('blob:'));
-      if (
-        v.id &&
-        (v.hasImage || Boolean(v.imageUrl)) &&
-        !hasInlineImage &&
-        !requestedVehicleImageIdsRef.current.has(v.id)
-      ) {
-        requestedVehicleImageIdsRef.current.add(v.id);
-        vehicleService
-          .getVehicleImageBlobUrl(v.id)
-          .then((url) => {
-            if (active && url) {
-              setVehicleImageMap((prev) => (prev[v.id] === url ? prev : { ...prev, [v.id]: url }));
-            }
-          })
-          .catch(() => {
-            // Optional thumbnail enrichment; fall back cleanly to vehicle icon.
-          });
-      }
+  const lotsById = useMemo(() => {
+    const map = new Map<string, ParkingLot>();
+    for (const lot of lots) {
+      map.set(lot.id, lot);
     }
-    return () => {
-      active = false;
-    };
-  }, [vehicles]);
+    return map;
+  }, [lots]);
 
   const vehiclesByPlate = useMemo(() => {
     const map = new Map<string, Vehicle>();
@@ -860,15 +794,9 @@ export const MonthlySubscriptionsPage: React.FC = () => {
           </div>
         ) : (
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] flex items-center gap-2.5">
-              <CalendarCheck className="size-6 text-[var(--primary)]" />
-              Vé tháng của tôi
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Theo dõi vé, thanh toán các đơn đang chờ và gia hạn trực tuyến.
-            </p>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)]">
+            Vé tháng của tôi
+          </h1>
 
           <div className="inline-flex rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-1">
             <button
@@ -1071,8 +999,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
             ) : (
               <div className="flex flex-col gap-3.5">
                 {displayedSubscriptions.map((sub) => {
-                  const { remainingDays, elapsedPercent, isExpiringSoon } = getRemainingDaysInfo(
-                    sub.startDate,
+                  const { remainingDays, isExpiringSoon } = getRemainingDaysInfo(
                     sub.endDate,
                     sub.status
                   );
@@ -1083,23 +1010,20 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                     sub.status === 'Cancelled'
                       ? getPaidSubscriptionCancellationRefundOutcome(sub)
                       : null;
+                  const matchedLot = lotsById.get(sub.parkingLotId);
+                  const { kind: lotKind } = resolveLotLayoutInfo({
+                    lotId: sub.parkingLotId,
+                    lotCode: matchedLot?.code,
+                    lotName: sub.parkingLotName || matchedLot?.name,
+                  });
+                  const lotMedia = LOT_MEDIA[lotKind];
+                  const resolvedLotName = sub.parkingLotName || matchedLot?.name || 'Bãi đỗ xe SPACEIN';
+                  const resolvedLotAddress = matchedLot?.address?.trim() || lotMedia.defaultAddress;
                   const matchedVehicle = vehiclesByPlate.get(normalizePlateKey(sub.plateNumber));
                   const resolvedVehicleModel = matchedVehicle
                     ? `${matchedVehicle.brand || ''} ${matchedVehicle.model || ''}`.trim() ||
                       matchedVehicle.nickname
                     : undefined;
-                  const inlineVehicleImageUrl =
-                    typeof matchedVehicle?.imageUrl === 'string' &&
-                    (matchedVehicle.imageUrl.startsWith('data:') ||
-                      matchedVehicle.imageUrl.startsWith('blob:'))
-                      ? matchedVehicle.imageUrl
-                      : undefined;
-                  const rawVehicleImageUrl =
-                    (matchedVehicle?.id ? vehicleImageMap[matchedVehicle.id] : undefined) ||
-                    inlineVehicleImageUrl;
-                  const hasValidVehicleImage = Boolean(
-                    rawVehicleImageUrl && !failedVehicleImages[sub.id]
-                  );
                   const isHybridVehicle = matchedVehicle?.type === 'hybrid';
                   const isEvVehicle =
                     !isHybridVehicle &&
@@ -1109,253 +1033,216 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                         resolvedVehicleModel?.toLowerCase().includes('vf') ||
                         resolvedVehicleModel?.toLowerCase().includes('vinfast')
                     );
-                  const accentBarClass =
-                    SUB_ACCENT_BAR_CLASS[sub.status] || 'bg-[var(--text-dim)]';
+                  const statusStripeClass =
+                    SUB_STATUS_STRIPE[sub.status] || 'bg-slate-600 dark:bg-slate-500';
+                  const statusLabel = STATUS_LABEL[sub.status] || sub.status;
+                  const startDisplay = `${formatSubTimeLabel(sub.startDate)} · ${formatDateVi(sub.startDate)}`;
+                  const endDisplay = `${formatSubTimeLabel(sub.endDate)} · ${formatDateVi(sub.endDate)}`;
+                  const primaryBtnClass =
+                    'h-8 px-4 rounded-lg text-xs font-semibold bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] transition-colors inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap';
+                  const secondaryBtnClass =
+                    'h-8 px-3.5 rounded-lg text-xs font-medium border border-[var(--border-main)] bg-transparent hover:bg-[var(--bg-surface-2)] text-[var(--text-main)] transition-colors inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap';
+                  const dangerBtnClass =
+                    'h-8 px-3.5 rounded-lg text-xs font-medium border border-[var(--border-main)] bg-transparent hover:bg-rose-500/10 hover:border-rose-500/30 text-rose-600 dark:text-rose-400 transition-colors inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap';
 
                   return (
                     <article
                       key={sub.id}
-                      className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--primary)]/40 hover:shadow-md transition-all shadow-xs overflow-hidden flex flex-col"
+                      className="relative rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--border-strong)] transition-colors overflow-hidden pl-1"
                     >
-                      {/* Top Status Accent Bar */}
-                      <div className={`h-1 w-full ${accentBarClass}`} />
+                      <span
+                        aria-hidden="true"
+                        title={statusLabel}
+                        data-testid="subscription-status-stripe"
+                        className={`absolute inset-y-0 left-0 w-1 ${statusStripeClass}`}
+                      />
 
-                      {/* Card Header: Lot Name & Status */}
-                      <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-main)] flex items-center justify-between gap-2.5">
-                        <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                          <Building2 className="size-4 text-[var(--primary)] shrink-0" />
-                          <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
-                            {sub.parkingLotName || 'Bãi đỗ xe SPACEIN'}
-                          </h3>
-                          <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md border whitespace-nowrap bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20">
-                            Vé tháng · {sub.totalMonths} tháng
-                          </span>
+                      {/* Main Content: Parking Lot Photo (Left) + Top Row (Lot/Address + Centered Price/Payment) & 2-Column Details (Right) */}
+                      <div className="p-3.5 sm:p-4 flex items-stretch gap-3.5 sm:gap-4">
+                        <div className="w-24 h-24 sm:w-32 sm:h-28 rounded-xl overflow-hidden bg-[var(--bg-surface-2)] shrink-0">
+                          <img
+                            src={lotMedia.thumb}
+                            srcSet={`${lotMedia.thumb} 192w, ${lotMedia.full} ${lotMedia.fullWidth}w`}
+                            sizes="(max-width: 640px) 96px, 128px"
+                            alt={resolvedLotName}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
                         </div>
 
-                        <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
-                              STATUS_CLASS[sub.status] || STATUS_CLASS.Cancelled
-                            }`}
-                          >
-                            {STATUS_LABEL[sub.status] || sub.status}
-                          </span>
-                          {sub.status === 'Active' && (
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums border ${
-                                isExpiringSoon
-                                  ? 'bg-amber-500/12 border-amber-500/25 text-amber-600 dark:text-amber-400'
-                                  : 'bg-[var(--primary)]/10 border-[var(--primary)]/25 text-[var(--primary)]'
-                              }`}
-                            >
-                              <Clock className="size-3 shrink-0" />
-                              <span>
-                                {remainingDays > 0 ? `Còn ${remainingDays} ngày` : 'Hết hạn hôm nay'}
+                        <div className="min-w-0 flex-1 flex flex-col justify-between">
+                          {/* Top Block: Lot Name & Address (Left) + Vertically Centered Large Price & Payment Status (Right) */}
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
+                                  {resolvedLotName}
+                                </h3>
+                                {sub.status === 'Active' && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums border ${
+                                      isExpiringSoon
+                                        ? 'bg-amber-500/12 border-amber-500/25 text-amber-600 dark:text-amber-400'
+                                        : 'bg-[var(--primary)]/10 border-[var(--primary)]/25 text-[var(--primary)]'
+                                    }`}
+                                  >
+                                    <Clock className="size-3 shrink-0" />
+                                    <span>
+                                      {remainingDays > 0 ? `Còn ${remainingDays} ngày` : 'Hết hạn hôm nay'}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="text-xs text-[var(--text-muted)] truncate">
+                                {resolvedLotAddress}
+                              </p>
+                            </div>
+
+                            <div className="shrink-0 flex flex-col items-end justify-center text-right">
+                              <span className="text-lg sm:text-xl font-bold text-[var(--checkout-price)] tabular-nums whitespace-nowrap leading-tight">
+                                {sub.totalAmount.toLocaleString('vi-VN')} đ
                               </span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Card Body */}
-                      <div className="px-4 sm:px-5 py-3.5 flex-1 space-y-3">
-                        {/* Top Summary Row: Plan/Slot & Total Fee */}
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="text-xs text-[var(--text-muted)] flex items-center flex-wrap gap-1.5 min-w-0">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--primary)]/10 text-[var(--primary)] font-bold">
-                              <MapPin className="size-3" />
-                              {sub.planType === 'Fixed'
-                                ? `Cố định (${sub.slotCode || '-'})`
-                                : 'Gói linh hoạt'}
-                            </span>
-                          </div>
-
-                          <div className="text-right shrink-0">
-                            <div className="text-base sm:text-lg font-extrabold text-[var(--text-main)] tabular-nums leading-tight">
-                              {sub.totalAmount.toLocaleString('vi-VN')} đ
-                            </div>
-                            <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
-                              {sub.monthlyFee.toLocaleString('vi-VN')} đ / tháng
-                            </div>
-                            <div className="text-[11px] mt-0.5 font-medium">
-                              {paidCancelOutcome === 'refunded' ? (
-                                <span className="text-emerald-600 dark:text-emerald-400">
-                                  Đã hủy vé (đã hoàn tiền)
-                                </span>
-                              ) : paidCancelOutcome === 'no_refund' ? (
-                                <span>
+                              <span className="text-[11px] font-medium whitespace-nowrap mt-0.5">
+                                {paidCancelOutcome === 'refunded' ? (
                                   <span className="text-emerald-600 dark:text-emerald-400">
-                                    Đã hủy vé{' '}
+                                    Đã hủy vé (đã hoàn tiền)
                                   </span>
-                                  <span className="text-rose-600 dark:text-rose-400">
-                                    (không hoàn tiền)
+                                ) : paidCancelOutcome === 'no_refund' ? (
+                                  <span>
+                                    <span className="text-emerald-600 dark:text-emerald-400">
+                                      Đã hủy vé{' '}
+                                    </span>
+                                    <span className="text-rose-600 dark:text-rose-400">
+                                      (không hoàn tiền)
+                                    </span>
                                   </span>
-                                </span>
-                              ) : sub.status === 'Active' || sub.status === 'Expired' ? (
-                                <span className="text-emerald-600 dark:text-emerald-400">
-                                  Đã thanh toán
-                                </span>
-                              ) : sub.status === 'Pending' ? (
-                                <span className="text-amber-600 dark:text-amber-400">
-                                  Chờ thanh toán
-                                </span>
-                              ) : null}
+                                ) : sub.status === 'Active' || sub.status === 'Expired' ? (
+                                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                                    <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                                    <span>Đã thanh toán</span>
+                                  </span>
+                                ) : sub.status === 'Pending' ? (
+                                  <span className="text-amber-600 dark:text-amber-400">
+                                    Chờ thanh toán
+                                  </span>
+                                ) : (
+                                  <span className="text-[var(--text-muted)]">Chưa thanh toán</span>
+                                )}
+                              </span>
                             </div>
                           </div>
-                        </div>
 
-                        {/* Middle 2-Column Grid: 3-Column Schedule Box & Vehicle Thumbnail Box */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center justify-between gap-2">
+                          <div className="border-t border-[var(--border-main)]/60 my-2.5" />
+
+                          {/* Bottom 2-Column Grid: Thời gian & Vị trí / Xe */}
+                          <div className="grid grid-cols-2 gap-3 sm:gap-6">
                             <div className="min-w-0">
-                              <span className="text-[10px] text-[var(--text-muted)] block">
-                                Hiệu lực từ
-                              </span>
-                              <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] block whitespace-nowrap">
-                                {formatSubDayLabel(sub.startDate)}
-                              </span>
-                              <span className="text-[10px] text-[var(--text-muted)] block tabular-nums">
-                                Từ {formatSubTimeLabel(sub.startDate)} · {formatDateVi(sub.startDate)}
-                              </span>
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1 flex-wrap">
+                                <span>Thời gian</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="normal-case tabular-nums">{sub.totalMonths} tháng</span>
+                              </div>
+                              <div className="mt-1 space-y-0.5 text-xs font-medium tabular-nums">
+                                <div className="flex items-baseline gap-1.5 min-w-0">
+                                  <span className="text-[var(--text-muted)] w-14 shrink-0">Bắt đầu:</span>
+                                  <span className="text-[var(--text-main)] truncate">
+                                    {startDisplay}
+                                  </span>
+                                </div>
+                                <div className="flex items-baseline gap-1.5 min-w-0">
+                                  <span className="text-[var(--text-muted)] w-14 shrink-0">Kết thúc:</span>
+                                  <span className="text-[var(--text-main)] truncate">
+                                    {endDisplay}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                            <div className="flex flex-col items-center justify-center shrink-0 px-1">
-                              <span className="text-[10px] text-[var(--text-muted)] font-medium whitespace-nowrap tabular-nums">
-                                {sub.totalMonths} tháng
-                              </span>
-                              <ArrowRight
-                                className="size-3.5 text-[var(--text-main)] mt-0.5"
-                                aria-hidden="true"
-                              />
-                            </div>
-                            <div className="min-w-0 text-right">
-                              <span className="text-[10px] text-[var(--text-muted)] block">
-                                Hết hạn
-                              </span>
-                              <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] block whitespace-nowrap">
-                                {formatSubDayLabel(sub.endDate)}
-                              </span>
-                              <span className="text-[10px] text-[var(--text-muted)] block tabular-nums">
-                                Đến {formatDateVi(sub.endDate)}
-                              </span>
-                            </div>
-                          </div>
 
-                          <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--bg-surface-2)]/40 border border-[var(--border-main)] flex items-center gap-3 min-w-0">
-                            <div className="w-12 h-12 rounded-xl overflow-hidden border border-[var(--border-main)] bg-[var(--bg-surface)] shrink-0 flex items-center justify-center">
-                              {hasValidVehicleImage ? (
-                                <img
-                                  src={rawVehicleImageUrl!}
-                                  alt={
-                                    resolvedVehicleModel
-                                      ? `${resolvedVehicleModel} (${sub.plateNumber})`
-                                      : `Ảnh xe ${sub.plateNumber}`
-                                  }
-                                  onError={() =>
-                                    setFailedVehicleImages((prev) => ({ ...prev, [sub.id]: true }))
-                                  }
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <Car className="size-5 text-[var(--text-muted)]" aria-hidden="true" />
-                              )}
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                                  Phương tiện
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                                Vị trí &amp; Xe
+                              </div>
+                              <div className="mt-1 text-xs font-medium text-[var(--text-main)] flex items-center gap-1.5 flex-wrap">
+                                <span>
+                                  {sub.planType === 'Fixed'
+                                    ? `Ô ${sub.slotCode || '-'}`
+                                    : 'Gói linh hoạt'}
                                 </span>
+                              </div>
+                              <div className="mt-0.5 text-xs font-medium text-[var(--text-muted)] flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[var(--text-main)] tabular-nums">
+                                  {sub.plateNumber}
+                                </span>
+                                {resolvedVehicleModel && (
+                                  <span className="truncate">{resolvedVehicleModel}</span>
+                                )}
                                 {isHybridVehicle ? (
-                                  <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/25 shrink-0">
-                                    <Leaf className="size-2.5" />
+                                  <span className="text-emerald-600 dark:text-emerald-400">
                                     Hybrid
                                   </span>
                                 ) : isEvVehicle ? (
-                                  <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25 shrink-0">
-                                    <Zap className="size-2.5" />
+                                  <span className="text-blue-600 dark:text-blue-400">
                                     Xe điện EV
                                   </span>
                                 ) : null}
                               </div>
-                              <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--bg-page)] border border-[var(--border-main)] font-sans tabular-nums font-bold text-xs text-[var(--text-main)] shrink-0">
-                                  {sub.plateNumber}
-                                </span>
-                                {resolvedVehicleModel && (
-                                  <span className="text-xs text-[var(--text-muted)] truncate">
-                                    {resolvedVehicleModel}
-                                  </span>
-                                )}
-                              </div>
                             </div>
                           </div>
                         </div>
-
-                        {/* Validity Progress Bar */}
-                        {sub.status === 'Active' && (
-                          <div className="space-y-1">
-                            <div className="h-1.5 w-full rounded-full bg-[var(--bg-surface-2)] overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all ${
-                                  isExpiringSoon ? 'bg-amber-500' : 'bg-[var(--primary)]'
-                                }`}
-                                style={{ width: `${elapsedPercent}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Expandable Order History */}
-                        {sub.orders && sub.orders.length > 0 && (
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() => setExpandedSubId(isExpanded ? null : sub.id)}
-                              className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer"
-                            >
-                              {isExpanded ? (
-                                <ChevronUp className="size-3.5" />
-                              ) : (
-                                <ChevronDown className="size-3.5" />
-                              )}
-                              <span>Lịch sử đăng ký / gia hạn ({sub.orders.length})</span>
-                            </button>
-                            {isExpanded && (
-                              <div className="mt-2 space-y-1.5 border-t border-[var(--border-main)] pt-2">
-                                {sub.orders.map((ord) => (
-                                  <div
-                                    key={ord.id}
-                                    className="flex items-center justify-between text-xs bg-[var(--bg-surface-2)] rounded-lg px-2.5 py-1.5"
-                                  >
-                                    <div>
-                                      <span className="font-medium">
-                                        {ord.orderType === 'Renewal' ? 'Gia hạn' : 'Đăng ký'} +{ord.months} tháng
-                                      </span>
-                                      <span className="text-[var(--text-muted)] ml-1.5 tabular-nums">
-                                        ({ord.orderCode})
-                                      </span>
-                                    </div>
-                                    <div className="text-right tabular-nums">
-                                      <span className="font-semibold">
-                                        {ord.amount.toLocaleString('vi-VN')} đ
-                                      </span>
-                                      <span className="text-[var(--text-muted)] ml-1.5">
-                                        · {ord.status}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
                       </div>
 
-                      {/* Card Footer: Bottom-Left Small Code + Policy Hint & Bottom-Right Actions */}
-                      <div className="px-4 sm:px-5 py-2.5 bg-[var(--bg-surface-2)]/40 border-t border-[var(--border-main)] flex items-center justify-between gap-2.5 flex-wrap">
+                      {/* Expandable Order History */}
+                      {sub.orders && sub.orders.length > 0 && (
+                        <div className="px-3.5 sm:px-4 pb-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedSubId(isExpanded ? null : sub.id)}
+                            className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer"
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="size-3.5" />
+                            ) : (
+                              <ChevronDown className="size-3.5" />
+                            )}
+                            <span>Lịch sử đăng ký / gia hạn ({sub.orders.length})</span>
+                          </button>
+                          {isExpanded && (
+                            <div className="mt-2 space-y-1.5 border-t border-[var(--border-main)]/60 pt-2">
+                              {sub.orders.map((ord) => (
+                                <div
+                                  key={ord.id}
+                                  className="flex items-center justify-between text-xs bg-[var(--bg-surface-2)] rounded-lg px-2.5 py-1.5"
+                                >
+                                  <div>
+                                    <span className="font-medium">
+                                      {ord.orderType === 'Renewal' ? 'Gia hạn' : 'Đăng ký'} +{ord.months} tháng
+                                    </span>
+                                    <span className="text-[var(--text-muted)] ml-1.5 tabular-nums">
+                                      ({ord.orderCode})
+                                    </span>
+                                  </div>
+                                  <div className="text-right tabular-nums">
+                                    <span className="font-semibold">
+                                      {ord.amount.toLocaleString('vi-VN')} đ
+                                    </span>
+                                    <span className="text-[var(--text-muted)] ml-1.5">
+                                      · {ord.status}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Compact Footer: Subscription Code + Policy Hint + Clean Actions */}
+                      <div className="px-3.5 sm:px-4 py-2.5 border-t border-[var(--border-main)]/60 flex items-center justify-between gap-2.5 flex-wrap">
                         <div className="flex items-center gap-2 flex-wrap min-w-0 text-[11px]">
                           <div className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                             <span>Mã:</span>
-                            <span className="font-sans tabular-nums font-semibold text-[11px] text-[var(--text-main)]">
+                            <span className="font-sans tabular-nums font-medium text-[11px] text-[var(--text-main)]">
                               {sub.subscriptionCode}
                             </span>
                             <button
@@ -1420,7 +1307,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                                   monthlyFee: pendingOrd?.unitMonthlyFee ?? sub.monthlyFee,
                                 });
                               }}
-                              className="px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              className={primaryBtnClass}
                             >
                               <CreditCard className="size-3.5" /> Thanh toán ngay
                             </button>
@@ -1434,7 +1321,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                                   setRenewTarget(sub);
                                   setRenewMonths(1);
                                 }}
-                                className="px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                className={primaryBtnClass}
                               >
                                 <RefreshCw className="size-3.5" /> Gia hạn vé tháng
                               </button>
@@ -1445,7 +1332,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                               type="button"
                               onClick={() => handleCancelUnpaid(sub)}
                               aria-label={`Hủy vé tháng ${sub.subscriptionCode}`}
-                              className="px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              className={secondaryBtnClass}
                             >
                               <XCircle className="size-3.5" /> Hủy
                             </button>
@@ -1459,7 +1346,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                                 setCancelTarget(sub);
                               }}
                               aria-label={`Huỷ vé ${sub.subscriptionCode}`}
-                              className="px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              className={dangerBtnClass}
                             >
                               <XCircle className="size-3.5" /> Huỷ vé
                             </button>
