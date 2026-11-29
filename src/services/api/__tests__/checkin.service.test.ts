@@ -69,13 +69,20 @@ describe('checkinService', () => {
         .spyOn(sessionApiClient, 'post')
         .mockResolvedValue({ success: true, message: 'ok', data: undefined } as never);
       await checkinService.confirmCheckOut({ ...checkoutPayload, exitTicketCode: ' a1b2c3 ' });
-      await checkinService.confirmCheckOut({ ...checkoutPayload, exitTicketCode: '  ', lostTicketReason: ' Đã xem CCCD ' });
+      await checkinService.confirmCheckOut({
+        ...checkoutPayload,
+        exitTicketCode: '  ',
+        lostTicketReason: ' Đã xem CCCD ',
+        lostTicketDocumentIds: ['doc-1', '  ', 'doc-2'],
+      });
       const first = post.mock.calls[0][1] as FormData;
       const second = post.mock.calls[1][1] as FormData;
       expect(first.get('exitTicketCode')).toBe('a1b2c3');
       expect(first.has('lostTicketReason')).toBe(false);
+      expect(first.has('lostTicketDocumentIds')).toBe(false);
       expect(second.has('exitTicketCode')).toBe(false);
       expect(second.get('lostTicketReason')).toBe('Đã xem CCCD');
+      expect(second.getAll('lostTicketDocumentIds')).toEqual(['doc-1', 'doc-2']);
     });
 
     it.each(['EXIT_CODE_REQUIRED', 'EXIT_CODE_MISMATCH'])('flags %s (400) with the backend message', async (code) => {
@@ -106,6 +113,153 @@ describe('checkinService', () => {
       vi.spyOn(sessionApiClient, 'post').mockRejectedValue(new ApiError('Phiên không tồn tại', 404));
       const res = await checkinService.confirmCheckOut(checkoutPayload);
       expect(res).toEqual({ success: false, message: 'Phiên không tồn tại' });
+    });
+  });
+
+  describe('uploadLostTicketDocuments', () => {
+    it('posts files as multipart field "files" to the session documents endpoint and returns document ids', async () => {
+      const post = vi.spyOn(sessionApiClient, 'post').mockResolvedValueOnce({
+        success: true,
+        message: 'Đã tải lên',
+        data: ['doc-1', 'doc-2'],
+      } as never);
+
+      const f1 = new File(['a'], 'cccd.jpg', { type: 'image/jpeg' });
+      const f2 = new File(['b'], 'cavet.png', { type: 'image/png' });
+      const res = await checkinService.uploadLostTicketDocuments('sess/1', [f1, f2]);
+
+      expect(post.mock.calls[0][0]).toBe('/api/v1/sessions/sess%2F1/lost-ticket-documents');
+      const form = post.mock.calls[0][1] as FormData;
+      expect(form.getAll('files')).toEqual([f1, f2]);
+      expect(res).toEqual({
+        success: true,
+        message: 'Đã tải lên',
+        documentIds: ['doc-1', 'doc-2'],
+      });
+    });
+
+    it('maps HTTP errors, lot-access refusals, empty replies, and network failures like check-out', async () => {
+      const file = new File(['a'], 'cccd.jpg', { type: 'image/jpeg' });
+      const post = vi.spyOn(sessionApiClient, 'post');
+
+      post.mockRejectedValueOnce(new ApiError('Ảnh vượt quá 5 MB.', 400));
+      expect(await checkinService.uploadLostTicketDocuments('sess-1', [file])).toEqual({
+        success: false,
+        message: 'Ảnh vượt quá 5 MB.',
+      });
+
+      post.mockRejectedValueOnce(new ApiError('raw', 403, undefined, 'LOT_NOT_MANAGED_BY_USER'));
+      expect(await checkinService.uploadLostTicketDocuments('sess-1', [file])).toEqual({
+        success: false,
+        message: 'Bạn không quản lý bãi đỗ này nên không thể soát vé tại đây.',
+      });
+
+      post.mockRejectedValueOnce(new ApiError('Failed to fetch'));
+      expect(await checkinService.uploadLostTicketDocuments('sess-1', [file])).toEqual({
+        success: false,
+        message: 'Không kết nối được hệ thống, chưa ghi nhận xe ra. Vui lòng thử lại.',
+      });
+
+      post.mockResolvedValueOnce({ success: false, message: '', data: [] } as never);
+      expect(await checkinService.uploadLostTicketDocuments('sess-1', [file])).toEqual({
+        success: false,
+        message: 'Không tải được ảnh giấy tờ. Vui lòng thử lại.',
+      });
+    });
+  });
+
+  describe('getLostTicketDocuments and getLostTicketDocumentBlob', () => {
+    it('lists lost-ticket documents from the encoded session URL and handles empty replies', async () => {
+      const docs = [
+        {
+          id: 'doc-1',
+          contentType: 'image/jpeg',
+          sizeBytes: 1200,
+          uploadedByUserId: 'staff-1',
+          uploadedAtUtc: '2026-11-29T08:00:00Z',
+          expiresAtUtc: '2026-12-29T08:00:00Z',
+          isAvailable: true,
+        },
+      ];
+      const get = vi
+        .spyOn(sessionApiClient, 'get')
+        .mockResolvedValueOnce({ success: true, message: 'OK', data: docs } as never)
+        .mockResolvedValueOnce({ success: true, message: 'OK', data: null } as never);
+
+      expect(await checkinService.getLostTicketDocuments('sess/1')).toEqual(docs);
+      expect(get.mock.calls[0][0]).toBe('/api/v1/sessions/sess%2F1/lost-ticket-documents');
+      expect(await checkinService.getLostTicketDocuments('sess-empty')).toEqual([]);
+    });
+
+    it('maps listing failures, lot-access refusals, and non-Error rejections like other session calls', async () => {
+      const get = vi.spyOn(sessionApiClient, 'get');
+
+      get.mockResolvedValueOnce({ success: false, message: 'Không có quyền truy cập.', data: null } as never);
+      await expect(checkinService.getLostTicketDocuments('s-1')).rejects.toThrow('Không có quyền truy cập.');
+
+      get.mockResolvedValueOnce({ success: false, message: '', data: null } as never);
+      await expect(checkinService.getLostTicketDocuments('s-1')).rejects.toThrow(
+        'Không thể tải danh sách ảnh giấy tờ mất vé.'
+      );
+
+      get.mockRejectedValueOnce(new ApiError('raw', 403, undefined, 'LOT_NOT_MANAGED_BY_USER'));
+      await expect(checkinService.getLostTicketDocuments('s-1')).rejects.toThrow(
+        'Bạn không quản lý bãi đỗ này nên không thể soát vé tại đây.'
+      );
+
+      get.mockRejectedValueOnce(new ApiError('Không tìm thấy phiên.', 404));
+      await expect(checkinService.getLostTicketDocuments('s-1')).rejects.toThrow('Không tìm thấy phiên.');
+
+      get.mockRejectedValueOnce(new Error('Network offline'));
+      await expect(checkinService.getLostTicketDocuments('s-1')).rejects.toThrow('Network offline');
+
+      get.mockRejectedValueOnce('unexpected');
+      await expect(checkinService.getLostTicketDocuments('s-1')).rejects.toThrow(
+        'Không thể tải danh sách ảnh giấy tờ mất vé.'
+      );
+    });
+
+    it('fetches a lost-ticket document image as a Blob from the encoded URL', async () => {
+      const blob = new Blob(['image-bytes'], { type: 'image/jpeg' });
+      const get = vi
+        .spyOn(sessionApiClient, 'get')
+        .mockResolvedValueOnce({ success: true, message: 'OK', data: blob } as never);
+
+      const res = await checkinService.getLostTicketDocumentBlob('sess/1', 'doc/2');
+      expect(res).toBe(blob);
+      expect(get).toHaveBeenCalledWith(
+        '/api/v1/sessions/sess%2F1/lost-ticket-documents/doc%2F2',
+        { responseType: 'blob' }
+      );
+    });
+
+    it('maps blob fetch failures, invalid bodies, and lot-access refusals to ApiError', async () => {
+      const get = vi.spyOn(sessionApiClient, 'get');
+
+      get.mockResolvedValueOnce({ success: true, message: 'OK', data: null } as never);
+      await expect(checkinService.getLostTicketDocumentBlob('s-1', 'd-1')).rejects.toThrow(
+        'Không thể tải ảnh giấy tờ mất vé.'
+      );
+
+      get.mockResolvedValueOnce({ success: false, message: 'Không thể đọc tệp.', data: null } as never);
+      await expect(checkinService.getLostTicketDocumentBlob('s-1', 'd-1')).rejects.toThrow(
+        'Không thể đọc tệp.'
+      );
+
+      get.mockResolvedValueOnce({ success: false, message: '', data: null } as never);
+      await expect(checkinService.getLostTicketDocumentBlob('s-1', 'd-1')).rejects.toThrow(
+        'Không thể tải ảnh giấy tờ mất vé.'
+      );
+
+      get.mockRejectedValueOnce(new ApiError('raw', 403, undefined, 'LOT_NOT_MANAGED_BY_USER'));
+      await expect(checkinService.getLostTicketDocumentBlob('s-1', 'd-1')).rejects.toThrow(
+        'Bạn không quản lý bãi đỗ này nên không thể soát vé tại đây.'
+      );
+
+      get.mockRejectedValueOnce(new ApiError('Ảnh đã hết hạn.', 410));
+      await expect(checkinService.getLostTicketDocumentBlob('s-1', 'd-1')).rejects.toThrow(
+        'Ảnh đã hết hạn.'
+      );
     });
   });
 

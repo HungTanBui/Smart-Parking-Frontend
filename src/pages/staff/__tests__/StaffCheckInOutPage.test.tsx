@@ -520,12 +520,27 @@ describe('StaffCheckInOutPage walk-in ticket (US-5.5)', () => {
     useParkingLotStore.setState({ activeLotId: null });
   });
 
-  it('needs the ticket of a walk-in at the exit, or a lost-ticket reason', async () => {
+  it('needs the ticket of a walk-in at the exit, or uploads ID photos before lost-ticket check-out', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:cccd-photo');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const callOrder: string[] = [];
+    const uploadDocs = vi
+      .spyOn(checkinService, 'uploadLostTicketDocuments')
+      .mockImplementation(async () => {
+        callOrder.push('upload');
+        return { success: true, message: 'OK', documentIds: ['doc-cccd-1'] };
+      });
     const checkOut = vi
       .spyOn(checkinService, 'confirmCheckOut')
       .mockResolvedValueOnce({ success: false, message: 'Số vé không khớp với xe này.', exitCodeProblem: true })
-      .mockResolvedValueOnce({ success: true, message: 'Đã cho xe ra' });
-    renderPage({ initialCheckOutState: 'success', initialCheckOutData: { ...MOCK_SCENARIOS.success.checkout, ticketType: 'Vãng lai' } });
+      .mockImplementationOnce(async () => {
+        callOrder.push('checkout');
+        return { success: true, message: 'Đã cho xe ra' };
+      });
+    renderPage({
+      initialCheckOutState: 'success',
+      initialCheckOutData: { ...MOCK_SCENARIOS.success.checkout, sessionId: 'sess-walkin-1', ticketType: 'Vãng lai' },
+    });
     const confirm = screen.getByRole('button', { name: /Xác nhận Check-out/i });
 
     expect(confirm).toBeDisabled();
@@ -536,9 +551,61 @@ describe('StaffCheckInOutPage walk-in ticket (US-5.5)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Khách mất vé' }));
     fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Đã xem CCCD' } });
+    const photo = new File(['img'], 'cccd.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText(/Ảnh CCCD \/ cà vẹt/), { target: { files: [photo] } });
     fireEvent.click(screen.getByRole('button', { name: 'Cho xe ra' }));
-    await waitFor(() => expect(checkOut).toHaveBeenLastCalledWith(expect.objectContaining({ lostTicketReason: 'Đã xem CCCD', exitTicketCode: undefined })));
-    expect(screen.queryByRole('dialog', { name: 'Khách mất vé' })).not.toBeInTheDocument();
+
+    await waitFor(() => expect(uploadDocs).toHaveBeenCalledWith('sess-walkin-1', [photo]));
+    await waitFor(() =>
+      expect(checkOut).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sessionId: 'sess-walkin-1',
+          lostTicketReason: 'Đã xem CCCD',
+          lostTicketDocumentIds: ['doc-cccd-1'],
+          exitTicketCode: undefined,
+        })
+      )
+    );
+    expect(callOrder).toEqual(['upload', 'checkout']);
+    expect(screen.queryByRole('dialog', { name: /^Khách mất vé/ })).not.toBeInTheDocument();
+  });
+
+  it('does not call check-out and shows the API error when uploading lost-ticket documents fails', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:cccd-fail');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const uploadDocs = vi.spyOn(checkinService, 'uploadLostTicketDocuments').mockResolvedValue({
+      success: false,
+      message: 'Định dạng ảnh không hợp lệ.',
+    });
+    const checkOut = vi.spyOn(checkinService, 'confirmCheckOut');
+    const toastError = vi.spyOn(toast, 'error');
+
+    renderPage({
+      initialCheckOutState: 'success',
+      initialCheckOutData: { ...MOCK_SCENARIOS.success.checkout, sessionId: 'sess-walkin-2', ticketType: 'Vãng lai' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Khách mất vé' }));
+    fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Mất vé, đã kiểm tra CCCD' } });
+    const photo = new File(['img'], 'cccd.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText(/Ảnh CCCD \/ cà vẹt/), { target: { files: [photo] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cho xe ra' }));
+
+    await waitFor(() => expect(uploadDocs).toHaveBeenCalledWith('sess-walkin-2', [photo]));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Định dạng ảnh không hợp lệ.');
+    expect(toastError).toHaveBeenCalledWith('Định dạng ảnh không hợp lệ.');
+    expect(checkOut).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: /^Khách mất vé/ })).toBeInTheDocument();
+  });
+
+  it('hides the lost-ticket button at the exit for monthly pass cars', () => {
+    renderPage({
+      initialCheckOutState: 'success',
+      initialCheckOutData: { ...MOCK_SCENARIOS.success.checkout, sessionId: 'sess-monthly-1', ticketType: 'Vé tháng' },
+    });
+
+    expect(screen.getByLabelText(/Mã vé tháng/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Khách mất vé' })).not.toBeInTheDocument();
   });
 
   it('does not ask a booked car for a code', () => {
