@@ -83,18 +83,75 @@ describe('notificationService', () => {
     expect(lastCall()[1].method).toBe('PATCH');
   });
 
-  it('preferences_ShouldGetAndPutEmailEnabled', async () => {
+  it('preferences_ShouldGetAndPutEmailAndPushEnabled', async () => {
     fetchMock
-      .mockResolvedValueOnce(okJson({ emailEnabled: false }))
-      .mockResolvedValueOnce(okJson({ emailEnabled: true }))
+      .mockResolvedValueOnce(okJson({ emailEnabled: false, pushEnabled: false }))
+      .mockResolvedValueOnce(okJson({ emailEnabled: true, pushEnabled: false }))
       .mockResolvedValueOnce(okJson(null))
       .mockResolvedValueOnce(okJson(null));
 
-    expect(await notificationService.getPreferences()).toEqual({ emailEnabled: false });
-    expect(await notificationService.updatePreferences({ emailEnabled: true })).toEqual({ emailEnabled: true });
-    expect(lastCall()[1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ emailEnabled: true }) });
-    expect(await notificationService.getPreferences()).toEqual({ emailEnabled: true });
-    expect(await notificationService.updatePreferences({ emailEnabled: false })).toEqual({ emailEnabled: false });
+    expect(await notificationService.getPreferences()).toEqual({ emailEnabled: false, pushEnabled: false });
+    expect(await notificationService.updatePreferences({ emailEnabled: true, pushEnabled: false })).toEqual({
+      emailEnabled: true,
+      pushEnabled: false,
+    });
+    expect(lastCall()[1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ emailEnabled: true, pushEnabled: false }),
+    });
+    expect(await notificationService.getPreferences()).toEqual({ emailEnabled: true, pushEnabled: true });
+    expect(await notificationService.updatePreferences({ emailEnabled: false })).toEqual({
+      emailEnabled: false,
+      pushEnabled: undefined,
+    });
+  });
+
+  it('pushConfigAndDevices_ShouldCallPushEndpoints', async () => {
+    fetchMock
+      .mockResolvedValueOnce(okJson({ webPushEnabled: true, vapidPublicKey: 'VAPID-KEY' }))
+      .mockResolvedValueOnce(okJson(null))
+      .mockResolvedValueOnce(
+        okJson({
+          id: 'dev-1',
+          platform: 'WebPush',
+          endpointOrToken: 'https://push.example/1',
+          deviceName: 'Chrome',
+          createdAt: '2026-11-29T00:00:00Z',
+        })
+      )
+      .mockResolvedValueOnce(okJson(null))
+      .mockResolvedValueOnce(okJson(null));
+
+    expect(await notificationService.getPushConfig()).toEqual({
+      webPushEnabled: true,
+      vapidPublicKey: 'VAPID-KEY',
+    });
+    expect(lastCall()[0]).toBe(`${NOTIFICATION_API_URL}/notifications/push-config`);
+
+    expect(await notificationService.getPushConfig()).toEqual({
+      webPushEnabled: false,
+      vapidPublicKey: null,
+    });
+
+    const payload = {
+      platform: 'WebPush' as const,
+      endpointOrToken: 'https://push.example/1',
+      p256dh: 'key',
+      auth: 'auth',
+      deviceName: 'Chrome',
+    };
+    expect(await notificationService.registerPushDevice(payload)).toMatchObject({ id: 'dev-1' });
+    expect(lastCall()[0]).toBe(`${NOTIFICATION_API_URL}/notifications/devices`);
+    expect(lastCall()[1]).toMatchObject({ method: 'POST', body: JSON.stringify(payload) });
+
+    expect(await notificationService.registerPushDevice(payload)).toBeNull();
+
+    await notificationService.unregisterPushDevice('https://push.example/1');
+    expect(lastCall()[0]).toBe(`${NOTIFICATION_API_URL}/notifications/devices/unregister`);
+    expect(lastCall()[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ endpointOrToken: 'https://push.example/1' }),
+    });
   });
 
   it('list_WhenServerFails_ShouldThrowApiError', async () => {
