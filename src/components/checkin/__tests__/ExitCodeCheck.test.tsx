@@ -59,13 +59,13 @@ describe('ExitCodeCheck (US-5.5)', () => {
     const confirm = screen.getByRole('button', { name: 'Cho xe ra' });
     const fileInput = screen.getByLabelText(/Ảnh CCCD \/ cà vẹt/) as HTMLInputElement;
 
-    expect(screen.getByText('51K-882.99')).toBeInTheDocument();
+    expect(screen.getByText('Khách mất vé · 51K-882.99')).toBeInTheDocument();
     expect(fileInput).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
     expect(fileInput).toHaveAttribute('multiple');
     expect(fileInput).toHaveAttribute('capture', 'environment');
     expect(
-      screen.getByText('Ảnh CCCD / cà vẹt chỉ dùng để xác minh chủ xe, được mã hoá và tự xoá sau 30 ngày.')
-    ).toBeInTheDocument();
+      fileInput.compareDocumentPosition(screen.getByLabelText('Lý do')) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
 
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: '   ' } });

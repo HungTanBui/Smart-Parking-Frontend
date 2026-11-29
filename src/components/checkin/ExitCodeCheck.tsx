@@ -214,7 +214,7 @@ export const LostTicketDialog: React.FC<LostTicketDialogProps> = ({ plate, busy,
 
   return (
     <Modal
-      title="Khách mất vé"
+      title={`Khách mất vé · ${plate}`}
       onClose={handleClose}
       footer={
         <>
@@ -230,29 +230,9 @@ export const LostTicketDialog: React.FC<LostTicketDialogProps> = ({ plate, busy,
         </>
       }
     >
-      <p className="text-sm mb-2">
-        Xe <strong>{plate}</strong> ra không có vé. Kiểm tra CCCD và giấy đăng ký xe của khách, rồi ghi lại lý do.
-      </p>
-      <label className="flex flex-col gap-1 text-xs font-semibold">
-        Lý do
-        <textarea
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          maxLength={LOST_TICKET_REASON_MAX}
-          rows={3}
-          disabled={busy}
-          placeholder="Ví dụ: mất vé, đã xem CCCD và cà vẹt đúng chủ xe"
-          className="p-2 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-normal ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]"
-        />
-      </label>
-      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-        {reason.length}/{LOST_TICKET_REASON_MAX}. Hệ thống lưu lý do cùng tên nhân viên cho xe ra.
-      </p>
-
-      <div className="mt-3 flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5">
         <label htmlFor={fileInputId} className="text-xs font-semibold text-[var(--text-main)]">
-          Ảnh CCCD / cà vẹt (1–{LOST_TICKET_MAX_FILES} ảnh, tối đa 5 MB/ảnh){' '}
-          <span className="text-[var(--status-occ)]">*</span>
+          Ảnh CCCD / cà vẹt <span className="text-[var(--status-occ)]">*</span>
         </label>
         <div className="flex items-center gap-2 rounded-md border border-dashed border-[var(--border-main)] bg-[var(--bg-surface-2)] px-3 py-2 hover:border-[var(--primary)] transition-colors">
           <Camera className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
@@ -267,9 +247,6 @@ export const LostTicketDialog: React.FC<LostTicketDialogProps> = ({ plate, busy,
             className="w-full text-xs text-[var(--text-main)] file:mr-2.5 file:rounded-md file:border-0 file:bg-[var(--primary)] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[var(--on-primary)] file:cursor-pointer disabled:opacity-50"
           />
         </div>
-        <p className="text-[11px] text-[var(--text-muted)]">
-          Ảnh CCCD / cà vẹt chỉ dùng để xác minh chủ xe, được mã hoá và tự xoá sau 30 ngày.
-        </p>
       </div>
 
       {docs.length > 0 && (
@@ -297,6 +274,22 @@ export const LostTicketDialog: React.FC<LostTicketDialogProps> = ({ plate, busy,
           ))}
         </div>
       )}
+
+      <label className="mt-3 flex flex-col gap-1 text-xs font-semibold">
+        Lý do
+        <textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          maxLength={LOST_TICKET_REASON_MAX}
+          rows={3}
+          disabled={busy}
+          placeholder="Ví dụ: mất vé, đã xem CCCD và cà vẹt đúng chủ xe"
+          className="p-2 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] text-sm font-normal ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)]"
+        />
+      </label>
+      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+        {reason.length}/{LOST_TICKET_REASON_MAX}
+      </p>
 
       {displayError && (
         <p role="alert" className="mt-2 text-xs font-medium text-[var(--danger-text)]">
