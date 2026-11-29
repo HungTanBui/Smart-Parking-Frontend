@@ -560,6 +560,21 @@ describe('paymentService', () => {
       expect(result.data).toContain('VAT Invoice A4');
     });
 
+    it('resendVatInvoiceEmail should POST /payments/:id/vat-invoice/resend-email', async () => {
+      const mockRes: ApiResponse<any> = {
+        success: true,
+        message: 'Email resent',
+        data: { id: 'inv-1', invoiceNumber: '0000001', buyerEmail: 'acc@fpt.com' }
+      };
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.resendVatInvoiceEmail(paymentId);
+
+      expect(postSpy).toHaveBeenCalledWith(`/payments/${paymentId}/vat-invoice/resend-email`);
+      expect(result.success).toBe(true);
+      expect(result.data?.buyerEmail).toBe('acc@fpt.com');
+    });
+
     it('getInvoiceAuditLogs should GET /payments/invoices/audit-logs with query params', async () => {
       const mockRes: ApiResponse<any> = {
         success: true,
