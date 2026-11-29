@@ -80,7 +80,6 @@ export const LotSelectorCombobox: React.FC<LotSelectorComboboxProps> = ({
     return lots.filter(
       (l) =>
         l.name.toLowerCase().includes(q) ||
-        (l.code?.toLowerCase().includes(q) ?? false) ||
         (l.address?.toLowerCase().includes(q) ?? false)
     );
   }, [lots, search]);
@@ -197,10 +196,9 @@ export const LotSelectorCombobox: React.FC<LotSelectorComboboxProps> = ({
                 {displayLabel}
               </span>
             </span>
-            {selectedLot?.code && (
+            {selectedLot?.isActive === false && (
               <span className="block text-[11px] text-[var(--text-muted)] truncate pl-3">
-                {selectedLot.code}
-                {selectedLot.isActive === false ? ' · Ngừng hoạt động' : ''}
+                Ngừng hoạt động
               </span>
             )}
           </span>
@@ -230,7 +228,7 @@ export const LotSelectorCombobox: React.FC<LotSelectorComboboxProps> = ({
                     setSearch(e.target.value);
                     setActiveIndex(0);
                   }}
-                  placeholder="Tìm tên, mã hoặc địa chỉ bãi..."
+                  placeholder="Tìm tên hoặc địa chỉ bãi..."
                   className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
                 />
               </div>
@@ -295,9 +293,9 @@ export const LotSelectorCombobox: React.FC<LotSelectorComboboxProps> = ({
                             </span>
                           )}
                         </span>
-                        {(lot.code || lot.address) && (
+                        {lot.address && (
                           <span className="block text-[11px] text-[var(--text-muted)] truncate pl-3 mt-0.5">
-                            {[lot.code, lot.address].filter(Boolean).join(' · ')}
+                            {lot.address}
                           </span>
                         )}
                       </span>

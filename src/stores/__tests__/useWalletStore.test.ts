@@ -224,7 +224,7 @@ describe('useWalletStore actions & error handling', () => {
     expect(useWalletStore.getState().error).toBe('Crash GD');
   });
 
-  it('handles initiateTopup, confirmTopup, cancelTopup, and pay error branches', async () => {
+  it('handles initiateTopup, confirmTopup, cancelTopup, and pay error responses', async () => {
     const initSpy = vi.spyOn(walletService, 'initiateTopup');
     initSpy.mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'Tạo phiên lỗi' } });
     expect(await useWalletStore.getState().initiateTopup(50000, 'vietqr')).toBeNull();
@@ -376,13 +376,24 @@ describe('useWalletStore actions & error handling', () => {
     await useWalletStore.getState().resetMock();
     expect(resetMockSpy).toHaveBeenCalledTimes(1);
 
-    // Non-ok responses on toggleHideBalance, setLowBalanceThreshold, setLimits & fallback error messages
+    // Non-ok responses on toggleHideBalance, setLowBalanceThreshold, setLimits leave wallet and error unchanged
+    const walletBeforeSettings = useWalletStore.getState().wallet;
+    const errorBeforeSettings = useWalletStore.getState().error;
+
     vi.spyOn(walletService, 'setHideBalance').mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'fail' } });
     await useWalletStore.getState().toggleHideBalance();
+    expect(useWalletStore.getState().wallet).toEqual(walletBeforeSettings);
+    expect(useWalletStore.getState().error).toBe(errorBeforeSettings);
+
     vi.spyOn(walletService, 'setLowBalanceThreshold').mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'fail' } });
     await useWalletStore.getState().setLowBalanceThreshold(1000);
+    expect(useWalletStore.getState().wallet).toEqual(walletBeforeSettings);
+    expect(useWalletStore.getState().error).toBe(errorBeforeSettings);
+
     vi.spyOn(walletService, 'setLimits').mockResolvedValueOnce({ ok: false, error: { code: 'UNKNOWN', message: 'fail' } });
     await useWalletStore.getState().setLimits({ perTransaction: 1000, perDay: 2000 });
+    expect(useWalletStore.getState().wallet).toEqual(walletBeforeSettings);
+    expect(useWalletStore.getState().error).toBe(errorBeforeSettings);
 
     vi.spyOn(walletService, 'getWallet').mockRejectedValueOnce({});
     await useWalletStore.getState().fetchWallet({ force: true });
@@ -411,9 +422,15 @@ describe('useWalletStore actions & error handling', () => {
 
     useWalletStore.getState().reset();
     expect(useWalletStore.getState().wallet).toBeNull();
+    expect(useWalletStore.getState().error).toBeNull();
+
     useWalletStore.getState().adjustPoints(100);
+    expect(useWalletStore.getState().wallet).toBeNull();
+    expect(useWalletStore.getState().error).toBeNull();
+
     useWalletStore.getState().setPoints(100);
     expect(useWalletStore.getState().wallet).toBeNull();
+    expect(useWalletStore.getState().error).toBeNull();
   });
 });
 

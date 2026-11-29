@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
@@ -44,11 +44,11 @@ describe('LotInfoPanel', () => {
     useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
   });
 
-  it('loads every field of the lot; the code is shown read-only', async () => {
+  it('loads every field of the lot without exposing the lot code to manager', async () => {
     render(<LotInfoPanel lotId="L" />);
 
     expect(await screen.findByLabelText(/Tên bãi đỗ/)).toHaveValue('Bãi xe Nguyễn Huệ');
-    expect(screen.getByText('bai-xe-nguyen-hue')).toBeInTheDocument();
+    expect(screen.queryByText('bai-xe-nguyen-hue')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Mô tả/)).toHaveValue('Bãi nhiều tầng');
     expect(screen.getByLabelText(/Giờ mở cửa/)).toHaveValue('06:00');
     expect(screen.getByLabelText(/Điện thoại liên hệ/)).toHaveValue('0901234567');
@@ -148,7 +148,7 @@ describe('LotInfoPanel', () => {
     expect(ParkingLotService.getManagedLot).not.toHaveBeenCalled();
   });
 
-  it('covers entrance bounds, length/time/decimal validations, null/empty defaults, and error fallbacks', async () => {
+  it('validates entrance bounds, length/time/decimal rules, null/empty defaults, and error fallbacks', async () => {
     vi.spyOn(ParkingLotService, 'getManagedLot').mockResolvedValueOnce(
       lot({
         name: undefined as unknown as string,
@@ -231,11 +231,17 @@ describe('LotInfoPanel', () => {
     unmount();
 
     let resolveLate!: (v: ParkingLot | null) => void;
+    const onSaved = vi.fn();
     vi.spyOn(ParkingLotService, 'getManagedLot').mockImplementationOnce(
       () => new Promise((r) => { resolveLate = r; })
     );
-    const second = render(<LotInfoPanel lotId="late" />);
+    const second = render(<LotInfoPanel lotId="late" onSaved={onSaved} />);
     second.unmount();
-    resolveLate(lot());
+    await act(async () => {
+      resolveLate(lot());
+    });
+    expect(second.container).toBeEmptyDOMElement();
+    expect(screen.queryByLabelText(/Tên bãi đỗ/)).not.toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });

@@ -17,9 +17,12 @@ import {
   WalletLimits,
   TopupPackage,
   PointTransaction,
+  RedeemedVoucher,
+  LoyaltyVoucherTierKey,
   WalletErrorCode,
   WalletTier,
 } from '@/domain/entities/wallet.entity';
+import { LOYALTY_VOUCHER_PACKAGES } from '@/pages/customer/wallet/mockParkingVouchers';
 import { paymentApiClient, ApiResponse, ApiError } from './apiClient';
 import { getVnpayReturnUrl } from './paymentReturn';
 import { todayVnDate } from '@/utils/dateTime';
@@ -263,6 +266,12 @@ export interface WalletService {
   resolveQr(qrData: string): Promise<WalletResult<WalletRecipientDto>>;
   redeemPoints(points: number): Promise<WalletResult<{ redeemedPoints: number; addedBonus: number; newBalance: number }>>;
   getPointHistory(): Promise<PointTransaction[]>;
+  getVouchers(): Promise<RedeemedVoucher[]>;
+  redeemVoucher(params: {
+    voucherAmount: number;
+    tierKey?: LoyaltyVoucherTierKey;
+  }): Promise<WalletResult<{ voucher: RedeemedVoucher; redeemedPoints: number; remainingPoints: number }>>;
+  markVoucherUsed(code: string, referenceId?: string): Promise<WalletResult<RedeemedVoucher>>;
   redeemReward(reward: { id: string; title: string; points: number }): Promise<WalletResult<{ voucherCode: string; newPoints: number }>>;
   getTopupPackages(): Promise<TopupPackage[]>;
   resetMock(): Promise<void>;
@@ -359,6 +368,7 @@ export class MockWalletService implements WalletService {
   public wallet: WalletInfo;
   public transactions: WalletTransaction[];
   public pointHistory: PointTransaction[] = [...INITIAL_POINT_HISTORY];
+  public vouchers: RedeemedVoucher[] = [];
   public sessions: Map<string, TopupSession> = new Map();
   public idempotencyStore: Map<string, any> = new Map();
   public mockPin: string | null = null;
@@ -662,6 +672,9 @@ export class MockWalletService implements WalletService {
           if (Array.isArray(parsed.pointHistory)) {
             this.pointHistory = parsed.pointHistory;
           }
+          if (Array.isArray(parsed.vouchers)) {
+            this.vouchers = parsed.vouchers;
+          }
         }
       }
       const savedIdem = localStorage.getItem(IDEMPOTENCY_KEY);
@@ -683,6 +696,7 @@ export class MockWalletService implements WalletService {
           wallet: this.wallet,
           transactions: this.transactions,
           pointHistory: this.pointHistory,
+          vouchers: this.vouchers,
         })
       );
       const idemObj: Record<string, any> = {};
@@ -1159,6 +1173,94 @@ export class MockWalletService implements WalletService {
     return [...this.pointHistory];
   }
 
+  public async getVouchers(): Promise<RedeemedVoucher[]> {
+    await delay(50);
+    const now = Date.now();
+    return this.vouchers.map((v) => ({
+      ...v,
+      status:
+        v.status === 'available' && new Date(v.expiresAt).getTime() <= now
+          ? 'expired'
+          : v.status,
+    }));
+  }
+
+  public async redeemVoucher(params: {
+    voucherAmount: number;
+    tierKey?: LoyaltyVoucherTierKey;
+  }): Promise<WalletResult<{ voucher: RedeemedVoucher; redeemedPoints: number; remainingPoints: number }>> {
+    await delay(50);
+    const pkg = LOYALTY_VOUCHER_PACKAGES.find(
+      (p) =>
+        (params.tierKey && p.tierKey === params.tierKey) ||
+        p.discountAmount === params.voucherAmount
+    );
+    if (!pkg) {
+      return { ok: false, error: { code: 'UNKNOWN', message: 'Gói voucher không hợp lệ.' } };
+    }
+    if (this.wallet.points < pkg.pointsCost) {
+      return {
+        ok: false,
+        error: {
+          code: 'UNKNOWN',
+          message: `Số điểm khả dụng không đủ (cần ${pkg.pointsCost} điểm).`,
+        },
+      };
+    }
+
+    this.wallet.points -= pkg.pointsCost;
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + pkg.validityDays * 24 * 60 * 60 * 1000);
+    const code = `${pkg.codePrefix}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const voucher: RedeemedVoucher = {
+      id: `vch-${Date.now()}`,
+      code,
+      title: pkg.title,
+      description: pkg.description,
+      discountAmount: pkg.discountAmount,
+      minOrderAmount: pkg.minOrderAmount,
+      pointsCost: pkg.pointsCost,
+      status: 'available',
+      expiresAt: expiresAt.toISOString(),
+      usedAt: null,
+      createdAt: now.toISOString(),
+    };
+    this.vouchers.unshift(voucher);
+
+    const pt: PointTransaction = {
+      id: `pt-${Date.now()}`,
+      type: 'redeem',
+      points: -pkg.pointsCost,
+      title: `Đổi ${pkg.title}`,
+      description: `Đổi ${pkg.pointsCost} điểm lấy ${pkg.title} (Mã: ${code})`,
+      timestamp: now.toISOString(),
+      balanceAfter: this.wallet.points,
+    };
+    this.pointHistory.unshift(pt);
+    this.saveToStorage();
+
+    return {
+      ok: true,
+      data: {
+        voucher,
+        redeemedPoints: pkg.pointsCost,
+        remainingPoints: this.wallet.points,
+      },
+    };
+  }
+
+  public async markVoucherUsed(code: string): Promise<WalletResult<RedeemedVoucher>> {
+    await delay(30);
+    const target = this.vouchers.find((v) => v.code.toUpperCase() === code.trim().toUpperCase());
+    if (!target) {
+      return { ok: false, error: { code: 'UNKNOWN', message: 'Không tìm thấy voucher.' } };
+    }
+    target.status = 'used';
+    target.usedAt = new Date().toISOString();
+    this.saveToStorage();
+    return { ok: true, data: { ...target } };
+  }
+
   public async redeemReward(reward: { id: string; title: string; points: number }): Promise<WalletResult<{ voucherCode: string; newPoints: number }>> {
     await delay(50);
     if (reward.points <= 0 || reward.points > this.wallet.points) {
@@ -1199,6 +1301,7 @@ export class MockWalletService implements WalletService {
     this.idempotencyStore.clear();
     this.sessions.clear();
     this.pointHistory = [...INITIAL_POINT_HISTORY];
+    this.vouchers = [];
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(IDEMPOTENCY_KEY);
@@ -1212,6 +1315,7 @@ export class MockWalletService implements WalletService {
     this.idempotencyStore.clear();
     this.sessions.clear();
     this.pointHistory = [...INITIAL_POINT_HISTORY];
+    this.vouchers = [];
     this.mockPin = null;
     if (typeof window !== 'undefined') {
       [STORAGE_KEY, IDEMPOTENCY_KEY, 'spacein_wallet_mock'].forEach((k) => localStorage.removeItem(k));
@@ -1864,14 +1968,182 @@ export class ApiWalletService implements WalletService {
     }
   }
 
+  public async getVouchers(): Promise<RedeemedVoucher[]> {
+    if (walletMockEnabled()) {
+      return this.mockService.getVouchers();
+    }
+    try {
+      const res = await paymentApiClient.get<
+        Array<{
+          id: string;
+          code: string;
+          title: string;
+          description: string;
+          discountAmount: number;
+          minOrderAmount: number;
+          pointsCost: number;
+          status: string;
+          expiresAt: string;
+          usedAt?: string | null;
+          createdAt: string;
+        }>
+      >('/wallet/loyalty/vouchers');
+
+      if (!res.success || !Array.isArray(res.data)) {
+        return [];
+      }
+
+      return res.data.map((item) => ({
+        id: item.id,
+        code: item.code,
+        title: item.title,
+        description: item.description,
+        discountAmount: Number(item.discountAmount),
+        minOrderAmount: Number(item.minOrderAmount),
+        pointsCost: Number(item.pointsCost),
+        status:
+          item.status === 'used'
+            ? 'used'
+            : item.status === 'expired'
+              ? 'expired'
+              : 'available',
+        expiresAt: item.expiresAt,
+        usedAt: item.usedAt ?? null,
+        createdAt: item.createdAt,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  public async redeemVoucher(params: {
+    voucherAmount: number;
+    tierKey?: LoyaltyVoucherTierKey;
+  }): Promise<WalletResult<{ voucher: RedeemedVoucher; redeemedPoints: number; remainingPoints: number }>> {
+    if (walletMockEnabled()) {
+      return this.mockService.redeemVoucher(params);
+    }
+    try {
+      const res = await paymentApiClient.post<{
+        voucher: {
+          id: string;
+          code: string;
+          title: string;
+          description: string;
+          discountAmount: number;
+          minOrderAmount: number;
+          pointsCost: number;
+          status: string;
+          expiresAt: string;
+          usedAt?: string | null;
+          createdAt: string;
+        };
+        redeemedPoints: number;
+        remainingPoints: number;
+        lifetimePoints: number;
+        tier: string;
+      }>('/wallet/loyalty/redeem-voucher', {
+        voucherAmount: params.voucherAmount,
+        tierKey: params.tierKey,
+      });
+
+      if (!res.success || !res.data?.voucher) {
+        return {
+          ok: false,
+          error: { code: 'UNKNOWN', message: res.message || 'Đổi voucher thất bại.' },
+        };
+      }
+
+      const v = res.data.voucher;
+      return {
+        ok: true,
+        data: {
+          voucher: {
+            id: v.id,
+            code: v.code,
+            title: v.title,
+            description: v.description,
+            discountAmount: Number(v.discountAmount),
+            minOrderAmount: Number(v.minOrderAmount),
+            pointsCost: Number(v.pointsCost),
+            status: v.status === 'used' ? 'used' : v.status === 'expired' ? 'expired' : 'available',
+            expiresAt: v.expiresAt,
+            usedAt: v.usedAt ?? null,
+            createdAt: v.createdAt,
+          },
+          redeemedPoints: res.data.redeemedPoints,
+          remainingPoints: res.data.remainingPoints,
+        },
+      };
+    } catch (err) {
+      return walletUnavailable(err);
+    }
+  }
+
+  public async markVoucherUsed(code: string, referenceId?: string): Promise<WalletResult<RedeemedVoucher>> {
+    if (walletMockEnabled()) {
+      return this.mockService.markVoucherUsed(code);
+    }
+    try {
+      const res = await paymentApiClient.post<{
+        id: string;
+        code: string;
+        title: string;
+        description: string;
+        discountAmount: number;
+        minOrderAmount: number;
+        pointsCost: number;
+        status: string;
+        expiresAt: string;
+        usedAt?: string | null;
+        createdAt: string;
+      }>(`/wallet/loyalty/vouchers/${encodeURIComponent(code)}/use`, { referenceId });
+
+      if (!res.success || !res.data) {
+        return {
+          ok: false,
+          error: { code: 'UNKNOWN', message: res.message || 'Không thể cập nhật trạng thái voucher.' },
+        };
+      }
+
+      const v = res.data;
+      return {
+        ok: true,
+        data: {
+          id: v.id,
+          code: v.code,
+          title: v.title,
+          description: v.description,
+          discountAmount: Number(v.discountAmount),
+          minOrderAmount: Number(v.minOrderAmount),
+          pointsCost: Number(v.pointsCost),
+          status: v.status === 'used' ? 'used' : v.status === 'expired' ? 'expired' : 'available',
+          expiresAt: v.expiresAt,
+          usedAt: v.usedAt ?? null,
+          createdAt: v.createdAt,
+        },
+      };
+    } catch (err) {
+      return walletUnavailable(err);
+    }
+  }
+
   public async redeemReward(reward: { id: string; title: string; points: number }): Promise<WalletResult<{ voucherCode: string; newPoints: number }>> {
     if (walletMockEnabled()) {
       return this.mockService.redeemReward(reward);
     }
-    return {
-      ok: false,
-      error: { code: 'UNKNOWN', message: 'Tính năng đổi quà voucher chưa khả dụng trên máy chủ.' },
-    };
+    const discountAmount = reward.points >= 200 ? 20000 : reward.points >= 100 ? 10000 : 5000;
+    const res = await this.redeemVoucher({ voucherAmount: discountAmount });
+    if (res.ok) {
+      return {
+        ok: true,
+        data: {
+          voucherCode: res.data.voucher.code,
+          newPoints: res.data.remainingPoints,
+        },
+      };
+    }
+    return res;
   }
 
   public async getTopupPackages(): Promise<TopupPackage[]> {

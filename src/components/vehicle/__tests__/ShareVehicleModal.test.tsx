@@ -230,7 +230,7 @@ describe('ShareVehicleModal (BR-VEH-03)', () => {
     });
   });
 
-  it('covers null vehicle, Enter key check, custom onCheckRecipient errors, custom nickname, and onInvite failures', async () => {
+  it('handles null vehicle, Enter key check, custom onCheckRecipient errors, custom nickname, and onInvite failures', async () => {
     const { container, unmount } = render(
       <ShareVehicleModal isOpen onClose={vi.fn()} vehicle={null} onInvite={vi.fn()} />
     );

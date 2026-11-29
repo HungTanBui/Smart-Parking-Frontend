@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Search, ChevronDown } from 'lucide-react';
 import { BookingReservation, BOOKING_STATUS_CONFIG } from '@/domain/entities/booking.entity';
 import { bookingService, getEffectiveBookingStatus } from '@/services/api/booking.service';
-import { CashPaymentButton } from './CashPaymentButton';
 import { EARLY_ENTRY_MINUTES, isTooEarlyForCheckIn } from '@/utils/bookingEntryWindow';
 
 export interface ReservationLookupPanelProps {
@@ -158,14 +157,13 @@ export const ReservationLookupPanel: React.FC<ReservationLookupPanelProps> = ({ 
                         {rejectionReason}
                       </span>
                     ) : unpaid ? (
-                      <CashPaymentButton
-                        orderReferenceId={b.id}
-                        paymentType="BookingDeposit"
-                        amount={b.totalFee}
-                        lotId={lotId}
-                        description={`vé ${b.bookingCode} – ${b.licensePlate}`}
-                        onPaid={() => void search(lastQuery)}
-                      />
+                      <span
+                        role="status"
+                        data-testid="lookup-unpaid-badge"
+                        className="px-2.5 py-1 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold"
+                      >
+                        Chưa thanh toán online
+                      </span>
                     ) : (
                       <button
                         type="button"

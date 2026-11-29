@@ -32,15 +32,21 @@ const makeLot = (overrides: Partial<ParkingLot>): ParkingLot => ({
   name: 'Bãi Xe Trung Tâm',
   code: 'bai-xe-nguyen-hue',
   address: '12 Nguyễn Huệ, Q1',
+  latitude: 10.774,
+  longitude: 106.703,
   status: 'Open',
+  isActive: true,
   totalFloors: 2,
   totalCapacity: 100,
+  width: 86,
+  depth: 42,
+  floorHeight: 3.8,
   hourlyPrice: 15000,
   is24Hours: true,
   isCovered: true,
   hasEvCharging: true,
   distanceText: '1.2 km',
-  slots: { available: 18, total: 100, occupied: 80, reserved: 2, maintenance: 0 },
+  slots: { available: 18, total: 100, occupied: 80, reserved: 2, maintenance: 0, occupancyRate: 80 },
   ...overrides,
 });
 
@@ -53,7 +59,7 @@ const samplePricing: LotPricingPolicy = {
   firstBlockPrice: 20000,
   hourlyPrice: 15000,
   isActive: true,
-} as LotPricingPolicy;
+} as unknown as LotPricingPolicy;
 
 describe('HomeParkingLots', () => {
   beforeEach(() => {

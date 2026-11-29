@@ -157,6 +157,14 @@ describe('MapToolbar', () => {
     expect(busEmitSpy).toHaveBeenCalledWith('camera:preset', 'overview');
   });
 
+  it('should call onBack when Quay lại button is clicked', () => {
+    const onBack = vi.fn();
+    render(<MapToolbar viewMode="2d" onViewModeChange={vi.fn()} onBack={onBack} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Quay lại/i }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
   it('should call onSelectOptimalSpot when AI button is clicked', () => {
     // Arrange
     const onSelectOptimalSpot = vi.fn();

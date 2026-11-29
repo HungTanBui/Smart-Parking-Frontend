@@ -110,29 +110,4 @@ export interface LayoutGridSpot {
   isNearElevator?: boolean;
 }
 
-export interface PendingVehicleApproval {
-  id: string;
-  ownerName: string;
-  phoneNumber: string;
-  licensePlate: string;
-  vehicleName: string;
-  vehicleType: string;
-  submittedAt: string;
-  status: 'pending' | 'approved' | 'rejected';
-  idCardNumberMasked: string;
-  certificateUrl: string;
-}
 
-export interface StaffLotVehicle {
-  id: string;
-  licensePlate: string;
-  vehicleType: string;
-  lotName: string;
-  spotCode: string;
-  checkinTime: string;
-  duration: string;
-  currentFee: number;
-  paymentStatus: 'paid_autopay' | 'unpaid' | 'monthly_pass';
-  lprConfidence: number;
-  isOverstayed?: boolean;
-}

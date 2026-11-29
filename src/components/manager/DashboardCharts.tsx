@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { formatNumber } from './dashboardData';
 
 // Biểu đồ SVG nhỏ cho dashboard chủ bãi (không dùng thư viện). Màu lấy từ CSS tokens của SPACEIN;
@@ -54,38 +54,46 @@ export const Legend: React.FC<{ items: { label: string; color: string; value?: s
 
 // ── Vòng tròn tỉ lệ ────────────────────────────────────────────────────
 
-/** Biểu đồ donut phân bổ chỗ đỗ kèm chú giải tương tác; hỗ trợ chế độ `compact` khi xếp 3 cột trên cùng một hàng. */
+/** Biểu đồ donut phân bổ chỗ đỗ hoặc phương thức thanh toán kèm chú giải tương tác. */
 export const DonutChart: React.FC<{
   segments: Segment[];
   centerValue: string;
   centerLabel: string;
   surface: string;
   compact?: boolean;
+  valueFormatter?: (value: number) => string;
+  hideLegend?: boolean;
+  subLabel?: string;
 }> = ({
   segments,
   centerValue,
   centerLabel,
   surface,
   compact = false,
+  valueFormatter = formatNumber,
+  hideLegend = false,
+  subLabel,
 }) => {
   const [hover, setHover] = useState<string | null>(null);
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const r = 70;
   const c = 2 * Math.PI * r;
   const visible = segments.filter((s) => s.value > 0);
-  const gap = visible.length > 1 ? 2 : 0;
+  const gap = visible.length > 1 ? 3 : 0;
   let offset = 0;
   const active = segments.find((s) => s.key === hover);
+  const activePercent = active && total > 0 ? Math.round((active.value / total) * 100) : null;
 
   return (
     <div className={compact ? 'flex flex-col items-center gap-3.5' : 'flex flex-col sm:flex-row items-center gap-5'}>
       <div className={compact ? 'relative w-36 h-36 shrink-0' : 'relative w-44 h-44 shrink-0'}>
-        <svg viewBox="0 0 180 180" className="w-full h-full -rotate-90" role="img" aria-label={`${centerLabel} ${centerValue}`}>
+        <svg viewBox="0 0 180 180" className="w-full h-full -rotate-90 drop-shadow-xs" role="img" aria-label={`${centerLabel} ${centerValue}`}>
           <circle cx="90" cy="90" r={r} fill="none" stroke="var(--bg-surface-2)" strokeWidth="20" />
           {total > 0 &&
             visible.map((s) => {
               const len = (s.value / total) * c;
               const dash = Math.max(len - gap, 0.5);
+              const isHovered = hover === s.key;
               const el = (
                 <circle
                   key={s.key}
@@ -94,47 +102,199 @@ export const DonutChart: React.FC<{
                   r={r}
                   fill="none"
                   stroke={s.color}
-                  strokeWidth={hover === s.key ? 24 : 20}
+                  strokeWidth={isHovered ? 24 : 20}
+                  strokeLinecap={visible.length > 1 ? 'round' : 'butt'}
                   strokeDasharray={`${dash} ${c - dash}`}
                   strokeDashoffset={-offset}
+                  opacity={hover && !isHovered ? 0.45 : 1}
                   onMouseEnter={() => setHover(s.key)}
                   onMouseLeave={() => setHover(null)}
-                  style={{ transition: 'stroke-width 120ms' }}
+                  style={{ transition: 'stroke-width 150ms ease, opacity 150ms ease', cursor: 'pointer' }}
                 >
-                  <title>{`${s.label}: ${formatNumber(s.value)}`}</title>
+                  <title>{`${s.label}: ${valueFormatter(s.value)}`}</title>
                 </circle>
               );
               offset += len;
               return el;
             })}
-          <circle cx="90" cy="90" r="59" fill={surface} />
+          <circle cx="90" cy="90" r="57" fill={surface} />
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className={`${compact ? 'text-2xl' : 'text-3xl'} font-bold leading-none tabular-nums`}>
-            {active ? formatNumber(active.value) : centerValue}
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-3 text-center">
+          <span className={`${compact ? 'text-2xl' : 'text-3xl'} font-bold leading-none tabular-nums max-w-full truncate`}>
+            {active ? valueFormatter(active.value) : centerValue}
           </span>
-          <span className="text-xs text-[var(--text-muted)] mt-1">{active ? active.label : centerLabel}</span>
+          <span className="text-xs text-[var(--text-muted)] mt-1 max-w-full truncate">
+            {active ? `${active.label}${activePercent !== null ? ` · ${activePercent}%` : ''}` : centerLabel}
+          </span>
+          {!active && subLabel && (
+            <span className="text-[10px] text-[var(--text-dim)] mt-0.5">{subLabel}</span>
+          )}
         </div>
       </div>
-      <ul className={`flex-1 w-full ${compact ? 'space-y-1.5 text-xs' : 'space-y-2 text-sm'}`}>
-        {segments.map((s) => (
-          <li
-            key={s.key}
-            className={`flex items-center justify-between gap-3 px-2 py-1 rounded-lg ${hover === s.key ? 'bg-[var(--bg-surface-2)]' : ''}`}
-            onMouseEnter={() => setHover(s.key)}
-            onMouseLeave={() => setHover(null)}
+      {!hideLegend && (
+        <ul className={`flex-1 w-full ${compact ? 'space-y-1.5 text-xs' : 'space-y-2 text-sm'}`}>
+          {segments.map((s) => (
+            <li
+              key={s.key}
+              className={`flex items-center justify-between gap-3 px-2 py-1 rounded-lg transition-colors ${hover === s.key ? 'bg-[var(--bg-surface-2)]' : ''}`}
+              onMouseEnter={() => setHover(s.key)}
+              onMouseLeave={() => setHover(null)}
+            >
+              <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                <Swatch color={s.color} />
+                {s.label}
+              </span>
+              <span className="font-semibold tabular-nums">
+                {valueFormatter(s.value)}
+                <span className="ml-2 text-xs text-[var(--text-muted)] font-normal">{total > 0 ? Math.round((s.value / total) * 100) : 0}%</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
+/** Biểu đồ tròn đặc (Pie chart) hiển thị % trực tiếp trên từng phần kèm chú giải ngang bên dưới. */
+export const PieChart: React.FC<{
+  segments: Segment[];
+  surface: string;
+  ariaLabel: string;
+  valueFormatter?: (value: number) => string;
+  hideLegend?: boolean;
+}> = ({
+  segments,
+  surface,
+  ariaLabel,
+  valueFormatter = formatNumber,
+  hideLegend = false,
+}) => {
+  const [hover, setHover] = useState<string | null>(null);
+  const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0);
+  const visible = segments.filter((s) => s.value > 0);
+  const cx = 110;
+  const cy = 110;
+  const r = 92;
+
+  const slices = (() => {
+    if (total <= 0 || visible.length === 0) return [];
+    let angle = -Math.PI / 2;
+    return visible.map((s) => {
+      const fraction = s.value / total;
+      const sweep = fraction * Math.PI * 2;
+      const startAngle = angle;
+      const endAngle = angle + sweep;
+      const midAngle = startAngle + sweep / 2;
+      angle = endAngle;
+      const x1 = cx + r * Math.cos(startAngle);
+      const y1 = cy + r * Math.sin(startAngle);
+      const x2 = cx + r * Math.cos(endAngle);
+      const y2 = cy + r * Math.sin(endAngle);
+      const largeArc = sweep > Math.PI ? 1 : 0;
+      const d = `M${cx},${cy} L${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${largeArc} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z`;
+      const pct = Math.round(fraction * 100);
+      const labelR = visible.length === 1 ? 0 : r * 0.62;
+      const lx = cx + labelR * Math.cos(midAngle);
+      const ly = cy + labelR * Math.sin(midAngle);
+      return { segment: s, d, pct, lx, ly };
+    });
+  })();
+
+  const active = hover ? slices.find((item) => item.segment.key === hover) : null;
+
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <div className="relative w-48 h-48 shrink-0">
+        <svg viewBox="0 0 220 220" className="w-full h-full overflow-visible" role="img" aria-label={ariaLabel}>
+          {total <= 0 || slices.length === 0 ? (
+            <circle cx={cx} cy={cy} r={r} fill="var(--bg-surface-2)" />
+          ) : visible.length === 1 ? (
+            <g
+              onMouseEnter={() => setHover(visible[0].key)}
+              onMouseLeave={() => setHover(null)}
+              style={{ cursor: 'pointer' }}
+            >
+              <circle cx={cx} cy={cy} r={r} fill={visible[0].color} stroke={surface} strokeWidth="2.5" />
+              <text
+                x={cx}
+                y={cy}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize="13"
+                fontWeight="700"
+                fill="#ffffff"
+                style={{ paintOrder: 'stroke', stroke: 'rgba(15, 23, 42, 0.45)', strokeWidth: 3 }}
+              >
+                100%
+              </text>
+              <title>{`${visible[0].label}: ${valueFormatter(visible[0].value)} (100%)`}</title>
+            </g>
+          ) : (
+            slices.map(({ segment: s, d, pct, lx, ly }) => {
+              const isHovered = hover === s.key;
+              return (
+                <g
+                  key={s.key}
+                  onMouseEnter={() => setHover(s.key)}
+                  onMouseLeave={() => setHover(null)}
+                  style={{
+                    transform: isHovered ? 'scale(1.03)' : 'scale(1)',
+                    transformOrigin: `${cx}px ${cy}px`,
+                    opacity: hover && !isHovered ? 0.55 : 1,
+                    transition: 'transform 140ms ease, opacity 140ms ease',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <path d={d} fill={s.color} stroke={surface} strokeWidth="2.5" strokeLinejoin="round" />
+                  {pct >= 5 && (
+                    <text
+                      x={lx}
+                      y={ly}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize="12"
+                      fontWeight="700"
+                      fill="#ffffff"
+                      pointerEvents="none"
+                      style={{ paintOrder: 'stroke', stroke: 'rgba(15, 23, 42, 0.48)', strokeWidth: 3 }}
+                    >
+                      {pct}%
+                    </text>
+                  )}
+                  <title>{`${s.label}: ${valueFormatter(s.value)} (${pct}%)`}</title>
+                </g>
+              );
+            })
+          )}
+        </svg>
+        {active && (
+          <div
+            role="tooltip"
+            className="pointer-events-none absolute left-1/2 -top-1 -translate-x-1/2 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-lg text-[11px] whitespace-nowrap z-10"
           >
-            <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+            <span className="font-semibold text-[var(--text-main)]">{active.segment.label}:</span>{' '}
+            <strong className="text-[var(--primary)] tabular-nums">{valueFormatter(active.segment.value)}</strong>{' '}
+            <span className="text-[var(--text-muted)]">({active.pct}%)</span>
+          </div>
+        )}
+      </div>
+
+      {!hideLegend && segments.length > 0 && (
+        <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)]">
+          {segments.map((s) => (
+            <li
+              key={s.key}
+              className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${hover === s.key ? 'bg-[var(--bg-surface-2)] text-[var(--text-main)]' : ''}`}
+              onMouseEnter={() => setHover(s.key)}
+              onMouseLeave={() => setHover(null)}
+            >
               <Swatch color={s.color} />
-              {s.label}
-            </span>
-            <span className="font-semibold tabular-nums">
-              {formatNumber(s.value)}
-              <span className="ml-2 text-xs text-[var(--text-muted)] font-normal">{total > 0 ? Math.round((s.value / total) * 100) : 0}%</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+              <span>{s.label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };
@@ -161,7 +321,16 @@ const YAxis: React.FC<{ max: number }> = ({ max }) => (
       const y = H - PAD.bottom - ((H - PAD.top - PAD.bottom) * i) / 4;
       return (
         <g key={i}>
-          <line x1={PAD.left} x2={W - PAD.right} y1={y} y2={y} stroke="var(--border-main)" strokeWidth="1" strokeDasharray={i === 0 ? undefined : '2 4'} />
+          <line
+            x1={PAD.left}
+            x2={W - PAD.right}
+            y1={y}
+            y2={y}
+            stroke="var(--border-main)"
+            strokeWidth="1"
+            strokeOpacity={i === 0 ? '0.9' : '0.55'}
+            strokeDasharray={i === 0 ? undefined : '3 4'}
+          />
           <text x={PAD.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
             {formatNumber(Math.round(v))}
           </text>
@@ -174,6 +343,26 @@ const YAxis: React.FC<{ max: number }> = ({ max }) => (
 /** Mỗi nhãn trục x cách nhau ít nhất `every` điểm để không chồng chữ. */
 const labelEvery = (count: number, maxLabels: number) => Math.max(1, Math.ceil(count / maxLabels));
 
+/** Đường cong mượt qua danh sách điểm (clamped theo trục y để không bị vọt khỏi vùng vẽ). */
+const buildSmoothPath = (pts: { x: number; y: number }[], minY: number, maxY: number): string => {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M${pts[0].x},${pts[0].y}`;
+  const clampY = (y: number) => Math.min(maxY, Math.max(minY, y));
+  let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
+};
+
 /** Biểu đồ cột đôi so sánh 2 chuỗi giá trị (ví dụ Lượt vào / Lượt ra theo giờ). */
 export const PairedBarChart: React.FC<{ data: PairPoint[]; colors: [string, string]; names: [string, string]; ariaLabel: string }> = ({
   data,
@@ -181,25 +370,27 @@ export const PairedBarChart: React.FC<{ data: PairPoint[]; colors: [string, stri
   names,
   ariaLabel,
 }) => {
+  const gradId = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
   const max = niceMax(Math.max(0, ...data.map((d) => Math.max(d.a, d.b))));
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const band = plotW / Math.max(data.length, 1);
-  const barW = Math.max(2, Math.min(14, (band - 6) / 2));
+  const barW = Math.max(2.5, Math.min(14, (band - 6) / 2));
   const every = labelEvery(data.length, 12);
   const yOf = (v: number) => H - PAD.bottom - (v / max) * plotH;
 
-  const bar = (x: number, v: number, color: string) => {
+  const bar = (x: number, v: number, fillId: string, isDimmed: boolean) => {
     const h = (v / max) * plotH;
     if (h <= 0) return null;
-    const rr = Math.min(4, barW / 2, h);
+    const rr = Math.min(4.5, barW / 2, h);
     const y = H - PAD.bottom - h;
-    // Bo góc 4px ở đầu cột, chân cột vuông trên trục
     return (
       <path
         d={`M${x},${H - PAD.bottom} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + barW - rr} Q${x + barW},${y} ${x + barW},${y + rr} V${H - PAD.bottom} Z`}
-        fill={color}
+        fill={`url(#${fillId})`}
+        opacity={isDimmed ? 0.45 : 1}
+        style={{ transition: 'opacity 140ms ease' }}
       />
     );
   };
@@ -210,16 +401,27 @@ export const PairedBarChart: React.FC<{ data: PairPoint[]; colors: [string, stri
     <div className="px-2 sm:px-3">
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={ariaLabel}>
+          <defs>
+            <linearGradient id={`${gradId}-a`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor={colors[0]} stopOpacity="1" />
+              <stop offset="100%" stopColor={colors[0]} stopOpacity="0.62" />
+            </linearGradient>
+            <linearGradient id={`${gradId}-b`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor={colors[1]} stopOpacity="1" />
+              <stop offset="100%" stopColor={colors[1]} stopOpacity="0.62" />
+            </linearGradient>
+          </defs>
           <YAxis max={max} />
           {data.map((d, i) => {
             const cx = PAD.left + band * i + band / 2;
+            const isDimmed = hover !== null && hover !== i;
             return (
-              <g key={`${d.label}-${i}`} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-                <rect x={cx - band / 2} y={PAD.top} width={band} height={plotH} fill={hover === i ? 'var(--bg-surface-2)' : 'transparent'} />
-                {bar(cx - barW - 1, d.a, colors[0])}
-                {bar(cx + 1, d.b, colors[1])}
+              <g key={`${d.label}-${i}`} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} className="cursor-pointer">
+                <rect x={cx - band / 2} y={PAD.top} width={band} height={plotH} rx="6" fill={hover === i ? 'var(--bg-surface-2)' : 'transparent'} opacity={hover === i ? 0.75 : 1} />
+                {bar(cx - barW - 1, d.a, `${gradId}-a`, isDimmed)}
+                {bar(cx + 1, d.b, `${gradId}-b`, isDimmed)}
                 {i % every === 0 && (
-                  <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
+                  <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill={hover === i ? 'var(--text-main)' : 'var(--text-muted)'} fontWeight={hover === i ? '600' : '400'}>
                     {d.label}
                   </text>
                 )}
@@ -241,7 +443,7 @@ export const PairedBarChart: React.FC<{ data: PairPoint[]; colors: [string, stri
 
 // ── Đường (theo ngày) ──────────────────────────────────────────────────
 
-/** Biểu đồ đường đôi theo ngày; tự vẽ điểm tròn cố định khi chỉ có 1 ngày và bảo vệ hover khi rỗng. */
+/** Biểu đồ đường đôi mượt kèm vùng tô gradient theo ngày; tự vẽ điểm tròn cố định khi chỉ có 1 ngày và bảo vệ hover khi rỗng. */
 export const PairedLineChart: React.FC<{ data: PairPoint[]; colors: [string, string]; names: [string, string]; ariaLabel: string; surface: string }> = ({
   data,
   colors,
@@ -249,6 +451,7 @@ export const PairedLineChart: React.FC<{ data: PairPoint[]; colors: [string, str
   ariaLabel,
   surface,
 }) => {
+  const areaId = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
   const max = niceMax(Math.max(0, ...data.map((d) => Math.max(d.a, d.b))));
   const plotW = W - PAD.left - PAD.right;
@@ -256,7 +459,14 @@ export const PairedLineChart: React.FC<{ data: PairPoint[]; colors: [string, str
   const step = data.length > 1 ? plotW / (data.length - 1) : 0;
   const xOf = (i: number) => (data.length > 1 ? PAD.left + step * i : PAD.left + plotW / 2);
   const yOf = (v: number) => H - PAD.bottom - (v / max) * plotH;
-  const path = (key: 'a' | 'b') => data.map((d, i) => `${i === 0 ? 'M' : 'L'}${xOf(i)},${yOf(d[key])}`).join(' ');
+  const ptsA = data.map((d, i) => ({ x: xOf(i), y: yOf(d.a) }));
+  const ptsB = data.map((d, i) => ({ x: xOf(i), y: yOf(d.b) }));
+  const lineA = buildSmoothPath(ptsA, PAD.top, H - PAD.bottom);
+  const lineB = buildSmoothPath(ptsB, PAD.top, H - PAD.bottom);
+  const areaPath = (pts: { x: number; y: number }[], lineD: string) =>
+    pts.length > 1
+      ? `${lineD} L${pts[pts.length - 1].x.toFixed(1)},${H - PAD.bottom} L${pts[0].x.toFixed(1)},${H - PAD.bottom} Z`
+      : '';
   const every = labelEvery(data.length, 10);
   const point = hover === null ? null : data[hover];
 
@@ -278,12 +488,24 @@ export const PairedLineChart: React.FC<{ data: PairPoint[]; colors: [string, str
             setHover(Math.min(Math.max(i, 0), data.length - 1));
           }}
         >
+          <defs>
+            <linearGradient id={`${areaId}-a`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor={colors[0]} stopOpacity="0.22" />
+              <stop offset="100%" stopColor={colors[0]} stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id={`${areaId}-b`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor={colors[1]} stopOpacity="0.18" />
+              <stop offset="100%" stopColor={colors[1]} stopOpacity="0" />
+            </linearGradient>
+          </defs>
           <YAxis max={max} />
           {hover !== null && data.length > 0 && (
-            <line x1={xOf(hover)} x2={xOf(hover)} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--text-muted)" strokeWidth="1" strokeDasharray="3 3" />
+            <line x1={xOf(hover)} x2={xOf(hover)} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--text-muted)" strokeWidth="1" strokeDasharray="3 3" strokeOpacity="0.7" />
           )}
-          <path d={path('a')} fill="none" stroke={colors[0]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-          <path d={path('b')} fill="none" stroke={colors[1]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          {ptsA.length > 1 && <path d={areaPath(ptsA, lineA)} fill={`url(#${areaId}-a)`} />}
+          {ptsB.length > 1 && <path d={areaPath(ptsB, lineB)} fill={`url(#${areaId}-b)`} />}
+          {lineA && <path d={lineA} fill="none" stroke={colors[0]} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
+          {lineB && <path d={lineB} fill="none" stroke={colors[1]} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
           {data.length === 1 && hover === null && (
             <>
               <circle cx={xOf(0)} cy={yOf(data[0].a)} r="3.5" fill={colors[0]} stroke={surface} strokeWidth="1.5" />
@@ -292,15 +514,15 @@ export const PairedLineChart: React.FC<{ data: PairPoint[]; colors: [string, str
           )}
           {point && hover !== null && (
             <>
-              <circle cx={xOf(hover)} cy={yOf(point.a)} r="4.5" fill={colors[0]} stroke={surface} strokeWidth="2" />
-              <circle cx={xOf(hover)} cy={yOf(point.b)} r="4.5" fill={colors[1]} stroke={surface} strokeWidth="2" />
+              <circle cx={xOf(hover)} cy={yOf(point.a)} r="5" fill={colors[0]} stroke={surface} strokeWidth="2" />
+              <circle cx={xOf(hover)} cy={yOf(point.b)} r="5" fill={colors[1]} stroke={surface} strokeWidth="2" />
             </>
           )}
           {data.map((d, i) => {
             const isLast = i === data.length - 1;
             const showLabel = isLast || (i % every === 0 && data.length - 1 - i >= Math.ceil(every / 2));
             return showLabel ? (
-              <text key={`${d.label}-${i}`} x={xOf(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
+              <text key={`${d.label}-${i}`} x={xOf(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={hover === i ? 'var(--text-main)' : 'var(--text-muted)'}>
                 {d.label}
               </text>
             ) : null;

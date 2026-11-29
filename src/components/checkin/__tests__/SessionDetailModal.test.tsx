@@ -27,6 +27,9 @@ vi.mock('@/services/api/checkin.service', async () => {
 });
 
 describe('SessionDetailModal', () => {
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const originalExecCommand = document.execCommand;
+
   beforeEach(() => {
     vi.clearAllMocks();
     useUserStore.setState({ fullName: '', userName: '' });
@@ -35,6 +38,12 @@ describe('SessionDetailModal', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+    document.execCommand = originalExecCommand;
   });
 
   const mockSession: SessionHistoryItem = {

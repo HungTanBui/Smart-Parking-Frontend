@@ -146,7 +146,6 @@ export const TransactionHistoryList: React.FC<TransactionHistoryListProps> = ({
     { id: 'topup', label: 'Nạp tiền (+)' },
     { id: 'payment', label: 'Thanh toán (-)' },
     { id: 'transfer', label: 'Chuyển / Nhận' },
-    { id: 'withdraw', label: 'Rút tiền' },
     { id: 'refund', label: 'Hoàn tiền' },
     { id: 'adjustment', label: 'Điều chỉnh' },
   ];

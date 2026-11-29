@@ -190,7 +190,8 @@ describe('FixedSubscriptionSlotMap', () => {
     } as Awaited<ReturnType<typeof ParkingSpotService.getFacilityInfo>>);
 
     vi.mocked(ParkingSpotService.getSlots).mockResolvedValue([
-      { id: 'slot-occ', slotCode: 'B1-A02', status: 1 }, // occupied physical slot
+      { id: 'slot-occ', slotCode: 'B1-A02', status: 2 }, // occupied physical slot
+      { id: 'slot-maint', slotCode: 'B1-A03', status: 3 }, // maintenance physical slot
     ] as Awaited<ReturnType<typeof ParkingSpotService.getSlots>>);
 
     const { rerender } = render(
@@ -229,8 +230,8 @@ describe('FixedSubscriptionSlotMap', () => {
       if (id === 'lot-building-fallback') throw new Error('offline');
       return null;
     });
-    vi.mocked(ParkingSpotService.getSlots).mockImplementation(async (_floor, id) => {
-      if (id === 'lot-building-fallback') throw new Error('offline');
+    vi.mocked(ParkingSpotService.getSlots).mockImplementation(async (floor, id) => {
+      if (id === 'lot-building-fallback' && floor !== null) throw new Error('offline');
       return [] as Awaited<ReturnType<typeof ParkingSpotService.getSlots>>;
     });
 
@@ -286,5 +287,99 @@ describe('FixedSubscriptionSlotMap', () => {
     await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: 'Thu gọn sơ đồ 2D' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('selects and clears slots on outdoor single-floor map, falls back to floor label, and ignores late responses after unmount', async () => {
+    const onSelect = vi.fn();
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockResolvedValue(null);
+    vi.mocked(ParkingSpotService.getSlots).mockResolvedValue([
+      { id: 'slot-1', slotCode: 'A01', status: 0 },
+      { id: 'slot-2', slotCode: 'A02', status: 0 },
+    ] as Awaited<ReturnType<typeof ParkingSpotService.getSlots>>);
+
+    const { rerender, unmount } = render(
+      <FixedSubscriptionSlotMap
+        lotId="lot-outdoor"
+        lotCode="lot-outdoor"
+        lotName="Bãi xe ngoài trời B"
+        availableSlots={[
+          { id: 'slot-1', slotCode: 'A01', floorNumber: 1, zoneName: 'Zone A', slotType: 'Standard' },
+        ]}
+        selectedSlotId="slot-1"
+        loading={false}
+        onSelect={onSelect}
+      />
+    );
+
+    // Outdoor lot with selectedSlot on floorNumber=1 exercises formatFloorTabLabel fallback ("Ngoài trời")
+    expect(await screen.findByText(/Ô A01 · Ngoài trời/)).toBeInTheDocument();
+
+    // Clicking the already-selected slot on OutdoorParkingSVGMap emits onSlotSelect(null) -> clears selection
+    const availBtn = await screen.findByRole('button', { name: /Ô A01, còn trống/ });
+    fireEvent.click(availBtn);
+    expect(onSelect).toHaveBeenCalledWith('');
+
+    // Rerender without selection and click available slot A01 on single-floor outdoor map -> selects slot-1
+    onSelect.mockClear();
+    rerender(
+      <FixedSubscriptionSlotMap
+        lotId="lot-outdoor"
+        lotCode="lot-outdoor"
+        lotName="Bãi xe ngoài trời B"
+        availableSlots={[
+          { id: 'slot-1', slotCode: 'A01', floorNumber: 1, zoneName: 'Zone A', slotType: 'Standard' },
+        ]}
+        selectedSlotId=""
+        loading={false}
+        onSelect={onSelect}
+      />
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Ô A01, còn trống/ }));
+    expect(onSelect).toHaveBeenCalledWith('slot-1');
+
+    // Clicking an unavailable slot on single-floor outdoor map shows unavailable notice
+    onSelect.mockClear();
+    const busyBtn = await screen.findByRole('button', { name: /Ô A02, đã đặt trước/ });
+    fireEvent.click(busyBtn);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Ô A02 hiện không khả dụng/i)).toBeInTheDocument();
+    unmount();
+
+    // Unmount while getFacilityInfo and getSlots are still pending (both resolve and reject)
+    let resolveFac!: (v: any) => void;
+    let resolveSlots!: (v: any) => void;
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockReturnValueOnce(new Promise((r) => { resolveFac = r; }));
+    vi.mocked(ParkingSpotService.getSlots).mockReturnValueOnce(new Promise((r) => { resolveSlots = r; }));
+    const v1 = render(
+      <FixedSubscriptionSlotMap
+        lotId="lot-outdoor"
+        lotCode="lot-outdoor"
+        availableSlots={[]}
+        selectedSlotId=""
+        loading={false}
+        onSelect={vi.fn()}
+      />
+    );
+    v1.unmount();
+    resolveFac({ id: 'lot-outdoor', code: 'lot-outdoor', name: 'B', floors: [] });
+    resolveSlots(null);
+
+    let rejectFac!: (e: Error) => void;
+    let rejectSlots!: (e: Error) => void;
+    vi.mocked(ParkingSpotService.getFacilityInfo).mockReturnValueOnce(new Promise((_, r) => { rejectFac = r; }));
+    vi.mocked(ParkingSpotService.getSlots).mockImplementationOnce(() => new Promise((_, r) => { rejectSlots = r; }));
+    const v2 = render(
+      <FixedSubscriptionSlotMap
+        lotId="lot-outdoor"
+        lotCode="lot-outdoor"
+        availableSlots={[]}
+        selectedSlotId=""
+        loading={false}
+        onSelect={vi.fn()}
+      />
+    );
+    v2.unmount();
+    rejectFac(new Error('cancelled'));
+    rejectSlots(new Error('cancelled'));
   });
 });

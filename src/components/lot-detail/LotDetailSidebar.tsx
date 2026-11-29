@@ -4,7 +4,6 @@ import {
   MapPin,
   Car,
   ShieldCheck,
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -40,7 +39,6 @@ interface LotDetailSidebarProps {
   facilityInfo?: ParkingFacilityInfoDto | null;
   /** Current lot pricing loaded from Parking API; null indicates unavailable. */
   pricing?: LotPricingPolicy | null;
-  onBack?: () => void;
   isStaff?: boolean;
   isGuest?: boolean;
   /** Time-filtered slot availability summary when the map time filter is active. */
@@ -62,7 +60,6 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   onToggleCollapse,
   facilityInfo,
   pricing,
-  onBack,
   isStaff = false,
   isGuest: isGuestProp,
   filteredAvailability = null,
@@ -157,33 +154,32 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
 
   return (
     <>
-      {/* Mobile Drawer Backdrop when open */}
-      {!isCollapsed && (
-        <div
-          onClick={onToggleCollapse}
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden transition-opacity"
-          aria-hidden="true"
-        />
-      )}
+      {/* Mobile Drawer Backdrop when open (tràn lên trên qua header, chừa vùng tab dưới cùng) */}
+      <div
+        onClick={onToggleCollapse}
+        className={`fixed top-0 inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-[55] bg-black/50 backdrop-blur-xs lg:hidden transition-opacity duration-300 ${
+          isCollapsed ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+        }`}
+        aria-hidden="true"
+      />
 
       <div
-        className={`${
+        aria-hidden={isCollapsed ? true : undefined}
+        className={`fixed top-0 left-0 bottom-[calc(4.65rem+env(safe-area-inset-bottom))] z-[60] w-[min(90vw,410px)] flex transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform lg:static lg:inset-auto lg:w-auto lg:h-full lg:shrink-0 lg:z-30 lg:translate-x-0 ${
           isCollapsed
-            ? 'hidden lg:flex'
-            : 'fixed inset-x-0 bottom-15 lg:bottom-0 top-15 z-50 flex flex-col justify-end lg:static lg:inset-auto'
-        } lg:relative lg:h-full lg:shrink-0 lg:flex lg:z-30`}
+            ? '-translate-x-full pointer-events-none lg:pointer-events-auto'
+            : 'translate-x-0 pointer-events-auto'
+        }`}
       >
         <aside
-          className={`h-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] ${
+          className={`h-full w-full flex flex-col bg-[var(--bg-surface)] shrink-0 select-none overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width,opacity] border-r border-b lg:border-b-0 border-[var(--border-main)] rounded-br-2xl lg:rounded-none shadow-2xl lg:shadow-none ${
             isCollapsed
-              ? 'w-0 opacity-0 border-r-0 pointer-events-none'
-              : 'w-full max-w-full lg:w-[410px] xl:w-[430px] opacity-100 border-r border-[var(--border-main)] rounded-t-2xl lg:rounded-none shadow-2xl lg:shadow-none'
+              ? 'lg:w-0 lg:opacity-0 lg:border-r-0 lg:pointer-events-none'
+              : 'lg:w-[410px] xl:w-[430px] lg:opacity-100'
           }`}
         >
           {/* Scrollable Content */}
           <div className="w-full max-w-full lg:max-w-[410px] xl:max-w-[430px] shrink-0 h-full flex flex-col overflow-y-auto p-4 md:p-5 space-y-4">
-            {/* Mobile sheet handle bar */}
-            <div className="w-10 h-1 bg-[var(--border-main)] rounded-full mx-auto -mt-1 mb-1 lg:hidden shrink-0" />
             {/* Header: Tên bãi xe & Địa chỉ chuẩn từ Database */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -197,29 +193,17 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                     {lotName}
                   </h2>
                 )}
-                <div className="flex items-center gap-2">
-                  {!isEffectiveStaff && onBack && (
-                    <button
-                      onClick={onBack}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer"
-                      title="Quay lại trang tìm bãi"
-                    >
-                      <ArrowLeft size={14} />
-                      <span>Quay lại</span>
-                    </button>
-                  )}
-                  {onToggleCollapse && (
-                    <button
-                      type="button"
-                      onClick={onToggleCollapse}
-                      className="lg:hidden p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors cursor-pointer shrink-0"
-                      title="Đóng thông tin bãi"
-                      aria-label="Đóng thông tin bãi"
-                    >
-                      <X size={18} />
-                    </button>
-                  )}
-                </div>
+                {onToggleCollapse && (
+                  <button
+                    type="button"
+                    onClick={onToggleCollapse}
+                    className="lg:hidden min-h-9 min-w-9 flex items-center justify-center p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors cursor-pointer shrink-0"
+                    title="Đóng thông tin bãi"
+                    aria-label="Đóng thông tin bãi"
+                  >
+                    <X size={18} />
+                  </button>
+                )}
               </div>
 
 

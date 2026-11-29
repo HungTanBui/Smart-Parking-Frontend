@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import FindParkingPage from '../FindParkingPage';
@@ -129,14 +129,16 @@ describe('FindParkingPage', () => {
     // Select lot A first to open detail
     fireEvent.click(screen.getAllByText('Bãi xe nhiều tầng A')[0]);
 
-    // Active lot (Bãi xe nhiều tầng A) has emerald left border
-    expect(container.querySelector('.border-l-emerald-600')).toBeInTheDocument();
+    // Active lot (Bãi xe nhiều tầng A) uses soft primary selection styling and aria-pressed
+    const activeCard = container.querySelector('[aria-pressed="true"]');
+    expect(activeCard).toBeInTheDocument();
+    expect(activeCard?.className).toContain('bg-[var(--primary-soft)]');
 
     const closeBtn = screen.getByTitle('Đóng tab chi tiết');
     fireEvent.click(closeBtn);
 
-    // Active border should disappear immediately or upon close
-    expect(container.querySelector('.border-l-emerald-600')).not.toBeInTheDocument();
+    // Active selection state should disappear immediately or upon close
+    expect(container.querySelector('[aria-pressed="true"]')).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.queryByTitle('Đóng tab chi tiết')).not.toBeInTheDocument();
@@ -274,6 +276,30 @@ describe('FindParkingPage', () => {
     expect(screen.queryByText(/Hình ảnh thực tế/i)).not.toBeInTheDocument();
   });
 
+  it('should show live availability for one lot while another lot is still loading', async () => {
+    mockOutdoorSlots = 55;
+    const loadFacility = vi.mocked(ParkingSpotService.getFacilityInfo);
+    const loadNormally = loadFacility.getMockImplementation()!;
+    let finishSlowRequest: (info: null) => void = () => {};
+    const slowFacility = new Promise<null>((resolve) => { finishSlowRequest = resolve; });
+    loadFacility.mockImplementation((lotId) =>
+      lotId === 'bai-xe-nguyen-hue' ? slowFacility : loadNormally(lotId),
+    );
+
+    try {
+      render(
+        <MemoryRouter>
+          <FindParkingPage />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('55 chỗ trống')).toBeInTheDocument();
+    } finally {
+      await act(async () => { finishSlowRequest(null); });
+      loadFacility.mockImplementation(loadNormally);
+    }
+  });
+
   it('should synchronize live available spots from API and update in realtime when SignalR fires', async () => {
     mockOutdoorSlots = 55;
     const loadLots = vi.spyOn(ParkingLotService, 'getParkingLots');
@@ -365,11 +391,12 @@ describe('FindParkingPage', () => {
     const lotBCard = screen.getAllByText('Bãi xe ngoài trời B')[0];
     fireEvent.click(lotBCard);
 
-    // Detail panel must show 0 chỗ trống and clean header "Đang mở cửa" without "HẾT CHỖ" next to name
+    // Detail panel must show 0 chỗ trống and honest "Hết chỗ" pill without screaming "HẾT CHỖ" next to name
     await waitFor(() => {
       expect(screen.getAllByText('0 chỗ trống').length).toBeGreaterThanOrEqual(2);
     });
-    expect(screen.getByText('Đang mở cửa')).toBeInTheDocument();
+    expect(screen.getAllByText('Hết chỗ').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Đang mở cửa')).not.toBeInTheDocument();
     expect(screen.queryByText('HẾT CHỖ')).not.toBeInTheDocument();
 
     // Booking CTA button MUST be disabled with label "Đã hết chỗ"
@@ -529,9 +556,9 @@ describe('FindParkingPage', () => {
     expect(radius5kmChip).toBeInTheDocument();
     fireEvent.click(radius5kmChip);
 
-    // Header updates to "Bán kính 5 km" and shows Haversine badge
+    // Header updates to "Bán kính 5 km" and shows Đường chim bay badge
     expect(screen.getAllByText('Bán kính 5 km').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('Haversine')).toBeInTheDocument();
+    expect(screen.getByText('Đường chim bay')).toBeInTheDocument();
 
     // Click quick chip "Bán kính 10 km"
     const radius10kmChip = screen.getByTestId('filter-radius-10km');
@@ -618,12 +645,16 @@ describe('FindParkingPage', () => {
       </MemoryRouter>
     );
 
-    const sortSelect = screen.getByRole('combobox') as HTMLSelectElement;
-    expect(sortSelect).toBeInTheDocument();
+    const sortTrigger = screen.getByRole('button', { name: 'Sắp xếp theo' });
+    expect(sortTrigger).toBeInTheDocument();
+    expect(sortTrigger).toHaveTextContent('Khoảng cách');
 
-    // Select "price"
-    fireEvent.change(sortSelect, { target: { value: 'price' } });
-    expect(sortSelect.value).toBe('price');
+    // Open dropdown and select "Giá theo giờ"
+    fireEvent.click(sortTrigger);
+    const priceOption = screen.getByRole('button', { name: 'Giá theo giờ' });
+    expect(priceOption.className).toContain('hover:bg-[var(--primary-soft)]');
+    fireEvent.click(priceOption);
+    expect(sortTrigger).toHaveTextContent('Giá theo giờ');
 
     // Default price order is asc ("Rẻ → Đắt"): 15k lots (outdoor, diagonal) appear before 20k lots (central, underground)
     expect(screen.getByText('Rẻ → Đắt')).toBeInTheDocument();

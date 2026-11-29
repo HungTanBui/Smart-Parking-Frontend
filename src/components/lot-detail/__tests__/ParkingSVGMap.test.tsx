@@ -526,10 +526,22 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ status: 'reserved' }));
 
     const availSlot = container.querySelector('g[id="D02"]') as HTMLElement;
+    const availRect = availSlot.querySelector('rect')!;
     fireEvent.click(availSlot);
+    expect(availSlot).toHaveAttribute('aria-pressed', 'true');
+    expect(onSlotSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'D02', status: 'available' }));
+
     fireEvent.click(availSlot); // deselects and sets suppressedHoverId
-    fireEvent.mouseEnter(availSlot); // suppressedHoverId === id branch
-    fireEvent.mouseLeave(reservedSlot); // current !== id branch
+    expect(availSlot).toHaveAttribute('aria-pressed', 'false');
+    expect(onSlotSelect).toHaveBeenLastCalledWith(null);
+
+    fireEvent.mouseEnter(availSlot); // hover stays suppressed right after deselect
+    expect(availRect).not.toHaveAttribute('fill-opacity', '0.65');
+
+    fireEvent.mouseLeave(reservedSlot); // leaving another slot clears suppression without hovering D02
+    expect(availRect).not.toHaveAttribute('fill-opacity', '0.65');
+    fireEvent.mouseEnter(availSlot);
+    expect(availRect).toHaveAttribute('fill-opacity', '0.65');
   });
 
   it('prohibits panning at default zoom (100%) and only allows dragging/panning when zoomed in', () => {

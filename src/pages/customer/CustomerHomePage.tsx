@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarClock, CarFront, Clock3, LocateFixed, MapPin, Search, Ticket, X } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
@@ -8,11 +8,19 @@ import { HomeParkingLots, type HomeSearch } from '@/components/home/HomeParkingL
 import { HomeReservations } from '@/components/home/HomeReservations';
 import { durationLabel, initialWindow, ParkingTimePicker, rangeError, timeLabel, type ParkingWindow } from '@/components/home/ParkingTimePicker';
 import { useUserStore } from '@/stores/useUserStore';
-import { mockParkingVouchers } from './wallet/mockParkingVouchers';
+import { useWalletStore } from '@/stores/useWalletStore';
+import {
+  mockParkingVouchers,
+  redeemedVoucherToParkingVoucher,
+  type ParkingVoucher,
+} from './wallet/mockParkingVouchers';
 import './customer-home.css';
 
 export default function CustomerHomePage() {
+  const isLoggedIn = useUserStore(s => s.isLoggedIn);
   const name = useUserStore(s => s.fullName || s.userName);
+  const vouchers = useWalletStore(s => s.vouchers);
+  const fetchVouchers = useWalletStore(s => s.fetchVouchers);
   const location = useLocation();
   const navigate = useNavigate();
   const search = location.state?.homeSearch as HomeSearch | undefined;
@@ -24,6 +32,23 @@ export default function CustomerHomePage() {
   const [error, setError] = useState('');
   const geoRequest = useRef(0);
   const focusResults = useRef(false);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      void fetchVouchers();
+    }
+  }, [isLoggedIn, fetchVouchers]);
+
+  const accountVouchers = useMemo<ParkingVoucher[]>(() => {
+    const now = Date.now();
+    const redeemed =
+      isLoggedIn && Array.isArray(vouchers)
+        ? vouchers
+            .filter((v) => v.status === 'available' && (!v.expiresAt || Date.parse(v.expiresAt) > now))
+            .map(redeemedVoucherToParkingVoucher)
+        : [];
+    return [...redeemed, ...mockParkingVouchers];
+  }, [isLoggedIn, vouchers]);
 
   useEffect(() => () => { geoRequest.current++; }, []);
   useEffect(() => {
@@ -93,7 +118,7 @@ export default function CustomerHomePage() {
       <div className="home-content">
         <div className="home-shortcuts"><Link to="/bookings"><Ticket /> Đặt chỗ của tôi</Link><Link to="/vehicles"><CarFront /> Xe của tôi</Link></div>
         <HomeReservations />
-        <HomeOffers vouchers={mockParkingVouchers} />
+        <HomeOffers vouchers={accountVouchers} />
         {search && <button className="home-link reset-search" onClick={() => {
           geoRequest.current++; setLocating(false);
           navigate('/', { replace: true, state: null }); setQuery(''); setPosition(undefined); setError('');

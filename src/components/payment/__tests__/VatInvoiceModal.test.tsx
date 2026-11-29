@@ -319,7 +319,7 @@ describe('VatInvoiceModal', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('covers all validation branches, API failure branches, and tab switching with defaultCorporate props', async () => {
+  it('validates form fields, handles API failures, and switches tabs with defaultCorporate props', async () => {
     vi.mocked(paymentService.getVatInvoice).mockRejectedValueOnce(new Error('Load failed'));
 
     render(
@@ -444,8 +444,7 @@ describe('VatInvoiceModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /In hóa đơn A4/i }));
     await waitFor(() => expect(mockPopup.document.write).toHaveBeenCalledWith('<html><body>Invoice</body></html>'));
-    await new Promise((r) => setTimeout(r, 350));
-    expect(mockPopup.print).toHaveBeenCalled();
+    await waitFor(() => expect(mockPopup.print).toHaveBeenCalled(), { timeout: 2000 });
 
     // Print case 2: getVatInvoiceHtml succeeds but popup blocked (window.open -> null)
     openSpy.mockReturnValueOnce(null);

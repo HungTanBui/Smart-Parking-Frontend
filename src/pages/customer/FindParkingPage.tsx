@@ -6,6 +6,7 @@ import {
   Loader2,
   AlertCircle,
   ChevronDown,
+  ChevronsUpDown,
   ArrowLeft,
   ArrowUp,
   ArrowDown,
@@ -35,6 +36,7 @@ import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import DynamicPricingBadge from '@/components/lot-detail/DynamicPricingBadge';
 import PendingBookingBanner from '@/components/booking/PendingBookingBanner';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 import { ParkingSpotService, ParkingFacilityInfoDto, ParkingFloorSummaryDto } from '@/services/api/parking-spot.service';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
@@ -331,6 +333,26 @@ export default function FindParkingPage() {
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [sortBy, setSortBy] = useState<'distance' | 'price' | 'available' | 'rating'>('distance');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isSortMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
+        setIsSortMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsSortMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSortMenuOpen]);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
@@ -353,7 +375,7 @@ export default function FindParkingPage() {
       openSidebar();
     }
   }, [searchParams, openSidebar]);
-  const filterChipBase = 'px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)]';
+  const filterChipBase = 'min-h-9 px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] inline-flex items-center';
   const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]';
   const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold shadow-2xs';
 
@@ -559,24 +581,20 @@ export default function FindParkingPage() {
       refreshAll = false;
 
       inFlight = true;
-      const results = await Promise.allSettled(requested.map(async (id) => {
+      let hasFacilityInfo = false;
+      await Promise.allSettled(requested.map(async (id) => {
         const info = await ParkingSpotService.getFacilityInfo(FACILITY_CODES[id]);
-        return { id, info };
+        if (disposed || !info) return;
+
+        if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
+        hasFacilityInfo = true;
+        setFacilityError(false);
+        setFacilityInfoMap((prev) => ({ ...prev, [id]: info }));
       }));
       inFlight = false;
       if (disposed) return;
 
-      const next: Record<string, ParkingFacilityInfoDto> = {};
-      for (const result of results) {
-        if (result.status !== 'fulfilled' || !result.value.info) continue;
-        const { id, info } = result.value;
-        if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
-        next[id] = info;
-      }
-      if (Object.keys(next).length > 0) {
-        setFacilityError(false);
-        setFacilityInfoMap((prev) => ({ ...prev, ...next }));
-      } else if (requested.length === lotIds.length) {
+      if (!hasFacilityInfo && requested.length === lotIds.length) {
         setFacilityError(true);
       }
       if (refreshAll || pending.size || pendingFloors.size) scheduleRefresh();
@@ -1147,7 +1165,7 @@ export default function FindParkingPage() {
           ">
             <svg width="26" height="36" viewBox="0 0 26 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="
               filter: drop-shadow(0 3px 6px ${isFull ? 'rgba(225, 29, 72, 0.4)' : 'rgba(16, 185, 129, 0.4)'}) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.2));
-              transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+              transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
             ">
               <defs>
                 <linearGradient id="lotPointerGrad-${lot.id}" x1="2" y1="1" x2="24" y2="35" gradientUnits="userSpaceOnUse">
@@ -1271,7 +1289,7 @@ export default function FindParkingPage() {
         <!-- Pointer gọn gàng: giọt nước hiện đại với viền trắng -->
         <svg width="26" height="36" viewBox="0 0 26 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="
           filter: drop-shadow(0 3px 6px rgba(225, 29, 72, 0.35)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.2));
-          transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
         ">
           <defs>
             <linearGradient id="spaceinPointerGrad" x1="2" y1="1" x2="24" y2="35" gradientUnits="userSpaceOnUse">
@@ -1438,7 +1456,7 @@ export default function FindParkingPage() {
 
         {/* Fallback interactive visual ground when Leaflet is loading / offline */}
         {!isMapReady && (
-          <div className="w-full h-full absolute inset-0 z-0 flex flex-col items-center justify-center bg-[var(--bg-page)] text-[var(--text-muted)] pointer-events-none">
+          <div className="w-full h-full absolute inset-0 z-0 flex flex-col items-center justify-center gap-3 bg-[var(--bg-page)] text-[var(--text-muted)] pointer-events-none">
             <div className="flex items-center gap-3">
               {!isMapUnavailable && (
                 <div className="size-5 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin" />
@@ -1447,6 +1465,15 @@ export default function FindParkingPage() {
                 {isMapUnavailable ? 'Bản đồ tạm thời không khả dụng' : 'Đang tải bản đồ thời gian thực...'}
               </span>
             </div>
+            {isMapUnavailable && (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="pointer-events-auto min-h-10 px-4 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-main)] cursor-pointer transition-colors"
+              >
+                Thử tải lại
+              </button>
+            )}
           </div>
         )}
 
@@ -1551,20 +1578,6 @@ export default function FindParkingPage() {
               opacity: 0;
             }
           }
-          *,
-          *::before,
-          *::after,
-          input,
-          select,
-          button,
-          textarea,
-          .leaflet-container,
-          .leaflet-pane,
-          .leaflet-custom-marker,
-          .custom-map-pin,
-          .custom-map-pin * {
-            font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
-          }
         `}</style>
 
         {/* Top-Left Toggle Search Button (Chỉ hiển thị icon trong khung tròn, giống nhau trên cả mobile lẫn web) */}
@@ -1574,7 +1587,7 @@ export default function FindParkingPage() {
               type="button"
               data-testid="btn-toggle-search-mobile"
               onClick={openSidebar}
-              className="size-10 rounded-full border shadow-xl backdrop-blur-md transition-all active:scale-95 hover:scale-105 cursor-pointer flex items-center justify-center bg-[var(--bg-surface)]/95 text-[var(--primary)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)]"
+              className="size-11 rounded-full border shadow-xl backdrop-blur-md transition-all active:scale-95 hover:scale-105 cursor-pointer flex items-center justify-center bg-[var(--bg-surface)]/95 text-[var(--primary)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               title="Tìm kiếm bãi xe"
               aria-label="Tìm kiếm bãi xe"
             >
@@ -1591,7 +1604,7 @@ export default function FindParkingPage() {
             } ${isSidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0'}`}
         >
           {/* PANEL 1: SEARCH & LOTS FLAT LIST */}
-          <div className={`w-full md:w-[390px] lg:w-[380px] shrink-0 bg-[var(--bg-surface)] border-y border-[var(--border-main)] md:border rounded-none md:rounded-2xl shadow-xl flex-col h-full pointer-events-auto overflow-hidden relative z-10 ${isDetailOpen ? "hidden lg:flex" : "flex"}`}>
+          <div className={`w-full md:w-[370px] lg:w-[340px] xl:w-[380px] shrink-0 bg-[var(--bg-surface)] border-y border-[var(--border-main)] md:border rounded-none md:rounded-2xl shadow-xl flex-col h-full pointer-events-auto overflow-hidden relative z-10 ${isDetailOpen ? "hidden lg:flex" : "flex"}`}>
 
             {/* Top Search & Filter Bar */}
             <div className="p-3.5 border-b border-[var(--border-main)] bg-[var(--bg-surface)] flex flex-col gap-2.5 relative z-30">
@@ -1612,8 +1625,9 @@ export default function FindParkingPage() {
                   />
                   {searchQuery ? (
                     <button
+                      type="button"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors p-0.5 cursor-pointer"
+                      className="absolute right-1 min-h-9 min-w-9 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                       aria-label="Xóa tìm kiếm"
                     >
                       <X className="size-3.5" />
@@ -1629,8 +1643,10 @@ export default function FindParkingPage() {
                 <div className="relative shrink-0" ref={filterDropdownRef}>
                   <button
                     type="button"
+                    aria-haspopup="true"
+                    aria-expanded={isFilterDropdownOpen}
                     onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
-                    className={`h-[38px] px-3 text-xs font-medium whitespace-nowrap transition-all border rounded-xl cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] ${activeFilterCount > 0 || isFilterDropdownOpen
+                    className={`min-h-10 px-3 text-xs font-medium whitespace-nowrap transition-all border rounded-xl cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] ${activeFilterCount > 0 || isFilterDropdownOpen
                       ? activeFilterChip
                       : inactiveFilterChip
                       }`}
@@ -1681,18 +1697,21 @@ export default function FindParkingPage() {
                           return (
                             <label
                               key={item.tag}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                toggleFilterTag(item.tag);
-                              }}
-                              className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between transition-colors cursor-pointer select-none ${isChecked
+                              className={`w-full min-h-10 px-2.5 py-2 rounded-lg flex items-center justify-between transition-colors cursor-pointer select-none focus-within:ring-2 focus-within:ring-[var(--primary)] ${isChecked
                                 ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
                                 : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]'
                                 }`}
                             >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleFilterTag(item.tag)}
+                                className="sr-only peer"
+                              />
                               <span className="truncate">{item.label}</span>
                               <div
-                                className={`size-4 rounded flex items-center justify-center border transition-all shrink-0 ${isChecked
+                                aria-hidden="true"
+                                className={`size-4 rounded flex items-center justify-center border transition-all shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--primary)] ${isChecked
                                   ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
                                   : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]'
                                   }`}
@@ -1766,7 +1785,7 @@ export default function FindParkingPage() {
 
                         {/* Dual Range Slider Component */}
                         <div className="px-1 py-2.5">
-                          <div className="relative w-full h-5 flex items-center select-none">
+                          <div className="relative w-full h-6 flex items-center select-none touch-none">
                             {/* Inactive Background Track */}
                             <div className="absolute w-full h-2 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-main)]" />
 
@@ -1792,9 +1811,11 @@ export default function FindParkingPage() {
                                 const val = Number(e.target.value);
                                 setMinPrice(Math.min(val, maxPrice - PRICE_STEP));
                               }}
-                              className="absolute w-full h-2 appearance-none bg-transparent pointer-events-none focus:outline-none z-20 cursor-pointer
-                                [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--primary)] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-webkit-slider-thumb]:hover:scale-110
-                                [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[var(--primary)] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
+                              className="absolute w-full h-5 appearance-none bg-transparent pointer-events-none focus:outline-none z-20 cursor-pointer
+                                focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-[var(--primary)] focus-visible:[&::-webkit-slider-thumb]:ring-offset-2
+                                [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--primary)] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-webkit-slider-thumb]:hover:scale-110
+                                focus-visible:[&::-moz-range-thumb]:ring-2 focus-visible:[&::-moz-range-thumb]:ring-[var(--primary)]
+                                [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[var(--primary)] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
                             />
 
                             {/* Slider 2: Max Handle */}
@@ -1810,9 +1831,11 @@ export default function FindParkingPage() {
                                 const val = Number(e.target.value);
                                 setMaxPrice(Math.max(val, minPrice + PRICE_STEP));
                               }}
-                              className="absolute w-full h-2 appearance-none bg-transparent pointer-events-none focus:outline-none z-20 cursor-pointer
-                                [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--primary)] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-webkit-slider-thumb]:hover:scale-110
-                                [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[var(--primary)] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
+                              className="absolute w-full h-5 appearance-none bg-transparent pointer-events-none focus:outline-none z-20 cursor-pointer
+                                focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-[var(--primary)] focus-visible:[&::-webkit-slider-thumb]:ring-offset-2
+                                [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--primary)] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-webkit-slider-thumb]:hover:scale-110
+                                focus-visible:[&::-moz-range-thumb]:ring-2 focus-visible:[&::-moz-range-thumb]:ring-[var(--primary)]
+                                [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[var(--primary)] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
                             />
                           </div>
 
@@ -1875,7 +1898,7 @@ export default function FindParkingPage() {
                   type="button"
                   data-testid="btn-close-search-panel"
                   onClick={() => setIsSidebarOpen(false)}
-                  className="h-[38px] w-[38px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-main)] transition-colors cursor-pointer shrink-0"
+                  className="min-h-10 min-w-10 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-main)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                   title="Ẩn tìm kiếm"
                   aria-label="Ẩn tìm kiếm"
                 >
@@ -1891,13 +1914,14 @@ export default function FindParkingPage() {
                   </div>
                   {searchResults.length > 0 ? (
                     searchResults.map((item) => (
-                      <div
+                      <button
+                        type="button"
                         key={item.id}
                         onClick={() => {
                           handleSelectLot(item, true);
                           setIsSearchFocused(false);
                         }}
-                        className="px-3 py-2.5 hover:bg-[var(--bg-surface-hover)] cursor-pointer flex items-center justify-between gap-3 border-b border-[var(--border-main)] last:border-none transition-colors"
+                        className="w-full text-left px-3 py-2.5 hover:bg-[var(--bg-surface-hover)] cursor-pointer flex items-center justify-between gap-3 border-b border-[var(--border-main)] last:border-none transition-colors focus-visible:outline-none focus-visible:bg-[var(--bg-surface-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="size-7 bg-[var(--primary-soft)] text-[var(--primary)] rounded-lg flex items-center justify-center shrink-0 border border-[var(--border-accent)]">
@@ -1918,7 +1942,7 @@ export default function FindParkingPage() {
                             ? '0 chỗ trống'
                             : `${item.availableSpots} chỗ trống`}
                         </div>
-                      </div>
+                      </button>
                     ))
                   ) : (
                     <div className="p-4 text-center text-xs text-[var(--text-muted)]">
@@ -1935,9 +1959,6 @@ export default function FindParkingPage() {
                     ? 'flex-wrap py-0.5'
                     : 'overflow-x-auto pb-1 filter-chip-scrollbar'
                     }`}
-                  style={{
-                    scrollbarWidth: 'thin',
-                  }}
                 >
                   {/* Chip Tất cả (Đặt đầu tiên bên trái theo chuẩn UX) */}
                   <button
@@ -2105,34 +2126,73 @@ export default function FindParkingPage() {
                 <span className="text-[var(--text-muted)] font-normal">{displayedLots.length} bãi xe</span>
                 {selectedRadius && (
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
-                    Haversine
+                    Đường chim bay
                   </span>
                 )}
               </div>
               <div className="flex items-center gap-1.5">
-                {/* Dropdown Tiêu chí sắp xếp (Đặt trước theo luồng đọc tự nhiên) */}
-                <div className="relative">
-                  <select
+                {/* Dropdown Tiêu chí sắp xếp (2 mũi tên lên/xuống + hover rõ từng lựa chọn) */}
+                <div ref={sortMenuRef} className="relative">
+                  <button
                     id="sort-by-select"
+                    type="button"
                     aria-label="Sắp xếp theo"
-                    value={sortBy}
-                    onChange={(e) => {
-                      const nextSort = e.target.value as any;
-                      setSortBy(nextSort);
-                      if (nextSort === 'distance' || nextSort === 'price') setSortOrder('asc');
-                      else setSortOrder('desc');
-                    }}
-                    className="appearance-none bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--border-accent)] text-[var(--text-main)] font-semibold rounded-lg pl-2.5 pr-6 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--primary)] cursor-pointer text-[11px] transition-colors"
+                    aria-haspopup="listbox"
+                    aria-expanded={isSortMenuOpen}
+                    onClick={() => setIsSortMenuOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--border-accent)] text-[var(--text-main)] font-semibold rounded-lg px-2.5 py-1.5 min-h-8 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] cursor-pointer text-[11px] transition-colors"
                   >
-                    <option value="distance" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Khoảng cách</option>
-                    <option value="price" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Giá theo giờ</option>
-                    <option value="available" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Số chỗ trống</option>
-                    <option value="rating" className="bg-[var(--bg-surface)] text-[var(--text-main)]">Đánh giá</option>
-                  </select>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-1.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-                  />
+                    <span>
+                      {sortBy === 'distance'
+                        ? 'Khoảng cách'
+                        : sortBy === 'price'
+                          ? 'Giá theo giờ'
+                          : sortBy === 'available'
+                            ? 'Số chỗ trống'
+                            : 'Đánh giá'}
+                    </span>
+                    <ChevronsUpDown className="size-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                  </button>
+
+                  {isSortMenuOpen && (
+                    <ul
+                      role="listbox"
+                      aria-label="Sắp xếp theo"
+                      className="absolute right-0 top-full mt-1.5 z-40 min-w-[156px] rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-1 shadow-xl space-y-0.5"
+                    >
+                      {(
+                        [
+                          { value: 'distance', label: 'Khoảng cách' },
+                          { value: 'price', label: 'Giá theo giờ' },
+                          { value: 'available', label: 'Số chỗ trống' },
+                          { value: 'rating', label: 'Đánh giá' },
+                        ] as const
+                      ).map((opt) => {
+                        const selected = sortBy === opt.value;
+                        return (
+                          <li key={opt.value} role="option" aria-selected={selected}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSortBy(opt.value);
+                                if (opt.value === 'distance' || opt.value === 'price') setSortOrder('asc');
+                                else setSortOrder('desc');
+                                setIsSortMenuOpen(false);
+                              }}
+                              className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-[11px] font-semibold transition-colors cursor-pointer ${
+                                selected
+                                  ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                                  : 'text-[var(--text-main)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)]'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              {selected && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
 
                 {/* Nút bấm mũi tên đảo chiều sắp xếp: Ascending (Tăng dần) vs Descending (Giảm dần) */}
@@ -2211,11 +2271,11 @@ export default function FindParkingPage() {
                         }
                       }}
                       onDoubleClick={() => handleDoubleClickLot(lot)}
-                      className={`group p-3 transition-colors cursor-pointer border-b border-[var(--border-main)] relative rounded-none ${isSelected
+                      className={`group p-3 transition-colors cursor-pointer border-b border-[var(--border-main)] relative rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)] ${isSelected
                         ? isFull
-                          ? 'bg-rose-50/50 dark:bg-rose-950/20 border-l-4 border-l-rose-600'
-                          : 'bg-emerald-50/40 dark:bg-emerald-950/20 border-l-4 border-l-emerald-600'
-                        : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)]/60 border-l-4 border-l-transparent'
+                          ? 'bg-[var(--status-occ)]/10 ring-1 ring-inset ring-[var(--status-occ)]/40'
+                          : 'bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)]/40'
+                        : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)]/60'
                         }`}
                     >
                       <div className="flex items-start gap-3">
@@ -2365,7 +2425,7 @@ export default function FindParkingPage() {
                 }`}
             >
               <div
-                className={`w-full md:w-[410px] xl:w-[430px] shrink-0 bg-[var(--bg-surface)] border-t border-x-0 border-b-0 md:border border-[var(--border-main)] rounded-t-2xl rounded-b-none md:rounded-2xl shadow-2xl flex flex-col h-full overflow-hidden select-none ${isDetailExiting ? 'animate-drawer-close-card' : 'animate-drawer-open-card'
+                className={`w-full md:w-[370px] xl:w-[420px] shrink-0 bg-[var(--bg-surface)] border-t border-x-0 border-b-0 md:border border-[var(--border-main)] rounded-t-2xl rounded-b-none md:rounded-2xl shadow-2xl flex flex-col h-full overflow-hidden select-none ${isDetailExiting ? 'animate-drawer-close-card' : 'animate-drawer-open-card'
                   }`}
               >
                 {/* Scrollable Content - Hoàn toàn đồng bộ với thông tin tổng quan của tab Đặt chỗ */}
@@ -2373,14 +2433,14 @@ export default function FindParkingPage() {
                   {/* Mobile drag handle bar */}
                   <div className="w-10 h-1 bg-[var(--border-main)] rounded-full mx-auto -mt-1 mb-1 md:hidden shrink-0" />
 
-                  {/* Header: Tên bãi xe, Badge đang mở cửa & Nút đóng trang (Không thêm chữ Hết chỗ bên cạnh tên bãi xe) */}
+                  {/* Header: Tên bãi xe & trạng thái thực tế */}
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2 min-w-0">
                         <button
                           type="button"
                           onClick={handleCloseDetail}
-                          className="lg:hidden p-1 -ml-1 text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-lg hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer shrink-0"
+                          className="lg:hidden min-h-10 min-w-10 flex items-center justify-center -ml-2 text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-lg hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                           title="Quay lại danh sách"
                           aria-label="Quay lại danh sách"
                         >
@@ -2389,13 +2449,20 @@ export default function FindParkingPage() {
                         <h2 className="text-xl font-semibold text-[var(--text-main)] tracking-tight truncate">
                           {lotDetails.name}
                         </h2>
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--primary)] bg-[var(--primary-soft)] whitespace-nowrap shrink-0">
-                          Đang mở cửa
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 ${
+                            isLotFull(selectedLot)
+                              ? 'text-[var(--status-occ)] bg-[var(--status-occ)]/10'
+                              : 'text-[var(--primary)] bg-[var(--primary-soft)]'
+                          }`}
+                        >
+                          {isLotFull(selectedLot) ? 'Hết chỗ' : 'Đang mở cửa'}
                         </span>
                       </div>
                       <button
+                        type="button"
                         onClick={handleCloseDetail}
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer rounded-lg hover:bg-[var(--bg-surface-2)] shrink-0"
+                        className="min-h-10 min-w-10 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer rounded-lg hover:bg-[var(--bg-surface-2)] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                         title="Đóng tab chi tiết"
                         aria-label="Đóng tab chi tiết"
                       >
@@ -2404,15 +2471,18 @@ export default function FindParkingPage() {
                     </div>
 
                     {/* Ảnh bãi xe nằm giữa dòng địa chỉ và dòng đánh giá */}
-                    <div
-                      className="relative w-full h-44 rounded-2xl overflow-hidden group cursor-pointer border border-[var(--border-main)] bg-[var(--bg-surface-3)] mt-2.5 mb-2.5 shadow-xs"
+                    <button
+                      type="button"
+                      className="relative w-full h-44 rounded-2xl overflow-hidden group cursor-pointer border border-[var(--border-main)] bg-[var(--bg-surface-3)] mt-2.5 mb-2.5 shadow-xs block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                       onClick={() => setIsImageModalOpen(true)}
                       title="Nhấn để phóng to ảnh bãi xe"
+                      aria-label={`Phóng to ảnh ${lotDetails.name}`}
                     >
                       <img
                         src={lotDetails.imageUrl}
                         alt={lotDetails.name}
-                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                        decoding="async"
+                        className="w-full h-full object-cover"
                         onError={(e) => {
                           (e.target as HTMLImageElement).src = '/parking_cctv.jpg';
                         }}
@@ -2422,7 +2492,7 @@ export default function FindParkingPage() {
                         <Maximize2 size={12} />
                         <span>Phóng to</span>
                       </div>
-                    </div>
+                    </button>
 
                     {/* Dòng đánh giá */}
                     <div className="flex items-center justify-between text-xs pb-1">
@@ -2688,9 +2758,10 @@ export default function FindParkingPage() {
                       </div>
 
                       {/* 5. Biểu phí & Giá cả */}
-                      <div
+                      <button
+                        type="button"
                         onClick={() => setDetailTab('pricing')}
-                        className="py-3.5 flex items-start gap-3 cursor-pointer group hover:opacity-90 transition-opacity"
+                        className="w-full text-left py-3.5 flex items-start gap-3 cursor-pointer group hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-lg"
                       >
                         <CreditCard size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
                         <div className="flex-1 min-w-0">
@@ -2712,15 +2783,17 @@ export default function FindParkingPage() {
                             />
                           </div>
                         </div>
-                      </div>
+                      </button>
 
                       {/* 6. Quy mô & Phân tầng tòa nhà */}
                       <div className="py-3.5 flex items-start gap-3">
                         <Layers size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
                         <div className="flex-1 min-w-0 space-y-2">
-                          <div
+                          <button
+                            type="button"
+                            aria-expanded={isFloorsExpanded}
                             onClick={() => setIsFloorsExpanded(!isFloorsExpanded)}
-                            className="flex items-center justify-between cursor-pointer group"
+                            className="w-full text-left flex items-center justify-between cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-lg"
                           >
                             <div>
                               <div className="text-sm font-bold text-[var(--text-main)]">
@@ -2739,7 +2812,7 @@ export default function FindParkingPage() {
                               className={`text-[var(--text-dim)] group-hover:text-[var(--primary)] transition-transform duration-200 ${isFloorsExpanded ? 'rotate-180' : ''
                                 }`}
                             />
-                          </div>
+                          </button>
 
                           {/* Danh sách tầng */}
                           {isFloorsExpanded && (
@@ -2900,7 +2973,7 @@ export default function FindParkingPage() {
                     <button
                       data-testid="btn-book-lot"
                       disabled={true}
-                      className="w-full py-3.5 px-4 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 font-bold text-sm flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 cursor-not-allowed select-none transition-colors"
+                      className="w-full py-3.5 px-4 rounded-xl bg-[var(--bg-surface)] text-[var(--text-muted)] font-bold text-sm flex items-center justify-center gap-2 border border-[var(--border-main)] cursor-not-allowed select-none transition-colors opacity-65"
                       title="Bãi xe hiện tại đã hết chỗ trống"
                     >
                       <span>Đã hết chỗ</span>
@@ -2949,29 +3022,35 @@ export default function FindParkingPage() {
           {/* Map Zoom & Recenter Dock */}
           <div className="flex flex-col bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl shadow-lg divide-y divide-[var(--border-main)] overflow-hidden">
             <button
+              type="button"
               onClick={handleZoomIn}
-              className="p-2.5 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+              className="min-h-10 min-w-10 flex items-center justify-center p-2.5 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
               title="Phóng to"
+              aria-label="Phóng to bản đồ"
             >
               <Plus className="size-4" />
             </button>
             <button
+              type="button"
               onClick={handleZoomOut}
-              className="p-2.5 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+              className="min-h-10 min-w-10 flex items-center justify-center p-2.5 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
               title="Thu nhỏ"
+              aria-label="Thu nhỏ bản đồ"
             >
               <Minus className="size-4" />
             </button>
             <button
+              type="button"
               data-testid="btn-locate-vehicle"
               onClick={handleLocateVehicle}
-              className={`p-2.5 hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer relative ${isLocatingVehicle
+              className={`min-h-10 min-w-10 flex items-center justify-center p-2.5 hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)] ${isLocatingVehicle
                   ? 'text-sky-500'
                   : userLocation
                     ? 'text-sky-500'
                     : 'text-[var(--text-muted)] hover:text-sky-500'
                 }`}
               title="Vị trí của tôi (GPS)"
+              aria-label="Định vị vị trí hiện tại"
             >
               {isLocatingVehicle ? (
                 <Loader2 className="size-4 animate-spin text-sky-500" />
@@ -2990,9 +3069,11 @@ export default function FindParkingPage() {
               <AlertCircle size={14} className="shrink-0" />
               <span className="flex-1">{vehicleLocationError}</span>
               <button
+                type="button"
                 onClick={() => setShowLocationErrorToast(false)}
-                className="hover:opacity-80 p-0.5 cursor-pointer"
+                className="hover:opacity-80 min-h-8 min-w-8 flex items-center justify-center rounded cursor-pointer"
                 title="Đóng thông báo"
+                aria-label="Đóng thông báo"
               >
                 <X size={12} />
               </button>
@@ -3006,9 +3087,11 @@ export default function FindParkingPage() {
             className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200 pointer-events-auto cursor-pointer"
             onClick={() => setIsImageModalOpen(false)}
           >
-            <div
-              className="relative max-w-2xl w-full rounded-2xl overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl pointer-events-auto select-none cursor-default"
+            <AccessibleDialog
+              label={`${lotDetails.name} - Hình ảnh thực tế`}
+              onClose={() => setIsImageModalOpen(false)}
               onClick={(e) => e.stopPropagation()}
+              className="relative max-w-2xl w-full rounded-2xl overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl pointer-events-auto select-none cursor-default"
             >
               <div className="flex items-center justify-between p-3.5 border-b border-[var(--border-main)]">
                 <div className="flex items-center gap-2">
@@ -3020,7 +3103,7 @@ export default function FindParkingPage() {
                 <button
                   type="button"
                   onClick={() => setIsImageModalOpen(false)}
-                  className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                  className="min-h-10 min-w-10 flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                   title="Đóng xem ảnh"
                   aria-label="Đóng xem ảnh"
                 >
@@ -3031,6 +3114,7 @@ export default function FindParkingPage() {
                 <img
                   src={lotDetails.imageUrl}
                   alt={lotDetails.name}
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -3056,7 +3140,7 @@ export default function FindParkingPage() {
                 </div>
                 <span className="truncate max-w-[220px]">{lotDetails.address}</span>
               </div>
-            </div>
+            </AccessibleDialog>
           </div>
         )}
       </div>
