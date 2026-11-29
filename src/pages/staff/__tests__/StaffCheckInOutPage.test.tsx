@@ -567,7 +567,7 @@ describe('StaffCheckInOutPage walk-in ticket (US-5.5)', () => {
       )
     );
     expect(callOrder).toEqual(['upload', 'checkout']);
-    expect(screen.queryByRole('dialog', { name: 'Khách mất vé' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /^Khách mất vé/ })).not.toBeInTheDocument();
   });
 
   it('does not call check-out and shows the API error when uploading lost-ticket documents fails', async () => {
@@ -595,7 +595,7 @@ describe('StaffCheckInOutPage walk-in ticket (US-5.5)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Định dạng ảnh không hợp lệ.');
     expect(toastError).toHaveBeenCalledWith('Định dạng ảnh không hợp lệ.');
     expect(checkOut).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'Khách mất vé' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /^Khách mất vé/ })).toBeInTheDocument();
   });
 
   it('hides the lost-ticket button at the exit for monthly pass cars', () => {
