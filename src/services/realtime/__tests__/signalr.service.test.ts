@@ -84,6 +84,9 @@ describe('SignalRService', () => {
     (SignalRService as any).dashboardUpdatedListeners = new Set();
     (SignalRService as any).reconnectListeners = new Set();
     (SignalRService as any).staffListeners = new Set();
+    (SignalRService as any).joinedStaffGroups = new Set();
+    (SignalRService as any).joinedLotGroups = new Set();
+    (SignalRService as any).joinedFloorGroups = new Set();
   });
 
   it('startConnection should build connection, bind events, and start successfully', async () => {
@@ -272,5 +275,107 @@ describe('SignalRService', () => {
     expect(batchListener).toHaveBeenCalledTimes(1);
     expect(layoutListener).toHaveBeenCalledTimes(1);
     expect(dashboardListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles onReconnected, onStaffAssignmentChanged, group rejoins, and edge guards', async () => {
+    const reconnectListener = vi.fn();
+    const unsubReconnect = SignalRService.onReconnected(reconnectListener);
+
+    const staffListener = vi.fn();
+    const buggyStaffListener = vi.fn(() => {
+      throw new Error('staff err');
+    });
+    const unsubStaff = SignalRService.onStaffAssignmentChanged(staffListener);
+    SignalRService.onStaffAssignmentChanged(buggyStaffListener);
+
+    const buggyBatch = vi.fn(() => {
+      throw new Error('batch err');
+    });
+    const buggyLayout = vi.fn(() => {
+      throw new Error('layout err');
+    });
+    SignalRService.onSlotsBatchUpdated(buggyBatch);
+    SignalRService.onFloorLayoutUpdated(buggyLayout);
+
+    await SignalRService.startConnection();
+    mockConnection.state = 'Connected';
+
+    await SignalRService.joinStaffGroup('staff-1');
+    await SignalRService.joinLotGroup('lot-1');
+    await SignalRService.joinFloorGroup('fl-1');
+    await SignalRService.joinLotGroup(''); // empty groupId ignored
+
+    mockConnection.invoke.mockClear();
+    getReconnectedCb()?.('conn-2');
+    expect(reconnectListener).toHaveBeenCalledTimes(1);
+    expect(mockConnection.invoke).toHaveBeenCalledWith('JoinStaffGroup', 'staff-1');
+    expect(mockConnection.invoke).toHaveBeenCalledWith('JoinLotGroup', 'lot-1');
+    expect(mockConnection.invoke).toHaveBeenCalledWith('JoinFloorGroup', 'fl-1');
+
+    unsubReconnect();
+    getReconnectedCb()?.('conn-3');
+    expect(reconnectListener).toHaveBeenCalledTimes(1);
+
+    const staffNote = {
+      staffUserId: 'staff-1',
+      parkingLotId: 'lot-1',
+      lotName: 'A',
+      lotCode: 'A',
+      effectiveTime: '2026-11-26T00:00:00Z',
+    };
+    eventHandlers['StaffAssignmentChanged'](staffNote);
+    expect(staffListener).toHaveBeenCalledWith(staffNote);
+    unsubStaff();
+    eventHandlers['StaffAssignmentChanged'](staffNote);
+    expect(staffListener).toHaveBeenCalledTimes(1);
+
+    expect(() => eventHandlers['SlotsBatchUpdated']('lot-1', 'fl-1', [])).not.toThrow();
+    expect(() => eventHandlers['FloorLayoutUpdated']('lot-1', 'fl-1')).not.toThrow();
+    expect(() => getCloseCb()?.()).not.toThrow();
+
+    await SignalRService.leaveStaffGroup('staff-1');
+    expect(mockConnection.invoke).toHaveBeenCalledWith('LeaveStaffGroup', 'staff-1');
+
+    // Disconnected branches for rejoin and leaveGroup
+    mockConnection.state = 'Disconnected';
+    mockConnection.invoke.mockClear();
+    await (SignalRService as any).rejoinDesiredGroups();
+    await SignalRService.leaveLotGroup('lot-1');
+    expect(mockConnection.invoke).not.toHaveBeenCalled();
+
+    // Pending startPromise reuse and cancelled group join before connection resolves
+    (SignalRService as any).connection = null;
+    mockConnection.start.mockImplementationOnce(async () => {
+      mockConnection.state = 'Connected';
+    });
+    const joinPromise = SignalRService.joinLotGroup('lot-cancel');
+    await SignalRService.leaveLotGroup('lot-cancel');
+    await joinPromise;
+    expect(mockConnection.invoke).not.toHaveBeenCalledWith('JoinLotGroup', 'lot-cancel');
+
+    // startPromise reuse when isConnecting is true
+    (SignalRService as any).isConnecting = true;
+    (SignalRService as any).startPromise = Promise.resolve(mockConnection);
+    expect(await SignalRService.startConnection()).toBe(mockConnection);
+    (SignalRService as any).isConnecting = false;
+    (SignalRService as any).startPromise = null;
+
+    // Reuses existing connection without rebuilding when disconnected, and skips start() when Reconnecting
+    (SignalRService as any).connection = mockConnection;
+    mockConnection.state = 'Disconnected';
+    mockConnection.start.mockClear();
+    await SignalRService.startConnection();
+    expect(mockConnection.start).toHaveBeenCalledTimes(1);
+
+    mockConnection.state = 'Reconnecting';
+    mockConnection.start.mockClear();
+    await SignalRService.startConnection();
+    expect(mockConnection.start).not.toHaveBeenCalled();
+
+    // ensureGroupJoined handles failed startConnection (conn === null) gracefully
+    (SignalRService as any).connection = null;
+    mockConnection.state = 'Disconnected';
+    mockConnection.start.mockRejectedValueOnce(new Error('offline'));
+    await expect(SignalRService.joinFloorGroup('fl-offline')).resolves.not.toThrow();
   });
 });

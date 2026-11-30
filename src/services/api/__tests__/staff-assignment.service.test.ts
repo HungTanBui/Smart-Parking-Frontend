@@ -112,4 +112,24 @@ describe('staffAssignmentService', () => {
     expect(postSpy).toHaveBeenCalledWith('/staff-assignments/transfer', payload);
     expect(result.success).toBe(true);
   });
+
+  it('getAssignments handles empty params, staffUserId, and activeOnly=false', async () => {
+    const getSpy = vi.spyOn(parkingApiClient, 'get').mockResolvedValue({ success: true, data: [] } as any);
+
+    await staffAssignmentService.getAssignments();
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/staff-assignments');
+
+    await staffAssignmentService.getAssignments({ staffUserId: 's-1', activeOnly: false });
+    expect(getSpy).toHaveBeenNthCalledWith(2, '/staff-assignments?staffUserId=s-1&activeOnly=false');
+  });
+
+  it('revokeAssignment should call parkingApiClient.post with optional note', async () => {
+    const postSpy = vi.spyOn(parkingApiClient, 'post').mockResolvedValue({ success: true, data: true } as any);
+
+    await staffAssignmentService.revokeAssignment('asg-1', 'Hết hợp đồng');
+    expect(postSpy).toHaveBeenNthCalledWith(1, '/staff-assignments/asg-1/revoke', { note: 'Hết hợp đồng' });
+
+    await staffAssignmentService.revokeAssignment('asg-2');
+    expect(postSpy).toHaveBeenNthCalledWith(2, '/staff-assignments/asg-2/revoke', { note: undefined });
+  });
 });

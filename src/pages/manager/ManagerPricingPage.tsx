@@ -79,10 +79,11 @@ export const ManagerPricingPage: React.FC = () => {
                       >
                         <span className="min-w-0">
                           <span className={`block text-sm font-semibold truncate ${selected ? 'text-[var(--primary)]' : ''}`}>{lot.name}</span>
-                          <span className="block text-xs text-[var(--text-muted)] truncate">
-                            {lot.code}
-                            {lot.isActive ? '' : ' · ngừng hoạt động'}
-                          </span>
+                          {!lot.isActive && (
+                            <span className="block text-xs text-[var(--text-muted)] truncate">
+                              Ngừng hoạt động
+                            </span>
+                          )}
                         </span>
                         {typeof lot.hourlyPrice === 'number' && (
                           <span className="text-xs font-semibold tabular-nums shrink-0">{formatVnd(lot.hourlyPrice)}/giờ</span>

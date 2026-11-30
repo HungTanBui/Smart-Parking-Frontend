@@ -149,4 +149,104 @@ describe('useVehicleLocation', () => {
     expect(result.current.location).toBeNull();
     expect(sessionStorage.getItem(VEHICLE_LOCATION_STORAGE_KEY)).toBeNull();
   });
+
+  it('auto-fetches on mount when autoFetch is true, handles permission onchange, and cleans up watcher on unmount', async () => {
+    let permissionStatusObj = { state: 'prompt', onchange: null as (() => void) | null };
+    vi.stubGlobal('navigator', {
+      geolocation: {
+        getCurrentPosition: vi.fn(),
+        watchPosition: vi.fn(),
+        clearWatch: vi.fn(),
+      },
+      permissions: {
+        query: vi.fn().mockResolvedValue(permissionStatusObj),
+      },
+    });
+
+    vi.spyOn(NavigationService, 'getUserLocation').mockResolvedValue({ lat: 10.8, lng: 106.6 });
+    let watchErrorCb: (err: GeolocationPositionError) => void = () => {};
+    let watchSuccessCb: (coords: { lat: number; lng: number; accuracy?: number }) => void = () => {};
+    const unwatch = vi.fn();
+    vi.spyOn(NavigationService, 'watchUserLocation').mockImplementation((onLoc, onErr) => {
+      watchSuccessCb = onLoc;
+      watchErrorCb = onErr!;
+      return unwatch;
+    });
+
+    const { result, unmount } = renderHook(() => useVehicleLocation(true));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.location).toEqual({ lat: 10.8, lng: 106.6 });
+    expect(result.current.accuracy).toBeNull();
+
+    act(() => {
+      permissionStatusObj.state = 'denied';
+      permissionStatusObj.onchange?.();
+    });
+    expect(result.current.permissionStatus).toBe('denied');
+
+    act(() => {
+      result.current.startWatching();
+      // Calling startWatching again while already watching is a no-op
+      result.current.startWatching();
+    });
+
+    act(() => {
+      watchSuccessCb({ lat: 10.81, lng: 106.61 });
+      watchErrorCb({ message: '' } as GeolocationPositionError);
+    });
+    expect(result.current.error).toBe('Mất tín hiệu định vị xe.');
+
+    act(() => {
+      watchErrorCb({ message: 'GPS signal lost' } as GeolocationPositionError);
+    });
+    expect(result.current.error).toBe('GPS signal lost');
+
+    unmount();
+    expect(unwatch).toHaveBeenCalledTimes(1);
+    expect(permissionStatusObj.onchange).toBeNull();
+  });
+
+  it('handles unsupported geolocation, rejected permission query, thrown requestLocation errors, and idle stopWatching', async () => {
+    sessionStorage.setItem(VEHICLE_LOCATION_STORAGE_KEY, '{corrupt-json');
+    vi.stubGlobal('navigator', {});
+
+    const { result: unsupported } = renderHook(() => useVehicleLocation(false));
+    expect(unsupported.current.permissionStatus).toBe('unsupported');
+
+    let res: unknown;
+    await act(async () => {
+      res = await unsupported.current.requestLocation();
+    });
+    expect(res).toBeNull();
+    expect(unsupported.current.error).toContain('không hỗ trợ định vị GPS');
+
+    act(() => {
+      unsupported.current.startWatching();
+      unsupported.current.stopWatching();
+    });
+    expect(unsupported.current.isWatching).toBe(false);
+
+    // Restore geolocation with rejected permissions.query and throwing NavigationService.getUserLocation
+    vi.stubGlobal('navigator', {
+      geolocation: { getCurrentPosition: vi.fn() },
+      permissions: { query: vi.fn().mockRejectedValue(new Error('not supported')) },
+    });
+    vi.spyOn(NavigationService, 'getUserLocation')
+      .mockRejectedValueOnce(new Error('GPS timeout'))
+      .mockRejectedValueOnce({});
+
+    const { result: errHook } = renderHook(() => useVehicleLocation(false));
+    await act(async () => {
+      await errHook.current.requestLocation();
+    });
+    expect(errHook.current.error).toBe('GPS timeout');
+
+    await act(async () => {
+      await errHook.current.requestLocation();
+    });
+    expect(errHook.current.error).toBe('Lỗi khi định vị toạ độ xe.');
+  });
 });

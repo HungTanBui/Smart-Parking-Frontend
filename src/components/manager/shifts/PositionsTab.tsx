@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { MapPinned, Pencil, Plus, Power, RefreshCw, RotateCcw } from 'lucide-react';
 import { Field, Notice, PrimaryButton, SecondaryButton, TextInput, Pagination } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
@@ -30,7 +31,6 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
   const [localVersion, setLocalVersion] = useState(0);
   const [editing, setEditing] = useState<{ position: LotPosition | null } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const query = useApiQuery([lotId], fetchPositions, version + localVersion, 'Không tải được danh sách vị trí.');
   const allPositions = query.data ?? [];
   const fit = useFitRows({ reserve: 96 });
@@ -42,7 +42,6 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
 
   const toggleActive = async (position: LotPosition) => {
     setBusyId(position.id);
-    setError(null);
     try {
       if (position.isActive) {
         await ShiftService.deactivatePosition(lotId, position.id);
@@ -57,7 +56,7 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
       }
       reload();
     } catch (err) {
-      setError(errorText(err, 'Không cập nhật được vị trí. Vui lòng thử lại.'));
+      toast.error(errorText(err, 'Không cập nhật được vị trí. Vui lòng thử lại.'));
     } finally {
       setBusyId(null);
     }
@@ -78,10 +77,10 @@ export const PositionsTab: React.FC<PositionsTabProps> = ({ lotId, version, onCh
         </div>
       </div>
 
-      {(query.error || error) && (
+      {query.error && (
         <div className="flex flex-wrap items-center gap-2">
-          <Notice type="error" text={(query.error ?? error) as string} />
-          {query.error && <SecondaryButton onClick={reload}>Thử lại</SecondaryButton>}
+          <Notice type="error" text={query.error} />
+          <SecondaryButton onClick={reload}>Thử lại</SecondaryButton>
         </div>
       )}
 
@@ -224,6 +223,7 @@ const PositionFormDialog: React.FC<PositionFormDialogProps> = ({ lotId, position
         onSaved(`Đã thêm vị trí ${trimmed}.`);
       }
     } catch (err) {
+      toast.error(errorText(err, 'Không lưu được vị trí. Vui lòng thử lại.'));
       setError(errorText(err, 'Không lưu được vị trí. Vui lòng thử lại.'));
       setBusy(false);
     }

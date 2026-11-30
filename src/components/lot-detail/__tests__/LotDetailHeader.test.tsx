@@ -5,6 +5,7 @@ import { LotDetailHeader } from '../LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { useWalletStore } from '@/stores/useWalletStore';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -21,6 +22,7 @@ describe('LotDetailHeader', () => {
     window.sessionStorage.clear();
     useParkingLotStore.getState().setRememberedLotPath(null);
     useUserStore.getState().logout();
+    useWalletStore.getState().reset();
     useThemeStore.setState({ theme: 'dark' });
   });
 
@@ -249,5 +251,84 @@ describe('LotDetailHeader', () => {
     fireEvent.click(screen.getByTitle('Tài khoản cá nhân'));
     fireEvent.click(screen.getByRole('button', { name: 'Lịch sử đặt chỗ' }));
     expect(mockNavigate).toHaveBeenCalledWith('/profile?tab=bookings');
+  });
+
+  it('opens guest account menu and navigates to login or register', () => {
+    useUserStore.getState().logout();
+    render(
+      <MemoryRouter>
+        <LotDetailHeader />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByTitle('Tài khoản cá nhân'));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập tài khoản' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/login');
+
+    fireEvent.click(screen.getByTitle('Tài khoản cá nhân'));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng ký thành viên mới' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/register');
+  });
+
+  it('renders wallet pill, admin menu item, and manager menu item with navigation', () => {
+    useUserStore.getState().login({ name: 'Quản Lý', role: 'manager' });
+    useWalletStore.setState({
+      wallet: { id: 'w1', balance: 15000, lowBalanceThreshold: 50000 } as any,
+    });
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <LotDetailHeader />
+      </MemoryRouter>
+    );
+
+    // Wallet pill click & low balance indicator
+    expect(screen.getByTitle('Số dư ví thấp')).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('SPACEIN PAY'));
+    expect(mockNavigate).toHaveBeenCalledWith('/wallet');
+
+    // Home tab as manager goes to /manager
+    fireEvent.click(screen.getByText('Trang chủ'));
+    expect(mockNavigate).toHaveBeenCalledWith('/manager');
+
+    // Manager dropdown menu actions
+    fireEvent.click(screen.getByTitle('Tài khoản cá nhân'));
+    fireEvent.click(screen.getByRole('button', { name: /SPACEIN PAY/ }));
+    expect(mockNavigate).toHaveBeenCalledWith('/wallet');
+
+    fireEvent.click(screen.getByTitle('Tài khoản cá nhân'));
+    fireEvent.click(screen.getByRole('button', { name: 'Quản lý bãi đỗ (Chủ bãi)' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/manager');
+
+    // Switch to admin role & test admin menu item and fallback user icon when name is empty
+    useUserStore.setState({ role: 'admin', userName: '' });
+    rerender(
+      <MemoryRouter>
+        <LotDetailHeader />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByTitle('Tài khoản cá nhân'));
+    fireEvent.click(screen.getByRole('button', { name: 'Quản trị hệ thống (Admin)' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/admin');
+  });
+
+  it('navigates all staff header tabs', () => {
+    useUserStore.getState().login({ name: 'Nhân viên', email: 'staff@gmail.com', role: 'staff' });
+    render(
+      <MemoryRouter>
+        <LotDetailHeader activeTab="home" />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByText('Soát vé'));
+    expect(mockNavigate).toHaveBeenCalledWith('/check-in-out');
+    fireEvent.click(screen.getByText('Lịch sử'));
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/history');
+    fireEvent.click(screen.getByText('Đặt chỗ'));
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/reservations');
+    fireEvent.click(screen.getByText('Sơ đồ bãi'));
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/map');
+    fireEvent.click(screen.getByText('Ca làm'));
+    expect(mockNavigate).toHaveBeenCalledWith('/staff/shifts');
   });
 });

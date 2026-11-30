@@ -17,7 +17,6 @@ import { LoyaltyPointCard } from './components/LoyaltyPointCard';
 import { RedeemConfirmModal } from './components/RedeemConfirmModal';
 import { LoyaltyPointHistoryModal } from './components/LoyaltyPointHistoryModal';
 import { TopupModal } from './components/TopupModal';
-import { WithdrawModal } from './components/WithdrawModal';
 import { TransferModal } from './components/TransferModal';
 import { WalletQrModal } from './components/WalletQrModal';
 import { WalletSettingsModal } from './components/WalletSettingsModal';
@@ -37,11 +36,11 @@ export const WalletPage: React.FC = () => {
     error,
     fetchWallet,
     fetchTransactions,
+    fetchVouchers,
     toggleHideBalance,
   } = useWalletStore();
 
   const [isTopupOpen, setIsTopupOpen] = useState(false);
-  const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -55,7 +54,8 @@ export const WalletPage: React.FC = () => {
   useEffect(() => {
     fetchWallet();
     fetchTransactions();
-  }, [fetchWallet, fetchTransactions]);
+    fetchVouchers();
+  }, [fetchWallet, fetchTransactions, fetchVouchers]);
 
   // Tự động nhắc nhở và bật modal đặt mã PIN nếu ví chưa được thiết lập mã PIN
   useEffect(() => {
@@ -145,7 +145,7 @@ export const WalletPage: React.FC = () => {
                   Ví của bạn chưa thiết lập mã PIN bảo mật
                 </h4>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Vui lòng tạo mã PIN 6 số để kích hoạt ví và thực hiện các giao dịch an toàn (nạp, rút, chuyển tiền, thanh toán).
+                  Vui lòng tạo mã PIN 6 số để kích hoạt ví và thực hiện các giao dịch an toàn (nạp, chuyển tiền, thanh toán).
                 </p>
               </div>
             </div>
@@ -170,14 +170,12 @@ export const WalletPage: React.FC = () => {
               onToggleHideBalance={toggleHideBalance}
               onOpenSettings={() => setIsSettingsOpen(true)}
               onOpenTopup={() => requirePin(() => setIsTopupOpen(true))}
-              onOpenWithdraw={() => requirePin(() => setIsWithdrawOpen(true))}
             />
           </div>
 
-          {/* Cột phải: Các công cụ Rút tiền, Chuyển tiền, Mã QR, Cài đặt nằm ngang hàng với card */}
+          {/* Cột phải: Các công cụ Chuyển tiền, Mã QR, Cài đặt nằm ngang hàng với card */}
           <div className="lg:col-span-5 flex flex-col">
             <WalletToolsPanel
-              onOpenWithdraw={() => requirePin(() => setIsWithdrawOpen(true))}
               onOpenTransfer={() => requirePin(() => setIsTransferOpen(true))}
               onOpenQr={() => requirePin(() => setIsQrOpen(true))}
               onOpenSettings={() => setIsSettingsOpen(true)}
@@ -221,7 +219,6 @@ export const WalletPage: React.FC = () => {
       {/* Modals */}
       <SetWalletPinModal isOpen={isSetPinOpen} onClose={() => setIsSetPinOpen(false)} />
       <TopupModal isOpen={isTopupOpen} onClose={() => setIsTopupOpen(false)} />
-      <WithdrawModal isOpen={isWithdrawOpen} onClose={() => setIsWithdrawOpen(false)} />
       <TransferModal isOpen={isTransferOpen} onClose={() => setIsTransferOpen(false)} />
       <WalletQrModal
         isOpen={isQrOpen}
@@ -230,10 +227,18 @@ export const WalletPage: React.FC = () => {
         userName={userName || 'Khách hàng SPACEIN'}
       />
       <WalletSettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-      <VoucherModal isOpen={isVoucherOpen} onClose={() => setIsVoucherOpen(false)} />
+      <VoucherModal
+        isOpen={isVoucherOpen}
+        onClose={() => setIsVoucherOpen(false)}
+        onOpenRedeem={() => requirePin(() => setIsRedeemOpen(true))}
+      />
       <ScanQrModal isOpen={isScanQrOpen} onClose={() => setIsScanQrOpen(false)} />
       <TransactionReceiptModal transaction={selectedTx} onClose={() => setSelectedTx(null)} />
-      <RedeemConfirmModal isOpen={isRedeemOpen} onClose={() => setIsRedeemOpen(false)} />
+      <RedeemConfirmModal
+        isOpen={isRedeemOpen}
+        onClose={() => setIsRedeemOpen(false)}
+        onOpenVouchers={() => setIsVoucherOpen(true)}
+      />
       <LoyaltyPointHistoryModal isOpen={isPointHistoryOpen} onClose={() => setIsPointHistoryOpen(false)} />
     </div>
   );

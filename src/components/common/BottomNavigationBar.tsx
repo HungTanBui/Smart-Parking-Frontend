@@ -99,14 +99,20 @@ export const BottomNavigationBar: React.FC = () => {
     navigate(item.path);
   };
 
+  const hasDenseTabs = navItems.length > 5;
+
   return (
     <nav
       data-bottom-navigation
       data-testid="bottom-nav"
       aria-label="Điều hướng di động"
-      className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-[var(--bg-surface)]/95 backdrop-blur-xl border-t border-[var(--border-main)] pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.12)] select-none transition-colors"
+      className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-main)] pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.12)] select-none transition-colors"
     >
-      <div className="flex items-center justify-around h-15 sm:h-16 px-2 sm:px-6 max-w-xl mx-auto">
+      <div
+        className={`flex items-center h-15 sm:h-16 px-2 sm:px-6 max-w-xl mx-auto ${
+          hasDenseTabs ? 'overflow-x-auto filter-chip-scrollbar justify-start sm:justify-around gap-1' : 'justify-around'
+        }`}
+      >
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
           const Icon = item.icon;
@@ -118,7 +124,9 @@ export const BottomNavigationBar: React.FC = () => {
               data-active={isActive ? 'true' : undefined}
               aria-current={isActive ? 'page' : undefined}
               onClick={() => handleTabClick(item)}
-              className={`flex-1 h-full flex flex-col items-center justify-center gap-1 min-w-[48px] py-1 px-1 rounded-xl transition-all cursor-pointer relative active:scale-95 ${
+              className={`${
+                hasDenseTabs ? 'min-w-[64px] shrink-0 sm:flex-1' : 'flex-1 min-w-[48px]'
+              } min-h-11 h-full flex flex-col items-center justify-center gap-1 py-1 px-1.5 rounded-xl transition-all cursor-pointer relative active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
                 isActive
                   ? 'text-[var(--primary)] font-bold'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium'

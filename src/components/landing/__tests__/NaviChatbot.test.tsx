@@ -16,6 +16,7 @@ vi.mock('@/services/voice/naviVoice', () => ({
   unlockAudio: vi.fn(),
 }));
 vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
+vi.mock('../NaviPaymentCard', () => ({ NaviPaymentCard: ({ bookingRef }: { bookingRef: string }) => <div data-testid="payment-card">{bookingRef}</div> }));
 const navigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -199,6 +200,28 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(chat.mock.calls[1][2]).toBeUndefined();
   });
 
+  it('sends the text of a "Ý bạn là" chip and spends the chips once answered', async () => {
+    // Arrange
+    chat.mockResolvedValueOnce(reply({
+      reply: 'Ý bạn là **Bãi đỗ Công viên Tao Đàn · 55C Nguyễn Thị Minh Khai**?',
+      actions: [
+        { type: 'quick_reply', label: 'Bãi đỗ Công viên Tao Đàn · 55C Nguyễn Thị Minh Khai', detail: 'Bãi Tao Đàn còn chỗ không' },
+        { type: 'quick_reply', label: 'Không phải', detail: 'Không phải' },
+      ],
+    })).mockResolvedValueOnce(reply({ reply: 'Còn 12 chỗ.', actions: [] }));
+    render(<NaviChatbot />);
+    act(() => askNavi('Bãi Tao Đần còn chỗ không'));
+    const chip = await screen.findByRole('button', { name: 'Trả lời: Bãi đỗ Công viên Tao Đàn · 55C Nguyễn Thị Minh Khai' });
+
+    // Act
+    fireEvent.click(chip);
+
+    // Assert
+    await waitFor(() => expect(chat).toHaveBeenCalledTimes(2));
+    expect(chat.mock.calls[1][0]).toBe('Bãi Tao Đàn còn chỗ không');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Trả lời: Không phải' })).toBeDisabled());
+  });
+
   it('still opens the chat for a normal question', async () => {
     // Arrange
     chat.mockResolvedValue(reply());
@@ -259,7 +282,7 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(chat).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the fixed booking history route from the payment button and ignores the action url', async () => {
+  it('pays inside the chat: the card gets the booking code, the chat stays open and the action url is ignored', async () => {
     // Arrange
     navigate.mockReset();
     chat.mockResolvedValue(
@@ -272,12 +295,13 @@ describe('NaviChatbot quiet slot suggestion', () => {
     act(() => askNavi('Đặt chỗ trước giúp mình'));
 
     // Act
-    fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán' }));
+    const card = await screen.findByTestId('payment-card');
 
-    // Assert
-    expect(navigate).toHaveBeenCalledWith('/bookings');
+    // Assert (plan 27/11 GĐ 6: no page change, the chat stays open)
+    expect(card).toHaveTextContent('r-42');
+    expect(navigate).not.toHaveBeenCalled();
     expect(document.querySelector('a[href*="evil.example"]')).toBeNull();
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Trợ lý ảo Navi' })).toBeInTheDocument();
   });
 
   it('lifts the launcher above the lot page bottom bar', () => {

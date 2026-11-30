@@ -1,43 +1,74 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { RedeemConfirmModal } from '../RedeemConfirmModal';
 import { walletService } from '@/services/api/wallet.service';
 import { useWalletStore } from '@/stores/useWalletStore';
 
 describe('RedeemConfirmModal Component', () => {
   beforeEach(async () => {
-    // These modals run on the local wallet mock: enable it and keep the test offline so a running backend cannot answer.
     vi.stubEnv('VITE_WALLET_MOCK', 'true');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await walletService.resetMock();
-    await useWalletStore.getState().fetchWallet();
+    await useWalletStore.getState().fetchWallet({ force: true });
+    await useWalletStore.getState().fetchVouchers();
   });
 
-  it('renders reward options when open', () => {
-    render(<RedeemConfirmModal isOpen={true} onClose={vi.fn()} />);
+  const renderModal = (onOpenVouchers?: () => void) =>
+    render(
+      <MemoryRouter>
+        <RedeemConfirmModal isOpen={true} onClose={vi.fn()} onOpenVouchers={onOpenVouchers} />
+      </MemoryRouter>
+    );
 
-    expect(screen.getByText('Đổi ưu đãi điểm thưởng')).toBeInTheDocument();
-    expect(screen.getByText('Đổi 20.000 đ vào Ví SPACEIN')).toBeInTheDocument();
-    expect(screen.getByText('Đổi 50.000 đ vào Ví SPACEIN')).toBeInTheDocument();
+  it('renders 5k, 10k, and 20k discount voucher options when open', () => {
+    renderModal();
+
+    expect(screen.getByText('Đổi điểm lấy Voucher')).toBeInTheDocument();
+    expect(screen.getByText('Hạng Gold')).toBeInTheDocument();
+    expect(screen.getByText('Voucher giảm 5.000 ₫')).toBeInTheDocument();
+    expect(screen.getByText('Voucher giảm 10.000 ₫')).toBeInTheDocument();
+    expect(screen.getByText('Voucher giảm 20.000 ₫')).toBeInTheDocument();
+    expect(screen.getByText('50 pts')).toBeInTheDocument();
+    expect(screen.getByText('100 pts')).toBeInTheDocument();
+    expect(screen.getByText('200 pts')).toBeInTheDocument();
   });
 
-  it('prompts confirmation dialog before executing point redemption', () => {
-    render(<RedeemConfirmModal isOpen={true} onClose={vi.fn()} />);
+  it('prompts confirmation dialog and mints a voucher code without crediting wallet cash', async () => {
+    const initialBalance = useWalletStore.getState().wallet?.balance ?? 0;
+    const initialPoints = useWalletStore.getState().wallet?.points ?? 0;
 
-    // Click 200 pts button
-    const btn200 = screen.getByRole('button', { name: /200 pts/ });
+    renderModal(vi.fn());
+
+    // Select 20k voucher (200 pts)
+    const btn200 = screen.getByRole('button', { name: /Voucher giảm 20\.000/ });
     fireEvent.click(btn200);
 
-    // Verify confirmation prompt
-    expect(screen.getByText('Xác nhận đổi ưu đãi')).toBeInTheDocument();
-    expect(screen.getByText(/Bạn có chắc chắn muốn dùng/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Xác nhận đổi/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Hủy bỏ/ })).toBeInTheDocument();
+    expect(screen.getByText('Xác nhận đổi voucher')).toBeInTheDocument();
+    expect(screen.getByText(/-200 pts/)).toBeInTheDocument();
 
-    // Click Hủy bỏ to cancel
+    // Confirm redemption
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận đổi/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Đổi voucher thành công!')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/^SP20K-/)).toBeInTheDocument();
+    expect(useWalletStore.getState().wallet?.balance).toBe(initialBalance);
+    expect(useWalletStore.getState().wallet?.points).toBe(initialPoints - 200);
+    expect(useWalletStore.getState().vouchers).toHaveLength(1);
+    expect(useWalletStore.getState().vouchers[0].discountAmount).toBe(20000);
+  });
+
+  it('allows cancelling from confirmation step', () => {
+    renderModal();
+
+    fireEvent.click(screen.getByRole('button', { name: /Voucher giảm 10\.000/ }));
+    expect(screen.getByText('Xác nhận đổi voucher')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: /Hủy bỏ/ }));
-    expect(screen.queryByText('Xác nhận đổi ưu đãi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Xác nhận đổi voucher')).not.toBeInTheDocument();
   });
 });
-

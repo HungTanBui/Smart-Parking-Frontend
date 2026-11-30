@@ -74,4 +74,123 @@ describe('TimeRangeFilterBar', () => {
     fireEvent.blur(startTimeInput);
     expect(onStartTimeChange).toHaveBeenLastCalledWith('14:15');
   });
+
+  it('handles time input click/exact-match typing, outside mousedown, Escape close, loading/active summary badges, clear, and error alert', () => {
+    const onStartTimeChange = vi.fn();
+    const onEndTimeChange = vi.fn();
+    const onApplyFilter = vi.fn();
+    const onClearFilter = vi.fn();
+
+    const { rerender } = render(
+      <div>
+        <div data-testid="outside-area">Outside</div>
+        <TimeRangeFilterBar
+          {...baseProps}
+          startDate=""
+          startTime=""
+          endTime="25:75"
+          onStartTimeChange={onStartTimeChange}
+          onEndTimeChange={onEndTimeChange}
+          onApplyFilter={onApplyFilter}
+          onClearFilter={onClearFilter}
+        />
+      </div>
+    );
+
+    // Empty startTime snaps to 09:00; out-of-range endTime 25:75 clamps to 23:45
+    const startTimeInput = screen.getByLabelText('Giờ bắt đầu lọc') as HTMLInputElement;
+    const endTimeInput = screen.getByLabelText('Giờ kết thúc lọc') as HTMLInputElement;
+    expect(startTimeInput.value).toBe('09:00');
+    expect(endTimeInput.value).toBe('23:45');
+
+    // Click input opens start-time popup; inside mousedown keeps open; outside mousedown closes
+    fireEvent.click(startTimeInput);
+    expect(screen.getByTestId('time-dropdown-start')).toBeInTheDocument();
+    fireEvent.mouseDown(startTimeInput);
+    expect(screen.getByTestId('time-dropdown-start')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByTestId('outside-area'));
+    expect(screen.queryByTestId('time-dropdown-start')).not.toBeInTheDocument();
+
+    // Open via clock button, non-Escape key keeps open, Escape closes, clock button toggles closed too
+    const endClockBtn = screen.getByRole('button', { name: 'Chọn giờ kết thúc lọc' });
+    fireEvent.click(endClockBtn);
+    expect(screen.getByTestId('time-dropdown-end')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(screen.getByTestId('time-dropdown-end')).toBeInTheDocument();
+    fireEvent.click(endClockBtn);
+    expect(screen.queryByTestId('time-dropdown-end')).not.toBeInTheDocument();
+
+    fireEvent.click(endClockBtn);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('time-dropdown-end')).not.toBeInTheDocument();
+
+    // Typing exact quarter-hour emits immediately; blurring unchanged value skips extra emit
+    rerender(
+      <TimeRangeFilterBar
+        {...baseProps}
+        startTime="16:30"
+        onStartTimeChange={onStartTimeChange}
+        onApplyFilter={onApplyFilter}
+        onClearFilter={onClearFilter}
+      />
+    );
+    fireEvent.blur(screen.getByLabelText('Giờ bắt đầu lọc'));
+    expect(onStartTimeChange).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu lọc'), { target: { value: '8:15' } });
+    expect(onStartTimeChange).toHaveBeenCalledWith('08:15');
+
+    // Apply button closes active popup and calls onApplyFilter
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn giờ bắt đầu lọc' }));
+    fireEvent.click(screen.getByRole('button', { name: /Lọc chỗ trống/i }));
+    expect(onApplyFilter).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('time-dropdown-start')).not.toBeInTheDocument();
+
+    // Loading state + active filter with availableCount / totalCapacity variations + Clear button
+    rerender(
+      <TimeRangeFilterBar
+        {...baseProps}
+        isLoading
+        isFilterActive
+        availableCount={12}
+        totalCapacity={50}
+        onClearFilter={onClearFilter}
+      />
+    );
+    expect(screen.getByText('Đang lọc...')).toBeInTheDocument();
+    expect(screen.getByTestId('time-filter-active-summary')).toHaveTextContent('12/50 chỗ trống');
+
+    rerender(
+      <TimeRangeFilterBar
+        {...baseProps}
+        isLoading={false}
+        isFilterActive
+        availableCount={7}
+        totalCapacity={0}
+        onClearFilter={onClearFilter}
+      />
+    );
+    expect(screen.getByTestId('time-filter-active-summary')).toHaveTextContent('7 chỗ trống');
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trực tiếp' }));
+    expect(onClearFilter).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TimeRangeFilterBar
+        {...baseProps}
+        isFilterActive
+        availableCount={null}
+      />
+    );
+    expect(screen.getByTestId('time-filter-active-summary')).toHaveTextContent('Đang hiển thị theo khung giờ');
+
+    // Error alert hides active summary and displays message
+    rerender(
+      <TimeRangeFilterBar
+        {...baseProps}
+        isFilterActive
+        errorMessage="Giờ kết thúc không hợp lệ"
+      />
+    );
+    expect(screen.queryByTestId('time-filter-active-summary')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Giờ kết thúc không hợp lệ');
+  });
 });

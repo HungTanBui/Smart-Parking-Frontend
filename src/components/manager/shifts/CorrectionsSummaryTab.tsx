@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { CalendarCheck2, Download, FileText, Lock, RefreshCw } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton, Pagination } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
@@ -42,7 +43,6 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
   const [localVersion, setLocalVersion] = useState(0);
   const [reviewing, setReviewing] = useState<Correction | null>(null);
   const [locking, setLocking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [correctionPage, setCorrectionPage] = useState(1);
   const [openLock, setOpenLock] = useState<AttendanceLock | null>(null);
@@ -79,16 +79,14 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
   const downloadCsv = async () => {
     const invalid = rangeError(range.from, range.to);
     if (invalid) {
-      setError(invalid);
       return;
     }
     setBusyAction(true);
-    setError(null);
     try {
       const file = await ShiftService.downloadSummaryCsv(lotId, range.from, range.to);
       saveBlob(file.blob, file.fileName);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'Không tải được CSV. Vui lòng thử lại.');
+      toast.error(err instanceof Error && err.message ? err.message : 'Không tải được CSV. Vui lòng thử lại.');
     } finally {
       setBusyAction(false);
     }
@@ -160,7 +158,6 @@ export const CorrectionsSummaryTab: React.FC<CorrectionsSummaryTabProps> = ({ lo
       </div>
       )}
 
-      {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
 
       {/* Giải trình đang chờ */}
       {showCorrections && (

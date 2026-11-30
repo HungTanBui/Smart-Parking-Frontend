@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { LotDetailSidebar } from '../LotDetailSidebar';
 import type { ParkingFacilityInfoDto } from '@/services/api/parking-spot.service';
 
@@ -49,12 +50,9 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(screen.queryByRole('button', { name: /Quay lại/i })).not.toBeInTheDocument();
   });
 
-  it('calls onBack when clicking back button', () => {
-    const onBack = vi.fn();
-    render(<LotDetailSidebar activeTab="overview" onTabChange={vi.fn()} onBack={onBack} />);
-
-    fireEvent.click(screen.getByRole('button', { name: /Quay lại/i }));
-    expect(onBack).toHaveBeenCalledTimes(1);
+  it('does not render back button inside sidebar header', () => {
+    render(<LotDetailSidebar activeTab="overview" onTabChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /Quay lại/i })).not.toBeInTheDocument();
   });
 
   it('renders provided facilityInfo data accurately', () => {
@@ -109,8 +107,8 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
 
     // Assert
     const aside = container.querySelector('aside');
-    expect(aside).toHaveClass('w-0');
-    expect(aside).toHaveClass('opacity-0');
+    expect(aside).toHaveClass('lg:w-0');
+    expect(aside).toHaveClass('lg:opacity-0');
 
     // Nút mở rộng cạnh bên vẫn hiển thị và click được khi thu vào
     const expandBtn = screen.getByTitle('Mở rộng thông tin tòa nhà');
@@ -436,5 +434,57 @@ describe('LotDetailSidebar (AAA Pattern)', () => {
     expect(randomBtn).toBeInTheDocument();
     fireEvent.click(randomBtn);
     expect(onBookRandomSpot).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches back to overview tab and closes enlarged image modal via backdrop click', () => {
+    const onTabChange = vi.fn();
+    render(
+      <LotDetailSidebar
+        facilityInfo={{ ...mockFacilityInfo, imageUrl: 'https://example.com/lot.jpg' }}
+        activeTab="pricing"
+        onTabChange={onTabChange}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tổng quan' }));
+    expect(onTabChange).toHaveBeenCalledWith('overview');
+
+    fireEvent.click(screen.getByTitle('Nhấn để phóng to ảnh bãi xe'));
+    expect(screen.getByTitle('Đóng xem ảnh')).toBeInTheDocument();
+
+    const backdrop = screen.getByTitle('Đóng xem ảnh').closest('.fixed.inset-0') as HTMLElement;
+    fireEvent.click(backdrop);
+    expect(screen.queryByTitle('Đóng xem ảnh')).not.toBeInTheDocument();
+  });
+
+  it('renders monthly booking link, collapsed toggle state, guest fallback to onBookSpot, and image error fallback', () => {
+    const onBookSpot = vi.fn();
+    const onToggleCollapse = vi.fn();
+    render(
+      <MemoryRouter>
+        <LotDetailSidebar
+          selectedSpotId="A-01"
+          facilityInfo={{ ...mockFacilityInfo, rating: 4.0, imageUrl: 'https://example.com/broken.jpg' }}
+          activeTab="pricing"
+          onTabChange={vi.fn()}
+          monthlyBookingPath="/subscriptions?lot=lot-1"
+          isGuest={true}
+          onBookSpot={onBookSpot}
+          isCollapsed={true}
+          onToggleCollapse={onToggleCollapse}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('link', { name: 'Đặt vé tháng' })).toHaveAttribute('href', '/subscriptions?lot=lot-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Mở rộng thông tin tòa nhà' }));
+    expect(onToggleCollapse).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText('Đặt ô ngẫu nhiên tại bãi'));
+    expect(onBookSpot).toHaveBeenCalledWith('A-01');
+
+    const img = screen.getByAltText('Bãi Xe Thông Minh Q1');
+    fireEvent.error(img);
+    expect(screen.queryByTitle('Nhấn để phóng to ảnh bãi xe')).not.toBeInTheDocument();
   });
 });

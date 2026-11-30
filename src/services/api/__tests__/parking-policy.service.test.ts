@@ -111,5 +111,15 @@ describe('parkingPolicyService', () => {
   it('treats a response without data as an error', async () => {
     fetchMock.mockResolvedValueOnce(okResponse(null));
     await expect(parkingPolicyService.getManagerPolicy(LOT)).rejects.toBeInstanceOf(ApiError);
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ success: true, message: '', data: undefined }),
+    });
+    await expect(parkingPolicyService.getManagerPolicy(LOT)).rejects.toThrow(
+      'Máy chủ không trả về dữ liệu chính sách bãi đỗ.'
+    );
   });
 });

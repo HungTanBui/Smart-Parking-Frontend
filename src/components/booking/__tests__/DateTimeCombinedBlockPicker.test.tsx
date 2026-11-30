@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { DateTimeCombinedBlockPicker } from '../DateTimeCombinedBlockPicker';
+import { DateTimeCombinedBlockPicker, formatToDdMmYy } from '../DateTimeCombinedBlockPicker';
 
 describe('DateTimeCombinedBlockPicker', () => {
   it('renders a calendar date input and 24-hour time controls without an AM/PM badge', () => {
@@ -164,5 +164,98 @@ describe('DateTimeCombinedBlockPicker', () => {
     expect(resetBtn).toBeInTheDocument();
     fireEvent.click(resetBtn);
     expect(onReset).toHaveBeenCalled();
+  });
+
+  it('formats dates via formatToDdMmYy across empty, ISO, and fallback strings', () => {
+    expect(formatToDdMmYy('')).toBe('');
+    expect(formatToDdMmYy(undefined)).toBe('');
+    expect(formatToDdMmYy('2026-11-03')).toBe('03/11/26');
+    expect(formatToDdMmYy('2026-05-09T10:30:00Z')).toBe('09/05/26');
+    expect(formatToDdMmYy('invalid-date')).toBe('invalid-date');
+  });
+
+  it('handles minute wrap-around, fallback time parsing, and direct hour/minute typing and clamping on blur', () => {
+    const onTimeChange = vi.fn();
+    const { rerender } = render(
+      <DateTimeCombinedBlockPicker
+        label="Thời gian kết thúc"
+        idPrefix="end"
+        dateValue="2026-11-03"
+        timeValue=""
+        onDateChange={vi.fn()}
+        onTimeChange={onTimeChange}
+      />
+    );
+
+    // Empty timeValue defaults to 09:00; decrementing minute at :00 wraps to :45 and decrements hour to 08
+    fireEvent.click(screen.getByRole('button', { name: /Giảm Phút/i }));
+    expect(onTimeChange).toHaveBeenCalledWith('08:00');
+
+    // Rerender with out-of-bounds timeValue '99:99' -> clamps to 23:59; incrementing minute wraps to :00
+    onTimeChange.mockClear();
+    rerender(
+      <DateTimeCombinedBlockPicker
+        label="Thời gian kết thúc"
+        idPrefix="end"
+        dateValue="2026-11-03"
+        timeValue="99:99"
+        onDateChange={vi.fn()}
+        onTimeChange={onTimeChange}
+      />
+    );
+    expect(screen.getByLabelText('Giờ')).toHaveValue('23');
+    expect(screen.getByLabelText('Phút')).toHaveValue('59');
+    fireEvent.click(screen.getByRole('button', { name: /Tăng Phút/i }));
+    expect(onTimeChange).toHaveBeenCalledWith('23:00');
+
+    // Rerender with 10:30 -> decrementing minute steps 30 -> 15 without wrapping hour
+    onTimeChange.mockClear();
+    rerender(
+      <DateTimeCombinedBlockPicker
+        label="Thời gian kết thúc"
+        idPrefix="end"
+        dateValue="2026-11-03"
+        timeValue="10:30"
+        onDateChange={vi.fn()}
+        onTimeChange={onTimeChange}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Giảm Phút/i }));
+    expect(onTimeChange).toHaveBeenCalledWith('10:15');
+
+    // Direct typing & blur clamping on Giờ and Phút inputs
+    const hourInput = screen.getByLabelText('Giờ');
+    const minuteInput = screen.getByLabelText('Phút');
+
+    fireEvent.change(hourInput, { target: { value: '15' } });
+    expect(onTimeChange).toHaveBeenLastCalledWith('15:30');
+
+    // Typing > 23 does not emit until blur clamps to 23
+    onTimeChange.mockClear();
+    fireEvent.change(hourInput, { target: { value: '29' } });
+    expect(onTimeChange).not.toHaveBeenCalled();
+    fireEvent.blur(hourInput);
+    expect(onTimeChange).toHaveBeenLastCalledWith('23:30');
+
+    // Empty hour blurs to 00
+    fireEvent.change(hourInput, { target: { value: '' } });
+    fireEvent.blur(hourInput);
+    expect(onTimeChange).toHaveBeenLastCalledWith('00:30');
+
+    // Typing valid minute
+    fireEvent.change(minuteInput, { target: { value: '42' } });
+    expect(onTimeChange).toHaveBeenLastCalledWith('10:42');
+
+    // Typing > 59 clamps to 59 on blur
+    onTimeChange.mockClear();
+    fireEvent.change(minuteInput, { target: { value: '88' } });
+    expect(onTimeChange).not.toHaveBeenCalled();
+    fireEvent.blur(minuteInput);
+    expect(onTimeChange).toHaveBeenLastCalledWith('10:59');
+
+    // Empty minute blurs to 00
+    fireEvent.change(minuteInput, { target: { value: '' } });
+    fireEvent.blur(minuteInput);
+    expect(onTimeChange).toHaveBeenLastCalledWith('10:00');
   });
 });

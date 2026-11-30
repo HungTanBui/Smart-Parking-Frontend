@@ -433,7 +433,7 @@ OutdoorSlotItem.displayName = 'OutdoorSlotItem';
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. MAIN COMPONENT: OUTDOOR PARKING SVG MAP (BÃI NGOÀI TRỜI B) CÓ ZOOM & PAN
 // ─────────────────────────────────────────────────────────────────────────────
-export const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
+const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
   lotId,
   floorId: _floorId,
   selectedSlotId,

@@ -173,5 +173,65 @@ describe('plateSnapshotGenerator', () => {
       const fallbackPlate = generateRandomWalkInPlate(excluded);
       expect(fallbackPlate).toBe('51K-100.88');
     });
+
+    it('handles low-clarity default plate text, missing toBlob/getContext, and non-alphanumeric slug fallback', async () => {
+      const fillText = vi.fn();
+      const baseCtx = {
+        createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+        fillRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        stroke: vi.fn(),
+        fill: vi.fn(),
+        strokeRect: vi.fn(),
+        rect: vi.fn(),
+        fillText,
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        textAlign: 'left',
+        textBaseline: 'alphabetic',
+        font: '',
+      };
+
+      const origCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementationOnce((tag: string) => {
+        if (tag === 'canvas') {
+          return {
+            width: 0,
+            height: 0,
+            getContext: () => baseCtx,
+            toBlob: undefined,
+          } as unknown as HTMLCanvasElement;
+        }
+        return origCreateElement(tag);
+      });
+
+      const noBlobFile = await generatePlateSnapshotFile({
+        plate: '',
+        lane: 'checkin',
+        clarity: 'low',
+      });
+      expect(fillText).toHaveBeenCalledWith('51K-882.99', 320, 238);
+      expect(noBlobFile.name).toBe('sim-checkin-unknown.jpg');
+
+      vi.spyOn(document, 'createElement').mockImplementationOnce((tag: string) => {
+        if (tag === 'canvas') {
+          return {
+            width: 0,
+            height: 0,
+            getContext: undefined,
+          } as unknown as HTMLCanvasElement;
+        }
+        return origCreateElement(tag);
+      });
+
+      const specialSlugFile = await generatePlateSnapshotFile({
+        plate: '@@@',
+        lane: 'checkout',
+      });
+      expect(specialSlugFile.name).toBe('sim-checkout-unknown.jpg');
+    });
   });
 });

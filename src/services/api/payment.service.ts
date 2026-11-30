@@ -149,7 +149,7 @@ export interface PaginatedResult<T> {
   totalPages: number;
 }
 
-export const VNPAY_RESPONSE_CODES: Record<string, string> = {
+const VNPAY_RESPONSE_CODES: Record<string, string> = {
   '00': 'Giao dịch thành công.',
   '07': 'Trừ tiền thành công. Giao dịch bị nghi ngờ gian lận hoặc bất thường.',
   '09': 'Thẻ hoặc tài khoản của quý khách chưa đăng ký dịch vụ Internet Banking.',

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   currentMonthVn,
@@ -6,12 +6,17 @@ import {
   dashboardToCsv,
   formatHourRange,
   formatMinutes,
+  formatNumber,
+  formatPercent,
+  formatShortDate,
+  formatVnd,
   formatVnDateTimeShort,
   lastDaysRange,
   monthRange,
   paymentMethodLabel,
   paymentTypeLabel,
   resolvePaymentPlate,
+  slotTypeLabel,
   todayVn,
   transactionTypeLabel,
   vehicleTypeLabel,
@@ -19,13 +24,20 @@ import {
 import { sampleDashboard } from './fixtures';
 
 describe('dashboardData', () => {
-  it('uses Vietnam dates for the range (UTC+7)', () => {
-    // 20:00 UTC on 27/10 is already 28/10 in Vietnam
-    const now = new Date('2026-10-27T20:00:00Z');
-    expect(todayVn(now)).toBe('2026-10-28');
-    expect(lastDaysRange(7, now)).toEqual({ from: '2026-10-22', to: '2026-10-28' });
-    expect(lastDaysRange(1, now)).toEqual({ from: '2026-10-28', to: '2026-10-28' });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('uses Vietnam dates for the range (UTC+7) including default clock arguments', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-27T20:00:00Z'));
+
+    expect(todayVn()).toBe('2026-10-28');
+    expect(lastDaysRange(7)).toEqual({ from: '2026-10-22', to: '2026-10-28' });
+    expect(lastDaysRange(1)).toEqual({ from: '2026-10-28', to: '2026-10-28' });
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+    expect(currentMonthVn()).toBe('2026-10');
+    expect(monthRange('2026-10')).toEqual({ from: '2026-10-01', to: '2026-10-31' });
     expect(currentMonthVn(new Date('2026-10-31T18:00:00Z'))).toBe('2026-11');
   });
 
@@ -96,5 +108,31 @@ describe('dashboardData', () => {
     expect(resolvePaymentPlate({ vehiclePlate: '51A-842.19', orderInfo: 'ignored' })).toBe('51A-842.19');
     expect(resolvePaymentPlate({ vehiclePlate: '', orderInfo: 'Thu thủ công tại cổng ra 51G-661.20 · Ô tô (Xăng)' })).toBe('51G-661.20');
     expect(resolvePaymentPlate({ vehiclePlate: '', orderInfo: 'Không có biển số' })).toBe('–');
+    expect(resolvePaymentPlate({ vehiclePlate: null as unknown as string, orderInfo: null as unknown as string })).toBe('–');
+  });
+
+  it('formats numbers, percents, short dates, unknown labels, null CSV cells, and empty slug filenames', () => {
+    expect(formatNumber(1200)).toBe('1.200');
+    expect(formatVnd(20000)).toBe('20.000đ');
+    expect(formatPercent(40.6)).toBe('41%');
+    expect(formatShortDate('2026-10-27')).toBe('27/10');
+    expect(slotTypeLabel('CustomSlot')).toBe('CustomSlot');
+    expect(paymentMethodLabel('CustomPay')).toBe('CustomPay');
+    expect(paymentTypeLabel('CustomType')).toBe('CustomType');
+    expect(transactionTypeLabel('BookingDeposit', null)).toBe('Đặt chỗ');
+    expect(transactionTypeLabel('CustomTx', null)).toBe('CustomTx');
+    expect(transactionTypeLabel(null, 'CustomPayType')).toBe('CustomPayType');
+    expect(vehicleTypeLabel('CustomVehicle')).toBe('CustomVehicle');
+
+    const base = sampleDashboard();
+    const csv = dashboardToCsv({
+      ...base,
+      averageParkingMinutes: null,
+      occupancy: { ...base.occupancy, unavailable: undefined as unknown as number },
+    });
+    expect(csv).toContain('Thời gian đỗ TB (phút),');
+    expect(csv).toContain('Tạm khóa,0');
+
+    expect(dashboardCsvFileName({ ...base, lotName: '---' })).toBe('dashboard-bai-do-2026-10-21-2026-10-27.csv');
   });
 });

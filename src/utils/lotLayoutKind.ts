@@ -3,6 +3,36 @@ import { normalizeBookingSlotCode } from '@/services/api/booking.service';
 
 export type LotLayoutKind = 'diagonal' | 'underground' | 'outdoor' | 'building';
 
+export const LOT_MEDIA: Record<
+  LotLayoutKind,
+  { thumb: string; full: string; fullWidth: number; defaultAddress: string }
+> = {
+  building: {
+    thumb: '/parking-thumbnails/parking_cctv.webp',
+    full: '/parking_cctv.jpg',
+    fullWidth: 1376,
+    defaultAddress: '332 Tô Hiến Thành, Diên Hồng, TP. Hồ Chí Minh',
+  },
+  outdoor: {
+    thumb: '/parking-thumbnails/lot-outdoor-b.webp',
+    full: '/lot-outdoor-b.jpg',
+    fullWidth: 1024,
+    defaultAddress: '550 Cách Mạng Tháng Tám, Nhiêu Lộc, TP. Hồ Chí Minh',
+  },
+  underground: {
+    thumb: '/parking-thumbnails/lot-underground.webp',
+    full: '/lot-underground.jpg',
+    fullWidth: 1024,
+    defaultAddress: '12 Lê Duẩn, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+  },
+  diagonal: {
+    thumb: '/parking-thumbnails/lot-outdoor-d.webp',
+    full: '/lot-outdoor-d.jpg',
+    fullWidth: 1024,
+    defaultAddress: '1 Võ Văn Ngân, Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
+  },
+};
+
 export interface ResolvedLotLayout {
   kind: LotLayoutKind;
   canonicalLotCode: string;

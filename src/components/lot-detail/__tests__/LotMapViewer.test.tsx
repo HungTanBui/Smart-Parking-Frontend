@@ -484,4 +484,49 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
     expect(transformWrapper).not.toHaveAttribute('data-panning');
     expect(transformWrapper.style.transform).toBe('translate(40px, 60px) scale(1.25)');
   });
+
+  it('forwards 3D/sky onSlotSelect with resolved kind, handles empty className, null floorNumber, and lotId fallback', async () => {
+    const onSlotSelect = vi.fn();
+    const { rerender } = render(
+      <LotMapViewer
+        viewMode="sky"
+        lotId="custom-lot-id"
+        lotCode={null}
+        lotName={null}
+        floorNumber={null}
+        className=""
+        onSlotSelect={onSlotSelect}
+      />
+    );
+
+    await screen.findByTestId('mock-parking-canvas');
+    const latestCanvas = capturedCanvasProps[capturedCanvasProps.length - 1];
+    expect(latestCanvas.lotId).toBe('custom-lot-id');
+    latestCanvas.onSlotSelect({ id: 'A01' });
+    expect(onSlotSelect).toHaveBeenCalledWith({ id: 'A01' }, 'building');
+
+    // Null floorNumber in 2D mode for underground, outdoor, and building + empty className
+    rerender(
+      <LotMapViewer
+        viewMode="2d"
+        lotId="lot-underground"
+        lotName="Bãi xe ngầm C"
+        floorNumber={null}
+        className=""
+        onSlotSelect={onSlotSelect}
+      />
+    );
+    expect(screen.getByText('ĐƯỜNG RAMP LÊN MẶT ĐẤT')).toBeInTheDocument();
+
+    rerender(
+      <LotMapViewer
+        viewMode="2d"
+        lotId="custom-building"
+        floorNumber={null}
+        className=""
+        onSlotSelect={onSlotSelect}
+      />
+    );
+    expect(screen.getByText('100%')).toBeInTheDocument();
+  });
 });

@@ -173,6 +173,11 @@ describe('CreateStaffModal', () => {
     expect(toast.error).toHaveBeenCalledWith('Email đã tồn tại trong hệ thống');
     expect(onClose).not.toHaveBeenCalled();
 
+    // Fallback error message when thrown error has empty message
+    vi.spyOn(UserManagementService, 'createUser').mockRejectedValueOnce({});
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nhân viên' }));
+    expect(await screen.findByText('Không thể tạo tài khoản nhân viên.')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
