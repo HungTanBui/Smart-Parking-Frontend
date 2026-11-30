@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { AlertTriangle } from 'lucide-react';
 import { Field, Notice, PrimaryButton, SecondaryButton, TextInput } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
@@ -124,6 +125,7 @@ export const ShiftFormDialog: React.FC<ShiftFormDialogProps> = ({ shift, onSubmi
       });
       onSaved(shift ? 'Đã cập nhật ca làm việc.' : 'Đã tạo ca làm việc.');
     } catch (err) {
+      toast.error(errorText(err, 'Không lưu được ca làm việc. Vui lòng thử lại.'));
       setError(errorText(err, 'Không lưu được ca làm việc. Vui lòng thử lại.'));
       setBusy(false);
     }

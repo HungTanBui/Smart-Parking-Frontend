@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Toaster, toast } from 'sonner';
 import AdminPayrollPage from '../AdminPayrollPage';
+import { addedHolidayMessage } from '@/components/payroll/dayOffMessages';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 import { ApiError } from '@/services/api/apiClient';
 import { ruleSet } from '@/components/payroll/__tests__/payrollFixtures';
@@ -18,17 +20,26 @@ const mockApi = () => {
   ]);
 };
 
+const renderPage = () =>
+  render(
+    <>
+      <Toaster />
+      <AdminPayrollPage />
+    </>
+  );
+
 const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
 describe('AdminPayrollPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    toast.dismiss();
     mockApi();
   });
 
   it('sets the page title, keeps only the system tabs and restores the title on leave', async () => {
     document.title = 'Trước';
-    const { unmount } = render(<AdminPayrollPage />);
+    const { unmount } = renderPage();
 
     expect(document.title).toBe('Lương – SPACEIN');
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Tham số luật', 'Ngày lễ quốc gia']);
@@ -42,7 +53,7 @@ describe('AdminPayrollPage', () => {
 
   describe('rules', () => {
     it('lists rule sets by date and basis only, newest first', async () => {
-      render(<AdminPayrollPage />);
+      renderPage();
 
       const table = await screen.findByRole('table', { name: 'Tham số luật' });
       expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hiệu lực từ', 'Căn cứ', 'Thao tác']);
@@ -55,7 +66,7 @@ describe('AdminPayrollPage', () => {
     });
 
     it('shows every figure of a rule set in the details, by group', async () => {
-      render(<AdminPayrollPage />);
+      renderPage();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết bộ tham số hiệu lực từ 01/07/2026' }));
       const dialog = screen.getByRole('dialog', { name: 'Tham số luật hiệu lực từ 01/07/2026' });
@@ -81,7 +92,7 @@ describe('AdminPayrollPage', () => {
     });
 
     it('shows a rule set without a basis without the basis line', async () => {
-      render(<AdminPayrollPage />);
+      renderPage();
 
       const buttons = await screen.findAllByRole('button', { name: /Xem chi tiết bộ tham số/ });
       fireEvent.click(buttons[1]);
@@ -89,9 +100,10 @@ describe('AdminPayrollPage', () => {
       expect(within(screen.getByRole('dialog')).queryByText(/^Căn cứ:/)).not.toBeInTheDocument();
     });
 
-    it('adds a new rule set based on the latest', async () => {
+    it('adds a new rule set based on the latest and shows a success toast', async () => {
       const add = vi.spyOn(PayrollService, 'addRuleSet').mockResolvedValueOnce(ruleSet());
-      render(<AdminPayrollPage />);
+      const toastSuccess = vi.spyOn(toast, 'success');
+      renderPage();
       await screen.findByRole('table', { name: 'Tham số luật' });
 
       fireEvent.click(screen.getByRole('button', { name: 'Thêm bộ tham số mới' }));
@@ -105,15 +117,15 @@ describe('AdminPayrollPage', () => {
       fireEvent.click(save);
 
       expect(await screen.findByText('Đã thêm bộ tham số luật.')).toBeInTheDocument();
+      expect(toastSuccess).toHaveBeenCalledWith('Đã thêm bộ tham số luật.');
       expect(add).toHaveBeenCalledWith(expect.objectContaining({ effectiveFrom: '2027-01-01', note: 'NĐ mới', minimumWageRegion1: 5600000, referenceWage: 2530000 }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Đóng thông báo' }));
-      expect(screen.queryByText('Đã thêm bộ tham số luật.')).not.toBeInTheDocument();
     });
 
-    it('keeps the draft open on a server error and can be cancelled', async () => {
+    it('keeps the draft open with an error toast and inline notice on a server error, and can be cancelled', async () => {
       vi.spyOn(PayrollService, 'addRuleSet').mockRejectedValue(new ApiError('Đã có bộ tham số cùng ngày hiệu lực.', 400));
-      render(<AdminPayrollPage />);
+      const toastError = vi.spyOn(toast, 'error');
+      renderPage();
       await screen.findByText('01/07/2026');
 
       fireEvent.click(screen.getByRole('button', { name: 'Thêm bộ tham số mới' }));
@@ -122,6 +134,7 @@ describe('AdminPayrollPage', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
       expect(await within(dialog).findByText('Đã có bộ tham số cùng ngày hiệu lực.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Đã có bộ tham số cùng ngày hiệu lực.');
       fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
@@ -132,7 +145,7 @@ describe('AdminPayrollPage', () => {
 
     it('cannot add a rule set before any is loaded', async () => {
       vi.spyOn(PayrollService, 'getRuleSets').mockRejectedValue(new ApiError('Lỗi tham số', 400));
-      render(<AdminPayrollPage />);
+      renderPage();
 
       expect(await screen.findByText('Lỗi tham số')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Thêm bộ tham số mới' })).toBeDisabled();
@@ -140,10 +153,12 @@ describe('AdminPayrollPage', () => {
   });
 
   describe('holidays', () => {
-    it('lists the public holidays of a year, adds one and deletes one', async () => {
+    it('lists the public holidays of a year, adds one, deletes one and reports errors as toasts', async () => {
       const add = vi.spyOn(PayrollService, 'addHoliday').mockResolvedValue({ id: 'h-2', date: '2026-12-31', name: 'Nghỉ bù' });
       const remove = vi.spyOn(PayrollService, 'deleteHoliday').mockResolvedValueOnce(undefined);
-      render(<AdminPayrollPage />);
+      const toastSuccess = vi.spyOn(toast, 'success');
+      const toastError = vi.spyOn(toast, 'error');
+      renderPage();
       openTab('Ngày lễ quốc gia');
 
       expect(await screen.findByText('02/09/2026')).toBeInTheDocument();
@@ -159,27 +174,29 @@ describe('AdminPayrollPage', () => {
       fireEvent.change(screen.getByLabelText('Tên ngày lễ / nghỉ bù'), { target: { value: ' Nghỉ bù ' } });
       fireEvent.click(addButton);
 
-      expect(await screen.findByText('Đã thêm ngày lễ.')).toBeInTheDocument();
+      expect(await screen.findByText('Đã thêm ngày lễ 31/12/2026 – Nghỉ bù.')).toBeInTheDocument();
+      expect(toastSuccess).toHaveBeenCalledWith('Đã thêm ngày lễ 31/12/2026 – Nghỉ bù.');
       expect(add).toHaveBeenCalledWith('2026-12-31', 'Nghỉ bù', false);
       expect(screen.getByLabelText('Ngày')).toHaveValue('');
       expect(screen.getByLabelText('Tên ngày lễ / nghỉ bù')).toHaveValue('');
 
       fireEvent.click(screen.getByRole('button', { name: 'Xoá' }));
       expect(await screen.findByText('Đã xoá ngày lễ.')).toBeInTheDocument();
+      expect(toastSuccess).toHaveBeenCalledWith('Đã xoá ngày lễ.');
       expect(remove).toHaveBeenCalledWith('h-1');
 
       remove.mockRejectedValueOnce(new ApiError('Ngày lễ đã dùng trong bảng lương đã chốt.', 400));
       fireEvent.click(screen.getByRole('button', { name: 'Xoá' }));
       expect(await screen.findByText('Ngày lễ đã dùng trong bảng lương đã chốt.')).toBeInTheDocument();
-      const closeButtons = screen.getAllByRole('button', { name: 'Đóng thông báo' });
-      fireEvent.click(closeButtons[closeButtons.length - 1]);
-      expect(screen.queryByText('Ngày lễ đã dùng trong bảng lương đã chốt.')).not.toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Ngày lễ đã dùng trong bảng lương đã chốt.');
     });
 
-    it('adds a yearly public holiday and tags it with its first year', async () => {
+    it('adds a yearly public holiday, tags it with its first year and announces yearly deletion via toast', async () => {
       const add = vi.spyOn(PayrollService, 'addHoliday').mockResolvedValue({ id: 'h-3', date: '2026-04-30', name: 'Giải phóng miền Nam', repeatsYearly: true, firstYear: 2026 });
       vi.spyOn(PayrollService, 'getHolidays').mockResolvedValue([{ id: 'h-4', date: '2026-05-01', name: 'Quốc tế Lao động', repeatsYearly: true, firstYear: 2025 }]);
-      render(<AdminPayrollPage />);
+      vi.spyOn(PayrollService, 'deleteHoliday').mockResolvedValueOnce(undefined);
+      const toastSuccess = vi.spyOn(toast, 'success');
+      renderPage();
       openTab('Ngày lễ quốc gia');
       expect(await screen.findByText('Hằng năm từ 2025')).toBeInTheDocument();
 
@@ -189,12 +206,39 @@ describe('AdminPayrollPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
 
       await waitFor(() => expect(add).toHaveBeenCalledWith('2026-04-30', 'Giải phóng miền Nam', true));
-      expect(await screen.findByText('Đã thêm ngày lễ.')).toBeInTheDocument();
+      expect(await screen.findByText('Đã thêm ngày lễ 30/04/2026 – Giải phóng miền Nam.')).toBeInTheDocument();
+      expect(toastSuccess).toHaveBeenCalledWith('Đã thêm ngày lễ 30/04/2026 – Giải phóng miền Nam.');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Xoá' }));
+      expect(await screen.findByText('Đã xoá ngày lễ ở mọi năm.')).toBeInTheDocument();
+      expect(toastSuccess).toHaveBeenCalledWith('Đã xoá ngày lễ ở mọi năm.');
+    });
+
+    it('shows the API message as an error toast when the holiday cannot be added', async () => {
+      vi.spyOn(PayrollService, 'addHoliday').mockRejectedValue(new ApiError('Ngày lễ 02/09/2026 đã có trong năm.', 400));
+      const toastError = vi.spyOn(toast, 'error');
+      const toastSuccess = vi.spyOn(toast, 'success');
+      renderPage();
+      openTab('Ngày lễ quốc gia');
+      await screen.findByText('02/09/2026');
+
+      fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '2026-09-02' } });
+      fireEvent.change(screen.getByLabelText('Tên ngày lễ / nghỉ bù'), { target: { value: 'Quốc khánh' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+
+      expect(await screen.findByText('Ngày lễ 02/09/2026 đã có trong năm.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Ngày lễ 02/09/2026 đã có trong năm.');
+      expect(toastSuccess).not.toHaveBeenCalled();
+    });
+
+    it('names the date and holiday in the success message and drops the dash without a name', () => {
+      expect(addedHolidayMessage('2026-09-02', ' Quốc khánh ')).toBe('Đã thêm ngày lễ 02/09/2026 – Quốc khánh.');
+      expect(addedHolidayMessage('2026-09-02', '   ')).toBe('Đã thêm ngày lễ 02/09/2026.');
     });
 
     it('switches year with the stepper and shows an empty year', async () => {
       const year = new Date().getFullYear();
-      render(<AdminPayrollPage />);
+      renderPage();
       openTab('Ngày lễ quốc gia');
       await screen.findByText('02/09/2026');
       expect(screen.queryByLabelText('Năm')).not.toBeInTheDocument();

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { DangerButton, Field, Modal, Notice, PrimaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo } from '@/components/admin/adminHelpers';
 import { ReadableSelect, ReadableTextArea, vnTime } from '@/components/payroll/PayrollUi';
@@ -68,7 +69,9 @@ const LeaveReviewDialog: React.FC<LeaveReviewDialogProps> = ({ lotId, item, onRe
       await onReview(approve, note.trim(), replacements.length > 0 ? replacements : undefined);
       onClose();
     } catch (e) {
-      setError(toApiErrorInfo(e, 'Không xử lý được đơn.').message);
+      const message = toApiErrorInfo(e, 'Không xử lý được đơn.').message;
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }

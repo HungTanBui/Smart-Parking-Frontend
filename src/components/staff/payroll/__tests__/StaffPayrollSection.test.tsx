@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Toaster, toast } from 'sonner';
 import { LeaveDialog, OvertimeDialog, StaffPayrollSection, SwapDialog } from '../StaffPayrollSection';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 import { ApiError } from '@/services/api/apiClient';
@@ -42,9 +43,18 @@ const signIn = (userId: string) => localStorage.setItem('spacein_access_token', 
 
 const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
+const renderSection = (shifts: ShiftAssignment[]) =>
+  render(
+    <>
+      <Toaster />
+      <StaffPayrollSection shifts={shifts} />
+    </>
+  );
+
 describe('StaffPayrollSection', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    toast.dismiss();
     signIn('s2');
     vi.spyOn(PayrollService, 'getMyPayslips').mockResolvedValue([
       payslip(),
@@ -89,9 +99,10 @@ describe('StaffPayrollSection', () => {
     expect(await screen.findByText('Không tải được phiếu lương.')).toBeInTheDocument();
   });
 
-  it('lists overtime requests and sends a new one for a chosen shift', async () => {
+  it('lists overtime requests and sends a new one for a chosen shift with a success toast', async () => {
     const submit = vi.spyOn(PayrollService, 'submitOvertime').mockResolvedValue(overtime());
-    render(<StaffPayrollSection shifts={[UPCOMING, PAST]} />);
+    const toastSuccess = vi.spyOn(toast, 'success');
+    renderSection([UPCOMING, PAST]);
 
     openTab('Làm thêm giờ');
     expect(screen.getByRole('tab', { name: 'Làm thêm giờ' })).toHaveAttribute('aria-selected', 'true');
@@ -106,15 +117,14 @@ describe('StaffPayrollSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
 
     expect(await screen.findByText('Đã gửi đơn làm thêm giờ.')).toBeInTheDocument();
+    expect(toastSuccess).toHaveBeenCalledWith('Đã gửi đơn làm thêm giờ.');
     expect(submit).toHaveBeenCalledWith('a-0', '2026-10-31T23:00:00.000Z', '2026-11-01T01:00:00.000Z', 'Đông khách');
     await waitFor(() => expect(PayrollService.getMyOvertime).toHaveBeenCalledTimes(2));
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng thông báo' }));
-    expect(screen.queryByText('Đã gửi đơn làm thêm giờ.')).not.toBeInTheDocument();
   });
 
   it('cannot ask for overtime without shifts and shows load errors', async () => {
     vi.spyOn(PayrollService, 'getMyOvertime').mockRejectedValue(new ApiError('Lỗi OT', 400));
-    render(<StaffPayrollSection shifts={[]} />);
+    renderSection([]);
 
     openTab('Làm thêm giờ');
 
@@ -123,10 +133,12 @@ describe('StaffPayrollSection', () => {
     expect(screen.getByRole('button', { name: 'Xin làm thêm' })).toBeDisabled();
   });
 
-  it('shows the annual leave balance, cancels a pending request and sends a new one', async () => {
+  it('shows the annual leave balance, cancels a pending request, sends a new one and reports results as toasts', async () => {
     const cancel = vi.spyOn(PayrollService, 'cancelLeave').mockResolvedValueOnce(leave({ status: 'Cancelled' }));
     const submit = vi.spyOn(PayrollService, 'submitLeave').mockResolvedValue(leave());
-    render(<StaffPayrollSection shifts={[]} />);
+    const toastSuccess = vi.spyOn(toast, 'success');
+    const toastError = vi.spyOn(toast, 'error');
+    renderSection([]);
 
     openTab('Nghỉ phép');
     const balance = await screen.findByLabelText('Phép năm');
@@ -139,14 +151,13 @@ describe('StaffPayrollSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Rút' }));
     expect(await screen.findByText('Đã rút đơn nghỉ.')).toBeInTheDocument();
+    expect(toastSuccess).toHaveBeenCalledWith('Đã rút đơn nghỉ.');
     expect(cancel).toHaveBeenCalledWith('l-1');
 
     cancel.mockRejectedValueOnce(new ApiError('Đơn đã được duyệt.', 400));
     fireEvent.click(screen.getByRole('button', { name: 'Rút' }));
     expect(await screen.findByText('Đơn đã được duyệt.')).toBeInTheDocument();
-    expect(screen.queryByText('Đã rút đơn nghỉ.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng thông báo' }));
-    expect(screen.queryByText('Đơn đã được duyệt.')).not.toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Đơn đã được duyệt.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Xin nghỉ' }));
     fireEvent.change(screen.getByLabelText('Loại nghỉ *'), { target: { value: 'Marriage' } });
@@ -156,12 +167,13 @@ describe('StaffPayrollSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
 
     expect(await screen.findByText('Đã gửi đơn nghỉ.')).toBeInTheDocument();
+    expect(toastSuccess).toHaveBeenCalledWith('Đã gửi đơn nghỉ.');
     expect(submit).toHaveBeenCalledWith('Marriage', '2026-12-01', '2026-12-03', 'Đám cưới');
   });
 
   it('shows an empty or failed leave list', async () => {
     vi.spyOn(PayrollService, 'getMyLeave').mockRejectedValue(new Error(''));
-    render(<StaffPayrollSection shifts={[]} />);
+    renderSection([]);
 
     openTab('Nghỉ phép');
 
@@ -170,14 +182,16 @@ describe('StaffPayrollSection', () => {
     expect(screen.queryByLabelText('Phép năm')).not.toBeInTheDocument();
   });
 
-  it('lets the colleague accept or decline and the requester withdraw a swap', async () => {
+  it('lets the colleague accept or decline and the requester withdraw a swap with toasts', async () => {
     vi.spyOn(PayrollService, 'getMySwaps').mockResolvedValue([
       swap({ id: 'in', requesterId: 's1', colleagueId: 's2', status: 'Pending' }),
       swap({ id: 'out', requesterId: 's2', requesterName: 'Tôi', colleagueId: 's3', colleagueName: 'Lê Chi', colleagueShift: null, message: '', status: 'Accepted' }),
       swap({ id: 'old', requesterId: 's2', requesterShift: null, status: 'Approved' }),
     ]);
     const respond = vi.spyOn(PayrollService, 'respondSwap').mockResolvedValue(swap());
-    render(<StaffPayrollSection shifts={[]} />);
+    const toastSuccess = vi.spyOn(toast, 'success');
+    const toastError = vi.spyOn(toast, 'error');
+    renderSection([]);
 
     openTab('Đổi ca');
     expect(await screen.findAllByText('“Đổi giúp mình”')).toHaveLength(2);
@@ -187,21 +201,29 @@ describe('StaffPayrollSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Nhận' }));
     expect(await screen.findByText('Đã nhận đổi ca, chờ quản lý duyệt.')).toBeInTheDocument();
+    expect(toastSuccess).toHaveBeenCalledWith('Đã nhận đổi ca, chờ quản lý duyệt.');
     expect(respond).toHaveBeenLastCalledWith('in', 'accept');
 
     fireEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
     expect(await screen.findByText('Đã từ chối đổi ca.')).toBeInTheDocument();
+    expect(toastSuccess).toHaveBeenCalledWith('Đã từ chối đổi ca.');
     expect(respond).toHaveBeenLastCalledWith('in', 'decline');
 
     // chỉ yêu cầu đang chờ / đã nhận của mình mới rút được
     fireEvent.click(screen.getByRole('button', { name: 'Rút' }));
     expect(await screen.findByText('Đã rút yêu cầu đổi ca.')).toBeInTheDocument();
+    expect(toastSuccess).toHaveBeenCalledWith('Đã rút yêu cầu đổi ca.');
     expect(respond).toHaveBeenLastCalledWith('out', 'cancel');
+
+    respond.mockRejectedValueOnce(new ApiError('Yêu cầu đã hết hạn.', 400));
+    fireEvent.click(screen.getByRole('button', { name: 'Rút' }));
+    expect(await screen.findByText('Yêu cầu đã hết hạn.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Yêu cầu đã hết hạn.');
   });
 
   it('shows an empty or failed swap list and only offers upcoming shifts to swap', async () => {
     vi.spyOn(PayrollService, 'getMySwaps').mockRejectedValue(new Error(''));
-    render(<StaffPayrollSection shifts={[UPCOMING, PAST]} />);
+    renderSection([UPCOMING, PAST]);
 
     openTab('Đổi ca');
     expect(await screen.findByText('Không tải được yêu cầu đổi ca.')).toBeInTheDocument();
@@ -216,10 +238,11 @@ describe('StaffPayrollSection', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('sends a swap from the section and confirms it', async () => {
+  it('sends a swap from the section and confirms it with a toast', async () => {
     vi.spyOn(PayrollService, 'getSwapCandidates').mockResolvedValue([{ staffUserId: 's3', fullName: 'Lê Chi', shifts: [] }]);
     vi.spyOn(PayrollService, 'createSwap').mockResolvedValue(swap());
-    render(<StaffPayrollSection shifts={[UPCOMING]} />);
+    const toastSuccess = vi.spyOn(toast, 'success');
+    renderSection([UPCOMING]);
 
     openTab('Đổi ca');
     fireEvent.click(screen.getByRole('button', { name: 'Đổi ca' }));
@@ -228,6 +251,7 @@ describe('StaffPayrollSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
 
     expect(await screen.findByText('Đã gửi yêu cầu đổi ca.')).toBeInTheDocument();
+    expect(toastSuccess).toHaveBeenCalledWith('Đã gửi yêu cầu đổi ca.');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
@@ -235,8 +259,9 @@ describe('StaffPayrollSection', () => {
 describe('request dialogs', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('OvertimeDialog needs times and a reason of at least 5 characters, and shows the server error', async () => {
+  it('OvertimeDialog needs times and a reason of at least 5 characters, and shows the server error via toast and inline notice', async () => {
     vi.spyOn(PayrollService, 'submitOvertime').mockRejectedValue(new ApiError('Vượt 40 giờ làm thêm trong tháng.', 400));
+    const toastError = vi.spyOn(toast, 'error');
     const onDone = vi.fn();
     const onClose = vi.fn();
     render(<OvertimeDialog shifts={[UPCOMING]} onDone={onDone} onClose={onClose} />);
@@ -251,6 +276,7 @@ describe('request dialogs', () => {
     fireEvent.click(send);
 
     expect(await screen.findByText('Vượt 40 giờ làm thêm trong tháng.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Vượt 40 giờ làm thêm trong tháng.');
     expect(onDone).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(send).toBeEnabled();
