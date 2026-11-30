@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Field, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
 import { errorText } from '@/components/manager/staffFormat';
@@ -36,6 +37,7 @@ export const LockPeriodDialog: React.FC<LockPeriodDialogProps> = ({ defaultFrom,
       await onSubmit(from, to);
       onDone('Đã chốt kỳ công.');
     } catch (err) {
+      toast.error(errorText(err, 'Không chốt được kỳ công. Vui lòng thử lại.'));
       setError(errorText(err, 'Không chốt được kỳ công. Vui lòng thử lại.'));
       setBusy(false);
     }

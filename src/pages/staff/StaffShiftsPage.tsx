@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { toast } from 'sonner';
+import { CalendarClock, RefreshCw, ShieldAlert } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { ShiftService } from '@/services/api/shift.service';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
@@ -17,12 +18,6 @@ import {
   vnWeekRange,
 } from '@/components/staff/shifts/shiftFormat';
 
-interface ClockResult {
-  action: ClockAction;
-  message: string;
-  /** Danh sách lý do phải chờ quản lý duyệt (rỗng = tự duyệt). */
-  reasons: string[];
-}
 
 const pageTitle = 'Ca làm – SPACEIN';
 
@@ -35,9 +30,7 @@ const StaffShiftsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [clocking, setClocking] = useState<ClockAction | null>(null);
-  const [clockResult, setClockResult] = useState<ClockResult | null>(null);
   const [correcting, setCorrecting] = useState<ShiftAssignment | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -104,14 +97,18 @@ const StaffShiftsPage: React.FC = () => {
         : `${base} Chấm công đã được tự duyệt.`;
     // Kết thúc ca xong thì thẻ "Ca hiện tại" trống cho tới khi tải lại.
     setCurrent(action === 'clockIn' ? result : null);
-    setClockResult({ action, message, reasons });
+    const description = [
+      ...(reasons.length > 0 ? [`Lý do chờ duyệt: ${reasons.join('; ')}.`] : []),
+      ...(result.attendance?.reviewStatus === 'PendingReview' ? ['Quản lý bãi sẽ duyệt trong mục Chấm công của bãi.'] : []),
+    ].join(' ');
+    toast.success(message, { description: description || undefined });
     setClocking(null);
     setRefreshKey((key) => key + 1);
   };
 
   const handleCorrectionSubmitted = (message: string) => {
     setCorrecting(null);
-    setNotice(message);
+    toast.success(message);
     setRefreshKey((key) => key + 1);
   };
 
@@ -151,33 +148,7 @@ const StaffShiftsPage: React.FC = () => {
           </div>
         )}
 
-        {notice && (
-          <p role="status" className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--text-main)]">
-            {notice}
-          </p>
-        )}
 
-        {clockResult && (
-          <div
-            role="status"
-            className="flex flex-col gap-1 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-3 text-sm"
-          >
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
-              <CheckCircle2 className="size-4 text-[var(--status-avail-text)]" aria-hidden="true" />
-              {clockResult.message}
-            </span>
-            {clockResult.reasons.length > 0 && (
-              <span className="text-xs text-[var(--status-res-text)]">
-                Lý do chờ duyệt: {clockResult.reasons.join('; ')}.
-              </span>
-            )}
-            {current?.attendance?.reviewStatus === 'PendingReview' && (
-              <span className="text-xs text-[var(--text-muted)]">
-                Quản lý bãi sẽ duyệt trong mục Chấm công của bãi.
-              </span>
-            )}
-          </div>
-        )}
 
         <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
@@ -194,8 +165,6 @@ const StaffShiftsPage: React.FC = () => {
           }
           onClock={(action) => {
             if (!current) return;
-            setClockResult(null);
-            setNotice(null);
             setClocking(action);
           }}
         />

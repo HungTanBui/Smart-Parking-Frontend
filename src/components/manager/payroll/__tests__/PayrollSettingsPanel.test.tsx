@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Toaster, toast } from 'sonner';
 import { PayrollSettingsPanel } from '../PayrollSettingsPanel';
+import { addedLotDayMessage } from '@/components/payroll/dayOffMessages';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 import { ApiError } from '@/services/api/apiClient';
 import { grade } from '@/components/payroll/__tests__/payrollFixtures';
@@ -31,7 +33,12 @@ const mockApi = () => {
 
 const setup = () => {
   const onChanged = vi.fn();
-  render(<PayrollSettingsPanel lotId="lot-a" version={0} onChanged={onChanged} />);
+  render(
+    <>
+      <Toaster />
+      <PayrollSettingsPanel lotId="lot-a" version={0} onChanged={onChanged} />
+    </>
+  );
   return onChanged;
 };
 
@@ -40,6 +47,7 @@ const region = () => screen.getByRole('region', { name: 'Vùng lương và ngày
 describe('PayrollSettingsPanel', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    toast.dismiss();
     mockApi();
   });
 
@@ -60,8 +68,9 @@ describe('PayrollSettingsPanel', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('asks before a region with a lower minimum wage, and can be cancelled or confirmed', async () => {
-      const save = vi.spyOn(PayrollService, 'saveLotSetting').mockResolvedValue(setting({ region: 4 }));
+    it('asks before a region with a lower minimum wage, keeps the dialog open on error and closes it on confirm', async () => {
+      const save = vi.spyOn(PayrollService, 'saveLotSetting').mockRejectedValueOnce(new ApiError('Không đổi được vùng.', 400)).mockResolvedValue(setting({ region: 4 }));
+      const toastError = vi.spyOn(toast, 'error');
       setup();
       await within(region()).findByText(/mặc định/);
 
@@ -75,19 +84,26 @@ describe('PayrollSettingsPanel', () => {
 
       fireEvent.click(within(region()).getByRole('button', { name: 'Lưu' }));
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Vẫn đổi sang vùng IV' }));
+      expect(await screen.findByText('Không đổi được vùng.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Không đổi được vùng.');
+      expect(screen.getByRole('dialog', { name: 'Chọn vùng lương thấp hơn?' })).toBeInTheDocument();
+
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Vẫn đổi sang vùng IV' }));
       await waitFor(() => expect(save).toHaveBeenCalledWith('lot-a', 4, 'Sunday'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 
-    it('shows who changed the settings last, and a save error', async () => {
+    it('shows who changed the settings last, and reports a save error as a toast', async () => {
       vi.spyOn(PayrollService, 'getLotSetting').mockResolvedValue(setting({ updatedBy: 'u-1', updatedByName: 'Quản lý A', updatedAt: '2026-11-19T03:00:00Z' }));
       vi.spyOn(PayrollService, 'saveLotSetting').mockRejectedValue(new ApiError('Không tìm thấy bãi.', 404));
+      const toastError = vi.spyOn(toast, 'error');
       setup();
 
       expect(await within(region()).findByText(/Đổi lần cuối: Quản lý A,/)).toBeInTheDocument();
       expect(within(region()).queryByText(/mặc định/)).not.toBeInTheDocument();
       fireEvent.click(within(region()).getByRole('button', { name: 'Lưu' }));
-      expect(await within(region()).findByText('Không tìm thấy bãi.')).toBeInTheDocument();
-      fireEvent.click(within(region()).getByRole('button', { name: 'Đóng thông báo' }));
+      expect(await screen.findByText('Không tìm thấy bãi.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Không tìm thấy bãi.');
       expect(within(region()).queryByText('Không tìm thấy bãi.')).not.toBeInTheDocument();
     });
 
@@ -142,9 +158,10 @@ describe('PayrollSettingsPanel', () => {
       await waitFor(() => expect(save).toHaveBeenLastCalledWith('lot-a', expect.objectContaining({ code: 'STAFF-3' }), 'g-1'));
     });
 
-    it('keeps the dialog open with the server error, and shows a load error', async () => {
+    it('keeps the dialog open with an error toast and inline notice on server error, and shows a load error', async () => {
       vi.spyOn(PayrollService, 'saveGrade').mockRejectedValue(new ApiError('Lương thấp hơn lương tối thiểu vùng.', 400));
       vi.spyOn(PayrollService, 'getGrades').mockRejectedValue(new ApiError('Lỗi bậc lương', 400));
+      const toastError = vi.spyOn(toast, 'error');
       setup();
 
       expect(await screen.findByText('Lỗi bậc lương')).toBeInTheDocument();
@@ -153,6 +170,7 @@ describe('PayrollSettingsPanel', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
       expect(await within(dialog).findByText('Lương thấp hơn lương tối thiểu vùng.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Lương thấp hơn lương tối thiểu vùng.');
       fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
@@ -181,7 +199,7 @@ describe('PayrollSettingsPanel', () => {
       expect(addButton).toBeEnabled();
       fireEvent.click(addButton);
 
-      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi.'));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi 10/07/2026 – Thành lập.'));
       expect(add).toHaveBeenCalledWith('lot-a', '2026-07-10', 'Thành lập', true);
       expect(within(daysOff()).getByLabelText('Lặp lại hằng năm')).not.toBeChecked();
     });
@@ -205,14 +223,15 @@ describe('PayrollSettingsPanel', () => {
       fireEvent.change(within(daysOff()).getByLabelText('Tên ngày nghỉ của bãi'), { target: { value: 'Kỷ niệm' } });
       fireEvent.click(within(daysOff()).getByRole('button', { name: 'Thêm ngày nghỉ' }));
 
-      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi.'));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi 05/01/2031 – Kỷ niệm.'));
       expect(within(daysOff()).getByText('Ngày nghỉ năm 2031')).toBeInTheDocument();
       await waitFor(() => expect(PayrollService.getLotHolidays).toHaveBeenLastCalledWith('lot-a', 2031));
     });
 
-    it('shows public holidays without a delete button, adds a lot day off and deletes one', async () => {
+    it('shows public holidays without a delete button, adds a lot day off, deletes one and reports delete errors as toasts', async () => {
       const add = vi.spyOn(PayrollService, 'addLotHoliday').mockResolvedValue({ id: 'h-2', date: '2026-12-24', name: 'Tiệc cuối năm', isLotDay: true });
       const remove = vi.spyOn(PayrollService, 'deleteLotHoliday').mockResolvedValueOnce(undefined);
+      const toastError = vi.spyOn(toast, 'error');
       const onChanged = setup();
 
       expect(await within(daysOff()).findByText('02/09/2026')).toBeInTheDocument();
@@ -226,7 +245,7 @@ describe('PayrollSettingsPanel', () => {
       fireEvent.change(within(daysOff()).getByLabelText('Tên ngày nghỉ của bãi'), { target: { value: ' Tiệc cuối năm ' } });
       fireEvent.click(addButton);
 
-      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi.'));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã thêm ngày nghỉ của bãi 24/12/2026 – Tiệc cuối năm.'));
       expect(add).toHaveBeenCalledWith('lot-a', '2026-12-24', 'Tiệc cuối năm', false);
       expect(within(daysOff()).getByLabelText('Ngày')).toHaveValue('');
 
@@ -236,9 +255,30 @@ describe('PayrollSettingsPanel', () => {
 
       remove.mockRejectedValueOnce(new ApiError('Không tìm thấy ngày nghỉ.', 404));
       fireEvent.click(within(daysOff()).getByRole('button', { name: 'Xoá ngày nghỉ Thành lập bãi' }));
-      expect(await within(daysOff()).findByText('Không tìm thấy ngày nghỉ.')).toBeInTheDocument();
-      fireEvent.click(within(daysOff()).getByRole('button', { name: 'Đóng thông báo' }));
+      expect(await screen.findByText('Không tìm thấy ngày nghỉ.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Không tìm thấy ngày nghỉ.');
       expect(within(daysOff()).queryByText('Không tìm thấy ngày nghỉ.')).not.toBeInTheDocument();
+    });
+
+    it('shows the API message as an error toast when the lot day off cannot be added', async () => {
+      vi.spyOn(PayrollService, 'addLotHoliday').mockRejectedValue(new ApiError('Ngày nghỉ 15/03/2026 đã có trong năm.', 400));
+      const toastError = vi.spyOn(toast, 'error');
+      const onChanged = setup();
+      await within(daysOff()).findByText('02/09/2026');
+
+      fireEvent.change(within(daysOff()).getByLabelText('Ngày'), { target: { value: '2026-03-15' } });
+      fireEvent.change(within(daysOff()).getByLabelText('Tên ngày nghỉ của bãi'), { target: { value: 'Ngày thành lập' } });
+      fireEvent.click(within(daysOff()).getByRole('button', { name: 'Thêm ngày nghỉ' }));
+
+      expect(await screen.findByText('Ngày nghỉ 15/03/2026 đã có trong năm.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Ngày nghỉ 15/03/2026 đã có trong năm.');
+      expect(within(daysOff()).queryByText('Ngày nghỉ 15/03/2026 đã có trong năm.')).not.toBeInTheDocument();
+      expect(onChanged).not.toHaveBeenCalled();
+    });
+
+    it('names the date and day off in the success message and drops the dash without a name', () => {
+      expect(addedLotDayMessage('2026-03-15', ' Ngày thành lập ')).toBe('Đã thêm ngày nghỉ của bãi 15/03/2026 – Ngày thành lập.');
+      expect(addedLotDayMessage('2026-03-15', '   ')).toBe('Đã thêm ngày nghỉ của bãi 15/03/2026.');
     });
 
     it('switches year with the stepper, shows an empty year and a load error', async () => {

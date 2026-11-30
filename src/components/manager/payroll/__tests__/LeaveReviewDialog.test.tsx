@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import LeaveReviewDialog from '../LeaveReviewDialog';
 import { PayrollService } from '@/services/api/payroll.service';
 import { ShiftService } from '@/services/api/shift.service';
@@ -69,12 +70,16 @@ describe('LeaveReviewDialog', () => {
     await waitFor(() => expect(PayrollService.getLeaveImpact).toHaveBeenCalledWith('lot-a', 'l-err'));
   });
 
-  it('shows fallback error when onReview rejects with non-ApiError', async () => {
+  it('shows fallback error toast and inline notice when onReview rejects with non-ApiError', async () => {
     vi.spyOn(PayrollService, 'getLeaveImpact').mockResolvedValueOnce([]);
     const onReview = vi.fn().mockRejectedValueOnce(new Error(''));
-    render(<LeaveReviewDialog lotId="lot-a" item={leave()} onReview={onReview} onClose={vi.fn()} />);
+    const onClose = vi.fn();
+    const toastError = vi.spyOn(toast, 'error');
+    render(<LeaveReviewDialog lotId="lot-a" item={leave()} onReview={onReview} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
     expect(await screen.findByText('Không xử lý được đơn.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Không xử lý được đơn.');
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

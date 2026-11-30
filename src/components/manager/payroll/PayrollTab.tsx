@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Banknote, Calculator, CheckCircle2, Download, FileText, Lock, Plus, RefreshCw, Settings2, Undo2, UserCog } from 'lucide-react';
+import { toast } from 'sonner';
 import { Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import { Empty, PayslipDialog, SalaryProfileDialog, StatusBadge, TableCard, cell, headRow, ReadableInput, ReadableSelect } from '@/components/payroll/PayrollUi';
@@ -38,7 +39,6 @@ type PayrollView = 'payroll' | 'settings';
 export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChanged }) => {
   const [local, setLocal] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editingProfile, setEditingProfile] = useState<LotStaffPay | null>(null);
@@ -62,13 +62,12 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
 
   const run = async (action: () => Promise<unknown>, message: string) => {
     setBusy(true);
-    setError(null);
     try {
       await action();
       onChanged(message);
       reload();
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      toast.error(toApiErrorInfo(e).message);
     } finally {
       setBusy(false);
     }
@@ -78,19 +77,18 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
     try {
       setViewing(await PayrollService.getLotPayslip(lotId, period!.period.id, row.id));
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      toast.error(toApiErrorInfo(e).message);
     }
   };
 
   const download = async () => {
     setBusy(true);
-    setError(null);
     try {
       const file = await PayrollService.downloadLotPeriod(lotId, period!.period.id);
       saveBlob(file.blob, file.fileName);
       onChanged('Đã tải bảng lương.');
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      toast.error(toApiErrorInfo(e).message);
     } finally {
       setBusy(false);
     }
@@ -124,8 +122,6 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
         />
       ) : (
         <>
-          {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
-
           {/* Bảng lương */}
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Bảng lương" htmlFor="payroll-period" className="min-w-[220px]">
@@ -383,7 +379,16 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ lotId, version, onChange
             />
           )}
           {viewing && <PayslipDialog payslip={viewing} onClose={() => setViewing(null)} />}
-          {paying && period && <PaidDialog onClose={() => setPaying(false)} onSave={(date) => step('mark-paid', 'Đã ghi nhận ngày trả lương.', date)} />}
+          {paying && period && (
+            <PaidDialog
+              onClose={() => setPaying(false)}
+              onSave={async (date) => {
+                await PayrollService.changeLotPeriod(lotId, period.period.id, 'mark-paid', date);
+                onChanged('Đã ghi nhận ngày trả lương.');
+                reload();
+              }}
+            />
+          )}
         </>
       )}
     </section>
@@ -411,7 +416,9 @@ const PaidDialog: React.FC<{ onSave: (date: string) => Promise<void>; onClose: (
       await onSave(date);
       onClose();
     } catch (err) {
-      setError(toApiErrorInfo(err, 'Không lưu được ngày trả lương.').message);
+      const message = toApiErrorInfo(err, 'Không lưu được ngày trả lương.').message;
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -457,7 +464,9 @@ export const CreatePeriodDialog: React.FC<{ onCreate: (year: number, month: numb
       await onCreate(year, month);
       onClose();
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      const message = toApiErrorInfo(e).message;
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -506,7 +515,9 @@ export const AdjustDialog: React.FC<{
       await onSave(Number(bonus) || 0, Number(advance) || 0, Number(deduction) || 0, note.trim());
       onClose();
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      const message = toApiErrorInfo(e).message;
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
