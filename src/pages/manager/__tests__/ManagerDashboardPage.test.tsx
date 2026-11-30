@@ -414,4 +414,48 @@ describe('ManagerDashboardPage', () => {
     expect(within(historyCard).getByText('TXN-PAGE-14')).toBeInTheDocument();
     expect(within(historyCard).queryByText('TXN-PAGE-07')).not.toBeInTheDocument();
   });
+
+  it('opens Excel export dialog instead of CSV button, locks background scroll, and exports selected scope', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi Trung Tâm' }]) as any);
+    vi.spyOn(ParkingLotService, 'getDashboard').mockResolvedValue(
+      sampleDashboard({ lotName: 'Bãi Trung Tâm', availableReportYears: [2026, 2025] })
+    );
+    const getOptionsSpy = vi
+      .spyOn(ParkingLotService, 'getDashboardExportOptions')
+      .mockResolvedValue({ availableYears: [2026, 2025], availableMonths: ['2026-09', '2025-05'] });
+    const exportSpy = vi
+      .spyOn(ParkingLotService, 'exportDashboardExcel')
+      .mockResolvedValue(new Blob(['xlsx-mock'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+
+    const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-xlsx');
+    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    renderPage();
+    expect(await screen.findByText('450.000đ')).toBeInTheDocument();
+    const exportBtn = screen.getByRole('button', { name: /Xuất Báo Cáo Doanh Thu/i });
+    expect(exportBtn).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'CSV' })).not.toBeInTheDocument();
+
+    fireEvent.click(exportBtn);
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(getOptionsSpy).toHaveBeenCalledWith('lot-1'));
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.documentElement.style.overflow).toBe('hidden');
+
+    fireEvent.click(within(dialog).getByText(/Theo năm/));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Chọn năm xuất báo cáo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Năm 2025' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xuất Báo Cáo Doanh Thu' }));
+
+    await waitFor(() =>
+      expect(exportSpy).toHaveBeenCalledWith('lot-1', { scope: 'year', year: 2025 })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.body.style.overflow).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
+    expect(createObjectUrl).toHaveBeenCalledTimes(1);
+    expect(anchorClick).toHaveBeenCalledTimes(1);
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:mock-xlsx');
+  });
 });

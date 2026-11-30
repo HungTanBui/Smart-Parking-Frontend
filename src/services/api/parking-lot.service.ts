@@ -346,6 +346,39 @@ export class ParkingLotService {
     return res.data || null;
   }
 
+  /**
+   * Lấy danh sách năm và tháng (yyyy-MM) có dữ liệu hoạt động / doanh thu để lọc khi xuất báo cáo Excel.
+   */
+  static async getDashboardExportOptions(
+    lotId: string
+  ): Promise<{ availableYears: number[]; availableMonths: string[] }> {
+    const res = await parkingApiClient.get<{ availableYears?: number[]; availableMonths?: string[] }>(
+      `${MANAGER_LOTS}/${lotId}/dashboard/export-options`
+    );
+    return {
+      availableYears: res.data?.availableYears ?? [],
+      availableMonths: res.data?.availableMonths ?? [],
+    };
+  }
+
+  /**
+   * Tải báo cáo tổng hợp doanh thu, lưu lượng & vận hành bãi đỗ dạng tệp Excel (.xlsx) theo toàn thời gian, năm hoặc tháng.
+   * Lỗi được ném ra (ApiError) để hộp thoại xuất báo cáo hiển thị.
+   */
+  static async exportDashboardExcel(
+    lotId: string,
+    options: { scope: 'all' | 'year' | 'month'; year?: number; month?: number }
+  ): Promise<Blob> {
+    const params = new URLSearchParams();
+    params.set('scope', options.scope);
+    if (options.year !== undefined) params.set('year', String(options.year));
+    if (options.month !== undefined) params.set('month', String(options.month));
+    const res = await parkingApiClient.get<Blob>(`${MANAGER_LOTS}/${lotId}/dashboard/export?${params.toString()}`, {
+      responseType: 'blob',
+    });
+    return res.data as Blob;
+  }
+
   /** Staff on duty at one of the manager's lots (read-only). Errors are thrown (ApiError) for the page to show. */
   static async getLotStaff(lotId: string): Promise<LotStaff> {
     const res = await parkingApiClient.get<LotStaff>(`${MANAGER_LOTS}/${encodeURIComponent(lotId)}/staff`);

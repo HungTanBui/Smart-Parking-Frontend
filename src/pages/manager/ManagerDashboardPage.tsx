@@ -5,7 +5,7 @@ import {
   Building2,
   Clock,
   CreditCard,
-  Download,
+  FileSpreadsheet,
   Tag,
   Timer,
   Wallet,
@@ -23,13 +23,13 @@ import {
   StackedBar,
   type Segment,
 } from '@/components/manager/DashboardCharts';
+import DashboardExportDialog, { type DashboardExportSelection } from '@/components/manager/DashboardExportDialog';
 import DashboardTransactionTable from '@/components/manager/DashboardTransactionTable';
 import MonthPickerButton from '@/components/manager/MonthPickerButton';
 import { useVizColors, type VizColors } from '@/components/manager/vizColors';
 import {
   currentMonthVn,
-  dashboardCsvFileName,
-  dashboardToCsv,
+  dashboardExcelFileName,
   formatHourRange,
   formatMinutes,
   formatNumber,
@@ -158,17 +158,6 @@ const methodBarColor = (method: string, c: VizColors): string => {
     default:
       return c.primary;
   }
-};
-
-/** Xuất toàn bộ số liệu dashboard (lưu lượng, tầng, loại ô, doanh thu) ra tệp CSV tải xuống. */
-const downloadCsv = (dashboard: LotDashboard) => {
-  const blob = new Blob([dashboardToCsv(dashboard)], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = dashboardCsvFileName(dashboard);
-  a.click();
-  URL.revokeObjectURL(url);
 };
 
 /** Trạng thái và callback điều khiển phân trang Lịch sử giao dịch ngay trong card. */
@@ -644,6 +633,15 @@ export const ManagerDashboardPage: React.FC = () => {
   const [trafficLoading, setTrafficLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | undefined>();
   const [trafficError, setTrafficError] = useState<string | undefined>();
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | undefined>();
+  const [exportOptions, setExportOptions] = useState<{
+    lotId: string;
+    availableYears: number[];
+    availableMonths: string[];
+  } | null>(null);
+  const [exportOptionsLoading, setExportOptionsLoading] = useState(false);
 
   const rangeRef = useRef(range);
   const lotIdRef = useRef(lotId);
@@ -810,6 +808,25 @@ export const ManagerDashboardPage: React.FC = () => {
     };
   }, [isUnauthorizedLoggedIn, lotId, runRealtimeRefresh]);
 
+  /** Tải danh sách năm/tháng khả dụng mỗi khi mở hộp thoại Xuất Báo Cáo Doanh Thu. */
+  useEffect(() => {
+    if (!exportDialogOpen || !lotId) return;
+    let cancelled = false;
+    ParkingLotService.getDashboardExportOptions(lotId)
+      .then((opts) => {
+        if (cancelled) return;
+        setExportOptions({ lotId, ...opts });
+        setExportOptionsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setExportOptionsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [exportDialogOpen, lotId]);
+
   if (isUnauthorizedLoggedIn) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
   }
@@ -835,6 +852,27 @@ export const ManagerDashboardPage: React.FC = () => {
     setRange(monthRange(month));
   };
 
+  /** Tải tệp Excel (.xlsx) Báo Cáo Doanh Thu theo lựa chọn từ hộp thoại. */
+  const handleExportExcel = async (selection: DashboardExportSelection) => {
+    if (!activeDashboard || exporting) return;
+    setExporting(true);
+    setExportError(undefined);
+    try {
+      const blob = await ParkingLotService.exportDashboardExcel(activeDashboard.lotId, selection);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = dashboardExcelFileName(activeDashboard, selection.scope, selection.year, selection.month);
+      a.click();
+      URL.revokeObjectURL(url);
+      setExportDialogOpen(false);
+    } catch (error) {
+      setExportError(toApiErrorInfo(error, 'Không thể xuất báo cáo Excel.').message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col">
       <AdminHeader activeTab="overview" />
@@ -855,9 +893,16 @@ export const ManagerDashboardPage: React.FC = () => {
                 <span>{activeLot?.name ?? activeDashboard?.lotName}</span>
               </div>
             )}
-            <SecondaryButton onClick={() => activeDashboard && downloadCsv(activeDashboard)} disabled={!activeDashboard}>
-              <Download size={15} />
-              CSV
+            <SecondaryButton
+              onClick={() => {
+                setExportError(undefined);
+                setExportOptionsLoading(true);
+                setExportDialogOpen(true);
+              }}
+              disabled={!activeDashboard}
+            >
+              <FileSpreadsheet size={15} />
+              Xuất Báo Cáo Doanh Thu
             </SecondaryButton>
           </div>
         </div>
@@ -901,6 +946,27 @@ export const ManagerDashboardPage: React.FC = () => {
           </div>
         )}
       </main>
+
+      {exportDialogOpen && activeDashboard && (
+        <DashboardExportDialog
+          lotName={activeDashboard.lotName}
+          availableYears={
+            exportOptions && exportOptions.lotId === activeDashboard.lotId
+              ? exportOptions.availableYears
+              : (activeDashboard.availableReportYears ?? activeDashboard.revenue?.availableYears ?? [])
+          }
+          availableMonths={
+            exportOptions && exportOptions.lotId === activeDashboard.lotId
+              ? exportOptions.availableMonths
+              : []
+          }
+          optionsLoading={exportOptionsLoading}
+          exporting={exporting}
+          error={exportError}
+          onClose={() => setExportDialogOpen(false)}
+          onExport={handleExportExcel}
+        />
+      )}
     </div>
   );
 };
