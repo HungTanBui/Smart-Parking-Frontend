@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { DonutChart, Legend, Meter, PairedBarChart, PairedLineChart, PieChart, StackedBar } from '../DashboardCharts';
+import { DonutChart, HorizontalBarChart, Legend, Meter, PairedBarChart, PairedLineChart, PieChart, RevenueTrendChart, StackedBar } from '../DashboardCharts';
 
 describe('DashboardCharts', () => {
   it('renders steady dots when PairedLineChart receives a single day point', () => {
@@ -287,5 +287,65 @@ describe('DashboardCharts', () => {
     );
     fireEvent.mouseMove(svg, { clientX: 320, clientY: 50 });
     expect(screen.getByRole('tooltip')).toHaveTextContent('05/11');
+  });
+
+  it('renders RevenueTrendChart for multi-day, single-day, and empty datasets with hover tooltip', () => {
+    const { container, rerender } = render(
+      <RevenueTrendChart
+        data={[
+          { label: '20/11', title: '20/11/2026', netRevenue: 150_000, refundedAmount: 10_000, transactionCount: 3 },
+          { label: '21/11', netRevenue: 300_000, refundedAmount: 0, transactionCount: 4 },
+        ]}
+        color="#f59e0b"
+        surface="#ffffff"
+        ariaLabel="Doanh thu thuần theo ngày"
+      />
+    );
+
+    const bars = container.querySelectorAll('g.cursor-pointer');
+    expect(bars).toHaveLength(2);
+    fireEvent.mouseEnter(bars[0]);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('20/11/2026');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('150.000đ');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Hoàn 10.000đ');
+    fireEvent.mouseLeave(bars[0]);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    fireEvent.mouseEnter(bars[1]);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('21/11');
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('Hoàn');
+
+    // Single day renders steady dot; empty dataset renders cleanly
+    rerender(
+      <RevenueTrendChart
+        data={[{ label: '22/11', netRevenue: 0, refundedAmount: 0, transactionCount: 0 }]}
+        color="#f59e0b"
+        surface="#ffffff"
+        ariaLabel="Doanh thu 1 ngày"
+      />
+    );
+    expect(container.querySelectorAll('circle[r="4"]')).toHaveLength(1);
+
+    rerender(<RevenueTrendChart data={[]} color="#f59e0b" surface="#ffffff" ariaLabel="Doanh thu rỗng" />);
+    expect(screen.getByRole('img', { name: 'Doanh thu rỗng' })).toBeInTheDocument();
+  });
+
+  it('renders HorizontalBarChart items, badges, and empty fallback', () => {
+    const { rerender } = render(
+      <HorizontalBarChart
+        ariaLabel="Cơ cấu dịch vụ"
+        valueFormatter={(v) => `${v}đ`}
+        items={[
+          { key: 's1', label: 'Gửi theo giờ', value: 120_000, subLabel: '(2 GD)', color: '#10b981', badge: 'Cao tải' },
+          { key: 's2', label: 'Vé tháng', value: 80_000, maxValue: 100_000, color: '#0284c7' },
+        ]}
+      />
+    );
+
+    expect(screen.getByText('Cao tải')).toBeInTheDocument();
+    expect(screen.getByRole('meter', { name: 'Gửi theo giờ: 120000đ' })).toBeInTheDocument();
+
+    rerender(<HorizontalBarChart ariaLabel="Trống" items={[]} emptyText="Chưa có dữ liệu dịch vụ." />);
+    expect(screen.getByText('Chưa có dữ liệu dịch vụ.')).toBeInTheDocument();
   });
 });

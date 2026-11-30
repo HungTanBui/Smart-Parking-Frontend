@@ -54,7 +54,7 @@ import ManagerDashboardPage from '../ManagerDashboardPage';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
-import { sampleDashboard, sampleRevenue } from '@/components/manager/__tests__/fixtures';
+import { sampleDashboard, sampleHeatmap, sampleRevenue } from '@/components/manager/__tests__/fixtures';
 
 const lots = (items: { id: string; name: string; isActive?: boolean }[]) => ({
   items: items.map((l) => ({ isActive: true, ...l })),
@@ -457,5 +457,106 @@ describe('ManagerDashboardPage', () => {
     expect(createObjectUrl).toHaveBeenCalledTimes(1);
     expect(anchorClick).toHaveBeenCalledTimes(1);
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:mock-xlsx');
+  });
+
+  it('renders revenue trend chart, service-type breakdown, floor capacity chart, and operational heatmap with date-filter sync', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }]) as any);
+    const initialDash = sampleDashboard({
+      heatmap: sampleHeatmap(),
+      revenue: sampleRevenue({
+        rangeRevenue: 250_000,
+        dailyBreakdown: [
+          { date: '2026-10-26', netRevenue: 100_000, refundedAmount: 0, transactionCount: 2 },
+          { date: '2026-10-27', netRevenue: 150_000, refundedAmount: 0, transactionCount: 2 },
+        ],
+        byPaymentType: [
+          { paymentType: 'HourlySession', amount: 150_000, count: 2 },
+          { paymentType: 'HourlyBooking', amount: 100_000, count: 2 },
+        ],
+      }),
+    });
+    const range30Dash = sampleDashboard({
+      fromDate: '2026-10-01',
+      toDate: '2026-10-30',
+      checkIns: 44,
+      heatmap: sampleHeatmap({
+        weekdayHourly: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+          dayOfWeek,
+          hourlyCheckIns: Array.from({ length: 24 }, (_, hour) => (dayOfWeek === 2 && hour === 14 ? 19 : 0)),
+        })),
+      }),
+      revenue: sampleRevenue({
+        totalRevenue: 999_000,
+        rangeRevenue: 480_000,
+        dailyBreakdown: [{ date: '2026-10-30', netRevenue: 480_000, refundedAmount: 0, transactionCount: 6 }],
+        byPaymentType: [{ paymentType: 'MonthlySubscription', amount: 480_000, count: 6 }],
+      }),
+    });
+
+    vi.spyOn(ParkingLotService, 'getDashboard')
+      .mockResolvedValueOnce(initialDash)
+      .mockResolvedValue(range30Dash);
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Biểu đồ doanh thu theo ngày' })).toBeInTheDocument();
+    expect(screen.getByText(/Trong kỳ: 250\.000đ/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Biểu đồ doanh thu thuần theo ngày' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Doanh thu theo loại dịch vụ' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Công suất sử dụng theo tầng' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bản đồ nhiệt vận hành' })).toBeInTheDocument();
+    expect(screen.getByText(/Thứ 2 08h \(8 lượt\)/)).toBeInTheDocument();
+
+    // Switching to 30 ngày updates period revenue & heatmap peaks while isolating Tổng doanh thu (450.000đ stays, 999.000đ excluded)
+    fireEvent.click(screen.getByRole('button', { name: '30 ngày' }));
+    expect(await screen.findByText(/Trong kỳ: 480\.000đ/)).toBeInTheDocument();
+    expect(screen.getByText(/Thứ 4 14h \(19 lượt\)/)).toBeInTheDocument();
+    expect(screen.queryByText('999.000đ')).not.toBeInTheDocument();
+  }, 30_000);
+
+  it('handles traffic filter errors, high-load floor badge, partial fallback notice, and additional SignalR triggers', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }]) as any);
+    const getDashboard = vi
+      .spyOn(ParkingLotService, 'getDashboard')
+      .mockResolvedValueOnce(
+        sampleDashboard({
+          floors: [
+            { floorId: 'f1', floorNumber: 1, name: 'Tầng 1', status: 'Open', total: 10, available: 1, reserved: 2, occupied: 7, maintenance: 0, unavailable: 0, occupancyRate: 90 },
+            { floorId: 'f2', floorNumber: 2, name: 'Tầng 2', status: 'Open', total: 10, available: 4, reserved: 1, occupied: 5, maintenance: 0, unavailable: 0, occupancyRate: 60 },
+          ],
+          revenue: sampleRevenue({
+            totalTransactions: 10,
+            dailyBreakdown: undefined,
+            byPaymentType: undefined,
+          }),
+        })
+      )
+      .mockRejectedValueOnce(new ApiError('Lỗi lọc kỳ thống kê.', 400))
+      .mockResolvedValue(sampleDashboard());
+
+    renderPage();
+
+    expect(await screen.findByText('Cao tải')).toBeInTheDocument();
+    expect(screen.getByText(/Đang tổng hợp tạm từ 2 giao dịch gần nhất trong tổng 10 giao dịch/)).toBeInTheDocument();
+
+    // Traffic filter failure shows trafficError notice
+    fireEvent.click(screen.getByRole('button', { name: '30 ngày' }));
+    expect(await screen.findByText('Lỗi lọc kỳ thống kê.')).toBeInTheDocument();
+
+    // Additional SignalR events trigger debounced refresh
+    signalrCallbacks.batch.forEach((cb) => cb('lot-1', 'f1', []));
+    await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(3), { timeout: 2000 });
+    signalrCallbacks.capacity.forEach((cb) => cb('f1', 5, 10));
+    await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(4), { timeout: 2000 });
+    signalrCallbacks.layout.forEach((cb) => cb('lot-1', 'f1'));
+    await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(5), { timeout: 2000 });
+    signalrCallbacks.reconnect.forEach((cb) => cb());
+    await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(6), { timeout: 2000 });
+  });
+
+  it('redirects unauthorized roles away from ManagerDashboardPage', () => {
+    useUserStore.getState().login({ name: 'Khách', role: 'user' });
+    renderPage();
+    expect(screen.queryByRole('heading', { name: 'Tổng quan' })).not.toBeInTheDocument();
   });
 });
