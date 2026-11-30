@@ -149,7 +149,7 @@ export interface PaginatedResult<T> {
   totalPages: number;
 }
 
-export const VNPAY_RESPONSE_CODES: Record<string, string> = {
+const VNPAY_RESPONSE_CODES: Record<string, string> = {
   '00': 'Giao dịch thành công.',
   '07': 'Trừ tiền thành công. Giao dịch bị nghi ngờ gian lận hoặc bất thường.',
   '09': 'Thẻ hoặc tài khoản của quý khách chưa đăng ký dịch vụ Internet Banking.',
@@ -506,6 +506,13 @@ export const paymentService = {
    */
   async getVatInvoiceHtml(paymentId: string): Promise<ApiResponse<string>> {
     return paymentApiClient.get<string>(`/payments/${paymentId}/vat-invoice/html`);
+  },
+
+  /**
+   * Gửi lại email chứa hóa đơn điện tử GTGT cho khách hàng
+   */
+  async resendVatInvoiceEmail(paymentId: string): Promise<ApiResponse<VatInvoiceDto>> {
+    return paymentApiClient.post<VatInvoiceDto>(`/payments/${paymentId}/vat-invoice/resend-email`);
   },
 
   /**

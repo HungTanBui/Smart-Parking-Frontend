@@ -23,9 +23,10 @@ describe('LotSelectorCombobox', () => {
     const listbox = screen.getByRole('listbox', { name: 'Chọn bãi' });
     expect(listbox).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText(/Tìm tên, mã hoặc địa chỉ/i);
+    const searchInput = screen.getByPlaceholderText(/Tìm tên hoặc địa chỉ/i);
     fireEvent.change(searchInput, { target: { value: 'Thủ Đức' } });
 
+    expect(screen.queryByText('LOT-01')).not.toBeInTheDocument();
     expect(within(listbox).queryByRole('button', { name: /Bãi Trung Tâm/ })).not.toBeInTheDocument();
     const targetOption = within(listbox).getByRole('button', { name: /Bãi Công Nghệ/ });
     fireEvent.click(targetOption);
@@ -69,11 +70,98 @@ describe('LotSelectorCombobox', () => {
     const popup = container.querySelector('.right-0.left-auto');
     expect(popup).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText(/Tìm tên, mã hoặc địa chỉ/i);
+    const searchInput = screen.getByPlaceholderText(/Tìm tên hoặc địa chỉ/i);
     fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
     fireEvent.keyDown(searchInput, { key: 'Enter' });
 
     expect(onChange).toHaveBeenCalledWith('lot-2');
     expect(screen.queryByRole('listbox', { name: 'Chọn bãi' })).not.toBeInTheDocument();
+  });
+
+  it('handles outside click, Escape on root, ArrowUp/ArrowDown from closed state, inactive lot, and empty search results', () => {
+    const onChange = vi.fn();
+    render(
+      <div>
+        <div data-testid="outside">Outside</div>
+        <LotSelectorCombobox
+          lots={[
+            { id: 'lot-inactive', name: 'Bãi Đóng', code: 'INACT-1', isActive: false },
+            { id: 'lot-bare', name: 'Bãi Đơn Giản' },
+            { id: 'lot-3', name: 'Bãi 3', address: 'Quận 3' },
+            { id: 'lot-4', name: 'Bãi 4', code: 'L4', address: 'Quận 4' },
+          ]}
+          value="lot-inactive"
+          onChange={onChange}
+          allOptionLabel="Tất cả"
+        />
+      </div>
+    );
+
+    const trigger = screen.getByRole('button', { name: /Bãi Đóng/i });
+    expect(trigger).toHaveTextContent('INACT-1 · Ngừng hoạt động');
+
+    // Non-arrow key while closed is ignored
+    fireEvent.keyDown(trigger, { key: 'a' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    // ArrowDown while closed opens popup
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    // Escape on root element closes popup and focuses trigger
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    // ArrowUp while closed opens popup too
+    fireEvent.keyDown(trigger, { key: 'ArrowUp' });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    // Navigate with ArrowUp while open to highlight "Tất cả" (index 0)
+    fireEvent.keyDown(trigger, { key: 'ArrowUp' });
+    const allBtn = within(screen.getByRole('listbox')).getByRole('button', { name: 'Tất cả' });
+    fireEvent.click(allBtn);
+    expect(onChange).toHaveBeenCalledWith('all');
+
+    // Reopen via click, inside mousedown keeps open, outside mousedown closes
+    fireEvent.click(trigger);
+    fireEvent.mouseDown(trigger);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByTestId('outside'));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    // Toggle open and closed via button click
+    fireEvent.click(trigger);
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('handles unmatched value fallback and empty selectableIds on search with no allOptionLabel', () => {
+    const onChange = vi.fn();
+    render(<LotSelectorCombobox lots={SAMPLE_LOTS} value="missing-lot" onChange={onChange} />);
+
+    const trigger = screen.getByRole('button', { name: /Chọn bãi đỗ/i });
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+
+    const searchInput = screen.getByPlaceholderText(/Tìm tên, mã hoặc địa chỉ/i);
+    // Search by code match
+    fireEvent.change(searchInput, { target: { value: 'LOT-02' } });
+    expect(within(screen.getByRole('listbox')).getByRole('button', { name: /Bãi Ngoài Trời/i })).toBeInTheDocument();
+
+    // Search with zero matches -> selectableIds is empty
+    fireEvent.change(searchInput, { target: { value: 'zzz-no-match' } });
+    expect(screen.getByText('Không tìm thấy bãi đỗ phù hợp.')).toBeInTheDocument();
+    fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('supports Enter on trigger when fewer than 4 lots (no search box)', () => {
+    const onChange = vi.fn();
+    render(<LotSelectorCombobox lots={SAMPLE_LOTS.slice(0, 2)} value="missing" onChange={onChange} />);
+
+    const trigger = screen.getByRole('button', { name: /Chọn bãi đỗ/i });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledWith('lot-1');
   });
 });

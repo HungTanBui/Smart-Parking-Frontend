@@ -33,3 +33,6 @@ screenshot_*.png
 
 # JUnit output of test-coverage.bat
 test-results/
+
+# Local coverage reports from vitest
+coverage/

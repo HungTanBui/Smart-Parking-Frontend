@@ -229,4 +229,132 @@ describe('ShareVehicleModal (BR-VEH-03)', () => {
       expect(handleClose).toHaveBeenCalled();
     });
   });
+
+  it('handles null vehicle, Enter key check, custom onCheckRecipient errors, custom nickname, and onInvite failures', async () => {
+    const { container, unmount } = render(
+      <ShareVehicleModal isOpen onClose={vi.fn()} vehicle={null} onInvite={vi.fn()} />
+    );
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+
+    const onClose = vi.fn();
+    const onCheckRecipient = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false })
+      .mockRejectedValueOnce(new Error('Mất kết nối CSDL'))
+      .mockRejectedValueOnce({})
+      .mockResolvedValue({
+        success: true,
+        data: {
+          userId: 'usr-900',
+          email: 'wife@spacein.vn',
+          fullName: 'Trần Thị Vợ',
+          role: 'User',
+        },
+      });
+
+    let resolveInvite!: (val: { success: boolean; error?: string }) => void;
+    const onInvite = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: 'Tài khoản này đã được chia sẻ' })
+      .mockResolvedValueOnce({ success: false })
+      .mockRejectedValueOnce(new Error('Lỗi máy chủ'))
+      .mockRejectedValueOnce({})
+      .mockImplementationOnce(
+        () =>
+          new Promise((res) => {
+            resolveInvite = res;
+          })
+      );
+
+    render(
+      <ShareVehicleModal
+        isOpen
+        onClose={onClose}
+        vehicle={mockVehicle}
+        onInvite={onInvite}
+        onCheckRecipient={onCheckRecipient}
+      />
+    );
+
+    const emailInput = screen.getByPlaceholderText('VD: nguoidung@email.com');
+    const nameInput = screen.getByPlaceholderText(/Em trai, Vợ/i);
+    const submitBtn = screen.getByRole('button', { name: /Gửi lời mời chia sẻ/ });
+    const form = submitBtn.closest('form')!;
+
+    // Submit empty email
+    fireEvent.submit(form);
+    expect(screen.getByText('Vui lòng nhập địa chỉ email người nhận.')).toBeInTheDocument();
+
+    // Press Enter on empty email -> handleCheckUser empty check
+    fireEvent.keyDown(emailInput, { key: 'Enter' });
+    expect(
+      screen.getByText('Vui lòng nhập địa chỉ email người nhận để kiểm tra.')
+    ).toBeInTheDocument();
+
+    // Typing clears existing error; non-Enter key does nothing
+    fireEvent.change(emailInput, { target: { value: 'wife@spacein.vn' } });
+    expect(
+      screen.queryByText('Vui lòng nhập địa chỉ email người nhận để kiểm tra.')
+    ).not.toBeInTheDocument();
+    fireEvent.keyDown(emailInput, { key: 'a' });
+
+    // Pre-fill custom nickname so handleCheckUser keeps it instead of overwriting
+    fireEvent.change(nameInput, { target: { value: 'Vợ yêu' } });
+
+    // 1) onCheckRecipient returns { success: false } without error -> fallback message
+    fireEvent.keyDown(emailInput, { key: 'Enter' });
+    expect(
+      await screen.findByText('Không tìm thấy người dùng với email này trong hệ thống.')
+    ).toBeInTheDocument();
+
+    // 2) onCheckRecipient throws Error
+    fireEvent.keyDown(emailInput, { key: 'Enter' });
+    expect(await screen.findByText('Mất kết nối CSDL')).toBeInTheDocument();
+
+    // 3) onCheckRecipient throws non-Error object -> fallback message
+    fireEvent.keyDown(emailInput, { key: 'Enter' });
+    expect(
+      await screen.findByText('Không thể kiểm tra người dùng. Vui lòng thử lại.')
+    ).toBeInTheDocument();
+
+    // 4) onCheckRecipient succeeds -> verifiedUser set, custom nickname preserved
+    fireEvent.keyDown(emailInput, { key: 'Enter' });
+    expect(await screen.findByText('Trần Thị Vợ')).toBeInTheDocument();
+    expect((nameInput as HTMLInputElement).value).toBe('Vợ yêu');
+
+    // Pressing Enter again when verifiedUser is already present skips handleCheckUser
+    fireEvent.keyDown(emailInput, { key: 'Enter' });
+    expect(onCheckRecipient).toHaveBeenCalledTimes(4);
+
+    // Submit 1: onInvite returns { success: false, error } (reuses verifiedUser without re-checking)
+    fireEvent.submit(form);
+    expect(await screen.findByText('Tài khoản này đã được chia sẻ')).toBeInTheDocument();
+    expect(onCheckRecipient).toHaveBeenCalledTimes(4);
+
+    // Submit 2: onInvite returns { success: false } -> fallback error
+    fireEvent.submit(form);
+    expect(await screen.findByText('Không thể chia sẻ xe. Vui lòng thử lại.')).toBeInTheDocument();
+
+    // Submit 3: onInvite rejects with Error
+    fireEvent.submit(form);
+    expect(await screen.findByText('Lỗi máy chủ')).toBeInTheDocument();
+
+    // Submit 4: onInvite rejects with {} -> fallback error
+    fireEvent.submit(form);
+    expect(await screen.findByText('Có lỗi xảy ra khi gửi lời mời chia sẻ.')).toBeInTheDocument();
+
+    // Submit 5: pending submission blocks close, then succeeds
+    fireEvent.submit(form);
+    expect(screen.getByText('Đang gửi lời mời...')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Đóng modal'));
+    expect(onClose).not.toHaveBeenCalled();
+
+    resolveInvite({ success: true });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+
+    // Clicking Hủy when idle calls onClose
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });

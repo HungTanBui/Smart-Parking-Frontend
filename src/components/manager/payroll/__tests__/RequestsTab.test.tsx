@@ -215,4 +215,36 @@ describe('RequestsTab', () => {
     expect(await within(dialog).findByText('Không đủ điều kiện duyệt đơn.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Đơn nghỉ' })).toBeInTheDocument();
   });
+
+  it('validates empty reject note, handles getLeaveImpact failure and unknown candidate name, and closes dialog', async () => {
+    vi.spyOn(PayrollService, 'getLeaveImpact').mockRejectedValueOnce(new Error('network'));
+    setup();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xử lý đơn nghỉ của Nguyễn An' }));
+    const dialog = screen.getByRole('dialog', { name: 'Đơn nghỉ' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Từ chối' }));
+    expect(await within(dialog).findByText('Vui lòng nhập lý do từ chối.')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    vi.spyOn(PayrollService, 'getLeaveImpact').mockResolvedValueOnce([
+      {
+        assignmentId: 'a-1',
+        shiftId: 's-1',
+        shiftName: 'Sáng',
+        workDate: '2026-11-25',
+        startsAt: '2026-11-24T23:00:00Z',
+        endsAt: '2026-11-25T07:00:00Z',
+        positionName: 'Cổng',
+      },
+    ]);
+    vi.spyOn(ShiftService, 'getReplacements').mockResolvedValueOnce([
+      { staffUserId: 'u-x', fullName: null as any, available: true, reason: null },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Xử lý đơn nghỉ của Nguyễn An' }));
+    const dialog2 = screen.getByRole('dialog', { name: 'Đơn nghỉ' });
+    expect(await within(dialog2).findByRole('option', { name: 'Không rõ tên' })).toBeInTheDocument();
+    fireEvent.click(within(dialog2).getByRole('button', { name: 'Đóng' }));
+  });
 });

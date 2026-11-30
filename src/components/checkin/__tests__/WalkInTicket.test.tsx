@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WalkInTicketDialog, WalkInTicketPanel, printTicket, ticketPrintHtml, ticketPriceLines } from '../WalkInTicket';
 import { checkinService, type ParkingSessionSummary, type SessionTicket } from '@/services/api/checkin.service';
 import { ApiError } from '@/services/api/apiClient';
@@ -182,6 +182,51 @@ describe('WalkInTicket', () => {
       expect(screen.getByRole('button', { name: /Vé xe vãng lai \(2\)/ })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Xem và in lại vé của xe 30A-111.11' }));
       expect(onOpenTicket).toHaveBeenCalledWith('s-2');
+    });
+
+    it('handles fallback lot name on card, non-Error rejection, unmounted dialog promises, and empty form submit', async () => {
+      vi.spyOn(checkinService, 'getSessionTicket')
+        .mockResolvedValueOnce(ticket({ parkingLotName: null }))
+        .mockRejectedValueOnce({});
+
+      const first = render(<WalkInTicketDialog sessionId="s-null-lot" onClose={vi.fn()} />);
+      expect(await screen.findByText('SPACEIN')).toBeInTheDocument();
+      first.unmount();
+
+      const second = render(<WalkInTicketDialog sessionId="s-non-err" onClose={vi.fn()} />);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Không lấy được vé gửi xe.');
+      second.unmount();
+
+      // Unmount before resolution and before rejection
+      let resolveLate!: (t: SessionTicket) => void;
+      let rejectLate!: (e: Error) => void;
+      vi.spyOn(checkinService, 'getSessionTicket')
+        .mockReturnValueOnce(new Promise((r) => { resolveLate = r; }))
+        .mockReturnValueOnce(new Promise((_, r) => { rejectLate = r; }));
+
+      const u1Close = vi.fn();
+      const u1 = render(<WalkInTicketDialog sessionId="s-u1" onlyWalkIn onClose={u1Close} />);
+      u1.unmount();
+      await act(async () => {
+        resolveLate(ticket({ ticketType: 'Vé tháng' }));
+      });
+      expect(u1Close).not.toHaveBeenCalled();
+      expect(u1.container).toBeEmptyDOMElement();
+
+      const u2Close = vi.fn();
+      const u2 = render(<WalkInTicketDialog sessionId="s-u2" onClose={u2Close} />);
+      u2.unmount();
+      await act(async () => {
+        rejectLate(new Error('late'));
+      });
+      expect(u2Close).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      // Direct submit with blank input does not call lookupActiveSessionByTicket
+      const lookupSpy = vi.spyOn(checkinService, 'lookupActiveSessionByTicket');
+      renderPanel();
+      fireEvent.submit(screen.getByRole('search', { name: 'Tìm xe theo số vé' }));
+      expect(lookupSpy).not.toHaveBeenCalled();
     });
   });
 });

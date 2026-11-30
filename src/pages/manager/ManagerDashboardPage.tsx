@@ -2,12 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
-  ChevronDown,
-  ChevronUp,
+  Building2,
   Clock,
   CreditCard,
   FileSpreadsheet,
-  LayoutDashboard,
   Tag,
   Timer,
   Wallet,
@@ -21,12 +19,12 @@ import {
   Meter,
   PairedBarChart,
   PairedLineChart,
+  PieChart,
   StackedBar,
   type Segment,
 } from '@/components/manager/DashboardCharts';
 import DashboardExportDialog, { type DashboardExportSelection } from '@/components/manager/DashboardExportDialog';
 import DashboardTransactionTable from '@/components/manager/DashboardTransactionTable';
-import LotSelectorCombobox from '@/components/manager/LotSelectorCombobox';
 import MonthPickerButton from '@/components/manager/MonthPickerButton';
 import { useVizColors, type VizColors } from '@/components/manager/vizColors';
 import {
@@ -42,6 +40,7 @@ import {
   monthRange,
   paymentMethodLabel,
   slotTypeLabel,
+  todayVn,
 } from '@/components/manager/dashboardData';
 import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 import type { LotSlotCounts } from '@/domain/entities/parking-lot.entity';
@@ -153,7 +152,7 @@ const methodBarColor = (method: string, c: VizColors): string => {
     case 'PayOs':
       return c.s2;
     case 'Vnpay':
-      return '#6366f1';
+      return 'var(--tertiary, var(--status-info))';
     case 'Cash':
       return c.reserved;
     default:
@@ -161,14 +160,10 @@ const methodBarColor = (method: string, c: VizColors): string => {
   }
 };
 
-/** Trạng thái và callback điều khiển mục Lịch sử giao dịch mở rộng (phân trang). */
+/** Trạng thái và callback điều khiển phân trang Lịch sử giao dịch ngay trong card. */
 interface TransactionHistoryControlsProps {
-  /** Đang mở rộng mục Lịch sử giao dịch bên dưới hay đang thu gọn. */
-  expanded: boolean;
-  /** Trang hiện tại của bảng giao dịch mở rộng (bắt đầu từ 1). */
+  /** Trang hiện tại của bảng giao dịch (bắt đầu từ 1). */
   page: number;
-  /** Đóng/mở mục Lịch sử giao dịch mở rộng. */
-  onToggleExpanded: () => void;
   /** Chuyển sang số trang mới trong bảng phân trang. */
   onChangePage: (page: number) => void;
 }
@@ -199,7 +194,9 @@ const DashboardBody: React.FC<{
   const hasUnavailable = d.floors.some((f) => f.unavailable > 0);
   const rev = d.revenue;
   const totalMethodAmount = rev ? rev.byMethod.reduce((sum, m) => sum + Math.max(0, m.amount), 0) : 0;
-  const latestPayments = rev ? rev.recentPayments.slice(0, 5) : [];
+  const todayStr = todayVn();
+  const todayDisplay = todayStr.split('-').reverse().join('/');
+  const monthStartDisplay = `01/${todayStr.slice(5, 7)}/${todayStr.slice(0, 4)}`;
   const expandedTotalCount = rev ? rev.recentPayments.length : 0;
   const expandedTotalPages = Math.max(1, Math.ceil(expandedTotalCount / TRANSACTIONS_PAGE_SIZE));
   const safeTxPage = Math.min(Math.max(1, txControls.page), expandedTotalPages);
@@ -209,6 +206,68 @@ const DashboardBody: React.FC<{
 
   return (
     <>
+      {/* Dải chỉ số vận hành & doanh thu trực tiếp ở trên cùng */}
+      <section aria-label="Tổng quan vận hành hôm nay" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+          <div className="text-xs text-[var(--text-muted)] font-medium">Lấp đầy hiện tại</div>
+          <div className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1 tabular-nums">
+            {formatPercent(o.occupancyRate)}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+            {formatNumber(o.occupied)} đỗ · {formatNumber(o.reserved)} đặt trước
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+          <div className="text-xs text-[var(--text-muted)] font-medium">Chỗ trống khả dụng</div>
+          <div className="text-lg sm:text-xl font-bold text-[var(--primary)] mt-1 tabular-nums">
+            {formatNumber(o.available)}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+            Trên tổng {formatNumber(o.total)} ô đỗ
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+          <div className="text-xs text-[var(--text-muted)] font-medium">Lưu lượng trong kỳ</div>
+          <div className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1 tabular-nums">
+            {formatNumber(d.checkIns)} / {formatNumber(d.checkOuts)}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+            Lượt vào / lượt ra
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+          <div className="text-xs text-[var(--text-muted)] font-medium">Tổng doanh thu</div>
+          <div className="text-lg sm:text-xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+            {rev ? formatVnd(rev.totalRevenue) : '–'}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+            {rev
+              ? rev.totalRefunded > 0
+                ? `Đã hoàn ${formatVnd(rev.totalRefunded)}`
+                : `${formatNumber(rev.totalTransactions)} giao dịch hoàn tất`
+              : 'Chờ dữ liệu'}
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+          <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu tháng này</div>
+          <div className="text-lg sm:text-xl font-bold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
+            {rev ? formatVnd(rev.monthlyRevenue) : '–'}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+            Từ {monthStartDisplay} đến {todayDisplay}
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+          <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu hôm nay</div>
+          <div className="text-lg sm:text-xl font-bold text-black dark:text-white mt-1 tabular-nums">
+            {rev ? formatVnd(rev.dailyRevenue) : '–'}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+            Ngày {todayDisplay}
+          </div>
+        </div>
+      </section>
+
       {/* Hàng 1: Lưu lượng vào / ra + header thiết kế lại + bộ lọc ngày tích hợp + 2 thẻ chỉ số inline */}
       <Card className="p-4 sm:p-5 flex flex-col gap-4">
         <div className="flex flex-col gap-3.5 pb-4 border-b border-[var(--border-main)]">
@@ -401,10 +460,10 @@ const DashboardBody: React.FC<{
         </Panel>
       </div>
 
-      {/* Hàng 3: Doanh thu & danh sách giao dịch + Phương thức thanh toán + Bảng giá thu gọn */}
+      {/* Hàng 3: Lịch sử giao dịch + Phương thức thanh toán + Bảng giá thu gọn */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <Panel
-          title="Doanh thu & thanh toán"
+          title="Lịch sử giao dịch"
           className="xl:col-span-8"
           right={
             rev && (
@@ -416,74 +475,24 @@ const DashboardBody: React.FC<{
         >
           {rev ? (
             <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-xl border border-[var(--border-accent)] bg-[var(--primary-soft)]/50">
-                  <div className="text-xs text-[var(--text-muted)] font-medium">Tổng doanh thu</div>
-                  <div className="text-xl sm:text-2xl font-bold text-[var(--primary)] mt-1 tabular-nums">
-                    {formatVnd(rev.totalRevenue)}
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)] mt-1 tabular-nums">
-                    {rev.totalRefunded > 0
-                      ? `Đã hoàn ${formatVnd(rev.totalRefunded)}`
-                      : `${formatNumber(rev.totalTransactions)} giao dịch hoàn tất`}
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/60">
-                  <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu tháng này</div>
-                  <div className="text-xl sm:text-2xl font-bold mt-1 tabular-nums">
-                    {formatVnd(rev.monthlyRevenue)}
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)] mt-1">Theo lịch Việt Nam (UTC+7)</div>
-                </div>
-
-                <div className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/60">
-                  <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu hôm nay</div>
-                  <div className="text-xl sm:text-2xl font-bold mt-1 tabular-nums">
-                    {formatVnd(rev.dailyRevenue)}
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)] mt-1">Tính từ 00:00 (UTC+7)</div>
-                </div>
-              </div>
-
-              {rev.recentPayments.length === 0 ? (
+              {pagedPayments.length === 0 ? (
                 <div className="p-8 rounded-xl border border-dashed border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
                   Chưa có giao dịch thanh toán nào được ghi nhận tại bãi này.
                 </div>
               ) : (
-                <>
-                  <DashboardTransactionTable payments={latestPayments} variant="compact" />
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--text-muted)]">
-                    <span>
-                      Hiển thị{' '}
-                      <strong className="text-[var(--text-main)] tabular-nums">{latestPayments.length}</strong>{' '}
-                      giao dịch gần nhất
-                      {rev.totalTransactions > latestPayments.length && (
-                        <>
-                          {' '}
-                          / <span className="tabular-nums">{formatNumber(rev.totalTransactions)}</span> giao dịch
-                        </>
-                      )}
-                    </span>
-                    <SecondaryButton
-                      onClick={txControls.onToggleExpanded}
-                      aria-expanded={txControls.expanded}
-                      className="h-8 px-3 text-xs"
-                    >
-                      {txControls.expanded ? (
-                        <>
-                          Thu gọn
-                          <ChevronUp size={14} aria-hidden="true" />
-                        </>
-                      ) : (
-                        <>
-                          Xem thêm
-                          <ChevronDown size={14} aria-hidden="true" />
-                        </>
-                      )}
-                    </SecondaryButton>
+                <div className="flex flex-col">
+                  <DashboardTransactionTable payments={pagedPayments} variant="expanded" />
+                  <div className="mt-3 rounded-xl border border-[var(--border-main)] overflow-hidden">
+                    <Pagination
+                      page={safeTxPage}
+                      totalPages={expandedTotalPages}
+                      totalCount={expandedTotalCount}
+                      pageSize={TRANSACTIONS_PAGE_SIZE}
+                      unitLabel="giao dịch"
+                      onChange={txControls.onChangePage}
+                    />
                   </div>
-                </>
+                </div>
               )}
             </div>
           ) : (
@@ -506,32 +515,45 @@ const DashboardBody: React.FC<{
             right={<CreditCard size={15} className="text-[var(--text-muted)]" aria-hidden="true" />}
           >
             {rev ? (
-              <ul className="space-y-3">
-                {rev.byMethod.map((m) => {
-                  const pct = totalMethodAmount > 0 ? Math.round((Math.max(0, m.amount) / totalMethodAmount) * 100) : 0;
-                  const barColor = methodBarColor(m.method, c);
-                  return (
-                    <li key={m.method}>
-                      <div className="flex items-center justify-between gap-2 text-xs mb-1">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
-                          <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: barColor }} aria-hidden="true" />
-                          <span>{paymentMethodLabel(m.method)}</span>
-                          <span className="text-[11px] font-normal text-[var(--text-muted)] tabular-nums">
-                            ({formatNumber(m.count)} GD · {pct}%)
+              <div className="space-y-4">
+                <PieChart
+                  ariaLabel={`Phương thức thanh toán tổng thu ${formatVnd(totalMethodAmount)}`}
+                  segments={rev.byMethod.map((m) => ({
+                    key: m.method,
+                    label: paymentMethodLabel(m.method),
+                    value: Math.max(0, m.amount),
+                    color: methodBarColor(m.method, c),
+                  }))}
+                  valueFormatter={formatVnd}
+                  surface={c.surface}
+                />
+                <ul className="space-y-3">
+                  {rev.byMethod.map((m) => {
+                    const pct = totalMethodAmount > 0 ? Math.round((Math.max(0, m.amount) / totalMethodAmount) * 100) : 0;
+                    const barColor = methodBarColor(m.method, c);
+                    return (
+                      <li key={m.method}>
+                        <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
+                            <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: barColor }} aria-hidden="true" />
+                            <span>{paymentMethodLabel(m.method)}</span>
+                            <span className="text-[11px] font-normal text-[var(--text-muted)] tabular-nums">
+                              ({formatNumber(m.count)} GD · {pct}%)
+                            </span>
                           </span>
-                        </span>
-                        <span className="font-bold tabular-nums">{formatVnd(m.amount)}</span>
-                      </div>
-                      <Meter
-                        value={Math.max(0, m.amount)}
-                        total={totalMethodAmount}
-                        color={barColor}
-                        label={`${paymentMethodLabel(m.method)}: ${formatVnd(m.amount)}`}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
+                          <span className="font-bold tabular-nums">{formatVnd(m.amount)}</span>
+                        </div>
+                        <Meter
+                          value={Math.max(0, m.amount)}
+                          total={totalMethodAmount}
+                          color={barColor}
+                          label={`${paymentMethodLabel(m.method)}: ${formatVnd(m.amount)}`}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ) : (
               <p className="text-xs text-[var(--text-muted)]">{d.revenueNote}</p>
             )}
@@ -583,46 +605,6 @@ const DashboardBody: React.FC<{
           </Panel>
         </div>
       </div>
-
-      {/* Hàng 4: Mục mở rộng toàn bộ lịch sử giao dịch kèm phân trang (tối đa 7 giao dịch/trang) */}
-      {rev && txControls.expanded && (
-        <div id="manager-transactions-history">
-          <Panel
-            title="Lịch sử giao dịch"
-            right={
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] tabular-nums">
-                  {formatNumber(expandedTotalCount)} giao dịch
-                </span>
-                <SecondaryButton onClick={txControls.onToggleExpanded} className="h-8 px-3 text-xs">
-                  Thu gọn
-                  <ChevronUp size={14} aria-hidden="true" />
-                </SecondaryButton>
-              </div>
-            }
-          >
-            {pagedPayments.length === 0 ? (
-              <div className="p-8 rounded-xl border border-dashed border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
-                Chưa có giao dịch thanh toán nào được ghi nhận tại bãi này.
-              </div>
-            ) : (
-              <div className="flex flex-col">
-                <DashboardTransactionTable payments={pagedPayments} variant="expanded" />
-                <div className="mt-3 rounded-xl border border-[var(--border-main)] overflow-hidden">
-                  <Pagination
-                    page={safeTxPage}
-                    totalPages={expandedTotalPages}
-                    totalCount={expandedTotalCount}
-                    pageSize={TRANSACTIONS_PAGE_SIZE}
-                    unitLabel="giao dịch"
-                    onChange={txControls.onChangePage}
-                  />
-                </div>
-              </div>
-            )}
-          </Panel>
-        </div>
-      )}
     </>
   );
 };
@@ -633,17 +615,17 @@ export const ManagerDashboardPage: React.FC = () => {
   const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
   const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
 
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const lotsQuery = useApiQuery(isUnauthorizedLoggedIn ? null : [], fetchMyLots, 0, 'Không tải được danh sách bãi.');
   const lots = useMemo(() => lotsQuery.data?.items ?? [], [lotsQuery.data]);
 
   const lotParam = searchParams.get('lotId');
-  const lotId = lots.some((l) => l.id === lotParam) ? lotParam : lots[0]?.id ?? null;
+  const activeLot = lots.find((l) => l.id === lotParam) ?? lots[0] ?? null;
+  const lotId = activeLot?.id ?? null;
 
   const [filterMode, setFilterMode] = useState<TrafficFilterMode>('7d');
   const [selectedMonth, setSelectedMonth] = useState(() => currentMonthVn());
   const [range, setRange] = useState(() => lastDaysRange(7));
-  const [showAllTransactions, setShowAllTransactions] = useState(false);
   const [txPage, setTxPage] = useState(1);
 
   const [dashboard, setDashboard] = useState<LotDashboard | null>(null);
@@ -651,7 +633,6 @@ export const ManagerDashboardPage: React.FC = () => {
   const [trafficLoading, setTrafficLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | undefined>();
   const [trafficError, setTrafficError] = useState<string | undefined>();
-  const [realtimeConnected, setRealtimeConnected] = useState(() => SignalRService.isConnected());
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | undefined>();
@@ -797,14 +778,12 @@ export const ManagerDashboardPage: React.FC = () => {
 
     const unsubReconnect = SignalRService.onReconnected(() => {
       if (!active) return;
-      setRealtimeConnected(true);
       void SignalRService.joinLotGroup(lotId);
       scheduleRealtimeRefresh();
     });
 
     void SignalRService.startConnection().then((conn) => {
       if (!active || !conn) return;
-      setRealtimeConnected(true);
       void SignalRService.joinLotGroup(lotId);
     });
 
@@ -873,19 +852,6 @@ export const ManagerDashboardPage: React.FC = () => {
     setRange(monthRange(month));
   };
 
-  /** Bật/tắt mục Lịch sử giao dịch mở rộng bên dưới và cuộn tới đầu bảng khi mở. */
-  const handleToggleShowAllTransactions = () => {
-    if (showAllTransactions) {
-      setShowAllTransactions(false);
-      return;
-    }
-    setShowAllTransactions(true);
-    setTxPage(1);
-    window.requestAnimationFrame(() => {
-      document.getElementById('manager-transactions-history')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    });
-  };
-
   /** Tải tệp Excel (.xlsx) Báo Cáo Doanh Thu theo lựa chọn từ hộp thoại. */
   const handleExportExcel = async (selection: DashboardExportSelection) => {
     if (!activeDashboard || exporting) return;
@@ -912,46 +878,20 @@ export const ManagerDashboardPage: React.FC = () => {
       <AdminHeader activeTab="overview" />
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <LayoutDashboard size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Tổng quan</h1>
-                {realtimeConnected && lotId && (
-                  <span
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
-                    title="Tự động cập nhật trực tiếp qua SignalR (ngoại trừ bảng giá)"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
-                    Trực tiếp
-                  </span>
-                )}
-              </div>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                Theo dõi lưu lượng vào ra, tình trạng chỗ đỗ và doanh thu của bãi xe.
-              </p>
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Tổng quan</h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+              Theo dõi lưu lượng vào ra, tình trạng chỗ đỗ và doanh thu của bãi xe.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {lots.length > 0 && (
-              <LotSelectorCombobox
-                lots={lots}
-                value={lotId ?? ''}
-                align="right"
-                onChange={(nextId) => {
-                  setShowAllTransactions(false);
-                  setTxPage(1);
-                  setSearchParams({ lotId: nextId }, { replace: true });
-                }}
-                className="w-full sm:w-[260px]"
-              />
+          <div className="flex flex-wrap items-center gap-2.5">
+            {(activeLot?.name || activeDashboard?.lotName) && (
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs sm:text-sm font-semibold text-[var(--text-main)] shadow-2xs">
+                <Building2 size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+                <span>{activeLot?.name ?? activeDashboard?.lotName}</span>
+              </div>
             )}
             <SecondaryButton
               onClick={() => {
@@ -989,9 +929,7 @@ export const ManagerDashboardPage: React.FC = () => {
                 onChangeMonth: handleChangeMonth,
               }}
               txControls={{
-                expanded: showAllTransactions,
                 page: txPage,
-                onToggleExpanded: handleToggleShowAllTransactions,
                 onChangePage: setTxPage,
               }}
             />

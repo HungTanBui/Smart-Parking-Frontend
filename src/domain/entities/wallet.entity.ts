@@ -187,4 +187,35 @@ export interface PointTransaction {
   balanceAfter: number;
 }
 
+export type LoyaltyVoucherTierKey = 'VOUCHER_5K' | 'VOUCHER_10K' | 'VOUCHER_20K';
+export type LoyaltyVoucherStatus = 'available' | 'used' | 'expired';
+
+export interface RedeemedVoucher {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  discountAmount: number;
+  minOrderAmount: number;
+  pointsCost: number;
+  status: LoyaltyVoucherStatus;
+  expiresAt: string;
+  usedAt?: string | null;
+  createdAt: string;
+}
+
+export interface LoyaltyVoucherPackage {
+  tierKey: LoyaltyVoucherTierKey;
+  codePrefix: string;
+  pointsCost: number;
+  discountAmount: number;
+  minOrderAmount: number;
+  validityDays: number;
+  title: string;
+  description: string;
+  valueText: string;
+  minOrderText: string;
+  badge: string;
+}
+
 

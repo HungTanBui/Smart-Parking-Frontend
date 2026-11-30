@@ -292,12 +292,12 @@ describe('BookingPage peak pricing review fixes', () => {
   });
 
   // SEC-PEAK-03
-  it('states the included peak surcharge right under the step 2 total while the details stay collapsed', async () => {
+  it('states the included peak surcharge right under the step 2 total while keeping the breakdown visible', async () => {
     vi.spyOn(bookingService, 'getReservationQuote').mockResolvedValue(quote());
 
     await goToPaymentStep('48.000 VND');
 
-    expect(detailsBox()).toHaveClass('hidden');
+    expect(detailsBox()).not.toHaveClass('hidden');
     expect(screen.getByTestId('booking-payment-peak-included')).toHaveTextContent(
       /^Đã gồm phụ thu giờ cao điểm \+8\.000 VND$/
     );

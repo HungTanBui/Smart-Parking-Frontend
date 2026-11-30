@@ -518,4 +518,66 @@ describe('LotPricingPanel', () => {
     expect(screen.getByText('Chỉ chủ bãi được đổi giá và xem lịch sử phiên bản.')).toBeInTheDocument();
     expect(ParkingLotService.getPricingHistory).not.toHaveBeenCalled();
   });
+
+  it('handles cancel edit, empty/invalid field & overnight inputs, missing schedule date, unchanged history diff, and fallback errors', async () => {
+    // History with two identical versions + missing peakMultiplier fallback
+    const legacyPolicy = policy({ peakMultiplier: undefined });
+    vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValueOnce(legacyPolicy);
+    vi.spyOn(ParkingLotService, 'getPricingHistory').mockResolvedValueOnce([
+      policy({ id: 'p2', version: 2, peakMultiplier: undefined }),
+      policy({ id: 'p1', version: 1, isCurrent: false, peakMultiplier: undefined }),
+    ]);
+
+    const update = vi
+      .spyOn(ParkingLotService, 'updatePricing')
+      .mockRejectedValueOnce(new Error('Network failure'))
+      .mockResolvedValueOnce(null as unknown as LotPricingPolicy);
+
+    render(<LotPricingPanel lotId="L" />);
+
+    // Open v2 detail -> 0 changed items against v1
+    fireEvent.click(within(await screen.findByTestId('pricing-version-2')).getByRole('button', { name: /xem chi tiết phiên bản 2/i }));
+    expect(screen.getByTestId('pricing-version-detail-2')).toHaveTextContent('Giữ nguyên mọi mục so với phiên bản 1.');
+
+    // Start edit & cancel edit
+    fireEvent.click(screen.getByRole('button', { name: /Đổi giá/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Hủy/ }));
+    expect(screen.queryByRole('form', { name: 'Đổi giá' })).not.toBeInTheDocument();
+
+    // Re-open edit and test empty, non-numeric, general minutes range, invalid overnight times, and blank scheduled date
+    fireEvent.click(screen.getByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Miễn phí \(phút\)/), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText(/Làm tròn \(phút\)/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/Giá mỗi giờ tiếp theo/), { target: { value: 'abc' } });
+    fireEvent.change(screen.getByLabelText(/Hệ số giờ cao điểm/), { target: { value: 'xyz' } });
+    fireEvent.change(screen.getByLabelText(/Qua đêm từ/), { target: { value: '25:00' } });
+    fireEvent.change(screen.getByLabelText(/Qua đêm đến/), { target: { value: 'bad' } });
+    fireEvent.change(within(screen.getByRole('group', { name: 'Khung giờ 1' })).getByLabelText('Từ'), { target: { value: 'bad' } });
+    fireEvent.click(screen.getByLabelText('Áp dụng ngay'));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+
+    expect(await screen.findByText('Số phút phải từ 1 đến 1440.')).toBeInTheDocument();
+    expect(screen.getAllByText('Vui lòng nhập số hợp lệ.').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText('Giờ phải có dạng HH:mm, ví dụ 22:00.')).toBeInTheDocument();
+    expect(screen.getByText('Giờ phải có dạng HH:mm, ví dụ 06:00.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng chọn thời điểm áp dụng.')).toBeInTheDocument();
+
+    // Fix inputs & test non-ApiError rejection + null response notice
+    fireEvent.click(screen.getByRole('button', { name: /Hủy/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Đổi giá/ }));
+    fireEvent.change(screen.getByLabelText(/Giá mỗi giờ tiếp theo/), { target: { value: '15000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+    expect(await screen.findByText('Không lưu được bảng giá. Vui lòng thử lại.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Lưu phiên bản mới/ }));
+    expect(await screen.findByText('Đã lưu bảng giá mới.')).toBeInTheDocument();
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows empty error message when current pricing fails to load', async () => {
+    vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValueOnce(null);
+    vi.spyOn(ParkingLotService, 'getPricingHistory').mockResolvedValueOnce([]);
+    render(<LotPricingPanel lotId="missing" />);
+    expect(await screen.findByText('Không tải được bảng giá của bãi này.')).toBeInTheDocument();
+  });
 });

@@ -72,5 +72,31 @@ describe('ActionBar (Check-in / Check-out Confirm Button)', () => {
       />
     );
     expect(button).toBeDisabled();
+
+    rerender(
+      <ActionBar
+        mode="checkin"
+        uiState="success"
+        canConfirm={true}
+        isSubmitting={true}
+        confirmLabelOverride="Cho phép vào sớm"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: /Đang lưu.../i })).toBeDisabled();
+
+    rerender(
+      <ActionBar
+        mode="checkin"
+        uiState="success"
+        canConfirm={true}
+        isSubmitting={false}
+        confirmLabelOverride="Cho phép vào sớm"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: /Cho phép vào sớm/i })).toBeEnabled();
   });
 });

@@ -96,3 +96,27 @@ it('removes past dates after a server error', async () => {
     vi.useRealTimers();
   }
 });
+
+it('validates missing staff, changes position, and renders break labels & unknown staff name', () => {
+  const { unmount } = render(<AssignShiftsDialog {...base} staff={[]} />);
+  fireEvent.submit(document.getElementById('assign-shifts-form')!);
+  expect(screen.getByText('Vui lòng chọn nhân viên.')).toBeInTheDocument();
+  unmount();
+
+  render(
+    <AssignShiftsDialog
+      {...base}
+      shifts={[{ ...shift, breakStartTime: '09:45', breakEndTime: '10:15' }]}
+      staff={[{ staffUserId: 'u1', fullName: null as any }]}
+      positions={[
+        { id: 'p1', name: 'Cổng', sortOrder: 10, isActive: true },
+        { id: 'p2', name: 'Làn B', sortOrder: 20, isActive: true },
+      ]}
+    />,
+  );
+  expect(screen.getByRole('option', { name: /nghỉ 09:45–10:15/ })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Không rõ tên' })).toBeInTheDocument();
+  const posSelect = screen.getByLabelText(/Vị trí/);
+  fireEvent.change(posSelect, { target: { value: 'p2' } });
+  expect(posSelect).toHaveValue('p2');
+});

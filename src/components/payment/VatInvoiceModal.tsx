@@ -55,6 +55,8 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
   const [invoice, setInvoice] = useState<VatInvoiceDto | null>(initialVatInvoice);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isResendingEmail, setIsResendingEmail] = useState<boolean>(false);
+  const [resendCooldown, setResendCooldown] = useState<number>(0);
   const [copied, setCopied] = useState<boolean>(false);
 
   const [invoiceType, setInvoiceType] = useState<VatInvoiceType>(
@@ -95,6 +97,14 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
         setIsLoading(false);
       });
   }, [isOpen, paymentId, initialVatInvoice]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   if (!isOpen) return null;
 
@@ -216,6 +226,25 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
     setCopied(true);
     toast.success('Đã sao chép ký hiệu và số hóa đơn');
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleResendEmail = async () => {
+    if (isResendingEmail || resendCooldown > 0 || !invoice) return;
+    setIsResendingEmail(true);
+    try {
+      const res = await paymentService.resendVatInvoiceEmail(paymentId);
+      if (res.success) {
+        toast.success(`Đã gửi lại hóa đơn VAT tới ${invoice.buyerEmail}`);
+        setResendCooldown(60);
+      } else {
+        toast.error(res.message || 'Không thể gửi lại email hóa đơn VAT.');
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error && err.message ? err.message : 'Không thể gửi lại email hóa đơn VAT.';
+      toast.error(msg);
+    } finally {
+      setIsResendingEmail(false);
+    }
   };
 
   const formatCurrency = (val?: number) => {
@@ -444,11 +473,11 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
               </div>
 
               {/* Actions */}
-              <div className="flex items-center gap-3 pt-2 print:hidden">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 pt-2 print:hidden">
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="flex-1 py-3 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="flex-1 py-3 px-3 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Printer size={16} />
                   <span>{isIndividualView ? 'In phiếu VAT' : 'In hóa đơn A4'}</span>
@@ -456,8 +485,27 @@ export const VatInvoiceModal: React.FC<VatInvoiceModalProps> = ({
 
                 <button
                   type="button"
+                  onClick={handleResendEmail}
+                  disabled={isResendingEmail || resendCooldown > 0}
+                  className="flex-1 py-3 px-3 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isResendingEmail ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>Đang gửi...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mail size={16} />
+                      <span>{resendCooldown > 0 ? `Gửi lại email (${resendCooldown}s)` : 'Gửi lại email'}</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
                   onClick={onClose}
-                  className="flex-1 py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
+                  className="flex-1 py-3 px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--primary-glow)] cursor-pointer"
                 >
                   <span>Hoàn tất</span>
                 </button>

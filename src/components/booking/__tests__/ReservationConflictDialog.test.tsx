@@ -51,8 +51,32 @@ describe('ReservationConflictDialog', () => {
 
   it('does not close on Escape while the cancel is in flight', () => {
     const h = renderDialog(base, true);
+    expect(screen.getByRole('button', { name: 'Đang huỷ…' })).toBeDisabled();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(h.onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes on Escape or Giữ vé cũ when not busy, and renders unpaid status, missing lot name, and error alert', () => {
+    const handlers = { onCancelAndRebook: vi.fn(), onViewHistory: vi.fn(), onClose: vi.fn() };
+    render(
+      <ReservationConflictDialog
+        conflict={{ ...base, status: 'Pending', parkingLotName: null }}
+        busy={false}
+        error="Không thể huỷ vé cũ lúc này"
+        {...handlers}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Xe đã có lượt đặt trùng giờ' });
+    expect(dialog).toHaveTextContent('chưa thanh toán');
+    expect(dialog).not.toHaveTextContent('tại Bãi A');
+    expect(screen.getByRole('alert')).toHaveTextContent('Không thể huỷ vé cũ lúc này');
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(handlers.onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Giữ vé cũ' }));
+    expect(handlers.onClose).toHaveBeenCalledTimes(2);
   });
 
   it('accepts only server data shaped like a blocking booking', () => {

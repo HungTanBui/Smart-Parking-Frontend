@@ -79,3 +79,50 @@ it('closes the edit and stop dialogs without saving', async () => {
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Hủy$/ }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it('renders break variants, non-hour durations, inactive status, and pagination', async () => {
+  const manyShifts: Shift[] = [
+    {
+      ...shift,
+      id: 's1',
+      name: 'Ca lẻ',
+      startTime: '06:00',
+      endTime: '14:30',
+      breakMinutes: 30,
+      breakStartTime: null,
+      breakEndTime: null,
+      paidMinutes: 480,
+      isActive: true,
+    },
+    {
+      ...shift,
+      id: 's2',
+      name: 'Ca ngừng',
+      startTime: '14:00',
+      endTime: '22:00',
+      breakMinutes: 0,
+      breakStartTime: null,
+      breakEndTime: null,
+      paidMinutes: 450,
+      isActive: false,
+    },
+    ...Array.from({ length: 18 }, (_, i) => ({
+      ...shift,
+      id: `sx-${i}`,
+      name: `Ca ${i + 3}`,
+    })),
+  ];
+  vi.spyOn(ShiftService, 'getShifts').mockResolvedValue(manyShifts);
+  render(<ShiftListTab lotId="lot" version={0} onChanged={vi.fn()} />);
+
+  expect(await screen.findByText('8g 30p')).toBeInTheDocument();
+  expect(screen.getByText('30 phút')).toBeInTheDocument();
+  expect(screen.getByText('Không nghỉ')).toBeInTheDocument();
+  expect(screen.getAllByText('7g 30p').length).toBeGreaterThanOrEqual(1);
+  expect(screen.getByText('Đã ngừng')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Ngừng ca Ca ngừng' })).toBeDisabled();
+
+  // Pagination page change
+  fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+  expect(screen.getByRole('rowheader', { name: 'Ca 13' })).toBeInTheDocument();
+});

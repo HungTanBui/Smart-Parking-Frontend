@@ -43,7 +43,8 @@ describe('ReservationLookupPanel', () => {
     submitQuery('res-100');
     expect(lookup).toHaveBeenCalledWith('lot-1', { code: 'RES-100' });
     expect(await screen.findByText(/RES-100 · 51H-123.45 · Ô A-01/)).toBeDefined();
-    expect(screen.getByText(/Chưa thanh toán/)).toBeDefined();
+    expect(screen.getByText(/30\.000 đ · Chưa thanh toán/)).toBeDefined();
+    expect(screen.getByTestId('lookup-unpaid-badge').textContent).toBe('Chưa thanh toán online');
   });
 
   it('looks up by plate and shows empty and error states', async () => {
@@ -60,43 +61,17 @@ describe('ReservationLookupPanel', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Bạn không trực tại bãi này');
   });
 
-  it('collects cash for a pending booking via the dialog, then refreshes', async () => {
-    const lookup = vi.spyOn(bookingService, 'lookupReservations').mockResolvedValue([pending]);
-    const cash = vi.spyOn(paymentService, 'recordCashPayment').mockResolvedValue({ success: true, message: '', data: {} as never });
-    render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={vi.fn()} />);
-    open();
-    submitQuery('RES-100');
-    fireEvent.click(await screen.findByRole('button', { name: /Thu tiền mặt/ }));
-    expect(screen.getByRole('dialog', { name: 'Xác nhận thu tiền mặt' })).toBeDefined();
-    const amount = screen.getByLabelText('Số tiền (đ)') as HTMLInputElement;
-    expect(amount.readOnly).toBe(true);
-    expect(amount.value).toBe((30000).toLocaleString('vi-VN'));
-    screen.getByRole('button', { name: 'Xác nhận đã thu' }).focus();
-    expect(document.activeElement?.tagName).toBe('BUTTON');
-    fireEvent.click(document.activeElement as HTMLElement);
-    await waitFor(() =>
-      expect(cash).toHaveBeenCalledWith({ orderReferenceId: 'r1', paymentType: 'BookingDeposit', amount: 30000, lotId: 'lot-1' })
-    );
-    await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('shows the API message in the dialog when cash payment fails and closes on Escape', async () => {
+  it('shows an online payment notice badge for unpaid bookings without rendering counter cash collection', async () => {
     vi.spyOn(bookingService, 'lookupReservations').mockResolvedValue([pending]);
-    vi.spyOn(paymentService, 'recordCashPayment').mockRejectedValue(new Error('Đặt chỗ đã hết hạn'));
+    const cash = vi.spyOn(paymentService, 'recordCashPayment');
     render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={vi.fn()} />);
     open();
     submitQuery('RES-100');
-    fireEvent.click(await screen.findByRole('button', { name: /Thu tiền mặt/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã thu' }));
-    expect(await screen.findByText('Đặt chỗ đã hết hạn')).toBeDefined();
-    // The Escape listener is re-attached in an effect once the request is no longer busy; under a loaded full run that
-    // effect can run after the error is shown, so keep pressing Escape until the dialog closes.
-    await waitFor(() => {
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Thu tiền mặt/ }));
+    const badge = await screen.findByTestId('lookup-unpaid-badge');
+    expect(badge.textContent).toBe('Chưa thanh toán online');
+    expect(screen.queryByRole('button', { name: /Thu tiền mặt/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dùng cho check-in' })).toBeNull();
+    expect(cash).not.toHaveBeenCalled();
   });
 
   it('offers check-in prefill for a paid booking', async () => {
@@ -183,5 +158,40 @@ describe('ReservationLookupPanel', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Dùng cho check-in' })).toBeNull());
     expect(screen.queryByText(/RES-200/)).toBeNull();
+  });
+
+  it('shows completed rejection badge, fallback error message, and discards stale rejections on lot switch', async () => {
+    const lookup = vi.spyOn(bookingService, 'lookupReservations');
+    lookup.mockResolvedValueOnce([
+      { ...confirmed, id: 'comp-1', bookingCode: 'RES-DONE', status: 'completed' as never, paymentStatus: 'paid', lotId: 'lot-1' },
+    ]);
+
+    const { rerender } = render(<ReservationLookupPanel lotId="lot-1" onUseForCheckIn={vi.fn()} />);
+    open();
+
+    // Blank query submit -> ignored
+    submitQuery('   ');
+    expect(lookup).not.toHaveBeenCalled();
+
+    submitQuery('RES-DONE');
+    expect(await screen.findByText('Vé đã hoàn tất')).toBeInTheDocument();
+
+    // Error without message -> fallback
+    lookup.mockRejectedValueOnce({});
+    submitQuery('RES-ERR');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tra cứu vé.');
+
+    // Stale rejection after switching lot
+    let rejectStale!: (err: Error) => void;
+    lookup.mockReturnValueOnce(
+      new Promise((_, rej) => {
+        rejectStale = rej;
+      })
+    );
+    submitQuery('RES-STALE');
+    rerender(<ReservationLookupPanel lotId="lot-2" onUseForCheckIn={vi.fn()} />);
+    rejectStale(new Error('Stale fail'));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });

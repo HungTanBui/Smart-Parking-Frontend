@@ -231,7 +231,13 @@ export const MonthPickerButton: React.FC<MonthPickerButtonProps> = ({
               Tháng mới nhất
             </button>
           ) : (
-            <span className="text-xs text-[var(--text-muted)] opacity-50">Tháng hiện tại</span>
+            <button
+              type="button"
+              disabled
+              className="text-xs text-[var(--text-muted)] opacity-50 cursor-not-allowed"
+            >
+              Tháng hiện tại
+            </button>
           )}
           <button
             type="button"

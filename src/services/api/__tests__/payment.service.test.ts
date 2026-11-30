@@ -317,6 +317,54 @@ describe('paymentService', () => {
       expect(getSpy).toHaveBeenCalledWith('/payments/history?page=1&pageNumber=1&pageSize=5&status=Completed');
       expect(result.data?.totalPages).toBe(1);
     });
+
+    it('should handle empty params, pageNumber fallback, zero pageSize, and null data', async () => {
+      const getSpy = vi.spyOn(paymentApiClient, 'get');
+      getSpy.mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { items: [], totalCount: 10, pageNumber: 3, pageSize: 0 },
+      } as any);
+      const r1 = await paymentService.getPaymentHistory({ pageNumber: 3 });
+      expect(getSpy).toHaveBeenLastCalledWith('/payments/history?page=3&pageNumber=3&pageSize=10');
+      expect(r1.data?.totalPages).toBe(0);
+      expect(r1.data?.pageNumber).toBe(3);
+
+      getSpy.mockResolvedValueOnce({
+        success: true,
+        message: 'OK',
+        data: { items: [], totalCount: 0, pageSize: 10 },
+      } as any);
+      const r2 = await paymentService.getPaymentHistory({});
+      expect(getSpy).toHaveBeenLastCalledWith('/payments/history?page=1&pageNumber=1&pageSize=10');
+      expect(r2.data?.pageNumber).toBe(1);
+
+      getSpy.mockResolvedValueOnce({ success: false, message: 'Empty', data: null } as any);
+      const r3 = await paymentService.getPaymentHistory();
+      expect(r3.data).toBeNull();
+    });
+  });
+
+  describe('Cash refunds and cash payments', () => {
+    it('supports pending cash refunds, payout marking with/without note, and cash payment recording', async () => {
+      const getSpy = vi.spyOn(paymentApiClient, 'get').mockResolvedValueOnce({ success: true, data: [] } as any);
+      await paymentService.getPendingCashRefunds('lot/1');
+      expect(getSpy).toHaveBeenCalledWith('/payments/cash-refunds?lotId=lot%2F1');
+
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue({ success: true, data: {} } as any);
+      await paymentService.markCashRefundPaidOut('ref/1');
+      expect(postSpy).toHaveBeenNthCalledWith(1, '/payments/cash-refunds/ref%2F1/paid-out', {});
+      await paymentService.markCashRefundPaidOut('ref-2', 'Đã chi tiền');
+      expect(postSpy).toHaveBeenNthCalledWith(2, '/payments/cash-refunds/ref-2/paid-out', { note: 'Đã chi tiền' });
+
+      await paymentService.recordCashPayment({
+        orderReferenceId: 'bk-1',
+        paymentType: 'BookingDeposit',
+        amount: 30000,
+        lotId: 'lot-1',
+      });
+      expect(postSpy).toHaveBeenNthCalledWith(3, '/payments/cash', expect.objectContaining({ orderReferenceId: 'bk-1' }));
+    });
   });
 
   describe('getVnpayResponseDescription', () => {
@@ -364,6 +412,9 @@ describe('paymentService', () => {
 
       expect(postSpy).toHaveBeenCalledWith(`/payments/${paymentId}/receipt`, { payerName: 'HauNK' });
       expect(result.data?.receiptNumber).toBe('REC2026111000001');
+
+      await paymentService.createReceipt(paymentId);
+      expect(postSpy).toHaveBeenLastCalledWith(`/payments/${paymentId}/receipt`, {});
     });
 
     it('cancelReceipt should POST to /payments/:id/receipt/cancel with reason', async () => {
@@ -509,6 +560,21 @@ describe('paymentService', () => {
       expect(result.data).toContain('VAT Invoice A4');
     });
 
+    it('resendVatInvoiceEmail should POST /payments/:id/vat-invoice/resend-email', async () => {
+      const mockRes: ApiResponse<any> = {
+        success: true,
+        message: 'Email resent',
+        data: { id: 'inv-1', invoiceNumber: '0000001', buyerEmail: 'acc@fpt.com' }
+      };
+      const postSpy = vi.spyOn(paymentApiClient, 'post').mockResolvedValue(mockRes as any);
+
+      const result = await paymentService.resendVatInvoiceEmail(paymentId);
+
+      expect(postSpy).toHaveBeenCalledWith(`/payments/${paymentId}/vat-invoice/resend-email`);
+      expect(result.success).toBe(true);
+      expect(result.data?.buyerEmail).toBe('acc@fpt.com');
+    });
+
     it('getInvoiceAuditLogs should GET /payments/invoices/audit-logs with query params', async () => {
       const mockRes: ApiResponse<any> = {
         success: true,
@@ -520,6 +586,12 @@ describe('paymentService', () => {
       await paymentService.getInvoiceAuditLogs({ vatInvoiceId: 'inv-1', page: 2, pageSize: 20 });
 
       expect(getSpy).toHaveBeenCalledWith('/payments/invoices/audit-logs?vatInvoiceId=inv-1&page=2&pageSize=20');
+
+      await paymentService.getInvoiceAuditLogs({ paymentReceiptId: 'rec-1', action: 1 });
+      expect(getSpy).toHaveBeenLastCalledWith('/payments/invoices/audit-logs?paymentReceiptId=rec-1&action=1');
+
+      await paymentService.getInvoiceAuditLogs();
+      expect(getSpy).toHaveBeenLastCalledWith('/payments/invoices/audit-logs');
     });
   });
 });

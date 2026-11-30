@@ -134,28 +134,39 @@ describe('ManagerDashboardPage', () => {
     expect(within(row).getByText('Bảo trì')).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: /Sạc điện \(EV\): 1 \/ 2/ })).toBeInTheDocument();
 
-    // Revenue totals + compact 4-column payments list (centered equal-width w-1/4 headers) + breakdown + mini pricing
+    // Top strip includes revenue totals; Lịch sử giao dịch card renders full 6-column paginated table directly
     expect(screen.getByText('Tổng doanh thu')).toBeInTheDocument();
-    expect(screen.getByText('450.000đ')).toBeInTheDocument();
+    expect(screen.getByText('Doanh thu tháng này')).toBeInTheDocument();
+    expect(screen.getByText('Doanh thu hôm nay')).toBeInTheDocument();
+    expect(screen.getByText(/^Từ \d{2}\/\d{2}\/\d{4} đến \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Ngày \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
+    expect(screen.getAllByText('450.000đ').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('TXN-20261120-01')).toBeInTheDocument();
-    const incomeCard = screen.getByRole('heading', { name: 'Doanh thu & thanh toán' }).closest('div.rounded-2xl') as HTMLElement;
+    const incomeCard = screen.getByRole('heading', { name: 'Lịch sử giao dịch' }).closest('div.rounded-2xl') as HTMLElement;
+    expect(within(incomeCard).queryByText('Tổng doanh thu')).not.toBeInTheDocument();
+    expect(within(incomeCard).queryByText('Doanh thu tháng này')).not.toBeInTheDocument();
+    expect(within(incomeCard).queryByText('Doanh thu hôm nay')).not.toBeInTheDocument();
+    expect(within(incomeCard).queryByRole('button', { name: /Xem thêm/i })).not.toBeInTheDocument();
     const compactTable = within(incomeCard).getByRole('table');
     expect(compactTable).toHaveClass('table-fixed');
     const txHeaders = within(incomeCard).getAllByRole('columnheader');
-    expect(txHeaders).toHaveLength(4);
+    expect(txHeaders).toHaveLength(6);
     expect(txHeaders.map((th) => th.textContent?.trim())).toEqual([
       'Mã giao dịch',
+      'Biển số & loại xe',
+      'Loại giao dịch',
       'Phương thức',
       'Thời gian',
       'Số tiền',
     ]);
     txHeaders.forEach((th, idx) => {
       expect(th).toHaveClass('text-center');
-      expect(th).toHaveClass(idx === 0 ? 'w-[40%]' : 'w-[20%]');
+      expect(th).toHaveClass(idx === 0 ? 'w-[25%]' : 'w-[15%]');
     });
-    expect(within(incomeCard).queryByText('51A-842.19')).not.toBeInTheDocument();
-    expect(within(incomeCard).queryByText('Đặt chỗ theo giờ')).not.toBeInTheDocument();
-    expect(within(incomeCard).getByRole('button', { name: /Xem thêm/i })).toBeInTheDocument();
+    expect(screen.getByText('Bãi A')).toBeInTheDocument();
+    expect(screen.queryByText('Trực tiếp')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Chọn bãi')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /tổng thu/i })).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: /Ví SPACEIN/ })).toBeInTheDocument();
     expect(screen.getByText('60 phút đầu')).toBeInTheDocument();
     expect(screen.getByText('1.500.000đ')).toBeInTheDocument();
@@ -170,21 +181,20 @@ describe('ManagerDashboardPage', () => {
     expect(await screen.findByText('Chờ dữ liệu thanh toán')).toBeInTheDocument();
   });
 
-  it('reloads for another lot and another range', async () => {
+  it('reloads another range and reads lotId from query string without a lot dropdown', async () => {
     vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }, { id: 'lot-2', name: 'Bãi B' }]) as any);
     const getDashboard = vi.spyOn(ParkingLotService, 'getDashboard').mockImplementation(async (lotId) => sampleDashboard({ lotId }));
 
     renderPage('/manager?lotId=lot-2');
     await waitFor(() => expect(getDashboard).toHaveBeenCalledWith('lot-2', expect.any(String), expect.any(String)));
+    expect(await screen.findByText('Bãi B')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Chọn bãi')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '30 ngày' }));
     await waitFor(() => {
       const [, from, to] = getDashboard.mock.calls[getDashboard.mock.calls.length - 1];
       expect((new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / 86_400_000).toBe(29);
     });
-
-    fireEvent.change(screen.getByLabelText('Chọn bãi'), { target: { value: 'lot-1' } });
-    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith('lot-1', expect.any(String), expect.any(String)));
   });
 
   it('shows the backend message when the range is refused', async () => {
@@ -252,7 +262,7 @@ describe('ManagerDashboardPage', () => {
       );
 
     renderPage();
-    expect(await screen.findByText('450.000đ')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('450.000đ').length).toBeGreaterThanOrEqual(1));
     expect(screen.queryByLabelText('Từ ngày')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Chọn tháng' }));
@@ -268,7 +278,7 @@ describe('ManagerDashboardPage', () => {
     expect(screen.getByText('Giờ cao điểm').nextSibling).toHaveTextContent('19h');
 
     // Occupancy, Revenue, and Pricing must remain untouched by the traffic date filter
-    expect(screen.getByText('450.000đ')).toBeInTheDocument();
+    expect(screen.getAllByText('450.000đ').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('999.000đ')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'lấp đầy 40%' })).toBeInTheDocument();
     expect(screen.queryByText('55.000đ')).not.toBeInTheDocument();
@@ -319,8 +329,7 @@ describe('ManagerDashboardPage', () => {
       });
 
     renderPage();
-    expect(await screen.findByText('450.000đ')).toBeInTheDocument();
-    expect(screen.getByText('Trực tiếp')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('450.000đ').length).toBeGreaterThanOrEqual(1));
     await waitFor(() => expect(signalrMocks.joinLotGroup).toHaveBeenCalledWith('lot-1'));
 
     // Event for another lot must be ignored
@@ -330,7 +339,7 @@ describe('ManagerDashboardPage', () => {
 
     // Event for active lot updates traffic, occupancy, floors, slotTypes, and revenue, but NOT pricing
     signalrCallbacks.dashboard.forEach((cb) => cb('lot-1', 'revenue'));
-    expect(await screen.findByText('600.000đ', {}, { timeout: 2000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('600.000đ').length).toBeGreaterThanOrEqual(1), { timeout: 2000 });
     expect(screen.getByText('TXN-LIVE-99')).toBeInTheDocument();
     expect(screen.getByText(/25 lượt vào · 18 lượt ra/)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'lấp đầy 50%' })).toBeInTheDocument();
@@ -342,14 +351,9 @@ describe('ManagerDashboardPage', () => {
     // SlotStatusChanged event for active lot also triggers live refresh
     signalrCallbacks.slot.forEach((cb) => cb({ id: 's1', floorId: 'f1', parkingLotId: 'lot-1' }));
     await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(3), { timeout: 2000 });
-
-    // Switching lot loads full snapshot including pricing
-    fireEvent.change(screen.getByLabelText('Chọn bãi'), { target: { value: 'lot-2' } });
-    expect(await screen.findByText('v9')).toBeInTheDocument();
-    expect(screen.getByText('88.000đ')).toBeInTheDocument();
   });
 
-  it('caps compact table to 5 latest transactions and opens paginated 7/page section on Xem thêm', async () => {
+  it('renders full 6-column transactions and 7/page pagination directly inside Lịch sử giao dịch card', async () => {
     vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }, { id: 'lot-2', name: 'Bãi B' }]) as any);
     const txList = Array.from({ length: 14 }, (_, idx) => {
       const n = idx + 1;
@@ -383,19 +387,8 @@ describe('ManagerDashboardPage', () => {
     renderPage();
     expect(await screen.findByText('TXN-PAGE-01')).toBeInTheDocument();
 
-    // Compact table renders only the first 5 latest transactions
-    const incomeCard = screen.getByRole('heading', { name: 'Doanh thu & thanh toán' }).closest('div.rounded-2xl') as HTMLElement;
-    expect(within(incomeCard).getByText('TXN-PAGE-05')).toBeInTheDocument();
-    expect(within(incomeCard).queryByText('TXN-PAGE-06')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Lịch sử giao dịch' })).not.toBeInTheDocument();
-
-    // Click Xem thêm -> opens Lịch sử giao dịch section under Row 3 with 7 rows/page
-    fireEvent.click(within(incomeCard).getByRole('button', { name: /Xem thêm/i }));
-    const historyHeading = await screen.findByRole('heading', { name: 'Lịch sử giao dịch' });
-    const historyCard = historyHeading.closest('div.rounded-2xl') as HTMLElement;
-
-    // Expanded table appears in DOM after Row 3 (incomeCard)
-    expect(incomeCard.compareDocumentPosition(historyCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const historyCard = screen.getByRole('heading', { name: 'Lịch sử giao dịch' }).closest('div.rounded-2xl') as HTMLElement;
+    expect(within(historyCard).queryByRole('button', { name: /Xem thêm/i })).not.toBeInTheDocument();
 
     // Expanded table headers are centered with wider ID column (w-[25%]) and equal remaining columns (w-[15%])
     const expandedTable = within(historyCard).getByRole('table');
@@ -420,10 +413,6 @@ describe('ManagerDashboardPage', () => {
     expect(await within(historyCard).findByText('TXN-PAGE-08')).toBeInTheDocument();
     expect(within(historyCard).getByText('TXN-PAGE-14')).toBeInTheDocument();
     expect(within(historyCard).queryByText('TXN-PAGE-07')).not.toBeInTheDocument();
-
-    // Switch lot -> collapses expanded section cleanly
-    fireEvent.change(screen.getByLabelText('Chọn bãi'), { target: { value: 'lot-2' } });
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Lịch sử giao dịch' })).not.toBeInTheDocument());
   });
 
   it('opens Excel export dialog instead of CSV button, locks background scroll, and exports selected scope', async () => {

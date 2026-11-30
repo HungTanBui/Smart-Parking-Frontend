@@ -38,7 +38,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         type="button"
         disabled={isDisabled}
         onClick={onConfirm}
-        className="flex-1 h-8.5 sm:h-9 px-4 sm:px-5 rounded-md bg-slate-600 hover:bg-slate-500 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed border border-slate-500/30"
+        className="flex-1 h-8.5 sm:h-9 px-4 sm:px-5 rounded-md bg-slate-600 hover:bg-slate-500 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed border border-slate-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1"
       >
         {isSubmitting ? (
           <>

@@ -130,4 +130,26 @@ describe('getSlotVisuals', () => {
     expect(fromNumeric.fillColor).toBe('none');
     expect(fromNumeric.fillOpacity).toBe(0);
   });
+
+  it('handles numeric fallback, numeric liveData, hover strokes for admin/user, and selected admin unavailable opacity', () => {
+    expect(getSlotVisuals(0).isAvailable).toBe(true);
+    expect(getSlotVisuals({}).isAvailable).toBe(true);
+    expect(getSlotVisuals({ status: 'available' }, { liveData: { status: 2 } }).isReserved).toBe(true);
+
+    const adminUnavailableSelected = getSlotVisuals(
+      { status: 'unavailable', lotState: 'unavailable', lotStatus: 'free' },
+      { isSelected: true, isAdmin: true }
+    );
+    expect(adminUnavailableSelected.fillOpacity).toBe(0.75);
+
+    const userHover = getSlotVisuals('available', { isHovered: true, isAdmin: false });
+    expect(userHover.fillOpacity).toBe(0.65);
+    expect(userHover.strokeColor).toBe('rgba(255, 255, 255, 0.75)');
+    expect(userHover.strokeWidth).toBe(0.2);
+
+    const adminHover = getSlotVisuals('available', { isHovered: true, isAdmin: true });
+    expect(adminHover.fillOpacity).toBe(0.65);
+    expect(adminHover.strokeColor).toBe('#38bdf8');
+    expect(adminHover.strokeWidth).toBe(0.25);
+  });
 });

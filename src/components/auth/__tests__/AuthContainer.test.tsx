@@ -565,7 +565,7 @@ describe('AuthContainer (AAA Pattern)', () => {
     });
   });
 
-  it('tests registration validation branches via form submission', async () => {
+  it('validates registration fields via form submission', async () => {
     // Arrange
     const { container } = renderComponent({ initialView: 'signup' });
     const form = container.querySelector('form')!;

@@ -1,8 +1,7 @@
 import React from 'react';
-import { Landmark, Send, QrCode, Settings } from 'lucide-react';
+import { Send, QrCode, Settings } from 'lucide-react';
 
 interface WalletToolsPanelProps {
-  onOpenWithdraw: () => void;
   onOpenTransfer: () => void;
   onOpenQr: () => void;
   onOpenSettings: () => void;
@@ -10,21 +9,12 @@ interface WalletToolsPanelProps {
 }
 
 export const WalletToolsPanel: React.FC<WalletToolsPanelProps> = ({
-  onOpenWithdraw,
   onOpenTransfer,
   onOpenQr,
   onOpenSettings,
   isLocked = false,
 }) => {
   const tools = [
-    {
-      id: 'withdraw',
-      label: 'Rút tiền',
-      description: 'Về tài khoản ngân hàng',
-      icon: Landmark,
-      onClick: onOpenWithdraw,
-      disabled: isLocked,
-    },
     {
       id: 'transfer',
       label: 'Chuyển tiền',
@@ -52,7 +42,7 @@ export const WalletToolsPanel: React.FC<WalletToolsPanelProps> = ({
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 h-full">
+    <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-4 h-full">
       {tools.map((act) => {
         const Icon = act.icon;
         return (

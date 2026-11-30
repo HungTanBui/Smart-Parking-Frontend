@@ -450,7 +450,7 @@ describe('ParkingLotService', () => {
     });
   });
 
-  describe('Additional ParkingLotService coverage & error paths', () => {
+  describe('Additional ParkingLotService query and error paths', () => {
     beforeEach(() => {
       ParkingLotService.clearLotCodeCache();
     });
@@ -516,7 +516,7 @@ describe('ParkingLotService', () => {
       expect(await ParkingLotService.resolveLotId('lot-d')).toBe(gD);
     });
 
-    it('covers floors, zones, slots, pricing, dynamic-pricing, and saveLayout methods + fallbacks', async () => {
+    it('handles floors, zones, slots, pricing, dynamic-pricing, and saveLayout methods and fallbacks', async () => {
       const getSpy = vi.spyOn(parkingApiClient, 'get');
       const postSpy = vi.spyOn(parkingApiClient, 'post');
       const putSpy = vi.spyOn(parkingApiClient, 'put');

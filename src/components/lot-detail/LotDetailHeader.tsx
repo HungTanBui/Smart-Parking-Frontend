@@ -196,7 +196,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
           <img
             src="/landing/spacein-logo.png"
             alt="SPACEIN"
-            className="h-3.5 sm:h-4 w-auto object-contain transition-transform"
+            className="h-3.5 sm:h-4 w-auto object-contain transition-transform dark:brightness-0 dark:invert"
           />
         </Link>
       </div>
@@ -267,8 +267,9 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         <button
           id="btn-theme-toggle"
           onClick={toggleTheme}
-          className="p-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs cursor-pointer"
+          className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9 flex items-center justify-center p-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-main)] transition-colors shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+          aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
         >
           {theme === 'dark' ? (
             <Sun size={15} className="text-amber-400" />
@@ -284,7 +285,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         {isGuest && (
           <Link
             to="/login"
-            className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs cursor-pointer"
+            className="min-h-9 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
             <User size={13} />
             <span>Đăng nhập</span>
@@ -295,7 +296,9 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
         <div className="relative" ref={roleMenuRef}>
           <button
             onClick={() => setIsRoleMenuOpen(!isRoleMenuOpen)}
-            className="flex items-center gap-2.5 pl-1 py-1 rounded-xl hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer text-left"
+            aria-haspopup="menu"
+            aria-expanded={isRoleMenuOpen}
+            className="min-h-10 flex items-center gap-2.5 pl-1 py-1 rounded-xl hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             title="Tài khoản cá nhân"
           >
             <div className="flex flex-col text-right leading-tight hidden sm:flex">

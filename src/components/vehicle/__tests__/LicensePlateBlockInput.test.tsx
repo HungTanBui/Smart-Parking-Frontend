@@ -104,4 +104,74 @@ describe('LicensePlateBlockInput', () => {
     fireEvent.paste(province, { clipboardData: { getData: () => '' } });
     expect(province.value).toBe('00');
   });
+
+  it('handles series/number routing, cursor-aware ArrowLeft, separator keys, and non-province paste', () => {
+    const onChange = vi.fn();
+    render(<LicensePlateBlockInput value="5" onChange={onChange} />);
+    const { province, series, numbers } = getInputs();
+
+    // Province ArrowRight when length < 2 does not advance; Enter/space advances
+    province.focus();
+    fireEvent.keyDown(province, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(province);
+    fireEvent.keyDown(province, { key: 'a' });
+    fireEvent.keyDown(province, { key: 'Enter' });
+    expect(document.activeElement).toBe(series);
+
+    fireEvent.focus(province);
+    fireEvent.keyDown(province, { key: ' ' });
+    expect(document.activeElement).toBe(series);
+    fireEvent.blur(province);
+
+    // 2-letter car series ('LD') does not auto-advance until separator or extra digit
+    fireEvent.change(province, { target: { value: '29' } });
+    fireEvent.change(series, { target: { value: 'LD' } });
+    expect(series.value).toBe('LD');
+
+    // ArrowLeft at selectionStart=1 stays in series; at selectionStart=0 moves to province
+    series.focus();
+    series.setSelectionRange(1, 1);
+    fireEvent.keyDown(series, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(series);
+
+    series.setSelectionRange(0, 0);
+    fireEvent.keyDown(series, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(province);
+
+    // Series '-' and ' ' advance to numbers, unrelated key stays
+    series.focus();
+    fireEvent.keyDown(series, { key: 'x' });
+    fireEvent.keyDown(series, { key: '-' });
+    expect(document.activeElement).toBe(numbers);
+    series.focus();
+    fireEvent.keyDown(series, { key: ' ' });
+    expect(document.activeElement).toBe(numbers);
+    fireEvent.blur(series);
+
+    // Pre-fill 4 digits in numbers, then typing digit in 2-char series formats 5-digit numbers
+    fireEvent.change(numbers, { target: { value: '1234' } });
+    fireEvent.change(series, { target: { value: 'LD9' } });
+    expect(numbers.value).toBe('912.34');
+
+    // Numeric 1-char series ('1') + extra digit routes to numbers
+    fireEvent.change(series, { target: { value: '' } });
+    fireEvent.change(series, { target: { value: '1' } });
+    fireEvent.change(series, { target: { value: '18' } });
+    expect(numbers.value).toBe('891.23');
+
+    // Numbers ArrowLeft at non-zero selection stays; at 0 moves to series
+    numbers.focus();
+    numbers.setSelectionRange(2, 2);
+    fireEvent.keyDown(numbers, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(numbers);
+    fireEvent.keyDown(numbers, { key: 'a' });
+
+    numbers.setSelectionRange(0, 0);
+    fireEvent.keyDown(numbers, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(series);
+
+    // Paste with no parseable province is ignored
+    fireEvent.paste(province, { clipboardData: { getData: () => '---' } });
+    expect(province.value).toBe('29');
+  });
 });
