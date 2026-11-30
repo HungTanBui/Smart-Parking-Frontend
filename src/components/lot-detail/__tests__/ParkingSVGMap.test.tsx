@@ -418,6 +418,132 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     expect(zoomOutBtn).toBeDisabled();
   });
 
+  it('refreshes floor slots when floorId changes on the same lotId', async () => {
+    const { rerender } = render(<ParkingSVGMap lotId="lot-central" floorId={0} />);
+    await waitFor(() => {
+      expect(ParkingSpotService.getSlots).toHaveBeenCalledWith(null, 'lot-central');
+    });
+
+    (ParkingSpotService.getSlots as any).mockResolvedValueOnce([
+      { slotCode: '1-N01', status: 2, currentPlateNumber: '30A-999.99' },
+      { slotCode: 'N02', status: 1, currentPlateNumber: null },
+    ]);
+
+    rerender(<ParkingSVGMap lotId="lot-central" floorId={1} />);
+    await waitFor(() => {
+      expect(ParkingSpotService.getSlots).toHaveBeenCalledWith(1, 'lot-central');
+    });
+
+    // Re-rendering with same lotId and same floorId (new empty spots array reference) skips duplicate floor sync (only initial-load effect runs)
+    rerender(<ParkingSVGMap lotId="lot-central" floorId={1} spots={[]} selectedSlotId="1-N01" />);
+    expect(ParkingSpotService.getSlots).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores clicks right after dragging when zoomed in and supports pending overrides', async () => {
+    const onSlotSelect = vi.fn();
+    const { container } = render(
+      <ParkingSVGMap
+        lotId="lot-central"
+        floorId={0}
+        onSlotSelect={onSlotSelect}
+        slotStatusOverrides={{ D02: 'pending' }}
+      />
+    );
+    await waitFor(() => expect(ParkingSpotService.getSlots).toHaveBeenCalled());
+
+    // Zoom in and perform drag > threshold so shouldIgnoreDragClick returns true
+    fireEvent.click(screen.getByTitle('Phóng to bản đồ'));
+    const wrapper = container.querySelector('.parking-svg-container') as HTMLElement;
+    fireEvent.mouseDown(wrapper, { clientX: 0, clientY: 0 });
+    fireEvent.mouseMove(wrapper, { clientX: 40, clientY: 40, movementX: 40, movementY: 40 });
+    fireEvent.mouseUp(wrapper);
+
+    const slot = container.querySelector('g[id="D02"]') as HTMLElement;
+    fireEvent.click(slot);
+    fireEvent.click(wrapper);
+    expect(onSlotSelect).not.toHaveBeenCalled();
+
+    // Fresh click without drag on <svg> clears selection
+    fireEvent.mouseDown(wrapper, { clientX: 0, clientY: 0 });
+    fireEvent.mouseUp(wrapper);
+    const svgEl = container.querySelector('svg') as SVGSVGElement;
+    fireEvent.click(svgEl);
+    expect(onSlotSelect).toHaveBeenCalledWith(null);
+  });
+
+  it('supports editable admin mode with spots prop, unavailable styling, SignalR lot filtering, and keyboard guards', async () => {
+    const onSlotSelect = vi.fn();
+    const spots = [
+      { id: 'sp-1', code: 'G-D01', status: 'Unavailable', floorNumber: 0, zoneCode: 'D', isPending: true } as any,
+      { id: 'sp-2', code: 'G-D02', status: 'Available', floorNumber: 0, zoneCode: 'D' } as any,
+    ];
+    const { container } = render(
+      <ParkingSVGMap
+        lotId="lot-central"
+        floorId={0}
+        spots={spots}
+        isEditable={true}
+        selectedSlotId="G-D01"
+        onSlotSelect={onSlotSelect}
+      />
+    );
+
+    expect(container.querySelector('#arch-map-wrapper')).toBeInTheDocument();
+    expect(screen.getByTitle('Phóng to sơ đồ 2D')).toBeInTheDocument();
+    expect(screen.getByTitle('Thu nhỏ sơ đồ 2D')).toBeInTheDocument();
+
+    // SignalR event for a different lot is ignored
+    act(() => {
+      signalRCallback?.({ lotId: 'other-lot', slotCode: 'G-D02', status: 2 });
+    });
+
+    const editableSlot = container.querySelector('g[id="D01"]') as HTMLElement;
+    expect(editableSlot).toHaveStyle({ opacity: '0.8' });
+    // Non-Enter/Space key does nothing
+    fireEvent.keyDown(editableSlot, { key: 'Escape' });
+    expect(onSlotSelect).not.toHaveBeenCalled();
+
+    fireEvent.click(editableSlot);
+    expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'sp-1' }));
+
+    fireEvent.keyDown(editableSlot, { key: 'Enter' });
+    expect(onSlotSelect).toHaveBeenCalledTimes(2);
+  });
+
+  it('handles reserved slot without plate, suppressed hover after deselect, and mouseLeave on non-hovered slot', async () => {
+    (ParkingSpotService.getSlots as any).mockResolvedValueOnce([
+      { slotCode: 'D01', status: 1, currentPlateNumber: null },
+      { slotCode: 'D02', status: 0, currentPlateNumber: null },
+    ]);
+    const onSlotSelect = vi.fn();
+    const { container } = render(
+      <ParkingSVGMap lotId="lot-central" floorId={0} onSlotSelect={onSlotSelect} />
+    );
+    await waitFor(() => expect(ParkingSpotService.getSlots).toHaveBeenCalled());
+
+    const reservedSlot = container.querySelector('g[id="D01"]') as HTMLElement;
+    fireEvent.click(reservedSlot);
+    expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ status: 'reserved' }));
+
+    const availSlot = container.querySelector('g[id="D02"]') as HTMLElement;
+    const availRect = availSlot.querySelector('rect')!;
+    fireEvent.click(availSlot);
+    expect(availSlot).toHaveAttribute('aria-pressed', 'true');
+    expect(onSlotSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'D02', status: 'available' }));
+
+    fireEvent.click(availSlot); // deselects and sets suppressedHoverId
+    expect(availSlot).toHaveAttribute('aria-pressed', 'false');
+    expect(onSlotSelect).toHaveBeenLastCalledWith(null);
+
+    fireEvent.mouseEnter(availSlot); // hover stays suppressed right after deselect
+    expect(availRect).not.toHaveAttribute('fill-opacity', '0.65');
+
+    fireEvent.mouseLeave(reservedSlot); // leaving another slot clears suppression without hovering D02
+    expect(availRect).not.toHaveAttribute('fill-opacity', '0.65');
+    fireEvent.mouseEnter(availSlot);
+    expect(availRect).toHaveAttribute('fill-opacity', '0.65');
+  });
+
   it('prohibits panning at default zoom (100%) and only allows dragging/panning when zoomed in', () => {
     // Arrange
     const { container } = render(<ParkingSVGMap lotId="lot-central" floorId={0} />);

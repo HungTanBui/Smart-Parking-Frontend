@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { AlertCircle, CalendarDays } from 'lucide-react';
 import { Field, Notice, PrimaryButton, SecondaryButton, SelectInput, TextArea } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
@@ -94,6 +95,7 @@ export const AssignShiftsDialog: React.FC<AssignShiftsDialogProps> = ({
       onAssigned(created);
     } catch (err) {
       // SHIFT_OVERLAP / SHIFT_DATE_IN_PAST: the server message names the offending date
+      toast.error(errorText(err, 'Không phân công được. Vui lòng thử lại.'));
       setError(errorText(err, 'Không phân công được. Vui lòng thử lại.'));
       if (err instanceof ApiError && err.code === 'SHIFT_DATE_IN_PAST') {
         setDates((prev) => prev.filter((d) => d >= todayVn()));

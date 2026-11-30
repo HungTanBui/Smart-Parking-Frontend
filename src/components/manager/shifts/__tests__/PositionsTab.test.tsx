@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Toaster } from 'sonner';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PositionsTab } from '../PositionsTab';
 import { ShiftService } from '@/services/api/shift.service';
@@ -43,7 +44,7 @@ it('reports a failed reactivation and saves an edited position', async () => {
     .mockRejectedValueOnce(new ApiError('Update failed', 400))
     .mockResolvedValue(position);
   const changed = vi.fn();
-  render(<PositionsTab lotId="lot" version={0} onChanged={changed} />);
+  render(<><PositionsTab lotId="lot" version={0} onChanged={changed} /><Toaster position="top-right" /></>);
   fireEvent.click(await screen.findByRole('button', { name: /Dùng lại vị trí Gate/ }));
   expect(await screen.findByText('Update failed')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Dùng lại vị trí Gate/ }));

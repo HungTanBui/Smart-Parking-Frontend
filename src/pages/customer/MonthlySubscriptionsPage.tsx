@@ -12,8 +12,12 @@ import {
   Sparkles,
   XCircle,
   ArrowLeft,
+  ArrowUpDown,
   Check,
+  Copy,
   Lock,
+  RotateCcw,
+  Search,
   Tag,
   Plus,
   ChevronDown,
@@ -23,12 +27,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
-import { ConfirmDialog } from '@/components/admin/AdminUi';
+import { BookingCancelDialog } from '@/components/booking/BookingCancelDialog';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 import { ParkingLot } from '@/domain/entities/parking-lot.entity';
 import { vehicleService } from '@/services/api/vehicle.service';
-import { Vehicle, canVehicleUseEvSlot } from '@/domain/entities/vehicle.entity';
-import { bookingService, BookableSlotDto } from '@/services/api/booking.service';
+import { Vehicle } from '@/domain/entities/vehicle.entity';
 import { parkingPolicyService } from '@/services/api/parking-policy.service';
 import { POLICY_ERROR_CODES, type CustomerLotPolicy } from '@/domain/entities/parking-policy.entity';
 import { ParkingPolicyContent, DEFAULT_PARKING_POLICY } from '@/components/booking/ParkingPolicyContent';
@@ -36,7 +40,6 @@ import { MonthlySubscriptionPayment } from '@/components/booking/MonthlySubscrip
 import type { CheckoutPaymentMethod } from '@/components/booking/CheckoutPaymentMethods';
 import { MonthlyCheckoutMobileBar, MonthlyCheckoutSummary, formatCheckoutAmount } from '@/components/booking/MonthlyCheckoutSummary';
 import { BookingVehiclePicker } from '@/components/booking/BookingVehiclePicker';
-import { FixedSubscriptionSlotMap } from '@/components/booking/FixedSubscriptionSlotMap';
 import { VerifiedProfileContactCard } from '@/components/booking/VerifiedProfileContactCard';
 import { ThemedDatePicker } from '@/components/common/ThemedDatePicker';
 import AddVehicleModal from '@/components/vehicle/AddVehicleModal';
@@ -44,7 +47,6 @@ import {
   subscriptionService,
   SubscriptionDto,
   SubscriptionOrderDto,
-  SubscriptionPlanType,
   SubscriptionQuoteDto,
   SubscriptionStatus,
   getSubscriptionCancelRefundRule,
@@ -55,6 +57,7 @@ import { walletService } from '@/services/api/wallet.service';
 import { paymentService, PaymentType } from '@/services/api/payment.service';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { ApiError } from '@/services/api/apiClient';
+import { LOT_MEDIA, resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
 
 const toLocalDateInput = (d: Date): string => {
   const y = d.getFullYear();
@@ -69,37 +72,57 @@ const formatDateVi = (iso: string): string => {
   return d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
-/** Formats an ISO timestamp as date + time (`HH:mm dd/MM/yyyy`) using Vietnamese locale. */
-const formatDateTimeVi = (iso: string): string => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-};
-
 const toSubscriptionStart = (date: string) => {
   const now = new Date();
   const chosen = new Date(`${date}T00:00:00`);
   return (chosen > now ? chosen : now).toISOString();
 };
 
-const getRemainingDaysInfo = (startIso: string, endIso: string, status: string) => {
-  const start = new Date(startIso).getTime();
+const getRemainingDaysInfo = (endIso: string, status: string) => {
   const end = new Date(endIso).getTime();
   const now = Date.now();
-  const totalMs = Math.max(1, end - start);
   const remainingMs = end - now;
   const remainingDays = Math.ceil(remainingMs / (1000 * 60 * 60 * 24));
-  const elapsedPercent = Math.min(100, Math.max(0, ((now - start) / totalMs) * 100));
   const isExpiringSoon = status === 'Active' && remainingDays > 0 && remainingDays <= 7;
-  return { remainingDays, elapsedPercent, isExpiringSoon };
+  return { remainingDays, isExpiringSoon };
 };
+
+const normalizePlateKey = (plate?: string | null): string =>
+  (plate || '').replace(/[-\s.]/g, '').toUpperCase();
+
+type SubscriptionSortOption =
+  | 'newest'
+  | 'oldest'
+  | 'start_asc'
+  | 'start_desc'
+  | 'fee_desc'
+  | 'fee_asc';
+
+const formatSubTimeLabel = (iso: string): string => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '--:--';
+  return d.toLocaleTimeString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const SUB_STATUS_STRIPE: Record<string, string> = {
+  Pending: 'bg-amber-600',
+  Active: 'bg-emerald-600',
+  Expired: 'bg-slate-600 dark:bg-slate-500',
+  Cancelled: 'bg-red-600',
+  Failed: 'bg-red-600',
+};
+
+const SUB_STATUS_TABS: Array<{ id: SubscriptionStatus | 'ALL'; label: string }> = [
+  { id: 'ALL', label: 'Tất cả' },
+  { id: 'Active', label: 'Đang hiệu lực' },
+  { id: 'Pending', label: 'Chờ thanh toán' },
+  { id: 'Expired', label: 'Hết hạn' },
+  { id: 'Cancelled', label: 'Đã hủy' },
+];
 
 const STATUS_LABEL: Record<string, string> = {
   Pending: 'Chờ thanh toán',
@@ -107,14 +130,6 @@ const STATUS_LABEL: Record<string, string> = {
   Expired: 'Hết hạn',
   Cancelled: 'Đã hủy',
   Failed: 'Thất bại',
-};
-
-const STATUS_CLASS: Record<string, string> = {
-  Pending: 'bg-amber-500/15 text-amber-500 border-amber-500/30',
-  Active: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
-  Expired: 'bg-rose-500/15 text-rose-500 border-rose-500/30',
-  Cancelled: 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]',
-  Failed: 'bg-rose-500/15 text-rose-500 border-rose-500/30',
 };
 
 function MonthlyReviewCard({ title, icon: Icon, children }: { title: string; icon: typeof Clock; children: React.ReactNode }) {
@@ -134,7 +149,6 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'register' ? 'register' : 'list';
   const requestedLot = activeTab === 'register' ? searchParams.get('lotId')?.trim() || '' : '';
-  const requestedSlot = requestedLot ? searchParams.get('slotId')?.trim() || '' : '';
   const setActiveTab = (tab: 'list' | 'register') => {
     startTransition(() => {
       setPayingOrder(null);
@@ -142,20 +156,29 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     });
   };
   const [statusFilter, setStatusFilter] = useState<SubscriptionStatus | 'ALL'>('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortBy, setSortBy] = useState<SubscriptionSortOption>('newest');
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
-
+  const [statusCountsMap, setStatusCountsMap] = useState<
+    Record<SubscriptionStatus | 'ALL', number | null>
+  >({
+    ALL: null,
+    Active: null,
+    Pending: null,
+    Expired: null,
+    Cancelled: null,
+    Failed: null,
+  });
   // Master data
   const [lots, setLots] = useState<ParkingLot[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [isLoadingVehicles, setIsLoadingVehicles] = useState(true);
   const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
-  const [availableSlots, setAvailableSlots] = useState<BookableSlotDto[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
 
-  // Registration form
+  // Registration form (Random/flexible slot is the only supported monthly plan)
   const [selectedLotId, setSelectedLotId] = useState<string>('');
-  const [planType, setPlanType] = useState<SubscriptionPlanType>(() => requestedSlot ? 'Fixed' : 'Random');
-  const [selectedSlotId, setSelectedSlotId] = useState<string>(requestedSlot);
+  const planType = 'Random' as const;
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const selectedVehicle = vehicles.find((vehicle) => vehicle.id === selectedVehicleId);
   const plateNumber = selectedVehicle?.licensePlate ?? '';
@@ -197,12 +220,12 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   const [policyChecked, setPolicyChecked] = useState(false);
   const [isPolicyModalOpen, setIsPolicyModalOpen] = useState(false);
 
-  // Paid subscription cancellation & refund dialog state
+  // Reload key for quote retry button
+  const [quoteRetryTick, setQuoteRetryTick] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [cancelTarget, setCancelTarget] = useState<SubscriptionDto | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
-  const [cancelNotice, setCancelNotice] = useState<string | null>(null);
 
   const startIsoUtc = useMemo(() => toSubscriptionStart(startDate), [startDate]);
 
@@ -215,8 +238,28 @@ export const MonthlySubscriptionsPage: React.FC = () => {
         statusFilter === 'ALL' ? undefined : statusFilter
       );
       if (res.success && res.data) {
-        setSubscriptions(res.data.items);
+        const nextItems = res.data.items;
+        setSubscriptions(nextItems);
         setNowMs(Date.now());
+        if (statusFilter === 'ALL') {
+          const nextCounts: Record<SubscriptionStatus | 'ALL', number | null> = {
+            ALL: nextItems.length,
+            Active: 0,
+            Pending: 0,
+            Expired: 0,
+            Cancelled: 0,
+            Failed: 0,
+          };
+          for (const item of nextItems) {
+            const st = item.status as SubscriptionStatus;
+            if (st in nextCounts) {
+              nextCounts[st] = (nextCounts[st] ?? 0) + 1;
+            }
+          }
+          setStatusCountsMap(nextCounts);
+        } else {
+          setStatusCountsMap((prev) => ({ ...prev, [statusFilter]: nextItems.length }));
+        }
       }
     } catch {
       toast.error('Không tải được danh sách vé tháng.');
@@ -224,6 +267,74 @@ export const MonthlySubscriptionsPage: React.FC = () => {
       setLoadingList(false);
     }
   }, [statusFilter]);
+
+  const lotsById = useMemo(() => {
+    const map = new Map<string, ParkingLot>();
+    for (const lot of lots) {
+      map.set(lot.id, lot);
+    }
+    return map;
+  }, [lots]);
+
+  const vehiclesByPlate = useMemo(() => {
+    const map = new Map<string, Vehicle>();
+    for (const v of vehicles) {
+      const key = normalizePlateKey(v.licensePlate);
+      if (key) map.set(key, v);
+    }
+    return map;
+  }, [vehicles]);
+
+  const displayedSubscriptions = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    const filtered = query
+      ? subscriptions.filter((sub) => {
+          const haystack = [
+            sub.subscriptionCode,
+            sub.parkingLotName,
+            sub.slotCode,
+            sub.plateNumber,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          return haystack.includes(query);
+        })
+      : subscriptions;
+
+    if (sortBy === 'newest') return filtered;
+    const copy = [...filtered];
+    copy.sort((a, b) => {
+      const aStart = Date.parse(a.startDate) || 0;
+      const bStart = Date.parse(b.startDate) || 0;
+      switch (sortBy) {
+        case 'oldest':
+          return aStart - bStart;
+        case 'start_asc':
+          return aStart - bStart;
+        case 'start_desc':
+          return bStart - aStart;
+        case 'fee_desc':
+          return b.totalAmount - a.totalAmount;
+        case 'fee_asc':
+          return a.totalAmount - b.totalAmount;
+        default:
+          return 0;
+      }
+    });
+    return copy;
+  }, [subscriptions, searchTerm, sortBy]);
+
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard?.writeText(code);
+      setCopiedCode(code);
+      toast.success(`Đã sao chép mã ${code}`);
+      setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000);
+    } catch {
+      toast.info(`Mã vé tháng: ${code}`);
+    }
+  };
 
   const loadVehicles = useCallback(async () => {
     setIsLoadingVehicles(true);
@@ -261,17 +372,15 @@ export const MonthlySubscriptionsPage: React.FC = () => {
         if (cancelled) return;
         setLots(requested && !lotList.some((lot) => lot.id === requested.id) ? [requested, ...lotList] : lotList);
         setSelectedLotId((previous) => requestedLot ? requested?.id || '' : previous || lotList[0]?.id || '');
-        if (requestedLot) {
-          setPlanType(requested && requestedSlot ? 'Fixed' : 'Random');
-          setSelectedSlotId(requested ? requestedSlot : '');
-          if (!requested) toast.error('Không tìm thấy bãi từ liên kết. Vui lòng chọn bãi đỗ xe.');
+        if (requestedLot && !requested) {
+          toast.error('Không tìm thấy bãi từ liên kết. Vui lòng chọn bãi đỗ xe.');
         }
       } catch {
         if (!cancelled) toast.error('Không tải được danh sách bãi đỗ xe.');
       }
     })();
     return () => { cancelled = true; };
-  }, [requestedLot, requestedSlot]);
+  }, [requestedLot]);
 
   useEffect(() => {
     loadSubscriptions();
@@ -323,6 +432,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   }, [selectedLotId]);
 
   useEffect(() => {
+    void quoteRetryTick;
     setQuote(null);
     setQuoteError(null);
     if (!selectedLotId || !startDate) {
@@ -362,46 +472,11 @@ export const MonthlySubscriptionsPage: React.FC = () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [selectedLotId, planType, startIsoUtc, months, startDate]);
-
-  useEffect(() => {
-    if (!selectedLotId || planType !== 'Fixed') {
-      setAvailableSlots([]);
-      setSelectedSlotId('');
-      setLoadingSlots(false);
-      return;
-    }
-    if (loadingQuote || !quote) {
-      setAvailableSlots([]);
-      setLoadingSlots(loadingQuote);
-      return;
-    }
-    let cancelled = false;
-    setLoadingSlots(true);
-
-    bookingService
-      .getAvailability(selectedLotId, startIsoUtc, quote.endDate)
-      .then((slots: BookableSlotDto[]) => {
-        if (!cancelled) {
-          setAvailableSlots(slots);
-          setSelectedSlotId((previous) => slots.some((slot) => slot.id === previous) ? previous : '');
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setAvailableSlots([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingSlots(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedLotId, planType, startIsoUtc, quote, loadingQuote]);
+  }, [selectedLotId, startIsoUtc, months, startDate, quoteRetryTick]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || loadingQuote || (planType === 'Fixed' && loadingSlots)) return;
+    if (submitting || loadingQuote) return;
     if (!selectedLotId) {
       toast.error('Vui lòng chọn bãi đỗ xe.');
       return;
@@ -409,21 +484,6 @@ export const MonthlySubscriptionsPage: React.FC = () => {
     if (!plateNumber.trim()) {
       toast.error('Vui lòng chọn phương tiện đã đăng ký.');
       return;
-    }
-    if (planType === 'Fixed' && !availableSlots.some((slot) => slot.id === selectedSlotId)) {
-      toast.error('Vui lòng chọn ô đỗ cố định.');
-      return;
-    }
-    if (planType === 'Fixed') {
-      const chosenSlot = availableSlots.find((s) => s.id === selectedSlotId);
-      const isEvFixedSlot = Boolean(chosenSlot && chosenSlot.slotType?.toLowerCase() === 'ev');
-      const matchedVehicle = vehicles.find(
-        (v) => v.licensePlate.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() === plateNumber.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
-      );
-      if (isEvFixedSlot && matchedVehicle && !canVehicleUseEvSlot(matchedVehicle)) {
-        toast.error('Ô đỗ sạc điện (EV) chỉ dành cho xe điện (EV) hoặc xe Hybrid. Vui lòng chọn xe phù hợp hoặc đổi sang ô tiêu chuẩn.');
-        return;
-      }
     }
     if (lotPolicy && !lotPolicy.accepted && !policyChecked) {
       toast.error('Vui lòng đọc và đồng ý chính sách bãi đỗ trước khi đăng ký.');
@@ -455,8 +515,8 @@ export const MonthlySubscriptionsPage: React.FC = () => {
 
       const res = await subscriptionService.createSubscription({
         parkingLotId: selectedLotId,
-        planType,
-        slotId: planType === 'Fixed' ? selectedSlotId : null,
+        planType: 'Random',
+        slotId: null,
         plateNumber: plateNumber.trim().toUpperCase(),
         vehicleType: selectedVehicle?.vehicleType || 'car4',
         startDate: toSubscriptionStart(startDate),
@@ -616,12 +676,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
         const cancelled = res.data;
         if ((cancelled?.refundAmount ?? 0) > 0) {
           const amountText = cancelled!.refundAmount!.toLocaleString('vi-VN');
-          const msg =
-            cancelled!.refundChannel === 'CashCounter'
-              ? `Đã hủy vé tháng ${sub.subscriptionCode}. Đã tạo yêu cầu hoàn tiền mặt ${amountText} đ tại quầy.`
-              : `Đã hủy vé tháng ${sub.subscriptionCode}. ${amountText} đ đã được hoàn vào ví SPACEIN.`;
-          setCancelNotice(msg);
-          toast.success(msg);
+          toast.success(`Đã hủy vé tháng ${sub.subscriptionCode}. ${amountText} đ đã được hoàn vào ví SPACEIN.`);
           refreshWalletState();
         } else {
           toast.success('Đã hủy vé tháng.');
@@ -644,23 +699,17 @@ export const MonthlySubscriptionsPage: React.FC = () => {
       const cancelled = res.data;
       const actualPercent = cancelled?.cancellationRefundPercent ?? refundPercent;
       const actualAmount = cancelled?.refundAmount;
-      const actualChannel = cancelled?.refundChannel;
       const amountText = (actualAmount ?? cancelTarget.totalAmount).toLocaleString('vi-VN');
 
       let note: string;
       if (actualPercent === 0) {
         note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. Huỷ trong vòng 1 giờ trước giờ bắt đầu nên không được hoàn tiền.`;
-      } else if (actualChannel === 'Wallet' && (actualAmount ?? 0) > 0) {
+      } else if ((actualAmount ?? 0) > 0) {
         note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. ${amountText} đ đã được hoàn vào ví SPACEIN.`;
-      } else if (actualChannel === 'CashCounter' && (actualAmount ?? 0) > 0) {
-        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. Đã tạo yêu cầu hoàn tiền mặt ${amountText} đ tại quầy.`;
-      } else if (actualChannel === 'WalletAndCash' && (actualAmount ?? 0) > 0) {
-        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. Đã hoàn ${amountText} đ vào ví và quầy thu ngân.`;
       } else {
-        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. ${cancelTarget.totalAmount.toLocaleString('vi-VN')} đ sẽ được hoàn vào ví trong vài giây (nếu bạn trả tiền mặt, nhận lại tại quầy).`;
+        note = `Đã huỷ vé tháng ${cancelTarget.subscriptionCode}. ${cancelTarget.totalAmount.toLocaleString('vi-VN')} đ sẽ được hoàn vào ví SPACEIN trong vài giây.`;
       }
 
-      setCancelNotice(note);
       toast.success(note);
       setCancelTarget(null);
       if (actualPercent > 0 || (actualAmount ?? 0) > 0) {
@@ -690,12 +739,11 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   }, [renewTarget, renewMonths]);
 
   const selectedLot = lots.find((lot) => lot.id === selectedLotId);
-  const selectedSlot = availableSlots.find((slot) => slot.id === selectedSlotId);
   const isCheckout = Boolean(payingOrder || activeTab === 'register');
-  const planLabel = planType === 'Random' ? 'Chỗ linh hoạt' : selectedSlot ? `Ô ${selectedSlot.slotCode}` : 'Chỗ cố định';
+  const planLabel = 'Chỗ linh hoạt (Ngẫu nhiên)';
   const totalLabel = loadingQuote ? 'Đang tính…' : quote ? formatCheckoutAmount(quote.totalAmount) : 'Chưa có báo giá';
   const canOrder = Boolean(selectedLotId && selectedVehicle && !isLoadingVehicles && startDate && quote && !quoteError &&
-    !loadingQuote && !submitting && (planType === 'Random' || (!loadingSlots && selectedSlot)) &&
+    !loadingQuote && !submitting &&
     (!lotPolicy || lotPolicy.accepted || policyChecked));
 
   return (
@@ -746,15 +794,9 @@ export const MonthlySubscriptionsPage: React.FC = () => {
           </div>
         ) : (
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] flex items-center gap-2.5">
-              <CalendarCheck className="size-6 text-[var(--primary)]" />
-              Vé tháng của tôi
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Theo dõi vé, thanh toán các đơn đang chờ và gia hạn trực tuyến.
-            </p>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)]">
+            Vé tháng của tôi
+          </h1>
 
           <div className="inline-flex rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-1">
             <button
@@ -815,67 +857,132 @@ export const MonthlySubscriptionsPage: React.FC = () => {
           />
         ) : activeTab === 'list' ? (
           <div className="space-y-4">
-            {/* Filter bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    { id: 'ALL', label: 'Tất cả' },
-                    { id: 'Active', label: 'Đang hiệu lực' },
-                    { id: 'Pending', label: 'Chờ thanh toán' },
-                    { id: 'Expired', label: 'Hết hạn' },
-                    { id: 'Cancelled', label: 'Đã hủy' },
-                  ] as const
-                ).map((item) => (
+            {/* Top Horizontal Search & Sort Toolbar */}
+            <div
+              role="region"
+              aria-label="Tìm kiếm và sắp xếp vé tháng"
+              className="p-3 sm:p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs flex flex-col md:flex-row items-stretch md:items-center gap-2.5"
+            >
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)] pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Tìm theo mã vé tháng, bãi đỗ, ô đỗ, biển số xe..."
+                  className="w-full h-10 pl-10 pr-9 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] transition-colors placeholder:text-[var(--text-muted)]"
+                />
+                {searchTerm && (
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => setStatusFilter(item.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                      statusFilter === item.id
-                        ? 'bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 font-semibold'
-                        : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)]'
-                    }`}
+                    onClick={() => setSearchTerm('')}
+                    aria-label="Xoá từ khoá tìm kiếm"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 size-6 flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                   >
-                    {item.label}
+                    <X className="size-3.5" />
                   </button>
-                ))}
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={loadSubscriptions}
-                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw className={`size-3.5 ${loadingList ? 'animate-spin' : ''}`} />
-                <span>Làm mới</span>
-              </button>
-            </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="relative flex items-center flex-1 md:flex-initial">
+                  <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--text-muted)] pointer-events-none" />
+                  <select
+                    id="subscription-history-sort"
+                    aria-label="Sắp xếp vé tháng"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SubscriptionSortOption)}
+                    className="w-full md:w-56 h-10 appearance-none pl-8 pr-8 py-2 leading-tight rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs font-semibold text-[var(--text-main)] outline-none focus:outline-none focus:border-[var(--primary)] transition-colors cursor-pointer"
+                  >
+                    <option value="newest">Mới nhất (mặc định)</option>
+                    <option value="oldest">Cũ nhất</option>
+                    <option value="start_asc">Hiệu lực sớm nhất</option>
+                    <option value="start_desc">Hiệu lực muộn nhất</option>
+                    <option value="fee_desc">Giá cao đến thấp</option>
+                    <option value="fee_asc">Giá thấp đến cao</option>
+                  </select>
+                  <ChevronDown
+                    className="absolute right-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--text-muted)] pointer-events-none"
+                    aria-hidden="true"
+                  />
+                </div>
 
-            {cancelNotice && (
-              <div
-                role="status"
-                className="px-4 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center justify-between gap-2"
-              >
-                <span>{cancelNotice}</span>
+                {(statusFilter !== 'ALL' || searchTerm.trim() !== '' || sortBy !== 'newest') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('ALL');
+                      setSearchTerm('');
+                      setSortBy('newest');
+                    }}
+                    aria-label="Đặt lại bộ lọc"
+                    title="Đặt lại bộ lọc"
+                    className="h-10 px-3 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span className="hidden sm:inline">Đặt lại</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setCancelNotice(null)}
-                  className="p-0.5 rounded-md hover:bg-emerald-500/15 transition-colors shrink-0 cursor-pointer"
-                  aria-label="Đóng thông báo"
-                  title="Đóng thông báo"
+                  onClick={loadSubscriptions}
+                  className="h-10 w-10 flex items-center justify-center rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
+                  title="Làm mới"
+                  aria-label="Làm mới"
                 >
-                  <X className="size-3.5" />
+                  <RefreshCw className={`size-3.5 ${loadingList ? 'animate-spin text-[var(--primary)]' : ''}`} />
                 </button>
               </div>
-            )}
+            </div>
+
+            {/* Shopee-style Horizontal Status Tabs */}
+            <nav
+              aria-label="Trạng thái vé tháng"
+              className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xs overflow-x-auto scrollbar-none"
+            >
+              <div className="flex items-stretch min-w-max sm:min-w-0">
+                {SUB_STATUS_TABS.map((item) => {
+                  const isSelected = statusFilter === item.id;
+                  const tabCount = statusCountsMap[item.id];
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-label={item.label}
+                      aria-pressed={isSelected}
+                      onClick={() => setStatusFilter(item.id)}
+                      className={`relative sm:flex-1 px-4 py-3 text-xs sm:text-[13px] whitespace-nowrap inline-flex items-center justify-center gap-1.5 border-b-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-[var(--bg-surface-2)] ${
+                        isSelected
+                          ? 'border-[var(--primary)] text-[var(--primary)] font-bold bg-[var(--primary)]/[0.04]'
+                          : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]/50 font-semibold'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      {tabCount !== null && (
+                        <span
+                          aria-hidden="true"
+                          className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums leading-none ${
+                            isSelected
+                              ? 'bg-[var(--primary)]/15 text-[var(--primary)]'
+                              : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)]'
+                          }`}
+                        >
+                          {tabCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
 
             {loadingList ? (
               <div className="p-10 text-center text-sm text-[var(--text-muted)] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
                 Đang tải danh sách vé tháng...
               </div>
-            ) : subscriptions.length === 0 ? (
-              <div className="p-12 text-center rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] space-y-3">
+            ) : displayedSubscriptions.length === 0 ? (
+              <div className="p-12 text-center rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] space-y-3 shadow-xs">
                 <CalendarCheck className="size-10 mx-auto text-[var(--text-muted)]" />
                 <p className="text-sm text-[var(--text-muted)]">
                   Chưa có vé tháng nào phù hợp bộ lọc hiện tại.
@@ -890,10 +997,9 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {subscriptions.map((sub) => {
-                  const { remainingDays, elapsedPercent, isExpiringSoon } = getRemainingDaysInfo(
-                    sub.startDate,
+              <div className="flex flex-col gap-3.5">
+                {displayedSubscriptions.map((sub) => {
+                  const { remainingDays, isExpiringSoon } = getRemainingDaysInfo(
                     sub.endDate,
                     sub.status
                   );
@@ -904,160 +1010,280 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                     sub.status === 'Cancelled'
                       ? getPaidSubscriptionCancellationRefundOutcome(sub)
                       : null;
+                  const matchedLot = lotsById.get(sub.parkingLotId);
+                  const { kind: lotKind } = resolveLotLayoutInfo({
+                    lotId: sub.parkingLotId,
+                    lotCode: matchedLot?.code,
+                    lotName: sub.parkingLotName || matchedLot?.name,
+                  });
+                  const lotMedia = LOT_MEDIA[lotKind];
+                  const resolvedLotName = sub.parkingLotName || matchedLot?.name || 'Bãi đỗ xe SPACEIN';
+                  const resolvedLotAddress = matchedLot?.address?.trim() || lotMedia.defaultAddress;
+                  const matchedVehicle = vehiclesByPlate.get(normalizePlateKey(sub.plateNumber));
+                  const resolvedVehicleModel = matchedVehicle
+                    ? `${matchedVehicle.brand || ''} ${matchedVehicle.model || ''}`.trim() ||
+                      matchedVehicle.nickname
+                    : undefined;
+                  const isHybridVehicle = matchedVehicle?.type === 'hybrid';
+                  const isEvVehicle =
+                    !isHybridVehicle &&
+                    Boolean(
+                      matchedVehicle?.type === 'ev' ||
+                        sub.vehicleType?.toLowerCase() === 'ev' ||
+                        resolvedVehicleModel?.toLowerCase().includes('vf') ||
+                        resolvedVehicleModel?.toLowerCase().includes('vinfast')
+                    );
+                  const statusStripeClass =
+                    SUB_STATUS_STRIPE[sub.status] || 'bg-slate-600 dark:bg-slate-500';
+                  const statusLabel = STATUS_LABEL[sub.status] || sub.status;
+                  const startDisplay = `${formatSubTimeLabel(sub.startDate)} · ${formatDateVi(sub.startDate)}`;
+                  const endDisplay = `${formatSubTimeLabel(sub.endDate)} · ${formatDateVi(sub.endDate)}`;
+                  const primaryBtnClass =
+                    'h-8 px-4 rounded-lg text-xs font-semibold bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] transition-colors inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap';
+                  const secondaryBtnClass =
+                    'h-8 px-3.5 rounded-lg text-xs font-medium border border-[var(--border-main)] bg-transparent hover:bg-[var(--bg-surface-2)] text-[var(--text-main)] transition-colors inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap';
+                  const dangerBtnClass =
+                    'h-8 px-3.5 rounded-lg text-xs font-medium border border-[var(--border-main)] bg-transparent hover:bg-rose-500/10 hover:border-rose-500/30 text-rose-600 dark:text-rose-400 transition-colors inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap';
 
                   return (
-                    <div
+                    <article
                       key={sub.id}
-                      className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-5 space-y-4 flex flex-col justify-between"
+                      className="relative rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] hover:border-[var(--border-strong)] transition-colors overflow-hidden pl-1"
                     >
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-xs text-[var(--text-muted)] tabular-nums">
-                              {sub.subscriptionCode}
-                            </div>
-                            <h3 className="font-semibold text-base mt-0.5">
-                              {sub.parkingLotName || 'Bãi đỗ xe SPACEIN'}
-                            </h3>
-                          </div>
-                          <div className="flex flex-col items-end gap-1 shrink-0">
-                            <span
-                              className={`px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ${
-                                STATUS_CLASS[sub.status] || STATUS_CLASS.Cancelled
-                              }`}
-                            >
-                              {STATUS_LABEL[sub.status] || sub.status}
-                            </span>
-                            {paidCancelOutcome === 'refunded' && (
-                              <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                Đã hủy vé (đã hoàn tiền)
-                              </span>
-                            )}
-                            {paidCancelOutcome === 'no_refund' && (
-                              <span className="text-[11px] font-medium">
-                                <span className="text-emerald-600 dark:text-emerald-400">
-                                  Đã hủy vé{' '}
-                                </span>
-                                <span className="text-rose-600 dark:text-rose-400">
-                                  (không hoàn tiền)
-                                </span>
-                              </span>
-                            )}
-                          </div>
+                      <span
+                        aria-hidden="true"
+                        title={statusLabel}
+                        data-testid="subscription-status-stripe"
+                        className={`absolute inset-y-0 left-0 w-1 ${statusStripeClass}`}
+                      />
+
+                      {/* Main Content: Parking Lot Photo (Left) + Top Row (Lot/Address + Centered Price/Payment) & 2-Column Details (Right) */}
+                      <div className="p-3.5 sm:p-4 flex items-stretch gap-3.5 sm:gap-4">
+                        <div className="w-24 h-24 sm:w-32 sm:h-28 rounded-xl overflow-hidden bg-[var(--bg-surface-2)] shrink-0">
+                          <img
+                            src={lotMedia.thumb}
+                            srcSet={`${lotMedia.thumb} 192w, ${lotMedia.full} ${lotMedia.fullWidth}w`}
+                            sizes="(max-width: 640px) 96px, 128px"
+                            alt={resolvedLotName}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
                         </div>
 
-                        {/* Metadata */}
-                        <div className="grid grid-cols-2 gap-2.5 text-xs bg-[var(--bg-surface-2)] rounded-xl p-3">
-                          <div>
-                            <span className="text-[var(--text-muted)]">Gói:</span>{' '}
-                            <span className="font-semibold">
-                              {sub.planType === 'Fixed'
-                                ? `Cố định (${sub.slotCode || '-'})`
-                                : 'Ngẫu nhiên'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[var(--text-muted)]">Biển số:</span>{' '}
-                            <span className="font-semibold tabular-nums">{sub.plateNumber}</span>
-                          </div>
-                          <div>
-                            <span className="text-[var(--text-muted)]">Hiệu lực từ:</span>{' '}
-                            <span className="tabular-nums">{formatDateTimeVi(sub.startDate)}</span>
-                          </div>
-                          <div>
-                            <span className="text-[var(--text-muted)]">Hết hạn:</span>{' '}
-                            <span className="font-semibold tabular-nums">{formatDateVi(sub.endDate)}</span>
-                          </div>
-                        </div>
-
-                        {/* Validity Progress / Remaining Days */}
-                        {sub.status === 'Active' && (
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="text-[var(--text-muted)]">Thời hạn sử dụng</span>
-                              <span
-                                className={`font-semibold tabular-nums ${
-                                  isExpiringSoon ? 'text-amber-500' : 'text-[var(--primary)]'
-                                }`}
-                              >
-                                {remainingDays > 0
-                                  ? `Còn ${remainingDays} ngày`
-                                  : 'Hết hạn hôm nay'}
-                              </span>
-                            </div>
-                            <div className="h-1.5 w-full rounded-full bg-[var(--bg-surface-2)] overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all ${
-                                  isExpiringSoon ? 'bg-amber-500' : 'bg-[var(--primary)]'
-                                }`}
-                                style={{ width: `${elapsedPercent}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Expandable Order History */}
-                        {sub.orders && sub.orders.length > 0 && (
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() => setExpandedSubId(isExpanded ? null : sub.id)}
-                              className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer"
-                            >
-                              {isExpanded ? (
-                                <ChevronUp className="size-3.5" />
-                              ) : (
-                                <ChevronDown className="size-3.5" />
-                              )}
-                              <span>Lịch sử đăng ký / gia hạn ({sub.orders.length})</span>
-                            </button>
-                            {isExpanded && (
-                              <div className="mt-2 space-y-1.5 border-t border-[var(--border-main)] pt-2">
-                                {sub.orders.map((ord) => (
-                                  <div
-                                    key={ord.id}
-                                    className="flex items-center justify-between text-xs bg-[var(--bg-surface-2)] rounded-lg px-2.5 py-1.5"
+                        <div className="min-w-0 flex-1 flex flex-col justify-between">
+                          {/* Top Block: Lot Name & Address (Left) + Vertically Centered Large Price & Payment Status (Right) */}
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
+                                  {resolvedLotName}
+                                </h3>
+                                {sub.status === 'Active' && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums border ${
+                                      isExpiringSoon
+                                        ? 'bg-amber-500/12 border-amber-500/25 text-amber-600 dark:text-amber-400'
+                                        : 'bg-[var(--primary)]/10 border-[var(--primary)]/25 text-[var(--primary)]'
+                                    }`}
                                   >
-                                    <div>
-                                      <span className="font-medium">
-                                        {ord.orderType === 'Renewal' ? 'Gia hạn' : 'Đăng ký'} +{ord.months} tháng
-                                      </span>
-                                      <span className="text-[var(--text-muted)] ml-1.5 tabular-nums">
-                                        ({ord.orderCode})
-                                      </span>
-                                    </div>
-                                    <div className="text-right tabular-nums">
-                                      <span className="font-semibold">
-                                        {ord.amount.toLocaleString('vi-VN')} VND
-                                      </span>
-                                      <span className="text-[var(--text-muted)] ml-1.5">
-                                        • {ord.status}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
+                                    <Clock className="size-3 shrink-0" />
+                                    <span>
+                                      {remainingDays > 0 ? `Còn ${remainingDays} ngày` : 'Hết hạn hôm nay'}
+                                    </span>
+                                  </span>
+                                )}
                               </div>
-                            )}
+
+                              <p className="text-xs text-[var(--text-muted)] truncate">
+                                {resolvedLotAddress}
+                              </p>
+                            </div>
+
+                            <div className="shrink-0 flex flex-col items-end justify-center text-right">
+                              <span className="text-lg sm:text-xl font-bold text-[var(--checkout-price)] tabular-nums whitespace-nowrap leading-tight">
+                                {sub.totalAmount.toLocaleString('vi-VN')} đ
+                              </span>
+                              <span className="text-[11px] font-medium whitespace-nowrap mt-0.5">
+                                {paidCancelOutcome === 'refunded' ? (
+                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                    Đã hủy vé (đã hoàn tiền)
+                                  </span>
+                                ) : paidCancelOutcome === 'no_refund' ? (
+                                  <span>
+                                    <span className="text-emerald-600 dark:text-emerald-400">
+                                      Đã hủy vé{' '}
+                                    </span>
+                                    <span className="text-rose-600 dark:text-rose-400">
+                                      (không hoàn tiền)
+                                    </span>
+                                  </span>
+                                ) : sub.status === 'Active' || sub.status === 'Expired' ? (
+                                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                                    <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                                    <span>Đã thanh toán</span>
+                                  </span>
+                                ) : sub.status === 'Pending' ? (
+                                  <span className="text-amber-600 dark:text-amber-400">
+                                    Chờ thanh toán
+                                  </span>
+                                ) : (
+                                  <span className="text-[var(--text-muted)]">Chưa thanh toán</span>
+                                )}
+                              </span>
+                            </div>
                           </div>
-                        )}
+
+                          <div className="border-t border-[var(--border-main)]/60 my-2.5" />
+
+                          {/* Bottom 2-Column Grid: Thời gian & Vị trí / Xe */}
+                          <div className="grid grid-cols-2 gap-3 sm:gap-6">
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1 flex-wrap">
+                                <span>Thời gian</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="normal-case tabular-nums">{sub.totalMonths} tháng</span>
+                              </div>
+                              <div className="mt-1 space-y-0.5 text-xs font-medium tabular-nums">
+                                <div className="flex items-baseline gap-1.5 min-w-0">
+                                  <span className="text-[var(--text-muted)] w-14 shrink-0">Bắt đầu:</span>
+                                  <span className="text-[var(--text-main)] truncate">
+                                    {startDisplay}
+                                  </span>
+                                </div>
+                                <div className="flex items-baseline gap-1.5 min-w-0">
+                                  <span className="text-[var(--text-muted)] w-14 shrink-0">Kết thúc:</span>
+                                  <span className="text-[var(--text-main)] truncate">
+                                    {endDisplay}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                                Vị trí &amp; Xe
+                              </div>
+                              <div className="mt-1 text-xs font-medium text-[var(--text-main)] flex items-center gap-1.5 flex-wrap">
+                                <span>
+                                  {sub.planType === 'Fixed'
+                                    ? `Ô ${sub.slotCode || '-'}`
+                                    : 'Gói linh hoạt'}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 text-xs font-medium text-[var(--text-muted)] flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[var(--text-main)] tabular-nums">
+                                  {sub.plateNumber}
+                                </span>
+                                {resolvedVehicleModel && (
+                                  <span className="truncate">{resolvedVehicleModel}</span>
+                                )}
+                                {isHybridVehicle ? (
+                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                    Hybrid
+                                  </span>
+                                ) : isEvVehicle ? (
+                                  <span className="text-blue-600 dark:text-blue-400">
+                                    Xe điện EV
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
-                      {/* Actions & Refund Policy Hint */}
-                      <div className="space-y-2 pt-3 border-t border-[var(--border-main)]">
-                        {canCancelPaid && (
-                          <div className="text-[11px] font-medium">
-                            {refundPercent === 100 ? (
-                              <span className="text-emerald-600 dark:text-emerald-400">
-                                Hoàn 100% nếu huỷ sớm trước 1h
-                              </span>
+                      {/* Expandable Order History */}
+                      {sub.orders && sub.orders.length > 0 && (
+                        <div className="px-3.5 sm:px-4 pb-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedSubId(isExpanded ? null : sub.id)}
+                            className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer"
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="size-3.5" />
                             ) : (
-                              <span className="text-amber-600 dark:text-amber-400">
-                                Huỷ trong vòng 1 giờ trước giờ bắt đầu: không hoàn tiền (0%)
-                              </span>
+                              <ChevronDown className="size-3.5" />
                             )}
+                            <span>Lịch sử đăng ký / gia hạn ({sub.orders.length})</span>
+                          </button>
+                          {isExpanded && (
+                            <div className="mt-2 space-y-1.5 border-t border-[var(--border-main)]/60 pt-2">
+                              {sub.orders.map((ord) => (
+                                <div
+                                  key={ord.id}
+                                  className="flex items-center justify-between text-xs bg-[var(--bg-surface-2)] rounded-lg px-2.5 py-1.5"
+                                >
+                                  <div>
+                                    <span className="font-medium">
+                                      {ord.orderType === 'Renewal' ? 'Gia hạn' : 'Đăng ký'} +{ord.months} tháng
+                                    </span>
+                                    <span className="text-[var(--text-muted)] ml-1.5 tabular-nums">
+                                      ({ord.orderCode})
+                                    </span>
+                                  </div>
+                                  <div className="text-right tabular-nums">
+                                    <span className="font-semibold">
+                                      {ord.amount.toLocaleString('vi-VN')} đ
+                                    </span>
+                                    <span className="text-[var(--text-muted)] ml-1.5">
+                                      · {ord.status}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Compact Footer: Subscription Code + Policy Hint + Clean Actions */}
+                      <div className="px-3.5 sm:px-4 py-2.5 border-t border-[var(--border-main)]/60 flex items-center justify-between gap-2.5 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0 text-[11px]">
+                          <div className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                            <span>Mã:</span>
+                            <span className="font-sans tabular-nums font-medium text-[11px] text-[var(--text-main)]">
+                              {sub.subscriptionCode}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyCode(sub.subscriptionCode)}
+                              className="size-6 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
+                              title={`Sao chép mã ${sub.subscriptionCode}`}
+                              aria-label={`Sao chép mã ${sub.subscriptionCode}`}
+                            >
+                              {copiedCode === sub.subscriptionCode ? (
+                                <Check className="size-3 text-emerald-500" />
+                              ) : (
+                                <Copy className="size-3" />
+                              )}
+                            </button>
                           </div>
-                        )}
-                        <div className="flex flex-wrap gap-2">
+
+                          {canCancelPaid && (
+                            <>
+                              <span
+                                className="text-[var(--border-strong)] hidden sm:inline"
+                                aria-hidden="true"
+                              >
+                                ·
+                              </span>
+                              <div className="font-medium">
+                                {refundPercent === 100 ? (
+                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                    Hoàn 100% nếu huỷ sớm trước 1h
+                                  </span>
+                                ) : (
+                                  <span className="text-amber-600 dark:text-amber-400">
+                                    Huỷ trong vòng 1 giờ trước giờ bắt đầu: không hoàn tiền (0%)
+                                  </span>
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        <div className="inline-flex items-center justify-end flex-wrap gap-1.5">
                           {sub.pendingOrderId && (
                             <button
                               type="button"
@@ -1070,14 +1296,18 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                                   orderCode: sub.subscriptionCode,
                                   lotName: sub.parkingLotName,
                                   plateNumber: sub.plateNumber,
-                                  planLabel: sub.slotCode ? `Ô ${sub.slotCode}` : sub.planType === 'Fixed' ? 'Chỗ cố định' : 'Chỗ linh hoạt',
+                                  planLabel: sub.slotCode
+                                    ? `Ô ${sub.slotCode}`
+                                    : sub.planType === 'Fixed'
+                                      ? 'Chỗ cố định'
+                                      : 'Chỗ linh hoạt',
                                   startDate: pendingOrd?.orderType === 'Renewal' ? undefined : sub.startDate,
                                   endDate: pendingOrd?.newEndDate || sub.endDate,
                                   months: pendingOrd?.months ?? sub.totalMonths,
                                   monthlyFee: pendingOrd?.unitMonthlyFee ?? sub.monthlyFee,
                                 });
                               }}
-                              className="flex-1 py-2 px-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                              className={primaryBtnClass}
                             >
                               <CreditCard className="size-3.5" /> Thanh toán ngay
                             </button>
@@ -1091,7 +1321,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                                   setRenewTarget(sub);
                                   setRenewMonths(1);
                                 }}
-                                className="flex-1 py-2 px-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                                className={primaryBtnClass}
                               >
                                 <RefreshCw className="size-3.5" /> Gia hạn vé tháng
                               </button>
@@ -1102,7 +1332,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                               type="button"
                               onClick={() => handleCancelUnpaid(sub)}
                               aria-label={`Hủy vé tháng ${sub.subscriptionCode}`}
-                              className="py-2 px-3 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-surface-2)] text-xs font-medium flex items-center gap-1 cursor-pointer"
+                              className={secondaryBtnClass}
                             >
                               <XCircle className="size-3.5" /> Hủy
                             </button>
@@ -1116,14 +1346,14 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                                 setCancelTarget(sub);
                               }}
                               aria-label={`Huỷ vé ${sub.subscriptionCode}`}
-                              className="py-2 px-3 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                              className={dangerBtnClass}
                             >
                               <XCircle className="size-3.5" /> Huỷ vé
                             </button>
                           )}
                         </div>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -1143,7 +1373,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                   <select
                     id="monthly-parking-lot"
                     value={selectedLotId}
-                    onChange={(e) => { setSelectedLotId(e.target.value); setSelectedSlotId(''); }}
+                    onChange={(e) => { setSelectedLotId(e.target.value); }}
                     className="w-full rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[var(--primary)]"
                     required
                   >
@@ -1159,61 +1389,18 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                 <div>
                   <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
                     <Layers className="size-4 text-[var(--primary)]" />
-                    Loại gói vé tháng
+                    Gói vé tháng
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setPlanType('Random')}
-                      aria-pressed={planType === 'Random'}
-                      className={`p-4 rounded-xl border text-left transition cursor-pointer ${
-                        planType === 'Random'
-                          ? 'border-[var(--primary)] bg-[var(--primary)]/10'
-                          : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--text-muted)]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm">Chỗ linh hoạt</span>
-                        <Sparkles className="size-4 text-[var(--primary)]" />
-                      </div>
-                      <p className="text-xs text-[var(--text-muted)] mt-1">
-                        Bãi phân ô còn trống khi xe vào.
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPlanType('Fixed')}
-                      aria-pressed={planType === 'Fixed'}
-                      className={`p-4 rounded-xl border text-left transition cursor-pointer ${
-                        planType === 'Fixed'
-                          ? 'border-[var(--primary)] bg-[var(--primary)]/10'
-                          : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] hover:border-[var(--text-muted)]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm">Chỗ cố định</span>
-                        <ShieldCheck className="size-4 text-[var(--primary)]" />
-                      </div>
-                      <p className="text-xs text-[var(--text-muted)] mt-1">
-                        Giữ một ô riêng trong suốt thời hạn vé.
-                      </p>
-                    </button>
+                  <div className="p-4 rounded-xl border border-[var(--primary)] bg-[var(--primary)]/10 text-left">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-sm">Chỗ linh hoạt (Ngẫu nhiên)</span>
+                      <Sparkles className="size-4 text-[var(--primary)]" />
+                    </div>
+                    <p className="text-xs text-[var(--text-muted)] mt-1">
+                      Gói mặc định duy nhất — bãi tự động phân ô còn trống khi xe vào.
+                    </p>
                   </div>
                 </div>
-
-                {planType === 'Fixed' && selectedLotId && (
-                  <FixedSubscriptionSlotMap
-                    key={selectedLotId}
-                    lotId={selectedLotId}
-                    lotCode={selectedLot?.code}
-                    lotName={selectedLot?.name}
-                    availableSlots={availableSlots}
-                    selectedSlotId={selectedSlotId}
-                    loading={loadingSlots || loadingQuote}
-                    onSelect={setSelectedSlotId}
-                  />
-                )}
               </MonthlyReviewCard>
               <MonthlyReviewCard title="Thời gian hiệu lực" icon={Clock}>
                 <div>
@@ -1229,9 +1416,9 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                       enforceMinOnChange={true}
                       inputAriaLabel="Ngày bắt đầu"
                       buttonAriaLabel="Chọn ngày bắt đầu"
-                      inputClassName="w-full min-w-0 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] pl-3 pr-10 py-2.5 text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] cursor-pointer"
-                      buttonClassName="absolute right-1.5 h-7 w-7 rounded-lg flex items-center justify-center bg-white text-black dark:bg-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 cursor-pointer"
-                      iconClassName="size-4 text-black"
+                      inputClassName="w-full min-w-0 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] pl-3 pr-11 py-2.5 text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--primary)] cursor-pointer"
+                      buttonClassName="absolute right-1 h-9 w-9 rounded-lg flex items-center justify-center bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                      iconClassName="size-4 text-[var(--text-main)]"
                       dropdownTestId="monthly-start-date-dropdown"
                       onChange={(nextDate) => setStartDate(nextDate)}
                     />
@@ -1239,7 +1426,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                       aria-label="Thời hạn vé tháng"
                       value={months}
                       onChange={(e) => setMonths(Number(e.target.value))}
-                      className="w-full min-w-0 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3 py-2.5 text-sm"
+                      className="w-full min-w-0 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3 py-2.5 text-sm focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                     >
                       {[1, 2, 3, 6, 9, 12].map((m) => (
                         <option key={m} value={m}>
@@ -1290,7 +1477,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                 <div className="mx-4 mb-4 flex items-start gap-2 border-t border-[var(--border-main)] pt-3 text-[11px] leading-relaxed text-[var(--status-avail-text)]">
                   <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    Huỷ trước giờ bắt đầu hơn 1 giờ: hoàn 100% (tiền mặt hoàn tại quầy). Dưới 1 giờ: không hoàn. Dưới 15 phút: không huỷ được.
+                    Huỷ trước giờ bắt đầu hơn 1 giờ: hoàn 100% vào ví SPACEIN. Dưới 1 giờ: không hoàn. Dưới 15 phút: không huỷ được.
                   </span>
                 </div>
               </div>
@@ -1306,7 +1493,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                         <dt>Đơn giá mỗi tháng</dt>
                         <dd className="font-semibold tabular-nums text-[var(--text-main)]">{formatCheckoutAmount(quote.monthlyFee)}</dd>
                       </div>
-                      {planType === 'Random' && quote.remainingRandomQuota != null && (
+                      {quote.remainingRandomQuota != null && (
                         <div className="flex justify-between gap-2">
                           <dt>Số suất còn lại</dt>
                           <dd className="font-semibold text-[var(--primary)]">{quote.remainingRandomQuota} suất</dd>
@@ -1331,7 +1518,19 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                   >
                     {submitting ? <><RefreshCw className="size-4 animate-spin" aria-hidden="true" /> Đang tạo đơn…</> : 'Tiếp tục'}
                   </button>
-                  {quoteError && <p role="alert" className="text-center text-xs text-[var(--danger-text)]">{quoteError}</p>}
+                  {quoteError && (
+                    <div role="alert" className="text-center text-xs text-[var(--danger-text)] space-y-1.5">
+                      <p>{quoteError}</p>
+                      <button
+                        type="button"
+                        onClick={() => setQuoteRetryTick((n) => n + 1)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--border-main)] px-3 py-1 text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] cursor-pointer"
+                      >
+                        <RefreshCw className="size-3" aria-hidden="true" />
+                        <span>Thử lại</span>
+                      </button>
+                    </div>
+                  )}
                   <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[var(--status-avail-text)]">
                     <Lock className="size-3" aria-hidden="true" /> Thanh toán an toàn
                   </p>
@@ -1363,8 +1562,16 @@ export const MonthlySubscriptionsPage: React.FC = () => {
 
       {/* Renewal Modal */}
       {renewTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-6 space-y-4 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => !renewSubmitting && setRenewTarget(null)}
+        >
+          <AccessibleDialog
+            label={`Gia hạn vé tháng ${renewTarget.subscriptionCode}`}
+            onClose={() => !renewSubmitting && setRenewTarget(null)}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] p-6 space-y-4 shadow-2xl"
+          >
             <h3 className="font-semibold text-base">
               Gia hạn vé tháng {renewTarget.subscriptionCode}
             </h3>
@@ -1381,13 +1588,14 @@ export const MonthlySubscriptionsPage: React.FC = () => {
               </div>
             </div>
             <div>
-              <label className="block text-xs text-[var(--text-muted)] mb-1.5">
+              <label htmlFor="renew-months-select" className="block text-xs text-[var(--text-muted)] mb-1.5">
                 Chọn số tháng gia hạn thêm
               </label>
               <select
+                id="renew-months-select"
                 value={renewMonths}
                 onChange={(e) => setRenewMonths(Number(e.target.value))}
-                className="w-full rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3 py-2.5 text-sm"
+                className="w-full rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] px-3 py-2.5 text-sm focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
                 {[1, 2, 3, 6, 9, 12].map((m) => (
                   <option key={m} value={m}>
@@ -1400,7 +1608,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRenewTarget(null)}
-                className="flex-1 py-2.5 rounded-xl border border-[var(--border-main)] text-sm cursor-pointer"
+                className="flex-1 min-h-10 py-2.5 rounded-xl border border-[var(--border-main)] text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
                 Hủy
               </button>
@@ -1408,19 +1616,27 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                 type="button"
                 disabled={renewSubmitting}
                 onClick={handleRenewSubmit}
-                className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-sm font-semibold cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-10 py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-sm font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
                 {renewSubmitting ? 'Đang tạo...' : 'Tiếp tục thanh toán'}
               </button>
             </div>
-          </div>
+          </AccessibleDialog>
         </div>
       )}
 
       {/* Parking Policy Modal */}
       {isPolicyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-xl max-h-[85vh] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex flex-col overflow-hidden shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setIsPolicyModalOpen(false)}
+        >
+          <AccessibleDialog
+            label={lotPolicy?.title || 'Chính sách bãi đỗ xe SPACEIN'}
+            onClose={() => setIsPolicyModalOpen(false)}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl max-h-[85vh] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] flex flex-col overflow-hidden shadow-2xl"
+          >
             <div className="p-4 sm:p-5 border-b border-[var(--border-main)] flex items-center justify-between">
               <h3 className="font-semibold text-base flex items-center gap-2">
                 <FileText className="size-5 text-[var(--primary)]" />
@@ -1429,7 +1645,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsPolicyModalOpen(false)}
-                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                className="min-h-10 min-w-10 px-3 flex items-center justify-center rounded-xl text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
                 Đóng
               </button>
@@ -1448,37 +1664,42 @@ export const MonthlySubscriptionsPage: React.FC = () => {
                   setPolicyChecked(true);
                   setIsPolicyModalOpen(false);
                 }}
-                className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-sm font-semibold cursor-pointer"
+                className="min-h-10 px-4 py-2 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
                 Đã đọc & Đồng ý
               </button>
             </div>
-          </div>
+          </AccessibleDialog>
         </div>
       )}
 
       {/* Paid Subscription Cancellation Dialog */}
-      {cancelTarget && (
-        <ConfirmDialog
-          title={`Huỷ vé tháng ${cancelTarget.subscriptionCode}`}
-          confirmLabel="Xác nhận huỷ vé"
-          danger
-          busy={cancelBusy}
-          error={cancelError}
-          onConfirm={handleCancelPaid}
-          onClose={() => setCancelTarget(null)}
-          message={
-            <>
-              <p>
-                {getSubscriptionCancelRefundRule(cancelTarget, nowMs).refundPercent === 100
-                  ? 'Huỷ trước giờ bắt đầu hơn 1 giờ: bạn được hoàn 100% vào ví.'
-                  : 'Huỷ trong vòng 1 giờ trước giờ bắt đầu: bạn không được hoàn tiền (0%).'}
-              </p>
-              <p className="mt-2 text-[var(--text-muted)]">Tiền mặt được hoàn tại quầy.</p>
-            </>
-          }
-        />
-      )}
+      {cancelTarget && (() => {
+        const isFullRefund = getSubscriptionCancelRefundRule(cancelTarget, nowMs).refundPercent === 100;
+        return (
+          <BookingCancelDialog
+            title={`Huỷ vé tháng ${cancelTarget.subscriptionCode}`}
+            confirmLabel="Xác nhận huỷ vé"
+            busy={cancelBusy}
+            error={cancelError}
+            noticeBody={
+              isFullRefund ? (
+                <p>
+                  Vé tháng <strong className="text-[var(--text-main)]">{cancelTarget.subscriptionCode}</strong> huỷ trước giờ bắt đầu hơn 1 giờ nên bạn được{' '}
+                  <strong className="text-emerald-600 dark:text-emerald-400">hoàn 100% vào ví SPACEIN</strong> ({cancelTarget.totalAmount.toLocaleString('vi-VN')} đ).
+                </p>
+              ) : (
+                <p>
+                  Vé tháng <strong className="text-[var(--text-main)]">{cancelTarget.subscriptionCode}</strong>{' '}
+                  <strong className="text-rose-600 dark:text-rose-400">không được hoàn tiền (0%)</strong> nếu huỷ trong vòng 1 giờ trước giờ bắt đầu.
+                </p>
+              )
+            }
+            onConfirm={handleCancelPaid}
+            onClose={() => setCancelTarget(null)}
+          />
+        );
+      })()}
     </div>
   );
 };

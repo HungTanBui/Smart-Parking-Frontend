@@ -1,17 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Cuboid, Sparkles } from 'lucide-react';
 // @ts-ignore
-import { createBuildingViewer } from './building/createBuildingViewer.js';
-// @ts-ignore
-import { createOutdoorFacility } from './outdoor/createOutdoorFacility.js';
-// @ts-ignore
-import { createUndergroundFacility } from './underground/createUndergroundFacility.js';
-// @ts-ignore
-import { createDiagonalFacility } from './diagonal/createDiagonalFacility.js';
-// @ts-ignore
 import { bus } from './building/core/EventBus.js';
-// @ts-ignore
-import { generateBuildingSlots } from './building/data/buildingConfig.js';
 import { ParkingSpotService, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
 import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 
@@ -128,8 +118,9 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
 
       if (isDiagonal) {
         try {
-          if (!containerRef.current) return;
           // @ts-ignore
+          const { createDiagonalFacility } = await import('./diagonal/createDiagonalFacility.js');
+          if (isCancelled || !containerRef.current) return;
           const viewer = createDiagonalFacility(containerRef.current, {
             theme,
             ui,
@@ -158,8 +149,9 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
 
       if (isOutdoor) {
         try {
-          if (!containerRef.current) return;
           // @ts-ignore
+          const { createOutdoorFacility } = await import('./outdoor/createOutdoorFacility.js');
+          if (isCancelled || !containerRef.current) return;
           const viewer = createOutdoorFacility(containerRef.current, {
             theme,
             ui,
@@ -184,8 +176,9 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
 
       if (isUnderground) {
         try {
-          if (!containerRef.current) return;
           // @ts-ignore
+          const { createUndergroundFacility } = await import('./underground/createUndergroundFacility.js');
+          if (isCancelled || !containerRef.current) return;
           const viewer = createUndergroundFacility(containerRef.current, {
             theme,
             ui,
@@ -228,6 +221,13 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       if (isCancelled || !containerRef.current) return;
 
       // 2. Lấy dữ liệu thực tế từ Database API để đồng bộ 100% với 3D
+      // @ts-ignore
+      const [{ generateBuildingSlots }, { createBuildingViewer }] = await Promise.all([
+        import('./building/data/buildingConfig.js'),
+        import('./building/createBuildingViewer.js'),
+      ]);
+      if (isCancelled || !containerRef.current) return;
+
       const slots = generateBuildingSlots();
       try {
         const apiSlots = await ParkingSpotService.getSlots(null, lotId);

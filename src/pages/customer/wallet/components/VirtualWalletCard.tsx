@@ -1,5 +1,5 @@
 import React from 'react';
-import { Eye, EyeOff, Lock, Wallet, PlusCircle, ChevronRight } from 'lucide-react';
+import { Eye, EyeOff, Lock, Wallet, PlusCircle } from 'lucide-react';
 import { WalletInfo } from '@/domain/entities/wallet.entity';
 
 interface VirtualWalletCardProps {
@@ -8,7 +8,6 @@ interface VirtualWalletCardProps {
   onToggleHideBalance: () => void;
   onOpenSettings?: () => void;
   onOpenTopup?: () => void;
-  onOpenWithdraw?: () => void;
 }
 
 export const VirtualWalletCard: React.FC<VirtualWalletCardProps> = ({
@@ -17,7 +16,6 @@ export const VirtualWalletCard: React.FC<VirtualWalletCardProps> = ({
   onToggleHideBalance,
   onOpenSettings,
   onOpenTopup,
-  onOpenWithdraw,
 }) => {
   if (isLoading || !wallet) {
     return (
@@ -121,17 +119,6 @@ export const VirtualWalletCard: React.FC<VirtualWalletCardProps> = ({
               <span>Nạp tiền ngay</span>
             </button>
           )}
-
-          {onOpenWithdraw && (
-            <button
-              type="button"
-              onClick={onOpenWithdraw}
-              className="text-white hover:text-white/80 font-semibold text-xs sm:text-sm flex items-center gap-0.5 transition-colors cursor-pointer px-1 py-1"
-            >
-              <span>Chuyển / Rút</span>
-              <ChevronRight size={14} />
-            </button>
-          )}
         </div>
       </div>
 
@@ -143,7 +130,7 @@ export const VirtualWalletCard: React.FC<VirtualWalletCardProps> = ({
           </div>
           <div className="font-bold text-base text-rose-300">Ví đang tạm khóa</div>
           <p className="text-xs text-white/70 max-w-[260px] mt-1 mb-3">
-            Các giao dịch thanh toán và nạp rút bị vô hiệu hóa để bảo đảm an toàn.
+            Các giao dịch thanh toán, nạp và chuyển tiền bị vô hiệu hóa để bảo đảm an toàn.
           </p>
           {onOpenSettings && (
             <button

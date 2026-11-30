@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  ArrowLeft,
   Box,
   Layers,
   Cloud,
@@ -19,9 +20,8 @@ import { bus } from '@/three-engine/building/core/EventBus.js';
 interface MapToolbarProps {
   viewMode: '3d' | '2d' | 'sky';
   onViewModeChange: (mode: '3d' | '2d' | 'sky') => void;
+  onBack?: () => void;
   onSelectOptimalSpot?: () => void;
-  isSidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
   isStaff?: boolean;
   canSimulateIoT?: boolean;
   isIoTSimulatorOpen?: boolean;
@@ -31,9 +31,8 @@ interface MapToolbarProps {
 export const MapToolbar: React.FC<MapToolbarProps> = ({
   viewMode,
   onViewModeChange,
+  onBack,
   onSelectOptimalSpot,
-  isSidebarCollapsed = false,
-  onToggleSidebar,
   isStaff = false,
   canSimulateIoT = false,
   isIoTSimulatorOpen = false,
@@ -105,18 +104,30 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
   };
 
   return (
-    <div className="px-2.5 py-2 md:px-5 md:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 bg-[var(--bg-surface)] border-b border-[var(--border-main)] shrink-0 select-none z-10 transition-colors">
-      {/* Left: View Mode (3D/2D) & Interactive Tools */}
-      <div className="flex items-center gap-2 flex-wrap">
-
-
-        {/* 2D / 3D Switcher Capsule (2D nằm trước 3D) */}
-        <div className="flex items-center bg-[var(--bg-surface-2)] p-1 rounded-xl border border-[var(--border-main)] shrink-0">
+    <div className="px-3 md:px-5 py-2 flex items-center justify-between gap-2 bg-[var(--bg-surface)] border-b border-[var(--border-main)] shrink-0 select-none z-10 transition-colors">
+      {/* Left: Back button + View Mode (2D/3D) & 3D Interactive Tools */}
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        {onBack && (
           <button
+            type="button"
+            onClick={onBack}
+            aria-label="Quay lại"
+            title="Quay lại trang tìm bãi"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] transition-colors shrink-0 cursor-pointer px-1 py-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Quay lại</span>
+          </button>
+        )}
+
+        {/* 2D / 3D Switcher Capsule */}
+        <div className="flex items-center h-9 bg-[var(--bg-surface-2)] p-1 rounded-xl border border-[var(--border-main)] shrink-0">
+          <button
+            type="button"
             onClick={() => {
               onViewModeChange('2d');
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === '2d'
+            className={`flex items-center gap-1.5 h-7 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === '2d'
               ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
               : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
@@ -125,10 +136,11 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
             2D
           </button>
           <button
+            type="button"
             onClick={() => {
               onViewModeChange('3d');
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${is3D
+            className={`flex items-center gap-1.5 h-7 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${is3D
               ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
               : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
@@ -138,13 +150,13 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
           </button>
         </div>
 
-        {/* Chỉ hiển thị bộ công cụ 3D khi đang ở chế độ 3D (Nếu chọn 2D thì tắt các công cụ đi) */}
+        {/* Chỉ hiển thị bộ công cụ 3D khi đang ở chế độ 3D */}
         {is3D && (
           <>
-            {/* Nút mũi tên thu vào / đưa ra danh sách công cụ */}
             <button
+              type="button"
               onClick={() => setIsToolsExpanded(!isToolsExpanded)}
-              className={`p-2 rounded-xl border transition-colors flex items-center justify-center shrink-0 ${isToolsExpanded
+              className={`size-9 rounded-xl border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${isToolsExpanded
                 ? 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                 : 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--border-accent)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] shadow-xs'
                 }`}
@@ -158,21 +170,20 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
               />
             </button>
 
-            {/* Danh sách công cụ (Có hiệu ứng trượt đưa ra / thu vào mượt mà 60fps) */}
             <div
-              className={`transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[max-width,opacity] ${isToolsExpanded
-                ? 'max-w-[calc(100vw-8rem)] sm:max-w-[800px] overflow-x-auto opacity-100'
+              className={`min-w-0 transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isToolsExpanded
+                ? 'max-w-[52vw] sm:max-w-[420px] md:max-w-[560px] overflow-x-auto filter-chip-scrollbar opacity-100'
                 : 'max-w-0 overflow-hidden opacity-0 pointer-events-none'
                 }`}
             >
-              <div className="flex items-center gap-1.5 w-max py-0.5">
-                {/* Nút Nhìn từ trên trời */}
+              <div className="flex items-center gap-1.5 w-max">
                 <button
+                  type="button"
                   onClick={() => {
                     onViewModeChange('sky');
                     bus.emit('camera:preset', 'sky');
                   }}
-                  className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center shrink-0 ${viewMode === 'sky'
+                  className={`size-9 rounded-xl border transition-all flex items-center justify-center shrink-0 cursor-pointer ${viewMode === 'sky'
                     ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold'
                     : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                     }`}
@@ -182,10 +193,10 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
                   <Cloud size={15} />
                 </button>
 
-                {/* Nút Auto Play */}
                 <button
+                  type="button"
                   onClick={handleToggleTour}
-                  className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center relative shrink-0 ${isTouring
+                  className={`size-9 rounded-xl border transition-all flex items-center justify-center relative shrink-0 cursor-pointer ${isTouring
                     ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold animate-pulse'
                     : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                     }`}
@@ -199,10 +210,10 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
                   )}
                 </button>
 
-                {/* Nút Xe 3D */}
                 <button
+                  type="button"
                   onClick={handleToggleVehicles}
-                  className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center shrink-0 ${showVehicles
+                  className={`size-9 rounded-xl border transition-all flex items-center justify-center shrink-0 cursor-pointer ${showVehicles
                     ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold'
                     : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                     }`}
@@ -212,10 +223,10 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
                   <Car size={15} />
                 </button>
 
-                {/* Nút Bật/Tắt màu trạng thái ô đỗ */}
                 <button
+                  type="button"
                   onClick={handleToggleStatusColors}
-                  className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center shrink-0 ${showStatusColors
+                  className={`size-9 rounded-xl border transition-all flex items-center justify-center shrink-0 cursor-pointer ${showStatusColors
                     ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs shadow-[var(--primary-glow)] font-bold'
                     : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                     }`}
@@ -225,10 +236,10 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
                   <Palette size={15} />
                 </button>
 
-                {/* Nút Bung tầng (Explode) */}
                 <button
+                  type="button"
                   onClick={handleToggleExplode}
-                  className={`w-9 h-9 p-2 rounded-xl border transition-all flex items-center justify-center shrink-0 ${isExploded
+                  className={`size-9 rounded-xl border transition-all flex items-center justify-center shrink-0 cursor-pointer ${isExploded
                     ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent font-bold'
                     : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)]'
                     }`}
@@ -238,13 +249,13 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
                   <Layers2 size={15} />
                 </button>
 
-                {/* Reset góc nhìn overview - Thiết kế và hover hoàn toàn đồng bộ với các icon công cụ */}
                 <button
+                  type="button"
                   onClick={() => {
                     onViewModeChange('3d');
                     bus.emit('camera:preset', 'overview');
                   }}
-                  className="w-9 h-9 p-2 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)] transition-all flex items-center justify-center shrink-0"
+                  className="size-9 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-accent)] transition-all flex items-center justify-center shrink-0 cursor-pointer"
                   title="Đặt lại toàn cảnh góc nhìn"
                   aria-label="Đặt lại toàn cảnh góc nhìn"
                 >
@@ -254,27 +265,22 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
             </div>
           </>
         )}
+      </div>
 
-        {/* Chỗ tối ưu AI - Ẩn đối với tài khoản nhân viên (Staff) */}
-        {/* Nút mở thông tin bãi khi đang thu gọn */}
-        {isSidebarCollapsed && onToggleSidebar && (
-          <button
-            onClick={onToggleSidebar}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--bg-surface-2)] text-[var(--text-main)] border border-[var(--border-main)] hover:border-[var(--border-accent)] transition-all shrink-0 cursor-pointer"
-            title="Mở thông tin bãi xe"
-          >
-            <ChevronRight size={14} className="text-[var(--primary)]" />
-            <span>Thông tin bãi</span>
-          </button>
-        )}
-
+      {/* Right: Primary quick actions */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {!isStaff && onSelectOptimalSpot && (
           <button
+            type="button"
             onClick={onSelectOptimalSpot}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] transition-all shrink-0 cursor-pointer"
+            aria-label="Chỗ tối ưu (AI)"
+            className="group h-9 inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[var(--primary)] via-emerald-600 to-teal-600 dark:from-emerald-600 dark:via-emerald-500 dark:to-teal-500 text-white ring-1 ring-inset ring-white/20 shadow-sm shadow-emerald-950/15 hover:brightness-110 hover:shadow-md hover:shadow-[var(--primary)]/25 active:scale-[0.98] transition-all shrink-0 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
           >
-            <Sparkles size={14} />
-            Chỗ tối ưu (AI)
+            <Sparkles size={14} className="shrink-0 text-amber-200 transition-transform duration-200 group-hover:rotate-12" aria-hidden="true" />
+            <span className="tracking-tight">Chỗ tối ưu</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px] font-extrabold tracking-wider uppercase leading-none">
+              AI
+            </span>
           </button>
         )}
 
@@ -283,14 +289,14 @@ export const MapToolbar: React.FC<MapToolbarProps> = ({
             type="button"
             aria-pressed={Boolean(isIoTSimulatorOpen)}
             onClick={onToggleIoTSimulator}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all shrink-0 cursor-pointer ${
+            className={`h-9 flex items-center gap-1 px-2.5 sm:px-3 rounded-xl text-xs font-bold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
               isIoTSimulatorOpen
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-transparent shadow-xs'
                 : 'bg-[var(--bg-surface-2)] text-[var(--text-main)] border-[var(--border-main)] hover:border-[var(--border-accent)]'
             }`}
             title="Mở bảng điều khiển giả lập cảm biến IoT"
           >
-            <Cpu size={14} />
+            <Cpu size={14} className="shrink-0" />
             <span>Giả lập IoT</span>
           </button>
         )}

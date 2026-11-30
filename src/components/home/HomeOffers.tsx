@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { monthlySubscriptionRoute } from '@/utils/monthlySubscriptionRoute';
-import type { mockParkingVouchers } from '@/pages/customer/wallet/mockParkingVouchers';
+import type { ParkingVoucher } from '@/pages/customer/wallet/mockParkingVouchers';
 
-export function HomeOffers({ vouchers }: { vouchers: typeof mockParkingVouchers }) {
+export function HomeOffers({ vouchers }: { vouchers: ParkingVoucher[] }) {
   const [copiedCode, setCopiedCode] = useState('');
 
   async function copyVoucher(code: string) {
@@ -31,22 +31,60 @@ export function HomeOffers({ vouchers }: { vouchers: typeof mockParkingVouchers 
       </div>
       <img src="/mascot/pbot_booking.png" alt="" loading="lazy" width={414} height={308} />
     </article>
-    {vouchers.length > 0 && <div className="home-vouchers">
-      <div className="voucher-heading"><h3>Voucher của bạn</h3><span>Dữ liệu mẫu</span></div>
-      <ul className="voucher-list">
-        {vouchers.map(voucher => <li key={voucher.code} className="home-voucher">
-          <div className="voucher-value"><TicketPercent size={19} /><strong>{voucher.discount}</strong></div>
-          <p>{voucher.desc}</p>
-          <small>{voucher.minOrder} · {voucher.expiry}</small>
-          <div className="voucher-code">
-            <span>{voucher.code}</span>
-            <button type="button" onClick={() => void copyVoucher(voucher.code)} aria-label={'Sao chép mã ' + voucher.code}>
-              {copiedCode === voucher.code ? <Check size={15} /> : <Copy size={15} />}
-              {copiedCode === voucher.code ? 'Đã chép' : 'Sao chép'}
-            </button>
+    <div className="home-vouchers">
+      <div className="voucher-heading">
+        <h3>Voucher của bạn</h3>
+        <Link
+          to="/wallet"
+          className="text-xs font-semibold text-[var(--primary)] hover:underline"
+        >
+          {vouchers.length > 0 ? `${vouchers.length} mã khả dụng · Đổi thêm` : 'Đổi điểm lấy voucher'}
+        </Link>
+      </div>
+      {vouchers.length > 0 ? (
+        <ul className="voucher-list">
+          {vouchers.map(voucher => <li key={voucher.code} className="home-voucher">
+            <div className="flex items-center justify-between gap-2">
+              <div className="voucher-value"><TicketPercent size={19} /><strong>{voucher.discount}</strong></div>
+              <span
+                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
+                  voucher.source === 'redeemed'
+                    ? 'bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/25'
+                    : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]'
+                }`}
+              >
+                {voucher.source === 'redeemed' ? 'Từ điểm thưởng' : 'Ưu đãi hệ thống'}
+              </span>
+            </div>
+            <p>{voucher.desc}</p>
+            <small>{voucher.minOrder} · {voucher.expiry}</small>
+            <div className="voucher-code">
+              <span>{voucher.code}</span>
+              <button type="button" onClick={() => void copyVoucher(voucher.code)} aria-label={'Sao chép mã ' + voucher.code}>
+                {copiedCode === voucher.code ? <Check size={15} /> : <Copy size={15} />}
+                {copiedCode === voucher.code ? 'Đã chép' : 'Sao chép'}
+              </button>
+            </div>
+          </li>)}
+        </ul>
+      ) : (
+        <div className="rounded-2xl bg-[var(--bg-surface)] border border-dashed border-[var(--border-main)] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
+              <TicketPercent size={18} />
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+              Tài khoản của bạn hiện chưa có voucher khả dụng. Dùng điểm thưởng SPACEIN Points tại Ví để đổi voucher giảm giá.
+            </p>
           </div>
-        </li>)}
-      </ul>
-    </div>}
+          <Link
+            to="/wallet"
+            className="px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-semibold shrink-0 transition-colors"
+          >
+            Đổi voucher ngay
+          </Link>
+        </div>
+      )}
+    </div>
   </section>;
 }

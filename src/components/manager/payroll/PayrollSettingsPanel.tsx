@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { CalendarDays, Layers, MapPinned } from 'lucide-react';
+import { toast } from 'sonner';
 import { Checkbox, DangerButton, Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import { Empty, TableCard, cell, headRow, vnDate, ReadableInput, ReadableSelect, YearStepper, YearlyTag, PastDivider, isLeapDay, orderDaysOff, yearOf } from '@/components/payroll/PayrollUi';
+import { addedLotDayMessage } from '@/components/payroll/dayOffMessages';
 import { CATEGORY_LABELS, WEEKDAY_LABELS, type PayGrade, type PayGradeCategory, type PayGradeFormValues, type WeekDay } from '@/domain/entities/payroll.entity';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 
@@ -39,21 +41,19 @@ const RegionSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, on
   const [region, setRegion] = useState<number | null>(null);
   const [rest, setRest] = useState<WeekDay | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const savedRegion = setting.data?.region ?? 1;
   const currentRegion = region ?? savedRegion;
   const currentRest = rest ?? setting.data?.weeklyRestDay ?? 'Sunday';
 
   const save = async () => {
-    setConfirming(false);
-    setError(null);
     try {
       await PayrollService.saveLotSetting(lotId, currentRegion, currentRest);
+      setConfirming(false);
       setRegion(null);
       setRest(null);
       onChanged('Đã lưu vùng lương và ngày nghỉ của bãi.');
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      toast.error(toApiErrorInfo(e).message);
     }
   };
 
@@ -64,7 +64,6 @@ const RegionSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, on
         Vùng lương và ngày nghỉ tuần
       </h3>
       {setting.error && <Notice type="error" text={setting.error} />}
-      {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
       <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-3">
         <Field label="Vùng lương tối thiểu" htmlFor="lot-region">
           <ReadableSelect id="lot-region" value={currentRegion} onChange={(e) => setRegion(Number(e.target.value))}>
@@ -208,7 +207,9 @@ const GradeDialog: React.FC<{ grade: PayGrade | null; onSave: (values: PayGradeF
       await onSave(values);
       onClose();
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      const message = toApiErrorInfo(e).message;
+      setError(message);
+      toast.error(message);
     }
   };
 
@@ -270,15 +271,13 @@ const DaysOffSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, o
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
   const [yearly, setYearly] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const run = async (action: () => Promise<unknown>, message: string) => {
-    setError(null);
     try {
       await action();
       setLocal((x) => x + 1);
       onChanged(message);
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      toast.error(toApiErrorInfo(e).message);
     }
   };
 
@@ -288,7 +287,6 @@ const DaysOffSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, o
         <CalendarDays size={15} aria-hidden="true" />
         Ngày nghỉ có lương
       </h3>
-      {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Ngày" htmlFor="d-date">
           <ReadableInput id="d-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -308,7 +306,7 @@ const DaysOffSection: React.FC<PayrollSettingsPanelProps> = ({ lotId, version, o
               setDate('');
               setName('');
               setYearly(false);
-            }, 'Đã thêm ngày nghỉ của bãi.')
+            }, addedLotDayMessage(date, name))
           }
         >
           Thêm ngày nghỉ

@@ -7,7 +7,7 @@ import { bus } from '@/three-engine/building/core/EventBus.js';
 import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
 import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
-import { buildUndergroundRoute, walkFacing } from './naviRoute';
+import { buildUndergroundRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { slotStatusLabel } from './slotStatusLabel';
 import { getSlotVisuals } from '@/utils/slotVisuals';
@@ -16,8 +16,6 @@ import { useUserStore } from '@/stores/useUserStore';
 import { LayoutGridSpot } from '@/domain/entities';
 import { buildAdminSpotsLookup, resolveAdminSpot, matchesAdminSelection } from '@/utils/lotLayoutKind';
 import { useMapPanZoom } from '@/hooks/useMapPanZoom';
-
-export { walkFacing };
 
 interface UndergroundParkingSVGMapProps {
   lotId: string;

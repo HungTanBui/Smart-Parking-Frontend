@@ -54,3 +54,16 @@ it('clears the date error after changing the start', () => {
   fireEvent.change(screen.getByLabelText(/Từ ngày/), { target: { value: '2026-09-01' } });
   expect(screen.queryByText(/Ngày kết thúc phải sau/)).not.toBeInTheDocument();
 });
+
+it('shows dash placeholders when from or to is empty', () => {
+  render(
+    <LockPeriodDialog
+      defaultFrom=""
+      defaultTo=""
+      onSubmit={vi.fn()}
+      onDone={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.getAllByText('—')).toHaveLength(2);
+});

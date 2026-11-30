@@ -39,11 +39,11 @@ describe('subscriptionService', () => {
     const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValue({ success: true, message: 'OK' } as any);
 
     // Act
-    await subscriptionService.getQuote('lot-1', 'Fixed', '2026-11-25T10:00:00Z', 3);
+    await subscriptionService.getQuote('lot-1', 'Random', '2026-11-25T10:00:00Z', 3);
 
     // Assert
     expect(getSpy).toHaveBeenCalledWith(
-      `/subscriptions/quote?lotId=lot-1&planType=Fixed&startDate=${encodeURIComponent('2026-11-25T10:00:00Z')}&months=3`
+      `/subscriptions/quote?lotId=lot-1&planType=Random&startDate=${encodeURIComponent('2026-11-25T10:00:00Z')}&months=3`
     );
   });
 

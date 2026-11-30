@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   clearAllBookingDrafts,
+  clearBookingDraft,
   getBookingDraftKey,
   loadBookingDraft,
   normalizeDraftOwnerKey,
@@ -116,5 +117,82 @@ describe('bookingDraft (account-scoped drafts)', () => {
 
     clearAllBookingDrafts();
     expect(loadBookingDraft(ownerA, 'lot-a', 'A-01')).toBeNull();
+  });
+
+  it('handles fallback keys, monthly drafts, TTL expiry, malformed JSON, clearBookingDraft, and storage errors', () => {
+    expect(normalizeDraftOwnerKey(null, ' B@Example.com ')).toBe('b@example.com');
+    expect(normalizeDraftOwnerKey(undefined, undefined)).toBe('');
+    expect(getBookingDraftKey('user-1', 'lot-1', '   ')).toContain('_random');
+
+    // Empty owner or lotId no-ops safely
+    saveBookingDraft('', 'lot-1', 'A-01', {
+      bookingType: 'monthly',
+      bookingDate: '2026-11-23',
+      endDate: '2026-12-23',
+      startTime: '08:00',
+      endTime: '08:00',
+      selectedVehicleId: 'veh-1',
+    });
+    expect(loadBookingDraft('', 'lot-1', 'A-01')).toBeNull();
+    clearBookingDraft('', 'lot-1', 'A-01');
+
+    // Monthly draft round-trip and clearBookingDraft
+    saveBookingDraft('user-1', 'lot-1', '', {
+      bookingType: 'monthly',
+      bookingDate: '2026-11-23',
+      endDate: '2026-12-23',
+      startTime: '08:00',
+      endTime: '08:00',
+      selectedVehicleId: 'veh-1',
+    });
+    const monthly = loadBookingDraft('user-1', 'lot-1', '');
+    expect(monthly?.bookingType).toBe('monthly');
+    clearBookingDraft('user-1', 'lot-1', '');
+    expect(loadBookingDraft('user-1', 'lot-1', '')).toBeNull();
+
+    // Missing optional fields default to empty strings
+    const partialKey = getBookingDraftKey('user-1', 'lot-1', 'B-01');
+    sessionStorage.setItem(
+      partialKey,
+      JSON.stringify({
+        ownerKey: 'user-1',
+        bookingType: 'monthly',
+        savedAt: Date.now(),
+      })
+    );
+    expect(loadBookingDraft('user-1', 'lot-1', 'B-01')).toEqual({
+      ownerKey: 'user-1',
+      bookingType: 'monthly',
+      bookingDate: '',
+      endDate: '',
+      startTime: '',
+      endTime: '',
+      selectedVehicleId: '',
+      savedAt: expect.any(Number),
+    });
+
+    // Expired draft (> 30 mins) is evicted
+    const expiredKey = getBookingDraftKey('user-1', 'lot-1', 'B-02');
+    sessionStorage.setItem(
+      expiredKey,
+      JSON.stringify({
+        ownerKey: 'user-1',
+        savedAt: Date.now() - 31 * 60 * 1000,
+      })
+    );
+    expect(loadBookingDraft('user-1', 'lot-1', 'B-02')).toBeNull();
+    expect(sessionStorage.getItem(expiredKey)).toBeNull();
+
+    // Malformed JSON returns null
+    const badJsonKey = getBookingDraftKey('user-1', 'lot-1', 'B-03');
+    sessionStorage.setItem(badJsonKey, '{not-json');
+    expect(loadBookingDraft('user-1', 'lot-1', 'B-03')).toBeNull();
+
+    // Storage access errors are swallowed gracefully
+    const keySpy = vi.spyOn(Storage.prototype, 'key').mockImplementation(() => {
+      throw new Error('QuotaExceeded');
+    });
+    expect(() => purgeLegacyBookingDrafts()).not.toThrow();
+    keySpy.mockRestore();
   });
 });

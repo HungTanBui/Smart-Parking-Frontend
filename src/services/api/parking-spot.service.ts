@@ -54,7 +54,7 @@ export const STATUS_ENUM_TO_STRING: Record<number | string, SlotStatusType> = {
   unavailable: 'unavailable',
 };
 
-export const SLOT_TYPE_TO_STRING: Record<number | string, SlotTypeFormat> = {
+const SLOT_TYPE_TO_STRING: Record<number | string, SlotTypeFormat> = {
   0: 'car',
   3: 'ev',
   Standard: 'car',

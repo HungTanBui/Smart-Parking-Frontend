@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Calendar,
   Clock,
-  Filter,
   RotateCcw,
   Loader2,
   CheckCircle2,
@@ -24,7 +23,7 @@ export interface TimeRangeFilterBarProps {
   onStartTimeChange: (val: string) => void;
   onEndDateChange: (val: string) => void;
   onEndTimeChange: (val: string) => void;
-  onApplyFilter: () => void;
+  onApplyFilter?: () => void;
   onClearFilter: () => void;
 }
 
@@ -129,31 +128,33 @@ const TimeRangeEndpointPill: React.FC<{
   };
 
   return (
-    <div className="flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl px-2.5 py-1 shadow-2xs">
-      <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase mr-0.5">
-        {config.prefixLabel}
-      </span>
+    <div className="flex items-center justify-between lg:justify-start gap-2 w-full lg:w-auto h-9 bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl px-2.5 shadow-2xs">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span className="w-7 text-[10px] font-bold text-[var(--text-muted)] uppercase shrink-0">
+          {config.prefixLabel}
+        </span>
 
-      {/* Date show box -> calendar popup aligned left-0 to this box */}
-      <ThemedDatePicker
-        value={config.dateValue}
-        min={config.minDateValue}
-        inputAriaLabel={config.dateAriaLabel}
-        buttonAriaLabel={config.dateButtonAriaLabel}
-        buttonTitle={`Chọn ${config.prefixLabel.toLowerCase()} ngày`}
-        inputClassName="appearance-none bg-transparent text-xs font-semibold text-[var(--text-main)] focus:outline-none cursor-pointer pr-6"
-        buttonClassName="absolute right-0 p-1 rounded-md text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer"
-        iconClassName="size-3.5"
-        dropdownTestId={`date-dropdown-${config.key}`}
-        onChange={config.onDateChange}
-        isOpen={isDateOpen}
-        onOpenChange={(next) => setActivePopup(next ? datePopupKey : null)}
-      />
+        {/* Date show box -> calendar popup aligned left-0 to this box */}
+        <ThemedDatePicker
+          value={config.dateValue}
+          min={config.minDateValue}
+          inputAriaLabel={config.dateAriaLabel}
+          buttonAriaLabel={config.dateButtonAriaLabel}
+          buttonTitle={`Chọn ${config.prefixLabel.toLowerCase()} ngày`}
+          inputClassName="appearance-none bg-transparent text-xs font-semibold text-[var(--text-main)] focus:outline-none cursor-pointer pr-6"
+          buttonClassName="absolute right-0 p-1 rounded-md text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer"
+          iconClassName="size-3.5"
+          dropdownTestId={`date-dropdown-${config.key}`}
+          onChange={config.onDateChange}
+          isOpen={isDateOpen}
+          onOpenChange={(next) => setActivePopup(next ? datePopupKey : null)}
+        />
+      </div>
 
       {/* Time show box -> time popup aligned right-0 to this box */}
       <div
         ref={timeBoxRef}
-        className="relative flex items-center gap-0.5 border-l border-[var(--border-main)] pl-2"
+        className="relative flex items-center gap-0.5 border-l border-[var(--border-main)] pl-2 shrink-0"
       >
         <input
           type="text"
@@ -297,7 +298,6 @@ export const TimeRangeFilterBar: React.FC<TimeRangeFilterBarProps> = ({
   onStartTimeChange,
   onEndDateChange,
   onEndTimeChange,
-  onApplyFilter,
   onClearFilter,
 }) => {
   const [activePopup, setActivePopup] = useState<ActivePopup>(null);
@@ -347,56 +347,52 @@ export const TimeRangeFilterBar: React.FC<TimeRangeFilterBarProps> = ({
   return (
     <div
       data-testid="time-range-filter-bar"
-      className="relative px-3 md:px-5 py-2.5 bg-[var(--bg-surface-2)]/70 border-b border-[var(--border-main)] shrink-0 select-none z-30 transition-colors"
+      className="relative px-3 md:px-5 py-2 bg-[var(--bg-surface-2)]/70 border-b border-[var(--border-main)] shrink-0 select-none z-30 transition-colors"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)] shrink-0">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)] shrink-0">
             <Calendar size={14} className="text-[var(--primary)]" />
             <span>Lọc chỗ theo giờ:</span>
           </span>
 
-          {endpoints.map((ep, idx) => (
-            <React.Fragment key={ep.key}>
-              {idx > 0 && <span className="text-xs font-bold text-[var(--text-muted)]">→</span>}
-              <TimeRangeEndpointPill
-                config={ep}
-                activePopup={activePopup}
-                setActivePopup={setActivePopup}
-              />
-            </React.Fragment>
-          ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 lg:flex lg:items-center lg:gap-2">
+            {endpoints.map((ep, idx) => (
+              <React.Fragment key={ep.key}>
+                {idx > 0 && <span className="hidden lg:inline text-xs font-bold text-[var(--text-muted)]">→</span>}
+                <TimeRangeEndpointPill
+                  config={ep}
+                  activePopup={activePopup}
+                  setActivePopup={setActivePopup}
+                />
+              </React.Fragment>
+            ))}
+          </div>
 
-          {/* Apply button */}
-          <button
-            type="button"
-            onClick={() => {
-              setActivePopup(null);
-              onApplyFilter();
-            }}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:opacity-60 transition-all shadow-xs cursor-pointer"
-          >
-            {isLoading ? (
-              <Loader2 size={13} className="animate-spin" />
-            ) : (
-              <Filter size={13} />
-            )}
-            <span>{isLoading ? 'Đang lọc...' : 'Lọc chỗ trống'}</span>
-          </button>
+          {(isLoading || isFilterActive) && (
+            <div className="flex items-center gap-2">
+              {isLoading && (
+                <span className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--text-muted)]">
+                  <Loader2 size={13} className="animate-spin text-[var(--primary)]" />
+                  <span>Đang lọc…</span>
+                </span>
+              )}
 
-          {/* Reset to Live View */}
-          {isFilterActive && (
-            <button
-              type="button"
-              onClick={onClearFilter}
-              disabled={isLoading}
-              aria-label="Xem trực tiếp"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)] hover:border-[var(--border-accent)] transition-all cursor-pointer"
-              title="Quay lại trạng thái trực tiếp hiện tại của bãi xe"
-            >
-              <RotateCcw size={12} />
-            </button>
+              {/* Reset to Live View */}
+              {isFilterActive && (
+                <button
+                  type="button"
+                  onClick={onClearFilter}
+                  disabled={isLoading}
+                  aria-label="Xem trực tiếp"
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-semibold bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-main)] hover:border-[var(--border-accent)] transition-all cursor-pointer shrink-0"
+                  title="Quay lại trạng thái trực tiếp hiện tại của bãi xe"
+                >
+                  <RotateCcw size={13} />
+                  <span className="lg:hidden">Mặc định</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
 
@@ -404,7 +400,7 @@ export const TimeRangeFilterBar: React.FC<TimeRangeFilterBarProps> = ({
         {isFilterActive && !errorMessage && (
           <div
             data-testid="time-filter-active-summary"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold"
+            className="self-start lg:self-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold"
           >
             <CheckCircle2 size={13} />
             <span>

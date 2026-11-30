@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act } from '@testing-library/react';
 import { SessionImage } from '../SessionImage';
 import { ApiError, sessionApiClient } from '@/services/api/apiClient';
 
@@ -38,5 +38,53 @@ describe('SessionImage', () => {
     render(<SessionImage alt="local" src="blob:local" />);
     expect(screen.getByAltText('local').getAttribute('src')).toBe('blob:local');
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('rejects empty non-Blob responses and ignores late resolutions or rejections after unmount', async () => {
+    const onError = vi.fn();
+    vi.spyOn(sessionApiClient, 'get').mockResolvedValueOnce({
+      success: true,
+      message: 'OK',
+      data: null as never,
+    });
+
+    const { unmount } = render(<SessionImage alt="broken" src={SRC} className="w-10 h-10" onError={onError} />);
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('img', { name: 'broken' })).toHaveClass('w-10', 'h-10');
+    unmount();
+
+    // Unmount before resolution
+    vi.mocked(URL.createObjectURL).mockClear();
+    const lateOkError = vi.fn();
+    let resolveBlob!: (val: { success: boolean; message: string; data: Blob }) => void;
+    vi.spyOn(sessionApiClient, 'get').mockReturnValueOnce(
+      new Promise((res) => {
+        resolveBlob = res;
+      }) as never
+    );
+    const v1 = render(<SessionImage alt="late-ok" src={SRC} onError={lateOkError} />);
+    v1.unmount();
+    await act(async () => {
+      resolveBlob({ success: true, message: 'OK', data: new Blob(['a']) });
+    });
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(lateOkError).not.toHaveBeenCalled();
+    expect(v1.container).toBeEmptyDOMElement();
+
+    // Unmount before rejection
+    const lateErrError = vi.fn();
+    let rejectBlob!: (err: Error) => void;
+    vi.spyOn(sessionApiClient, 'get').mockReturnValueOnce(
+      new Promise((_, rej) => {
+        rejectBlob = rej;
+      }) as never
+    );
+    const v2 = render(<SessionImage alt="late-err" src={SRC} onError={lateErrError} />);
+    v2.unmount();
+    await act(async () => {
+      rejectBlob(new Error('Cancelled'));
+    });
+    expect(lateErrError).not.toHaveBeenCalled();
+    expect(v2.container).toBeEmptyDOMElement();
   });
 });

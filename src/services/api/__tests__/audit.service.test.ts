@@ -40,5 +40,14 @@ describe('audit service', () => {
 
     identityGet.mockResolvedValueOnce({ success: false, message: 'Không được phép' });
     await expect(listAuditLogs('identity')).rejects.toThrow('Không được phép');
+
+    identityGet.mockResolvedValueOnce({ success: true, message: '', data: undefined });
+    await expect(listAuditLogs('identity')).rejects.toThrow('Không thể tải nhật ký');
+
+    identityGet.mockResolvedValueOnce({ success: false, message: '' });
+    await expect(getAuditLog('identity', 99)).rejects.toThrow('Không thể tải chi tiết');
+
+    identityGet.mockResolvedValueOnce({ success: true, message: 'Thiếu dữ liệu', data: undefined });
+    await expect(getAuditLog('identity', 100)).rejects.toThrow('Thiếu dữ liệu');
   });
 });

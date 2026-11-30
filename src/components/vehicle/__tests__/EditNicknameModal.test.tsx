@@ -193,10 +193,104 @@ describe('EditNicknameModal', () => {
   });
 
   it('displays error when onSave rejects', async () => {
-    const onSave = vi.fn().mockRejectedValue(new Error('Không lưu được'));
-    render(<EditNicknameModal isOpen onClose={vi.fn()} vehicle={sampleVehicle} onSave={onSave} />);
+    const onSave = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Không lưu được'))
+      .mockRejectedValueOnce({});
+    const onClose = vi.fn();
+    const { container } = render(
+      <EditNicknameModal isOpen onClose={onClose} vehicle={sampleVehicle} onSave={onSave} />
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     expect(await screen.findByText('Không lưu được')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await screen.findByText('Không thể lưu thay đổi thông tin xe.')).toBeInTheDocument();
+
+    // Backdrop click closes modal when not busy
+    fireEvent.click(container.firstElementChild!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles empty vehicle field defaults, failed blob preview load, keyboard dropzone, and image upload/delete error fallbacks', async () => {
+    vi.mocked(vehicleService.getVehicleImageBlobUrl).mockRejectedValueOnce(new Error('404'));
+
+    const sparseVehicle: Vehicle = {
+      ...sampleVehicle,
+      licensePlate: '',
+      nickname: undefined,
+      color: '',
+      brand: '',
+      model: '',
+      type: undefined,
+      autoPayment: undefined as unknown as boolean,
+      hasImage: true,
+    };
+
+    render(<EditNicknameModal isOpen onClose={vi.fn()} vehicle={sparseVehicle} onSave={vi.fn()} />);
+
+    const fileInput = screen.getByTestId('edit-vehicle-image-input') as HTMLInputElement;
+    const clickSpy = vi.spyOn(fileInput, 'click');
+
+    // Empty file list no-ops
+    fireEvent.change(fileInput, { target: { files: [] } });
+
+    // Dropzone click and keyboard triggers (Enter, Space, Escape)
+    const dropzone = screen.getByText('Thêm ảnh xe của bạn').closest('[role="button"]')!;
+    fireEvent.click(dropzone);
+    fireEvent.keyDown(dropzone, { key: 'Enter' });
+    fireEvent.keyDown(dropzone, { key: ' ' });
+    fireEvent.keyDown(dropzone, { key: 'Escape' });
+    expect(clickSpy).toHaveBeenCalledTimes(3);
+
+    const validFile = new File(['a'], 'car.jpg', { type: 'image/jpeg' });
+
+    // Upload returns success: false with no error message -> fallback
+    vi.mocked(vehicleService.uploadVehicleImage).mockResolvedValueOnce({
+      status: 500,
+      success: false,
+    });
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+    expect(await screen.findByText('Không thể tải ảnh xe lên máy chủ.')).toBeInTheDocument();
+
+    // Upload throws Error and non-Error
+    vi.mocked(vehicleService.uploadVehicleImage)
+      .mockRejectedValueOnce(new Error('Mạng yếu'))
+      .mockRejectedValueOnce({});
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+    expect(await screen.findByText('Mạng yếu')).toBeInTheDocument();
+
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+    expect(await screen.findByText('Lỗi khi tải ảnh xe lên máy chủ.')).toBeInTheDocument();
+
+    // Upload succeeds so preview card renders with fallback alt text ('Ảnh xe')
+    vi.mocked(vehicleService.uploadVehicleImage).mockResolvedValueOnce({
+      status: 200,
+      success: true,
+      vehicle: sparseVehicle,
+    });
+    vi.mocked(vehicleService.getVehicleImageBlobUrl).mockResolvedValueOnce('blob:sparse');
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+    expect(await screen.findByAltText('Ảnh xe')).toBeInTheDocument();
+
+    // Click 'Đổi ảnh' triggers hidden input
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi ảnh' }));
+    expect(clickSpy).toHaveBeenCalledTimes(4);
+
+    // Delete image error branches: { success: false }, thrown Error, thrown {}
+    vi.mocked(vehicleService.deleteVehicleImage)
+      .mockResolvedValueOnce({ status: 500, success: false })
+      .mockRejectedValueOnce(new Error('Xóa thất bại'))
+      .mockRejectedValueOnce({});
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa ảnh xe' }));
+    expect(await screen.findByText('Không thể xóa ảnh xe.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa ảnh xe' }));
+    expect(await screen.findByText('Xóa thất bại')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa ảnh xe' }));
+    expect(await screen.findByText('Lỗi khi xóa ảnh xe.')).toBeInTheDocument();
   });
 });

@@ -27,4 +27,17 @@ describe('shift badges', () => {
     );
     expect(screen.getAllByText('—')).toHaveLength(2);
   });
+
+  it('falls back to raw value when enum label is unknown', () => {
+    render(
+      <>
+        <PhaseBadge phase={'CustomPhase' as any} />
+        <ReviewStatusBadge status={'CustomReview' as any} />
+        <FaceBadge result={'CustomFace' as any} />
+      </>,
+    );
+    expect(screen.getByText('CustomPhase')).toBeInTheDocument();
+    expect(screen.getByText('CustomReview')).toBeInTheDocument();
+    expect(screen.getByText('CustomFace')).toBeInTheDocument();
+  });
 });

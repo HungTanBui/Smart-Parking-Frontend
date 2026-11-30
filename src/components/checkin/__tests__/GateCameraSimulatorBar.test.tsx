@@ -130,4 +130,109 @@ describe('GateCameraSimulatorBar', () => {
     await waitFor(() => expect(onSimOut).toHaveBeenCalledTimes(2));
     expect(await readFileLatin1(onSimOut.mock.calls[1][0] as File)).toContain('PLATE:51K-882.90 SIM_CONF:96');
   });
+
+  it('supports shuffling entry plate, selecting exit/booking options, manual exit input when lot is empty, refresh, and API failures', async () => {
+    vi.spyOn(checkinService, 'getSessionHistory').mockRejectedValueOnce(new Error('Down'));
+    vi.spyOn(bookingService, 'getStaffReservations').mockRejectedValueOnce(new Error('Down'));
+
+    const onSimIn = vi.fn().mockResolvedValue(undefined);
+    const onSimOut = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender } = render(
+      <GateCameraSimulatorBar
+        lotId="lot-1"
+        activePlatesInLot={[]}
+        onSimulateCheckInFile={onSimIn}
+        onSimulateCheckOutFile={onSimOut}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Giả lập Camera Xe Vào \/ Ra/i }));
+    await waitFor(() => expect(checkinService.getSessionHistory).toHaveBeenCalledTimes(1));
+
+    // Shuffle button updates entry plate
+    fireEvent.click(screen.getByRole('button', { name: /Đổi biển/i }));
+    expect((screen.getByLabelText('Biển số giả lập làn vào') as HTMLInputElement).value).toBeTruthy();
+
+    // Manual exit plate input when exitCandidates is empty
+    const exitInput = screen.getByLabelText('Biển số xe ra cổng');
+    fireEvent.change(exitInput, { target: { value: '59a-111.22' } });
+    fireEvent.click(screen.getByRole('button', { name: /Giả lập Xe Ra Cổng/i }));
+    await waitFor(() => expect(onSimOut).toHaveBeenCalledTimes(1));
+
+    // Empty bookings list & blank session plate check
+    vi.spyOn(checkinService, 'getSessionHistory').mockResolvedValueOnce({
+      items: [{ sessionId: 's0', entryLicensePlate: '', status: 'Active' }],
+      totalCount: 1,
+      page: 1,
+      pageSize: 20,
+    } as never);
+    vi.spyOn(bookingService, 'getStaffReservations').mockResolvedValueOnce({
+      items: [],
+      totalCount: 0,
+      totalPages: 0,
+    } as never);
+    fireEvent.click(screen.getByRole('button', { name: /Tải xe trong bãi/i }));
+    await waitFor(() => expect(checkinService.getSessionHistory).toHaveBeenCalledTimes(2));
+
+    // Provide activePlatesInLot + multiple bookings & sessions via refresh button
+    vi.spyOn(checkinService, 'getSessionHistory').mockResolvedValueOnce({
+      items: [
+        { sessionId: 's1', entryLicensePlate: '51K-111.11', slotCode: 'A-01', status: 'Active' },
+      ],
+      totalCount: 1,
+      page: 1,
+      pageSize: 20,
+    } as never);
+    vi.spyOn(bookingService, 'getStaffReservations').mockResolvedValueOnce({
+      items: [
+        {
+          id: 'bk-1',
+          reservationCode: 'BK-1',
+          parkingLotId: 'lot-1',
+          slotId: 's-1',
+          slotCode: 'B-01',
+          plateNumber: '30A-111.11',
+          status: 'Confirmed',
+          totalAmount: 20000,
+          startTime: new Date(Date.now() + 1800_000).toISOString(),
+          endTime: new Date(Date.now() + 5400_000).toISOString(),
+        },
+        {
+          id: 'bk-2',
+          reservationCode: 'BK-2',
+          parkingLotId: 'lot-1',
+          slotId: 's-2',
+          slotCode: 'B-02',
+          plateNumber: '30A-222.22',
+          status: 'Active',
+          totalAmount: 20000,
+          startTime: new Date(Date.now() - 600_000).toISOString(),
+          endTime: new Date(Date.now() + 3600_000).toISOString(),
+        },
+      ],
+      totalCount: 2,
+      totalPages: 1,
+    } as never);
+
+    rerender(
+      <GateCameraSimulatorBar
+        lotId="lot-1"
+        activePlatesInLot={['51K-111.11', '60A-999.99']}
+        onSimulateCheckInFile={onSimIn}
+        onSimulateCheckOutFile={onSimOut}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Tải xe trong bãi/i }));
+    await waitFor(() => expect(screen.getByLabelText('Chọn vé đặt trước vào cổng')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText('Chọn vé đặt trước vào cổng'), {
+      target: { value: '30A-222.22' },
+    });
+    fireEvent.change(screen.getByLabelText('Chọn xe đang đỗ ra cổng'), {
+      target: { value: '60A-999.99' },
+    });
+    expect((screen.getByLabelText('Chọn xe đang đỗ ra cổng') as HTMLSelectElement).value).toBe('60A-999.99');
+  });
 });

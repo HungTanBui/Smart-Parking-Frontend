@@ -1,32 +1,7 @@
-import React, { useState } from 'react';
-import { toast } from 'sonner';
-import { FileText, ShieldCheck, Eye, Clock } from 'lucide-react';
-import { PendingVehicleApproval } from '@/domain/entities';
+import React from 'react';
+import { FileText, ShieldCheck } from 'lucide-react';
 
 export const ManagerVehicleApprovalView: React.FC = () => {
-  const [approvals, setApprovals] = useState<PendingVehicleApproval[]>([]);
-  
-
-  const showToast = (msg: string) => { toast.success(msg); };
-
-  const handleApprove = (item: PendingVehicleApproval) => {
-    setApprovals((prev) =>
-      prev.map((a) => (a.id === item.id ? { ...a, status: 'approved' } : a))
-    );
-    showToast(`Đã duyệt hồ sơ xe ${item.licensePlate} (${item.vehicleName}).`);
-  };
-
-  const handleReject = (item: PendingVehicleApproval) => {
-    if (confirm(`Từ chối hồ sơ đăng ký xe ${item.licensePlate}?`)) {
-      setApprovals((prev) =>
-        prev.map((a) => (a.id === item.id ? { ...a, status: 'rejected' } : a))
-      );
-      showToast(`Đã từ chối hồ sơ xe ${item.licensePlate}.`);
-    }
-  };
-
-  const pendingCount = approvals.filter((a) => a.status === 'pending').length;
-
   return (
     <div className="flex flex-col gap-6">
       {/* Top Banner */}
@@ -45,11 +20,10 @@ export const ManagerVehicleApprovalView: React.FC = () => {
           </div>
         </div>
         <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold shrink-0 self-start sm:self-center">
-          {pendingCount} hồ sơ chờ duyệt
+          0 hồ sơ chờ duyệt
         </span>
       </div>
 
-      
       {/* Approvals Table */}
       <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
         <div className="p-4 border-b border-[var(--border-main)] flex items-center justify-between">
@@ -73,79 +47,11 @@ export const ManagerVehicleApprovalView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-main)]">
-              {approvals.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 px-4 text-center text-[var(--text-muted)]">
-                    Không có hồ sơ chờ duyệt nào.
-                  </td>
-                </tr>
-              ) : (
-                approvals.map((item) => (
-                  <tr key={item.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-[var(--text-main)]">{item.ownerName}</div>
-                      <div className="text-[11px] text-[var(--text-muted)]">{item.phoneNumber}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="font-bold text-sm text-[var(--text-main)]">
-                        {item.licensePlate}
-                      </span>
-                      <div className="text-[11px] text-[var(--text-muted)]">{item.vehicleName} ({item.vehicleType})</div>
-                    </td>
-                    <td className="py-3 px-4 text-[var(--text-muted)]">
-                      {item.idCardNumberMasked}
-                    </td>
-                    <td className="py-3 px-4 text-[var(--text-muted)] flex items-center gap-1">
-                      <Clock size={12} />
-                      <span>{item.submittedAt}</span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          item.status === 'approved'
-                            ? 'bg-emerald-500/15 text-emerald-500'
-                            : item.status === 'rejected'
-                            ? 'bg-rose-500/15 text-rose-500'
-                            : 'bg-amber-500/15 text-amber-500'
-                        }`}
-                      >
-                        {item.status === 'approved'
-                          ? 'Đã duyệt'
-                          : item.status === 'rejected'
-                          ? 'Từ chối'
-                          : 'Chờ duyệt'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {item.status === 'pending' ? (
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => toast.info(`Xem ảnh cà-vẹt xe ${item.licensePlate}`)}
-                            className="p-1.5 rounded-lg border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
-                            title="Xem ảnh cà-vẹt"
-                          >
-                            <Eye size={14} />
-                          </button>
-                          <button
-                            onClick={() => handleReject(item)}
-                            className="px-2 py-1 rounded-lg border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 font-semibold"
-                          >
-                            Từ chối
-                          </button>
-                          <button
-                            onClick={() => handleApprove(item)}
-                            className="px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] font-bold hover:opacity-90"
-                          >
-                            Phê duyệt
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-[var(--text-muted)]">Đã xử lý</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
+              <tr>
+                <td colSpan={6} className="py-8 px-4 text-center text-[var(--text-muted)]">
+                  Không có hồ sơ chờ duyệt nào.
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>

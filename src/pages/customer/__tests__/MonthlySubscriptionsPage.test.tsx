@@ -189,10 +189,10 @@ describe('Monthly subscriptions checkout', () => {
     expect(resolvePostLoginPath('manager', '/subscriptions', query)).toBe('/manager');
   });
 
-  it('opens the advertised lot 2D map and slot, then pays the pending order from the inline checkout', async () => {
+  it('opens the random-slot monthly registration for the selected lot, then pays the pending order from the inline checkout', async () => {
     vi.mocked(walletService.apiPayBooking).mockResolvedValue({ success: true, message: 'Đã thanh toán' });
     render(
-      <MemoryRouter initialEntries={['/subscriptions?tab=register&lotId=bai-xe-nguyen-hue&slotId=slot-m1']}>
+      <MemoryRouter initialEntries={['/subscriptions?tab=register&lotId=bai-xe-nguyen-hue']}>
         <MonthlySubscriptionsPage />
       </MemoryRouter>
     );
@@ -210,35 +210,21 @@ describe('Monthly subscriptions checkout', () => {
     expect(calendarBtn).toHaveClass('text-black');
     expect(calendarBtn.querySelector('svg')).toHaveClass('text-black');
 
-    const selectedSlot = await screen.findByRole(
-      'button',
-      { name: 'Ô M01, còn trống' },
-      { timeout: 4000 }
-    );
-    expect(selectedSlot).toHaveAttribute('aria-pressed', 'true');
-
-    const unavailableSlot = await screen.findByRole('button', { name: 'Ô M02, đã đặt trước' });
-    fireEvent.click(unavailableSlot);
-    expect(
-      await screen.findByText(/Ô M02 hiện không khả dụng cho kỳ vé tháng đã chọn/i)
-    ).toBeInTheDocument();
-    expect(selectedSlot).toHaveAttribute('aria-pressed', 'true');
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Tầng 1' }));
-    const floor1Slot = await screen.findByRole('button', { name: 'Ô G01, còn trống' });
-    fireEvent.click(floor1Slot);
-    expect(await screen.findByText(/Ô G01 · Tầng 1/)).toBeInTheDocument();
+    expect(screen.getByText('Gói mặc định duy nhất — bãi tự động phân ô còn trống khi xe vào.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chỗ cố định/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /51A-12345/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
+    const submitBtn = screen.getByRole('button', { name: 'Tiếp tục thanh toán' });
+    await waitFor(() => expect(submitBtn).toBeEnabled(), { timeout: 4000 });
+    fireEvent.click(submitBtn);
 
     const paymentHeading = await screen.findByRole('heading', { name: 'Bạn muốn thanh toán thế nào?' });
     await waitFor(() => expect(paymentHeading).toHaveFocus());
     expect(subscriptionService.createSubscription).toHaveBeenCalledWith(
       expect.objectContaining({
         parkingLotId: 'lot-a',
-        slotId: 'slot-g1',
-        planType: 'Fixed',
+        slotId: null,
+        planType: 'Random',
         plateNumber: '51A-12345',
       })
     );
@@ -464,6 +450,7 @@ describe('Monthly subscriptions checkout', () => {
       );
 
       expect(await screen.findByText('Tôi đã đọc và đồng ý với chính sách bãi đỗ.')).toBeInTheDocument();
+      expect((await screen.findAllByText('1.600.000 VND')).length).toBeGreaterThanOrEqual(1);
       fireEvent.click(screen.getByRole('button', { name: 'Xem chính sách' }));
       expect(await screen.findByText('Nội quy bãi A')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đã đọc & Đồng ý' }));

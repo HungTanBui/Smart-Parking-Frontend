@@ -54,8 +54,11 @@ const checkout = (overrides: Partial<RecognitionResult> = {}): RecognitionResult
 });
 
 describe('VehicleInfoForm checkout peak surcharge', () => {
-  it('shows the surcharge in the fee and one row per line', () => {
+  it('shows the surcharge in the fee and one row per line inside the info popover', () => {
     render(<VehicleInfoForm mode="checkout" uiState="success" data={checkout()} onChange={vi.fn()} />);
+
+    expect(screen.queryByTestId('checkout-peak-surcharge')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết phí gửi xe' }));
 
     expect(screen.getByTestId('checkout-peak-surcharge')).toHaveTextContent(/^Gồm phụ thu 7\.000 ₫/);
     const rows = screen.getAllByTestId('checkout-peak-line');
@@ -74,15 +77,17 @@ describe('VehicleInfoForm checkout peak surcharge', () => {
       />
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết phí gửi xe' }));
     expect(screen.getByTestId('checkout-peak-surcharge')).toHaveTextContent(
       'Phí theo thời gian cả lượt (trước khi trừ trả trước) gồm phụ thu 7.000 ₫'
     );
     expect(screen.queryByTestId('checkout-peak-line')).not.toBeInTheDocument();
   });
 
-  it('hides the note when a walk-in fee was set below its own surcharge (manager override)', () => {
+  it('hides the surcharge note inside the popover when a walk-in fee was set below its own surcharge (manager override)', () => {
     render(<VehicleInfoForm mode="checkout" uiState="success" data={checkout({ estimatedFee: 5000 })} onChange={vi.fn()} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết phí gửi xe' }));
     expect(screen.queryByTestId('checkout-peak-surcharge')).not.toBeInTheDocument();
   });
 
@@ -95,9 +100,11 @@ describe('VehicleInfoForm checkout peak surcharge', () => {
         onChange={vi.fn()}
       />
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết phí gửi xe' }));
     expect(screen.queryByTestId('checkout-peak-surcharge')).not.toBeInTheDocument();
 
     rerender(<VehicleInfoForm mode="checkout" uiState="success" data={checkout({ feeUnavailable: true })} onChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Chi tiết phí gửi xe' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('checkout-peak-surcharge')).not.toBeInTheDocument();
   });
 });

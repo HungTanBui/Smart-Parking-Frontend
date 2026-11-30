@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Check, RefreshCw, ScanFace, X } from 'lucide-react';
 import { Field, Notice, Pagination, PrimaryButton, SecondaryButton, TextArea } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
@@ -24,7 +25,6 @@ interface FaceEnrollmentTabProps {
 export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, version, onChanged }) => {
   const [localVersion, setLocalVersion] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<RejectTarget | null>(null);
   const [page, setPage] = useState(1);
   const columns = typeof window !== 'undefined' && window.innerWidth >= 1024 ? 2 : 1;
@@ -36,13 +36,12 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
   const approve = async (enrollment: FaceEnrollmentInfo) => {
     const name = enrollment.staffName ?? 'Không rõ tên';
     setBusyId(enrollment.id);
-    setError(null);
     try {
       await ShiftService.approveFaceEnrollment(lotId, enrollment.id);
       onChanged(`Đã duyệt khuôn mặt của ${name}.`);
       reload();
     } catch (err) {
-      setError(errorText(err, 'Không duyệt được đăng ký khuôn mặt. Vui lòng thử lại.'));
+      toast.error(errorText(err, 'Không duyệt được đăng ký khuôn mặt. Vui lòng thử lại.'));
     } finally {
       setBusyId(null);
     }
@@ -63,7 +62,6 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
           <SecondaryButton onClick={reload}>Thử lại</SecondaryButton>
         </div>
       )}
-      {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
 
       {!query.data && !query.error ? (
         <div className="p-12 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center gap-3">
@@ -117,8 +115,7 @@ export const FaceEnrollmentTab: React.FC<FaceEnrollmentTabProps> = ({ lotId, ver
                 <div className="flex justify-end gap-2">
                   <SecondaryButton
                     onClick={() => {
-                      setError(null);
-                      setRejecting(enrollment);
+                                        setRejecting(enrollment);
                     }}
                     disabled={busyId === enrollment.id}
                     className="!border-[var(--status-occ)]/40 !text-[var(--status-occ)] hover:!bg-[var(--status-occ)]/10"
@@ -192,6 +189,7 @@ const RejectEnrollmentDialog: React.FC<RejectEnrollmentDialogProps> = ({ lotId, 
       await ShiftService.rejectFaceEnrollment(lotId, enrollment.id, reason.trim());
       onDone(`Đã từ chối đăng ký khuôn mặt của ${name}.`);
     } catch (err) {
+      toast.error(errorText(err, 'Không từ chối được đăng ký. Vui lòng thử lại.'));
       setError(errorText(err, 'Không từ chối được đăng ký. Vui lòng thử lại.'));
       setBusy(false);
     }

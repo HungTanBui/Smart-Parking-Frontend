@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { MapPin } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
@@ -53,6 +54,7 @@ export const VacancyDialog: React.FC<VacancyDialogProps> = ({ lotId, vacancy, on
       const staffName = chosen?.fullName ?? 'Không rõ tên';
       onResolved(`Đã xếp ${staffName} vào ${vacancy.shiftName} ngày ${formatDate(vacancy.workDate)}.`);
     } catch (err) {
+      toast.error(errorText(err, 'Không xếp được nhân viên vào ca. Vui lòng thử lại.'));
       setActionError(errorText(err, 'Không xếp được nhân viên vào ca. Vui lòng thử lại.'));
       setBusy(false);
     }
@@ -65,6 +67,7 @@ export const VacancyDialog: React.FC<VacancyDialogProps> = ({ lotId, vacancy, on
       await ShiftService.dismissVacancy(lotId, vacancy.id);
       onResolved(`Đã đóng ca trống ${vacancy.shiftName} ngày ${formatDate(vacancy.workDate)}.`);
     } catch (err) {
+      toast.error(errorText(err, 'Không đóng được ca trống. Vui lòng thử lại.'));
       setActionError(errorText(err, 'Không đóng được ca trống. Vui lòng thử lại.'));
       setBusy(false);
     }
