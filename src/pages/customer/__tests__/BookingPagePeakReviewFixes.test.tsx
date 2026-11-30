@@ -154,6 +154,7 @@ const createPendingBookingWithWallet = async () => {
   } as never);
   fireEvent.click(screen.getByTestId('payment-option-wallet'));
   fireEvent.click(screen.getByRole('button', { name: 'Thanh toán bằng Ví SPACEIN' }));
+  fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
   await waitFor(() => {
     expect(bookingService.createBooking).toHaveBeenCalledTimes(1);
   });

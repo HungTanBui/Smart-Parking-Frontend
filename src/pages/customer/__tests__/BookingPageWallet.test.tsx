@@ -178,14 +178,14 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     expect(await screen.findByAltText('Logo')).toHaveAttribute('src', '/landing/spacein-icon.png');
   });
 
-  it('displays SPACEIN PAY option with balance on Step 2 and allows 1-click wallet checkout', async () => {
+  it('displays SPACEIN PAY option with balance on Step 2 and requires a PIN before wallet checkout', async () => {
     const paySpy = vi.fn().mockResolvedValue({ success: true });
     useWalletStore.setState({ pay: paySpy });
 
     await advanceToPaymentStep();
 
     expect(screen.getByText(/SPACEIN PAY/i)).toBeInTheDocument();
-    expect(screen.getByText(/Khuyên dùng • 1 Chạm/)).toBeInTheDocument();
+    expect(screen.getByText(/Xác nhận bằng PIN/)).toBeInTheDocument();
     expect(screen.getByText(/Số dư ví:/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
@@ -193,15 +193,23 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     const payBtn = screen.getByRole('button', {
       name: /Thanh toán bằng Ví SPACEIN/i,
     });
-    expect(payBtn).toBeInTheDocument();
+    expect(screen.queryByLabelText('Mã PIN Ví SPACEIN')).not.toBeInTheDocument();
+    fireEvent.click(payBtn);
+    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012' } });
+    expect(screen.queryByRole('button', { name: 'Xác nhận thanh toán' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('dialog').querySelector('button[type="button"]')!);
+    expect(bookingService.createBooking).not.toHaveBeenCalled();
 
     fireEvent.click(payBtn);
+    expect(paySpy).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
 
     await waitFor(() => {
       expect(paySpy).toHaveBeenCalledWith(
         expect.objectContaining({
           orderReferenceId: '11111111-2222-3333-4444-555555555555',
           amount: 70000,
+          pin: '012345',
         })
       );
     });
@@ -279,6 +287,7 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     await advanceToPaymentStep();
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
     fireEvent.click(screen.getByRole('button', { name: /Thanh toán bằng Ví SPACEIN/i }));
+    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
 
     await waitFor(() => {
       expect(infoSpy).toHaveBeenCalledWith(expect.stringMatching(/đang xác nhận đặt chỗ/i));

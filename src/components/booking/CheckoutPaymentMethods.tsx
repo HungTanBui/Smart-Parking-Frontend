@@ -1,19 +1,16 @@
-import { AlertTriangle, Lock, PlusCircle, Wallet } from 'lucide-react';
+import { AlertTriangle, PlusCircle, Wallet } from 'lucide-react';
 import type { Ref } from 'react';
 import type { WalletInfo } from '@/domain/entities/wallet.entity';
+
 
 export type CheckoutPaymentMethod = 'payos' | 'wallet' | 'vnpay';
 
 interface CheckoutPaymentMethodsProps {
   paymentMethod: CheckoutPaymentMethod;
   setPaymentMethod: (method: CheckoutPaymentMethod) => void;
-  wallet: Pick<WalletInfo, 'balance' | 'limits'> | null;
+  wallet: Pick<WalletInfo, 'balance' | 'hasPin'> | null;
   hasSufficientBalance: boolean;
   missingAmount: number;
-  requiresWalletPin: boolean;
-  walletPin: string;
-  setWalletPin: (pin: string) => void;
-  pinError?: string | null;
   onTopUp?: () => void;
   walletUnavailableMessage?: string;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -21,7 +18,7 @@ interface CheckoutPaymentMethodsProps {
 
 export function CheckoutPaymentMethods({
   paymentMethod, setPaymentMethod, wallet, hasSufficientBalance, missingAmount,
-  requiresWalletPin, walletPin, setWalletPin, pinError, onTopUp, walletUnavailableMessage, headingRef,
+  onTopUp, walletUnavailableMessage, headingRef,
 }: CheckoutPaymentMethodsProps) {
   return (
     <div className="rounded-2xl border border-[var(--border-main)] shadow-xs overflow-hidden bg-[var(--bg-surface)]">
@@ -206,7 +203,7 @@ export function CheckoutPaymentMethods({
                     SPACEIN PAY (Ví điện tử)
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-semibold">
-                    Khuyên dùng • 1 Chạm
+                    Xác nhận bằng PIN
                   </span>
                 </div>
                 <div className="text-xs text-[var(--text-muted)] mt-0.5 flex items-center gap-2 flex-wrap">
@@ -252,36 +249,8 @@ export function CheckoutPaymentMethods({
             </div>
           )}
 
-          {paymentMethod === 'wallet' && hasSufficientBalance && requiresWalletPin && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="mt-3 pt-3 border-t border-[var(--border-main)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-            >
-              <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                <Lock className="size-3.5 text-[var(--primary)] shrink-0" />
-                <span>Giao dịch trên {wallet?.limits.perTransaction.toLocaleString('vi-VN')} ₫ cần nhập mã PIN ví:</span>
-              </div>
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={walletPin}
-                onChange={(e) => {
-                  setWalletPin(e.target.value.replace(/\D/g, '').slice(0, 6));
-
-                }}
-                placeholder="Nhập PIN 6 số"
-                aria-label="Mã PIN Ví SPACEIN"
-                aria-invalid={Boolean(pinError)}
-                aria-describedby={pinError ? 'booking-pin-error' : undefined}
-                className="w-full sm:w-36 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs font-bold tracking-widest text-center focus:outline-none focus:border-[var(--primary)]"
-              />
-              {pinError && (
-                <p id="booking-pin-error" role="alert" className="w-full text-xs text-rose-500 sm:basis-full">
-                  {pinError}
-                </p>
-              )}
-            </div>
+          {paymentMethod === 'wallet' && hasSufficientBalance && wallet?.hasPin === false && (
+            <a href="/wallet" className="text-sm font-semibold text-[var(--primary)] underline">Thiết lập mã PIN ví để thanh toán</a>
           )}
         </div>
       </div>

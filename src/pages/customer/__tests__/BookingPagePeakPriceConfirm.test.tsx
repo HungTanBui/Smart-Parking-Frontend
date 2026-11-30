@@ -291,11 +291,13 @@ describe('BookingPage peak pricing: confirm a changed price, stale breakdown, pl
     await goToPaymentStep('40.000 VND');
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
     fireEvent.click(screen.getByRole('button', { name: 'Thanh toán bằng Ví SPACEIN' }));
+    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
 
     await waitFor(() => expect(screen.getByTestId('booking-price-updated-note')).toHaveTextContent(UPDATED_NOTE));
     expect(pay).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Thanh toán bằng Ví SPACEIN' }));
+    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
 
     await waitFor(() => expect(pay).toHaveBeenCalledTimes(1));
     expect(pay).toHaveBeenCalledWith(expect.objectContaining({ amount: 48000 }));

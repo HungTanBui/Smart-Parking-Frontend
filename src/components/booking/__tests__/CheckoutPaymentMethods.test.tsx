@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { CheckoutPaymentMethods } from '../CheckoutPaymentMethods';
 
 const wallet = {
+  hasPin: true,
   balance: 250_000,
   limits: { perTransaction: 200_000, perDay: 2_000_000 },
 };
@@ -18,9 +19,6 @@ describe('CheckoutPaymentMethods', () => {
         wallet={null}
         hasSufficientBalance={false}
         missingAmount={50_000}
-        requiresWalletPin={false}
-        walletPin=""
-        setWalletPin={vi.fn()}
       />
     );
 
@@ -73,9 +71,6 @@ describe('CheckoutPaymentMethods', () => {
         wallet={wallet}
         hasSufficientBalance={false}
         missingAmount={80_000}
-        requiresWalletPin={false}
-        walletPin=""
-        setWalletPin={vi.fn()}
         onTopUp={onTopUp}
       />
     );
@@ -97,9 +92,6 @@ describe('CheckoutPaymentMethods', () => {
         wallet={wallet}
         hasSufficientBalance={false}
         missingAmount={0}
-        requiresWalletPin={false}
-        walletPin=""
-        setWalletPin={vi.fn()}
         walletUnavailableMessage="Ví SPACEIN đang bị khóa."
       />
     );
@@ -107,48 +99,4 @@ describe('CheckoutPaymentMethods', () => {
     expect(screen.queryByRole('button', { name: /Nạp thêm/i })).not.toBeInTheDocument();
   });
 
-  it('renders wallet PIN input when requiresWalletPin is true, sanitizes digits, and displays pinError', () => {
-    const setWalletPin = vi.fn();
-    const setPaymentMethod = vi.fn();
-
-    const { rerender } = render(
-      <CheckoutPaymentMethods
-        paymentMethod="wallet"
-        setPaymentMethod={setPaymentMethod}
-        wallet={wallet}
-        hasSufficientBalance={true}
-        missingAmount={0}
-        requiresWalletPin={true}
-        walletPin="12"
-        setWalletPin={setWalletPin}
-      />
-    );
-
-    expect(screen.getByText('(Đủ số dư)')).toBeInTheDocument();
-    const pinInput = screen.getByLabelText('Mã PIN Ví SPACEIN');
-    expect(pinInput).toHaveAttribute('aria-invalid', 'false');
-
-    fireEvent.click(pinInput);
-    expect(setPaymentMethod).not.toHaveBeenCalled();
-
-    fireEvent.change(pinInput, { target: { value: '12ab345678' } });
-    expect(setWalletPin).toHaveBeenCalledWith('123456');
-
-    rerender(
-      <CheckoutPaymentMethods
-        paymentMethod="wallet"
-        setPaymentMethod={setPaymentMethod}
-        wallet={wallet}
-        hasSufficientBalance={true}
-        missingAmount={0}
-        requiresWalletPin={true}
-        walletPin="123456"
-        setWalletPin={setWalletPin}
-        pinError="Mã PIN không chính xác"
-      />
-    );
-
-    expect(screen.getByLabelText('Mã PIN Ví SPACEIN')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('alert')).toHaveTextContent('Mã PIN không chính xác');
-  });
 });
