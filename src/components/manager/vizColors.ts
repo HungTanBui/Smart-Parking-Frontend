@@ -11,7 +11,7 @@ export const SLOT_STATUS_VIZ_COLORS = {
   unavailable: 'var(--status-unavail, #475569)',
 } as const;
 
-/** Bảng màu ngữ nghĩa dùng cho biểu đồ lưu lượng, tình trạng ô đỗ và phân bổ phương thức. */
+/** Bảng màu ngữ nghĩa dùng cho biểu đồ lưu lượng, tình trạng ô đỗ, doanh thu và bản đồ nhiệt. */
 export interface VizColors {
   s1: string;
   s2: string;
@@ -22,12 +22,15 @@ export interface VizColors {
   available: string;
   maintenance: string;
   unavailable: string;
+  revenue: string;
+  heatScale: readonly [string, string, string, string, string];
 }
 
 /** Hook trả về bảng màu biểu đồ thích ứng theo theme Sáng / Tối hiện tại. */
 export const useVizColors = (): VizColors => {
   // Đăng ký theme hiện tại để component re-render khi đổi Light / Dark mode.
-  useThemeStore((s) => s.theme);
+  const theme = useThemeStore((s) => s.theme);
+  const isDark = theme === 'dark';
 
   return {
     s1: 'var(--primary, #059669)',
@@ -39,5 +42,21 @@ export const useVizColors = (): VizColors => {
     available: SLOT_STATUS_VIZ_COLORS.available,
     maintenance: SLOT_STATUS_VIZ_COLORS.maintenance,
     unavailable: SLOT_STATUS_VIZ_COLORS.unavailable,
+    revenue: 'var(--status-res, #F59E0B)',
+    heatScale: isDark
+      ? [
+          'var(--bg-surface-2, #1e293b)',
+          'rgba(16, 185, 129, 0.28)',
+          'rgba(14, 165, 233, 0.45)',
+          'rgba(245, 158, 11, 0.68)',
+          'rgba(244, 63, 94, 0.88)',
+        ]
+      : [
+          'var(--bg-surface-2, #f1f5f9)',
+          'rgba(16, 185, 129, 0.25)',
+          'rgba(14, 165, 233, 0.42)',
+          'rgba(245, 158, 11, 0.65)',
+          'rgba(244, 63, 94, 0.85)',
+        ],
   };
 };

@@ -1,4 +1,97 @@
-import type { DashboardRevenue, LotDashboard } from '@/domain/entities/lot-dashboard.entity';
+import type { DashboardHeatmap, DashboardRevenue, LotDashboard } from '@/domain/entities/lot-dashboard.entity';
+
+export const sampleHeatmap = (overrides?: Partial<DashboardHeatmap>): DashboardHeatmap => ({
+  weekdayHourly: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+    dayOfWeek,
+    hourlyCheckIns: Array.from({ length: 24 }, (_, hour) => {
+      if (dayOfWeek === 0 && hour === 8) return 8;
+      if (dayOfWeek === 4 && hour === 18) return 5;
+      if (dayOfWeek === 1 && hour === 9) return 3;
+      return 0;
+    }),
+  })),
+  zones: [
+    {
+      zoneId: 'z1',
+      floorId: 'f1',
+      zoneCode: 'A',
+      zoneName: 'Khu A',
+      total: 4,
+      available: 2,
+      reserved: 1,
+      occupied: 1,
+      maintenance: 0,
+      unavailable: 0,
+      occupancyRate: 50,
+      checkIns: 9,
+    },
+    {
+      zoneId: 'z2',
+      floorId: 'f2',
+      zoneCode: 'B',
+      zoneName: 'Khu B',
+      total: 4,
+      available: 2,
+      reserved: 0,
+      occupied: 1,
+      maintenance: 1,
+      unavailable: 0,
+      occupancyRate: 25,
+      checkIns: 3,
+    },
+  ],
+  slots: [
+    {
+      slotId: 's1',
+      floorId: 'f1',
+      zoneId: 'z1',
+      slotCode: '1-A01',
+      status: 'Occupied',
+      slotType: 'EV',
+      isNearElevator: true,
+      row: 0,
+      col: 0,
+      checkIns: 6,
+    },
+    {
+      slotId: 's2',
+      floorId: 'f1',
+      zoneId: 'z1',
+      slotCode: '1-A02',
+      status: 'Reserved',
+      slotType: 'Standard',
+      isNearElevator: false,
+      row: 0,
+      col: 1,
+      checkIns: 3,
+    },
+    {
+      slotId: 's3',
+      floorId: 'f1',
+      zoneId: 'z1',
+      slotCode: '1-A03',
+      status: 'Available',
+      slotType: 'Standard',
+      isNearElevator: false,
+      row: 0,
+      col: 2,
+      checkIns: 0,
+    },
+    {
+      slotId: 's4',
+      floorId: 'f2',
+      zoneId: 'z2',
+      slotCode: '2-B01',
+      status: 'Maintenance',
+      slotType: 'Standard',
+      isNearElevator: false,
+      row: 0,
+      col: 0,
+      checkIns: 3,
+    },
+  ],
+  ...overrides,
+});
 
 export const sampleRevenue = (overrides?: Partial<DashboardRevenue>): DashboardRevenue => ({
   totalRevenue: 450000,

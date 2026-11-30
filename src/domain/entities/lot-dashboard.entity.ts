@@ -52,6 +52,19 @@ export interface RevenueByMethod {
   count: number;
 }
 
+export interface DailyRevenuePoint {
+  date: string; // 'yyyy-MM-dd'
+  netRevenue: number;
+  refundedAmount: number;
+  transactionCount: number;
+}
+
+export interface RevenueByTypeItem {
+  paymentType: string;
+  amount: number;
+  count: number;
+}
+
 export interface DashboardPaymentItem {
   id: string;
   transactionReference: string;
@@ -77,6 +90,47 @@ export interface DashboardRevenue {
   byMethod: RevenueByMethod[];
   recentPayments: DashboardPaymentItem[];
   availableYears?: number[];
+  dailyBreakdown?: DailyRevenuePoint[];
+  byPaymentType?: RevenueByTypeItem[];
+}
+
+export interface WeekdayHeatmapRow {
+  dayOfWeek: number; // 0 = Thứ 2 .. 6 = Chủ nhật
+  hourlyCheckIns: number[]; // 24 giờ (0–23, giờ VN)
+}
+
+export interface ZoneHeatmapItem {
+  zoneId: string;
+  floorId: string;
+  zoneCode: string;
+  zoneName: string;
+  total: number;
+  available: number;
+  reserved: number;
+  occupied: number;
+  maintenance: number;
+  unavailable: number;
+  occupancyRate: number;
+  checkIns: number;
+}
+
+export interface SlotHeatmapItem {
+  slotId: string;
+  floorId: string;
+  zoneId: string;
+  slotCode: string;
+  status: string;
+  slotType: string;
+  isNearElevator: boolean;
+  row?: number | null;
+  col?: number | null;
+  checkIns: number;
+}
+
+export interface DashboardHeatmap {
+  weekdayHourly: WeekdayHeatmapRow[];
+  zones: ZoneHeatmapItem[];
+  slots: SlotHeatmapItem[];
 }
 
 export interface LotDashboard {
@@ -99,4 +153,5 @@ export interface LotDashboard {
   revenue: DashboardRevenue | null;
   revenueNote: string;
   availableReportYears?: number[];
+  heatmap?: DashboardHeatmap | null;
 }
