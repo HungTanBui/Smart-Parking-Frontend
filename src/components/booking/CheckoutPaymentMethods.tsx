@@ -202,9 +202,6 @@ export function CheckoutPaymentMethods({
                   <span className="text-sm sm:text-base font-bold text-[var(--text-main)]">
                     SPACEIN PAY (Ví điện tử)
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-semibold">
-                    Xác nhận bằng PIN
-                  </span>
                 </div>
                 <div className="text-xs text-[var(--text-muted)] mt-0.5 flex items-center gap-2 flex-wrap">
                   <span>Số dư ví:</span>

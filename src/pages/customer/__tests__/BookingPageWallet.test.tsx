@@ -185,7 +185,6 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     await advanceToPaymentStep();
 
     expect(screen.getByText(/SPACEIN PAY/i)).toBeInTheDocument();
-    expect(screen.getByText(/Xác nhận bằng PIN/)).toBeInTheDocument();
     expect(screen.getByText(/Số dư ví:/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
