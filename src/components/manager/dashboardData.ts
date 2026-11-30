@@ -1,7 +1,7 @@
 import type { DashboardPaymentItem, LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 import { SLOT_TYPE_LABELS, type SlotTypeName } from '@/domain/entities/parking-lot-management.entity';
 
-// Hàm thuần cho trang dashboard chủ bãi: khoảng ngày (giờ VN), định dạng số, xuất CSV.
+// Hàm thuần cho trang dashboard chủ bãi: khoảng ngày (giờ VN), định dạng số, tên tệp xuất Excel.
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
@@ -165,81 +165,32 @@ export const formatVnDateTimeShort = (isoUtc: string): string => {
   return `${dd}/${mm} ${hh}:${min}`;
 };
 
-/** Escape một ô CSV theo RFC 4180 (bọc ngoặc kép nếu chứa dấu phẩy, xuống dòng hoặc ngoặc kép). */
-const csvCell = (value: string | number | null | undefined): string => {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
-
-/** Dashboard → CSV (nhiều bảng nối nhau, cách 1 dòng trống). Có BOM để Excel đọc đúng tiếng Việt. */
-export const dashboardToCsv = (d: LotDashboard): string => {
-  const rows: (string | number | null)[][] = [
-    ['Bãi', d.lotName],
-    ['Từ ngày', d.fromDate],
-    ['Đến ngày', d.toDate],
-    [],
-    ['Chỉ số', 'Giá trị'],
-    ['Tổng chỗ', d.occupancy.total],
-    ['Trống', d.occupancy.available],
-    ['Đang đỗ', d.occupancy.occupied],
-    ['Đặt trước', d.occupancy.reserved],
-    ['Bảo trì', d.occupancy.maintenance],
-    ['Tạm khóa', d.occupancy.unavailable ?? 0],
-    ['Lấp đầy (%)', Math.round(d.occupancy.occupancyRate)],
-    ['Lượt vào', d.checkIns],
-    ['Lượt ra', d.checkOuts],
-    ['Giờ cao điểm', formatHourRange(d.peakHour)],
-    ['Thời gian đỗ TB (phút)', d.averageParkingMinutes === null ? null : Math.round(d.averageParkingMinutes)],
-    ...(d.revenue === null
-      ? [['Doanh thu', 'Chờ module thanh toán']]
-      : [
-          ['Tổng doanh thu (VND)', d.revenue.totalRevenue],
-          ['Doanh thu tháng (VND)', d.revenue.monthlyRevenue],
-          ['Doanh thu hôm nay (VND)', d.revenue.dailyRevenue],
-          ['Doanh thu theo kỳ (VND)', d.revenue.rangeRevenue],
-        ]),
-    [],
-    ['Giờ', 'Lượt vào', 'Lượt ra'],
-    ...d.hourly.map((h) => [formatHourRange(h.hour), h.checkIns, h.checkOuts]),
-    [],
-    ['Ngày', 'Lượt vào', 'Lượt ra'],
-    ...d.daily.map((x) => [x.date, x.checkIns, x.checkOuts]),
-    [],
-    ['Tầng', 'Tổng', 'Trống', 'Đang đỗ', 'Đặt trước', 'Bảo trì', 'Tạm khóa', 'Lấp đầy (%)'],
-    ...d.floors.map((f) => [f.name, f.total, f.available, f.occupied, f.reserved, f.maintenance, f.unavailable, Math.round(f.occupancyRate)]),
-    [],
-    ['Loại ô', 'Tổng', 'Đang dùng'],
-    ...d.slotTypes.map((s) => [slotTypeLabel(s.slotType), s.total, s.inUse]),
-    ...(d.revenue
-      ? [
-          [],
-          ['Phương thức', 'Doanh thu (VND)', 'Số giao dịch'],
-          ...d.revenue.byMethod.map((m) => [paymentMethodLabel(m.method), m.amount, m.count]),
-          [],
-          ['Mã giao dịch', 'Phương thức', 'Loại', 'Số tiền (VND)', 'Hoàn tiền (VND)', 'Thời gian (VN)'],
-          ...d.revenue.recentPayments.map((p) => [
-            p.transactionReference,
-            paymentMethodLabel(p.paymentMethod),
-            paymentTypeLabel(p.paymentType),
-            p.amount,
-            p.refundedAmount,
-            formatVnDateTimeShort(p.paidAtUtc),
-          ]),
-        ]
-      : []),
-  ];
-  return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
-};
-
-/** Tên file: dashboard-<mã bãi rút gọn>-<từ>-<đến>.csv */
-export const dashboardCsvFileName = (d: LotDashboard): string => {
-  const slug = d.lotName
+/** Chuẩn hóa tên bãi thành slug ASCII an toàn cho tên tệp tải xuống. */
+const slugifyLotName = (lotName: string): string => {
+  const slug = lotName
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .replace(/[^A-Za-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .toLowerCase();
-  return `dashboard-${slug || 'bai-do'}-${d.fromDate}-${d.toDate}.csv`;
+  return slug || 'bai-do';
+};
+
+/** Tạo tên tệp Excel theo phạm vi xuất: toàn thời gian, theo năm hoặc theo tháng. */
+export const dashboardExcelFileName = (
+  d: Pick<LotDashboard, 'lotName'>,
+  scope: 'all' | 'year' | 'month',
+  year?: number,
+  month?: number
+): string => {
+  const slug = slugifyLotName(d.lotName);
+  if (scope === 'year' && year) {
+    return `bao-cao-${slug}-${year}.xlsx`;
+  }
+  if (scope === 'month' && year && month) {
+    return `bao-cao-${slug}-${year}-${String(month).padStart(2, '0')}.xlsx`;
+  }
+  return `bao-cao-${slug}-toan-thoi-gian.xlsx`;
 };
