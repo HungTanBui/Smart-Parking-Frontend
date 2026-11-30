@@ -76,6 +76,7 @@ export interface DashboardRevenue {
   totalTransactions: number;
   byMethod: RevenueByMethod[];
   recentPayments: DashboardPaymentItem[];
+  availableYears?: number[];
 }
 
 export interface LotDashboard {
@@ -97,4 +98,5 @@ export interface LotDashboard {
   pricing: DashboardPricing | null;
   revenue: DashboardRevenue | null;
   revenueNote: string;
+  availableReportYears?: number[];
 }

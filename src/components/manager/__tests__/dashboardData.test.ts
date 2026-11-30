@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   currentMonthVn,
-  dashboardCsvFileName,
-  dashboardToCsv,
+  dashboardExcelFileName,
   formatHourRange,
   formatMinutes,
   formatVnDateTimeShort,
@@ -53,31 +52,11 @@ describe('dashboardData', () => {
     expect(formatVnDateTimeShort('invalid')).toBe('–');
   });
 
-  it('exports pending note to CSV when revenue is null', () => {
-    const csv = dashboardToCsv(sampleDashboard({ revenue: null }));
-    expect(csv.startsWith('\uFEFF')).toBe(true);
-    const lines = csv.slice(1).split('\r\n');
-    expect(lines[0]).toBe('Bãi,"Bãi Đông Á, ""Quận 1"""');
-    expect(lines).toContain('Lượt vào,12');
-    expect(lines).toContain('Doanh thu,Chờ module thanh toán');
-    expect(lines).toContain('08:00–09:00,4,0');
-    expect(lines).toContain('2026-10-27,7,5');
-    expect(lines).toContain('Tầng 2,4,2,1,0,1,0,25');
-    expect(lines).toContain('Sạc điện (EV),2,1');
-  });
-
-  it('exports full revenue, method breakdown, and payment rows when revenue is present', () => {
-    const csv = dashboardToCsv(sampleDashboard());
-    const lines = csv.slice(1).split('\r\n');
-    expect(lines).toContain('Tổng doanh thu (VND),450000');
-    expect(lines).toContain('Doanh thu tháng (VND),250000');
-    expect(lines).toContain('Doanh thu hôm nay (VND),90000');
-    expect(lines).toContain('Ví SPACEIN,200000,2');
-    expect(lines).toContain('TXN-20261120-01,Ví SPACEIN,Đặt chỗ,100000,10000,20/11 10:30');
-  });
-
-  it('builds an ASCII file name', () => {
-    expect(dashboardCsvFileName(sampleDashboard())).toBe('dashboard-bai-dong-a-quan-1-2026-10-21-2026-10-27.csv');
+  it('builds ASCII Excel file names for all-time, year, and month scopes', () => {
+    const lot = sampleDashboard();
+    expect(dashboardExcelFileName(lot, 'all')).toBe('bao-cao-bai-dong-a-quan-1-toan-thoi-gian.xlsx');
+    expect(dashboardExcelFileName(lot, 'year', 2025)).toBe('bao-cao-bai-dong-a-quan-1-2025.xlsx');
+    expect(dashboardExcelFileName(lot, 'month', 2026, 9)).toBe('bao-cao-bai-dong-a-quan-1-2026-09.xlsx');
   });
 
   it('formats transaction types, vehicle types, and fallback plates consistently', () => {
