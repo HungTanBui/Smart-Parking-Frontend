@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MonthlySubscriptionPayment } from '../MonthlySubscriptionPayment';
 import type { WalletInfo } from '@/domain/entities/wallet.entity';
@@ -75,8 +75,8 @@ describe('MonthlySubscriptionPayment', () => {
     expect(onPay).toHaveBeenCalledTimes(2);
   });
 
-  it('validates null wallet, locked wallet, insufficient balance, PIN-required wallet, and PIN-free wallet', () => {
-    const onPay = vi.fn();
+  it('validates wallet availability and submits each complete PIN once, including after rejection', async () => {
+    const onPay = vi.fn().mockResolvedValueOnce('Mã PIN không chính xác.').mockResolvedValue(undefined);
     const { rerender, container } = render(
       <MonthlySubscriptionPayment
         summary={summary}
@@ -127,16 +127,24 @@ describe('MonthlySubscriptionPayment', () => {
         onPay={onPay}
       />
     );
+    expect(screen.queryByLabelText('Mã PIN Ví SPACEIN')).not.toBeInTheDocument();
+    fireEvent.submit(container.querySelector('form')!);
     const pinInput = screen.getByLabelText('Mã PIN Ví SPACEIN');
     fireEvent.change(pinInput, { target: { value: '123' } });
-    fireEvent.submit(container.querySelector('form')!);
+    expect(screen.queryByRole('button', { name: 'Xác nhận thanh toán' })).not.toBeInTheDocument();
     expect(onPay).not.toHaveBeenCalled();
 
     fireEvent.change(pinInput, { target: { value: '123456' } });
-    fireEvent.submit(container.querySelector('form')!);
-    expect(onPay).toHaveBeenCalledWith('wallet', '123456');
+    expect(screen.getByRole('status')).toHaveTextContent('Đang xử lý thanh toán');
+    fireEvent.change(pinInput, { target: { value: '654321' } });
+    expect(onPay).toHaveBeenCalledExactlyOnceWith('wallet', '123456');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Mã PIN không chính xác.');
+    expect(pinInput).toHaveValue('');
+    fireEvent.change(pinInput, { target: { value: '012345' } });
+    expect(onPay).toHaveBeenLastCalledWith('wallet', '012345');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    // Sufficient balance without PIN requirement (amount <= perTransaction)
+    // Payments below the former threshold also require a fresh PIN.
     onPay.mockClear();
     rerender(
       <MonthlySubscriptionPayment
@@ -151,6 +159,9 @@ describe('MonthlySubscriptionPayment', () => {
     fireEvent.click(screen.getByTestId('payment-option-payos'));
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
     fireEvent.submit(container.querySelector('form')!);
-    expect(onPay).toHaveBeenCalledWith('wallet', '');
+    expect(onPay).not.toHaveBeenCalledWith('wallet', '');
+    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
+    expect(onPay).toHaveBeenLastCalledWith('wallet', '012345');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
