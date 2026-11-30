@@ -23,7 +23,7 @@ describe('NaviPaymentCard', () => {
     vi.mocked(bookingService.getMyBookings).mockReset();
     pay.mockReset();
     vi.mocked(useWalletStore).mockReturnValue({
-      wallet: { balance: 500000, status: 'active', limits: { perTransaction: 0 } }, fetchWallet: vi.fn(), pay,
+      wallet: { balance: 500000, status: 'active', hasPin: true, limits: { perTransaction: 0 } }, fetchWallet: vi.fn(), pay,
     } as never);
   });
 
@@ -39,21 +39,23 @@ describe('NaviPaymentCard', () => {
 
     // Act
     fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán 46.000đ' }));
+    fireEvent.change(await screen.findByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
 
     // Assert
-    expect(await screen.findByRole('status')).toHaveTextContent('Đã thanh toán 46.000đ cho đơn RES-1.');
-    expect(pay).toHaveBeenCalledWith(expect.objectContaining({ amount: 46000, orderReferenceId: 'b1' }));
+    expect(await screen.findByText('Đã thanh toán 46.000đ cho đơn RES-1.')).toBeInTheDocument();
+    expect(pay).toHaveBeenCalledWith(expect.objectContaining({ amount: 46000, orderReferenceId: 'b1', pin: '012345' }));
     expect(onPaid).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the card open with the Backend reason when the wallet payment fails', async () => {
     // Arrange
     vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('pending_payment')] } as never);
-    pay.mockResolvedValue({ success: false, error: { message: 'Mã PIN không đúng.' } });
+    pay.mockResolvedValue({ success: false, error: { code: 'PIN_INVALID', message: 'Mã PIN không đúng.' } });
     render(<NaviPaymentCard bookingRef="RES-1" />);
 
     // Act
     fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán 46.000đ' }));
+    fireEvent.change(await screen.findByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
 
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent('Mã PIN không đúng.');

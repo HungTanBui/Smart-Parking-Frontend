@@ -473,6 +473,9 @@ export class MockWalletService implements WalletService {
   }
 
   public async apiPayBooking(data: PayBookingWithWalletRequest): Promise<ApiResponse<PayBookingWithWalletResponseDto>> {
+    if (!this.mockPin || data.pin !== this.mockPin) {
+      throw new ApiError('Vui lòng nhập đúng mã PIN ví để xác nhận thanh toán.', 400);
+    }
     return {
       success: true,
       message: 'Thanh toán thành công.',
@@ -901,17 +904,17 @@ export class MockWalletService implements WalletService {
       };
     }
 
-    if (input.amount > this.wallet.limits.perTransaction && !input.pin) {
+    if (!input.pin) {
       return {
         ok: false,
         error: {
           code: 'PIN_REQUIRED',
-          message: `Giao dịch vượt quá hạn mức ${this.wallet.limits.perTransaction.toLocaleString('vi-VN')} đ, vui lòng nhập mã PIN ví để xác thực.`,
+          message: 'Vui lòng nhập mã PIN ví để xác nhận thanh toán.',
         },
       };
     }
 
-    if (input.pin && input.pin !== this.mockPin) {
+    if (!this.mockPin || input.pin !== this.mockPin) {
       return {
         ok: false,
         error: {

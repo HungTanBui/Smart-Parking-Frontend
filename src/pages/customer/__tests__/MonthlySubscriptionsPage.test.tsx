@@ -232,9 +232,9 @@ describe('Monthly subscriptions checkout', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'SPACEIN PAY (Ví điện tử)' }));
     const payButton = screen.getByRole('button', { name: 'Thanh toán bằng Ví SPACEIN' });
-    expect(payButton).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/Mã PIN ví/i), { target: { value: '123456' } });
+    expect(screen.queryByLabelText(/Mã PIN ví/i)).not.toBeInTheDocument();
     fireEvent.click(payButton);
+    fireEvent.change(screen.getByLabelText(/Mã PIN ví/i), { target: { value: '123456' } });
     await waitFor(() =>
       expect(walletService.apiPayBooking).toHaveBeenCalledWith(
         expect.objectContaining({
