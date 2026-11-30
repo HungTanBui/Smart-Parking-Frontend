@@ -1,27 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
+  computeCapacityMetrics,
   currentMonthVn,
-  dashboardCsvFileName,
-  dashboardToCsv,
+  dashboardExcelFileName,
   formatHourRange,
   formatMinutes,
   formatNumber,
   formatPercent,
   formatShortDate,
   formatVnd,
+  formatVndCompact,
   formatVnDateTimeShort,
+  heatLevel,
   lastDaysRange,
   monthRange,
   paymentMethodLabel,
   paymentTypeLabel,
+  resolveDailyRevenue,
   resolvePaymentPlate,
+  resolveRevenueByType,
   slotTypeLabel,
   todayVn,
+  topHeatmapPeaks,
   transactionTypeLabel,
   vehicleTypeLabel,
 } from '../dashboardData';
-import { sampleDashboard } from './fixtures';
+import { sampleDashboard, sampleHeatmap } from './fixtures';
 
 describe('dashboardData', () => {
   afterEach(() => {
@@ -65,31 +70,11 @@ describe('dashboardData', () => {
     expect(formatVnDateTimeShort('invalid')).toBe('–');
   });
 
-  it('exports pending note to CSV when revenue is null', () => {
-    const csv = dashboardToCsv(sampleDashboard({ revenue: null }));
-    expect(csv.startsWith('\uFEFF')).toBe(true);
-    const lines = csv.slice(1).split('\r\n');
-    expect(lines[0]).toBe('Bãi,"Bãi Đông Á, ""Quận 1"""');
-    expect(lines).toContain('Lượt vào,12');
-    expect(lines).toContain('Doanh thu,Chờ module thanh toán');
-    expect(lines).toContain('08:00–09:00,4,0');
-    expect(lines).toContain('2026-10-27,7,5');
-    expect(lines).toContain('Tầng 2,4,2,1,0,1,0,25');
-    expect(lines).toContain('Sạc điện (EV),2,1');
-  });
-
-  it('exports full revenue, method breakdown, and payment rows when revenue is present', () => {
-    const csv = dashboardToCsv(sampleDashboard());
-    const lines = csv.slice(1).split('\r\n');
-    expect(lines).toContain('Tổng doanh thu (VND),450000');
-    expect(lines).toContain('Doanh thu tháng (VND),250000');
-    expect(lines).toContain('Doanh thu hôm nay (VND),90000');
-    expect(lines).toContain('Ví SPACEIN,200000,2');
-    expect(lines).toContain('TXN-20261120-01,Ví SPACEIN,Đặt chỗ,100000,10000,20/11 10:30');
-  });
-
-  it('builds an ASCII file name', () => {
-    expect(dashboardCsvFileName(sampleDashboard())).toBe('dashboard-bai-dong-a-quan-1-2026-10-21-2026-10-27.csv');
+  it('builds ASCII Excel file names for all-time, year, and month scopes', () => {
+    const lot = sampleDashboard();
+    expect(dashboardExcelFileName(lot, 'all')).toBe('bao-cao-bai-dong-a-quan-1-toan-thoi-gian.xlsx');
+    expect(dashboardExcelFileName(lot, 'year', 2025)).toBe('bao-cao-bai-dong-a-quan-1-2025.xlsx');
+    expect(dashboardExcelFileName(lot, 'month', 2026, 9)).toBe('bao-cao-bai-dong-a-quan-1-2026-09.xlsx');
   });
 
   it('formats transaction types, vehicle types, and fallback plates consistently', () => {
@@ -125,14 +110,110 @@ describe('dashboardData', () => {
     expect(vehicleTypeLabel('CustomVehicle')).toBe('CustomVehicle');
 
     const base = sampleDashboard();
-    const csv = dashboardToCsv({
-      ...base,
-      averageParkingMinutes: null,
-      occupancy: { ...base.occupancy, unavailable: undefined as unknown as number },
-    });
-    expect(csv).toContain('Thời gian đỗ TB (phút),');
-    expect(csv).toContain('Tạm khóa,0');
+    expect(dashboardExcelFileName({ ...base, lotName: '---' }, 'all')).toBe('bao-cao-bai-do-toan-thoi-gian.xlsx');
+    expect(dashboardExcelFileName({ ...base, lotName: '---' }, 'year', 2026)).toBe('bao-cao-bai-do-2026.xlsx');
+  });
 
-    expect(dashboardCsvFileName({ ...base, lotName: '---' })).toBe('dashboard-bai-do-2026-10-21-2026-10-27.csv');
+  it('formats compact VND, resolves daily/type revenue fallbacks, computes capacity, heat levels, and top heatmap peaks', () => {
+    expect(formatVndCompact(1_500_000_000)).toBe('1,5tỷ');
+    expect(formatVndCompact(2_400_000)).toBe('2,4tr');
+    expect(formatVndCompact(250_000)).toBe('250k');
+    expect(formatVndCompact(800)).toBe('800đ');
+
+    expect(heatLevel(0, 10)).toBe(0);
+    expect(heatLevel(10, 0)).toBe(0);
+    expect(heatLevel(2, 10)).toBe(1);
+    expect(heatLevel(4, 10)).toBe(2);
+    expect(heatLevel(7, 10)).toBe(3);
+    expect(heatLevel(10, 10)).toBe(4);
+
+    const hm = sampleHeatmap();
+    const peaks = topHeatmapPeaks(hm.weekdayHourly, 2);
+    expect(peaks).toHaveLength(2);
+    expect(peaks[0]).toMatchObject({ dayOfWeek: 0, dayLabel: 'Thứ 2', hour: 8, checkIns: 8 });
+    expect(peaks[1]).toMatchObject({ dayOfWeek: 4, dayLabel: 'Thứ 6', hour: 18, checkIns: 5 });
+
+    // Server-provided breakdown takes priority
+    const withServerRev = sampleDashboard({
+      heatmap: hm,
+      revenue: {
+        ...sampleDashboard().revenue!,
+        dailyBreakdown: [{ date: '2026-10-26', netRevenue: 120_000, refundedAmount: 0, transactionCount: 2 }],
+        byPaymentType: [{ paymentType: 'HourlySession', amount: 120_000, count: 2 }],
+      },
+    });
+    expect(resolveDailyRevenue(withServerRev)).toEqual([{ date: '2026-10-26', netRevenue: 120_000, refundedAmount: 0, transactionCount: 2 }]);
+    expect(resolveRevenueByType(withServerRev)).toEqual([{ paymentType: 'HourlySession', amount: 120_000, count: 2 }]);
+
+    // Client fallback aggregation from recentPayments within [fromDate, toDate]
+    const fallbackDash = sampleDashboard({
+      fromDate: '2026-11-19',
+      toDate: '2026-11-21',
+      daily: [
+        { date: '2026-11-19', checkIns: 2, checkOuts: 1 },
+        { date: '2026-11-20', checkIns: 5, checkOuts: 4 },
+      ],
+      revenue: {
+        ...sampleDashboard().revenue!,
+        recentPayments: [
+          ...sampleDashboard().revenue!.recentPayments,
+          {
+            id: 'pay-bad-date',
+            transactionReference: 'TXN-BAD',
+            amount: 50_000,
+            refundedAmount: 0,
+            paymentMethod: 'Cash',
+            paymentType: 'SessionFee',
+            orderReferenceId: 'S-BAD',
+            paidAtUtc: 'invalid-date',
+            orderInfo: '',
+            transactionType: '',
+          },
+          {
+            id: 'pay-out',
+            transactionReference: 'TXN-OUT',
+            amount: 70_000,
+            refundedAmount: 0,
+            paymentMethod: 'Cash',
+            paymentType: '',
+            orderReferenceId: 'S-OUT',
+            paidAtUtc: '2026-10-01T00:00:00Z',
+            orderInfo: '',
+            transactionType: '',
+          },
+        ],
+      },
+    });
+    const dailyFb = resolveDailyRevenue(fallbackDash);
+    expect(dailyFb.find((r) => r.date === '2026-11-20')).toEqual({
+      date: '2026-11-20',
+      netRevenue: 240_000,
+      refundedAmount: 10_000,
+      transactionCount: 2,
+    });
+    const typeFb = resolveRevenueByType(fallbackDash);
+    expect(typeFb[0].paymentType).toBe('HourlySession');
+    expect(typeFb.some((t) => t.paymentType === 'SessionFee')).toBe(true);
+
+    expect(resolveDailyRevenue(sampleDashboard({ revenue: null }))).toEqual([]);
+    expect(resolveRevenueByType(sampleDashboard({ revenue: null }))).toEqual([]);
+
+    const cap = computeCapacityMetrics(sampleDashboard());
+    expect(cap.usableSlots).toBe(9);
+    expect(cap.availabilityRate).toBe(90);
+    expect(cap.turnoverRate).toBe(0.67);
+    expect(cap.avgRevenuePerTx).toBe(112_500);
+    expect(cap.peakDay?.date).toBe('2026-10-27');
+
+    const zeroCap = computeCapacityMetrics(
+      sampleDashboard({
+        occupancy: { total: 0, available: 0, reserved: 0, occupied: 0, maintenance: 0, unavailable: 0, occupancyRate: 0 },
+        daily: [],
+        revenue: null,
+      })
+    );
+    expect(zeroCap.availabilityRate).toBe(0);
+    expect(zeroCap.turnoverRate).toBe(0);
+    expect(zeroCap.avgRevenuePerTx).toBe(0);
   });
 });

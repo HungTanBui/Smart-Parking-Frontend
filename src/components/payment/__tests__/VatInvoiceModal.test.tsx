@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { toast } from 'sonner';
 import { VatInvoiceModal } from '../VatInvoiceModal';
 import { paymentService, VatInvoiceDto } from '@/services/api/payment.service';
 
@@ -8,6 +9,7 @@ vi.mock('@/services/api/payment.service', () => ({
     getVatInvoice: vi.fn(),
     createVatInvoice: vi.fn(),
     getVatInvoiceHtml: vi.fn(),
+    resendVatInvoiceEmail: vi.fn(),
   },
 }));
 
@@ -24,6 +26,10 @@ describe('VatInvoiceModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('renders nothing when isOpen is false', () => {
@@ -481,5 +487,128 @@ describe('VatInvoiceModal', () => {
     const retailPrintBtn = await screen.findByRole('button', { name: /In phiếu VAT/i });
     fireEvent.click(retailPrintBtn);
     await waitFor(() => expect(windowPrintSpy).toHaveBeenCalledTimes(3));
+  });
+
+  it('resends VAT invoice email with loading state, toast success, and 60s cooldown', async () => {
+    const initialInvoice: VatInvoiceDto = {
+      id: 'inv-1',
+      invoiceNumber: '0000001',
+      invoiceSerial: '1C26TMM',
+      invoiceType: 'Corporate',
+      paymentId,
+      sellerName: 'Smart Parking',
+      sellerTaxCode: '0318999888',
+      sellerAddress: 'HCM',
+      buyerCompanyName: 'Buyer Co',
+      buyerTaxCode: '0301122334',
+      buyerAddress: 'HCM',
+      buyerEmail: 'buyer@co.com',
+      preTaxAmount: 50000,
+      vatRate: 0.1,
+      vatAmount: 5000,
+      totalAmount: 55000,
+      amountInWords: 'Năm mươi lăm nghìn đồng',
+      status: 'Issued',
+      issuedAtUtc: '2026-11-20T12:00:00Z',
+    };
+
+    let resolveResend!: (value: any) => void;
+    vi.mocked(paymentService.resendVatInvoiceEmail).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveResend = resolve;
+      })
+    );
+
+    vi.useFakeTimers();
+
+    render(
+      <VatInvoiceModal
+        paymentId={paymentId}
+        isOpen={true}
+        onClose={onClose}
+        initialVatInvoice={initialInvoice}
+      />
+    );
+
+    const resendBtn = screen.getByRole('button', { name: /Gửi lại email/i });
+    fireEvent.click(resendBtn);
+
+    expect(screen.getByText('Đang gửi...')).toBeInTheDocument();
+    expect(resendBtn).toBeDisabled();
+    fireEvent.click(resendBtn);
+    expect(paymentService.resendVatInvoiceEmail).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveResend({ success: true, message: 'OK', data: initialInvoice });
+    });
+
+    expect(toast.success).toHaveBeenCalledWith('Đã gửi lại hóa đơn VAT tới buyer@co.com');
+    expect(screen.getByRole('button', { name: /Gửi lại email \(60s\)/i })).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Advance 60 seconds one tick at a time / in two steps to clear cooldown
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByRole('button', { name: /Gửi lại email \(59s\)/i })).toBeDisabled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(59000);
+    });
+    expect(screen.getByRole('button', { name: 'Gửi lại email' })).toBeEnabled();
+  });
+
+  it('handles resend VAT invoice email API errors without closing modal or starting cooldown', async () => {
+    const initialInvoice: VatInvoiceDto = {
+      id: 'inv-1',
+      invoiceNumber: '0000001',
+      invoiceSerial: '1C26TMM',
+      invoiceType: 'Individual',
+      paymentId,
+      sellerName: 'Smart Parking',
+      sellerTaxCode: '0318999888',
+      sellerAddress: 'HCM',
+      buyerEmail: 'khach@co.com',
+      buyerPhone: '0901234567',
+      preTaxAmount: 50000,
+      vatRate: 0.1,
+      vatAmount: 5000,
+      totalAmount: 55000,
+      amountInWords: 'Năm mươi lăm nghìn đồng',
+      status: 'Issued',
+      issuedAtUtc: '2026-11-20T12:00:00Z',
+    };
+
+    vi.mocked(paymentService.resendVatInvoiceEmail)
+      .mockResolvedValueOnce({ success: false, message: 'Vượt quá số lần gửi lại' } as any)
+      .mockResolvedValueOnce({ success: false, message: '' } as any)
+      .mockRejectedValueOnce(new Error('SMTP timeout'))
+      .mockRejectedValueOnce('unknown');
+
+    render(
+      <VatInvoiceModal
+        paymentId={paymentId}
+        isOpen={true}
+        onClose={onClose}
+        initialVatInvoice={initialInvoice}
+      />
+    );
+
+    const resendBtn = screen.getByRole('button', { name: /Gửi lại email/i });
+
+    fireEvent.click(resendBtn);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Vượt quá số lần gửi lại'));
+
+    fireEvent.click(resendBtn);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Không thể gửi lại email hóa đơn VAT.'));
+
+    fireEvent.click(resendBtn);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('SMTP timeout'));
+
+    fireEvent.click(resendBtn);
+    await waitFor(() => expect(toast.error).toHaveBeenLastCalledWith('Không thể gửi lại email hóa đơn VAT.'));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Gửi lại email' })).toBeEnabled();
   });
 });

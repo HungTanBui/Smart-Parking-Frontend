@@ -5,9 +5,10 @@ import {
   Building2,
   Clock,
   CreditCard,
-  Download,
+  FileSpreadsheet,
   Tag,
   Timer,
+  TrendingUp,
   Wallet,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
@@ -15,21 +16,25 @@ import { Card, Notice, Pagination, SecondaryButton, Spinner } from '@/components
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import {
   DonutChart,
+  HorizontalBarChart,
   Legend,
   Meter,
   PairedBarChart,
   PairedLineChart,
   PieChart,
+  RevenueTrendChart,
   StackedBar,
   type Segment,
 } from '@/components/manager/DashboardCharts';
+import DashboardExportDialog, { type DashboardExportSelection } from '@/components/manager/DashboardExportDialog';
 import DashboardTransactionTable from '@/components/manager/DashboardTransactionTable';
 import MonthPickerButton from '@/components/manager/MonthPickerButton';
+import OperationalHeatmap from '@/components/manager/OperationalHeatmap';
 import { useVizColors, type VizColors } from '@/components/manager/vizColors';
 import {
+  computeCapacityMetrics,
   currentMonthVn,
-  dashboardCsvFileName,
-  dashboardToCsv,
+  dashboardExcelFileName,
   formatHourRange,
   formatMinutes,
   formatNumber,
@@ -39,8 +44,11 @@ import {
   lastDaysRange,
   monthRange,
   paymentMethodLabel,
+  resolveDailyRevenue,
+  resolveRevenueByType,
   slotTypeLabel,
   todayVn,
+  transactionTypeLabel,
 } from '@/components/manager/dashboardData';
 import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 import type { LotSlotCounts } from '@/domain/entities/parking-lot.entity';
@@ -62,7 +70,7 @@ interface TrafficFilterProps {
   onChangeMonth: (month: string) => void;
 }
 
-/** Cập nhật riêng nhóm số liệu Lưu lượng vào / ra mà không làm thay đổi các khối khác. */
+/** Cập nhật riêng nhóm số liệu theo kỳ (Lưu lượng, Doanh thu theo kỳ, Bản đồ nhiệt) mà không làm thay đổi KPI tức thời/bảng giá. */
 const mergeTrafficSnapshot = (prev: LotDashboard, next: LotDashboard): LotDashboard => ({
   ...prev,
   fromDate: next.fromDate,
@@ -74,10 +82,30 @@ const mergeTrafficSnapshot = (prev: LotDashboard, next: LotDashboard): LotDashbo
   averageParkingMinutes: next.averageParkingMinutes,
   hourly: next.hourly,
   daily: next.daily,
+  heatmap: next.heatmap ?? prev.heatmap,
+  revenue:
+    prev.revenue && next.revenue
+      ? {
+          ...prev.revenue,
+          rangeRevenue: next.revenue.rangeRevenue,
+          dailyBreakdown: next.revenue.dailyBreakdown,
+          byPaymentType: next.revenue.byPaymentType,
+        }
+      : prev.revenue,
 });
 
 /** Hợp nhất dữ liệu realtime từ SignalR cho toàn bộ dashboard, trừ bảng giá hiện tại (`pricing`). */
 const mergeRealtimeSnapshot = (prev: LotDashboard, next: LotDashboard, includeTraffic: boolean): LotDashboard => {
+  const mergedHeatmap =
+    next.heatmap != null
+      ? includeTraffic || !prev.heatmap
+        ? next.heatmap
+        : {
+            ...next.heatmap,
+            weekdayHourly: prev.heatmap.weekdayHourly,
+          }
+      : prev.heatmap;
+
   const updated: LotDashboard = {
     ...prev,
     lotName: next.lotName,
@@ -87,6 +115,7 @@ const mergeRealtimeSnapshot = (prev: LotDashboard, next: LotDashboard, includeTr
     slotTypes: next.slotTypes,
     revenue: next.revenue,
     revenueNote: next.revenueNote,
+    heatmap: mergedHeatmap,
     pricing: prev.pricing,
   };
   return includeTraffic ? mergeTrafficSnapshot(updated, next) : updated;
@@ -160,17 +189,6 @@ const methodBarColor = (method: string, c: VizColors): string => {
   }
 };
 
-/** Xuất toàn bộ số liệu dashboard (lưu lượng, tầng, loại ô, doanh thu) ra tệp CSV tải xuống. */
-const downloadCsv = (dashboard: LotDashboard) => {
-  const blob = new Blob([dashboardToCsv(dashboard)], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = dashboardCsvFileName(dashboard);
-  a.click();
-  URL.revokeObjectURL(url);
-};
-
 /** Trạng thái và callback điều khiển phân trang Lịch sử giao dịch ngay trong card. */
 interface TransactionHistoryControlsProps {
   /** Trang hiện tại của bảng giao dịch (bắt đầu từ 1). */
@@ -205,6 +223,30 @@ const DashboardBody: React.FC<{
   const hasUnavailable = d.floors.some((f) => f.unavailable > 0);
   const rev = d.revenue;
   const totalMethodAmount = rev ? rev.byMethod.reduce((sum, m) => sum + Math.max(0, m.amount), 0) : 0;
+  const capacity = computeCapacityMetrics(d);
+  const dailyRevenuePoints = resolveDailyRevenue(d).map((pt) => ({
+    label: formatShortDate(pt.date),
+    title: pt.date.split('-').reverse().join('/'),
+    netRevenue: pt.netRevenue,
+    refundedAmount: pt.refundedAmount,
+    transactionCount: pt.transactionCount,
+  }));
+  const revenueByTypeItems = resolveRevenueByType(d).map((item, idx) => ({
+    key: item.paymentType,
+    label: transactionTypeLabel(item.paymentType, item.paymentType),
+    value: item.amount,
+    subLabel: `(${formatNumber(item.count)} GD)`,
+    color: idx === 0 ? c.primary : idx === 1 ? c.s2 : idx === 2 ? c.revenue : c.reserved,
+  }));
+  const floorCapacityItems = d.floors.map((f) => ({
+    key: f.floorId,
+    label: `${f.name} · ${formatNumber(f.total)} ô`,
+    value: f.occupied + f.reserved,
+    maxValue: Math.max(f.total, 1),
+    subLabel: `(${formatPercent(f.occupancyRate)})`,
+    color: f.occupancyRate >= 85 ? c.occupied : f.occupancyRate >= 60 ? c.reserved : c.primary,
+    badge: f.occupancyRate >= 85 ? 'Cao tải' : undefined,
+  }));
   const todayStr = todayVn();
   const todayDisplay = todayStr.split('-').reverse().join('/');
   const monthStartDisplay = `01/${todayStr.slice(5, 7)}/${todayStr.slice(0, 4)}`;
@@ -391,6 +433,19 @@ const DashboardBody: React.FC<{
             centerLabel="lấp đầy"
             surface={c.surface}
           />
+          <div className="mt-4 pt-3 border-t border-[var(--border-main)] grid grid-cols-2 gap-2 text-xs">
+            <div className="p-2 rounded-lg bg-[var(--bg-surface-2)]">
+              <div className="text-[11px] text-[var(--text-muted)]">Khả dụng thực</div>
+              <div className="font-bold tabular-nums mt-0.5">
+                {formatPercent(capacity.availabilityRate)}{' '}
+                <span className="font-normal text-[var(--text-muted)]">({formatNumber(capacity.usableSlots)})</span>
+              </div>
+            </div>
+            <div className="p-2 rounded-lg bg-[var(--bg-surface-2)]">
+              <div className="text-[11px] text-[var(--text-muted)]">Vòng quay / ngày</div>
+              <div className="font-bold tabular-nums mt-0.5">{capacity.turnoverRate.toLocaleString('vi-VN')} lượt/ô</div>
+            </div>
+          </div>
         </Panel>
 
         <Panel
@@ -470,6 +525,76 @@ const DashboardBody: React.FC<{
           )}
         </Panel>
       </div>
+
+      {/* Hàng 2.5: Biểu đồ doanh thu theo ngày, cơ cấu dịch vụ & so sánh công suất */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <Panel
+          title="Biểu đồ doanh thu theo ngày"
+          className="xl:col-span-8"
+          right={
+            rev && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 tabular-nums">
+                  <TrendingUp size={13} aria-hidden="true" />
+                  Trong kỳ: {formatVnd(rev.rangeRevenue)}
+                </span>
+                {capacity.avgRevenuePerTx > 0 && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full font-medium bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] tabular-nums">
+                    TB/GD: {formatVnd(capacity.avgRevenuePerTx)}
+                  </span>
+                )}
+              </div>
+            )
+          }
+        >
+          {rev ? (
+            <div className="flex flex-col gap-3">
+              <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 p-3 sm:p-4">
+                <RevenueTrendChart
+                  data={dailyRevenuePoints}
+                  color={c.revenue}
+                  surface={c.surface}
+                  ariaLabel="Biểu đồ doanh thu thuần theo ngày"
+                />
+              </div>
+              {(!rev.dailyBreakdown || rev.dailyBreakdown.length === 0) && rev.totalTransactions > rev.recentPayments.length && (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Đang tổng hợp tạm từ {formatNumber(rev.recentPayments.length)} giao dịch gần nhất trong tổng {formatNumber(rev.totalTransactions)} giao dịch.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)] py-6 text-center">{d.revenueNote}</p>
+          )}
+        </Panel>
+
+        <div className="xl:col-span-4 flex flex-col gap-4">
+          <Panel title="Doanh thu theo loại dịch vụ">
+            {rev ? (
+              <HorizontalBarChart
+                items={revenueByTypeItems}
+                valueFormatter={formatVnd}
+                ariaLabel="Cơ cấu doanh thu theo loại dịch vụ"
+                emptyText="Chưa phát sinh doanh thu trong kỳ."
+              />
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">{d.revenueNote}</p>
+            )}
+          </Panel>
+
+          <Panel title="Công suất sử dụng theo tầng">
+            <HorizontalBarChart
+              items={floorCapacityItems}
+              valueFormatter={(v) => `${formatNumber(v)} ô`}
+              ariaLabel="So sánh công suất sử dụng theo tầng"
+              emptyText="Chưa có dữ liệu tầng."
+            />
+          </Panel>
+        </div>
+      </div>
+
+      {/* Hàng 2.8: Bản đồ nhiệt vận hành (Thời gian 7x24 & Không gian Khu/Ô) */}
+      <OperationalHeatmap dashboard={d} colors={c} loading={trafficFilter.loading} />
 
       {/* Hàng 3: Lịch sử giao dịch + Phương thức thanh toán + Bảng giá thu gọn */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
@@ -644,6 +769,15 @@ export const ManagerDashboardPage: React.FC = () => {
   const [trafficLoading, setTrafficLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | undefined>();
   const [trafficError, setTrafficError] = useState<string | undefined>();
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | undefined>();
+  const [exportOptions, setExportOptions] = useState<{
+    lotId: string;
+    availableYears: number[];
+    availableMonths: string[];
+  } | null>(null);
+  const [exportOptionsLoading, setExportOptionsLoading] = useState(false);
 
   const rangeRef = useRef(range);
   const lotIdRef = useRef(lotId);
@@ -810,6 +944,25 @@ export const ManagerDashboardPage: React.FC = () => {
     };
   }, [isUnauthorizedLoggedIn, lotId, runRealtimeRefresh]);
 
+  /** Tải danh sách năm/tháng khả dụng mỗi khi mở hộp thoại Xuất Báo Cáo Doanh Thu. */
+  useEffect(() => {
+    if (!exportDialogOpen || !lotId) return;
+    let cancelled = false;
+    ParkingLotService.getDashboardExportOptions(lotId)
+      .then((opts) => {
+        if (cancelled) return;
+        setExportOptions({ lotId, ...opts });
+        setExportOptionsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setExportOptionsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [exportDialogOpen, lotId]);
+
   if (isUnauthorizedLoggedIn) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
   }
@@ -835,6 +988,27 @@ export const ManagerDashboardPage: React.FC = () => {
     setRange(monthRange(month));
   };
 
+  /** Tải tệp Excel (.xlsx) Báo Cáo Doanh Thu theo lựa chọn từ hộp thoại. */
+  const handleExportExcel = async (selection: DashboardExportSelection) => {
+    if (!activeDashboard || exporting) return;
+    setExporting(true);
+    setExportError(undefined);
+    try {
+      const blob = await ParkingLotService.exportDashboardExcel(activeDashboard.lotId, selection);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = dashboardExcelFileName(activeDashboard, selection.scope, selection.year, selection.month);
+      a.click();
+      URL.revokeObjectURL(url);
+      setExportDialogOpen(false);
+    } catch (error) {
+      setExportError(toApiErrorInfo(error, 'Không thể xuất báo cáo Excel.').message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col">
       <AdminHeader activeTab="overview" />
@@ -855,9 +1029,16 @@ export const ManagerDashboardPage: React.FC = () => {
                 <span>{activeLot?.name ?? activeDashboard?.lotName}</span>
               </div>
             )}
-            <SecondaryButton onClick={() => activeDashboard && downloadCsv(activeDashboard)} disabled={!activeDashboard}>
-              <Download size={15} />
-              CSV
+            <SecondaryButton
+              onClick={() => {
+                setExportError(undefined);
+                setExportOptionsLoading(true);
+                setExportDialogOpen(true);
+              }}
+              disabled={!activeDashboard}
+            >
+              <FileSpreadsheet size={15} />
+              Xuất Báo Cáo Doanh Thu
             </SecondaryButton>
           </div>
         </div>
@@ -901,6 +1082,27 @@ export const ManagerDashboardPage: React.FC = () => {
           </div>
         )}
       </main>
+
+      {exportDialogOpen && activeDashboard && (
+        <DashboardExportDialog
+          lotName={activeDashboard.lotName}
+          availableYears={
+            exportOptions && exportOptions.lotId === activeDashboard.lotId
+              ? exportOptions.availableYears
+              : (activeDashboard.availableReportYears ?? activeDashboard.revenue?.availableYears ?? [])
+          }
+          availableMonths={
+            exportOptions && exportOptions.lotId === activeDashboard.lotId
+              ? exportOptions.availableMonths
+              : []
+          }
+          optionsLoading={exportOptionsLoading}
+          exporting={exporting}
+          error={exportError}
+          onClose={() => setExportDialogOpen(false)}
+          onExport={handleExportExcel}
+        />
+      )}
     </div>
   );
 };

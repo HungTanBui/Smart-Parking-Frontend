@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { formatNumber } from './dashboardData';
+import { formatNumber, formatVnd, formatVndCompact } from './dashboardData';
 
 // Biểu đồ SVG nhỏ cho dashboard chủ bãi (không dùng thư viện). Màu lấy từ CSS tokens của SPACEIN;
 // chữ luôn dùng màu chữ của giao diện để đảm bảo độ tương phản ở cả chế độ sáng và tối.
@@ -314,7 +314,11 @@ const H = 220;
 const PAD = { top: 12, right: 28, bottom: 26, left: 42 };
 
 /** Trục y chia 4 khoảng đều cùng lưới ngang nét đứt cho biểu đồ cột/đường. */
-const YAxis: React.FC<{ max: number }> = ({ max }) => (
+const YAxis: React.FC<{ max: number; leftPad?: number; formatter?: (v: number) => string }> = ({
+  max,
+  leftPad = PAD.left,
+  formatter = (v) => formatNumber(Math.round(v)),
+}) => (
   <>
     {[0, 1, 2, 3, 4].map((i) => {
       const v = (max / 4) * i;
@@ -322,7 +326,7 @@ const YAxis: React.FC<{ max: number }> = ({ max }) => (
       return (
         <g key={i}>
           <line
-            x1={PAD.left}
+            x1={leftPad}
             x2={W - PAD.right}
             y1={y}
             y2={y}
@@ -331,8 +335,8 @@ const YAxis: React.FC<{ max: number }> = ({ max }) => (
             strokeOpacity={i === 0 ? '0.9' : '0.55'}
             strokeDasharray={i === 0 ? undefined : '3 4'}
           />
-          <text x={PAD.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
-            {formatNumber(Math.round(v))}
+          <text x={leftPad - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
+            {formatter(v)}
           </text>
         </g>
       );
@@ -570,5 +574,187 @@ export const Meter: React.FC<{ value: number; total: number; color: string; labe
     >
       <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
     </div>
+  );
+};
+
+// ── Xu hướng doanh thu theo ngày ───────────────────────────────────────
+
+export interface RevenuePoint {
+  label: string;
+  title?: string;
+  netRevenue: number;
+  refundedAmount: number;
+  transactionCount: number;
+}
+
+/** Biểu đồ cột kết hợp đường xu hướng doanh thu thuần theo ngày (VND). */
+export const RevenueTrendChart: React.FC<{
+  data: RevenuePoint[];
+  color: string;
+  surface: string;
+  ariaLabel: string;
+}> = ({ data, color, surface, ariaLabel }) => {
+  const gradId = useId().replace(/:/g, '');
+  const [hover, setHover] = useState<number | null>(null);
+  const leftPad = 54;
+  const maxVal = Math.max(0, ...data.map((d) => d.netRevenue));
+  const max = maxVal <= 0 ? 40_000 : niceMax(maxVal);
+  const plotW = W - leftPad - PAD.right;
+  const plotH = H - PAD.top - PAD.bottom;
+  const band = plotW / Math.max(data.length, 1);
+  const barW = Math.max(6, Math.min(26, band * 0.58));
+  const every = labelEvery(data.length, 10);
+  const yOf = (v: number) => H - PAD.bottom - (v / max) * plotH;
+  const pts = data.map((d, i) => ({ x: leftPad + band * i + band / 2, y: yOf(d.netRevenue) }));
+  const trendPath = pts.length > 1 ? buildSmoothPath(pts, PAD.top, H - PAD.bottom) : '';
+  const active = hover === null ? null : data[hover];
+
+  return (
+    <div className="px-1 sm:px-2">
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={ariaLabel}>
+          <defs>
+            <linearGradient id={`${gradId}-rev`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor={color} stopOpacity="0.92" />
+              <stop offset="100%" stopColor={color} stopOpacity="0.35" />
+            </linearGradient>
+          </defs>
+          <YAxis max={max} leftPad={leftPad} formatter={formatVndCompact} />
+          {data.map((d, i) => {
+            const cx = leftPad + band * i + band / 2;
+            const h = (d.netRevenue / max) * plotH;
+            const y = H - PAD.bottom - h;
+            const rr = Math.min(5, barW / 2, h);
+            const isDimmed = hover !== null && hover !== i;
+            const isLast = i === data.length - 1;
+            const showLabel = isLast || (i % every === 0 && data.length - 1 - i >= Math.ceil(every / 2));
+            return (
+              <g
+                key={`${d.label}-${i}`}
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
+                className="cursor-pointer"
+              >
+                <rect
+                  x={cx - band / 2}
+                  y={PAD.top}
+                  width={band}
+                  height={plotH}
+                  rx="6"
+                  fill={hover === i ? 'var(--bg-surface-2)' : 'transparent'}
+                  opacity={hover === i ? 0.65 : 1}
+                />
+                {h > 0 && (
+                  <path
+                    d={`M${cx - barW / 2},${H - PAD.bottom} V${y + rr} Q${cx - barW / 2},${y} ${cx - barW / 2 + rr},${y} H${cx + barW / 2 - rr} Q${cx + barW / 2},${y} ${cx + barW / 2},${y + rr} V${H - PAD.bottom} Z`}
+                    fill={`url(#${gradId}-rev)`}
+                    opacity={isDimmed ? 0.45 : 1}
+                    style={{ transition: 'opacity 140ms ease' }}
+                  />
+                )}
+                {showLabel && (
+                  <text
+                    x={cx}
+                    y={H - 8}
+                    textAnchor="middle"
+                    fontSize="11"
+                    fill={hover === i ? 'var(--text-main)' : 'var(--text-muted)'}
+                    fontWeight={hover === i ? '600' : '400'}
+                  >
+                    {d.label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {trendPath && (
+            <path
+              d={trendPath}
+              fill="none"
+              stroke={color}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              pointerEvents="none"
+            />
+          )}
+          {data.length === 1 && (
+            <circle cx={pts[0].x} cy={pts[0].y} r="4" fill={color} stroke={surface} strokeWidth="2" pointerEvents="none" />
+          )}
+          {active && hover !== null && (
+            <circle cx={pts[hover].x} cy={pts[hover].y} r="5" fill={color} stroke={surface} strokeWidth="2" pointerEvents="none" />
+          )}
+        </svg>
+        {active && hover !== null && (
+          <Tooltip x={((leftPad + band * hover + band / 2) / W) * 100} y={(yOf(active.netRevenue) / H) * 100 - 2}>
+            <div className="font-semibold mb-0.5">{active.title ?? active.label}</div>
+            <div className="flex items-center gap-1.5">
+              <Swatch color={color} />
+              Doanh thu: <strong>{formatVnd(active.netRevenue)}</strong>
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">
+              {formatNumber(active.transactionCount)} giao dịch
+              {active.refundedAmount > 0 ? ` · Hoàn ${formatVnd(active.refundedAmount)}` : ''}
+            </div>
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ── Biểu đồ thanh ngang (Cơ cấu loại dịch vụ / So sánh tầng) ───────────
+
+export interface HorizontalBarItem {
+  key: string;
+  label: string;
+  value: number;
+  maxValue?: number;
+  subLabel?: string;
+  color: string;
+  badge?: string;
+}
+
+/** Biểu đồ thanh ngang gọn nhẹ dùng chuẩn `Meter` để so sánh loại dịch vụ hoặc tải công suất theo tầng/khu. */
+export const HorizontalBarChart: React.FC<{
+  items: HorizontalBarItem[];
+  valueFormatter?: (value: number) => string;
+  ariaLabel: string;
+  emptyText?: string;
+}> = ({ items, valueFormatter = formatNumber, ariaLabel, emptyText = 'Chưa có dữ liệu.' }) => {
+  if (items.length === 0) {
+    return <p className="text-xs text-[var(--text-muted)] py-4 text-center">{emptyText}</p>;
+  }
+
+  const totalValue = items.reduce((sum, item) => sum + Math.max(0, item.value), 0);
+
+  return (
+    <ul className="space-y-3" aria-label={ariaLabel}>
+      {items.map((item) => {
+        const denominator = item.maxValue ?? Math.max(totalValue, 1);
+        return (
+          <li key={item.key}>
+            <div className="flex items-center justify-between gap-2 text-xs mb-1">
+              <span className="inline-flex items-center gap-1.5 min-w-0 font-semibold text-[var(--text-main)]">
+                <Swatch color={item.color} />
+                <span className="truncate">{item.label}</span>
+                {item.badge && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 shrink-0">
+                    {item.badge}
+                  </span>
+                )}
+              </span>
+              <span className="font-bold tabular-nums shrink-0">
+                {valueFormatter(item.value)}
+                {item.subLabel ? (
+                  <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)]">{item.subLabel}</span>
+                ) : null}
+              </span>
+            </div>
+            <Meter value={Math.max(0, item.value)} total={denominator} color={item.color} label={`${item.label}: ${valueFormatter(item.value)}`} />
+          </li>
+        );
+      })}
+    </ul>
   );
 };

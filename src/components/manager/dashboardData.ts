@@ -1,9 +1,20 @@
-import type { DashboardPaymentItem, LotDashboard } from '@/domain/entities/lot-dashboard.entity';
+import type {
+  DailyRevenuePoint,
+  DailyTraffic,
+  DashboardPaymentItem,
+  LotDashboard,
+  RevenueByTypeItem,
+  WeekdayHeatmapRow,
+} from '@/domain/entities/lot-dashboard.entity';
 import { SLOT_TYPE_LABELS, type SlotTypeName } from '@/domain/entities/parking-lot-management.entity';
 
-// Hàm thuần cho trang dashboard chủ bãi: khoảng ngày (giờ VN), định dạng số, xuất CSV.
+// Hàm thuần cho trang dashboard chủ bãi: khoảng ngày (giờ VN), định dạng số, tính chỉ số công suất/heatmap, tên tệp xuất Excel.
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/** Nhãn viết tắt và đầy đủ cho 7 ngày trong tuần (0 = Thứ 2 .. 6 = Chủ nhật). */
+export const WEEKDAY_SHORT_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+export const WEEKDAY_FULL_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'] as const;
 
 /** Ngày hôm nay theo giờ Việt Nam, dạng 'yyyy-MM-dd'. */
 export const todayVn = (now: Date = new Date()): string => new Date(now.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
@@ -41,6 +52,20 @@ const numberFormat = new Intl.NumberFormat('vi-VN');
 export const formatNumber = (value: number): string => numberFormat.format(value);
 /** Định dạng số tiền VND (ví dụ: 20000 -> "20.000đ"). */
 export const formatVnd = (value: number): string => `${numberFormat.format(value)}đ`;
+/** Định dạng tiền VND rút gọn cho trục biểu đồ (ví dụ: 1500000 -> "1,5tr", 250000 -> "250k"). */
+export const formatVndCompact = (value: number): string => {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000_000) {
+    return `${(value / 1_000_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}tỷ`;
+  }
+  if (abs >= 1_000_000) {
+    return `${(value / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}tr`;
+  }
+  if (abs >= 1_000) {
+    return `${Math.round(value / 1_000).toLocaleString('vi-VN')}k`;
+  }
+  return `${Math.round(value)}đ`;
+};
 /** Định dạng phần trăm làm tròn (ví dụ: 40.6 -> "41%"). */
 export const formatPercent = (value: number): string => `${Math.round(value)}%`;
 
@@ -165,81 +190,131 @@ export const formatVnDateTimeShort = (isoUtc: string): string => {
   return `${dd}/${mm} ${hh}:${min}`;
 };
 
-/** Escape một ô CSV theo RFC 4180 (bọc ngoặc kép nếu chứa dấu phẩy, xuống dòng hoặc ngoặc kép). */
-const csvCell = (value: string | number | null | undefined): string => {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+/** Lấy chuỗi doanh thu theo ngày (ưu tiên dữ liệu tổng hợp từ BE, fallback từ recentPayments theo ngày trong kỳ). */
+export const resolveDailyRevenue = (d: LotDashboard): DailyRevenuePoint[] => {
+  if (!d.revenue) return [];
+  if (d.revenue.dailyBreakdown && d.revenue.dailyBreakdown.length > 0) {
+    return d.revenue.dailyBreakdown;
+  }
+
+  const byDate = new Map<string, DailyRevenuePoint>();
+  for (const day of d.daily) {
+    byDate.set(day.date, { date: day.date, netRevenue: 0, refundedAmount: 0, transactionCount: 0 });
+  }
+
+  for (const p of d.revenue.recentPayments) {
+    const parsed = new Date(p.paidAtUtc);
+    if (Number.isNaN(parsed.getTime())) continue;
+    const vnDate = new Date(parsed.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+    if (vnDate < d.fromDate || vnDate > d.toDate) continue;
+    const prev = byDate.get(vnDate) ?? { date: vnDate, netRevenue: 0, refundedAmount: 0, transactionCount: 0 };
+    const net = Math.max(0, p.amount - Math.max(0, p.refundedAmount));
+    byDate.set(vnDate, {
+      date: vnDate,
+      netRevenue: prev.netRevenue + net,
+      refundedAmount: prev.refundedAmount + Math.max(0, p.refundedAmount),
+      transactionCount: prev.transactionCount + 1,
+    });
+  }
+
+  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
 };
 
-/** Dashboard → CSV (nhiều bảng nối nhau, cách 1 dòng trống). Có BOM để Excel đọc đúng tiếng Việt. */
-export const dashboardToCsv = (d: LotDashboard): string => {
-  const rows: (string | number | null)[][] = [
-    ['Bãi', d.lotName],
-    ['Từ ngày', d.fromDate],
-    ['Đến ngày', d.toDate],
-    [],
-    ['Chỉ số', 'Giá trị'],
-    ['Tổng chỗ', d.occupancy.total],
-    ['Trống', d.occupancy.available],
-    ['Đang đỗ', d.occupancy.occupied],
-    ['Đặt trước', d.occupancy.reserved],
-    ['Bảo trì', d.occupancy.maintenance],
-    ['Tạm khóa', d.occupancy.unavailable ?? 0],
-    ['Lấp đầy (%)', Math.round(d.occupancy.occupancyRate)],
-    ['Lượt vào', d.checkIns],
-    ['Lượt ra', d.checkOuts],
-    ['Giờ cao điểm', formatHourRange(d.peakHour)],
-    ['Thời gian đỗ TB (phút)', d.averageParkingMinutes === null ? null : Math.round(d.averageParkingMinutes)],
-    ...(d.revenue === null
-      ? [['Doanh thu', 'Chờ module thanh toán']]
-      : [
-          ['Tổng doanh thu (VND)', d.revenue.totalRevenue],
-          ['Doanh thu tháng (VND)', d.revenue.monthlyRevenue],
-          ['Doanh thu hôm nay (VND)', d.revenue.dailyRevenue],
-          ['Doanh thu theo kỳ (VND)', d.revenue.rangeRevenue],
-        ]),
-    [],
-    ['Giờ', 'Lượt vào', 'Lượt ra'],
-    ...d.hourly.map((h) => [formatHourRange(h.hour), h.checkIns, h.checkOuts]),
-    [],
-    ['Ngày', 'Lượt vào', 'Lượt ra'],
-    ...d.daily.map((x) => [x.date, x.checkIns, x.checkOuts]),
-    [],
-    ['Tầng', 'Tổng', 'Trống', 'Đang đỗ', 'Đặt trước', 'Bảo trì', 'Tạm khóa', 'Lấp đầy (%)'],
-    ...d.floors.map((f) => [f.name, f.total, f.available, f.occupied, f.reserved, f.maintenance, f.unavailable, Math.round(f.occupancyRate)]),
-    [],
-    ['Loại ô', 'Tổng', 'Đang dùng'],
-    ...d.slotTypes.map((s) => [slotTypeLabel(s.slotType), s.total, s.inUse]),
-    ...(d.revenue
-      ? [
-          [],
-          ['Phương thức', 'Doanh thu (VND)', 'Số giao dịch'],
-          ...d.revenue.byMethod.map((m) => [paymentMethodLabel(m.method), m.amount, m.count]),
-          [],
-          ['Mã giao dịch', 'Phương thức', 'Loại', 'Số tiền (VND)', 'Hoàn tiền (VND)', 'Thời gian (VN)'],
-          ...d.revenue.recentPayments.map((p) => [
-            p.transactionReference,
-            paymentMethodLabel(p.paymentMethod),
-            paymentTypeLabel(p.paymentType),
-            p.amount,
-            p.refundedAmount,
-            formatVnDateTimeShort(p.paidAtUtc),
-          ]),
-        ]
-      : []),
-  ];
-  return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+/** Lấy phân bổ doanh thu theo loại dịch vụ (ưu tiên dữ liệu BE, fallback từ recentPayments). */
+export const resolveRevenueByType = (d: LotDashboard): RevenueByTypeItem[] => {
+  if (!d.revenue) return [];
+  if (d.revenue.byPaymentType && d.revenue.byPaymentType.length > 0) {
+    return d.revenue.byPaymentType;
+  }
+
+  const byType = new Map<string, RevenueByTypeItem>();
+  for (const p of d.revenue.recentPayments) {
+    const key = p.transactionType?.trim() || p.paymentType;
+    if (!key) continue;
+    const prev = byType.get(key) ?? { paymentType: key, amount: 0, count: 0 };
+    const net = Math.max(0, p.amount - Math.max(0, p.refundedAmount));
+    byType.set(key, {
+      paymentType: key,
+      amount: prev.amount + net,
+      count: prev.count + 1,
+    });
+  }
+
+  return Array.from(byType.values()).sort((a, b) => b.amount - a.amount || b.count - a.count);
 };
 
-/** Tên file: dashboard-<mã bãi rút gọn>-<từ>-<đến>.csv */
-export const dashboardCsvFileName = (d: LotDashboard): string => {
-  const slug = d.lotName
+/** Chỉ số hiệu suất công suất vận hành (số ô khả dụng thực, % khả dụng, vòng quay ô/ngày, TB doanh thu/giao dịch). */
+export const computeCapacityMetrics = (d: LotDashboard) => {
+  const usableSlots = Math.max(0, d.occupancy.total - d.occupancy.maintenance - (d.occupancy.unavailable ?? 0));
+  const availabilityRate = d.occupancy.total > 0 ? Math.round((usableSlots / d.occupancy.total) * 1000) / 10 : 0;
+  const daysCount = Math.max(1, d.daily.length);
+  const averageDailyCheckIns = Math.round((d.checkIns / daysCount) * 10) / 10;
+  const turnoverRate = usableSlots > 0 ? Math.round((d.checkIns / usableSlots / daysCount) * 100) / 100 : 0;
+  const avgRevenuePerTx =
+    d.revenue && d.revenue.totalTransactions > 0 ? Math.round(d.revenue.totalRevenue / d.revenue.totalTransactions) : 0;
+  const peakDay = d.daily.reduce<DailyTraffic | null>((best, cur) => (!best || cur.checkIns > best.checkIns ? cur : best), null);
+
+  return {
+    usableSlots,
+    availabilityRate,
+    averageDailyCheckIns,
+    turnoverRate,
+    avgRevenuePerTx,
+    peakDay,
+  };
+};
+
+/** Nội suy giá trị thành 5 bậc thang nhiệt (0 = trống, 1..4 = tăng dần theo ngưỡng tối đa). */
+export const heatLevel = (value: number, max: number): 0 | 1 | 2 | 3 | 4 => {
+  if (value <= 0 || max <= 0) return 0;
+  const ratio = value / max;
+  if (ratio <= 0.25) return 1;
+  if (ratio <= 0.5) return 2;
+  if (ratio <= 0.75) return 3;
+  return 4;
+};
+
+/** Trả về danh sách top N khung giờ nóng nhất trong ma trận Thứ × Giờ. */
+export const topHeatmapPeaks = (rows: WeekdayHeatmapRow[], limit = 3) => {
+  const entries: { dayOfWeek: number; dayLabel: string; hour: number; checkIns: number }[] = [];
+  for (const row of rows) {
+    const dayLabel = WEEKDAY_FULL_LABELS[row.dayOfWeek] ?? `Thứ ${row.dayOfWeek + 2}`;
+    for (let h = 0; h < row.hourlyCheckIns.length; h++) {
+      const checkIns = row.hourlyCheckIns[h] ?? 0;
+      if (checkIns > 0) {
+        entries.push({ dayOfWeek: row.dayOfWeek, dayLabel, hour: h, checkIns });
+      }
+    }
+  }
+  return entries.sort((a, b) => b.checkIns - a.checkIns || a.dayOfWeek - b.dayOfWeek || a.hour - b.hour).slice(0, limit);
+};
+
+/** Chuẩn hóa tên bãi thành slug ASCII an toàn cho tên tệp tải xuống. */
+const slugifyLotName = (lotName: string): string => {
+  const slug = lotName
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .replace(/[^A-Za-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .toLowerCase();
-  return `dashboard-${slug || 'bai-do'}-${d.fromDate}-${d.toDate}.csv`;
+  return slug || 'bai-do';
+};
+
+/** Tạo tên tệp Excel theo phạm vi xuất: toàn thời gian, theo năm hoặc theo tháng. */
+export const dashboardExcelFileName = (
+  d: Pick<LotDashboard, 'lotName'>,
+  scope: 'all' | 'year' | 'month',
+  year?: number,
+  month?: number
+): string => {
+  const slug = slugifyLotName(d.lotName);
+  if (scope === 'year' && year) {
+    return `bao-cao-${slug}-${year}.xlsx`;
+  }
+  if (scope === 'month' && year && month) {
+    return `bao-cao-${slug}-${year}-${String(month).padStart(2, '0')}.xlsx`;
+  }
+  return `bao-cao-${slug}-toan-thoi-gian.xlsx`;
 };

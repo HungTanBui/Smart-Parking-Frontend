@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore, lazy, Suspense } from 'react';
+import { NaviPaymentCard } from './NaviPaymentCard';
 import {
   X,
   Send,
@@ -840,7 +841,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                 role="log"
                 className="absolute inset-0 px-4 py-4 overflow-y-auto overscroll-contain space-y-4 bg-[var(--bg-surface)]"
               >
-                {messages.map((msg) => {
+                {messages.map((msg, msgIndex) => {
                   const isNavi = msg.sender === 'navi';
                   if (msg.isNote) {
                     return (
@@ -894,10 +895,32 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                             </button>
                           )}
 
+                          {/* "Ý bạn là …?" chips: tapping one sends its text; once answered (a later message exists) they are spent */}
+                          {msg.actions?.some((a) => a.type === 'quick_reply') && (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Gợi ý trả lời">
+                              {msg.actions.filter((a) => a.type === 'quick_reply' && a.detail).map((a, i) => {
+                                const answered = msgIndex < messages.length - 1;
+                                return (
+                                  <button
+                                    key={i}
+                                    type="button"
+                                    disabled={answered || isThinking}
+                                    onClick={() => handleSend(a.detail!)}
+                                    aria-label={`Trả lời: ${a.label}`}
+                                    className="px-3 py-1.5 rounded-full border border-[var(--primary)] text-[var(--primary-text,var(--primary))] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed font-semibold text-xs text-left cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                                  >
+                                    {a.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
                           {/* Server-built buttons (directions, support) – URLs come from the server, not the model */}
-                          {msg.actions && msg.actions.length > 0 && (
+                          {msg.actions && msg.actions.some((a) => a.type !== 'quick_reply') && (
                             <div className="pt-2.5 mt-2.5 border-t border-[var(--border-main)] flex flex-col gap-1.5">
                               {msg.actions.map((a, i) => {
+                                if (a.type === 'quick_reply') return null;
                                 const slot = slotOf(a);
                                 if (slot) {
                                   if (!slotLink(slot)) return null;
@@ -925,13 +948,13 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                   );
                                 }
                                 if (a.type === 'open_payment') {
-                                  return (
+                                  // Paid inside the chat (plan 27/11 GĐ 6); without a booking reference fall back to the bookings page
+                                  return a.detail ? <NaviPaymentCard key={i} bookingRef={a.detail} /> : (
                                     <button
                                       key={i}
                                       type="button"
                                       onClick={() => {
                                         navigate(PAYMENT_PATH);
-                                        // A full-page link used to close the chat; keep that so the payment page is visible
                                         setIsOpen(false);
                                       }}
                                       className="px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"
