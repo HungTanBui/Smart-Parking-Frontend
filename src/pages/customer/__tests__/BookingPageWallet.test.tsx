@@ -1,3 +1,4 @@
+import { typeWalletPin } from '@/test/typeWalletPin';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -194,14 +195,14 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     });
     expect(screen.queryByLabelText('Mã PIN Ví SPACEIN')).not.toBeInTheDocument();
     fireEvent.click(payBtn);
-    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012' } });
+    typeWalletPin(screen.getByLabelText('Mã PIN Ví SPACEIN'), '012');
     expect(screen.queryByRole('button', { name: 'Xác nhận thanh toán' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('dialog').querySelector('button[type="button"]')!);
     expect(bookingService.createBooking).not.toHaveBeenCalled();
 
     fireEvent.click(payBtn);
     expect(paySpy).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
+    typeWalletPin(screen.getByLabelText('Mã PIN Ví SPACEIN'), '012345');
 
     await waitFor(() => {
       expect(paySpy).toHaveBeenCalledWith(
@@ -259,7 +260,7 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Nạp thêm 30\.000 ₫/i }));
 
     expect(
-      await screen.findByRole('button', { name: /Tiếp tục thanh toán \(30\.000 ₫\)/i })
+      await screen.findByRole('button', { name: /Chuyển khoản VietQR nhanh/i })
     ).toBeInTheDocument();
   });
 
@@ -286,7 +287,7 @@ describe('BookingPage Wallet Payment Option (Traveloka 2-Step Flow)', () => {
     await advanceToPaymentStep();
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
     fireEvent.click(screen.getByRole('button', { name: /Thanh toán bằng Ví SPACEIN/i }));
-    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
+    typeWalletPin(screen.getByLabelText('Mã PIN Ví SPACEIN'), '012345');
 
     await waitFor(() => {
       expect(infoSpy).toHaveBeenCalledWith(expect.stringMatching(/đang xác nhận đặt chỗ/i));

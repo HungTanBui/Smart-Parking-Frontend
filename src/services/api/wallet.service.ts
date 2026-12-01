@@ -1725,6 +1725,7 @@ export class ApiWalletService implements WalletService {
     try {
       const res = await this.apiTransfer({
         receiverPhone: input.recipientPhone,
+        ...(input.recipientUserId ? { receiverUserId: input.recipientUserId } : {}),
         amount: input.amount,
         pin: input.pin,
         note: input.note,

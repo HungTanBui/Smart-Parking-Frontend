@@ -120,7 +120,7 @@ describe('WalletPage Integration', () => {
     expect(screen.getByRole('img', { name: 'VietQR' })).toHaveAttribute('src', '/payments/vietqr-logo.png');
     expect(screen.getByRole('img', { name: 'VNPay' })).toHaveAttribute('src', '/payments/vnpay-logo.png');
 
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán \(200\.000 ₫\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Chuyển khoản VietQR nhanh/ }));
 
     await waitFor(() => {
       expect(initiateTopupSpy).toHaveBeenCalledWith(

@@ -1,3 +1,4 @@
+import { typeWalletPin } from '@/test/typeWalletPin';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
@@ -130,17 +131,17 @@ describe('MonthlySubscriptionPayment', () => {
     expect(screen.queryByLabelText('Mã PIN Ví SPACEIN')).not.toBeInTheDocument();
     fireEvent.submit(container.querySelector('form')!);
     const pinInput = screen.getByLabelText('Mã PIN Ví SPACEIN');
-    fireEvent.change(pinInput, { target: { value: '123' } });
+    typeWalletPin(pinInput, '123');
     expect(screen.queryByRole('button', { name: 'Xác nhận thanh toán' })).not.toBeInTheDocument();
     expect(onPay).not.toHaveBeenCalled();
 
-    fireEvent.change(pinInput, { target: { value: '123456' } });
+    typeWalletPin(pinInput, '456');
     expect(screen.getByRole('status')).toHaveTextContent('Đang xử lý thanh toán');
-    fireEvent.change(pinInput, { target: { value: '654321' } });
+    fireEvent.input(pinInput, { inputType: 'insertReplacementText', data: '654321', target: { value: '654321' } });
     expect(onPay).toHaveBeenCalledExactlyOnceWith('wallet', '123456');
     expect(await screen.findByRole('alert')).toHaveTextContent('Mã PIN không chính xác.');
     expect(pinInput).toHaveValue('');
-    fireEvent.change(pinInput, { target: { value: '012345' } });
+    typeWalletPin(pinInput, '012345');
     expect(onPay).toHaveBeenLastCalledWith('wallet', '012345');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
@@ -160,7 +161,7 @@ describe('MonthlySubscriptionPayment', () => {
     fireEvent.click(screen.getByTestId('payment-option-wallet'));
     fireEvent.submit(container.querySelector('form')!);
     expect(onPay).not.toHaveBeenCalledWith('wallet', '');
-    fireEvent.change(screen.getByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
+    typeWalletPin(screen.getByLabelText('Mã PIN Ví SPACEIN'), '012345');
     expect(onPay).toHaveBeenLastCalledWith('wallet', '012345');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });

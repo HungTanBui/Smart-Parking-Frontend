@@ -1,3 +1,4 @@
+import { typeWalletPin } from '@/test/typeWalletPin';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { NaviPaymentCard } from '../NaviPaymentCard';
@@ -39,7 +40,7 @@ describe('NaviPaymentCard', () => {
 
     // Act
     fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán 46.000đ' }));
-    fireEvent.change(await screen.findByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
+    typeWalletPin(await screen.findByLabelText('Mã PIN Ví SPACEIN'), '012345');
 
     // Assert
     expect(await screen.findByText('Đã thanh toán 46.000đ cho đơn RES-1.')).toBeInTheDocument();
@@ -55,7 +56,7 @@ describe('NaviPaymentCard', () => {
 
     // Act
     fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán 46.000đ' }));
-    fireEvent.change(await screen.findByLabelText('Mã PIN Ví SPACEIN'), { target: { value: '012345' } });
+    typeWalletPin(await screen.findByLabelText('Mã PIN Ví SPACEIN'), '012345');
 
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent('Mã PIN không đúng.');

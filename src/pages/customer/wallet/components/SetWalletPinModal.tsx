@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, KeyRound, ShieldCheck, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { walletService } from '@/services/api/wallet.service';
+import { userService } from '@/services/api/user.service';
 import { useWalletStore } from '@/stores/useWalletStore';
+import { useUserStore } from '@/stores/useUserStore';
+
+const mobilePhonePattern = /^(?:0|\+84)[35789]\d{8}$/;
 
 interface SetWalletPinModalProps {
   isOpen: boolean;
@@ -20,11 +24,35 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
   const [confirmPin, setConfirmPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [profilePhone, setProfilePhone] = useState<string | null>(null);
+  const [phone, setPhone] = useState('');
+  const [profileError, setProfileError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void userService.getProfile().then((res) => {
+      if (!res.success || !res.data) throw new Error(res.message);
+      if (active) setProfilePhone(res.data.phoneNumber?.trim() || '');
+    }).catch(() => {
+      if (active) setProfileError('Không tải được hồ sơ. Vui lòng mở lại hộp thoại để thử lại.');
+    });
+    return () => { active = false; };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
+  const needsPhone = profilePhone === '';
+  const phoneValue = phone.replace(/[\s().-]/g, '');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (profilePhone === null || isLoading) return;
+
+    if (needsPhone && !mobilePhonePattern.test(phoneValue)) {
+      toast.error('Vui lòng nhập số điện thoại hợp lệ để nhận tiền qua SPACEIN PAY.');
+      return;
+    }
 
     if (pin.length !== 6 || !/^\d{6}$/.test(pin)) {
       toast.error('Mã PIN phải bao gồm đúng 6 chữ số');
@@ -38,6 +66,17 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
 
     setIsLoading(true);
     try {
+      if (needsPhone) {
+        const phoneNumber = phoneValue.replace(/^\+84/, '0');
+        const profile = await userService.updateProfile({ phoneNumber });
+        if (!profile.success || !profile.data?.phoneNumber?.trim()) {
+          toast.error(profile.message || 'Không lưu được số điện thoại.');
+          return;
+        }
+        setProfilePhone(profile.data.phoneNumber.trim());
+        void useUserStore.getState().fetchProfile({ force: true });
+      }
+
       const res = await walletService.apiSetPin({
         pin,
         confirmPin,
@@ -62,6 +101,7 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
     setPin('');
     setConfirmPin('');
     setShowPin(false);
+    setPhone('');
     onClose();
   };
 
@@ -84,6 +124,7 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
           </div>
           <button
             onClick={handleReset}
+            disabled={isLoading}
             className="p-1.5 rounded-xl hover:bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
             aria-label="Đóng"
           >
@@ -92,18 +133,39 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
         </div>
 
         {/* Content Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-5">
           <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300">
             <ShieldCheck size={16} className="shrink-0 mt-0.5 text-amber-500" />
             <div>
-              <span className="font-medium">Yêu cầu bảo mật:</span> Bạn cần thiết lập mã PIN 6 số để xác thực các giao dịch nạp, rút, chuyển tiền và thanh toán hạn mức cao.
+              <span className="font-medium">Yêu cầu bảo mật:</span> Mã PIN 6 số dùng để xác thực giao dịch qua ví SPACEIN.
             </div>
           </div>
+
+          {profilePhone === null && (
+            <p role={profileError ? 'alert' : 'status'} className="text-xs text-[var(--text-muted)]">
+              {profileError || 'Đang kiểm tra số điện thoại trong hồ sơ…'}
+            </p>
+          )}
+          {needsPhone && (
+            <div>
+              <label htmlFor="wallet-activation-phone" className="mb-1.5 block text-xs font-medium text-[var(--text-main)]">
+                Số điện thoại nhận tiền
+              </label>
+              <input id="wallet-activation-phone" type="tel" autoComplete="tel" required
+                value={phone} onChange={(event) => setPhone(event.target.value)}
+                placeholder="VD: 0912 345 678" aria-describedby="wallet-activation-phone-help"
+                className="w-full rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] px-4 py-3 text-sm text-[var(--text-main)] focus:border-[var(--primary)] focus:outline-none"
+              />
+              <p id="wallet-activation-phone-help" className="mt-1 text-xs text-[var(--text-muted)]">
+                Số này được lưu vào hồ sơ để người khác có thể tìm và chuyển tiền cho bạn.
+              </p>
+            </div>
+          )}
 
           {/* New PIN */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-[var(--text-main)] uppercase tracking-wider">
+              <label htmlFor="wallet-new-pin" className="text-xs font-medium text-[var(--text-main)] uppercase tracking-wider">
                 Mã PIN mới (6 chữ số)
               </label>
               <button
@@ -116,12 +178,12 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
               </button>
             </div>
             <input
+              id="wallet-new-pin"
               type={showPin ? 'text' : 'password'}
               inputMode="numeric"
               pattern="[0-9]*"
               maxLength={6}
               required
-              autoFocus
               placeholder="••••••"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -131,10 +193,11 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
 
           {/* Confirm PIN */}
           <div>
-            <label className="block text-xs font-medium text-[var(--text-main)] uppercase tracking-wider mb-1.5">
+            <label htmlFor="wallet-confirm-new-pin" className="block text-xs font-medium text-[var(--text-main)] uppercase tracking-wider mb-1.5">
               Xác nhận lại mã PIN
             </label>
             <input
+              id="wallet-confirm-new-pin"
               type={showPin ? 'text' : 'password'}
               inputMode="numeric"
               pattern="[0-9]*"
@@ -156,7 +219,7 @@ export const SetWalletPinModal: React.FC<SetWalletPinModalProps> = ({
           <div className="pt-2">
             <button
               type="submit"
-              disabled={isLoading || pin.length !== 6 || pin !== confirmPin}
+              disabled={isLoading || profilePhone === null || (needsPhone && !mobilePhonePattern.test(phoneValue)) || pin.length !== 6 || pin !== confirmPin}
               className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-sm shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading ? 'Đang kích hoạt...' : 'Kích hoạt mã PIN ví'}
