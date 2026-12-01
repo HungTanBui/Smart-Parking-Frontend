@@ -555,12 +555,12 @@ export const MonthlySubscriptionsPage: React.FC = () => {
   };
 
   const handlePayWithWallet = async (pin: string) => {
-    if (!payingOrder || payingAction) return;
+    if (!payingOrder || payingAction || !/^\d{6}$/.test(pin)) return;
     setPayingAction(true);
     try {
       const res = await walletService.apiPayBooking({
         bookingId: payingOrder.orderId,
-        pin: pin || undefined,
+        pin,
         note: payingOrder.title,
       });
       if (res.success) {
@@ -576,6 +576,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
         toast.error(res.message || 'Thanh toán thất bại.');
       }
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'INVALID_WALLET_PIN') return err.message;
       toast.error(err instanceof ApiError ? err.message : 'Thanh toán qua ví thất bại.');
     } finally {
       setPayingAction(false);
@@ -853,7 +854,7 @@ export const MonthlySubscriptionsPage: React.FC = () => {
             monthlyFee={payingOrder.monthlyFee}
             wallet={wallet}
             submitting={payingAction}
-            onPay={(method, pin) => void handleCheckout(method, pin)}
+            onPay={handleCheckout}
           />
         ) : activeTab === 'list' ? (
           <div className="space-y-4">

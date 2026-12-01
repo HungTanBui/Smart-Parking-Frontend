@@ -13,7 +13,6 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
   const { wallet, toggleLockWallet, setLowBalanceThreshold, setLimits, isActionLoading } = useWalletStore();
 
   const [threshold, setThreshold] = useState<number>(wallet?.lowBalanceThreshold ?? 50000);
-  const [perTxnLimit, setPerTxnLimit] = useState<number>(wallet?.limits?.perTransaction ?? 1000000);
   const [perDayLimit, setPerDayLimit] = useState<number>(wallet?.limits?.perDay ?? 5000000);
   const [unlockPin, setUnlockPin] = useState('');
   const [isForgotPinOpen, setIsForgotPinOpen] = useState(false);
@@ -25,7 +24,7 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
 
   const handleSaveSettings = async () => {
     await setLowBalanceThreshold(threshold);
-    await setLimits({ perTransaction: perTxnLimit, perDay: perDayLimit });
+    await setLimits({ perTransaction: wallet.limits.perTransaction, perDay: perDayLimit });
     toast.success('Đã cập nhật cài đặt bảo mật và hạn mức ví!');
     onClose();
   };
@@ -168,25 +167,6 @@ export const WalletSettingsModal: React.FC<WalletSettingsModalProps> = ({ isOpen
             </div>
             <p className="text-[11px] text-[var(--text-muted)] mt-1.5">
               Hệ thống sẽ hiển thị biểu tượng nhắc nhở trên Header khi số dư thấp hơn ngưỡng này.
-            </p>
-          </div>
-
-          {/* Hạn mức mỗi giao dịch */}
-          <div>
-            <label className="block font-medium text-[var(--text-main)] uppercase tracking-wider mb-2">
-              Hạn mức thanh toán không cần PIN
-            </label>
-            <select
-              value={perTxnLimit}
-              onChange={(e) => setPerTxnLimit(Number(e.target.value))}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-sm font-medium text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
-            >
-              <option value={500000}>500.000 ₫ / giao dịch</option>
-              <option value={1000000}>1.000.000 ₫ / giao dịch (Khuyên dùng)</option>
-              <option value={2000000}>2.000.000 ₫ / giao dịch</option>
-            </select>
-            <p className="text-[11px] text-[var(--text-muted)] mt-1.5">
-              Giao dịch vượt quá số tiền này sẽ yêu cầu nhập mã PIN bảo mật 6 số.
             </p>
           </div>
 

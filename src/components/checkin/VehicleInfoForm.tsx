@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   CheckInOutMode,
+  CheckoutPaymentStatus,
   RecognitionResult,
   RecognitionState,
   peakSurchargeNote,
@@ -28,6 +29,7 @@ export interface VehicleInfoFormProps {
   onClear?: () => void;
   isAlreadyInLot?: boolean;
   onViewEarlyBookingDetail?: () => void;
+  checkoutPayment?: { fee: number | null; status?: CheckoutPaymentStatus };
 }
 
 export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
@@ -40,6 +42,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
   onClear,
   isAlreadyInLot = false,
   onViewEarlyBookingDetail,
+  checkoutPayment,
 }) => {
   const isProcessing = uiState === 'processing';
   const isEmpty = uiState === 'empty';
@@ -525,8 +528,8 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                 readOnly
                 aria-label="Phí gửi xe checkout"
                 aria-describedby={showFeeUnavailable ? `fee-unavailable-${mode}` : undefined}
-                disabled={isProcessing || isEmpty}
-                value={hasFee ? `${data.estimatedFee.toLocaleString('vi-VN')} ₫` : ''}
+                disabled={isProcessing || (isEmpty && !checkoutPayment)}
+                value={checkoutPayment?.fee != null ? `${checkoutPayment.fee.toLocaleString('vi-VN')} ₫` : hasFee ? `${data.estimatedFee.toLocaleString('vi-VN')} ₫` : ''}
                 placeholder="--"
                 className={`${getInputClass(hasFee, isProcessing || isEmpty)} ${hasFee ? '!text-[var(--primary)] font-semibold pr-7' : ''
                   }`}
@@ -546,6 +549,15 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                 >
                   <Info className="size-3.5" aria-hidden="true" />
                 </button>
+              )}
+              {!checkoutPayment && hasFee && data.autoPayEligible && (
+                <p role="status" className="mt-0.5 text-xs text-[var(--status-avail-text)]">Thanh toán bằng SPACEIN</p>
+              )}
+              {checkoutPayment?.status === 'Wallet' && (
+                <p role="status" className="mt-0.5 text-xs text-[var(--status-avail-text)]">Đã thanh toán bằng SPACEIN</p>
+              )}
+              {checkoutPayment?.status === 'Pending' && (
+                <p role="status" className="mt-0.5 text-xs text-[var(--warning-card-title)]">Đang kiểm tra thanh toán. Vui lòng chờ trước khi thu tiền.</p>
               )}
               {showFeeUnavailable && (
                 <span id={`fee-unavailable-${mode}`} role="status" className="mt-0.5 block text-[11px] text-[var(--text-muted)]">

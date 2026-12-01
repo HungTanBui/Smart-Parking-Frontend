@@ -3,6 +3,8 @@ import { X, ScanLine, CheckCircle2, Car, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
 
+import { WalletPaymentPin } from '@/components/booking/WalletPaymentPin';
+
 interface ScanQrModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -10,19 +12,24 @@ interface ScanQrModalProps {
 
 export const ScanQrModal: React.FC<ScanQrModalProps> = ({ isOpen, onClose }) => {
   const { wallet, pay, isActionLoading } = useWalletStore();
+  const [confirmWallet, setConfirmWallet] = useState(false);
+  const amount = 25000;
   const [successTx, setSuccessTx] = useState<any>(null);
 
   if (!isOpen || !wallet) return null;
 
-  const handleSimulateScan = async () => {
-    const amount = 25000;
-
+  const handleSimulateScan = async (pin?: string) => {
     if (wallet.balance < amount) {
       toast.error('Số dư ví không đủ 25.000 ₫ để thanh toán');
       return;
     }
 
+    if (!pin) {
+      setConfirmWallet(true);
+      return;
+    }
     const res = await pay({
+      pin,
       amount,
       orderReferenceId: `QR-BARRIER-${Date.now().toString().slice(-6)}`,
       title: 'Thanh toán quét mã QR tại trạm',
@@ -34,15 +41,22 @@ export const ScanQrModal: React.FC<ScanQrModalProps> = ({ isOpen, onClose }) => 
     if (res.success && res.transaction) {
       setSuccessTx(res.transaction);
       toast.success('Quét mã và thanh toán thành công!');
+    } else if (res.error?.code === 'PIN_INVALID') {
+      return res.error.message;
     } else {
       toast.error(res.error?.message || 'Thanh toán thất bại');
     }
   };
 
   const handleReset = () => {
+    setConfirmWallet(false);
     setSuccessTx(null);
     onClose();
   };
+
+  if (confirmWallet) {
+    return <WalletPaymentPin amount={amount} onClose={() => setConfirmWallet(false)} onConfirm={handleSimulateScan} />;
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
@@ -122,7 +136,7 @@ export const ScanQrModal: React.FC<ScanQrModalProps> = ({ isOpen, onClose }) => 
             <button
               type="button"
               disabled={isActionLoading}
-              onClick={handleSimulateScan}
+              onClick={() => void handleSimulateScan()}
               className="mt-4 w-full py-3 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all"
             >
               <Sparkles size={14} />

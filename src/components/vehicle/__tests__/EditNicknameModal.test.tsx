@@ -113,7 +113,7 @@ describe('EditNicknameModal', () => {
     fireEvent.change(screen.getByLabelText(/Tên xe/), { target: { value: 'Xe mới' } });
     // The engine button's accessible name is its aria-label "Cả 2 (Hybrid)".
     fireEvent.click(screen.getByRole('button', { name: /Hybrid/ }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Tự động trừ tiền qua ví' }));
+    expect(screen.queryByRole('switch', { name: 'Tự động trừ tiền qua ví' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
     expect(screen.getByText('Đang lưu...')).toBeInTheDocument();
@@ -124,7 +124,6 @@ describe('EditNicknameModal', () => {
       customName: 'Xe mới',
       vehicleColor: 'Trắng',
       engineType: 'hybrid',
-      autoPayment: false,
       vehicleBrand: 'Toyota',
       vehicleModel: 'VF 8',
       licensePlate: '51H-666.77',
@@ -172,13 +171,13 @@ describe('EditNicknameModal', () => {
     const validFile = new File(['a'], 'car.png', { type: 'image/png' });
     fireEvent.change(fileInput, { target: { files: [validFile] } });
 
-    await waitFor(() => expect(onImageUpdated).toHaveBeenCalledWith(updatedVehicle));
+    await waitFor(() => expect(onImageUpdated).toHaveBeenCalledWith(updatedVehicle, 'blob:uploaded'));
     expect(await screen.findByText('Ảnh xe hiện tại')).toBeInTheDocument();
 
     // Delete image
     fireEvent.click(screen.getByRole('button', { name: 'Xóa ảnh xe' }));
     await waitFor(() =>
-      expect(onImageUpdated).toHaveBeenCalledWith(expect.objectContaining({ hasImage: false }))
+      expect(onImageUpdated).toHaveBeenCalledWith(expect.objectContaining({ hasImage: false }), null)
     );
     expect(screen.getByText('Thêm ảnh xe của bạn')).toBeInTheDocument();
 

@@ -3,10 +3,17 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'sonner';
-import { HomeOffers } from '../HomeOffers';
+import { HomeMonthlyPassBanner, HomeOffers } from '../HomeOffers';
 import type { ParkingVoucher } from '@/pages/customer/wallet/mockParkingVouchers';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+it('links the monthly pass banner to registration', () => {
+  render(<MemoryRouter><HomeMonthlyPassBanner /></MemoryRouter>);
+
+  expect(screen.getByRole('link', { name: 'Chọn bãi mua vé tháng' }))
+    .toHaveAttribute('href', '/subscriptions?tab=register');
+});
 
 describe('HomeOffers', () => {
   beforeEach(() => {
@@ -52,7 +59,7 @@ describe('HomeOffers', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Ưu đãi gửi xe' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Chọn bãi mua vé tháng/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Chọn bãi mua vé tháng/i })).not.toBeInTheDocument();
     expect(screen.getByText('Voucher của bạn')).toBeInTheDocument();
     expect(screen.queryByText('Dữ liệu mẫu')).not.toBeInTheDocument();
     expect(screen.getByText('2 mã khả dụng · Đổi thêm')).toBeInTheDocument();

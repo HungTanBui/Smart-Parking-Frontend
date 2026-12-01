@@ -11,7 +11,7 @@ export function todayVnDate(now: Date = new Date()): string {
 /**
  * Formats an ISO timestamp in vi-VN locale pinned to Asia/Ho_Chi_Minh timezone.
  */
-export function formatVnDateTime(dateStr?: string | null): string {
+export function formatVnDateTime(dateStr?: string | null, { showSeconds = true } = {}): string {
   if (!dateStr) return '—';
   try {
     const d = new Date(dateStr);
@@ -23,7 +23,7 @@ export function formatVnDateTime(dateStr?: string | null): string {
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit',
+      second: showSeconds ? '2-digit' : undefined,
     });
   } catch {
     return dateStr;

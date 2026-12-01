@@ -346,6 +346,40 @@ describe('StaffCheckInOutPage (SPACEIN Header + Full-Screen Dual Lane Car View)'
     expect(screen.queryByText(/Phiếu thu phí đỗ xe/i)).toBeNull();
   });
 
+  it('shows the SPACEIN payment method after scanning and before entering the exit code', async () => {
+    const confirm = vi.spyOn(checkinService, 'confirmCheckOut');
+    vi.spyOn(checkinService, 'recognizeVehiclePlate').mockResolvedValue({
+      ...MOCK_SCENARIOS.success.checkout, sessionId: 'wallet-preview', ticketType: 'Vãng lai', autoPayEligible: true,
+    });
+    const { container } = renderPage();
+    URL.createObjectURL = vi.fn(() => 'blob:checkout-preview');
+    fireEvent.change(container.querySelectorAll('input[type="file"]')[1], {
+      target: { files: [new File(['x'], 'out.jpg', { type: 'image/jpeg' })] },
+    });
+
+    expect(await screen.findByText('Thanh toán bằng SPACEIN')).toBeInTheDocument();
+    expect(screen.queryByText('Đã thanh toán bằng SPACEIN')).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('shows confirmed wallet payment under the final checkout fee', async () => {
+    vi.spyOn(checkinService, 'confirmCheckOut').mockResolvedValueOnce({
+      success: true,
+      message: 'Đã cho xe ra bãi.',
+      session: {
+        id: 'ses-wallet', entryLicensePlate: '51K-882.99', assignedSlotCode: 'A01', entryConfidence: 95,
+        entryFullImageUrl: '', entryCroppedPlateUrl: '', checkInDate: '', checkInTime: '', checkOutDate: '',
+        checkOutTime: '', totalDuration: '1 giờ', totalFee: 30_000, status: 'Completed', checkoutPaymentStatus: 'Wallet',
+      },
+    });
+    renderPage({ initialCheckOutState: 'success', initialCheckOutData: MOCK_SCENARIOS.success.checkout });
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận Check-out/i }));
+
+    expect(await screen.findByText('Đã thanh toán bằng SPACEIN')).toBeInTheDocument();
+    expect(screen.getByLabelText('Phí gửi xe checkout')).toHaveValue('30.000 ₫');
+  });
+
   it('warns staff when Parking service failed to release slot synchronously at check-out', async () => {
     vi.spyOn(checkinService, 'confirmCheckOut').mockResolvedValueOnce({
       success: true,
