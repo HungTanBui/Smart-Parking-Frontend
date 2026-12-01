@@ -3,6 +3,7 @@ import type {
   DailyTraffic,
   DashboardPaymentItem,
   LotDashboard,
+  RevenueByMethod,
   RevenueByTypeItem,
   WeekdayHeatmapRow,
 } from '@/domain/entities/lot-dashboard.entity';
@@ -47,6 +48,41 @@ export const monthRange = (yearMonth: string, now: Date = new Date()): { from: s
   return { from: `${match[1]}-${match[2]}-01`, to: `${match[1]}-${match[2]}-${lastDay}` };
 };
 
+/** Quý hiện tại theo giờ Việt Nam, dạng 'yyyy-Q1'..'yyyy-Q4'. */
+export const currentQuarterVn = (now: Date = new Date()): string => {
+  const ym = currentMonthVn(now);
+  const year = ym.slice(0, 4);
+  const month = Number(ym.slice(5, 7));
+  const quarter = Math.floor((month - 1) / 3) + 1;
+  return `${year}-Q${quarter}`;
+};
+
+/** Khoảng ngày trọn một quý dương lịch từ chuỗi 'yyyy-Qn' (rơi về quý hiện tại VN nếu không hợp lệ). */
+export const quarterRange = (yearQuarter: string, now: Date = new Date()): { from: string; to: string } => {
+  const match = /^(\d{4})-Q([1-4])$/.exec(yearQuarter.trim());
+  if (!match) {
+    return quarterRange(currentQuarterVn(now), now);
+  }
+  const year = Number(match[1]);
+  const quarter = Number(match[2]);
+  const startMonth = (quarter - 1) * 3 + 1;
+  const endMonth = quarter * 3;
+  const lastDay = String(new Date(Date.UTC(year, endMonth, 0)).getUTCDate()).padStart(2, '0');
+  return {
+    from: `${year}-${String(startMonth).padStart(2, '0')}-01`,
+    to: `${year}-${String(endMonth).padStart(2, '0')}-${lastDay}`,
+  };
+};
+
+/** Năm hiện tại theo giờ Việt Nam. */
+export const currentYearVn = (now: Date = new Date()): number => Number(todayVn(now).slice(0, 4));
+
+/** Khoảng ngày trọn một năm dương lịch ('yyyy-01-01' đến 'yyyy-12-31'). */
+export const yearRange = (year: number, now: Date = new Date()): { from: string; to: string } => {
+  const safeYear = Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : currentYearVn(now);
+  return { from: `${safeYear}-01-01`, to: `${safeYear}-12-31` };
+};
+
 const numberFormat = new Intl.NumberFormat('vi-VN');
 /** Định dạng số nguyên theo chuẩn vi-VN (ví dụ: 1200 -> "1.200"). */
 export const formatNumber = (value: number): string => numberFormat.format(value);
@@ -85,6 +121,9 @@ export const formatHourRange = (hour: number | null): string =>
 
 /** '2026-10-27' → '27/10'. */
 export const formatShortDate = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+/** '2026-10-27' → '27/10/2026'. */
+export const formatFullDate = (date: string): string => date.split('-').reverse().join('/');
 
 /** Chuyển mã loại ô đỗ (Standard, EV, ...) sang nhãn tiếng Việt. */
 export const slotTypeLabel = (type: string): string => SLOT_TYPE_LABELS[type as SlotTypeName] ?? type;
@@ -241,6 +280,109 @@ export const resolveRevenueByType = (d: LotDashboard): RevenueByTypeItem[] => {
   }
 
   return Array.from(byType.values()).sort((a, b) => b.amount - a.amount || b.count - a.count);
+};
+
+const CANONICAL_PAYMENT_METHODS = ['Wallet', 'PayOs', 'Vnpay', 'Cash'] as const;
+
+/** Lọc danh sách giao dịch nằm trong khoảng ngày [fromDate, toDate] theo giờ Việt Nam (UTC+7). */
+export const filterPaymentsInRange = (
+  payments: DashboardPaymentItem[],
+  fromDate: string,
+  toDate: string
+): DashboardPaymentItem[] =>
+  payments.filter((p) => {
+    const parsed = new Date(p.paidAtUtc);
+    if (Number.isNaN(parsed.getTime())) return false;
+    const vnDate = new Date(parsed.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+    return vnDate >= fromDate && vnDate <= toDate;
+  });
+
+/** Tổng hợp doanh thu theo phương thức thanh toán trong kỳ đang chọn (fallback sang dữ liệu tổng từ BE nếu danh sách GD rỗng). */
+export const resolveRevenueByMethodInRange = (
+  payments: DashboardPaymentItem[],
+  fromDate: string,
+  toDate: string,
+  fallbackByMethod: RevenueByMethod[],
+  rangeRevenue?: number
+): RevenueByMethod[] => {
+  if (payments.length === 0 && (rangeRevenue ?? 0) > 0) {
+    return fallbackByMethod;
+  }
+
+  const scoped = filterPaymentsInRange(payments, fromDate, toDate);
+  const stats = new Map<string, { amount: number; count: number }>();
+  for (const method of CANONICAL_PAYMENT_METHODS) {
+    stats.set(method, { amount: 0, count: 0 });
+  }
+
+  for (const p of scoped) {
+    const method = p.paymentMethod?.trim();
+    if (!method) continue;
+    const net = Math.max(0, p.amount - Math.max(0, p.refundedAmount));
+    const prev = stats.get(method) ?? { amount: 0, count: 0 };
+    stats.set(method, { amount: prev.amount + net, count: prev.count + 1 });
+  }
+
+  const canonicalSet = new Set<string>(CANONICAL_PAYMENT_METHODS);
+  const canonicalRows = CANONICAL_PAYMENT_METHODS.map((method) => {
+    const entry = stats.get(method) ?? { amount: 0, count: 0 };
+    return { method, amount: entry.amount, count: entry.count };
+  });
+  const extraRows = Array.from(stats.entries())
+    .filter(([method, entry]) => !canonicalSet.has(method) && entry.count > 0)
+    .map(([method, entry]) => ({ method, amount: entry.amount, count: entry.count }));
+
+  return [...canonicalRows, ...extraRows];
+};
+
+/** Gom lưu lượng vào / ra theo 12 tháng của năm đã chọn cho biểu đồ chế độ Theo năm. */
+export const aggregateTrafficByMonth = (
+  daily: DailyTraffic[],
+  year: number
+): Array<{ label: string; title: string; a: number; b: number }> => {
+  const yearPrefix = `${year}-`;
+  const byMonth = Array.from({ length: 12 }, (_, idx) => ({
+    label: `Thg ${idx + 1}`,
+    title: `Tháng ${String(idx + 1).padStart(2, '0')}/${year}`,
+    a: 0,
+    b: 0,
+  }));
+
+  for (const item of daily) {
+    if (!item.date.startsWith(yearPrefix)) continue;
+    const monthIdx = Number(item.date.slice(5, 7)) - 1;
+    if (monthIdx < 0 || monthIdx > 11) continue;
+    byMonth[monthIdx].a += item.checkIns;
+    byMonth[monthIdx].b += item.checkOuts;
+  }
+
+  return byMonth;
+};
+
+/** Gom doanh thu thuần theo 12 tháng của năm đã chọn cho biểu đồ chế độ Theo năm. */
+export const aggregateRevenueByMonth = (
+  dailyBreakdown: DailyRevenuePoint[],
+  year: number
+): Array<{ label: string; title: string; netRevenue: number; refundedAmount: number; transactionCount: number }> => {
+  const yearPrefix = `${year}-`;
+  const byMonth = Array.from({ length: 12 }, (_, idx) => ({
+    label: `Thg ${idx + 1}`,
+    title: `Tháng ${String(idx + 1).padStart(2, '0')}/${year}`,
+    netRevenue: 0,
+    refundedAmount: 0,
+    transactionCount: 0,
+  }));
+
+  for (const pt of dailyBreakdown) {
+    if (!pt.date.startsWith(yearPrefix)) continue;
+    const monthIdx = Number(pt.date.slice(5, 7)) - 1;
+    if (monthIdx < 0 || monthIdx > 11) continue;
+    byMonth[monthIdx].netRevenue += pt.netRevenue;
+    byMonth[monthIdx].refundedAmount += pt.refundedAmount;
+    byMonth[monthIdx].transactionCount += pt.transactionCount;
+  }
+
+  return byMonth;
 };
 
 /** Chỉ số hiệu suất công suất vận hành (số ô khả dụng thực, % khả dụng, vòng quay ô/ngày, TB doanh thu/giao dịch). */

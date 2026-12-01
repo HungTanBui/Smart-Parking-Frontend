@@ -35,14 +35,19 @@ export function SubTabs<T extends string>({ label, options, value, onChange }: S
             role="tab"
             aria-selected={active}
             onClick={() => onChange(o.id)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              active ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              active
+                ? 'bg-[var(--bg-surface)] text-[var(--primary)] border border-[var(--border-accent)]/60 shadow-2xs'
+                : 'border border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >
             {o.icon}
             {o.label}
             {!!o.count && (
-              <span className="min-w-[18px] rounded-full bg-[var(--primary)] px-1.5 text-[10px] leading-[18px] text-white" aria-label={`${o.count} đang chờ`}>
+              <span
+                className="min-w-[18px] rounded-full bg-[var(--primary)] px-1.5 text-[10px] leading-[18px] font-bold tabular-nums text-[var(--on-primary)]"
+                aria-label={`${o.count} đang chờ`}
+              >
                 {o.count}
               </span>
             )}

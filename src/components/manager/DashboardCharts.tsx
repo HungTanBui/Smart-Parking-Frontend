@@ -602,7 +602,7 @@ export const RevenueTrendChart: React.FC<{
   const plotW = W - leftPad - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const band = plotW / Math.max(data.length, 1);
-  const barW = Math.max(6, Math.min(26, band * 0.58));
+  const barW = Math.max(2, Math.min(26, band * 0.62));
   const every = labelEvery(data.length, 10);
   const yOf = (v: number) => H - PAD.bottom - (v / max) * plotH;
   const pts = data.map((d, i) => ({ x: leftPad + band * i + band / 2, y: yOf(d.netRevenue) }));
