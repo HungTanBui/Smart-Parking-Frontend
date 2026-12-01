@@ -20,18 +20,7 @@ export function HomeOffers({ vouchers }: { vouchers: ParkingVoucher[] }) {
 
   return <section className="home-section" aria-labelledby="home-offers-title">
     <div className="home-section-head"><h2 id="home-offers-title">Ưu đãi gửi xe</h2></div>
-    <article className="home-pass">
-      <div className="home-pass-copy">
-        <span><CalendarCheck size={17} /> Vé tháng SPACEIN</span>
-        <h3>Bạn gửi xe thường xuyên?</h3>
-        <p>Chọn bãi bạn hay đến và đăng ký vé tháng với chỗ cố định hoặc linh hoạt.</p>
-        <Link to={monthlySubscriptionRoute()} className="btn-landing-green-sweep-white group">
-          Chọn bãi mua vé tháng <ArrowRight size={16} className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
-        </Link>
-      </div>
-      <img src="/mascot/pbot_booking.png" alt="" loading="lazy" width={414} height={308} />
-    </article>
-    <div className="home-vouchers">
+    <div>
       <div className="voucher-heading">
         <h3>Voucher của bạn</h3>
         <Link
@@ -87,4 +76,20 @@ export function HomeOffers({ vouchers }: { vouchers: ParkingVoucher[] }) {
       )}
     </div>
   </section>;
+}
+
+export function HomeMonthlyPassBanner() {
+  return (
+    <article className="home-section home-pass" aria-labelledby="home-monthly-pass-title">
+      <div className="home-pass-copy">
+        <span><CalendarCheck size={17} /> Vé tháng SPACEIN</span>
+        <h2 id="home-monthly-pass-title">Bạn gửi xe thường xuyên?</h2>
+        <p>Chọn bãi bạn hay đến và đăng ký vé tháng với chỗ cố định hoặc linh hoạt.</p>
+        <Link to={monthlySubscriptionRoute()} className="btn-landing-green-sweep-white group">
+          Chọn bãi mua vé tháng <ArrowRight size={16} className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+        </Link>
+      </div>
+      <img src="/mascot/pbot_booking.png" alt="" loading="lazy" width={414} height={308} />
+    </article>
+  );
 }

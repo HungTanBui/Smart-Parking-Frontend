@@ -47,6 +47,7 @@ describe('useWalletStore & Wallet Invariants', () => {
     // Top up first so balance is sufficient
     const session = await useWalletStore.getState().initiateTopup(250000, 'vnpay', 0);
     await useWalletStore.getState().confirmTopup(session!.id);
+    await walletService.apiSetPin({ pin: '123456' } as never);
 
     const res = await useWalletStore.getState().pay({
       amount: 30000,
@@ -54,6 +55,7 @@ describe('useWalletStore & Wallet Invariants', () => {
       description: 'Thanh toán giữ chỗ test',
       lotName: 'Bãi xe nhiều tầng A',
       plateNumber: '51K-123.45',
+      pin: '123456',
     });
 
     expect(res.success).toBe(true);
@@ -95,7 +97,9 @@ describe('useWalletStore & Wallet Invariants', () => {
       orderReferenceId: 'ORD-IDEMPOTENT-001',
       description: 'Giao dịch idempotency',
       idempotencyKey: 'IDEM-KEY-UNIQUE-123',
+      pin: '123456',
     };
+    await walletService.apiSetPin({ pin: '123456' } as never);
 
     // First call directly on service
     const firstRes = await walletService.pay(payInput);

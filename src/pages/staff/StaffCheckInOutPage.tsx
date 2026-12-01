@@ -15,6 +15,7 @@ import { ExitCodeField, LostTicketDialog, needsExitCode } from '@/components/che
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import {
   checkinService,
+  CheckoutPaymentStatus,
   lotAccessErrorMessage,
   RecognitionResult,
   RecognitionState,
@@ -211,6 +212,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [checkOutFile, setCheckOutFile] = useState<string | null>(null);
   const [checkOutRawFile, setCheckOutRawFile] = useState<File | null>(null);
   const [submittingOut, setSubmittingOut] = useState(false);
+  const [checkoutPayment, setCheckoutPayment] = useState<{ id: string; fee: number | null; status?: CheckoutPaymentStatus } | null>(null);
   const [plateMismatchPrompt, setPlateMismatchPrompt] = useState(false);
   // US-5.5: số vé / mã vé tháng khách đưa ở làn ra, tìm trực tiếp bằng số vé và hộp thoại Khách mất vé.
   const [exitCode, setExitCode] = useState('');
@@ -236,7 +238,26 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (checkoutPayment?.status !== 'Pending') return;
+    const id = checkoutPayment.id;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      const detail = await checkinService.getSessionDetail(id).catch(() => null);
+      if (cancelled) return;
+      if (detail && detail.checkoutPaymentStatus !== 'Pending' && !detail.feePendingReconciliation) {
+        setCheckoutPayment({ id, fee: detail.totalFeeVnd, status: detail.checkoutPaymentStatus });
+      } else {
+        timer = setTimeout(refresh, 3_000);
+      }
+    };
+    timer = setTimeout(refresh, 2_000);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [checkoutPayment]);
+
   const clearCheckOutLane = useCallback(() => {
+    setCheckoutPayment(null);
     checkoutRequestRef.current += 1;
     if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
     if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
@@ -549,6 +570,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   // Upload ảnh Làn Ra -> [POST /api/v1/sessions/recognize]
   // Chỉ hiện ảnh ở phần xe vào nếu phiên xe vào thật sự có tồn tại trong hệ thống
   const handleUploadCheckOut = async (file: File) => {
+    setCheckoutPayment(null);
     if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
     if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
     const requestId = ++checkoutRequestRef.current;
@@ -651,6 +673,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       setTicketLookupError(null);
       if (ticketLookupTimerRef.current) clearTimeout(ticketLookupTimerRef.current);
     }
+    setCheckoutPayment(null);
     const becomingActive = checkOutState === 'empty' && Boolean(plate);
     const nowVn = becomingActive ? formatNowVnDateTime() : null;
     if (becomingActive) {
@@ -678,6 +701,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       assignedSlot: '--',
       totalDuration: '--',
       estimatedFee: 0,
+      autoPayEligible: undefined,
       feeUnavailable: false,
       isParkedInOtherLot: false,
     }));
@@ -721,6 +745,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       return;
     }
 
+    setCheckoutPayment(null);
     if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
     const requestId = ++checkoutRequestRef.current;
     const capturedGen = lotGenerationRef.current;
@@ -755,6 +780,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         assignedSlot: found.assignedSlotCode,
         totalDuration: found.totalDuration,
         feeUnavailable: true,
+        autoPayEligible: undefined,
         isParkedInOtherLot: false,
         status: 'needs_review',
       }));
@@ -1080,6 +1106,13 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           toast.success(res.message);
         }
         clearCheckOutLane();
+        if (session?.checkoutPaymentStatus) {
+          setCheckoutPayment({
+            id: session.id,
+            fee: session.feePendingReconciliation ? null : session.totalFee,
+            status: session.checkoutPaymentStatus,
+          });
+        }
       } else {
         toast.error(res.message);
       }
@@ -1339,6 +1372,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     mode="checkout"
                     uiState={checkOutState}
                     data={checkOutData}
+                    checkoutPayment={checkoutPayment ?? undefined}
                     onChange={handleCheckOutFormChange}
                     fileName={checkOutFile}
                     onReprocess={handleReprocessCheckOut}

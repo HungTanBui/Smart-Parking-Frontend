@@ -110,11 +110,10 @@
 .home-pass-copy { position: relative; z-index: 1; }
 .home-pass-copy > span, .home-pass-copy a { display: inline-flex; align-items: center; gap: 8px; font-size: .83rem; font-weight: 650; }
 .home-pass-copy > span { padding: 4px 9px; border-radius: 99px; background: var(--primary-soft); color: var(--home-accent); }
-.home-pass-copy h3 { margin: 6px 0; font-size: clamp(1.25rem, 2.8vw, 2.1rem); font-weight: 750; letter-spacing: -.035em; }
+.home-pass-copy h2 { margin: 6px 0; font-size: clamp(1.25rem, 2.8vw, 2.1rem); font-weight: 750; letter-spacing: -.035em; }
 .home-pass-copy p { font-size: .86rem; max-width: 48ch; color: var(--text-muted); }
 .home-pass-copy a { margin-top: 16px; padding: 9px 13px; border-radius: 9px; }
 .home-pass img { width: clamp(130px, 25vw, 260px); height: auto; object-fit: contain; }
-.home-vouchers { margin-top: 22px; }
 .voucher-heading, .voucher-value, .voucher-code, .voucher-code button { display: flex; align-items: center; gap: 8px; }
 .voucher-heading { justify-content: space-between; margin-bottom: 10px; }
 .voucher-heading h3 { font-size: 1.05rem; font-weight: 700; }

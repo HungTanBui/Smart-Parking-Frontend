@@ -1,0 +1,101 @@
+.home-parked-vehicles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.home-parked-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+  grid-template-rows: auto 1fr auto;
+  gap: 14px 20px;
+  padding: clamp(16px, 2.4vw, 28px);
+  border-radius: 18px;
+  background: var(--active-parking-gradient);
+  color: var(--on-primary);
+}
+
+.home-parked-identity { grid-area: 1 / 1; min-width: 0; }
+.home-parked-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: .78rem;
+  font-weight: 650;
+}
+
+.home-parked-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--on-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--on-primary) 22%, transparent);
+}
+
+.home-parked-identity h2 {
+  font-size: clamp(1.42rem, 3.1vw, 2.25rem);
+  line-height: 1.15;
+  font-weight: 750;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+.home-parked-name { margin-top: 4px; font-size: .85rem; overflow-wrap: anywhere; }
+.home-parked-photo {
+  position: relative;
+  grid-area: 1 / 2 / span 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--on-primary) 28%, transparent);
+  background: color-mix(in srgb, var(--on-primary) 10%, transparent);
+}
+
+.home-parked-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.home-parked-photo > svg { width: clamp(30px, 7vw, 64px); height: auto; }
+.home-parked-location { grid-area: 2 / 1; min-width: 0; }
+.home-parked-location > p { display: flex; align-items: flex-start; gap: 7px; font-size: .89rem; font-weight: 650; overflow-wrap: anywhere; }
+.home-parked-location > p svg { flex-shrink: 0; width: 17px; height: 17px; margin-top: 2px; }
+.home-parked-facts {
+  display: grid;
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--on-primary) 28%, transparent);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.home-parked-facts dt { font-size: .73rem; }
+.home-parked-facts dd { margin-top: 2px; font-size: .85rem; font-weight: 650; overflow-wrap: anywhere; }
+.home-parked-facts dd span { display: inline-block; font-size: .72rem; font-weight: 450; }
+
+.home-parked-link {
+  grid-area: 3 / 1;
+  justify-self: start;
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 9px;
+  background: var(--on-primary);
+  color: var(--primary-pressed);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.home-parked-link svg { width: 15px; height: 15px; }
+.home-parked-link:hover { background: color-mix(in srgb, var(--on-primary) 92%, var(--primary)); }
+.customer-home .home-parked-link:focus-visible { outline-color: var(--on-primary); }
+
+@media (max-width: 680px) {
+  .home-parked-card { gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 32%); }
+  .home-parked-photo { grid-area: 1 / 2; aspect-ratio: 4 / 3; align-self: center; }
+  .home-parked-location { grid-area: 2 / 1 / 3 / -1; }
+  .home-parked-link { grid-area: 3 / 1 / 4 / -1; }
+}

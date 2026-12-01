@@ -21,14 +21,12 @@ import {
   EngineTypeField,
   BrandAndColorFields,
   NicknameField,
-  AutoPaymentToggleField,
 } from './VehicleFormFields';
 
 export interface EditVehiclePayload {
   customName: string;
   vehicleColor: string;
   engineType: VehicleType;
-  autoPayment: boolean;
   vehicleBrand?: string;
   vehicleModel?: string;
   licensePlate?: string;
@@ -40,7 +38,7 @@ interface EditNicknameModalProps {
   onClose: () => void;
   vehicle: Vehicle | null;
   onSave: (vehicleId: string, payload: EditVehiclePayload) => Promise<void> | void;
-  onImageUpdated?: (updatedVehicle: Vehicle) => void;
+  onImageUpdated?: (updatedVehicle: Vehicle, previewUrl: string | null) => void;
 }
 
 export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
@@ -55,7 +53,6 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
   const [color, setColor] = useState('');
   const [brand, setBrand] = useState('');
   const [engineType, setEngineType] = useState<VehicleType>('gas/oil');
-  const [autoPayment, setAutoPayment] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -73,7 +70,6 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
     setColor(vehicle.color || '');
     setBrand(vehicle.brand || '');
     setEngineType(vehicle.type || 'gas/oil');
-    setAutoPayment(vehicle.autoPayment ?? true);
     setFormError(null);
     setImageError(null);
     setIsSubmitting(false);
@@ -124,7 +120,7 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
       } else {
         const freshUrl = await vehicleService.getVehicleImageBlobUrl(vehicle.id);
         setImagePreview(freshUrl);
-        onImageUpdated?.(res.vehicle);
+        onImageUpdated?.(res.vehicle, freshUrl);
       }
     } catch (err: any) {
       setImageError(err.message || 'Lỗi khi tải ảnh xe lên máy chủ.');
@@ -143,7 +139,7 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
         setImageError(res.error || 'Không thể xóa ảnh xe.');
       } else {
         setImagePreview(null);
-        onImageUpdated?.(res.vehicle);
+        onImageUpdated?.(res.vehicle, null);
       }
     } catch (err: any) {
       setImageError(err.message || 'Lỗi khi xóa ảnh xe.');
@@ -180,7 +176,6 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
         customName: nickname.trim(),
         vehicleColor: color.trim(),
         engineType,
-        autoPayment,
         vehicleBrand: brand.trim(),
         vehicleModel: vehicle.model || undefined,
         licensePlate: formattedPlate,
@@ -203,7 +198,7 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
         }
       }}
     >
-      <div className="w-full max-w-lg max-h-[92vh] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl flex flex-col overflow-hidden text-[var(--text-main)]">
+      <div className="w-full max-w-lg max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl flex flex-col overflow-hidden text-[var(--text-main)]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--border-main)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -366,12 +361,6 @@ export const EditNicknameModal: React.FC<EditNicknameModalProps> = ({
                 </p>
               )}
             </div>
-
-            {/* 6. Auto Payment Switch */}
-            <AutoPaymentToggleField
-              checked={autoPayment}
-              onToggle={() => setAutoPayment((prev) => !prev)}
-            />
 
             {/* Form error alert */}
             {formError && (

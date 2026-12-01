@@ -44,6 +44,7 @@ import { NavigationService } from '@/services/api/navigation.service';
 import { useVehicleLocation } from '@/hooks/useVehicleLocation';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import type { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+import type { ParkingLot } from '@/domain/entities/parking-lot.entity';
 import { monthlySubscriptionRoute } from '@/utils/monthlySubscriptionRoute';
 
 const firstBlockText = (p: LotPricingPolicy) => `${p.firstBlockPrice.toLocaleString('vi-VN')} đ/${p.firstBlockMinutes} phút`;
@@ -52,6 +53,7 @@ export interface ParkingLotSummary {
   id: string;
   name: string;
   distance: string;
+  distanceKind?: string;
   distanceMeters: number;
   availableSpots: number;
   totalSpots: number;
@@ -288,11 +290,12 @@ export default function FindParkingPage() {
   const theme = useThemeStore((state) => state.theme);
 
   const urlQuery = searchParams.get('q') || searchParams.get('search') || '';
+  const urlLotId = searchParams.get('lotId')?.trim().toLowerCase() || '';
   const savedState = useMemo(() => getSavedFindState(), []);
 
   // Search & Filter State (tự động đồng bộ với ô tìm kiếm ngoài Landing Page và khôi phục khi quay lại)
   const [searchQuery, setSearchQuery] = useState(() => {
-    if (urlQuery) return urlQuery;
+    if (urlQuery || urlLotId) return urlQuery;
     return savedState?.searchQuery ?? '';
   });
   const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'available' | 'canopy' | 'ev' | 'indoor'>(savedState?.activeFilter ?? 'all');
@@ -326,8 +329,8 @@ export default function FindParkingPage() {
 
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
-  const [selectedLotId, setSelectedLotId] = useState<string | null>(savedState?.selectedLotId ?? null);
-  const [isDetailOpen, setIsDetailOpen] = useState(savedState?.isDetailOpen ?? false);
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(urlLotId ? null : savedState?.selectedLotId ?? null);
+  const [isDetailOpen, setIsDetailOpen] = useState(!urlLotId && (savedState?.isDetailOpen ?? false));
   const [isDetailExiting, setIsDetailExiting] = useState(false);
   const exitTimeoutRef = useRef<any>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -356,7 +359,7 @@ export default function FindParkingPage() {
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
-    if (urlQuery) return true;
+    if (urlQuery || urlLotId) return true;
     return savedState?.isSidebarOpen ?? false;
   });
 
@@ -370,11 +373,11 @@ export default function FindParkingPage() {
   // Khi URL search query thay đổi (từ landing page hoặc navigation ngoài)
   useEffect(() => {
     const q = searchParams.get('q') || searchParams.get('search');
-    if (q !== null && q !== undefined) {
-      setSearchQuery(q);
+    if (q !== null || urlLotId) {
+      setSearchQuery(q || '');
       openSidebar();
     }
-  }, [searchParams, openSidebar]);
+  }, [searchParams, openSidebar, urlLotId]);
   const filterChipBase = 'min-h-9 px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] inline-flex items-center';
   const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]';
   const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold shadow-2xs';
@@ -470,6 +473,33 @@ export default function FindParkingPage() {
   const [pricingMap, setPricingMap] = useState<Record<string, LotPricingPolicy>>({});
   // Card id -> backend lot id (Guid), needed to ask whether the lot is raising its price
   const [apiLotIds, setApiLotIds] = useState<Record<string, string>>({});
+  const [linkedLot, setLinkedLot] = useState<{
+    lot: ParkingLot;
+    facility: ParkingFacilityInfoDto | null;
+    pricing: LotPricingPolicy | null;
+  } | null>(null);
+  const configuredLot = urlLotId ? PARKING_LOTS.find(lot =>
+    [lot.id, lot.routeId, FACILITY_CODES[lot.id as FacilityLotId], facilityInfoMap[lot.id]?.id, apiLotIds[lot.id]]
+      .some(id => id?.toLowerCase() === urlLotId)
+  ) : undefined;
+  const linkedLotData = !configuredLot && linkedLot?.lot.id.toLowerCase() === urlLotId ? linkedLot : null;
+  useEffect(() => {
+    if (configuredLot || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(urlLotId)) return;
+    let disposed = false;
+    void Promise.allSettled([
+      ParkingLotService.getLotById(urlLotId),
+      ParkingSpotService.getFacilityInfo(urlLotId),
+      ParkingLotService.getCurrentPricing(urlLotId),
+    ]).then(([lot, facility, pricing]) => {
+      if (disposed || lot.status !== 'fulfilled' || lot.value?.id.toLowerCase() !== urlLotId) return;
+      setLinkedLot({
+        lot: lot.value,
+        facility: facility.status === 'fulfilled' && facility.value?.id.toLowerCase() === urlLotId ? facility.value : null,
+        pricing: pricing.status === 'fulfilled' ? pricing.value : null,
+      });
+    });
+    return () => { disposed = true; };
+  }, [configuredLot, urlLotId]);
   const [loadedEta, setLoadedEta] = useState<{ lat: number; lng: number; values: LotEtaMap }>();
   const etaOriginLat = userLocation?.lat ?? 10.7760;
   const etaOriginLng = userLocation?.lng ?? 106.7000;
@@ -481,7 +511,7 @@ export default function FindParkingPage() {
   const syncedLots = useMemo(() => {
     const origin = userLocation;
 
-    return PARKING_LOTS.map((lot) => {
+    const lots = PARKING_LOTS.map<ParkingLotSummary>((lot) => {
       const dbInfo = facilityInfoMap[lot.id];
       const eta = etaMap[lot.id];
 
@@ -533,7 +563,30 @@ export default function FindParkingPage() {
         status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied',
       };
     });
-  }, [facilityInfoMap, pricingMap, etaMap, userLocation]);
+    if (linkedLotData) {
+      const { lot, facility, pricing } = linkedLotData;
+      const total = facility?.totalCapacity ?? lot.slots?.total ?? lot.totalCapacity;
+      const available = facility?.availableSlots ?? lot.slots?.available ?? 0;
+      const isOpen = lot.isActive && lot.status === 'Open';
+      const meters = origin ? NavigationService.calculateHaversineDistance(
+        origin.lat, origin.lng, lot.latitude, lot.longitude,
+      ) : lot.distanceMeters ?? 0;
+      lots.push({
+        id: lot.id, routeId: lot.id, name: lot.name, address: lot.address,
+        lat: lot.latitude, lng: lot.longitude, availableSpots: available, totalSpots: total,
+        distance: origin ? NavigationService.formatDistance(meters) : lot.distanceText || '—',
+        distanceMeters: meters, capacityText: `${total} ô`,
+        priceDisplay: pricing ? firstBlockText(pricing) : 'Chưa cập nhật',
+        unitPrice: '', hourlyPrice: lot.hourlyPrice,
+        openingHours: lot.is24Hours ? '24/7' : [lot.openTime, lot.closeTime].filter(Boolean).join(' – '),
+        rating: facility?.rating ?? 0, reviewsCount: facility?.reviewCount ?? 0,
+        thumbnail: facility?.imageUrl || '/parking_cctv.jpg',
+        hasCanopy: lot.isCovered, isIndoor: lot.isCovered, hasEV: lot.hasEvCharging ?? false,
+        isOpen, status: !isOpen ? 'closed' : available > 0 ? 'available' : 'occupied', tags: [],
+      });
+    }
+    return lots;
+  }, [facilityInfoMap, pricingMap, etaMap, userLocation, linkedLotData]);
 
   // Selected Lot object
   const selectedLot = useMemo<ParkingLotSummary | null>(() => {
@@ -709,7 +762,8 @@ export default function FindParkingPage() {
       selectedLot.id?.includes('underground') ||
       selectedLot.name.toLowerCase().includes('ngầm');
 
-    const dbInfo = facilityInfoMap[selectedLot.id];
+    const linked = linkedLotData?.lot.id === selectedLot.id ? linkedLotData : null;
+    const dbInfo = facilityInfoMap[selectedLot.id] ?? linked?.facility;
     const hasLiveCapacity = Boolean(dbInfo);
 
     const name = dbInfo?.name || selectedLot.name;
@@ -719,17 +773,17 @@ export default function FindParkingPage() {
     const occupiedSlots = dbInfo ? dbInfo.occupiedSlots : null;
     const reservedSlots = dbInfo ? dbInfo.reservedSlots : null;
     const maintenanceSlots = dbInfo ? (dbInfo.maintenanceSlots ?? 0) : null;
-    const totalFloors = dbInfo?.totalFloors || (isUnderground ? 2 : (isDiagonal || isOutdoor) ? 1 : 4);
-    const width = dbInfo?.width || (isDiagonal ? 116 : isUnderground ? 88 : isOutdoor ? 120 : 86);
-    const depth = dbInfo?.depth || (isDiagonal ? 120 : isUnderground ? 49.2 : isOutdoor ? 60 : 42);
-    const floorHeight = dbInfo?.floorHeight || (isUnderground ? 3.6 : (isDiagonal || isOutdoor) ? 0 : 3.8);
+    const totalFloors = dbInfo?.totalFloors || linked?.lot.totalFloors || (isUnderground ? 2 : (isDiagonal || isOutdoor) ? 1 : 4);
+    const width = dbInfo?.width || linked?.lot.width || (isDiagonal ? 116 : isUnderground ? 88 : isOutdoor ? 120 : 86);
+    const depth = dbInfo?.depth || linked?.lot.depth || (isDiagonal ? 120 : isUnderground ? 49.2 : isOutdoor ? 60 : 42);
+    const floorHeight = dbInfo?.floorHeight || linked?.lot.floorHeight || (isUnderground ? 3.6 : (isDiagonal || isOutdoor) ? 0 : 3.8);
     const imageUrl =
       dbInfo?.imageUrl || selectedLot.thumbnail || (isDiagonal ? '/lot-outdoor-d.jpg' : isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
     const rating = dbInfo?.rating ?? selectedLot.rating ?? (isOutdoor ? 4.8 : 4.9);
     const reviewCount = dbInfo?.reviewCount ?? selectedLot.reviewsCount ?? (isOutdoor ? 342 : 875);
-    const pricing = pricingMap[selectedLot.id];
-    const basePrice = pricing ? `${pricing.firstBlockPrice.toLocaleString('vi-VN')} đ` : (isDiagonal || isOutdoor) ? '25.000 đ' : '30.000 đ';
-    const areaSubtext = isDiagonal
+    const pricing = pricingMap[selectedLot.id] ?? linked?.pricing;
+    const basePrice = pricing ? `${pricing.firstBlockPrice.toLocaleString('vi-VN')} đ` : linked ? 'Chưa cập nhật' : (isDiagonal || isOutdoor) ? '25.000 đ' : '30.000 đ';
+    const areaSubtext = linked ? linked.lot.address : isDiagonal
       ? 'Linh Chiểu, TP. Thủ Đức • 1 Võ Văn Ngân'
       : isOutdoor
       ? 'Nhiêu Lộc, TP. Hồ Chí Minh • 550 Cách Mạng Tháng Tám'
@@ -785,7 +839,7 @@ export default function FindParkingPage() {
       resPercent,
       maintPercent,
     };
-  }, [selectedLot, facilityInfoMap, pricingMap, etaMap]);
+  }, [selectedLot, facilityInfoMap, pricingMap, etaMap, linkedLotData]);
 
   // Navi's "Bảng giá" chip asks about the lot shown in the detail panel
   const setActiveLot = useParkingLotStore((st) => st.setActiveLot);
@@ -976,15 +1030,36 @@ export default function FindParkingPage() {
     flyToLotWithOffset(lot, openDetail);
   }, [flyToLotWithOffset, openSidebar]);
 
+  const linkedSelection = useRef<{ key: string; centered: boolean } | null>(null);
+  useEffect(() => {
+    if (!urlLotId) {
+      linkedSelection.current = null;
+      return;
+    }
+    const id = configuredLot?.id ?? linkedLotData?.lot.id;
+    const lot = syncedLots.find(item => item.id === id);
+    if (!lot) return;
+
+    const key = `${urlLotId}:${lot.id}`;
+    const current = linkedSelection.current;
+    if (current?.key !== key) {
+      linkedSelection.current = { key, centered: isMapReady };
+      handleSelectLot(lot);
+    } else if (!current.centered && isMapReady && selectedLotId === lot.id) {
+      current.centered = true;
+      flyToLotWithOffset(lot);
+    }
+  }, [urlLotId, configuredLot, linkedLotData, syncedLots, isMapReady, selectedLotId, handleSelectLot, flyToLotWithOffset]);
+
   // Tự động định vị đến bãi đỗ xe phù hợp đầu tiên khi tìm kiếm từ Landing Page sang
   const hasAutoCenteredUrlQueryRef = useRef(false);
   useEffect(() => {
-    if (!hasAutoCenteredUrlQueryRef.current && urlQuery && displayedLots.length > 0 && mapInstanceRef.current && isMapReady) {
+    if (!urlLotId && !hasAutoCenteredUrlQueryRef.current && urlQuery && displayedLots.length > 0 && mapInstanceRef.current && isMapReady) {
       hasAutoCenteredUrlQueryRef.current = true;
       const first = displayedLots[0];
       flyToLotWithOffset(first, false);
     }
-  }, [urlQuery, displayedLots, isMapReady, flyToLotWithOffset]);
+  }, [urlLotId, urlQuery, displayedLots, isMapReady, flyToLotWithOffset]);
 
   // ── Leaflet Dynamic Loader & Real Map Initialization ──────────────────────
   useEffect(() => {

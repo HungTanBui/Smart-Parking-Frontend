@@ -5,6 +5,7 @@ import { paymentService, PaymentType } from '@/services/api/payment.service';
 import { useWalletStore } from '@/stores/useWalletStore';
 import type { BookingReservation } from '@/domain/entities/booking.entity';
 import { CheckoutPaymentMethods, type CheckoutPaymentMethod } from '@/components/booking/CheckoutPaymentMethods';
+import { WalletPaymentPin } from '@/components/booking/WalletPaymentPin';
 
 const POLL_MS = 4000;
 const POLL_LIMIT_MS = 15 * 60_000;   // the hold lasts 15 minutes; after that the user checks again by hand
@@ -34,7 +35,7 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [message, setMessage] = useState<string | null>(null);
   const [method, setMethod] = useState<CheckoutPaymentMethod>('wallet');
-  const [pin, setPin] = useState('');
+  const [confirmWallet, setConfirmWallet] = useState(false);
   const reported = useRef(false);
 
   const load = useCallback(async (): Promise<BookingReservation | null> => {
@@ -99,10 +100,14 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
   const walletMessage = !wallet ? 'Chưa tải được số dư ví.'
     : wallet.status === 'locked' ? 'Ví SPACEIN đang bị khóa.'
       : missingAmount > 0 ? 'Số dư ví chưa đủ cho đơn này.' : null;
-  const requiresPin = Boolean(wallet && wallet.limits.perTransaction > 0 && amount > wallet.limits.perTransaction);
-  const disabled = phase === 'paying' || (method === 'wallet' && (Boolean(walletMessage) || (requiresPin && pin.length !== 6)));
+  const disabled = phase === 'paying' || (method === 'wallet' && (Boolean(walletMessage) || wallet?.hasPin === false));
 
-  const submit = async () => {
+  const submit = async (walletPin?: string): Promise<string | void> => {
+    if (method === 'wallet' && !walletPin) {
+      setConfirmWallet(true);
+      return;
+    }
+
     setPhase('paying');
     setMessage(null);
     try {
@@ -117,10 +122,16 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
           description: `Thanh toán giữ chỗ ${booking.slotCode}${booking.lotName ? ` tại ${booking.lotName}` : ''}`,
           lotName: booking.lotName,
           plateNumber: booking.licensePlate,
-          pin: pin || undefined,
+          pin: walletPin,
         });
-        setPin('');
-        if (!res.success) { setPhase('ready'); setMessage(res.error?.message || 'Thanh toán ví chưa thành công.'); return; }
+        if (!res.success) {
+          setPhase('ready');
+          if (res.error?.code === 'PIN_INVALID') {
+            return res.error.message;
+          }
+          setMessage(res.error?.message || 'Thanh toán ví chưa thành công.');
+          return;
+        }
         const fresh = await load();
         if (!settle(fresh)) setPhase('waiting');   // the wallet debit is confirmed a moment later
         return;
@@ -160,41 +171,47 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
   }
 
   return (
-    <form
-      className="mt-2.5 space-y-2"
-      aria-label={`Thanh toán đơn ${booking.bookingCode}`}
-      onSubmit={(e) => { e.preventDefault(); if (!disabled) void submit(); }}
-    >
-      <p className="text-xs">
-        Đơn <strong>{booking.bookingCode}</strong> · ô {booking.slotCode} · <strong className="tabular-nums">{money(amount)}</strong>
-      </p>
-      <CheckoutPaymentMethods
-        paymentMethod={method}
-        setPaymentMethod={(m) => { if (phase !== 'paying') { setMethod(m); setPin(''); } }}
-        wallet={wallet}
-        hasSufficientBalance={!walletMessage}
-        missingAmount={missingAmount}
-        requiresWalletPin={requiresPin}
-        walletPin={pin}
-        setWalletPin={setPin}
-        walletUnavailableMessage={walletMessage || undefined}
-      />
-      {message && <p role="alert" className="text-xs text-[var(--status-error)]">{message}</p>}
-      {phase === 'waiting' ? (
-        <p role="status" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-          <Loader2 size={13} className="animate-spin" /> Đang chờ hệ thống xác nhận thanh toán…
-          {method !== 'wallet' && <ExternalLink size={12} aria-hidden="true" />}
+    <>
+      <form
+        className="mt-2.5 space-y-2"
+        aria-label={`Thanh toán đơn ${booking.bookingCode}`}
+        onSubmit={(e) => { e.preventDefault(); if (!disabled) void submit(); }}
+      >
+        <p className="text-xs">
+          Đơn <strong>{booking.bookingCode}</strong> · ô {booking.slotCode} · <strong className="tabular-nums">{money(amount)}</strong>
         </p>
-      ) : (
-        <button
-          type="submit"
-          disabled={disabled}
-          className="w-full px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-        >
-          {phase === 'paying' ? 'Đang xử lý…' : `Thanh toán ${money(amount)}`}
-        </button>
+        <CheckoutPaymentMethods
+          paymentMethod={method}
+          setPaymentMethod={(m) => { if (phase !== 'paying') { setMethod(m); setConfirmWallet(false); } }}
+          wallet={wallet}
+          hasSufficientBalance={!walletMessage}
+          missingAmount={missingAmount}
+          walletUnavailableMessage={walletMessage || undefined}
+        />
+        {message && <p role="alert" className="text-xs text-[var(--status-error)]">{message}</p>}
+        {phase === 'waiting' ? (
+          <p role="status" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+            <Loader2 size={13} className="animate-spin" /> Đang chờ hệ thống xác nhận thanh toán…
+            {method !== 'wallet' && <ExternalLink size={12} aria-hidden="true" />}
+          </p>
+        ) : (
+          <button
+            type="submit"
+            disabled={disabled}
+            className="w-full px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {phase === 'paying' ? 'Đang xử lý…' : `Thanh toán ${money(amount)}`}
+          </button>
+        )}
+      </form>
+      {confirmWallet && method === 'wallet' && (
+        <WalletPaymentPin
+          amount={amount}
+          onClose={() => setConfirmWallet(false)}
+          onConfirm={(walletPin) => submit(walletPin)}
+        />
       )}
-    </form>
+    </>
   );
 }
 
