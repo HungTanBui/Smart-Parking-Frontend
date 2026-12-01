@@ -598,9 +598,15 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   </span>
                   <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
                     <span className="font-semibold text-sm sm:text-base text-[var(--text-main)] print:text-black">
-                      {isActive ? '--' : (data.totalFeeVnd ? `${data.totalFeeVnd.toLocaleString('vi-VN')} ₫` : '0 ₫')}
+                      {isActive || data.feePendingReconciliation ? '--' : `${(data.totalFeeVnd ?? 0).toLocaleString('vi-VN')} ₫`}
                     </span>
                   </div>
+                  {data.checkoutPaymentStatus === 'Wallet' && (
+                    <p className="text-xs text-[var(--status-avail-text)]">Đã thanh toán bằng SPACEIN</p>
+                  )}
+                  {data.checkoutPaymentStatus === 'Pending' && (
+                    <p className="text-xs text-[var(--warning-card-title)]">Đang kiểm tra thanh toán. Vui lòng chờ trước khi thu tiền.</p>
+                  )}
                   {peakNote && (
                     <div data-testid="session-peak-surcharge" className="text-[11px] text-[var(--text-muted)] print:text-slate-700">
                       <span className="block font-semibold">

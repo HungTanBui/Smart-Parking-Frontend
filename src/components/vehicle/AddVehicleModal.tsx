@@ -23,7 +23,6 @@ import {
   EngineTypeField,
   BrandAndColorFields,
   NicknameField,
-  AutoPaymentToggleField,
 } from './VehicleFormFields';
 
 interface AddVehicleModalProps {
@@ -46,7 +45,6 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
   const [nickname, setNickname] = useState('');
   const [color, setColor] = useState('');
   const [vehicleType, setVehicleType] = useState<VehicleType>('gas/oil');
-  const [autoPayment, setAutoPayment] = useState<boolean>(true);
 
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
@@ -160,7 +158,6 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
     setNickname('');
     setColor('');
     setVehicleType('gas/oil');
-    setAutoPayment(true);
     setUploadedFile(null);
     setFilePreview(null);
     setCertSuccessNotice(null);
@@ -208,7 +205,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
         vehicleModel: undefined,
         customName: nickname.trim() || undefined,
         vehicleColor: color.trim(),
-        autoPayment,
+        autoPayment: false,
         registrationCertificate: uploadedFile,
         vehicleImage: vehicleImageFile,
       });
@@ -231,7 +228,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
         }
       }}
     >
-      <div className="w-full max-w-lg max-h-[92vh] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl flex flex-col overflow-hidden text-[var(--text-main)]">
+      <div className="w-full max-w-lg max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl flex flex-col overflow-hidden text-[var(--text-main)]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--border-main)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -526,12 +523,6 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
 
             {/* 5. Custom Nickname (Optional) */}
             <NicknameField id="add-vehicle-nickname" value={nickname} onChange={setNickname} />
-
-            {/* 6. Auto Payment Switch */}
-            <AutoPaymentToggleField
-              checked={autoPayment}
-              onToggle={() => setAutoPayment((prev) => !prev)}
-            />
 
             {/* Form error alert */}
             {formError && (

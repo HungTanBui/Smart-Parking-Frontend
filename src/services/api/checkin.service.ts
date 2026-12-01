@@ -31,6 +31,7 @@ export interface RecognitionResult {
   estimatedFee: number;
   /** True when the fee estimate could not be fetched, so the UI must not show 0 đ. */
   feeUnavailable?: boolean;
+  autoPayEligible?: boolean;
   status: VerificationStatus;
   errorMessage?: string;
   /** True when Vision accepted the plate recognition automatically without numeric score override. */
@@ -47,6 +48,34 @@ export interface RecognitionResult {
   /** Exit mode only: peak surcharge of the whole stay's time fee, before prepaid/monthly deductions. */
   peakSurchargeVnd?: number;
   peakLines?: PeakLine[];
+}
+
+export interface MyActiveParkingSession {
+  vehicleCode?: string | null;
+  licensePlate: string;
+  lotId: string;
+  lotName?: string | null;
+  slotCode: string;
+  entryDate: string;
+  entryTime: string;
+  durationMinutes: number;
+  durationFormatted: string;
+}
+
+export interface MyVehicleParkingHistoryItem {
+  id: string;
+  lotId?: string;
+  lotName: string | null;
+  slotCode: string;
+  entryTimeUtc: string;
+  exitTimeUtc: string | null;
+  duration: string;
+  feeVnd: number | null;
+}
+
+export interface MyVehicleParkingHistory {
+  items: MyVehicleParkingHistoryItem[];
+  hasMore: boolean;
 }
 
 export interface BookingCheckInLookupResult {
@@ -95,6 +124,8 @@ export interface CheckOutRequestPayload {
   lostTicketReason?: string;
 }
 
+export type CheckoutPaymentStatus = 'Pending' | 'Wallet';
+
 export interface ParkingSessionSummary {
   id: string;
   sessionCode?: string;
@@ -120,6 +151,7 @@ export interface ParkingSessionSummary {
   reservationId?: string;
   ticketType?: string;
   feePendingReconciliation?: boolean;
+  checkoutPaymentStatus?: CheckoutPaymentStatus;
   slotReleased?: boolean;
   bookingCompleted?: boolean;
   /** Peak surcharge in the time fee; null while the car is still parked. */
@@ -216,6 +248,8 @@ export interface SessionDetailData {
   isPlateMatched?: boolean;
   totalDuration: string;
   totalFeeVnd: number;
+  feePendingReconciliation?: boolean;
+  checkoutPaymentStatus?: CheckoutPaymentStatus;
   notes?: string;
   reservationId?: string;
   ticketType?: string;
@@ -292,6 +326,7 @@ function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
     reservationId: s.reservationId ?? undefined,
     ticketType: s.ticketType ?? undefined,
     feePendingReconciliation: s.feePendingReconciliation ?? undefined,
+    checkoutPaymentStatus: s.checkoutPaymentStatus ?? undefined,
     slotReleased: s.slotReleased ?? undefined,
     bookingCompleted: s.bookingCompleted ?? undefined,
     // Left undefined when the API has no peak fields (older Session API), so nothing is shown.
@@ -457,6 +492,17 @@ export const checkinService = {
   /**
    * Lấy vé gửi xe của một phiên [GET /api/v1/sessions/{id}/ticket].
    */
+  async getMyActiveSessions(signal?: AbortSignal): Promise<MyActiveParkingSession[]> {
+    const response = await sessionApiClient.get<MyActiveParkingSession[]>('/api/v1/sessions/mine/active', { signal });
+    return response.data ?? [];
+  },
+
+  async getMyVehicleParkingHistory(plate: string, page: number, signal?: AbortSignal): Promise<MyVehicleParkingHistory> {
+    const query = new URLSearchParams({ plate, page: String(page) });
+    const response = await sessionApiClient.get<MyVehicleParkingHistory>(`/api/v1/sessions/mine/history?${query}`, { signal });
+    return response.data ?? { items: [], hasMore: false };
+  },
+
   async getSessionTicket(sessionId: string): Promise<SessionTicket> {
     const response = await sessionApiClient.get<SessionTicket>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/ticket`);
     if (!response.success || !response.data) {

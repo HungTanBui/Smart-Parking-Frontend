@@ -1,0 +1,78 @@
+.vehicle-active-session {
+  border-color: var(--primary-hover);
+  background: var(--active-parking-gradient);
+  color: var(--on-primary);
+}
+
+.vehicle-active-session [data-field="status"],
+.vehicle-active-session .vehicle-session-label {
+  color: inherit;
+}
+
+.vehicle-active-session [data-field="lot"] button {
+  outline-color: var(--on-primary);
+}
+
+@media (width < 48rem) {
+  .vehicle-active-session {
+    grid-template-columns: minmax(0, .7fr) minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas:
+      "status status status"
+      "lot lot lot"
+      "slot entry duration";
+    gap: 8px 10px;
+    padding: 14px;
+  }
+
+  .vehicle-active-session [data-field="status"] {
+    grid-area: status;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 650;
+  }
+
+  .vehicle-active-session [data-field="status"]::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--on-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--on-primary) 22%, transparent);
+  }
+
+  .vehicle-active-session [data-field="lot"] {
+    grid-area: lot;
+    padding-bottom: 8px;
+    border-bottom: 1px solid color-mix(in srgb, var(--on-primary) 28%, transparent);
+  }
+
+  .vehicle-active-session [data-field="lot"] button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow-wrap: anywhere;
+  }
+
+  .vehicle-active-session [data-field="slot"] { grid-area: slot; }
+  .vehicle-active-session [data-field="entry"] { grid-area: entry; }
+  .vehicle-active-session [data-field="duration"] { grid-area: duration; }
+  .vehicle-active-session [data-field="fee"] { grid-column: 1 / -1; }
+  .vehicle-active-session [data-field="slot"],
+  .vehicle-active-session [data-field="entry"],
+  .vehicle-active-session [data-field="duration"],
+  .vehicle-active-session [data-field="fee"] {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+
+  .vehicle-active-session .vehicle-session-label {
+    font-weight: 400;
+  }
+
+  .vehicle-active-session [data-field="status"] .vehicle-session-label,
+  .vehicle-active-session [data-field="exit"],
+  .vehicle-active-session [data-field="fee"][data-empty="true"] {
+    display: none;
+  }
+}

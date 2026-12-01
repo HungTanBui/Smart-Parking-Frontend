@@ -127,7 +127,7 @@ describe('AddVehicleModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'VinFast' }));
     fireEvent.click(screen.getByRole('button', { name: 'Đen' }));
     fireEvent.change(screen.getByLabelText(/Tên xe/), { target: { value: 'Xe đi làm' } });
-    fireEvent.click(screen.getByRole('switch', { name: 'Tự động trừ tiền qua ví' }));
+    expect(screen.queryByRole('switch', { name: 'Tự động trừ tiền qua ví' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm xe' }));
     expect(screen.getByText('Đang lưu...')).toBeInTheDocument();

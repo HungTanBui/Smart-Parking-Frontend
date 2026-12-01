@@ -348,6 +348,7 @@
 :root {
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --active-parking-gradient: linear-gradient(125deg, var(--primary-pressed), var(--primary-hover));
   line-height: 1.5;
   color-scheme: dark light;
 }
