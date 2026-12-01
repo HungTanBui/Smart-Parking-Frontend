@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import CurrentShiftCard from '../CurrentShiftCard';
 import { assignment, attendance } from './fixtures';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const working = () =>
   assignment({
@@ -10,11 +14,11 @@ const working = () =>
   });
 
 describe('CurrentShiftCard without a current shift', () => {
-  it('says that no shift is open and hides the clock button', () => {
+  it('says that no shift is open and hides the clock switch', () => {
     render(<CurrentShiftCard shift={null} onClock={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Ca hiện tại' })).toBeInTheDocument();
     expect(screen.getByText('Hiện không có ca nào đang mở chấm công.')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByText('Ca kế tiếp:')).not.toBeInTheDocument();
   });
 
@@ -51,15 +55,19 @@ describe('CurrentShiftCard with a current shift', () => {
     expect(screen.getByRole('heading', { name: 'Ca hiện tại' })).toBeInTheDocument();
     expect(screen.getByText('Ca sáng')).toBeInTheDocument();
     expect(screen.getByText('Cổng vào')).toBeInTheDocument();
-    expect(screen.getByText('Đang mở chấm công')).toBeInTheDocument();
+    expect(screen.queryByText('Đang mở chấm công')).not.toBeInTheDocument();
     expect(screen.getByText(/T3 03\/11 • 08:00 - 16:00/)).toBeInTheDocument();
     expect(screen.getByText('Bãi xe Trung tâm')).toBeInTheDocument();
     // No attendance yet: both times are placeholders.
     expect(screen.getAllByText('--:--')).toHaveLength(2);
     expect(screen.getByText('Giờ vào')).toBeInTheDocument();
     expect(screen.getByText('Giờ ra')).toBeInTheDocument();
+    expect(screen.getByText('Chấm công vào ca')).toBeInTheDocument();
+    expect(screen.queryByText('Gạt bật để bắt đầu ca')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Vào ca' }));
+    const toggle = screen.getByRole('switch', { name: 'Vào ca' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(toggle);
     expect(onClock).toHaveBeenCalledWith('clockIn');
   });
 
@@ -72,22 +80,39 @@ describe('CurrentShiftCard with a current shift', () => {
     expect(screen.getByText('08:12')).toBeInTheDocument(); // clock-in in Vietnam time
     // Still working: the card shows the shift's break instead of the worked minutes.
     expect(screen.getByText('Ca 30 phút nghỉ')).toBeInTheDocument();
+    expect(screen.getByText('Đang trong ca làm')).toBeInTheDocument();
+    expect(screen.getByText('Gạt tắt để kết thúc ca')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Kết thúc ca' }));
+    const toggle = screen.getByRole('switch', { name: 'Kết thúc ca' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(toggle);
     expect(onClock).toHaveBeenCalledWith('clockOut');
+  });
+
+  it('reflects pendingAction in aria-checked while confirmation is open', () => {
+    const { rerender } = render(
+      <CurrentShiftCard shift={assignment({ phase: 'Open' })} pendingAction="clockIn" onClock={vi.fn()} />,
+    );
+    expect(screen.getByRole('switch', { name: 'Vào ca' })).toHaveAttribute('aria-checked', 'true');
+
+    rerender(<CurrentShiftCard shift={working()} pendingAction="clockOut" onClock={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Kết thúc ca' })).toHaveAttribute('aria-checked', 'false');
   });
 
   it('treats a missing clock-out as still working', () => {
     render(<CurrentShiftCard shift={assignment({ phase: 'MissingClockOut' })} onClock={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Kết thúc ca' })).toBeEnabled();
+    const toggle = screen.getByRole('switch', { name: 'Kết thúc ca' });
+    expect(toggle).toBeEnabled();
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('Thiếu giờ ra')).toBeInTheDocument();
   });
 
   it('shows the finished hours when both clock times exist', () => {
     render(<CurrentShiftCard shift={assignment({ phase: 'Finished', attendance: attendance() })} onClock={vi.fn()} />);
     expect(screen.getByText('7 giờ 18 phút đã làm')).toBeInTheDocument();
+    expect(screen.getByText('Ca đã kết thúc')).toBeInTheDocument();
     // A finished shift can no longer be clocked.
-    expect(screen.getByRole('button', { name: 'Vào ca' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Vào ca' })).toBeDisabled();
   });
 
   it('shows the fixed break window instead of the break length', () => {
@@ -116,9 +141,9 @@ describe('CurrentShiftCard with a current shift', () => {
     expect(screen.getByText('Ca 30 phút nghỉ')).toBeInTheDocument();
   });
 
-  it('disables the clock button while a request is running', () => {
+  it('disables the clock switch while a request is running', () => {
     render(<CurrentShiftCard shift={assignment({ phase: 'Open' })} busy onClock={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Vào ca' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Vào ca' })).toBeDisabled();
   });
 
   it('warns about a late clock-in', () => {
@@ -206,5 +231,20 @@ describe('CurrentShiftCard with a current shift', () => {
     expect(screen.queryByText('Bãi xe Trung tâm')).not.toBeInTheDocument();
     // A note is not shown on the card; only the shift details dialog shows it.
     expect(screen.queryByText('Gặp quản lý bãi')).not.toBeInTheDocument();
+  });
+
+  it('keeps the switch enabled and informs the staff when arriving late within the open shift window', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // Fixture shift is 08:00 - 16:00 VN on 2026-11-03 (01:00Z - 09:00Z).
+    vi.setSystemTime(new Date('2026-11-03T01:25:00Z'));
+    const onClock = vi.fn();
+    render(<CurrentShiftCard shift={assignment({ phase: 'Open', attendance: null })} onClock={onClock} />);
+
+    expect(screen.getByText('Ca đã bắt đầu (trễ 25 phút)')).toBeInTheDocument();
+    expect(screen.queryByText(/vẫn có thể/)).not.toBeInTheDocument();
+    const toggle = screen.getByRole('switch', { name: 'Vào ca' });
+    expect(toggle).toBeEnabled();
+    fireEvent.click(toggle);
+    expect(onClock).toHaveBeenCalledWith('clockIn');
   });
 });

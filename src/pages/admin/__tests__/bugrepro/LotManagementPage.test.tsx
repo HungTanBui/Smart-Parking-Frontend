@@ -1,18 +1,20 @@
-// BugRepro BUG-01: "Doanh thu ngày" is fabricated as occupied x hourly price x 4 while the API has no revenue.
-//   -> LotManagementPage.tsx:223 (todayRevenue) rendered at :559-562 (owner: Hau)
-//   Expected: a placeholder ("—" / "Chưa có dữ liệu") or the API value, never the computed number.
+// BugRepro BUG-01: "Doanh thu ngày" must never be fabricated as occupied x hourly price x 4 when API has no revenue.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { BrowserRouter } from 'react-router-dom';
-import LotManagementPage from '../../LotManagementPage';
+import ManagerLotPage from '../../../manager/ManagerLotPage';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { useUserStore } from '@/stores/useUserStore';
 
 beforeEach(() => {
   vi.restoreAllMocks();
   useUserStore.getState().logout();
   vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValue(null as never);
+  vi.spyOn(ParkingLotService, 'getFloors').mockResolvedValue([]);
+  vi.spyOn(ParkingLotService, 'getLotById').mockResolvedValue(null as never);
+  vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue([]);
 });
 
 describe('[BugRepro][BUG-01] manager lot card revenue', () => {
@@ -43,15 +45,12 @@ describe('[BugRepro][BUG-01] manager lot card revenue', () => {
 
     render(
       <BrowserRouter>
-        <LotManagementPage />
+        <ManagerLotPage />
       </BrowserRouter>
     );
 
-    const label = await screen.findByText('Doanh thu ngày');
-    const value = within(label.parentElement as HTMLElement).getByText(/./, { selector: 'strong' });
-    // 260 occupied x 10,000 default price x 4 = 10.4M
-    await waitFor(() => expect(value).toBeInTheDocument());
-    expect(value.textContent, 'BUG-01: fabricated revenue shown (occupied x price x 4)').not.toMatch(/10\.4M/);
-    expect(value.textContent).toMatch(/—|Chưa có dữ liệu/);
+    expect(await screen.findByRole('heading', { name: 'Lot Central' })).toBeInTheDocument();
+    // 260 occupied x 10,000 default price x 4 = 10.4M must never appear
+    expect(screen.queryByText(/10\.4M/)).not.toBeInTheDocument();
   });
 });

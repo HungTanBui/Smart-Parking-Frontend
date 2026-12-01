@@ -17,16 +17,58 @@ import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
 export type BottomNavTab = 'home' | 'find' | 'history' | 'reservations' | 'subscriptions' | 'vehicles' | 'profile' | 'map' | 'checkin' | 'shifts' | 'requests';
 
+type BottomNavIconProps = {
+  size?: number;
+  className?: string;
+  fill?: string;
+  fillOpacity?: number;
+  strokeWidth?: number;
+};
+
+/**
+ * Renders Lucide's outline Home icon when inactive and a solid Facebook-style
+ * silhouette with a carved doorway notch when active (avoiding Lucide's double-path fill overlap).
+ */
+const HomeTabIcon: React.FC<BottomNavIconProps> = ({
+  size = 21,
+  className,
+  fill = 'none',
+  fillOpacity = 0,
+  strokeWidth = 1.85,
+}) => {
+  if (fill === 'none') {
+    return (
+      <Home
+        size={size}
+        className={className}
+        fill={fill}
+        fillOpacity={fillOpacity}
+        strokeWidth={strokeWidth}
+      />
+    );
+  }
+
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={fill}
+      fillOpacity={fillOpacity}
+      stroke="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M9.5 21H5a2 2 0 0 1-2-2v-8.8a2 2 0 0 1 .76-1.56l7-5.5a2 2 0 0 1 2.48 0l7 5.5a2 2 0 0 1 .76 1.56V19a2 2 0 0 1-2 2h-4.5v-6.5a2.5 2.5 0 0 0-5 0V21Z" />
+    </svg>
+  );
+};
+
 export interface BottomNavItem {
   id: BottomNavTab;
   label: string;
-  icon: React.ComponentType<{
-    size?: number;
-    className?: string;
-    fill?: string;
-    fillOpacity?: number;
-    strokeWidth?: number;
-  }>;
+  icon: React.ComponentType<BottomNavIconProps>;
   path: string;
   badge?: string | number;
 }
@@ -84,7 +126,7 @@ export const BottomNavigationBar: React.FC = () => {
         { id: 'requests', label: 'Đơn & lương', icon: FileText, path: '/staff/requests' },
       ]
     : [
-        { id: 'home', label: 'Trang chủ', icon: Home, path: '/' },
+        { id: 'home', label: 'Trang chủ', icon: HomeTabIcon, path: '/' },
         { id: 'find', label: 'Tìm bãi', icon: Compass, path: findPath },
         ...(isUser
           ? [
@@ -132,13 +174,13 @@ export const BottomNavigationBar: React.FC = () => {
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium'
               }`}
             >
-              {/* Icon — fills directly with primary green on active tab, no rounded pill background */}
+              {/* Icon — solid Facebook-style fill on active tab, crisp inner cutouts via CSS */}
               <div className="flex items-center justify-center h-7 transition-colors">
                 <Icon
-                  size={20}
+                  size={21}
                   fill={isActive ? 'currentColor' : 'none'}
-                  fillOpacity={isActive ? 0.22 : 0}
-                  strokeWidth={isActive ? 2.25 : 1.9}
+                  fillOpacity={isActive ? 1 : 0}
+                  strokeWidth={isActive ? 2.15 : 1.85}
                   className="transition-all"
                 />
               </div>
@@ -148,9 +190,9 @@ export const BottomNavigationBar: React.FC = () => {
                 {item.label}
               </span>
 
-              {/* Active top line indicator */}
+              {/* Active top bar indicator (Facebook mobile style) */}
               {isActive && (
-                <span className="absolute top-0 w-8 sm:w-10 h-[2.5px] bg-[var(--primary)] rounded-full" />
+                <span className="absolute top-0 w-10 sm:w-12 h-[3px] bg-current rounded-b-full" />
               )}
             </button>
           );

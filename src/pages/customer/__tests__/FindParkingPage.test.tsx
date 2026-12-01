@@ -380,6 +380,41 @@ describe('FindParkingPage', () => {
     loadLots.mockRestore();
   });
 
+  it('uses ParkingSpotService.getBatchFacilityInfo for initial multi-lot load when available', async () => {
+    const getBatch = vi.fn().mockResolvedValue({
+      'bai-xe-nguyen-hue': {
+        id: '11111111-1111-1111-1111-111111111111',
+        code: 'bai-xe-nguyen-hue',
+        name: 'Bãi xe nhiều tầng A',
+        availableSlots: 22,
+        totalCapacity: 120,
+      },
+      'lot-outdoor': {
+        id: '22222222-2222-2222-2222-222222222222',
+        code: 'lot-outdoor',
+        name: 'Bãi xe ngoài trời B',
+        availableSlots: 77,
+        totalCapacity: 200,
+      },
+    });
+    (ParkingSpotService as unknown as { getBatchFacilityInfo?: typeof getBatch }).getBatchFacilityInfo = getBatch;
+    try {
+      render(
+        <MemoryRouter>
+          <FindParkingPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('77 chỗ trống')).toBeInTheDocument();
+      });
+      expect(getBatch).toHaveBeenCalledTimes(1);
+      expect(ParkingSpotService.getFacilityInfo).not.toHaveBeenCalled();
+    } finally {
+      delete (ParkingSpotService as unknown as { getBatchFacilityInfo?: typeof getBatch }).getBatchFacilityInfo;
+    }
+  });
+
   it('should display green color and exact available spots for available parking lot', async () => {
     mockOutdoorSlots = 68;
     const { container } = render(

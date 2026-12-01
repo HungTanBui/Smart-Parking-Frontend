@@ -1,6 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { LogIn, LogOut, ShieldAlert, ChevronDown } from 'lucide-react';
+import {
+  CalendarClock,
+  ChevronDown,
+  FlaskConical,
+  Lock,
+  LogIn,
+  LogOut,
+  ScanFace,
+  ShieldAlert,
+  SkipForward,
+} from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import UploadZone, { UploadZoneHandle } from '@/components/checkin/UploadZone';
 import ImageResultPair from '@/components/checkin/ImageResultPair';
@@ -12,7 +23,16 @@ import { ReservationLookupPanel } from '@/components/checkin/ReservationLookupPa
 import { GateCameraSimulatorBar } from '@/components/checkin/GateCameraSimulatorBar';
 import { WALK_IN, WalkInTicketDialog } from '@/components/checkin/WalkInTicket';
 import { ExitCodeField, LostTicketDialog, needsExitCode } from '@/components/checkin/ExitCodeCheck';
+import ClockDialog from '@/components/staff/shifts/ClockDialog';
+import StaffShiftGateModal from '@/components/staff/shifts/StaffShiftGateModal';
+import {
+  describeShiftError,
+  formatTime,
+  pendingReviewReasons,
+  vnToday,
+} from '@/components/staff/shifts/shiftFormat';
 import { BookingReservation } from '@/domain/entities/booking.entity';
+import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import {
   checkinService,
   CheckoutPaymentStatus,
@@ -20,9 +40,22 @@ import {
   RecognitionResult,
   RecognitionState,
 } from '@/services/api/checkin.service';
+import { ShiftService } from '@/services/api/shift.service';
 import { useUserStore } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { SignalRService, StaffAssignmentNotification } from '@/services/realtime/signalr.service';
+import { isStaffDemoBypassEnabled, setStaffDemoBypassEnabled } from '@/utils/staffDemoBypass';
+
+const readDemoBypass = isStaffDemoBypassEnabled;
+const writeDemoBypass = setStaffDemoBypassEnabled;
+
+const isCheckedInShift = (shift: ShiftAssignment | null | undefined): boolean =>
+  Boolean(
+    shift &&
+      (shift.phase === 'Working' ||
+        shift.phase === 'MissingClockOut' ||
+        (shift.attendance?.clockInAt && !shift.attendance?.clockOutAt)),
+  );
 
 
 const EMPTY_RESULT: RecognitionResult = {
@@ -168,7 +201,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const laneCheckInRef = useRef<HTMLElement>(null);
   const laneCheckOutRef = useRef<HTMLElement>(null);
 
-  const { role, userId, assignedLots, fetchProfile, fetchAssignedLots } = useUserStore();
+  const { isLoggedIn, role, userId, assignedLots, fetchProfile, fetchAssignedLots } = useUserStore();
   const { activeLotId, setActiveLot } = useParkingLotStore();
 
   const isGateSimulatorEnabled = import.meta.env.PROD
@@ -179,6 +212,100 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const effectiveLotId = (isStaff ? (activeLotId || assignedLots[0]?.id) : activeLotId) || undefined;
   const isStaffWithoutLot = isStaff && (!assignedLots || assignedLots.length === 0);
   const currentLot = assignedLots.find((l) => l.id === effectiveLotId) || assignedLots[0];
+  const shouldEnforceShiftGate = isLoggedIn && isStaff && !isStaffWithoutLot;
+
+  const [demoBypassed, setDemoBypassed] = useState<boolean>(() => readDemoBypass());
+  const [gateModalDismissed, setGateModalDismissed] = useState(false);
+  const [shiftGateTick, setShiftGateTick] = useState(0);
+  const [clockInTarget, setClockInTarget] = useState<ShiftAssignment | null>(null);
+  const [shiftGateState, setShiftGateState] = useState<{
+    checkedKey: string | null;
+    currentShift: ShiftAssignment | null;
+    todayShifts: ShiftAssignment[];
+    error: string | null;
+  }>({
+    checkedKey: null,
+    currentShift: null,
+    todayShifts: [],
+    error: null,
+  });
+
+  const gateKey = shouldEnforceShiftGate && !demoBypassed ? `${userId ?? 'staff'}:${shiftGateTick}` : null;
+  const shiftGateLoading = gateKey !== null && shiftGateState.checkedKey !== gateKey;
+  const hasCheckedInShift =
+    shiftGateState.checkedKey !== null &&
+    (gateKey === null || shiftGateState.checkedKey === gateKey) &&
+    (isCheckedInShift(shiftGateState.currentShift) || shiftGateState.todayShifts.some(isCheckedInShift));
+  const isShiftGateBlocked = shouldEnforceShiftGate && !demoBypassed && !hasCheckedInShift;
+  const isGateModalOpen = isShiftGateBlocked && !gateModalDismissed && !clockInTarget;
+  const openGateShift =
+    shiftGateState.currentShift?.phase === 'Open'
+      ? shiftGateState.currentShift
+      : shiftGateState.todayShifts.find((s) => s.phase === 'Open') ?? null;
+
+  useEffect(() => {
+    if (!gateKey) return;
+    let cancelled = false;
+    const today = vnToday();
+
+    Promise.all([ShiftService.getCurrentShift(), ShiftService.getMyShifts(today, today)])
+      .then(([currentShift, todayShifts]) => {
+        if (cancelled) return;
+        setShiftGateState({
+          checkedKey: gateKey,
+          currentShift,
+          todayShifts,
+          error: null,
+        });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setShiftGateState({
+          checkedKey: gateKey,
+          currentShift: null,
+          todayShifts: [],
+          error: describeShiftError(error, 'Không tải được trạng thái ca làm hôm nay.').message,
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [gateKey]);
+
+  const handleDemoBypass = () => {
+    writeDemoBypass(true);
+    setDemoBypassed(true);
+    setGateModalDismissed(false);
+    toast.info('Đã bỏ qua kiểm tra check-in ca làm (Chế độ Demo).');
+  };
+
+  const handleReenableShiftGate = () => {
+    writeDemoBypass(false);
+    setDemoBypassed(false);
+    setGateModalDismissed(false);
+    setShiftGateTick((tick) => tick + 1);
+  };
+
+  const handleGateClockInDone = (result: ShiftAssignment) => {
+    const reasons = pendingReviewReasons(result, 'clockIn');
+    const base = `Đã vào ca lúc ${formatTime(result.attendance?.clockInAt)}.`;
+    const message =
+      result.attendance?.reviewStatus === 'PendingReview'
+        ? `${base} Chờ quản lý duyệt${reasons.length > 0 ? ` (${reasons.join('; ')})` : ''}.`
+        : `${base} Bạn có thể bắt đầu soát vé.`;
+    toast.success(message);
+    setClockInTarget(null);
+    setShiftGateState((prev) => ({
+      ...prev,
+      checkedKey: gateKey ?? prev.checkedKey,
+      currentShift: result,
+      todayShifts: prev.todayShifts.some((s) => s.id === result.id)
+        ? prev.todayShifts.map((s) => (s.id === result.id ? result : s))
+        : [result, ...prev.todayShifts],
+      error: null,
+    }));
+  };
 
   const [isLotMenuOpen, setIsLotMenuOpen] = useState(false);
   const lotMenuRef = useRef<HTMLDivElement>(null);
@@ -1174,7 +1301,10 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       {/* Giữ Header SPACEIN chung của hệ thống */}
       <LotDetailHeader activeTab="home" />
 
-      <main className="flex-1 min-h-0 w-full px-2.5 sm:px-4 py-2 sm:py-2.5 pb-20 md:pb-2.5 flex flex-col gap-2 sm:gap-2.5">
+      <main
+        aria-hidden={isGateModalOpen || undefined}
+        className="flex-1 min-h-0 w-full px-2.5 sm:px-4 py-2 sm:py-2.5 pb-20 md:pb-2.5 flex flex-col gap-2 sm:gap-2.5"
+      >
         {isStaffWithoutLot ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-xl m-2 sm:m-4 shadow-sm animate-in fade-in duration-200">
             <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4 shadow-xs">
@@ -1187,69 +1317,158 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           </div>
         ) : (
           <>
-            {/* Tên bãi xe hiển thị ở trên đầu tab Soát vé */}
-            {currentLot && (
-              <div className="flex items-center justify-between px-1 py-0.5 shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[var(--text-muted)]">Bãi trực:</span>
-                  <div className="flex items-center gap-2 px-3 py-1 rounded-xl border border-[var(--text-muted)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-main)]">
-                    <span className="text-xs sm:text-sm font-bold tracking-tight">{currentLot.name}</span>
+            {isShiftGateBlocked && gateModalDismissed && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2.5 text-xs shadow-xs"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--status-warning-border)] bg-[var(--bg-surface)] text-[var(--status-res-text)]"
+                    aria-hidden="true"
+                  >
+                    <Lock className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-bold text-[var(--text-main)]">
+                      Trang soát vé đang bị vô hiệu hóa
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Hãy check-in vào ca làm để mở khóa thao tác soát vé. Bạn vẫn có thể chuyển tab hoặc đăng xuất trên thanh điều hướng.
+                    </p>
                   </div>
                 </div>
-
-                {assignedLots && assignedLots.length > 1 && (
-                  <div className="relative" ref={lotMenuRef}>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {openGateShift ? (
                     <button
                       type="button"
-                      onClick={() => setIsLotMenuOpen(!isLotMenuOpen)}
-                      aria-haspopup="menu"
-                      aria-expanded={isLotMenuOpen}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-                      title="Chọn bãi xe trực ca"
+                      onClick={() => setClockInTarget(openGateShift)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-bold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-hover)] shadow-xs"
                     >
-                      <span>Đổi bãi trực</span>
-                      <ChevronDown size={13} className={`transition-transform ${isLotMenuOpen ? 'rotate-180' : ''}`} />
+                      <ScanFace className="size-3.5" aria-hidden="true" />
+                      Check-in
                     </button>
-                    {isLotMenuOpen && (
-                      <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1">
-                        <div className="px-2 py-1 text-[11px] font-semibold text-[var(--text-muted)] border-b border-[var(--border-main)] mb-1">
-                          Chọn bãi trực ca ({assignedLots.length})
-                        </div>
-                        {assignedLots.map((lot) => (
-                          <button
-                            key={lot.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveLot(lot);
-                              setIsLotMenuOpen(false);
-                            }}
-                            className={`w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${lot.id === effectiveLotId
-                              ? 'bg-[var(--primary)]/10 text-[var(--primary)] font-bold'
-                              : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
-                              }`}
-                          >
-                            <span className="truncate">{lot.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
+                  ) : (
+                    <Link
+                      to="/staff/shifts"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-bold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-hover)] shadow-xs"
+                    >
+                      <ScanFace className="size-3.5" aria-hidden="true" />
+                      Check-in
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setGateModalDismissed(false)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-main)] transition-colors hover:bg-[var(--bg-surface-hover)]"
+                  >
+                    <CalendarClock className="size-3.5 text-[var(--primary)]" aria-hidden="true" />
+                    Xem thông báo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDemoBypass}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-[var(--status-res-text)] transition-colors hover:bg-[var(--bg-surface-2)]"
+                  >
+                    <SkipForward className="size-3.5" aria-hidden="true" />
+                    Bỏ qua (Demo)
+                  </button>
+                </div>
               </div>
             )}
-            <ReservationLookupPanel lotId={effectiveLotId} onUseForCheckIn={handleUseBookingForCheckIn} />
-            {isGateSimulatorEnabled && (
-              <GateCameraSimulatorBar
-                lotId={effectiveLotId}
-                lotName={currentLot?.name}
-                activePlatesInLot={Array.from(activePlatesInLot)}
-                refreshTrigger={simulatorRefreshTick}
-                isBusyIn={checkInState === 'processing' || submittingIn}
-                isBusyOut={checkOutState === 'processing' || submittingOut}
-                onSimulateCheckInFile={handleUploadCheckIn}
-                onSimulateCheckOutFile={handleUploadCheckOut}
-              />
+
+            {shouldEnforceShiftGate && demoBypassed && !hasCheckedInShift && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-xs"
+              >
+                <div className="flex items-center gap-2 text-[var(--text-main)]">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--status-res-text)]">
+                    <FlaskConical className="size-3" aria-hidden="true" />
+                    DEMO
+                  </span>
+                  <span>
+                    Đang sử dụng trang soát vé ở chế độ Demo (bỏ qua kiểm tra check-in ca làm).
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleReenableShiftGate}
+                  className="cursor-pointer rounded-lg border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--status-res-text)] transition-colors hover:bg-[var(--bg-surface-2)]"
+                >
+                  Bật lại kiểm tra ca
+                </button>
+              </div>
             )}
+
+            <div
+              aria-disabled={isShiftGateBlocked || undefined}
+              data-testid="ticket-gate-workspace"
+              className={`flex flex-col gap-2 sm:gap-2.5 flex-1 min-h-0 ${
+                isShiftGateBlocked ? 'pointer-events-none select-none opacity-40' : ''
+              }`}
+            >
+              {currentLot && (
+                <div className="flex items-center justify-between px-1 py-0.5 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-[var(--text-muted)]">Bãi trực:</span>
+                    <div className="flex items-center gap-2 px-3 py-1 rounded-xl border border-[var(--text-muted)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-main)]">
+                      <span className="text-xs sm:text-sm font-bold tracking-tight">{currentLot.name}</span>
+                    </div>
+                  </div>
+                  {assignedLots && assignedLots.length > 1 && (
+                    <div className="relative" ref={lotMenuRef}>
+                      <button
+                        type="button"
+                        onClick={() => setIsLotMenuOpen(!isLotMenuOpen)}
+                        aria-haspopup="menu"
+                        aria-expanded={isLotMenuOpen}
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                        title="Chọn bãi xe trực ca"
+                      >
+                        <span>Đổi bãi trực</span>
+                        <ChevronDown size={13} className={`transition-transform ${isLotMenuOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {isLotMenuOpen && (
+                        <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1">
+                          <div className="px-2 py-1 text-[11px] font-semibold text-[var(--text-muted)] border-b border-[var(--border-main)] mb-1">
+                            Chọn bãi trực ca ({assignedLots.length})
+                          </div>
+                          {assignedLots.map((lot) => (
+                            <button
+                              key={lot.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveLot(lot);
+                                setIsLotMenuOpen(false);
+                              }}
+                              className={`w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${lot.id === effectiveLotId
+                                ? 'bg-[var(--primary)]/10 text-[var(--primary)] font-bold'
+                                : 'text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)]'
+                                }`}
+                            >
+                              <span className="truncate">{lot.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              <ReservationLookupPanel lotId={effectiveLotId} onUseForCheckIn={handleUseBookingForCheckIn} />
+              {isGateSimulatorEnabled && (
+                <GateCameraSimulatorBar
+                  lotId={effectiveLotId}
+                  lotName={currentLot?.name}
+                  activePlatesInLot={Array.from(activePlatesInLot)}
+                  refreshTrigger={simulatorRefreshTick}
+                  isBusyIn={checkInState === 'processing' || submittingIn}
+                  isBusyOut={checkOutState === 'processing' || submittingOut}
+                  onSimulateCheckInFile={handleUploadCheckIn}
+                  onSimulateCheckOutFile={handleUploadCheckOut}
+                />
+              )}
             {/* Thanh chuyển nhanh giữa 2 làn trên thiết bị di động / máy tính bảng (< lg) */}
             <div className="flex lg:hidden items-center justify-center gap-2 p-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-main)] shrink-0 shadow-xs">
               <button
@@ -1458,6 +1677,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                 </div>
               </section>
             </div>
+            </div>
           </>
         )}
       </main>
@@ -1517,6 +1737,26 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
             handleConfirmCheckOut(true, lostTicketReasonRef.current, lostTicketDocumentIdsRef.current)
           }
           onClose={() => setPlateMismatchPrompt(false)}
+        />
+      )}
+      {isGateModalOpen && (
+        <StaffShiftGateModal
+          loading={shiftGateLoading}
+          error={shiftGateState.error}
+          currentShift={shiftGateState.currentShift}
+          todayShifts={shiftGateState.todayShifts}
+          onRetry={() => setShiftGateTick((tick) => tick + 1)}
+          onStartCheckIn={(shift) => setClockInTarget(shift)}
+          onDemoBypass={handleDemoBypass}
+          onClose={() => setGateModalDismissed(true)}
+        />
+      )}
+      {clockInTarget && (
+        <ClockDialog
+          assignment={clockInTarget}
+          action="clockIn"
+          onClose={() => setClockInTarget(null)}
+          onDone={handleGateClockInDone}
         />
       )}
     </div>

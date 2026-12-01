@@ -116,6 +116,9 @@ export interface ParkingLotListParams {
 const _publicFloorsCache = new Map<string, { data: ParkingFloor[]; cachedAt: number }>();
 const _inFlightPublicFloors = new Map<string, Promise<ParkingFloor[]>>();
 const PUBLIC_FLOORS_TTL_MS = import.meta.env.MODE === 'test' ? 0 : 5 * 60_000;
+const _currentPricingCache = new Map<string, { data: LotPricingPolicy | null; cachedAt: number }>();
+const _inFlightPricing = new Map<string, Promise<LotPricingPolicy | null>>();
+const PRICING_CACHE_TTL_MS = import.meta.env.MODE === 'test' ? 0 : 60_000;
 
 export class ParkingLotService {
   // ==========================================
@@ -680,8 +683,37 @@ export class ParkingLotService {
           return null;
         }
       }
-      const res = await parkingApiClient.get<LotPricingPolicy>(`/parking-lots/${targetId}/pricing`);
-      return res.data || null;
+      const cacheKey = targetId.toLowerCase();
+      if (PRICING_CACHE_TTL_MS > 0) {
+        const cached = _currentPricingCache.get(cacheKey);
+        if (cached && Date.now() - cached.cachedAt < PRICING_CACHE_TTL_MS) {
+          return cached.data;
+        }
+      }
+
+      const existing = _inFlightPricing.get(cacheKey);
+      if (existing) {
+        return existing;
+      }
+
+      const pending = (async () => {
+        try {
+          const res = await parkingApiClient.get<LotPricingPolicy>(`/parking-lots/${targetId}/pricing`);
+          const data = res.data || null;
+          if (PRICING_CACHE_TTL_MS > 0) {
+            _currentPricingCache.set(cacheKey, { data, cachedAt: Date.now() });
+          }
+          return data;
+        } catch (err) {
+          console.warn(`[ParkingLotService] getCurrentPricing(${lotId}) error:`, err);
+          return null;
+        }
+      })().finally(() => {
+        _inFlightPricing.delete(cacheKey);
+      });
+
+      _inFlightPricing.set(cacheKey, pending);
+      return pending;
     } catch (err) {
       console.warn(`[ParkingLotService] getCurrentPricing(${lotId}) error:`, err);
       return null;
@@ -721,6 +753,7 @@ export class ParkingLotService {
    */
   static async updatePricing(lotId: string, data: UpdatePricingRequest): Promise<LotPricingPolicy | null> {
     const res = await parkingApiClient.put<LotPricingPolicy>(`${MANAGER_LOTS}/${lotId}/pricing`, data);
+    _currentPricingCache.delete(lotId.trim().toLowerCase());
     return res.data || null;
   }
 

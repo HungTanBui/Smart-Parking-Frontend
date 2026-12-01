@@ -3,6 +3,8 @@ import {
   addDays,
   attendanceHistoryRange,
   describeShiftError,
+  evaluateClockInTiming,
+  evaluateClockOutTiming,
   formatDate,
   formatDateTime,
   formatMinutes,
@@ -305,5 +307,68 @@ describe('describeShiftError', () => {
     expect(describeShiftError(new Error(''), 'fallback')).toEqual({ message: 'fallback' });
     expect(describeShiftError('oops', 'fallback')).toEqual({ message: 'fallback' });
     expect(describeShiftError(undefined, 'fallback')).toEqual({ message: 'fallback' });
+  });
+});
+
+describe('evaluateClockInTiming', () => {
+  const startsAt = '2026-11-04T01:00:00Z'; // 08:00 VN
+
+  it('reports onTime within the starting minute', () => {
+    expect(evaluateClockInTiming(startsAt, Date.parse('2026-11-04T01:00:45Z'))).toEqual({
+      kind: 'onTime',
+      minutes: 0,
+      message: null,
+    });
+  });
+
+  it('reports early minutes when arriving before the shift start minute', () => {
+    expect(evaluateClockInTiming(startsAt, Date.parse('2026-11-04T00:50:15Z'))).toEqual({
+      kind: 'early',
+      minutes: 10,
+      message: 'Bạn đã đến sớm 10 phút',
+    });
+  });
+
+  it('reports late minutes when arriving after the shift start minute', () => {
+    expect(evaluateClockInTiming(startsAt, Date.parse('2026-11-04T01:12:00Z'))).toEqual({
+      kind: 'late',
+      minutes: 12,
+      message: 'Bạn đã đến trễ 12 phút',
+    });
+  });
+
+  it('falls back to onTime for invalid timestamps', () => {
+    expect(evaluateClockInTiming('invalid', Date.now())).toEqual({
+      kind: 'onTime',
+      minutes: 0,
+      message: null,
+    });
+  });
+});
+
+describe('evaluateClockOutTiming', () => {
+  const endsAt = '2026-11-04T09:00:00Z'; // 16:00 VN
+
+  it('reports onTime, early, after and invalid states', () => {
+    expect(evaluateClockOutTiming(endsAt, Date.parse('2026-11-04T09:00:10Z'))).toEqual({
+      kind: 'onTime',
+      minutes: 0,
+      message: null,
+    });
+    expect(evaluateClockOutTiming(endsAt, Date.parse('2026-11-04T08:45:00Z'))).toEqual({
+      kind: 'early',
+      minutes: 15,
+      message: 'Bạn đang kết thúc ca sớm 15 phút',
+    });
+    expect(evaluateClockOutTiming(endsAt, Date.parse('2026-11-04T09:20:00Z'))).toEqual({
+      kind: 'after',
+      minutes: 20,
+      message: 'Đã qua giờ kết thúc ca 20 phút',
+    });
+    expect(evaluateClockOutTiming('invalid', Date.now())).toEqual({
+      kind: 'onTime',
+      minutes: 0,
+      message: null,
+    });
   });
 });

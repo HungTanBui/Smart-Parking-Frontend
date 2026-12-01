@@ -108,8 +108,29 @@ export interface ParkingFacilityInfoDto {
   reviewCount?: number;
 }
 
+const FACILITY_CACHE_TTL_MS = import.meta.env.MODE === 'test' ? 0 : 15_000;
+
 export class ParkingSpotService {
   private static inFlightFacilityRequests = new Map<string, Promise<ParkingFacilityInfoDto | null>>();
+  private static inFlightBatchRequests = new Map<string, Promise<Record<string, ParkingFacilityInfoDto>>>();
+  private static facilityCache = new Map<string, { data: ParkingFacilityInfoDto; cachedAt: number }>();
+
+  /** Xóa cache tạm thời của facility-info (dùng khi có cập nhật cưỡng bức hoặc kiểm thử). */
+  static clearFacilityCache(lotId?: string): void {
+    if (!lotId) {
+      this.facilityCache.clear();
+      return;
+    }
+    this.facilityCache.delete(lotId.trim().toLowerCase());
+  }
+
+  private static cacheFacilityInfo(requestedKey: string, info: ParkingFacilityInfoDto): void {
+    if (FACILITY_CACHE_TTL_MS <= 0) return;
+    const entry = { data: info, cachedAt: Date.now() };
+    if (requestedKey) this.facilityCache.set(requestedKey, entry);
+    if (info.code) this.facilityCache.set(info.code.trim().toLowerCase(), entry);
+    if (info.id) this.facilityCache.set(info.id.trim().toLowerCase(), entry);
+  }
 
   static async getSlots(floorNumber?: number | null, lotId?: string | null): Promise<ParkingSlotApiDto[]> {
     try {
@@ -135,8 +156,18 @@ export class ParkingSpotService {
     }
   }
 
-  static async getFacilityInfo(lotId?: string | null): Promise<ParkingFacilityInfoDto | null> {
+  static async getFacilityInfo(
+    lotId?: string | null,
+    options?: { bypassCache?: boolean }
+  ): Promise<ParkingFacilityInfoDto | null> {
     const key = (lotId ?? '').trim().toLowerCase();
+    if (!options?.bypassCache && FACILITY_CACHE_TTL_MS > 0) {
+      const cached = this.facilityCache.get(key);
+      if (cached && Date.now() - cached.cachedAt < FACILITY_CACHE_TTL_MS) {
+        return cached.data;
+      }
+    }
+
     const existing = this.inFlightFacilityRequests.get(key);
     if (existing) {
       return existing;
@@ -149,7 +180,11 @@ export class ParkingSpotService {
         const res = await fetch(url);
         if (!res.ok) return null;
         const json = await res.json();
-        return json.data || null;
+        const data: ParkingFacilityInfoDto | null = json.data || null;
+        if (data) {
+          this.cacheFacilityInfo(key, data);
+        }
+        return data;
       } catch (err) {
         console.warn('[ParkingSpotService] Lỗi khi tải thông tin bãi đỗ xe:', err);
         return null;
@@ -160,6 +195,98 @@ export class ParkingSpotService {
 
     this.inFlightFacilityRequests.set(key, pending);
     return pending;
+  }
+
+  /** Tải thông tin tổng quan cho nhiều bãi đỗ xe trong 1 request gộp, tự fallback nếu cần. */
+  static async getBatchFacilityInfo(
+    lotIds: string[],
+    options?: { bypassCache?: boolean }
+  ): Promise<Record<string, ParkingFacilityInfoDto>> {
+    const normalizedKeys: string[] = [];
+    const seen = new Set<string>();
+    for (const id of lotIds) {
+      const trimmed = (id ?? '').trim();
+      const lower = trimmed.toLowerCase();
+      if (lower && !seen.has(lower)) {
+        seen.add(lower);
+        normalizedKeys.push(trimmed);
+      }
+    }
+    if (normalizedKeys.length === 0) return {};
+
+    const result: Record<string, ParkingFacilityInfoDto> = {};
+    const missing: string[] = [];
+
+    if (!options?.bypassCache && FACILITY_CACHE_TTL_MS > 0) {
+      const now = Date.now();
+      for (const raw of normalizedKeys) {
+        const cached = this.facilityCache.get(raw.toLowerCase());
+        if (cached && now - cached.cachedAt < FACILITY_CACHE_TTL_MS) {
+          result[raw] = cached.data;
+        } else {
+          missing.push(raw);
+        }
+      }
+    } else {
+      missing.push(...normalizedKeys);
+    }
+
+    if (missing.length === 0) return result;
+
+    const batchKey = `${options?.bypassCache ? 'fresh:' : ''}${missing.map((m) => m.toLowerCase()).sort().join(',')}`;
+    let pending = this.inFlightBatchRequests.get(batchKey);
+    if (!pending) {
+      pending = (async () => {
+        const fetchedMap: Record<string, ParkingFacilityInfoDto> = {};
+        try {
+          const url = `${PARKING_API_URL}/slots/facility-info/batch?lotIds=${encodeURIComponent(missing.join(','))}`;
+          const res = await fetch(url);
+          if (res.ok) {
+            const json = await res.json();
+            const list: ParkingFacilityInfoDto[] = Array.isArray(json?.data) ? json.data : [];
+            const byLookup = new Map<string, ParkingFacilityInfoDto>();
+            for (const item of list) {
+              if (!item) continue;
+              if (item.id) byLookup.set(item.id.trim().toLowerCase(), item);
+              if (item.code) {
+                const codeKey = item.code.trim().toLowerCase();
+                byLookup.set(codeKey, item);
+                if (codeKey === 'bai-xe-nguyen-hue') {
+                  byLookup.set('lot-central', item);
+                  byLookup.set('central', item);
+                }
+              }
+            }
+            for (const reqKey of missing) {
+              const matched = byLookup.get(reqKey.toLowerCase());
+              if (matched) {
+                this.cacheFacilityInfo(reqKey.toLowerCase(), matched);
+                fetchedMap[reqKey] = matched;
+              }
+            }
+            return fetchedMap;
+          }
+        } catch (err) {
+          console.warn('[ParkingSpotService] Batch facility-info unavailable, falling back:', err);
+        }
+
+        const fallbackResults = await Promise.allSettled(
+          missing.map(async (id) => [id, await this.getFacilityInfo(id, options)] as const)
+        );
+        for (const entry of fallbackResults) {
+          if (entry.status === 'fulfilled' && entry.value[1]) {
+            fetchedMap[entry.value[0]] = entry.value[1];
+          }
+        }
+        return fetchedMap;
+      })().finally(() => {
+        this.inFlightBatchRequests.delete(batchKey);
+      });
+      this.inFlightBatchRequests.set(batchKey, pending);
+    }
+
+    const fetched = await pending;
+    return { ...result, ...fetched };
   }
 
   static async updateSlotStatus(
