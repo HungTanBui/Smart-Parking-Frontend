@@ -47,6 +47,10 @@ const openDialog = (props: Partial<React.ComponentProps<typeof ClockDialog>> = {
   return { onClose, onDone, view, dialog: screen.getByRole('dialog') };
 };
 
+const confirmShiftStep = (dialog: HTMLElement) => {
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
+};
+
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -74,9 +78,69 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('ClockDialog – confirming shift time', () => {
+  it('shows the scheduled hours and "Đúng giờ vào ca" when arriving on time, then proceeds to face capture on Xác nhận', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-03T01:00:20Z')); // 08:00 VN
+    const { dialog } = openDialog();
+
+    expect(within(dialog).getByText('Giờ ca đã sắp xếp')).toBeInTheDocument();
+    expect(within(dialog).getByText('08:00 – 16:00')).toBeInTheDocument();
+    expect(within(dialog).getByText('Đúng giờ vào ca')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/đến sớm|đến trễ/i)).not.toBeInTheDocument();
+    expect(ShiftService.getFaceChallenge).not.toHaveBeenCalled();
+
+    vi.useRealTimers();
+    confirmShiftStep(dialog);
+    expect(await within(dialog).findByText('Chụp khuôn mặt để vào ca')).toBeInTheDocument();
+    expect(ShiftService.getFaceChallenge).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows scheduled hours plus "Bạn đã đến sớm X phút" when arriving early', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-03T00:50:00Z')); // 07:50 VN (10 min early)
+    const { dialog } = openDialog();
+
+    expect(within(dialog).getByText('08:00 – 16:00')).toBeInTheDocument();
+    expect(within(dialog).getByText('07:50')).toBeInTheDocument();
+    expect(within(dialog).getByText('Bạn đã đến sớm 10 phút')).toBeInTheDocument();
+  });
+
+  it('shows scheduled hours plus "Bạn đã đến trễ X phút" when arriving late', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-03T01:12:00Z')); // 08:12 VN (12 min late)
+    const { dialog } = openDialog();
+
+    expect(within(dialog).getByText('08:00 – 16:00')).toBeInTheDocument();
+    expect(within(dialog).getByText('08:12')).toBeInTheDocument();
+    expect(within(dialog).getByText('Bạn đã đến trễ 12 phút')).toBeInTheDocument();
+  });
+
+  it('cancels on Huỷ in the confirm step without requesting a face challenge', () => {
+    const { dialog, onClose } = openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Huỷ' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(ShiftService.getFaceChallenge).not.toHaveBeenCalled();
+  });
+
+  it('shows early clock-out info before confirming clock-out', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-03T08:45:00Z')); // 15:45 VN (15 min early vs 16:00)
+    const { dialog } = openDialog({
+      assignment: assignment({ phase: 'Working', attendance: attendance({ clockOutAt: null }) }),
+      action: 'clockOut',
+    });
+
+    expect(within(dialog).getByRole('heading', { name: 'Kết thúc ca' })).toBeInTheDocument();
+    expect(within(dialog).getByText('08:00 – 16:00')).toBeInTheDocument();
+    expect(within(dialog).getByText('Bạn đang kết thúc ca sớm 15 phút')).toBeInTheDocument();
+  });
+});
+
 describe('ClockDialog – preparing', () => {
   it('shows the shift and asks for a face challenge before the camera opens', async () => {
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
     expect(within(dialog).getByRole('heading', { name: 'Vào ca' })).toBeInTheDocument();
     expect(within(dialog).getByText('Ca sáng · Bãi xe Trung tâm')).toBeInTheDocument();
     expect(await within(dialog).findByText('Chụp khuôn mặt để vào ca')).toBeInTheDocument();
@@ -88,6 +152,7 @@ describe('ClockDialog – preparing', () => {
       assignment: assignment({ phase: 'Working', lotName: null, attendance: attendance({ clockOutAt: null }) }),
       action: 'clockOut',
     });
+    confirmShiftStep(dialog);
     expect(within(dialog).getByRole('heading', { name: 'Kết thúc ca' })).toBeInTheDocument();
     expect(within(dialog).getByText('Ca sáng · Bãi trực')).toBeInTheDocument();
     expect(await within(dialog).findByText('Chụp khuôn mặt để kết thúc ca')).toBeInTheDocument();
@@ -98,6 +163,7 @@ describe('ClockDialog – preparing', () => {
       .mockRejectedValueOnce(new ApiError('Máy chủ bận.', 503))
       .mockResolvedValueOnce('turnRight');
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Máy chủ bận.');
     expect(within(dialog).queryByText(/thử thách khuôn mặt/)).not.toBeInTheDocument();
@@ -110,6 +176,7 @@ describe('ClockDialog – preparing', () => {
   it('uses the fallback message for a challenge failure without a message', async () => {
     vi.spyOn(ShiftService, 'getFaceChallenge').mockRejectedValue(new Error(''));
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Không lấy được thử thách khuôn mặt.');
   });
 });
@@ -122,6 +189,7 @@ describe('ClockDialog – location', () => {
       value: { getCurrentPosition: getPosition },
     });
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     await within(dialog).findByText('Chụp khuôn mặt để vào ca');
     expect(getPosition).not.toHaveBeenCalled();
@@ -142,6 +210,7 @@ describe('ClockDialog – location', () => {
     });
     const clockIn = vi.spyOn(ShiftService, 'clockIn').mockResolvedValue(assignment({ phase: 'Working' }));
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     expect(within(dialog).getByText('Đang hỏi vị trí…')).toBeInTheDocument();
     answer!({ coords: { latitude: 10.77691, longitude: 106.70092 } } as GeolocationPosition);
@@ -164,6 +233,7 @@ describe('ClockDialog – location', () => {
     });
     const clockIn = vi.spyOn(ShiftService, 'clockIn').mockResolvedValue(assignment({ phase: 'Working' }));
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     expect(await within(dialog).findByRole('status')).toHaveTextContent(/Không lấy được vị trí/);
     await waitFor(() => expect(clockIn).toHaveBeenCalledTimes(1), { timeout: 8000 });
@@ -177,7 +247,8 @@ describe('ClockDialog – sending', () => {
   it('sends the challenge and the captured frames, then reports the result', async () => {
     const result = assignment({ phase: 'Working', attendance: attendance({ clockOutAt: null }) });
     const clockIn = vi.spyOn(ShiftService, 'clockIn').mockResolvedValue(result);
-    const { onDone } = openDialog();
+    const { dialog, onDone } = openDialog();
+    confirmShiftStep(dialog);
 
     await waitFor(() => expect(clockIn).toHaveBeenCalledTimes(1), { timeout: 8000 });
     const [assignmentId, body] = clockIn.mock.calls[0];
@@ -196,10 +267,11 @@ describe('ClockDialog – sending', () => {
     const result = assignment({ phase: 'Finished' });
     const clockOut = vi.spyOn(ShiftService, 'clockOut').mockResolvedValue(result);
     const clockIn = vi.spyOn(ShiftService, 'clockIn');
-    const { onDone } = openDialog({
+    const { dialog, onDone } = openDialog({
       assignment: assignment({ phase: 'Working', attendance: attendance({ clockOutAt: null }) }),
       action: 'clockOut',
     });
+    confirmShiftStep(dialog);
 
     await waitFor(() => expect(clockOut).toHaveBeenCalledTimes(1), { timeout: 8000 });
     expect(clockOut.mock.calls[0][0]).toBe('asg-1');
@@ -216,6 +288,7 @@ describe('ClockDialog – sending', () => {
       )
       .mockResolvedValueOnce(assignment({ phase: 'Working' }));
     const { dialog, onDone } = openDialog();
+    confirmShiftStep(dialog);
 
     const alert = await within(dialog).findByRole('alert', undefined, { timeout: 8000 });
     expect(alert).toHaveTextContent('Dịch vụ khuôn mặt đang bảo trì.');
@@ -239,6 +312,7 @@ describe('ClockDialog – sending', () => {
       new ApiError('Đã quá giờ vào ca.', 400, undefined, 'ATTENDANCE_OUTSIDE_WINDOW'),
     );
     const { dialog, onClose } = openDialog();
+    confirmShiftStep(dialog);
 
     const alert = await within(dialog).findByRole('alert', undefined, { timeout: 8000 });
     expect(alert).toHaveTextContent('Đã quá giờ vào ca.');
@@ -255,6 +329,7 @@ describe('ClockDialog – sending', () => {
   it('shows a generic message when the server returns no result', async () => {
     vi.spyOn(ShiftService, 'clockIn').mockResolvedValue(null);
     const { dialog, onDone } = openDialog();
+    confirmShiftStep(dialog);
 
     expect(await within(dialog).findByRole('alert', undefined, { timeout: 8000 })).toHaveTextContent(
       'Máy chủ không trả về kết quả chấm công.',
@@ -265,6 +340,7 @@ describe('ClockDialog – sending', () => {
   it('shows a generic message for a network failure', async () => {
     vi.spyOn(ShiftService, 'clockIn').mockRejectedValue(new TypeError('Failed to fetch'));
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
     expect(await within(dialog).findByRole('alert', undefined, { timeout: 8000 })).toHaveTextContent('Failed to fetch');
   });
 });
@@ -272,6 +348,7 @@ describe('ClockDialog – sending', () => {
 describe('ClockDialog – closing', () => {
   it('closes from the close button, Escape and the backdrop', async () => {
     const { onClose, dialog } = openDialog();
+    confirmShiftStep(dialog);
     await within(dialog).findByText('Chụp khuôn mặt để vào ca');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
@@ -288,6 +365,7 @@ describe('ClockDialog – closing', () => {
   it('does not close on Escape while the result is being sent', async () => {
     vi.spyOn(ShiftService, 'clockIn').mockImplementation(() => new Promise(() => undefined));
     const { onClose, dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     expect(
       await within(dialog).findByText('Đang gửi kết quả chấm công…', undefined, { timeout: 8000 }),
@@ -301,6 +379,7 @@ describe('ClockDialog – closing', () => {
 
   it('closes from the capture camera Huỷ button', async () => {
     const { onClose, dialog } = openDialog();
+    confirmShiftStep(dialog);
     await within(dialog).findByText('Chụp khuôn mặt để vào ca');
     // Stop the capture loop before it finishes so the dialog stays on the camera step.
     poseQueue = [];
@@ -322,6 +401,7 @@ describe('ClockDialog – camera', () => {
       value: { getUserMedia },
     });
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     expect(await within(dialog).findByRole('alert', undefined, { timeout: 8000 })).toHaveTextContent('Camera bị chiếm');
     expect(within(dialog).getByText('Không mở được camera – thử lại')).toBeInTheDocument();
@@ -335,6 +415,7 @@ describe('ClockDialog – camera', () => {
   it('explains a face-check failure after repeated errors', async () => {
     vi.spyOn(ShiftService, 'checkFacePose').mockRejectedValue(new ApiError('Vision sập.', 500));
     const { dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     expect(await within(dialog).findByRole('alert', undefined, { timeout: 8000 })).toHaveTextContent('Vision sập.');
     expect(within(dialog).getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
@@ -345,6 +426,7 @@ describe('ClockDialog – camera', () => {
     vi.spyOn(ShiftService, 'checkFacePose').mockImplementation(() => new Promise((resolve) => (resolvePose = resolve)));
     const clockIn = vi.spyOn(ShiftService, 'clockIn');
     const { dialog, view } = openDialog();
+    confirmShiftStep(dialog);
 
     await within(dialog).findByText('Đang mở camera…', undefined, { timeout: 8000 });
     expect(stopTrack).not.toHaveBeenCalled();
@@ -366,6 +448,7 @@ describe('ClockDialog – unmounted while preparing', () => {
       () => new Promise((resolve) => (resolveChallenge = resolve)),
     );
     const { dialog, view } = openDialog();
+    confirmShiftStep(dialog);
     expect(within(dialog).getByText('Đang chuẩn bị camera và thử thách…')).toBeInTheDocument();
 
     view.unmount();
@@ -380,6 +463,7 @@ describe('ClockDialog – unmounted while preparing', () => {
       () => new Promise((_resolve, reject) => (rejectChallenge = reject)),
     );
     const { dialog, view } = openDialog();
+    confirmShiftStep(dialog);
     expect(within(dialog).getByText('Đang chuẩn bị camera và thử thách…')).toBeInTheDocument();
 
     view.unmount();
@@ -397,7 +481,8 @@ describe('ClockDialog – challenge types', () => {
     vi.spyOn(ShiftService, 'getFaceChallenge').mockResolvedValue(challenge);
     poseQueue = [NO_FACE, FRONTAL(0), FRONTAL(0.01), FRONTAL(0.02), TURNED(turnedYaw), TURNED(turnedYaw + 0.01)];
     const clockIn = vi.spyOn(ShiftService, 'clockIn').mockResolvedValue(assignment({ phase: 'Working' }));
-    openDialog();
+    const { dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     await waitFor(() => expect(clockIn).toHaveBeenCalledTimes(1), { timeout: 8000 });
     expect(clockIn.mock.calls[0][1]?.challenge).toBe(challenge);
@@ -406,7 +491,8 @@ describe('ClockDialog – challenge types', () => {
   it('keeps the frames of the best straight pose and the two turned poses', async () => {
     poseQueue = [FRONTAL(0.1), FRONTAL(0.02), FRONTAL(0.08), TURNED(0.35), TURNED(0.36)];
     const clockIn = vi.spyOn(ShiftService, 'clockIn').mockResolvedValue(assignment({ phase: 'Working' }));
-    openDialog();
+    const { dialog } = openDialog();
+    confirmShiftStep(dialog);
 
     await waitFor(() => expect(clockIn).toHaveBeenCalledTimes(1), { timeout: 8000 });
     expect(clockIn.mock.calls[0][1]?.faceImages).toHaveLength(3);

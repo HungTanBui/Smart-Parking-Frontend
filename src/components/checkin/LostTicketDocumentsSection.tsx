@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Clock, FileImage, RefreshCw, X, ZoomIn } from 'lucide-react';
+import { ApiError } from '@/services/api/apiClient';
 import {
   checkinService,
   type LostTicketDocumentItem,
@@ -105,6 +106,10 @@ export const LostTicketDocumentsSection: React.FC<LostTicketDocumentsSectionProp
       })
       .catch((err: unknown) => {
         if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setFetchState({ key: requestKey, status: 'loaded', documents: [] });
+          return;
+        }
         setFetchState({
           key: requestKey,
           status: 'error',

@@ -72,29 +72,30 @@ describe('FaceEnrollmentSection – status', () => {
     expect(screen.getByText('Đang tải trạng thái…')).toBeInTheDocument();
     expect(await screen.findByText('Chưa đăng ký khuôn mặt')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đăng ký khuôn mặt' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: /Thu hồi đồng ý/ })).not.toBeInTheDocument();
   });
 
-  it('shows an approved face with its dates and a re-enrol action', async () => {
+  it('shows only "Đã đăng ký" text when approved with template, with no action buttons', async () => {
     vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(approvedFace());
     render(<FaceEnrollmentSection />);
 
-    expect(await screen.findByText('Đã đăng ký – đang dùng để chấm công')).toBeInTheDocument();
-    expect(screen.getByText('Gửi lúc 10:00 · 01/11/2026 · duyệt lúc 11:00 · 01/11/2026')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Đăng ký lại khuôn mặt' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Thu hồi đồng ý' })).toBeInTheDocument();
+    expect(await screen.findByText('Đã đăng ký')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Gửi lúc/)).not.toBeInTheDocument();
   });
 
-  it('shows a pending enrolment and still allows withdrawing', async () => {
+  it('locks editing and hides action buttons while pending approval', async () => {
     vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(enrollment());
     render(<FaceEnrollmentSection />);
 
-    expect(await screen.findByText('Chờ duyệt')).toBeInTheDocument();
+    expect(await screen.findByText('Chờ quản lý duyệt')).toBeInTheDocument();
     expect(screen.getByText('Gửi lúc 10:00 · 01/11/2026')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Thu hồi đồng ý' })).toBeInTheDocument();
+    expect(screen.getByText(/không thể thay đổi/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đăng ký/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thu hồi/ })).not.toBeInTheDocument();
   });
 
-  it('shows a rejection with the reviewer reason and no withdraw action', async () => {
+  it('shows a rejection with the reviewer reason and allows registering again', async () => {
     vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(
       enrollment({ status: 'Rejected', reviewedAt: '2026-11-02T02:00:00Z', rejectReason: 'Ảnh bị mờ' }),
     );
@@ -103,7 +104,6 @@ describe('FaceEnrollmentSection – status', () => {
     expect(await screen.findByText('Từ chối')).toBeInTheDocument();
     expect(screen.getByText('Lý do từ chối: Ảnh bị mờ')).toBeInTheDocument();
     expect(screen.getByText('Gửi lúc 10:00 · 01/11/2026 · duyệt lúc 09:00 · 02/11/2026')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Thu hồi đồng ý' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đăng ký khuôn mặt' })).toBeInTheDocument();
   });
 
@@ -114,31 +114,30 @@ describe('FaceEnrollmentSection – status', () => {
     render(<FaceEnrollmentSection />);
 
     expect(await screen.findByText('Đã thu hồi')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Thu hồi đồng ý' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đăng ký khuôn mặt' })).toBeInTheDocument();
   });
 
-  it('shows a revoked record that still has an approved template as in use', async () => {
+  it('shows a revoked record that still has an approved template as "Đã đăng ký"', async () => {
     vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(enrollment({ status: 'Revoked', hasApprovedTemplate: true }));
     render(<FaceEnrollmentSection />);
-    expect(await screen.findByText('Đã đăng ký – đang dùng để chấm công')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Thu hồi đồng ý' })).toBeInTheDocument();
+    expect(await screen.findByText('Đã đăng ký')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('shows an approved record without a valid template as "Đã duyệt"', async () => {
+  it('shows an approved record without a separate flag as "Đã đăng ký"', async () => {
     vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(
       enrollment({ status: 'Approved', hasApprovedTemplate: false }),
     );
     render(<FaceEnrollmentSection />);
-    expect(await screen.findByText('Đã duyệt')).toBeInTheDocument();
+    expect(await screen.findByText('Đã đăng ký')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('keeps working when the server reports a status this build does not know', async () => {
     vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(enrollment({ status: 'Expired' as never }));
     render(<FaceEnrollmentSection />);
 
-    // There is no Vietnamese label for it, but the section still loads and offers a new enrolment.
     expect(await screen.findByRole('button', { name: 'Đăng ký khuôn mặt' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Thu hồi đồng ý' })).not.toBeInTheDocument();
     expect(screen.getByText('Gửi lúc 10:00 · 01/11/2026')).toBeInTheDocument();
   });
 
@@ -147,7 +146,6 @@ describe('FaceEnrollmentSection – status', () => {
     render(<FaceEnrollmentSection />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Máy chủ bận.');
-    // The actions stay hidden or disabled after a failed load.
     expect(screen.queryByText('Đang tải trạng thái…')).not.toBeInTheDocument();
   });
 
@@ -158,7 +156,7 @@ describe('FaceEnrollmentSection – status', () => {
   });
 });
 
-describe('FaceEnrollmentSection – enrolling', () => {
+describe('FaceEnrollmentSection – enrolling with preview & lock', () => {
   const startEnrolment = async () => {
     render(<FaceEnrollmentSection />);
     await screen.findByText('Chưa đăng ký khuôn mặt');
@@ -203,7 +201,7 @@ describe('FaceEnrollmentSection – enrolling', () => {
     expect(screen.getByRole('button', { name: 'Đăng ký khuôn mặt' })).toBeInTheDocument();
   });
 
-  it('sends five photos with consent and shows the pending result', async () => {
+  it('shows the captured face preview inside the section, then locks after clicking Đăng ký', async () => {
     const enroll = vi
       .spyOn(ShiftService, 'enrollFace')
       .mockResolvedValue(enrollment({ status: 'PendingApproval', createdAt: '2026-11-04T02:00:00Z' }));
@@ -211,7 +209,15 @@ describe('FaceEnrollmentSection – enrolling', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Nghị định 13\/2023/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
-    await waitFor(() => expect(enroll).toHaveBeenCalledTimes(1), { timeout: 8000 });
+    // Preview step appears first; enrollFace is not called until staff clicks Đăng ký.
+    const previewImg = await screen.findByAltText('Xem trước khuôn mặt đã chụp', undefined, { timeout: 8000 });
+    expect(previewImg).toHaveAttribute('src', 'data:image/jpeg;base64,frame');
+    expect(screen.getByRole('button', { name: 'Chụp lại' })).toBeEnabled();
+    expect(enroll).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    await waitFor(() => expect(enroll).toHaveBeenCalledTimes(1));
     const [images, challenge, consent] = enroll.mock.calls[0];
     expect(images).toHaveLength(5);
     expect(images.every((image) => image.startsWith('data:image/jpeg'))).toBe(true);
@@ -219,11 +225,27 @@ describe('FaceEnrollmentSection – enrolling', () => {
     expect(consent).toBe(true);
 
     expect(
-      await screen.findByText('Đã gửi đăng ký khuôn mặt. Quản lý bãi cần duyệt trước khi dùng để chấm công.'),
+      await screen.findByText('Đã gửi đăng ký khuôn mặt. Vui lòng chờ quản lý duyệt.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Chờ duyệt')).toBeInTheDocument();
-    // Back to the idle actions, with the consent box cleared.
-    expect(screen.getByRole('button', { name: 'Đăng ký khuôn mặt' })).toBeInTheDocument();
+    expect(screen.getByText('Chờ quản lý duyệt')).toBeInTheDocument();
+    expect(screen.getByAltText('Khuôn mặt đã gửi duyệt')).toBeInTheDocument();
+    // Locked: no action buttons left while waiting for manager approval.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('lets the staff retake their face before submitting', async () => {
+    const enroll = vi.spyOn(ShiftService, 'enrollFace');
+    await startEnrolment();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Nghị định 13\/2023/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+
+    await screen.findByAltText('Xem trước khuôn mặt đã chụp', undefined, { timeout: 8000 });
+    poseQueue = [NO_FACE, FRONTAL(0), FRONTAL(0.01), FRONTAL(0.02), TURNED(0.35), TURNED(0.36)];
+    fireEvent.click(screen.getByRole('button', { name: 'Chụp lại' }));
+
+    await waitFor(() => expect(ShiftService.getFaceChallenge).toHaveBeenCalledTimes(2));
+    await screen.findByAltText('Xem trước khuôn mặt đã chụp', undefined, { timeout: 8000 });
+    expect(enroll).not.toHaveBeenCalled();
   });
 
   it('says that the enrolment is being sent while the request runs', async () => {
@@ -233,14 +255,17 @@ describe('FaceEnrollmentSection – enrolling', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Nghị định 13\/2023/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
-    expect(await screen.findByText('Đang gửi đăng ký khuôn mặt…', undefined, { timeout: 8000 })).toBeInTheDocument();
-    expect(screen.queryByText('Chụp khuôn mặt để đăng ký')).not.toBeInTheDocument();
+    await screen.findByAltText('Xem trước khuôn mặt đã chụp', undefined, { timeout: 8000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    expect(await screen.findByText('Đang gửi đăng ký khuôn mặt…')).toBeInTheDocument();
+    expect(screen.queryByAltText('Xem trước khuôn mặt đã chụp')).not.toBeInTheDocument();
 
     resolveEnroll(enrollment());
     expect(await screen.findByText(/Đã gửi đăng ký khuôn mặt/)).toBeInTheDocument();
   });
 
-  it('returns to the consent step when the server refuses the enrolment', async () => {
+  it('returns to the consent step when the server reports FACE_CONSENT_REQUIRED', async () => {
     vi.spyOn(ShiftService, 'enrollFace').mockRejectedValue(
       new ApiError('Ảnh không hợp lệ.', 400, undefined, 'FACE_CONSENT_REQUIRED'),
     );
@@ -248,10 +273,30 @@ describe('FaceEnrollmentSection – enrolling', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Nghị định 13\/2023/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
-    expect(await screen.findByRole('alert', undefined, { timeout: 8000 })).toHaveTextContent('Ảnh không hợp lệ.');
+    await screen.findByAltText('Xem trước khuôn mặt đã chụp', undefined, { timeout: 8000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ảnh không hợp lệ.');
     expect(screen.getByText(/Bạn cần đánh dấu đồng ý/)).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Nghị định 13\/2023/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeEnabled();
+  });
+
+  it('stays on the preview step so staff can retry or retake on a transient server error', async () => {
+    vi.spyOn(ShiftService, 'enrollFace').mockRejectedValue(
+      new ApiError('Dịch vụ khuôn mặt bận.', 503, undefined, 'FACE_SERVICE_UNAVAILABLE'),
+    );
+    await startEnrolment();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Nghị định 13\/2023/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+
+    await screen.findByAltText('Xem trước khuôn mặt đã chụp', undefined, { timeout: 8000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dịch vụ khuôn mặt bận.');
+    expect(screen.getByAltText('Xem trước khuôn mặt đã chụp')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chụp lại' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Đăng ký' })).toBeEnabled();
   });
 
   it('shows an error when the challenge cannot be loaded', async () => {
@@ -261,7 +306,6 @@ describe('FaceEnrollmentSection – enrolling', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Không lấy được thử thách khuôn mặt.');
-    // Still on the consent step so the user can try again.
     expect(screen.getByRole('checkbox', { name: /Nghị định 13\/2023/ })).toBeInTheDocument();
   });
 
@@ -271,58 +315,11 @@ describe('FaceEnrollmentSection – enrolling', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
     await screen.findByText('Chụp khuôn mặt để đăng ký');
 
-    // Stop the loop before it sends anything.
     vi.spyOn(ShiftService, 'checkFacePose').mockImplementation(() => new Promise(() => undefined));
     fireEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
 
     expect(await screen.findByText(/Nghị định 13\/2023/)).toBeInTheDocument();
     expect(screen.queryByText('Chụp khuôn mặt để đăng ký')).not.toBeInTheDocument();
-  });
-});
-
-describe('FaceEnrollmentSection – withdrawing', () => {
-  it('asks for confirmation and keeps the face when the user refuses', async () => {
-    vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(approvedFace());
-    const withdraw = vi.spyOn(ShiftService, 'withdrawFace');
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<FaceEnrollmentSection />);
-
-    await screen.findByText('Đã đăng ký – đang dùng để chấm công');
-    fireEvent.click(screen.getByRole('button', { name: 'Thu hồi đồng ý' }));
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Rút lại đồng ý và xoá mẫu khuôn mặt'));
-    expect(withdraw).not.toHaveBeenCalled();
-    expect(screen.getByText('Đã đăng ký – đang dùng để chấm công')).toBeInTheDocument();
-  });
-
-  it('withdraws the consent and clears the face', async () => {
-    vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(approvedFace());
-    const withdraw = vi.spyOn(ShiftService, 'withdrawFace').mockResolvedValue(undefined);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<FaceEnrollmentSection />);
-
-    await screen.findByText('Đã đăng ký – đang dùng để chấm công');
-    fireEvent.click(screen.getByRole('button', { name: 'Thu hồi đồng ý' }));
-
-    await waitFor(() => expect(withdraw).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('Đã thu hồi đồng ý và xoá mẫu khuôn mặt.')).toBeInTheDocument();
-    expect(screen.getByText('Chưa đăng ký khuôn mặt')).toBeInTheDocument();
-  });
-
-  it('shows an error when the withdrawal fails', async () => {
-    vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(approvedFace());
-    vi.spyOn(ShiftService, 'withdrawFace').mockRejectedValue(
-      new ApiError('Không xoá được.', 500, undefined, 'FACE_SERVICE_UNAVAILABLE'),
-    );
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<FaceEnrollmentSection />);
-
-    await screen.findByText('Đã đăng ký – đang dùng để chấm công');
-    fireEvent.click(screen.getByRole('button', { name: 'Thu hồi đồng ý' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Không xoá được.');
-    expect(screen.getByText(/Dịch vụ nhận diện khuôn mặt tạm thời/)).toBeInTheDocument();
-    // The face record is kept.
-    expect(screen.getByText('Đã đăng ký – đang dùng để chấm công')).toBeInTheDocument();
   });
 });
 

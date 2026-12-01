@@ -63,8 +63,12 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4" aria-label="Đơn từ và lương">
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Đơn từ và lương">
+    <section className="flex flex-col gap-4 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 sm:p-5 shadow-xs" aria-label="Đơn từ và lương">
+      <div
+        className="inline-flex w-fit flex-wrap items-center gap-1 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] p-1"
+        role="tablist"
+        aria-label="Đơn từ và lương"
+      >
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -72,8 +76,10 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${
-              tab === t.id ? 'border-[var(--primary)] bg-[var(--primary)]/10' : 'border-[var(--border-main)]'
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              tab === t.id
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-main)]'
             }`}
           >
             {t.icon}
