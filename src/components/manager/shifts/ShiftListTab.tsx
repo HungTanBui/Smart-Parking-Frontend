@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Pencil, Plus, Power, RefreshCw, Timer } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton, Pagination } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
@@ -109,7 +110,7 @@ export const ShiftListTab: React.FC<ShiftListTabProps> = ({ lotId, version, onCh
                         {shift.name}
                       </span>
                     </th>
-                    <td className="py-4 px-5 font-medium font-['JetBrains_Mono',monospace] tabular-nums">
+                    <td className="py-4 px-5 font-medium tabular-nums">
                       {shift.startTime}–{shift.endTime}
                       <span className="ml-2 text-[var(--text-muted)] font-['Be_Vietnam_Pro',sans-serif]">{durationText(shift)}</span>
                     </td>
@@ -226,6 +227,7 @@ const DeactivateShiftDialog: React.FC<DeactivateShiftDialogProps> = ({ lotId, sh
       await ShiftService.deactivateShift(lotId, shift.id);
       onDone(`Đã ngừng ca ${shift.name}.`);
     } catch (err) {
+      toast.error(errorText(err, 'Không ngừng được ca. Vui lòng thử lại.'));
       setError(errorText(err, 'Không ngừng được ca. Vui lòng thử lại.'));
       setBusy(false);
     }

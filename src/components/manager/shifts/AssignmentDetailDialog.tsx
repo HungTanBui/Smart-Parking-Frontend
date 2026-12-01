@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { AlertTriangle, ArrowLeftRight, MapPin, Trash2 } from 'lucide-react';
 import { Checkbox, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
@@ -39,11 +40,11 @@ export const AssignmentDetailDialog: React.FC<AssignmentDetailDialogProps> = ({
       else await onRemove(assignment.id);
       onRemoved(`Đã bỏ phân công ${assignment.shiftName} của ${staffName} ngày ${formatDate(assignment.workDate)}.`);
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.code === 'SHIFT_ASSIGNMENT_STARTED'
+      const message = err instanceof ApiError && err.code === 'SHIFT_ASSIGNMENT_STARTED'
           ? err.message
-          : errorText(err, 'Không bỏ được phân công. Vui lòng thử lại.')
-      );
+          : errorText(err, 'Không bỏ được phân công. Vui lòng thử lại.');
+      toast.error(message);
+      setError(message);
       setBusy(false);
     }
   };

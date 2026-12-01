@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Toaster } from 'sonner';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AttendanceTab } from '../AttendanceTab';
 import { ShiftService } from '@/services/api/shift.service';
@@ -84,7 +85,7 @@ it('selects all, reports approval failure, and saves an edit', async () => {
   vi.spyOn(ShiftService, 'getAttendanceHistory').mockResolvedValue([]);
   const edit = vi.spyOn(ShiftService, 'editAttendance').mockResolvedValue(null);
   const changed = vi.fn();
-  render(<AttendanceTab lotId="lot" version={0} onChanged={changed} />);
+  render(<><AttendanceTab lotId="lot" version={0} onChanged={changed} /><Toaster position="top-right" /></>);
   await screen.findByText('An');
   const boxes = screen.getAllByRole('checkbox');
   fireEvent.click(boxes[0]);
@@ -97,8 +98,6 @@ it('selects all, reports approval failure, and saves an edit', async () => {
   fireEvent.click(boxes[1]);
   fireEvent.click(screen.getByRole('button', { name: /Duyệt \(1\)/ }));
   expect(await screen.findByText('Approval failed')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /^Đóng thông báo$/ }));
-  expect(screen.queryByText('Approval failed')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Sửa giờ chấm công của An/ }));
   fireEvent.change(screen.getByLabelText(/Lý do sửa/), { target: { value: 'Paper record' } });
   fireEvent.click(screen.getByRole('button', { name: /Lưu giờ/ }));
@@ -165,7 +164,7 @@ it('handles status filter, pagination, anomaly badges, skipped approvals, and lo
     .mockRejectedValueOnce(new Error(''));
   const changed = vi.fn();
 
-  render(<AttendanceTab lotId="lot" version={0} onChanged={changed} />);
+  render(<><AttendanceTab lotId="lot" version={0} onChanged={changed} /><Toaster position="top-right" /></>);
   expect(await screen.findByText('Lỗi tải')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
 

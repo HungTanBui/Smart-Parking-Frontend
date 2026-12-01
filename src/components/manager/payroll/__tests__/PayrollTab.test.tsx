@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Toaster, toast } from 'sonner';
 import { AdjustDialog, CreatePeriodDialog, PayrollTab } from '../PayrollTab';
 import { PayrollService, formatMoney } from '@/services/api/payroll.service';
 import { ApiError } from '@/services/api/apiClient';
@@ -33,7 +34,12 @@ const mockApi = () => {
 
 const setup = (lotId = 'lot-a') => {
   const onChanged = vi.fn();
-  const view = render(<PayrollTab lotId={lotId} version={0} onChanged={onChanged} />);
+  const view = render(
+    <>
+      <Toaster />
+      <PayrollTab lotId={lotId} version={0} onChanged={onChanged} />
+    </>
+  );
   return { onChanged, ...view };
 };
 
@@ -42,6 +48,7 @@ const payrollTable = () => screen.findByRole('table', { name: 'Bảng lương' }
 describe('PayrollTab', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    toast.dismiss();
     mockApi();
   });
 
@@ -130,16 +137,22 @@ describe('PayrollTab', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã chốt: nhân viên đã xem được phiếu lương.'));
     expect(change).toHaveBeenCalledWith('lot-a', 'p-1', 'finalize', undefined);
 
+    const toastError = vi.spyOn(toast, 'error');
     change.mockRejectedValueOnce(new ApiError('Bảng lương không ở trạng thái cho phép thao tác này.', 400));
     fireEvent.click(screen.getByRole('button', { name: 'Chốt' }));
     expect(await screen.findByText('Bảng lương không ở trạng thái cho phép thao tác này.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Bảng lương không ở trạng thái cho phép thao tác này.');
   });
 
-  it('records the payment date of a finalized period', async () => {
+  it('records the payment date of a finalized period and keeps the dialog open on error', async () => {
     const finalized = summary({ status: 'Finalized' });
     vi.spyOn(PayrollService, 'getLotPeriods').mockResolvedValue([finalized]);
     vi.spyOn(PayrollService, 'getLotPeriod').mockResolvedValue(period({ period: finalized }));
-    const change = vi.spyOn(PayrollService, 'changeLotPeriod').mockResolvedValue(summary({ status: 'Paid' }));
+    const change = vi
+      .spyOn(PayrollService, 'changeLotPeriod')
+      .mockRejectedValueOnce(new ApiError('Ngày trả không hợp lệ.', 400))
+      .mockResolvedValue(summary({ status: 'Paid' }));
+    const toastError = vi.spyOn(toast, 'error');
     const { onChanged } = setup();
     await payrollTable();
 
@@ -155,13 +168,19 @@ describe('PayrollTab', () => {
     fireEvent.change(within(dialog).getByLabelText('Ngày trả'), { target: { value: '2026-11-05' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
+    expect(await within(dialog).findByText('Ngày trả không hợp lệ.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Ngày trả không hợp lệ.');
+    expect(screen.getByRole('dialog', { name: 'Ngày trả lương' })).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã ghi nhận ngày trả lương.'));
     expect(change).toHaveBeenCalledWith('lot-a', 'p-1', 'mark-paid', '2026-11-05');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('recalculates a draft and shows a closable error when it fails', async () => {
+  it('recalculates a draft and shows an error toast when it fails', async () => {
     const recalc = vi.spyOn(PayrollService, 'recalculateLotPeriod').mockResolvedValueOnce(period());
+    const toastError = vi.spyOn(toast, 'error');
     const { onChanged } = setup();
     await payrollTable();
 
@@ -172,13 +191,13 @@ describe('PayrollTab', () => {
     recalc.mockRejectedValueOnce(new ApiError('Kỳ công chưa chốt.', 400));
     fireEvent.click(screen.getByRole('button', { name: 'Tính lại' }));
     expect(await screen.findByText('Kỳ công chưa chốt.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng thông báo' }));
-    expect(screen.queryByText('Kỳ công chưa chốt.')).not.toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Kỳ công chưa chốt.');
   });
 
-  it('downloads the period as CSV', async () => {
+  it('downloads the period as CSV and reports download failure as a toast', async () => {
     const blob = new Blob(['a']);
-    vi.spyOn(PayrollService, 'downloadLotPeriod').mockResolvedValue({ blob, fileName: 'luong.csv' });
+    const download = vi.spyOn(PayrollService, 'downloadLotPeriod').mockResolvedValueOnce({ blob, fileName: 'luong.csv' });
+    const toastError = vi.spyOn(toast, 'error');
     const { onChanged } = setup();
     await payrollTable();
 
@@ -186,10 +205,16 @@ describe('PayrollTab', () => {
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Đã tải bảng lương.'));
     expect(saveBlob).toHaveBeenCalledWith(blob, 'luong.csv');
+
+    download.mockRejectedValueOnce(new ApiError('Không xuất được tệp CSV.', 500));
+    fireEvent.click(screen.getByRole('button', { name: 'Tải CSV' }));
+    expect(await screen.findByText('Không xuất được tệp CSV.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Không xuất được tệp CSV.');
   });
 
-  it('opens a payslip, and reports when it cannot be loaded', async () => {
+  it('opens a payslip, and reports when it cannot be loaded as an error toast', async () => {
     const get = vi.spyOn(PayrollService, 'getLotPayslip').mockResolvedValueOnce(payslip());
+    const toastError = vi.spyOn(toast, 'error');
     setup();
     await payrollTable();
 
@@ -202,6 +227,7 @@ describe('PayrollTab', () => {
     get.mockRejectedValueOnce(new ApiError('Không tìm thấy phiếu.', 404));
     fireEvent.click(screen.getByRole('button', { name: 'Xem phiếu lương của Nguyễn An' }));
     expect(await screen.findByText('Không tìm thấy phiếu.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Không tìm thấy phiếu.');
   });
 
   it('adjusts a draft payslip', async () => {
@@ -291,13 +317,15 @@ describe('CreatePeriodDialog', () => {
     expect(screen.getByLabelText('Tháng')).toHaveValue('2025-12');
   });
 
-  it('shows the server error, keeps the dialog open and cannot submit an empty month', async () => {
+  it('shows the server error via toast and inline notice, keeps the dialog open and cannot submit an empty month', async () => {
     const onClose = vi.fn();
     const onCreate = vi.fn().mockRejectedValue(new ApiError('Kỳ công tháng này chưa chốt.', 400));
+    const toastError = vi.spyOn(toast, 'error');
     render(<CreatePeriodDialog onCreate={onCreate} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Tính lương' }));
     expect(await screen.findByText('Kỳ công tháng này chưa chốt.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Kỳ công tháng này chưa chốt.');
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Tháng'), { target: { value: '' } });
@@ -324,13 +352,15 @@ describe('AdjustDialog', () => {
     expect(onSave).toHaveBeenCalledWith(100, 0, 50, 'Làm vỡ barie');
   });
 
-  it('shows the error when the deduction is over the legal cap', async () => {
+  it('shows the error via toast and inline notice when the deduction is over the legal cap', async () => {
     const onClose = vi.fn();
+    const toastError = vi.spyOn(toast, 'error');
     render(<AdjustDialog row={row()} onSave={vi.fn().mockRejectedValue(new ApiError('Khấu trừ vượt 30% lương.', 400))} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu và tính lại' }));
 
     expect(await screen.findByText('Khấu trừ vượt 30% lương.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith('Khấu trừ vượt 30% lương.');
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
     expect(onClose).toHaveBeenCalled();

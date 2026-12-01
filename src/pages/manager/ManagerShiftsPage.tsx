@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -106,7 +107,6 @@ export const ManagerShiftsPage: React.FC = () => {
   const isUnauthorizedLoggedIn = isLoggedIn && effectiveRole !== 'manager';
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [notice, setNotice] = useState<string | null>(null);
   // Bump to reload every tab after a successful action
   const [version, setVersion] = useState(0);
 
@@ -139,7 +139,6 @@ export const ManagerShiftsPage: React.FC = () => {
   const view = VIEWS[tab].includes(rawView) ? rawView : (VIEWS[tab][0] ?? '');
 
   const go = (next: { lotId?: string | null; tab: ShiftTab; view?: string }) => {
-    setNotice(null);
     const params: Record<string, string> = { tab: next.tab };
     const lot = next.lotId === undefined ? lotId : next.lotId;
     if (lot) params.lotId = lot;
@@ -150,7 +149,7 @@ export const ManagerShiftsPage: React.FC = () => {
   const selectTab = (next: ShiftTab) => go({ tab: next });
   const selectView = (next: string) => go({ tab, view: next });
   const changed = (message: string) => {
-    setNotice(message);
+    toast.success(message);
     setVersion((v) => v + 1);
   };
 
@@ -182,8 +181,6 @@ export const ManagerShiftsPage: React.FC = () => {
             />
           )}
         </div>
-
-        {notice && <Notice type="success" text={notice} onClose={() => setNotice(null)} />}
 
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
 
