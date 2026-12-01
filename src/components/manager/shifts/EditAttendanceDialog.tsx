@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { History, RefreshCw } from 'lucide-react';
 import { Field, Notice, PrimaryButton, SecondaryButton, TextInput } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
@@ -77,6 +78,7 @@ export const EditAttendanceDialog: React.FC<EditAttendanceDialogProps> = ({ lotI
       await onSubmit({ clockInAt: newIn, clockOutAt: newOut, reason: trimmed });
       onSaved('Đã sửa giờ chấm công.');
     } catch (err) {
+      toast.error(errorText(err, 'Không sửa được giờ chấm công. Vui lòng thử lại.'));
       setError(errorText(err, 'Không sửa được giờ chấm công. Vui lòng thử lại.'));
       setBusy(false);
     }

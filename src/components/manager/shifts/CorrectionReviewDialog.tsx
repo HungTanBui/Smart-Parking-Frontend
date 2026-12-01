@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Check, X } from 'lucide-react';
 import { Field, Notice, PrimaryButton, SecondaryButton, TextArea } from '@/components/admin/AdminUi';
 import ManagerDialog from '@/components/manager/ManagerDialog';
@@ -42,6 +43,7 @@ export const CorrectionReviewDialog: React.FC<CorrectionReviewDialogProps> = ({
       else await onApprove(trimmed ? trimmed : undefined);
       onDone(action === 'reject' ? `Đã từ chối giải trình của ${name}.` : `Đã duyệt giải trình của ${name}.`);
     } catch (err) {
+      toast.error(errorText(err, 'Không xử lý được giải trình. Vui lòng thử lại.'));
       setError(errorText(err, 'Không xử lý được giải trình. Vui lòng thử lại.'));
       setBusy(false);
     }

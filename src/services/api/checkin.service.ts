@@ -122,6 +122,8 @@ export interface CheckOutRequestPayload {
   exitTicketCode?: string;
   /** US-5.5: why the driver leaves without the code; used instead of the code. */
   lostTicketReason?: string;
+  /** IDs of uploaded ID/registration photos supporting lostTicketReason. */
+  lostTicketDocumentIds?: string[];
 }
 
 export type CheckoutPaymentStatus = 'Pending' | 'Wallet';
@@ -209,6 +211,17 @@ export interface SessionHistoryItem {
   reservationId?: string;
   ticketType?: string;
   peakSurchargeVnd?: number | null;
+  hasLostTicket?: boolean;
+}
+
+export interface LostTicketDocumentItem {
+  id: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedByUserId: string;
+  uploadedAtUtc: string;
+  expiresAtUtc: string;
+  isAvailable: boolean;
 }
 
 export interface PagedSessionHistory {
@@ -346,6 +359,24 @@ export function lotAccessErrorMessage(err: unknown): string | null {
   if (!(err instanceof ApiError) || !err.code) return null;
   if (err.code === 'STAFF_NOT_ASSIGNED_TO_LOT') return err.message;
   return LOT_ACCESS_MESSAGES[err.code] ?? null;
+}
+
+function mapLostTicketDocumentError(err: unknown, fallbackMessage: string): ApiError {
+  const accessMessage = lotAccessErrorMessage(err);
+  if (accessMessage) {
+    return new ApiError(
+      accessMessage,
+      err instanceof ApiError ? err.status : undefined,
+      undefined,
+      err instanceof ApiError ? err.code : undefined
+    );
+  }
+  if (err instanceof ApiError) {
+    return err;
+  }
+  return new ApiError(
+    err instanceof Error && err.message ? err.message : fallbackMessage
+  );
 }
 
 export const checkinService = {
@@ -599,6 +630,90 @@ export const checkinService = {
   },
 
   /**
+   * Tải lên ảnh giấy tờ xác minh chủ xe khi khách mất vé
+   * [POST /api/v1/sessions/{sessionId}/lost-ticket-documents].
+   */
+  async uploadLostTicketDocuments(
+    sessionId: string,
+    files: File[]
+  ): Promise<{
+    success: boolean;
+    message: string;
+    documentIds?: string[];
+  }> {
+    try {
+      const formData = new FormData();
+      for (const file of files) {
+        formData.append('files', file);
+      }
+      const response = await sessionApiClient.post<string[]>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/lost-ticket-documents`,
+        formData
+      );
+      const ids = Array.isArray(response.data) ? response.data : [];
+      if (!response.success || ids.length === 0) {
+        return {
+          success: false,
+          message: response.message || 'Không tải được ảnh giấy tờ. Vui lòng thử lại.',
+        };
+      }
+      return {
+        success: true,
+        message: response.message || 'Đã tải lên ảnh giấy tờ xác minh.',
+        documentIds: ids,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        message:
+          lotAccessErrorMessage(err) ??
+          (err instanceof ApiError && err.status ? err.message : NETWORK_ERROR_MESSAGE('ra')),
+      };
+    }
+  },
+
+  /**
+   * Lấy danh sách ảnh giấy tờ mất vé của một phiên gửi xe
+   * [GET /api/v1/sessions/{sessionId}/lost-ticket-documents].
+   */
+  async getLostTicketDocuments(sessionId: string): Promise<LostTicketDocumentItem[]> {
+    const fallbackMessage = 'Không thể tải danh sách ảnh giấy tờ mất vé.';
+    try {
+      const response = await sessionApiClient.get<LostTicketDocumentItem[]>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/lost-ticket-documents`
+      );
+      if (!response.success) {
+        throw new ApiError(response.message || fallbackMessage);
+      }
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (err) {
+      throw mapLostTicketDocumentError(err, fallbackMessage);
+    }
+  },
+
+  /**
+   * Tải dữ liệu nhị phân (Blob) của một ảnh giấy tờ mất vé đã xác thực
+   * [GET /api/v1/sessions/{sessionId}/lost-ticket-documents/{documentId}].
+   */
+  async getLostTicketDocumentBlob(sessionId: string, documentId: string): Promise<Blob> {
+    const fallbackMessage = 'Không thể tải ảnh giấy tờ mất vé.';
+    try {
+      const response = await sessionApiClient.get<Blob>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/lost-ticket-documents/${encodeURIComponent(documentId)}`,
+        { responseType: 'blob' }
+      );
+      if (!response.success || !(response.data instanceof Blob)) {
+        throw new ApiError(
+          !response.success && response.message ? response.message : fallbackMessage
+        );
+      }
+      return response.data;
+    } catch (err) {
+      throw mapLostTicketDocumentError(err, fallbackMessage);
+    }
+  },
+
+  /**
    * Gọi API xác nhận xe ra [POST /api/v1/sessions/check-out].
    * Không gửi totalFee: backend tự tính phí. errorCode PLATE_MISMATCH (HTTP 400) -> plateMismatch=true để hỏi xác nhận.
    */
@@ -627,6 +742,14 @@ export const checkinService = {
       }
       if (payload.lostTicketReason?.trim()) {
         formData.append('lostTicketReason', payload.lostTicketReason.trim());
+      }
+      if (payload.lostTicketDocumentIds?.length) {
+        for (const id of payload.lostTicketDocumentIds) {
+          const trimmedId = id.trim();
+          if (trimmedId) {
+            formData.append('lostTicketDocumentIds', trimmedId);
+          }
+        }
       }
       if (payload.fullImageFile) {
         formData.append('fullImage', payload.fullImageFile);

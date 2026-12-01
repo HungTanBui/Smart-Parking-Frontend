@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { toast } from 'sonner';
 import { Empty, PayslipDialog, ReviewDialog, SalaryProfileDialog, StatusBadge, TableCard, YearStepper, orderDaysOff, pendingFirst, vnDate, vnTime, vnToday } from '../PayrollUi';
 import { ApiError } from '@/services/api/apiClient';
 import { formatMoney } from '@/services/api/payroll.service';
@@ -138,7 +139,7 @@ describe('PayrollUi', () => {
       await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contractType: 'Probation', hourlyRate: 0 })));
     });
 
-    it('cannot be saved without a grade and shows the server error on failure', async () => {
+    it('cannot be saved without a grade and shows the server error via toast and inline notice on failure', async () => {
       const onClose = vi.fn();
       const { unmount } = render(<SalaryProfileDialog name="An" profile={null} grades={[]} onSave={vi.fn()} onClose={onClose} />);
       expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
@@ -147,11 +148,14 @@ describe('PayrollUi', () => {
       unmount();
 
       const onSave = vi.fn().mockRejectedValue(new ApiError('Đơn giá thấp hơn lương tối thiểu.', 400));
+      const toastError = vi.spyOn(toast, 'error');
       render(<SalaryProfileDialog name="An" profile={profile()} grades={grades} onSave={onSave} onClose={onClose} />);
       fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
       expect(await screen.findByText('Đơn giá thấp hơn lương tối thiểu.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Đơn giá thấp hơn lương tối thiểu.');
       expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
+      toastError.mockRestore();
     });
   });
 
@@ -169,22 +173,26 @@ describe('PayrollUi', () => {
       expect(onReview).toHaveBeenCalledWith(true, 'ok');
     });
 
-    it('needs a reason to reject and shows the server error when it fails', async () => {
+    it('keeps reject validation inline without a toast and shows the server error via toast and inline notice when it fails', async () => {
       const onReview = vi.fn().mockRejectedValue(new Error(''));
       const onClose = vi.fn();
+      const toastError = vi.spyOn(toast, 'error');
       render(<ReviewDialog title="Đơn" summary="x" onReview={onReview} onClose={onClose} />);
 
       fireEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
       expect(screen.getByText('Vui lòng nhập lý do từ chối.')).toBeInTheDocument();
+      expect(toastError).not.toHaveBeenCalled();
       expect(onReview).not.toHaveBeenCalled();
 
       fireEvent.change(screen.getByLabelText(/Ghi chú/), { target: { value: 'Thiếu người' } });
       fireEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
 
       expect(await screen.findByText('Không xử lý được đơn.')).toBeInTheDocument();
+      expect(toastError).toHaveBeenCalledWith('Không xử lý được đơn.');
       expect(onReview).toHaveBeenCalledWith(false, 'Thiếu người');
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Duyệt' })).toBeEnabled();
+      toastError.mockRestore();
     });
   });
 

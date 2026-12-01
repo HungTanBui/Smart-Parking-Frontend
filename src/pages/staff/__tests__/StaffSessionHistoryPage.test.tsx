@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import StaffSessionHistoryPage from '../StaffSessionHistoryPage';
 import { checkinService, SessionHistoryItem } from '@/services/api/checkin.service';
@@ -74,6 +74,8 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
       pageSize: 15,
       totalPages: 1,
     });
+    vi.spyOn(checkinService, 'getSessionDetail').mockResolvedValue(null);
+    vi.spyOn(checkinService, 'getLostTicketDocuments').mockResolvedValue([]);
   });
 
   const renderPage = () =>
@@ -90,6 +92,7 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
     expect(screen.getByText('Tất cả')).toBeDefined();
     expect(screen.getByText('Đang đỗ')).toBeDefined();
     expect(screen.getByText('Đã ra bãi')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Mất vé' })).toBeDefined();
     expect(
       screen.getByPlaceholderText(/Tìm theo biển số vào, ra, ô đỗ hoặc số vé/i)
     ).toBeDefined();
@@ -153,5 +156,64 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
       screen.getByText(/Tài khoản nhân viên của bạn hiện tại chưa được gán vào bất kỳ bãi đỗ xe nào/i)
     ).toBeDefined();
     expect(checkinService.getSessionHistory).not.toHaveBeenCalled();
+  });
+
+  it('requests status LostTicket and resets to page 1 when the Mất vé tab is clicked', async () => {
+    const historySpy = vi.spyOn(checkinService, 'getSessionHistory').mockResolvedValue({
+      items: mockItems,
+      totalCount: 30,
+      page: 1,
+      pageNumber: 1,
+      pageSize: 15,
+      totalPages: 2,
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('27F-222.27')).toBeDefined();
+    });
+
+    // Move to page 2 first to verify switching to Mất vé resets to page 1
+    fireEvent.click(screen.getByRole('button', { name: /Sau/i }));
+    await waitFor(() => {
+      expect(historySpy).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'All', page: 2 })
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mất vé' }));
+    await waitFor(() => {
+      expect(historySpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: 'LostTicket', page: 1 })
+      );
+    });
+  });
+
+  it('shows a Mất vé badge only on rows with hasLostTicket true', async () => {
+    vi.spyOn(checkinService, 'getSessionHistory').mockResolvedValue({
+      items: [
+        { ...mockItems[0], hasLostTicket: false },
+        { ...mockItems[1], hasLostTicket: true },
+      ],
+      totalCount: 2,
+      page: 1,
+      pageNumber: 1,
+      pageSize: 15,
+      totalPages: 1,
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('27F-222.27')).toBeDefined();
+    });
+
+    const regularRow = screen.getByText('27F-222.27').closest('tr')!;
+    const lostTicketRow = screen.getByText('B22222').closest('tr')!;
+
+    expect(within(regularRow).queryByText('Mất vé')).toBeNull();
+    expect(within(lostTicketRow).getByText('Mất vé')).toBeDefined();
+    expect(within(lostTicketRow).getByText('Đã ra bãi')).toBeDefined();
   });
 });
