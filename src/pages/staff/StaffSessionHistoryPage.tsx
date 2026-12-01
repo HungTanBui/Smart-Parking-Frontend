@@ -18,7 +18,7 @@ import {
 import { useUserStore } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 
-type StatusFilter = 'All' | 'Active' | 'Completed';
+type StatusFilter = 'All' | 'Active' | 'Completed' | 'LostTicket';
 
 export const StaffSessionHistoryPage: React.FC = () => {
   const { role, assignedLots } = useUserStore();
@@ -127,7 +127,7 @@ export const StaffSessionHistoryPage: React.FC = () => {
             )}
           </div>
 
-          {/* Bộ lọc trạng thái (All | Đang đỗ | Đã ra) */}
+          {/* Bộ lọc trạng thái (All | Đang đỗ | Đã ra | Mất vé) */}
           <div className="flex items-center gap-1 p-1 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface-2)] shrink-0 text-xs font-semibold">
             <button
               type="button"
@@ -167,6 +167,19 @@ export const StaffSessionHistoryPage: React.FC = () => {
                 }`}
             >
               Đã ra bãi
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('LostTicket');
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === 'LostTicket'
+                ? 'bg-[var(--status-occ)] text-white'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+            >
+              Mất vé
             </button>
           </div>
         </div>
@@ -340,14 +353,21 @@ export const StaffSessionHistoryPage: React.FC = () => {
 
                         {/* Trạng thái */}
                         <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap text-center">
-                          <span
-                            className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${isActive
-                              ? 'border-blue-600 bg-blue-600 text-white'
-                              : 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                              }`}
-                          >
-                            {isActive ? 'Đang đỗ' : 'Đã ra bãi'}
-                          </span>
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${isActive
+                                ? 'border-blue-600 bg-blue-600 text-white'
+                                : 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                                }`}
+                            >
+                              {isActive ? 'Đang đỗ' : 'Đã ra bãi'}
+                            </span>
+                            {item.hasLostTicket && (
+                              <span className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border border-[var(--status-occ)] bg-[var(--status-occ)] text-white">
+                                Mất vé
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

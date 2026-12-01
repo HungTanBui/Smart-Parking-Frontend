@@ -217,8 +217,10 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   const [lookingUpTicket, setLookingUpTicket] = useState(false);
   const [ticketLookupError, setTicketLookupError] = useState<string | null>(null);
   const [lostTicketOpen, setLostTicketOpen] = useState(false);
-  // Giữ lý do mất vé khi phải xác nhận thêm biển số không khớp.
+  const [lostTicketError, setLostTicketError] = useState<string | null>(null);
+  // Giữ lý do mất vé và mã ảnh giấy tờ khi phải xác nhận thêm biển số không khớp.
   const lostTicketReasonRef = useRef<string | undefined>(undefined);
+  const lostTicketDocumentIdsRef = useRef<string[] | undefined>(undefined);
   // Bumped after a confirmed check-in; the effect below then moves focus to the lane's first control.
   const [laneResetTick, setLaneResetTick] = useState(0);
   const lookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -248,6 +250,9 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     setLookingUpTicket(false);
     setTicketLookupError(null);
     setLostTicketOpen(false);
+    setLostTicketError(null);
+    lostTicketReasonRef.current = undefined;
+    lostTicketDocumentIdsRef.current = undefined;
   }, []);
 
   const clearCheckInLane = () => {
@@ -1014,7 +1019,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
   };
 
   // Xác nhận Check-out -> [POST /api/v1/sessions/check-out] -> Thông báo Sonner & quay về trạng thái upload ảnh
-  const handleConfirmCheckOut = async (confirmPlateMismatch = false, lostTicketReason?: string) => {
+  const handleConfirmCheckOut = async (
+    confirmPlateMismatch = false,
+    lostTicketReason?: string,
+    lostTicketDocumentIds?: string[],
+    sessionIdOverride?: string
+  ) => {
     if (!checkOutData.licensePlate.trim()) return;
     const exitPlateRaw = checkOutData.licensePlate.trim().toUpperCase();
     const entryPlateRaw = checkOutData.entryLicensePlate.trim().toUpperCase();
@@ -1022,14 +1032,18 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
     const entryPlateNorm = normalizePlateKey(checkOutData.entryLicensePlate);
     const capturedGen = lotGenerationRef.current;
     setPlateMismatchPrompt(false);
-    if (lostTicketReason) setLostTicketOpen(false);
+    if (lostTicketReason) {
+      setLostTicketOpen(false);
+      setLostTicketError(null);
+    }
     lostTicketReasonRef.current = lostTicketReason;
+    lostTicketDocumentIdsRef.current = lostTicketDocumentIds;
     setSubmittingOut(true);
     const { fullName, userName } = useUserStore.getState();
     const staffFullName = fullName || (userName && userName !== 'Khách hàng' && userName !== 'Khách vãng lai' ? userName : undefined);
     try {
       const res = await checkinService.confirmCheckOut({
-        sessionId: checkOutData.sessionId,
+        sessionId: sessionIdOverride ?? checkOutData.sessionId,
         entryLicensePlate:
           checkOutData.entryLicensePlate.trim() ||
           checkOutData.licensePlate.trim(),
@@ -1046,6 +1060,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         confirmPlateMismatch,
         exitTicketCode: lostTicketReason ? undefined : exitCode,
         lostTicketReason,
+        lostTicketDocumentIds,
       });
       if (capturedGen !== lotGenerationRef.current) return;
       if (res.plateMismatch) {
@@ -1083,6 +1098,39 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       } else {
         toast.error(res.message);
       }
+    } finally {
+      setSubmittingOut(false);
+    }
+  };
+
+  // Khách mất vé: tải ảnh CCCD/cà vẹt lên trước, có mã ảnh rồi mới gọi check-out.
+  const handleConfirmLostTicket = async (reason: string, files: File[]) => {
+    if (!checkOutData.licensePlate.trim()) return;
+    const capturedGen = lotGenerationRef.current;
+    setLostTicketError(null);
+    setSubmittingOut(true);
+    try {
+      let sessionId = checkOutData.sessionId;
+      if (!sessionId) {
+        const plate = checkOutData.entryLicensePlate.trim() || checkOutData.licensePlate.trim();
+        const active = await checkinService.lookupActiveSessionByPlate(plate, effectiveLotId);
+        if (capturedGen !== lotGenerationRef.current) return;
+        sessionId = active?.id;
+      }
+      if (!sessionId) {
+        const msg = 'Không tìm thấy phiên gửi xe đang hoạt động để tải ảnh giấy tờ.';
+        setLostTicketError(msg);
+        toast.error(msg);
+        return;
+      }
+      const uploadRes = await checkinService.uploadLostTicketDocuments(sessionId, files);
+      if (capturedGen !== lotGenerationRef.current) return;
+      if (!uploadRes.success || !uploadRes.documentIds?.length) {
+        setLostTicketError(uploadRes.message);
+        toast.error(uploadRes.message);
+        return;
+      }
+      await handleConfirmCheckOut(false, reason, uploadRes.documentIds, sessionId);
     } finally {
       setSubmittingOut(false);
     }
@@ -1353,7 +1401,10 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
                     onLookupTicket={!hasVehicleInCheckOut ? () => void handleLookupCheckOutByTicket() : undefined}
                     lookingUp={lookingUpTicket}
                     lookupError={ticketLookupError}
-                    onLostTicket={() => setLostTicketOpen(true)}
+                    onLostTicket={() => {
+                      setLostTicketError(null);
+                      setLostTicketOpen(true);
+                    }}
                     disabled={submittingOut || checkOutState === 'processing'}
                     lostTicketDisabled={
                       submittingOut ||
@@ -1388,8 +1439,12 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         <LostTicketDialog
           plate={checkOutData.licensePlate.trim()}
           busy={submittingOut}
-          onConfirm={(reason) => handleConfirmCheckOut(false, reason)}
-          onClose={() => setLostTicketOpen(false)}
+          error={lostTicketError}
+          onConfirm={(reason, files) => void handleConfirmLostTicket(reason, files)}
+          onClose={() => {
+            setLostTicketError(null);
+            setLostTicketOpen(false);
+          }}
         />
       )}
       <BookingDetailModal
@@ -1424,7 +1479,9 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
           confirmLabel="Vẫn cho xe ra"
           danger
           busy={submittingOut}
-          onConfirm={() => handleConfirmCheckOut(true, lostTicketReasonRef.current)}
+          onConfirm={() =>
+            handleConfirmCheckOut(true, lostTicketReasonRef.current, lostTicketDocumentIdsRef.current)
+          }
           onClose={() => setPlateMismatchPrompt(false)}
         />
       )}

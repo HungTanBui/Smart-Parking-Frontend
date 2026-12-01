@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Download, Lock, RefreshCw } from 'lucide-react';
 import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import ShiftDialog from '@/components/manager/shifts/ShiftDialog';
@@ -39,6 +40,7 @@ export const LockedPeriodDialog: React.FC<LockedPeriodDialogProps> = ({ lotId, l
       const file = await ShiftService.downloadSummaryCsv(lotId, lock.from, lock.to);
       saveBlob(file.blob, file.fileName);
     } catch (err) {
+      toast.error(errorText(err, 'Không tải được CSV. Vui lòng thử lại.'));
       setError(errorText(err, 'Không tải được CSV. Vui lòng thử lại.'));
     } finally {
       setDownloading(false);

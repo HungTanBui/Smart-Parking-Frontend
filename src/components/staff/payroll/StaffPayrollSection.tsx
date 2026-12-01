@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeftRight, CalendarOff, Clock4, Receipt } from 'lucide-react';
+import { toast } from 'sonner';
 import { Field, Modal, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import { Empty, PayslipDetail, StatusBadge, vnDate, vnTime, ReadableInput, ReadableSelect, ReadableTextArea, pendingFirst } from '@/components/payroll/PayrollUi';
@@ -38,14 +39,12 @@ interface StaffPayrollSectionProps {
 export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts }) => {
   const [tab, setTab] = useState<Tab>('payslips');
   const [version, setVersion] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'overtime' | 'leave' | 'swap' | null>(null);
   const [openSlip, setOpenSlip] = useState<string | null>(null);
   const year = new Date().getFullYear();
   const me = currentUserId();
   const done = (message: string) => {
-    setNotice(message);
+    toast.success(message);
     setVersion((v) => v + 1);
   };
 
@@ -55,13 +54,11 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
   const swaps = useApiQuery(tab === 'swaps' ? [] : null, fetchSwaps, version, 'Không tải được yêu cầu đổi ca.');
 
   const act = async (action: () => Promise<unknown>, message: string) => {
-    setNotice(null);
-    setError(null);
     try {
       await action();
       done(message);
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      toast.error(toApiErrorInfo(e).message);
     }
   };
 
@@ -74,11 +71,7 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            onClick={() => {
-              setTab(t.id);
-              setNotice(null);
-              setError(null);
-            }}
+            onClick={() => setTab(t.id)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${
               tab === t.id ? 'border-[var(--primary)] bg-[var(--primary)]/10' : 'border-[var(--border-main)]'
             }`}
@@ -88,8 +81,6 @@ export const StaffPayrollSection: React.FC<StaffPayrollSectionProps> = ({ shifts
           </button>
         ))}
       </div>
-      {notice && <Notice type="success" text={notice} onClose={() => setNotice(null)} />}
-      {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
 
       {tab === 'payslips' &&
         (payslips.error ? (
@@ -272,7 +263,9 @@ const RequestDialog: React.FC<{
       onDone();
       onClose();
     } catch (e) {
-      setError(toApiErrorInfo(e).message);
+      const message = toApiErrorInfo(e).message;
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }

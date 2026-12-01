@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Toaster } from 'sonner';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FaceEnrollmentTab } from '../FaceEnrollmentTab';
 import { ShiftService } from '@/services/api/shift.service';
@@ -59,11 +60,9 @@ it('shows approval and rejection errors', async () => {
   });
   vi.spyOn(ShiftService, 'approveFaceEnrollment').mockRejectedValue(new ApiError('Approval failed', 400));
   vi.spyOn(ShiftService, 'rejectFaceEnrollment').mockRejectedValue(new ApiError('Rejection failed', 400));
-  render(<FaceEnrollmentTab lotId="lot" version={0} onChanged={vi.fn()} />);
+  render(<><FaceEnrollmentTab lotId="lot" version={0} onChanged={vi.fn()} /><Toaster position="top-right" /></>);
   fireEvent.click(await screen.findByRole('button', { name: /^Duyệt$/ }));
   expect(await screen.findByText('Approval failed')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /^Đóng thông báo$/ }));
-  expect(screen.queryByText('Approval failed')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Từ chối$/ }));
   const dialog = screen.getByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText(/Lý do/), { target: { value: 'Blurred photo' } });

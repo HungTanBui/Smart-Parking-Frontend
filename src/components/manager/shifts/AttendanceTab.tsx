@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { CheckCheck, Pencil, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { Notice, Pagination, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
@@ -48,7 +49,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<AttendanceRow | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [localVersion, setLocalVersion] = useState(0);
   const [page, setPage] = useState(1);
@@ -89,7 +89,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
 
   const approve = async () => {
     setBusy(true);
-    setError(null);
     try {
       const result = await ShiftService.approveAttendance(lotId, activeSelected);
       const parts = [`Đã duyệt ${result.approved} dòng chấm công.`];
@@ -98,7 +97,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
       setSelected([]);
       reload();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'Không duyệt được chấm công. Vui lòng thử lại.');
+      toast.error(err instanceof Error && err.message ? err.message : 'Không duyệt được chấm công. Vui lòng thử lại.');
     } finally {
       setBusy(false);
     }
@@ -179,7 +178,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
           <SecondaryButton onClick={reload}>Thử lại</SecondaryButton>
         </div>
       )}
-      {error && <Notice type="error" text={error} onClose={() => setError(null)} />}
 
       {!query.data && !query.error && !rangeErr ? (
         <div className="p-12 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-center flex flex-col items-center gap-3">
@@ -283,8 +281,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ lotId, version, on
                         <button
                           type="button"
                           onClick={() => {
-                            setError(null);
-                            setEditing(row);
+                                                    setEditing(row);
                           }}
                           disabled={row.isLocked}
                           className="p-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"

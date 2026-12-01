@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { todayVnDate } from '@/utils/dateTime';
 import { Field, Modal, Notice, PrimaryButton, SecondaryButton, SelectInput, TextArea, TextInput, Checkbox, DangerButton } from '@/components/admin/AdminUi';
 import { toApiErrorInfo } from '@/components/admin/adminHelpers';
@@ -285,7 +286,9 @@ export const SalaryProfileDialog: React.FC<{
       await onSave({ ...values, hourlyRate: hourly ? values.hourlyRate : 0 });
       onClose();
     } catch (e) {
-      setError(toApiErrorInfo(e, 'Không lưu được hồ sơ lương.').message);
+      const message = toApiErrorInfo(e, 'Không lưu được hồ sơ lương.').message;
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -379,7 +382,9 @@ export const ReviewDialog: React.FC<{
       await onReview(approve, note.trim());
       onClose();
     } catch (e) {
-      setError(toApiErrorInfo(e, 'Không xử lý được đơn.').message);
+      const message = toApiErrorInfo(e, 'Không xử lý được đơn.').message;
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
