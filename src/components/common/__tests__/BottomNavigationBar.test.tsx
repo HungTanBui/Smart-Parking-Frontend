@@ -201,7 +201,17 @@ describe('BottomNavigationBar', () => {
     expect(findTab).toHaveClass('text-[var(--primary)]');
     expect(findTab?.querySelector('.rounded-full.bg-\\[var\\(--primary-soft\\)\\]')).toBeNull();
     expect(findTab?.querySelector('svg')).toHaveAttribute('fill', 'currentColor');
+    expect(findTab?.querySelector('svg')).toHaveAttribute('fill-opacity', '1');
     expect(homeTab?.querySelector('svg')).toHaveAttribute('fill', 'none');
+    expect(homeTab?.querySelector('svg')).toHaveAttribute('fill-opacity', '0');
+
+    cleanup();
+    renderAt('/');
+    const activeHomeSvg = screen.getByTestId('bottom-nav').querySelector('[data-tab-id="home"] svg');
+    expect(activeHomeSvg).toHaveAttribute('fill', 'currentColor');
+    expect(activeHomeSvg).toHaveAttribute('fill-opacity', '1');
+    expect(activeHomeSvg).toHaveAttribute('stroke', 'none');
+    expect(activeHomeSvg?.querySelectorAll('path')).toHaveLength(1);
   });
 
   it('highlights every staff route tab and falls back to checkin on unknown staff paths', () => {

@@ -242,6 +242,97 @@ export class NavigationService {
   }
 
   /**
+   * Ước tính khoảng cách và thời gian di chuyển từ 1 điểm xuất phát tới nhiều bãi đỗ xe trong 1 lần gọi Goong Distance Matrix.
+   */
+  static async calculateEtaBatch(
+    originLat: number,
+    originLng: number,
+    destinations: ReadonlyArray<{ id: string; lat: number; lng: number }>,
+    mode: 'car' | 'bike' | 'taxi' | 'truck' | 'driving' = 'car'
+  ): Promise<Record<string, TravelEstimate>> {
+    if (destinations.length === 0) return {};
+
+    const vehicle = mode === 'driving' ? 'car' : mode;
+    const result: Record<string, TravelEstimate> = {};
+    const uncached: Array<{ id: string; lat: number; lng: number; key: string }> = [];
+    const now = Date.now();
+
+    for (const dest of destinations) {
+      const key = `${originLat.toFixed(4)},${originLng.toFixed(4)}->${dest.lat.toFixed(4)},${dest.lng.toFixed(4)}:${vehicle}`;
+      const cached = this.etaCache.get(key);
+      if (cached && now - cached.cachedAt < ETA_CACHE_TTL_MS) {
+        result[dest.id] = cached.data;
+      } else {
+        uncached.push({ ...dest, key });
+      }
+    }
+
+    if (uncached.length === 0) return result;
+
+    const goongApiKey = getGoongApiKey();
+    if (goongApiKey && uncached.length > 1) {
+      try {
+        const destParam = uncached.map((d) => `${d.lat},${d.lng}`).join('|');
+        const url = `https://rsapi.goong.io/DistanceMatrix?origins=${originLat},${originLng}&destinations=${destParam}&vehicle=${vehicle}&api_key=${encodeURIComponent(
+          goongApiKey
+        )}`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          const elements = data?.rows?.[0]?.elements;
+          if (Array.isArray(elements)) {
+            const remaining: typeof uncached = [];
+            uncached.forEach((dest, idx) => {
+              const el = elements[idx];
+              if (el && el.status === 'OK' && el.distance && el.duration) {
+                const estimate: TravelEstimate = {
+                  distanceText: el.distance.text,
+                  distanceMeters: el.distance.value,
+                  durationText: el.duration.text,
+                  durationSeconds: el.duration.value,
+                  travelMode: vehicle,
+                  status: 'OK',
+                  isFallback: false,
+                };
+                if (ETA_CACHE_TTL_MS > 0) {
+                  this.etaCache.set(dest.key, { data: estimate, cachedAt: Date.now() });
+                }
+                result[dest.id] = estimate;
+              } else {
+                remaining.push(dest);
+              }
+            });
+
+            if (remaining.length > 0) {
+              const fallbacks = await Promise.allSettled(
+                remaining.map(async (d) => [d.id, await this.calculateEta(originLat, originLng, d.lat, d.lng, mode)] as const)
+              );
+              for (const fb of fallbacks) {
+                if (fb.status === 'fulfilled') {
+                  result[fb.value[0]] = fb.value[1];
+                }
+              }
+            }
+            return result;
+          }
+        }
+      } catch (err) {
+        console.warn('[NavigationService] Goong batch DistanceMatrix failed, falling back:', err);
+      }
+    }
+
+    const individual = await Promise.allSettled(
+      uncached.map(async (d) => [d.id, await this.calculateEta(originLat, originLng, d.lat, d.lng, mode)] as const)
+    );
+    for (const item of individual) {
+      if (item.status === 'fulfilled') {
+        result[item.value[0]] = item.value[1];
+      }
+    }
+    return result;
+  }
+
+  /**
    * Lấy vị trí GPS hiện tại của người dùng / xe qua trình duyệt
    */
   static getUserLocation(

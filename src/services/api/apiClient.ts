@@ -1,3 +1,5 @@
+import { DEMO_SHIFT_BYPASS_HEADER, isStaffDemoBypassEnabled } from '@/utils/staffDemoBypass';
+
 const IDENTITY_API_URL = import.meta.env.VITE_IDENTITY_API_URL || 'http://localhost:5001/api/v1';
 const VEHICLE_API_URL = import.meta.env.VITE_VEHICLE_API_URL || 'http://localhost:5003/api/v1';
 const PARKING_API_URL = import.meta.env.VITE_PARKING_API_URL || 'http://localhost:5002/api/v1';
@@ -128,7 +130,7 @@ export async function request<T>(
   if (method === 'GET' && !options.signal) {
     const targetBaseUrl = options.baseUrl || API_BASE_URL;
     const url = resolveRequestUrl(endpoint, targetBaseUrl);
-    const dedupKey = `${method}:${url}:${options.responseType ?? 'json'}:${token ?? ''}`;
+    const dedupKey = `${method}:${url}:${options.responseType ?? 'json'}:${token ?? ''}:${isStaffDemoBypassEnabled() ? 'demo' : ''}`;
     const existing = inFlightGetRequests.get(dedupKey);
     if (existing) {
       return existing as Promise<ApiResponse<T>>;
@@ -154,6 +156,7 @@ async function send<T>(
   const headers: Record<string, string> = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(isStaffDemoBypassEnabled() ? { [DEMO_SHIFT_BYPASS_HEADER]: 'true' } : {}),
     ...((options.headers as Record<string, string>) || {}),
   };
 

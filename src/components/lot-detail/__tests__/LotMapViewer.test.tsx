@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
 import LotMapViewer from '../LotMapViewer';
-import LotLayoutEditorPage from '@/pages/admin/LotLayoutEditorPage';
+import ManagerLotPage from '@/pages/manager/ManagerLotPage';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { useThemeStore } from '@/stores/useThemeStore';
@@ -140,15 +140,15 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
     vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue([]);
 
     const { container } = render(
-      <MemoryRouter initialEntries={[`/manager/layout-editor?lotId=${diagonalGuid}`]}>
+      <MemoryRouter initialEntries={[`/manager/lots?lotId=${diagonalGuid}`]}>
         <Toaster />
-        <LotLayoutEditorPage />
+        <ManagerLotPage />
       </MemoryRouter>
     );
 
     await waitFor(() => {
       expect(container.querySelector('svg[aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời D"]')).toBeInTheDocument();
-      expect(screen.getByText(/144 vị trí đã được lập chỉ mục toạ độ 3D\/2D/i)).toBeInTheDocument();
+      expect(screen.getByText(/144 vị trí/i)).toBeInTheDocument();
     });
     expect(container.querySelector('#architectural-2d-svg')).not.toBeInTheDocument();
 
@@ -190,9 +190,9 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
     vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue([]);
 
     const { container } = render(
-      <MemoryRouter initialEntries={[`/manager/layout-editor?lotId=${undergroundGuid}`]}>
+      <MemoryRouter initialEntries={[`/manager/lots?lotId=${undergroundGuid}`]}>
         <Toaster />
-        <LotLayoutEditorPage />
+        <ManagerLotPage />
       </MemoryRouter>
     );
 
