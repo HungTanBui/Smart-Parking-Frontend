@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -604,6 +605,14 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       success: false,
       message: 'Không thể tạo liên kết PayOS.',
     } as any);
+    // A voucher the account really holds (sample codes are no longer offered – real data only, Khôi 28/11)
+    useWalletStore.setState({
+      vouchers: [{
+        id: 'v1', code: 'SPACEIN20K', title: 'Giảm 20.000 ₫', description: '', discountAmount: 20000, minOrderAmount: 40000,
+        pointsCost: 200, status: 'available', expiresAt: '2026-12-31T00:00:00Z', createdAt: '2026-11-01T00:00:00Z',
+      }],
+      fetchVouchers: async () => undefined,
+    } as never);
 
     render(
       <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
@@ -1598,6 +1607,14 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
     it('always shows Step 2 price breakdown, removes placeholder code text, and renders borderless responsive back button', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(2026, 10, 12, 10, 0));
+      // Checkout offers only vouchers the account holds, so the account needs SPACEIN20K
+      useWalletStore.setState({
+        vouchers: [{
+          id: 'v1', code: 'SPACEIN20K', title: 'Giảm 20.000 ₫', description: '', discountAmount: 20000, minOrderAmount: 40000,
+          pointsCost: 200, status: 'available', expiresAt: '2026-12-31T00:00:00Z', createdAt: '2026-11-01T00:00:00Z',
+        }],
+        fetchVouchers: async () => undefined,
+      } as never);
 
       render(
         <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01']}>
@@ -1686,6 +1703,10 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       );
 
       expect(await screen.findByText('Bạn muốn thanh toán thế nào?')).toBeInTheDocument();
+      // The lot id arrives with the resumed booking, so lot pricing loads after the first paint
+      await waitFor(() => {
+        expect(screen.getByTestId('booking-payment-total-amount')).toHaveTextContent('30.000 VND');
+      });
 
       const detailsEl = document.getElementById('booking-payment-price-details')!;
       expect(detailsEl).not.toHaveClass('hidden');

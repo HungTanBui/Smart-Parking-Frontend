@@ -11,7 +11,6 @@ import { durationLabel, initialWindow, ParkingTimePicker, rangeError, timeLabel,
 import { useUserStore } from '@/stores/useUserStore';
 import { useWalletStore } from '@/stores/useWalletStore';
 import {
-  mockParkingVouchers,
   redeemedVoucherToParkingVoucher,
   type ParkingVoucher,
 } from './wallet/mockParkingVouchers';
@@ -48,7 +47,7 @@ export default function CustomerHomePage() {
             .filter((v) => v.status === 'available' && (!v.expiresAt || Date.parse(v.expiresAt) > now))
             .map(redeemedVoucherToParkingVoucher)
         : [];
-    return [...redeemed, ...mockParkingVouchers];
+    return redeemed;   // only the account's own vouchers, never sample codes (real data only, Khôi 28/11)
   }, [isLoggedIn, vouchers]);
 
   useEffect(() => () => { geoRequest.current++; }, []);
