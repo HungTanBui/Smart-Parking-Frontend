@@ -1,5 +1,5 @@
 ﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AuditLogPage from '../AuditLogPage';
 import { useUserStore } from '@/stores/useUserStore';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
@@ -17,7 +17,7 @@ afterEach(() => { Object.assign(URL, { createObjectURL, revokeObjectURL }); });
 describe('AuditLogPage', () => {
   it('shows identity and the empty state for admin', async () => { render(<AuditLogPage />); expect(screen.getByRole('button', { name: 'Tài khoản' })).toBeDefined(); expect(await screen.findByText('Chưa có thao tác nào trong khoảng thời gian này')).toBeDefined(); });
   it('requires a managed lot for manager requests', async () => { useUserStore.setState({ role: 'manager' }); vi.mocked(ParkingLotService.getMyLots).mockResolvedValue({ items: [{ id: 'lot', name: 'Bãi A' }] } as Awaited<ReturnType<typeof ParkingLotService.getMyLots>>); render(<AuditLogPage />); expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull(); await waitFor(() => expect(list).toHaveBeenCalled()); expect(list.mock.calls.every(([, filter]) => filter?.lotId === 'lot')).toBe(true); });
-  it('loads details and appends the next page', async () => { list.mockResolvedValueOnce({ items: [item], nextBeforeId: 1 }).mockResolvedValueOnce({ items: [{ ...item, id: 2 }], nextBeforeId: null }); vi.mocked(audit.getAuditLog).mockResolvedValue({ ...item, changes: JSON.stringify({ before: { x: 1 }, after: { x: 2 } }) }); render(<AuditLogPage />); await screen.findByText('127.0.0.1'); fireEvent.click(screen.getByText('127.0.0.1')); expect(await screen.findByText(/"x": 1/)).toBeDefined(); expect(screen.getByText(/"x": 2/)).toBeDefined(); fireEvent.click(screen.getByText('Đóng')); fireEvent.click(screen.getByText('Tải thêm')); await waitFor(() => expect(screen.getAllByText('127.0.0.1')).toHaveLength(2)); expect(list.mock.calls[1][1]?.beforeId).toBe(1); });
+  it('loads details and appends the next page', async () => { list.mockResolvedValueOnce({ items: [item], nextBeforeId: 1 }).mockResolvedValueOnce({ items: [{ ...item, id: 2 }], nextBeforeId: null }); vi.mocked(audit.getAuditLog).mockResolvedValue({ ...item, changes: JSON.stringify({ before: { x: 1 }, after: { x: 2 } }) }); render(<AuditLogPage />); await screen.findByText('Lot entity12'); expect(screen.queryByText('127.0.0.1')).toBeNull(); fireEvent.click(screen.getByText('Lot entity12')); const detail = await screen.findByRole('dialog', { name: 'Chi tiết thao tác' }); expect(await within(detail).findByText('127.0.0.1')).toBeDefined(); expect(within(detail).getAllByText('x')).toHaveLength(2); expect(within(detail).getByText('1')).toBeDefined(); expect(within(detail).getByText('2')).toBeDefined(); expect(detail.textContent).not.toContain('{'); fireEvent.click(screen.getByText('Đóng')); fireEvent.click(screen.getByText('Tải thêm')); await waitFor(() => expect(screen.getAllByText('Lot entity12')).toHaveLength(2)); expect(list.mock.calls[1][1]?.beforeId).toBe(1); });
   it('retries after an error', async () => { list.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({ items: [], nextBeforeId: null }); render(<AuditLogPage />); fireEvent.click(await screen.findByText('Thử lại')); expect(await screen.findByText('Chưa có thao tác nào trong khoảng thời gian này')).toBeDefined(); });
   it('picks the session tab and the gate filter for the gate group', async () => {
     render(<AuditLogPage />);
@@ -175,7 +175,7 @@ describe('AuditLogPage', () => {
     expect(await screen.findByRole('cell', { name: 'Người dùng actor123' })).toBeDefined();
     expect(screen.getByRole('cell', { name: 'custom.event' })).toBeDefined();
     expect(screen.getByRole('cell', { name: 'Lot —' })).toBeDefined();
-    expect(screen.getAllByRole('cell', { name: '—' })).toHaveLength(2);
+    expect(screen.getAllByRole('cell', { name: '—' })).toHaveLength(1);
 
     // Switch module to exercise raw action code fallback in the summary list.
     fireEvent.click(screen.getByRole('button', { name: 'Bãi đỗ' }));
@@ -190,7 +190,7 @@ describe('AuditLogPage', () => {
       .mockResolvedValueOnce({ ...item, changes: '{invalid-json' });
 
     render(<AuditLogPage />);
-    const row = await screen.findByRole('button', { name: /127\.0\.0\.1/ });
+    const row = await screen.findByRole('button', { name: /Lot entity12/ });
 
     // Non-activation keys on the row do not open the detail drawer.
     fireEvent.keyDown(row, { key: 'Tab' });
@@ -215,7 +215,7 @@ describe('AuditLogPage', () => {
 
     // Space activates the row too, and invalid JSON falls back to null snapshots.
     fireEvent.keyDown(row, { key: ' ' });
-    await waitFor(() => expect(screen.getAllByText('null')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Không có dữ liệu')).toHaveLength(2));
     fireEvent.click(screen.getByRole('dialog', { name: 'Chi tiết thao tác' }).parentElement!);
     expect(screen.queryByRole('dialog', { name: 'Chi tiết thao tác' })).toBeNull();
   });
