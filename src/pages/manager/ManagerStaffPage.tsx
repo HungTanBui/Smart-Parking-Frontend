@@ -1,16 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { AlertCircle, Building2, Copy, Eye, Pencil, RefreshCw, Search, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
+import { Building2, Clock, Copy, Eye, Pencil, RefreshCw, Search, UserCheck, UserMinus, UserPlus, Users, UserX, X } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
-import { Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
+import { Card, Notice, PrimaryButton, SecondaryButton } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import AssignStaffDialog from '@/components/manager/AssignStaffDialog';
 import LotSelectorCombobox from '@/components/manager/LotSelectorCombobox';
-import ManagerDialog from '@/components/manager/ManagerDialog';
+import StaffDetailDialog, { type StaffDetailRow } from '@/components/manager/StaffDetailDialog';
+import { ManagerEmptyLotState, ManagerLotBadge, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
 import { StaffNoteDialog, UnassignStaffDialog, type StaffTarget } from '@/components/manager/StaffActionDialogs';
 import { formatOnDutySince, normalizeSearch, staffInitials } from '@/components/manager/staffFormat';
+import { addDays, formatTime, vnToday } from '@/components/staff/shifts/shiftFormat';
 import type { LotStaff, LotStaffMember } from '@/domain/entities/lot-staff.entity';
+import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { ShiftService } from '@/services/api/shift.service';
 import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 const fetchMyLots = () => ParkingLotService.getMyLots();
@@ -18,9 +22,27 @@ const fetchMyLots = () => ParkingLotService.getMyLots();
 const fetchStaffOfLots = (lotIds: string) =>
   Promise.all(lotIds.split(',').filter(Boolean).map((id) => ParkingLotService.getLotStaff(id)));
 
-interface StaffRow extends LotStaffMember {
+/** Fetches yesterday..today schedule per lot so active overnight/daytime Working shifts determine on-duty status. */
+const fetchDutyOfLots = (lotIds: string) => {
+  const today = vnToday();
+  const yesterday = addDays(today, -1);
+  return Promise.all(
+    lotIds
+      .split(',')
+      .filter(Boolean)
+      .map((lotId) =>
+        ShiftService.getSchedule(lotId, yesterday, today)
+          .then((schedule) => ({ lotId, assignments: schedule.assignments ?? [] }))
+          .catch(() => ({ lotId, assignments: [] as ShiftAssignment[] }))
+      )
+  );
+};
+
+interface StaffRow extends StaffDetailRow {
   lotId: string;
   lotName: string;
+  workingNow: boolean;
+  activeShift: ShiftAssignment | null;
 }
 
 type DialogState = { kind: 'assign' } | { kind: 'detail' | 'note' | 'unassign'; row: StaffRow } | null;
@@ -40,7 +62,8 @@ const rowActionClass =
 
 const CopyPhone: React.FC<{ phone: string; name: string }> = ({ phone, name }) => {
   const [copied, setCopied] = useState(false);
-  const copy = async () => {
+  const copy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
     try {
       await navigator.clipboard.writeText(phone);
       setCopied(true);
@@ -71,16 +94,21 @@ const StatCard: React.FC<{ label: string; value: number; unit: string; icon: Rea
   footer,
 }) => {
   const toneClass = {
-    blue: 'bg-blue-500/10 text-blue-500',
-    green: 'bg-emerald-500/10 text-emerald-500',
-    amber: 'bg-amber-500/10 text-amber-500',
+    blue: 'bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]',
+    green: 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--border-accent)]',
+    amber: 'bg-[var(--status-warning-bg)] text-[var(--status-res-text)] border-[var(--status-warning-border)]',
   }[tone];
-  const valueClass = tone === 'green' ? 'text-emerald-500' : tone === 'amber' ? 'text-amber-500' : 'text-[var(--text-main)]';
+  const valueClass =
+    tone === 'green'
+      ? 'text-[var(--status-avail-text)]'
+      : tone === 'amber'
+        ? 'text-[var(--status-res-text)]'
+        : 'text-[var(--text-main)]';
   return (
     <div className="p-4 sm:p-5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs flex flex-col justify-between">
       <div className="flex items-center justify-between text-xs text-[var(--text-muted)] font-medium">
         <span>{label}</span>
-        <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${toneClass}`} aria-hidden="true">
+        <div className={`w-8 h-8 rounded-xl border flex items-center justify-center ${toneClass}`} aria-hidden="true">
           {icon}
         </div>
       </div>
@@ -90,69 +118,6 @@ const StatCard: React.FC<{ label: string; value: number; unit: string; icon: Rea
       </div>
       {footer && <div className="mt-1 text-[11px] text-[var(--text-muted)] truncate">{footer}</div>}
     </div>
-  );
-};
-
-/** Details of one staff member, with shortcuts to the note / unassign actions. */
-const StaffDetailDialog: React.FC<{ row: StaffRow; onClose: () => void; onEditNote: () => void; onUnassign: () => void }> = ({
-  row,
-  onClose,
-  onEditNote,
-  onUnassign,
-}) => {
-  const name = displayName(row);
-  return (
-    <ManagerDialog
-      title="Thông tin nhân viên"
-      onClose={onClose}
-      footer={
-        <>
-          <SecondaryButton onClick={onUnassign}>
-            <UserMinus size={15} aria-hidden="true" />
-            Gỡ khỏi bãi
-          </SecondaryButton>
-          <SecondaryButton onClick={onEditNote}>
-            <Pencil size={15} aria-hidden="true" />
-            Sửa ghi chú
-          </SecondaryButton>
-        </>
-      }
-    >
-          <div className="flex items-center gap-3">
-            <div
-              aria-hidden="true"
-              className="w-12 h-12 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-sm border border-[var(--border-main)]"
-            >
-              {staffInitials(row.fullName)}
-            </div>
-            <div>
-              <div className="text-lg font-bold">{name}</div>
-              <div className="text-xs text-[var(--text-muted)]">{row.isActive ? 'Đang hoạt động' : 'Tài khoản đã khoá'}</div>
-            </div>
-          </div>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-[var(--text-muted)]">Số điện thoại</dt>
-            <dd className="font-medium">
-              {row.phoneNumber ? (
-                <span className="inline-flex items-center gap-1">
-                  <span className="tabular-nums select-all">{row.phoneNumber}</span>
-                  <CopyPhone phone={row.phoneNumber} name={name} />
-                </span>
-              ) : (
-                '--'
-              )}
-            </dd>
-            <dt className="text-[var(--text-muted)]">Bãi làm việc</dt>
-            <dd className="font-medium">{row.lotName}</dd>
-            <dt className="text-[var(--text-muted)]">Trực từ</dt>
-            <dd className="font-medium">
-              <time dateTime={row.assignedFrom}>{formatOnDutySince(row.assignedFrom)}</time>
-            </dd>
-            <dt className="text-[var(--text-muted)]">Ghi chú</dt>
-            <dd>{row.note || '--'}</dd>
-          </dl>
-          <p className="text-[11px] text-[var(--text-muted)]">Đổi bãi giữa các chủ bãi và sửa tài khoản nhân viên do Admin thực hiện.</p>
-    </ManagerDialog>
   );
 };
 
@@ -178,15 +143,41 @@ export const ManagerStaffPage: React.FC = () => {
   const lotIds = lots.map((l) => l.id).join(',');
 
   const staffQuery = useApiQuery(lotIds ? [lotIds] : null, fetchStaffOfLots, version, 'Không tải được danh sách nhân viên.');
+  const dutyQuery = useApiQuery(lotIds ? [lotIds] : null, fetchDutyOfLots, version, 'Không tải được trạng thái ca trực.');
   const staffByLot = useMemo(() => new Map<string, LotStaff>((staffQuery.data ?? []).map((s) => [s.lotId, s])), [staffQuery.data]);
+
+  const activeShiftByStaff = useMemo(() => {
+    const map = new Map<string, ShiftAssignment>();
+    for (const item of dutyQuery.data ?? []) {
+      for (const assignment of item.assignments) {
+        if (assignment.phase === 'Working') {
+          map.set(`${item.lotId}:${assignment.staffUserId.toLowerCase()}`, assignment);
+        }
+      }
+    }
+    return map;
+  }, [dutyQuery.data]);
 
   const rows = useMemo<StaffRow[]>(
     () =>
       lots.flatMap((lot) =>
-        (staffByLot.get(lot.id)?.staff ?? []).map((m) => ({ ...m, lotId: lot.id, lotName: lot.name }))
+        (staffByLot.get(lot.id)?.staff ?? []).map((m) => {
+          const activeShift = m.isActive ? (activeShiftByStaff.get(`${lot.id}:${m.staffUserId.toLowerCase()}`) ?? null) : null;
+          return {
+            ...m,
+            lotId: lot.id,
+            lotName: lot.name,
+            activeShift,
+            workingNow: Boolean(activeShift),
+          };
+        })
       ),
-    [lots, staffByLot]
+    [lots, staffByLot, activeShiftByStaff]
   );
+
+  const onDutyCount = useMemo(() => rows.filter((r) => r.workingNow).length, [rows]);
+  const offDutyCount = useMemo(() => rows.filter((r) => r.isActive && !r.workingNow).length, [rows]);
+  const lockedCount = useMemo(() => rows.filter((r) => !r.isActive).length, [rows]);
 
   const filteredRows = useMemo(() => {
     const q = normalizeSearch(search);
@@ -223,33 +214,30 @@ export const ManagerStaffPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors">
       <AdminHeader activeTab="staff" />
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-main)]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0" aria-hidden="true">
-              <Users size={20} />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Nhân viên</h1>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">Phân công và theo dõi nhân viên trực tại các bãi của bạn.</p>
-            </div>
-          </div>
-          {lots.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              <SecondaryButton onClick={reload} disabled={staffQuery.loading}>
-                <RefreshCw size={15} className={staffQuery.loading ? 'animate-spin' : ''} aria-hidden="true" />
-                Làm mới
-              </SecondaryButton>
-              <PrimaryButton onClick={() => setDialog({ kind: 'assign' })}>
-                <UserPlus size={15} aria-hidden="true" />
-                Phân công nhân viên
-              </PrimaryButton>
-            </div>
-          )}
-        </div>
+        <ManagerPageHeader
+          icon={<Users size={20} />}
+          title="Nhân viên"
+          subtitle={lots.length === 1 ? 'Phân công và theo dõi nhân viên trực tại bãi đỗ của bạn.' : 'Phân công và theo dõi nhân viên trực tại các bãi của bạn.'}
+          actions={
+            lots.length > 0 && (
+              <>
+                {lots.length === 1 && <ManagerLotBadge name={lots[0].name} isActive={lots[0].isActive} />}
+                <SecondaryButton onClick={reload} disabled={staffQuery.loading || dutyQuery.loading}>
+                  <RefreshCw size={15} className={staffQuery.loading || dutyQuery.loading ? 'animate-spin' : ''} aria-hidden="true" />
+                  Làm mới
+                </SecondaryButton>
+                <PrimaryButton onClick={() => setDialog({ kind: 'assign' })}>
+                  <UserPlus size={15} aria-hidden="true" />
+                  Phân công nhân viên
+                </PrimaryButton>
+              </>
+            )
+          }
+        />
 
         {notice && <Notice type="success" text={notice} onClose={() => setNotice(null)} />}
 
@@ -263,31 +251,37 @@ export const ManagerStaffPage: React.FC = () => {
         {namesMissing && <Notice type="error" text="Không tải được tên nhân viên. Bấm Làm mới để thử lại." />}
 
         {lotsQuery.data && lots.length === 0 ? (
-          <div className="p-16 rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-surface)] text-center text-sm text-[var(--text-muted)]">
-            Bạn chưa được giao bãi đỗ nào. Liên hệ Admin để được giao bãi.
-          </div>
+          <ManagerEmptyLotState />
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-              <StatCard label="Tổng số nhân viên" value={rows.length} unit="nhân viên đang trực" icon={<Users size={15} />} tone="blue" />
               <StatCard
-                label="Bãi có người trực"
-                value={lots.length - emptyLots.length}
-                unit={`/ ${lots.length} bãi`}
-                icon={<UserCheck size={15} />}
-                tone="green"
+                label="Tổng số nhân viên"
+                value={rows.length}
+                unit="nhân viên"
+                icon={<Users size={15} />}
+                tone="blue"
+                footer={lots.length > 1 ? `${lots.length - emptyLots.length}/${lots.length} bãi có nhân viên` : undefined}
               />
               <StatCard
-                label="Bãi chưa có người"
-                value={staffQuery.data ? emptyLots.length : 0}
-                unit="bãi"
-                icon={<AlertCircle size={15} />}
+                label="Đang trực"
+                value={onDutyCount}
+                unit={`/ ${rows.length} nhân viên`}
+                icon={<UserCheck size={15} />}
+                tone="green"
+                footer={onDutyCount > 0 ? 'Đã check-in và đang trong ca' : 'Chưa có nhân viên trong ca'}
+              />
+              <StatCard
+                label="Tạm nghỉ"
+                value={offDutyCount}
+                unit="nhân viên"
+                icon={<Clock size={15} />}
                 tone="amber"
-                footer={emptyLots.map((l) => l.name).join(', ') || undefined}
+                footer={lockedCount > 0 ? `${lockedCount} tài khoản đã khoá` : 'Chưa vào ca hoặc đã check-out'}
               />
             </div>
 
-            <div className="p-4 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <Card className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="relative flex-1">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)] pointer-events-none" aria-hidden="true" />
                 <label htmlFor="staff-search" className="sr-only">
@@ -302,31 +296,35 @@ export const ManagerStaffPage: React.FC = () => {
                   className="w-full pl-10 pr-4 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs ![color:var(--text-main)] ![-webkit-text-fill-color:var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] font-medium"
                 />
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <LotSelectorCombobox
-                  label="Lọc theo bãi"
-                  allOptionLabel="Tất cả bãi của tôi"
-                  lots={lots}
-                  value={lotFilter}
-                  onChange={setLotFilter}
-                  className="w-full sm:w-[250px]"
-                />
-                {isFiltering && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch('');
-                      setLotFilter('all');
-                      document.getElementById('staff-search')?.focus();
-                    }}
-                    className="px-2.5 py-2 rounded-xl text-xs text-[var(--primary)] hover:bg-[var(--primary-soft)] font-semibold cursor-pointer flex items-center gap-1"
-                  >
-                    <X size={13} aria-hidden="true" />
-                    <span>Xóa lọc</span>
-                  </button>
-                )}
-              </div>
-            </div>
+              {(lots.length > 1 || isFiltering) && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {lots.length > 1 && (
+                    <LotSelectorCombobox
+                      label="Lọc theo bãi"
+                      allOptionLabel="Tất cả bãi của tôi"
+                      lots={lots}
+                      value={lotFilter}
+                      onChange={setLotFilter}
+                      className="w-full sm:w-[250px]"
+                    />
+                  )}
+                  {isFiltering && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch('');
+                        setLotFilter('all');
+                        document.getElementById('staff-search')?.focus();
+                      }}
+                      className="px-2.5 py-2 rounded-xl text-xs text-[var(--primary)] hover:bg-[var(--primary-soft)] font-semibold cursor-pointer flex items-center gap-1"
+                    >
+                      <X size={13} aria-hidden="true" />
+                      <span>Xóa lọc</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </Card>
 
             <p className="sr-only" aria-live="polite">
               {loading ? 'Đang tải danh sách nhân viên' : `${filteredRows.length} nhân viên`}
@@ -357,6 +355,7 @@ export const ManagerStaffPage: React.FC = () => {
                     <thead>
                       <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
                         <th scope="col" className="py-3.5 px-5">Nhân viên</th>
+                        <th scope="col" className="py-3.5 px-5">Trạng thái</th>
                         <th scope="col" className="py-3.5 px-5">Số điện thoại</th>
                         <th scope="col" className="py-3.5 px-5">Bãi làm việc</th>
                         <th scope="col" className="py-3.5 px-5">Trực từ</th>
@@ -367,7 +366,11 @@ export const ManagerStaffPage: React.FC = () => {
                       {filteredRows.map((row) => {
                         const name = displayName(row);
                         return (
-                          <tr key={`${row.lotId}-${row.staffUserId}`} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                          <tr
+                            key={`${row.lotId}-${row.staffUserId}`}
+                            onClick={() => setDialog({ kind: 'detail', row })}
+                            className="group hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                          >
                             <th scope="row" className="py-4 px-5 font-normal">
                               <div className="flex items-center gap-3">
                                 <div
@@ -377,13 +380,44 @@ export const ManagerStaffPage: React.FC = () => {
                                   {staffInitials(row.fullName)}
                                 </div>
                                 <div className="min-w-0">
-                                  <div className={`font-semibold text-sm truncate ${row.fullName ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)] italic'}`}>{name}</div>
-                                  <div className="text-xs text-[var(--text-muted)] truncate">
-                                    {!row.isActive ? 'Tài khoản đã khoá' : row.note || 'Đang trực'}
+                                  <div
+                                    className={`font-semibold text-sm truncate group-hover:text-[var(--primary)] transition-colors ${
+                                      row.fullName ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)] italic'
+                                    }`}
+                                  >
+                                    {name}
                                   </div>
+                                  {row.note && (
+                                    <div className="text-xs text-[var(--text-muted)] truncate">{row.note}</div>
+                                  )}
                                 </div>
                               </div>
                             </th>
+                            <td className="py-4 px-5">
+                              {!row.isActive ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-[var(--status-error-bg)] text-[var(--danger-text)] border-[var(--status-error-border)]">
+                                  <UserX size={12} aria-hidden="true" />
+                                  <span>Tài khoản đã khoá</span>
+                                </span>
+                              ) : row.workingNow ? (
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-[var(--status-success-bg)] text-[var(--status-avail-text)] border-[var(--status-success-border)]">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-avail)] animate-pulse" aria-hidden="true" />
+                                    <span>Đang trực</span>
+                                  </span>
+                                  {row.activeShift && (
+                                    <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                                      {row.activeShift.shiftName} · {formatTime(row.activeShift.startsAt)}–{formatTime(row.activeShift.endsAt)}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]">
+                                  <Clock size={12} aria-hidden="true" />
+                                  <span>Tạm nghỉ</span>
+                                </span>
+                              )}
+                            </td>
                             <td className="py-4 px-5">
                               {row.phoneNumber ? (
                                 <span className="inline-flex items-center gap-1">
@@ -395,8 +429,8 @@ export const ManagerStaffPage: React.FC = () => {
                               )}
                             </td>
                             <td className="py-4 px-5">
-                              <span className="inline-flex items-center gap-1.5 font-medium">
-                                <Building2 size={13} className="text-[var(--text-muted)]" aria-hidden="true" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs font-medium">
+                                <Building2 size={13} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
                                 {row.lotName}
                               </span>
                             </td>
@@ -405,16 +439,37 @@ export const ManagerStaffPage: React.FC = () => {
                             </td>
                             <td className="py-4 px-5">
                               <div className="flex justify-end gap-1.5">
-                                <button type="button" onClick={() => setDialog({ kind: 'detail', row })} className={rowActionClass} aria-label={`Xem thông tin ${name}`} title="Xem">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDialog({ kind: 'detail', row });
+                                  }}
+                                  className={rowActionClass}
+                                  aria-label={`Xem thông tin ${name}`}
+                                  title="Xem"
+                                >
                                   <Eye size={15} aria-hidden="true" />
                                 </button>
-                                <button type="button" onClick={() => setDialog({ kind: 'note', row })} className={rowActionClass} aria-label={`Sửa ghi chú ca của ${name}`} title="Sửa ghi chú">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDialog({ kind: 'note', row });
+                                  }}
+                                  className={rowActionClass}
+                                  aria-label={`Sửa ghi chú ca của ${name}`}
+                                  title="Sửa ghi chú"
+                                >
                                   <Pencil size={15} aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setDialog({ kind: 'unassign', row })}
-                                  className={`${rowActionClass} hover:!text-red-500`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDialog({ kind: 'unassign', row });
+                                  }}
+                                  className={`${rowActionClass} hover:!text-[var(--danger-text)] hover:border-[var(--status-error-border)] hover:bg-[var(--status-error-bg)]`}
                                   aria-label={`Gỡ ${name} khỏi bãi`}
                                   title="Gỡ khỏi bãi"
                                 >

@@ -13,6 +13,7 @@ export interface NotificationDto {
   title: string;
   body: string;
   linkUrl?: string | null;
+  priority?: 'Normal' | 'High';
   isRead: boolean;
   createdAt: string;
 }
@@ -26,6 +27,28 @@ export interface NotificationPage {
 
 export interface NotificationPreferences {
   emailEnabled: boolean;
+  pushEnabled?: boolean;
+}
+
+export interface PushConfigDto {
+  webPushEnabled: boolean;
+  vapidPublicKey?: string | null;
+}
+
+export interface RegisterPushDeviceRequest {
+  platform: 'WebPush' | 'Fcm';
+  endpointOrToken: string;
+  p256dh?: string;
+  auth?: string;
+  deviceName?: string;
+}
+
+export interface PushDeviceDto {
+  id: string;
+  platform: 'WebPush' | 'Fcm';
+  endpointOrToken: string;
+  deviceName?: string | null;
+  createdAt: string;
 }
 
 export interface NotificationListQuery {
@@ -75,12 +98,35 @@ export const notificationService = {
 
   async getPreferences(): Promise<NotificationPreferences> {
     const res = await notificationApi.get<NotificationPreferences>('/notifications/preferences');
-    return { emailEnabled: res.data?.emailEnabled ?? true };
+    return {
+      emailEnabled: res.data?.emailEnabled ?? true,
+      pushEnabled: res.data?.pushEnabled ?? true,
+    };
   },
 
   async updatePreferences(preferences: NotificationPreferences): Promise<NotificationPreferences> {
     const res = await notificationApi.put<NotificationPreferences>('/notifications/preferences', preferences);
-    return { emailEnabled: res.data?.emailEnabled ?? preferences.emailEnabled };
+    return {
+      emailEnabled: res.data?.emailEnabled ?? preferences.emailEnabled,
+      pushEnabled: res.data?.pushEnabled ?? preferences.pushEnabled,
+    };
+  },
+
+  async getPushConfig(): Promise<PushConfigDto> {
+    const res = await notificationApi.get<PushConfigDto>('/notifications/push-config');
+    return {
+      webPushEnabled: res.data?.webPushEnabled ?? false,
+      vapidPublicKey: res.data?.vapidPublicKey ?? null,
+    };
+  },
+
+  async registerPushDevice(payload: RegisterPushDeviceRequest): Promise<PushDeviceDto | null> {
+    const res = await notificationApi.post<PushDeviceDto>('/notifications/devices', payload);
+    return res.data ?? null;
+  },
+
+  async unregisterPushDevice(endpointOrToken: string): Promise<void> {
+    await notificationApi.post('/notifications/devices/unregister', { endpointOrToken });
   },
 };
 

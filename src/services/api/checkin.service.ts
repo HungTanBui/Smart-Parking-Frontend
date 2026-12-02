@@ -31,6 +31,7 @@ export interface RecognitionResult {
   estimatedFee: number;
   /** True when the fee estimate could not be fetched, so the UI must not show 0 đ. */
   feeUnavailable?: boolean;
+  autoPayEligible?: boolean;
   status: VerificationStatus;
   errorMessage?: string;
   /** True when Vision accepted the plate recognition automatically without numeric score override. */
@@ -47,6 +48,34 @@ export interface RecognitionResult {
   /** Exit mode only: peak surcharge of the whole stay's time fee, before prepaid/monthly deductions. */
   peakSurchargeVnd?: number;
   peakLines?: PeakLine[];
+}
+
+export interface MyActiveParkingSession {
+  vehicleCode?: string | null;
+  licensePlate: string;
+  lotId: string;
+  lotName?: string | null;
+  slotCode: string;
+  entryDate: string;
+  entryTime: string;
+  durationMinutes: number;
+  durationFormatted: string;
+}
+
+export interface MyVehicleParkingHistoryItem {
+  id: string;
+  lotId?: string;
+  lotName: string | null;
+  slotCode: string;
+  entryTimeUtc: string;
+  exitTimeUtc: string | null;
+  duration: string;
+  feeVnd: number | null;
+}
+
+export interface MyVehicleParkingHistory {
+  items: MyVehicleParkingHistoryItem[];
+  hasMore: boolean;
 }
 
 export interface BookingCheckInLookupResult {
@@ -97,6 +126,8 @@ export interface CheckOutRequestPayload {
   lostTicketDocumentIds?: string[];
 }
 
+export type CheckoutPaymentStatus = 'Pending' | 'Wallet';
+
 export interface ParkingSessionSummary {
   id: string;
   sessionCode?: string;
@@ -122,6 +153,7 @@ export interface ParkingSessionSummary {
   reservationId?: string;
   ticketType?: string;
   feePendingReconciliation?: boolean;
+  checkoutPaymentStatus?: CheckoutPaymentStatus;
   slotReleased?: boolean;
   bookingCompleted?: boolean;
   /** Peak surcharge in the time fee; null while the car is still parked. */
@@ -229,6 +261,8 @@ export interface SessionDetailData {
   isPlateMatched?: boolean;
   totalDuration: string;
   totalFeeVnd: number;
+  feePendingReconciliation?: boolean;
+  checkoutPaymentStatus?: CheckoutPaymentStatus;
   notes?: string;
   reservationId?: string;
   ticketType?: string;
@@ -305,6 +339,7 @@ function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
     reservationId: s.reservationId ?? undefined,
     ticketType: s.ticketType ?? undefined,
     feePendingReconciliation: s.feePendingReconciliation ?? undefined,
+    checkoutPaymentStatus: s.checkoutPaymentStatus ?? undefined,
     slotReleased: s.slotReleased ?? undefined,
     bookingCompleted: s.bookingCompleted ?? undefined,
     // Left undefined when the API has no peak fields (older Session API), so nothing is shown.
@@ -488,6 +523,17 @@ export const checkinService = {
   /**
    * Lấy vé gửi xe của một phiên [GET /api/v1/sessions/{id}/ticket].
    */
+  async getMyActiveSessions(signal?: AbortSignal): Promise<MyActiveParkingSession[]> {
+    const response = await sessionApiClient.get<MyActiveParkingSession[]>('/api/v1/sessions/mine/active', { signal });
+    return response.data ?? [];
+  },
+
+  async getMyVehicleParkingHistory(plate: string, page: number, signal?: AbortSignal): Promise<MyVehicleParkingHistory> {
+    const query = new URLSearchParams({ plate, page: String(page) });
+    const response = await sessionApiClient.get<MyVehicleParkingHistory>(`/api/v1/sessions/mine/history?${query}`, { signal });
+    return response.data ?? { items: [], hasMore: false };
+  },
+
   async getSessionTicket(sessionId: string): Promise<SessionTicket> {
     const response = await sessionApiClient.get<SessionTicket>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/ticket`);
     if (!response.success || !response.data) {
@@ -758,6 +804,8 @@ export const checkinService = {
     lotId?: string;
     page?: number;
     pageSize?: number;
+    sortBy?: 'entryTime' | 'exitTime' | 'duration' | 'fee';
+    sortDir?: 'asc' | 'desc';
   }): Promise<PagedSessionHistory> {
     try {
       const q = new URLSearchParams();
@@ -766,6 +814,8 @@ export const checkinService = {
       if (params?.lotId) q.append('lotId', params.lotId);
       if (params?.page) q.append('page', String(params.page));
       if (params?.pageSize) q.append('pageSize', String(params.pageSize));
+      if (params?.sortBy) q.append('sortBy', params.sortBy);
+      if (params?.sortDir) q.append('sortDir', params.sortDir);
 
       const queryStr = q.toString() ? `?${q.toString()}` : '';
       const res = await sessionApiClient.get<PagedSessionHistory>(`/api/v1/sessions/history${queryStr}`);
@@ -801,4 +851,104 @@ export const checkinService = {
       return null;
     }
   },
+
+  /**
+   * Bước 1: Ghi nhận xe đậu sai slot và chỉ định 1 ô trống trong khu vực phạt.
+   */
+  async reportWrongSlot(payload: ReportWrongSlotPayload): Promise<SlotViolationRecord> {
+    const res = await sessionApiClient.post<SlotViolationRecord>('/api/v1/sessions/violations/wrong-slot', payload);
+    if (!res.success || !res.data) {
+      throw new ApiError(res.message || 'Không thể ghi nhận xe đậu sai vị trí.', 400, res.errors);
+    }
+    return res.data;
+  },
+
+  /**
+   * Bước 2: Xác nhận nhân viên đã di dời xe vào ô phạt được chỉ định.
+   */
+  async confirmRelocation(violationId: string, lotId?: string, notes?: string): Promise<SlotViolationRecord> {
+    const query = lotId ? `?lotId=${encodeURIComponent(lotId)}` : '';
+    const res = await sessionApiClient.post<SlotViolationRecord>(
+      `/api/v1/sessions/violations/${encodeURIComponent(violationId)}/confirm-relocation${query}`,
+      { notes: notes?.trim() || null },
+    );
+    if (!res.success || !res.data) {
+      throw new ApiError(res.message || 'Không thể xác nhận di dời xe.', 400, res.errors);
+    }
+    return res.data;
+  },
+
+  /**
+   * Hủy báo cáo đậu sai slot đang chờ di dời và giải phóng ô phạt tạm giữ.
+   */
+  async cancelWrongSlotReport(violationId: string, lotId?: string, reason?: string): Promise<SlotViolationRecord> {
+    const query = lotId ? `?lotId=${encodeURIComponent(lotId)}` : '';
+    const res = await sessionApiClient.post<SlotViolationRecord>(
+      `/api/v1/sessions/violations/${encodeURIComponent(violationId)}/cancel${query}`,
+      { reason: reason?.trim() || null },
+    );
+    if (!res.success || !res.data) {
+      throw new ApiError(res.message || 'Không thể hủy báo cáo.', 400, res.errors);
+    }
+    return res.data;
+  },
+
+  /**
+   * Lấy danh sách vi phạm đậu sai slot của bãi đỗ (mặc định có thể lọc theo trạng thái).
+   */
+  async getSlotViolations(lotId: string, status?: ViolationRelocationStatus): Promise<SlotViolationRecord[]> {
+    try {
+      const q = new URLSearchParams({ lotId });
+      if (status) q.append('status', status);
+      const res = await sessionApiClient.get<SlotViolationRecord[]>(`/api/v1/sessions/violations?${q.toString()}`);
+      return res.data ?? [];
+    } catch {
+      return [];
+    }
+  },
+
+  /**
+   * Lấy lịch sử vi phạm đậu sai slot của một phiên gửi xe.
+   */
+  async getSessionViolations(sessionId: string): Promise<SlotViolationRecord[]> {
+    try {
+      const res = await sessionApiClient.get<SlotViolationRecord[]>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/violations`,
+      );
+      return res.data ?? [];
+    } catch {
+      return [];
+    }
+  },
 };
+
+export type ViolationRelocationStatus = 'PendingRelocation' | 'Relocated' | 'Cancelled';
+
+export interface SlotViolationRecord {
+  id: string;
+  parkingLotId: string;
+  sessionId: string;
+  sessionCode: string;
+  licensePlate: string;
+  originalSlotId: string;
+  originalSlotCode: string;
+  misplacedSlotId: string;
+  misplacedSlotCode: string;
+  targetPenaltySlotId: string;
+  targetPenaltySlotCode: string;
+  status: ViolationRelocationStatus;
+  reportedByStaffId: string;
+  reportedByStaffName?: string | null;
+  reportedAtUtc: string;
+  relocatedByStaffId?: string | null;
+  relocatedByStaffName?: string | null;
+  relocatedAtUtc?: string | null;
+  notes?: string | null;
+}
+
+export interface ReportWrongSlotPayload {
+  parkingLotId: string;
+  misplacedSlotCode: string;
+  licensePlate: string;
+  notes?: string;
+}

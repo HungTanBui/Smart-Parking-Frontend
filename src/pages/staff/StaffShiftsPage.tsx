@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { CalendarClock, RefreshCw, ShieldAlert } from 'lucide-react';
+import { CalendarClock, RefreshCw } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import { Notice, SecondaryButton } from '@/components/admin/AdminUi';
+import { ManagerLotBadge, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
+import { useUserStore } from '@/stores/useUserStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { ShiftService } from '@/services/api/shift.service';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import CurrentShiftCard, { type ClockAction } from '@/components/staff/shifts/CurrentShiftCard';
@@ -112,41 +116,34 @@ const StaffShiftsPage: React.FC = () => {
     setRefreshKey((key) => key + 1);
   };
 
+  const { assignedLots } = useUserStore();
+  const { activeLotId } = useParkingLotStore();
+  const currentLot = assignedLots?.find((l) => l.id === activeLotId || l.code === activeLotId) || assignedLots?.[0];
+
   return (
-    <div className="flex min-h-screen w-full flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
-      {/* Header dùng chung; không tab nào của staff ứng với /staff/shifts nên không đánh dấu tab. */}
+    <div className="flex min-h-screen w-full flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors">
       <LotDetailHeader activeTab="shifts" />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 pb-24 sm:px-6 sm:py-5 md:pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CalendarClock className="size-5 text-[var(--primary)]" aria-hidden="true" />
-            <div>
-              <h1 className="text-lg font-semibold tracking-tight text-[var(--text-main)] sm:text-xl">
-                Ca làm của tôi
-              </h1>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setRefreshKey((key) => key + 1)}
-            disabled={loading || historyLoading}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-main)] transition-colors hover:bg-[var(--bg-surface-2)] disabled:opacity-50"
-          >
-            <RefreshCw className={`size-3.5 ${loading || historyLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            Làm mới
-          </button>
-        </div>
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-6 pb-24 sm:px-6 lg:px-8 md:pb-8">
+        <ManagerPageHeader
+          icon={<CalendarClock size={20} />}
+          title="Ca làm của tôi"
+          subtitle="Theo dõi ca trực được phân công, check-in khuôn mặt, lịch sử chấm công và lịch trực tuần."
+          actions={
+            <>
+              {currentLot && <ManagerLotBadge name={currentLot.name} />}
+              <SecondaryButton
+                onClick={() => setRefreshKey((key) => key + 1)}
+                disabled={loading || historyLoading}
+              >
+                <RefreshCw className={`size-3.5 ${loading || historyLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                Làm mới
+              </SecondaryButton>
+            </>
+          }
+        />
 
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--status-occ)]"
-          >
-            <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {error}
-          </div>
-        )}
+        {error && <Notice type="error" text={error} />}
 
 
 
@@ -156,6 +153,7 @@ const StaffShiftsPage: React.FC = () => {
           shift={current}
           nextShift={nextShift}
           busy={loading || clocking !== null}
+          pendingAction={clocking}
           notice={
             !current && nextShift
               ? `${nextShift.shiftName} mở chấm công từ ${formatTime(

@@ -336,12 +336,13 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
     let isCancelled = false;
     ParkingSpotService.getSlots(null, lotId).then((apiSlots) => {
       if (isCancelled || !apiSlots || apiSlots.length === 0) return;
-      const statusMap: Record<string, { status: string; plate?: string | null }> = {};
+      const statusMap: Record<string, { status: string; plate?: string | null; isPenaltySlot?: boolean }> = {};
       apiSlots.forEach((s) => {
         const clean = s.slotCode.includes('-') ? s.slotCode.split('-')[1] : s.slotCode;
         const info = {
           status: normalizeSlotStatus(s.status),
           plate: s.currentPlateNumber,
+          isPenaltySlot: Boolean(s.isPenaltySlot || s.isPenaltyZone),
         };
         statusMap[s.slotCode] = info;
         statusMap[clean] = info;
@@ -367,12 +368,13 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
     let isCancelled = false;
     ParkingSpotService.getSlots(activeFloorIndex, lotId).then((apiSlots) => {
       if (isCancelled || !apiSlots || apiSlots.length === 0) return;
-      const statusMap: Record<string, { status: string; plate?: string | null }> = {};
+      const statusMap: Record<string, { status: string; plate?: string | null; isPenaltySlot?: boolean }> = {};
       apiSlots.forEach((s) => {
         const clean = s.slotCode.includes('-') ? s.slotCode.split('-')[1] : s.slotCode;
         const info = {
           status: normalizeSlotStatus(s.status),
           plate: s.currentPlateNumber,
+          isPenaltySlot: Boolean(s.isPenaltySlot || s.isPenaltyZone),
         };
         statusMap[s.slotCode] = info;
         statusMap[clean] = info;

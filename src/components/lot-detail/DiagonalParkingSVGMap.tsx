@@ -27,7 +27,7 @@ interface DiagonalParkingSVGMapProps {
   slotStatusOverrides?: Record<string, string> | null;
 }
 
-type LiveSlot = { status: string; plate?: string | null };
+type LiveSlot = { status: string; plate?: string | null; isPenaltySlot?: boolean };
 
 interface DiagonalFloorStaticOverlayProps {
   onClearSelection: () => void;
@@ -595,6 +595,7 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
           next[slot.slotCode] = {
             status: normalizeSlotStatus(slot.status),
             plate: slot.currentPlateNumber,
+            isPenaltySlot: Boolean(slot.isPenaltySlot || slot.isPenaltyZone),
           };
         });
         setLiveSlots((current) => ({ ...current, ...next }));

@@ -51,10 +51,11 @@ vi.mock('@/services/realtime/signalr.service', () => ({
 }));
 
 import ManagerDashboardPage from '../ManagerDashboardPage';
+import { addDays, currentMonthVn, formatFullDate, monthRange, todayVn } from '@/components/manager/dashboardData';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
-import { sampleDashboard, sampleRevenue } from '@/components/manager/__tests__/fixtures';
+import { sampleDashboard, sampleHeatmap, sampleRevenue } from '@/components/manager/__tests__/fixtures';
 
 const lots = (items: { id: string; name: string; isActive?: boolean }[]) => ({
   items: items.map((l) => ({ isActive: true, ...l })),
@@ -93,9 +94,14 @@ describe('ManagerDashboardPage', () => {
     expect(getDashboard).not.toHaveBeenCalled();
   });
 
-  it('shows inline peak/avg boxes, in/out charts, status row, revenue, methods, and mini pricing without top 6 KPI boxes', async () => {
+  it('renders global filter bar, KPI strip, in/out charts, status row, revenue, methods, and mini pricing', async () => {
     vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }, { id: 'lot-2', name: 'Bãi B' }]) as any);
-    const getDashboard = vi.spyOn(ParkingLotService, 'getDashboard').mockResolvedValue(sampleDashboard());
+    const getDashboard = vi.spyOn(ParkingLotService, 'getDashboard').mockResolvedValue(
+      sampleDashboard({
+        fromDate: '2026-11-15',
+        toDate: '2026-11-21',
+      })
+    );
 
     renderPage();
 
@@ -104,20 +110,22 @@ describe('ManagerDashboardPage', () => {
     expect(lotId).toBe('lot-1');
     expect((new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / 86_400_000).toBe(6);
 
-    // 6 top KPI card labels removed from top bar; Tổng chỗ only exists nowhere as standalone KPI; top reload button removed
     expect(screen.queryByText('Tổng chỗ')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
 
-    // Filter presets ("Hôm nay" removed; "7 ngày", "30 ngày", "Chọn tháng" placed directly inside Lưu lượng vào / ra; no date inputs)
-    expect(screen.queryByRole('button', { name: 'Hôm nay' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Từ ngày')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Đến ngày')).not.toBeInTheDocument();
-    const flowCard = screen.getByRole('heading', { name: 'Lưu lượng vào / ra' }).closest('div.rounded-2xl') as HTMLElement;
-    expect(within(flowCard).getByRole('button', { name: '7 ngày' })).toBeInTheDocument();
-    expect(within(flowCard).getByRole('button', { name: '30 ngày' })).toBeInTheDocument();
-    expect(within(flowCard).getByRole('button', { name: 'Chọn tháng' })).toBeInTheDocument();
+    // Global period bar at top includes Chọn ngày, 7 ngày, 30 ngày, Theo tháng, Theo quý, Theo năm
+    const filterBar = screen.getByRole('region', { name: 'Bộ lọc thời gian toàn dashboard' });
+    expect(within(filterBar).getByRole('button', { name: 'Chọn ngày' })).toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: '7 ngày' })).toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: '30 ngày' })).toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: 'Theo tháng' })).toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: 'Theo quý' })).toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: 'Theo năm' })).toBeInTheDocument();
 
-    // Remaining 2 stat boxes are inline inside Lưu lượng vào / ra panel
+    // Traffic panel no longer contains duplicate range buttons
+    const flowCard = screen.getByRole('heading', { name: 'Lưu lượng vào / ra' }).closest('div.rounded-2xl') as HTMLElement;
+    expect(within(flowCard).queryByRole('button', { name: '7 ngày' })).not.toBeInTheDocument();
+
     expect(screen.getByText('Giờ cao điểm').nextSibling).toHaveTextContent('08h');
     expect(screen.getByRole('img', { name: 'Lượt vào và ra theo giờ trong ngày' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Lượt vào và ra theo ngày' })).toBeInTheDocument();
@@ -134,18 +142,17 @@ describe('ManagerDashboardPage', () => {
     expect(within(row).getByText('Bảo trì')).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: /Sạc điện \(EV\): 1 \/ 2/ })).toBeInTheDocument();
 
-    // Top strip includes revenue totals; Lịch sử giao dịch card renders full 6-column paginated table directly
+    // Top strip includes period revenue KPI & current month full range; Lịch sử giao dịch renders 6-column paginated table
+    const currentMonthBounds = monthRange(currentMonthVn());
+    const expectedMonthSubtitle = `Từ ${formatFullDate(currentMonthBounds.from)} đến ${formatFullDate(currentMonthBounds.to)}`;
     expect(screen.getByText('Tổng doanh thu')).toBeInTheDocument();
     expect(screen.getByText('Doanh thu tháng này')).toBeInTheDocument();
-    expect(screen.getByText('Doanh thu hôm nay')).toBeInTheDocument();
-    expect(screen.getByText(/^Từ \d{2}\/\d{2}\/\d{4} đến \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Ngày \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
+    expect(screen.getByText('Doanh thu 7 ngày')).toBeInTheDocument();
+    expect(screen.getByText(expectedMonthSubtitle)).toBeInTheDocument();
     expect(screen.getAllByText('450.000đ').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('TXN-20261120-01')).toBeInTheDocument();
     const incomeCard = screen.getByRole('heading', { name: 'Lịch sử giao dịch' }).closest('div.rounded-2xl') as HTMLElement;
     expect(within(incomeCard).queryByText('Tổng doanh thu')).not.toBeInTheDocument();
-    expect(within(incomeCard).queryByText('Doanh thu tháng này')).not.toBeInTheDocument();
-    expect(within(incomeCard).queryByText('Doanh thu hôm nay')).not.toBeInTheDocument();
     expect(within(incomeCard).queryByRole('button', { name: /Xem thêm/i })).not.toBeInTheDocument();
     const compactTable = within(incomeCard).getByRole('table');
     expect(compactTable).toHaveClass('table-fixed');
@@ -164,7 +171,6 @@ describe('ManagerDashboardPage', () => {
       expect(th).toHaveClass(idx === 0 ? 'w-[25%]' : 'w-[15%]');
     });
     expect(screen.getByText('Bãi A')).toBeInTheDocument();
-    expect(screen.queryByText('Trực tiếp')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Chọn bãi')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: /tổng thu/i })).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: /Ví SPACEIN/ })).toBeInTheDocument();
@@ -242,11 +248,16 @@ describe('ManagerDashboardPage', () => {
     expect(screen.queryByText(/Bạn chưa được giao bãi đỗ nào/)).not.toBeInTheDocument();
   });
 
-  it('supports Chọn tháng calendar button inside Lưu lượng vào / ra and isolates non-traffic cards from date filtering', async () => {
+  it('supports Theo tháng calendar button globally while keeping live occupancy, total revenue, and pricing stable', async () => {
     vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }]) as any);
     const getDashboard = vi
       .spyOn(ParkingLotService, 'getDashboard')
-      .mockResolvedValueOnce(sampleDashboard())
+      .mockResolvedValueOnce(
+        sampleDashboard({
+          fromDate: '2026-11-15',
+          toDate: '2026-11-21',
+        })
+      )
       .mockResolvedValue(
         sampleDashboard({
           fromDate: '2026-10-01',
@@ -256,16 +267,32 @@ describe('ManagerDashboardPage', () => {
           peakHour: 19,
           peakHourCheckIns: 14,
           occupancy: { total: 10, available: 1, reserved: 0, occupied: 9, maintenance: 0, unavailable: 0, occupancyRate: 90 },
-          revenue: sampleRevenue({ totalRevenue: 999000 }),
+          revenue: sampleRevenue({
+            totalRevenue: 999000,
+            rangeRevenue: 620000,
+            recentPayments: [
+              {
+                id: 'pay-oct',
+                transactionReference: 'TXN-OCT-01',
+                amount: 620000,
+                refundedAmount: 0,
+                paymentMethod: 'PayOs',
+                paymentType: 'SessionFee',
+                orderReferenceId: 'SES-OCT',
+                paidAtUtc: '2026-10-15T04:00:00Z',
+                orderInfo: 'Phí gửi xe tháng 10',
+              },
+            ],
+          }),
           pricing: { version: 5, firstBlockMinutes: 60, firstBlockPrice: 40000, hourlyPrice: 55000, overnightFee: 90000, monthlyFee: 2000000, maxDynamicMultiplier: 2 },
         })
       );
 
     renderPage();
     await waitFor(() => expect(screen.getAllByText('450.000đ').length).toBeGreaterThanOrEqual(1));
-    expect(screen.queryByLabelText('Từ ngày')).not.toBeInTheDocument();
+    expect(screen.getByText('TXN-20261120-01')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chọn tháng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Theo tháng' }));
     expect(document.querySelector('input[type="month"]')).toBeNull();
 
     const monthButton = await screen.findByRole('button', { name: 'Tháng thống kê' });
@@ -276,8 +303,11 @@ describe('ManagerDashboardPage', () => {
     await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith('lot-1', expect.stringMatching(/^\d{4}-10-01$/), expect.stringMatching(/^\d{4}-10-31$/)));
     expect(await screen.findByText(/99 lượt vào · 77 lượt ra/)).toBeInTheDocument();
     expect(screen.getByText('Giờ cao điểm').nextSibling).toHaveTextContent('19h');
+    expect(screen.getByText('Doanh thu theo tháng')).toBeInTheDocument();
+    expect(screen.getByText('TXN-OCT-01')).toBeInTheDocument();
+    expect(screen.queryByText('TXN-20261120-01')).not.toBeInTheDocument();
 
-    // Occupancy, Revenue, and Pricing must remain untouched by the traffic date filter
+    // Live Occupancy, all-time Tổng doanh thu, and Pricing remain untouched by period filtering
     expect(screen.getAllByText('450.000đ').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('999.000đ')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'lấp đầy 40%' })).toBeInTheDocument();
@@ -297,6 +327,8 @@ describe('ManagerDashboardPage', () => {
         if (id === 'lot-2') return lot2Dashboard;
         if (getDashboard.mock.calls.length <= 1) return sampleDashboard();
         return sampleDashboard({
+          fromDate: '2026-11-15',
+          toDate: '2026-11-21',
           checkIns: 25,
           checkOuts: 18,
           occupancy: { total: 10, available: 4, reserved: 1, occupied: 4, maintenance: 1, unavailable: 0, occupancyRate: 50 },
@@ -377,6 +409,8 @@ describe('ManagerDashboardPage', () => {
     vi.spyOn(ParkingLotService, 'getDashboard').mockImplementation(async (lotId) =>
       sampleDashboard({
         lotId,
+        fromDate: '2026-11-15',
+        toDate: '2026-11-21',
         revenue: sampleRevenue({
           totalTransactions: 14,
           recentPayments: txList,
@@ -413,5 +447,265 @@ describe('ManagerDashboardPage', () => {
     expect(await within(historyCard).findByText('TXN-PAGE-08')).toBeInTheDocument();
     expect(within(historyCard).getByText('TXN-PAGE-14')).toBeInTheDocument();
     expect(within(historyCard).queryByText('TXN-PAGE-07')).not.toBeInTheDocument();
+  });
+
+  it('opens Excel export dialog instead of CSV button, locks background scroll, and exports selected scope', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi Trung Tâm' }]) as any);
+    vi.spyOn(ParkingLotService, 'getDashboard').mockResolvedValue(
+      sampleDashboard({ lotName: 'Bãi Trung Tâm', availableReportYears: [2026, 2025] })
+    );
+    const getOptionsSpy = vi
+      .spyOn(ParkingLotService, 'getDashboardExportOptions')
+      .mockResolvedValue({ availableYears: [2026, 2025], availableMonths: ['2026-09', '2025-05'] });
+    const exportSpy = vi
+      .spyOn(ParkingLotService, 'exportDashboardExcel')
+      .mockResolvedValue(new Blob(['xlsx-mock'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+
+    const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-xlsx');
+    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    renderPage();
+    expect(await screen.findByText('450.000đ')).toBeInTheDocument();
+    const exportBtn = screen.getByRole('button', { name: /Xuất Báo Cáo Doanh Thu/i });
+    expect(exportBtn).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'CSV' })).not.toBeInTheDocument();
+
+    fireEvent.click(exportBtn);
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(getOptionsSpy).toHaveBeenCalledWith('lot-1'));
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.documentElement.style.overflow).toBe('hidden');
+
+    fireEvent.click(within(dialog).getByText(/Theo năm/));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Chọn năm xuất báo cáo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Năm 2025' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xuất Báo Cáo Doanh Thu' }));
+
+    await waitFor(() =>
+      expect(exportSpy).toHaveBeenCalledWith('lot-1', { scope: 'year', year: 2025 })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.body.style.overflow).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
+    expect(createObjectUrl).toHaveBeenCalledTimes(1);
+    expect(anchorClick).toHaveBeenCalledTimes(1);
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:mock-xlsx');
+  });
+
+  it('renders revenue trend chart, service-type breakdown, floor capacity chart, and operational heatmap with date-filter sync', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }]) as any);
+    const initialDash = sampleDashboard({
+      heatmap: sampleHeatmap(),
+      revenue: sampleRevenue({
+        rangeRevenue: 250_000,
+        dailyBreakdown: [
+          { date: '2026-10-26', netRevenue: 100_000, refundedAmount: 0, transactionCount: 2 },
+          { date: '2026-10-27', netRevenue: 150_000, refundedAmount: 0, transactionCount: 2 },
+        ],
+        byPaymentType: [
+          { paymentType: 'HourlySession', amount: 150_000, count: 2 },
+          { paymentType: 'HourlyBooking', amount: 100_000, count: 2 },
+        ],
+      }),
+    });
+    const range30Dash = sampleDashboard({
+      fromDate: '2026-10-01',
+      toDate: '2026-10-30',
+      checkIns: 44,
+      heatmap: sampleHeatmap({
+        weekdayHourly: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+          dayOfWeek,
+          hourlyCheckIns: Array.from({ length: 24 }, (_, hour) => (dayOfWeek === 2 && hour === 14 ? 19 : 0)),
+        })),
+      }),
+      revenue: sampleRevenue({
+        totalRevenue: 999_000,
+        rangeRevenue: 480_000,
+        dailyBreakdown: [{ date: '2026-10-30', netRevenue: 480_000, refundedAmount: 0, transactionCount: 6 }],
+        byPaymentType: [{ paymentType: 'MonthlySubscription', amount: 480_000, count: 6 }],
+      }),
+    });
+
+    vi.spyOn(ParkingLotService, 'getDashboard')
+      .mockResolvedValueOnce(initialDash)
+      .mockResolvedValue(range30Dash);
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Biểu đồ doanh thu theo ngày' })).toBeInTheDocument();
+    expect(screen.getByText(/Trong kỳ: 250\.000đ/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Biểu đồ doanh thu thuần theo ngày' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Doanh thu theo loại dịch vụ' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Công suất sử dụng theo tầng' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bản đồ nhiệt vận hành' })).toBeInTheDocument();
+    expect(screen.getByText(/Thứ 2 08h \(8 lượt\)/)).toBeInTheDocument();
+
+    // Switching to 30 ngày updates period revenue & heatmap peaks while isolating Tổng doanh thu (450.000đ stays, 999.000đ excluded)
+    fireEvent.click(screen.getByRole('button', { name: '30 ngày' }));
+    expect(await screen.findByText(/Trong kỳ: 480\.000đ/)).toBeInTheDocument();
+    expect(screen.getByText(/Thứ 4 14h \(19 lượt\)/)).toBeInTheDocument();
+    expect(screen.queryByText('999.000đ')).not.toBeInTheDocument();
+  }, 30_000);
+
+  it('handles traffic filter errors, high-load floor badge, partial fallback notice, and additional SignalR triggers', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }]) as any);
+    const getDashboard = vi
+      .spyOn(ParkingLotService, 'getDashboard')
+      .mockResolvedValueOnce(
+        sampleDashboard({
+          floors: [
+            { floorId: 'f1', floorNumber: 1, name: 'Tầng 1', status: 'Open', total: 10, available: 1, reserved: 2, occupied: 7, maintenance: 0, unavailable: 0, occupancyRate: 90 },
+            { floorId: 'f2', floorNumber: 2, name: 'Tầng 2', status: 'Open', total: 10, available: 4, reserved: 1, occupied: 5, maintenance: 0, unavailable: 0, occupancyRate: 60 },
+          ],
+          revenue: sampleRevenue({
+            totalTransactions: 10,
+            dailyBreakdown: undefined,
+            byPaymentType: undefined,
+          }),
+        })
+      )
+      .mockRejectedValueOnce(new ApiError('Lỗi lọc kỳ thống kê.', 400))
+      .mockResolvedValue(sampleDashboard());
+
+    renderPage();
+
+    expect(await screen.findByText('Cao tải')).toBeInTheDocument();
+    expect(screen.getByText(/Đang tổng hợp tạm từ 2 giao dịch gần nhất trong tổng 10 giao dịch/)).toBeInTheDocument();
+
+    // Traffic filter failure shows trafficError notice
+    fireEvent.click(screen.getByRole('button', { name: '30 ngày' }));
+    expect(await screen.findByText('Lỗi lọc kỳ thống kê.')).toBeInTheDocument();
+
+    // Additional SignalR events trigger debounced refresh
+    signalrCallbacks.batch.forEach((cb) => cb('lot-1', 'f1', []));
+    await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(3), { timeout: 2000 });
+    signalrCallbacks.capacity.forEach((cb) => cb('f1', 5, 10));
+    await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(4), { timeout: 2000 });
+    signalrCallbacks.layout.forEach((cb) => cb('lot-1', 'f1'));
+    await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(5), { timeout: 2000 });
+    signalrCallbacks.reconnect.forEach((cb) => cb());
+    await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(6), { timeout: 2000 });
+  });
+
+  it('supports global Chọn ngày, Theo quý, and Theo năm modes and caches period switches', async () => {
+    const today = todayVn();
+    const pickedDate = addDays(today, -1);
+    const currentYear = Number(today.slice(0, 4));
+    const prevYear = currentYear - 1;
+
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }]) as any);
+    const getDashboard = vi.spyOn(ParkingLotService, 'getDashboard').mockImplementation(async (_lotId, from, to) => {
+      if (from === pickedDate && to === pickedDate) {
+        return sampleDashboard({
+          fromDate: pickedDate,
+          toDate: pickedDate,
+          checkIns: 3,
+          checkOuts: 2,
+          revenue: sampleRevenue({
+            rangeRevenue: 320_000,
+            dailyBreakdown: [{ date: pickedDate, netRevenue: 320_000, refundedAmount: 0, transactionCount: 4 }],
+            recentPayments: [
+              {
+                id: 'pay-day',
+                transactionReference: 'TXN-PICKED-DAY',
+                amount: 320_000,
+                refundedAmount: 0,
+                paymentMethod: 'Cash',
+                paymentType: 'SessionFee',
+                orderReferenceId: 'SES-DAY',
+                paidAtUtc: `${pickedDate}T05:00:00Z`,
+                orderInfo: 'Thu trong ngày đã chọn',
+              },
+            ],
+          }),
+        });
+      }
+      if (from === `${currentYear}-01-01` && to === `${currentYear}-03-31`) {
+        return sampleDashboard({
+          fromDate: from,
+          toDate: to,
+          checkIns: 210,
+          checkOuts: 198,
+          revenue: sampleRevenue({
+            rangeRevenue: 5_400_000,
+            dailyBreakdown: [{ date: `${currentYear}-02-10`, netRevenue: 5_400_000, refundedAmount: 0, transactionCount: 15 }],
+            recentPayments: [],
+          }),
+        });
+      }
+      if (from === `${prevYear}-01-01` && to === `${prevYear}-12-31`) {
+        return sampleDashboard({
+          fromDate: from,
+          toDate: to,
+          checkIns: 1200,
+          checkOuts: 1180,
+          daily: [{ date: `${prevYear}-05-10`, checkIns: 40, checkOuts: 38 }],
+          revenue: sampleRevenue({
+            rangeRevenue: 18_500_000,
+            dailyBreakdown: [{ date: `${prevYear}-05-10`, netRevenue: 18_500_000, refundedAmount: 0, transactionCount: 80 }],
+            recentPayments: [],
+          }),
+        });
+      }
+      return sampleDashboard({
+        fromDate: from ?? today,
+        toDate: to ?? today,
+        revenue: sampleRevenue({
+          rangeRevenue: 110_000,
+          dailyBreakdown: [{ date: to ?? today, netRevenue: 110_000, refundedAmount: 0, transactionCount: 2 }],
+        }),
+      });
+    });
+
+    renderPage();
+    expect(await screen.findByText('110.000đ')).toBeInTheDocument();
+    expect(getDashboard).toHaveBeenCalledTimes(1);
+
+    // 1. Chọn ngày: switching mode calls [today, today], then picking yesterday calls [pickedDate, pickedDate] and updates KPI + Tx table
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày' }));
+    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith('lot-1', today, today));
+    expect(screen.getByText('Doanh thu hôm nay')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ngày thống kê' }));
+    if (pickedDate.slice(0, 7) !== today.slice(0, 7)) {
+      fireEvent.click(screen.getByRole('button', { name: 'Tháng trước' }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: `Ngày ${formatFullDate(pickedDate)}` }));
+    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith('lot-1', pickedDate, pickedDate));
+    expect((await screen.findAllByText('320.000đ')).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Doanh thu theo ngày')).toBeInTheDocument();
+    expect(screen.getByText('TXN-PICKED-DAY')).toBeInTheDocument();
+
+    // 2. Theo quý -> pick Q1 of currentYear
+    fireEvent.click(screen.getByRole('button', { name: 'Theo quý' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Quý thống kê' }));
+    fireEvent.click(screen.getByRole('button', { name: `Quý 1 năm ${currentYear}` }));
+    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith('lot-1', `${currentYear}-01-01`, `${currentYear}-03-31`));
+    expect(await screen.findByText('Doanh thu theo quý')).toBeInTheDocument();
+    expect(screen.getAllByText('5.400.000đ').length).toBeGreaterThanOrEqual(1);
+
+    // 3. Theo năm -> pick prevYear and verify monthly chart titles
+    fireEvent.click(screen.getByRole('button', { name: 'Theo năm' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Năm thống kê' }));
+    fireEvent.click(screen.getByRole('button', { name: `Năm ${prevYear}` }));
+    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith('lot-1', `${prevYear}-01-01`, `${prevYear}-12-31`));
+    expect(await screen.findByText('Doanh thu theo năm')).toBeInTheDocument();
+    expect(screen.getAllByText('18.500.000đ').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('heading', { name: 'Lượt vào / ra theo tháng' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Biểu đồ doanh thu theo tháng' })).toBeInTheDocument();
+
+    // 4. Range cache: switching back to 7 ngày hits cache with 0 extra API calls
+    const callsBeforeCacheHit = getDashboard.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: '7 ngày' }));
+    expect(await screen.findByText('Doanh thu 7 ngày')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(getDashboard).toHaveBeenCalledTimes(callsBeforeCacheHit);
+  });
+
+  it('redirects unauthorized roles away from ManagerDashboardPage', () => {
+    useUserStore.getState().login({ name: 'Khách', role: 'user' });
+    renderPage();
+    expect(screen.queryByRole('heading', { name: 'Tổng quan' })).not.toBeInTheDocument();
   });
 });

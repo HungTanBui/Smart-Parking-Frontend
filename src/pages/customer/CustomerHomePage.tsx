@@ -3,14 +3,14 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarClock, CarFront, Clock3, LocateFixed, MapPin, Search, Ticket, X } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import LandingFooter from '@/components/landing/LandingFooter';
-import { HomeOffers } from '@/components/home/HomeOffers';
+import { HomeMonthlyPassBanner, HomeOffers } from '@/components/home/HomeOffers';
 import { HomeParkingLots, type HomeSearch } from '@/components/home/HomeParkingLots';
+import { HomeParkedVehicles } from '@/components/home/HomeParkedVehicles';
 import { HomeReservations } from '@/components/home/HomeReservations';
 import { durationLabel, initialWindow, ParkingTimePicker, rangeError, timeLabel, type ParkingWindow } from '@/components/home/ParkingTimePicker';
 import { useUserStore } from '@/stores/useUserStore';
 import { useWalletStore } from '@/stores/useWalletStore';
 import {
-  mockParkingVouchers,
   redeemedVoucherToParkingVoucher,
   type ParkingVoucher,
 } from './wallet/mockParkingVouchers';
@@ -47,7 +47,7 @@ export default function CustomerHomePage() {
             .filter((v) => v.status === 'available' && (!v.expiresAt || Date.parse(v.expiresAt) > now))
             .map(redeemedVoucherToParkingVoucher)
         : [];
-    return [...redeemed, ...mockParkingVouchers];
+    return redeemed;   // only the account's own vouchers, never sample codes (real data only, Khôi 28/11)
   }, [isLoggedIn, vouchers]);
 
   useEffect(() => () => { geoRequest.current++; }, []);
@@ -116,6 +116,7 @@ export default function CustomerHomePage() {
       </form>
       {picking && <ParkingTimePicker value={range} onClose={() => setPicking(false)} onApply={value => { setRange(value); setError(''); setPicking(false); }} />}
       <div className="home-content">
+        <HomeParkedVehicles />
         <div className="home-shortcuts"><Link to="/bookings"><Ticket /> Đặt chỗ của tôi</Link><Link to="/vehicles"><CarFront /> Xe của tôi</Link></div>
         <HomeReservations />
         <HomeOffers vouchers={accountVouchers} />
@@ -124,6 +125,7 @@ export default function CustomerHomePage() {
           navigate('/', { replace: true, state: null }); setQuery(''); setPosition(undefined); setError('');
         }}><X size={15} />Xóa tìm kiếm</button>}
         <HomeParkingLots search={search} />
+        <HomeMonthlyPassBanner />
       </div>
     </main>
     <LandingFooter customerHome />

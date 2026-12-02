@@ -116,6 +116,9 @@ export interface ParkingLotListParams {
 const _publicFloorsCache = new Map<string, { data: ParkingFloor[]; cachedAt: number }>();
 const _inFlightPublicFloors = new Map<string, Promise<ParkingFloor[]>>();
 const PUBLIC_FLOORS_TTL_MS = import.meta.env.MODE === 'test' ? 0 : 5 * 60_000;
+const _currentPricingCache = new Map<string, { data: LotPricingPolicy | null; cachedAt: number }>();
+const _inFlightPricing = new Map<string, Promise<LotPricingPolicy | null>>();
+const PRICING_CACHE_TTL_MS = import.meta.env.MODE === 'test' ? 0 : 60_000;
 
 export class ParkingLotService {
   // ==========================================
@@ -344,6 +347,39 @@ export class ParkingLotService {
     const qs = params.toString();
     const res = await parkingApiClient.get<LotDashboard>(`${MANAGER_LOTS}/${lotId}/dashboard${qs ? `?${qs}` : ''}`);
     return res.data || null;
+  }
+
+  /**
+   * Lấy danh sách năm và tháng (yyyy-MM) có dữ liệu hoạt động / doanh thu để lọc khi xuất báo cáo Excel.
+   */
+  static async getDashboardExportOptions(
+    lotId: string
+  ): Promise<{ availableYears: number[]; availableMonths: string[] }> {
+    const res = await parkingApiClient.get<{ availableYears?: number[]; availableMonths?: string[] }>(
+      `${MANAGER_LOTS}/${lotId}/dashboard/export-options`
+    );
+    return {
+      availableYears: res.data?.availableYears ?? [],
+      availableMonths: res.data?.availableMonths ?? [],
+    };
+  }
+
+  /**
+   * Tải báo cáo tổng hợp doanh thu, lưu lượng & vận hành bãi đỗ dạng tệp Excel (.xlsx) theo toàn thời gian, năm hoặc tháng.
+   * Lỗi được ném ra (ApiError) để hộp thoại xuất báo cáo hiển thị.
+   */
+  static async exportDashboardExcel(
+    lotId: string,
+    options: { scope: 'all' | 'year' | 'month'; year?: number; month?: number }
+  ): Promise<Blob> {
+    const params = new URLSearchParams();
+    params.set('scope', options.scope);
+    if (options.year !== undefined) params.set('year', String(options.year));
+    if (options.month !== undefined) params.set('month', String(options.month));
+    const res = await parkingApiClient.get<Blob>(`${MANAGER_LOTS}/${lotId}/dashboard/export?${params.toString()}`, {
+      responseType: 'blob',
+    });
+    return res.data as Blob;
   }
 
   /** Staff on duty at one of the manager's lots (read-only). Errors are thrown (ApiError) for the page to show. */
@@ -647,8 +683,37 @@ export class ParkingLotService {
           return null;
         }
       }
-      const res = await parkingApiClient.get<LotPricingPolicy>(`/parking-lots/${targetId}/pricing`);
-      return res.data || null;
+      const cacheKey = targetId.toLowerCase();
+      if (PRICING_CACHE_TTL_MS > 0) {
+        const cached = _currentPricingCache.get(cacheKey);
+        if (cached && Date.now() - cached.cachedAt < PRICING_CACHE_TTL_MS) {
+          return cached.data;
+        }
+      }
+
+      const existing = _inFlightPricing.get(cacheKey);
+      if (existing) {
+        return existing;
+      }
+
+      const pending = (async () => {
+        try {
+          const res = await parkingApiClient.get<LotPricingPolicy>(`/parking-lots/${targetId}/pricing`);
+          const data = res.data || null;
+          if (PRICING_CACHE_TTL_MS > 0) {
+            _currentPricingCache.set(cacheKey, { data, cachedAt: Date.now() });
+          }
+          return data;
+        } catch (err) {
+          console.warn(`[ParkingLotService] getCurrentPricing(${lotId}) error:`, err);
+          return null;
+        }
+      })().finally(() => {
+        _inFlightPricing.delete(cacheKey);
+      });
+
+      _inFlightPricing.set(cacheKey, pending);
+      return pending;
     } catch (err) {
       console.warn(`[ParkingLotService] getCurrentPricing(${lotId}) error:`, err);
       return null;
@@ -688,6 +753,7 @@ export class ParkingLotService {
    */
   static async updatePricing(lotId: string, data: UpdatePricingRequest): Promise<LotPricingPolicy | null> {
     const res = await parkingApiClient.put<LotPricingPolicy>(`${MANAGER_LOTS}/${lotId}/pricing`, data);
+    _currentPricingCache.delete(lotId.trim().toLowerCase());
     return res.data || null;
   }
 
@@ -856,6 +922,7 @@ export const parkingLotAdminService = {
       zoneCode: values.zoneCode?.trim().toUpperCase(),
       zoneName: values.zoneName.trim(),
       description: blankToNull(values.description),
+      isPenaltyZone: values.isPenaltyZone ?? false,
     }));
   },
 
@@ -863,6 +930,7 @@ export const parkingLotAdminService = {
     return unwrap(await parkingApi.put<LotZone>(`${lotUrl(lotId)}/zones/${encodeURIComponent(zoneId)}`, {
       zoneName: values.zoneName.trim(),
       description: blankToNull(values.description),
+      ...(values.isPenaltyZone !== undefined ? { isPenaltyZone: values.isPenaltyZone } : {}),
     }));
   },
 
@@ -888,6 +956,7 @@ export const parkingLotAdminService = {
     return unwrap(await parkingApi.put<LotSlot>(`${lotUrl(lotId)}/slots/${encodeURIComponent(slotId)}`, {
       slotType: values.slotType,
       isNearElevator: values.isNearElevator,
+      ...(values.isPenaltySlot !== undefined ? { isPenaltySlot: values.isPenaltySlot } : {}),
     }));
   },
 

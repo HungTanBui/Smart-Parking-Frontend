@@ -61,7 +61,8 @@ export interface UpdateVehicleRequest {
   vehicleModel: string;
   customName: string;
   vehicleColor: string;
-  autoPayment: boolean;
+  autoPayment?: boolean;
+  autoPaymentPin?: string;
 }
 
 /**
@@ -76,6 +77,7 @@ export interface UpdateVehicleDto {
   customName?: string;
   vehicleColor?: string;
   autoPayment?: boolean;
+  autoPaymentPin?: string;
 }
 
 /**
@@ -368,7 +370,7 @@ export const vehicleService = {
         vehicleModel: modelTrimmed || undefined,
         customName: payload.customName?.trim() || (modelTrimmed ? `Xe ${brandTrimmed} ${modelTrimmed}` : `Xe ${brandTrimmed}`),
         vehicleColor: payload.vehicleColor?.trim() || 'Màu tiêu chuẩn',
-        autoPayment: payload.autoPayment ?? true,
+        autoPayment: false,
       };
 
       const res = await vehicleApiClient.post<VehicleResponse>('/vehicles', requestBody);
@@ -428,7 +430,8 @@ export const vehicleService = {
         vehicleModel: payload.vehicleModel || existing?.model || '',
         customName: payload.customName !== undefined ? payload.customName.trim() : (existing?.nickname || ''),
         vehicleColor: payload.vehicleColor !== undefined ? payload.vehicleColor.trim() : (existing?.color || ''),
-        autoPayment: payload.autoPayment !== undefined ? payload.autoPayment : (existing?.autoPayment ?? true),
+        ...(payload.autoPayment !== undefined && { autoPayment: payload.autoPayment }),
+        ...(payload.autoPaymentPin && { autoPaymentPin: payload.autoPaymentPin }),
       };
 
       const res = await vehicleApiClient.put<VehicleResponse>(

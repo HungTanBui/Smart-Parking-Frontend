@@ -15,7 +15,7 @@ import { paymentApiClient, ApiError, ApiResponse } from '../apiClient';
 describe('wallet service response handling', () => {
   let mock: MockWalletService;
   let service: ApiWalletService;
-  const payInput = { amount: 20000, orderReferenceId: 'a0000000-0000-0000-0000-000000000001', description: 'Parking', idempotencyKey: 'pay' };
+  const payInput = { pin: '123456', amount: 20000, orderReferenceId: 'a0000000-0000-0000-0000-000000000001', description: 'Parking', idempotencyKey: 'pay' };
   const withdrawInput = { amount: 50000, bankCode: 'MB', bankName: 'MB', accountNumber: '123', accountName: 'Owner', pin: '123456', idempotencyKey: 'withdraw' };
   const transferInput = { amount: 20000, recipientPhone: '0901234567', pin: '123456', idempotencyKey: 'transfer' };
 
@@ -391,7 +391,9 @@ describe('local wallet persistence and validation', () => {
     expect(await finish(mock.pay(input))).toMatchObject({ ok: false, error: { code: 'UNKNOWN' } });
     expect(await finish(mock.pay({ ...input, amount: 1 }))).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_BALANCE', details: { required: 1, available: 0, missing: 1 } } });
     mock.wallet.balance = 100;
-    const first = await finish(mock.pay({ ...input, amount: 10, title: 'Parking fee' }));
+    expect(await finish(mock.pay({ ...input, amount: 10 }))).toMatchObject({ ok: false, error: { code: 'PIN_REQUIRED' } });
+    await mock.apiSetPin({ pin: '012345', confirmPin: '012345' });
+    const first = await finish(mock.pay({ ...input, amount: 10, pin: '012345', title: 'Parking fee' }));
     expect(await finish(mock.pay({ ...input, amount: 10 }))).toEqual(first);
     expect(mock.wallet.balance).toBe(90);
     expect(mock.transactions).toHaveLength(1);
@@ -1409,7 +1411,7 @@ describe('wallet.service API integration', () => {
       expect((await mock.apiGetWallet()).success).toBe(true);
       expect((await mock.apiGetTransactions()).success).toBe(true);
       expect((await mock.apiTopup({ amount: 50000, paymentMethod: 'Vnpay' })).success).toBe(true);
-      expect((await mock.apiPayBooking({ bookingId: 'b1' })).success).toBe(true);
+      expect((await mock.apiPayBooking({ bookingId: 'b1', pin: '123456' })).success).toBe(true);
       expect((await mock.apiWithdraw({ amount: 50000, bankName: 'MB', bankAccountNumber: '1', bankAccountHolder: 'A', pin: '123456' })).success).toBe(true);
       expect((await mock.apiTransfer({ receiverPhone: '0901', amount: 10000, pin: '123456' })).success).toBe(true);
       expect((await mock.apiGetWalletQr()).success).toBe(true);

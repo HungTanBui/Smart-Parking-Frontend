@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import FindParkingPage from '../FindParkingPage';
 import { ParkingSpotService } from '@/services/api/parking-spot.service';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import type { ParkingLot } from '@/domain/entities/parking-lot.entity';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -77,6 +78,52 @@ describe('FindParkingPage', () => {
     vi.clearAllMocks();
     mockOutdoorSlots = 68;
     sessionStorage.clear();
+  });
+
+  it('selects the exact lot linked from a parking session by its server ID', async () => {
+    const lotId = '66c5fed3-58fd-4f25-b177-122b0061197b';
+    const facility = vi.mocked(ParkingSpotService.getFacilityInfo);
+    const original = facility.getMockImplementation()!;
+    facility.mockImplementation(async code => {
+      const result = await original(code);
+      return code === 'lot-outdoor' && result ? { ...result, id: lotId } : result;
+    });
+    const getLot = vi.spyOn(ParkingLotService, 'getLotById').mockResolvedValue(null);
+    try {
+      const { container } = render(
+        <MemoryRouter initialEntries={[`/find?lotId=${lotId}`]}>
+          <FindParkingPage />
+        </MemoryRouter>
+      );
+      await waitFor(() => expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Bãi xe ngoài trời B'));
+      expect(screen.getByTitle('Đóng tab chi tiết')).toBeInTheDocument();
+    } finally {
+      getLot.mockRestore();
+      facility.mockImplementation(original);
+    }
+  });
+
+  it('shows the linked lot even when it is outside the featured map list', async () => {
+    const lotId = 'cd2a3a71-57fa-4fed-8caf-c36fd921158d';
+    const getLot = vi.spyOn(ParkingLotService, 'getLotById').mockResolvedValue({
+      id: lotId, code: 'bai-phien-do', name: 'Bãi từ phiên đỗ', address: '20 Võ Văn Ngân',
+      latitude: 10.83, longitude: 106.76, status: 'Open', isActive: true, is24Hours: true,
+      isCovered: false, totalFloors: 1, totalCapacity: 20, slots: { total: 20, available: 10 },
+    } as ParkingLot);
+    const getPrice = vi.spyOn(ParkingLotService, 'getCurrentPricing').mockResolvedValue(null);
+    try {
+      const { container } = render(
+        <MemoryRouter initialEntries={[`/find?lotId=${lotId}`]}>
+          <FindParkingPage />
+        </MemoryRouter>
+      );
+      await waitFor(() => expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Bãi từ phiên đỗ'));
+      expect(screen.getByTitle('Đóng tab chi tiết')).toBeInTheDocument();
+      expect(getLot).toHaveBeenCalledWith(lotId);
+    } finally {
+      getLot.mockRestore();
+      getPrice.mockRestore();
+    }
   });
 
   it('should render search bar, 2 parking lots, and header correctly', () => {
@@ -331,6 +378,41 @@ describe('FindParkingPage', () => {
     await waitFor(() => expect(ParkingSpotService.getFacilityInfo).toHaveBeenCalledTimes(4));
     expect(loadLots).not.toHaveBeenCalled();
     loadLots.mockRestore();
+  });
+
+  it('uses ParkingSpotService.getBatchFacilityInfo for initial multi-lot load when available', async () => {
+    const getBatch = vi.fn().mockResolvedValue({
+      'bai-xe-nguyen-hue': {
+        id: '11111111-1111-1111-1111-111111111111',
+        code: 'bai-xe-nguyen-hue',
+        name: 'Bãi xe nhiều tầng A',
+        availableSlots: 22,
+        totalCapacity: 120,
+      },
+      'lot-outdoor': {
+        id: '22222222-2222-2222-2222-222222222222',
+        code: 'lot-outdoor',
+        name: 'Bãi xe ngoài trời B',
+        availableSlots: 77,
+        totalCapacity: 200,
+      },
+    });
+    (ParkingSpotService as unknown as { getBatchFacilityInfo?: typeof getBatch }).getBatchFacilityInfo = getBatch;
+    try {
+      render(
+        <MemoryRouter>
+          <FindParkingPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('77 chỗ trống')).toBeInTheDocument();
+      });
+      expect(getBatch).toHaveBeenCalledTimes(1);
+      expect(ParkingSpotService.getFacilityInfo).not.toHaveBeenCalled();
+    } finally {
+      delete (ParkingSpotService as unknown as { getBatchFacilityInfo?: typeof getBatch }).getBatchFacilityInfo;
+    }
   });
 
   it('should display green color and exact available spots for available parking lot', async () => {

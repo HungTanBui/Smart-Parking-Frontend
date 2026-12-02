@@ -1,10 +1,14 @@
+import { typeWalletPin } from '@/test/typeWalletPin';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { toast } from 'sonner';
 import { VehiclesPage } from '../VehiclesPage';
 import { vehicleService } from '@/services/api/vehicle.service';
+import { walletService } from '@/services/api/wallet.service';
+import type { WalletInfo } from '@/domain/entities/wallet.entity';
 import { bookingService } from '@/services/api/booking.service';
+import { checkinService } from '@/services/api/checkin.service';
 import { useUserStore } from '@/stores/useUserStore';
 import type { Vehicle } from '@/domain/entities/vehicle.entity';
 
@@ -81,6 +85,51 @@ describe('VehiclesPage', () => {
     });
     vi.spyOn(vehicleService, 'getVehicleShares').mockResolvedValue({ success: true, shares: [] });
     vi.spyOn(vehicleService, 'getVehicleImageBlobUrl').mockResolvedValue(null);
+    vi.spyOn(checkinService, 'getMyActiveSessions').mockRejectedValue(new Error('Unavailable in fixture'));
+    vi.spyOn(checkinService, 'getMyVehicleParkingHistory').mockResolvedValue({ items: [], hasMore: false });
+  });
+
+  it('shows the owned vehicle’s current lot, slot and entry time', async () => {
+    vi.spyOn(vehicleService, 'getMyVehicles').mockResolvedValue({ status: 200, success: true, vehicles: [makeVehicle({ type: 'gas/oil' })] });
+    vi.mocked(checkinService.getMyActiveSessions).mockResolvedValue([{
+      licensePlate: '51H12345',
+      lotId: 'lot-entry',
+      lotName: 'Bãi xe trung tâm',
+      slotCode: 'B-12',
+      entryDate: '01-12-2026',
+      entryTime: '09:15:00',
+      durationMinutes: 45,
+      durationFormatted: '45 phút',
+    }]);
+    renderPage();
+
+    const table = await screen.findByRole('table', { name: 'Phiên đỗ xe 51H-123.45' });
+    const active = within(table).getByRole('row', { name: /Bãi xe trung tâm/ });
+    expect(active).toHaveClass('border-[var(--status-avail)]');
+    expect(within(active).getByText('Đang đỗ')).toHaveClass('xl:border-[var(--status-avail)]');
+    expect(table.closest('section')).toHaveClass('border-[var(--border-main)]');
+    expect(table.closest('section')).not.toHaveClass('border-[var(--status-avail)]');
+    expect(screen.getAllByRole('img', { name: 'Xăng' })).toHaveLength(2);
+    expect(screen.queryByText('Xăng')).not.toBeInTheDocument();
+    expect(screen.getByText('B-12')).toBeInTheDocument();
+    expect(screen.getByText('09:15 · 01-12-2026')).toBeInTheDocument();
+    expect(screen.getByText('45 phút')).toBeInTheDocument();
+  });
+
+  it('changes the vehicle details and session list from the mobile picker', async () => {
+    vi.spyOn(vehicleService, 'getMyVehicles').mockResolvedValue({
+      status: 200, success: true, vehicles: [
+        makeVehicle(),
+        makeVehicle({ id: 'veh-2', licensePlate: '30A-333.44', nickname: 'Xe đi làm' }),
+      ],
+    });
+    renderPage();
+    const picker = await screen.findByRole('combobox', { name: 'Chọn xe' });
+    fireEvent.change(picker, { target: { value: 'veh-2' } });
+
+    expect(screen.getByRole('heading', { name: 'Xe đi làm' })).toBeInTheDocument();
+    await waitFor(() => expect(checkinService.getMyVehicleParkingHistory)
+      .toHaveBeenCalledWith('30A-333.44', 1, expect.any(AbortSignal)));
   });
 
   it('renders role-specific views for staff and manager', () => {
@@ -134,20 +183,14 @@ describe('VehiclesPage', () => {
         gateLpr: 'Gate 1',
         securityNote: 'An toàn',
       },
-      parkingHistory: [
-        {
-          id: 'TX-1',
-          lotName: 'Bãi xe B',
-          floorZone: 'G - B01',
-          timeRange: '07:00 - 09:00',
-          duration: '2 giờ',
-          fee: 40000,
-          paymentMethod: 'Ví SPV',
-          paymentStatus: 'Đã thanh toán',
-          hasVatInvoice: true,
-          date: '01/10/2026',
-        },
-      ],
+    });
+    vi.mocked(checkinService.getMyVehicleParkingHistory).mockResolvedValueOnce({
+      items: [{
+        id: 'stay-1', lotId: 'lot-outdoor', lotName: 'Bãi xe B', slotCode: 'G-B01',
+        entryTimeUtc: '2026-10-01T00:12:33Z', exitTimeUtc: '2026-10-01T02:12:33Z',
+        duration: '2 giờ', feeVnd: 40_000,
+      }],
+      hasMore: true,
     });
     const shared = makeVehicle({
       id: 'veh-2',
@@ -197,22 +240,77 @@ describe('VehiclesPage', () => {
     expect(await screen.findByText('Xe cá nhân (1)')).toBeInTheDocument();
     expect(screen.getByText('Được chia sẻ (1)')).toBeInTheDocument();
     expect(screen.getByText('BK-001')).toBeInTheDocument();
-    expect(screen.getByText('Bãi xe B')).toBeInTheDocument();
+    expect(await screen.findByText('Bãi xe B')).toBeInTheDocument();
+    expect(screen.getByText('Đã ra bãi')).toBeInTheDocument();
+    const completed = screen.getByRole('row', { name: /Bãi xe B/ });
+    expect(completed).toHaveTextContent('07:12');
+    expect(completed).not.toHaveTextContent('07:12:33');
+    expect(within(completed).queryByText('Chi tiết')).not.toBeInTheDocument();
+    fireEvent.click(completed);
+    const completedDialog = screen.getByRole('dialog', { name: 'Chi tiết phiên đỗ' });
+    expect(completedDialog).toHaveTextContent('G-B01');
+    expect(completedDialog).toHaveTextContent('09:12');
+    expect(completedDialog).not.toHaveTextContent('09:12:33');
+    expect(within(completedDialog).getByRole('link', { name: 'Tìm bãi đỗ' })).toHaveAttribute('href', '/find?lotId=lot-outdoor');
+    fireEvent.click(within(completedDialog).getByRole('button', { name: 'Đóng' }));
 
     // Toggle auto-pay OFF
     fireEvent.click(screen.getByTitle('Nhấp để bật/tắt tự động thanh toán qua ví'));
     await waitFor(() =>
       expect(editSpy).toHaveBeenCalledWith('veh-1', { autoPayment: false })
     );
-    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Đã tắt Tự động thanh toán'));
+    expect(screen.getByRole('switch', { name: 'Tự động thanh toán' })).toHaveAttribute('aria-checked', 'false');
 
-    // VAT button toast
-    fireEvent.click(screen.getByTitle('Xem hóa đơn VAT'));
-    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('TX-1'));
+    const pages = screen.getByRole('navigation', { name: 'Trang lịch sử phiên đỗ' });
+    expect(within(pages).getByRole('button', { name: 'Trang trước' })).toBeDisabled();
+    expect(screen.getByRole('row', { name: /Bãi xe A/ })).toHaveTextContent('Đang đỗ');
+
+    fireEvent.click(within(pages).getByRole('button', { name: 'Trang sau' }));
+    await waitFor(() => expect(checkinService.getMyVehicleParkingHistory)
+      .toHaveBeenCalledWith('51H-123.45', 2, expect.any(AbortSignal)));
+    expect(within(pages).getByText('Trang 2')).toHaveAttribute('aria-current', 'page');
+    expect(within(pages).getByRole('button', { name: 'Trang sau' })).toBeDisabled();
+    expect(screen.queryByRole('row', { name: /Bãi xe A/ })).not.toBeInTheDocument();
+
+    fireEvent.click(within(pages).getByRole('button', { name: 'Trang trước' }));
+    expect(await screen.findByRole('row', { name: /Bãi xe A/ })).toHaveTextContent('Đang đỗ');
 
     // Switch to Shared tab
     fireEvent.click(screen.getByText('Được chia sẻ (1)'));
     expect(await screen.findByText('Được chia sẻ bởi Nguyễn Văn B')).toBeInTheDocument();
+  });
+
+  it.each([49_999, 50_000])('enforces the Auto-pay threshold at a balance of %i', async balance => {
+    const owned = makeVehicle({ autoPayment: false });
+    vi.spyOn(vehicleService, 'getMyVehicles').mockResolvedValue({ status: 200, success: true, vehicles: [owned] });
+    vi.spyOn(walletService, 'getWallet').mockResolvedValue({ ok: true, data: { balance, status: 'active', hasPin: true } as WalletInfo });
+    const edit = vi.spyOn(vehicleService, 'editVehicle').mockResolvedValue({ status: 200, success: true, vehicle: { ...owned, autoPayment: true } });
+    renderPage();
+
+    const toggle = await screen.findByRole('switch', { name: 'Tự động thanh toán' });
+    fireEvent.click(toggle);
+    if (balance < 50_000) {
+      expect(await screen.findByText('Cần ít nhất 50.000 ₫ trong ví SPACEIN để bật Auto-pay.')).toBeInTheDocument();
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+      expect(edit).not.toHaveBeenCalled();
+      return;
+    }
+
+    const pin = await screen.findByLabelText('Mã PIN Ví SPACEIN');
+    expect(pin).toHaveValue('');
+    fireEvent.change(pin, { target: { value: '654321' } });
+    expect(pin).toHaveValue('');
+    typeWalletPin(pin, '12345');
+    fireEvent.input(pin, {
+      target: { value: '654321' },
+      inputType: 'insertReplacementText',
+      data: '654321',
+    });
+    expect(pin).toHaveValue('12345');
+    expect(edit).not.toHaveBeenCalled();
+    typeWalletPin(pin, '6');
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    expect(edit).toHaveBeenCalledWith(owned.id, { autoPayment: true, autoPaymentPin: '123456' });
   });
 
   it('adds vehicle, handles ownership conflict, edits, shares, and deletes vehicle', async () => {
@@ -309,7 +407,7 @@ describe('VehiclesPage', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('tối đa 10/10 xe'));
   });
 
-  it('opens the lot finder from the parked car card', async () => {
+  it('opens the lot finder only from the selected parking session details', async () => {
     const parked = makeVehicle({
       activeParking: {
         lotId: 'lot-42',
@@ -340,7 +438,17 @@ describe('VehiclesPage', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /Tìm bãi đỗ/ }));
+    const active = await screen.findByRole('row', { name: /Bãi xe A/ });
+    expect(screen.queryByRole('button', { name: /Thanh toán.*ra bãi/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Tìm bãi đỗ' })).not.toBeInTheDocument();
+    fireEvent.click(within(active).getByText('A-01'));
+    const dialog = screen.getByRole('dialog', { name: 'Chi tiết phiên đỗ' });
+    expect(dialog).toHaveTextContent('Bãi xe A');
+    expect(dialog).toHaveTextContent('A-01');
+    expect(dialog).toHaveTextContent('08:00');
+    const finder = within(dialog).getByRole('link', { name: 'Tìm bãi đỗ' });
+    expect(finder).toHaveAttribute('href', '/find?lotId=lot-42');
+    fireEvent.click(finder);
     expect(await screen.findByTestId('lot-finder')).toBeInTheDocument();
   });
 });

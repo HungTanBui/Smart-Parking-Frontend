@@ -169,6 +169,7 @@ export interface WithdrawInput {
 export interface TransferInput {
   amount: number;
   recipientPhone: string;
+  recipientUserId?: string;
   recipientName?: string;
   note?: string;
   pin: string;

@@ -21,8 +21,11 @@ import {
 import { walletService, walletMockEnabled } from '@/services/api/wallet.service';
 
 const WALLET_FETCH_TTL_MS = 60_000;
+const VOUCHERS_FETCH_TTL_MS = import.meta.env.MODE === 'test' ? 0 : 60_000;
 let walletLastFetchedAt = 0;
+let vouchersLastFetchedAt = 0;
 let inFlightFetchWallet: Promise<void> | null = null;
+let inFlightFetchVouchers: Promise<void> | null = null;
 const inFlightFetchTransactions = new Map<string, Promise<void>>();
 
 interface WalletState {
@@ -66,6 +69,7 @@ interface WalletState {
   transfer: (params: {
     amount: number;
     recipientPhone: string;
+    recipientUserId?: string;
     recipientName?: string;
     note?: string;
     pin: string;
@@ -77,7 +81,7 @@ interface WalletState {
   setLimits: (limits: WalletLimits) => Promise<void>;
   redeemPoints: (points: number) => Promise<boolean>;
   fetchPointHistory: () => Promise<void>;
-  fetchVouchers: () => Promise<void>;
+  fetchVouchers: (options?: { force?: boolean }) => Promise<void>;
   redeemVoucher: (params: {
     voucherAmount: number;
     tierKey?: LoyaltyVoucherTierKey;
@@ -372,9 +376,24 @@ export const useWalletStore = create<WalletState>((set, get) => {
       set({ pointHistory: history });
     },
 
-    fetchVouchers: async () => {
-      const vouchers = await walletService.getVouchers();
-      set({ vouchers });
+    fetchVouchers: async (options) => {
+      if (
+        !options?.force &&
+        VOUCHERS_FETCH_TTL_MS > 0 &&
+        vouchersLastFetchedAt > 0 &&
+        Date.now() - vouchersLastFetchedAt < VOUCHERS_FETCH_TTL_MS
+      ) {
+        return;
+      }
+      if (inFlightFetchVouchers) return inFlightFetchVouchers;
+      inFlightFetchVouchers = (async () => {
+        const vouchers = await walletService.getVouchers();
+        vouchersLastFetchedAt = Date.now();
+        set({ vouchers });
+      })().finally(() => {
+        inFlightFetchVouchers = null;
+      });
+      return inFlightFetchVouchers;
     },
 
     redeemVoucher: async (params) => {
@@ -384,7 +403,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
         await Promise.all([
           get().fetchWallet({ force: true }),
           get().fetchPointHistory(),
-          get().fetchVouchers(),
+          get().fetchVouchers({ force: true }),
         ]);
         set({ isActionLoading: false });
         return { success: true, voucher: res.data.voucher };
@@ -396,7 +415,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
     markVoucherUsed: async (code, referenceId) => {
       const res = await walletService.markVoucherUsed(code, referenceId);
       if (res.ok) {
-        await get().fetchVouchers();
+        await get().fetchVouchers({ force: true });
         return true;
       }
       return false;
@@ -409,7 +428,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
         await Promise.all([
           get().fetchWallet({ force: true }),
           get().fetchPointHistory(),
-          get().fetchVouchers(),
+          get().fetchVouchers({ force: true }),
         ]);
         set({ isActionLoading: false });
         return { success: true, voucherCode: res.data.voucherCode };
@@ -482,6 +501,7 @@ export const useWalletStore = create<WalletState>((set, get) => {
 
     reset: () => {
       walletLastFetchedAt = 0;
+      vouchersLastFetchedAt = 0;
       walletService.clearLocalData();
       set({
         wallet: null,

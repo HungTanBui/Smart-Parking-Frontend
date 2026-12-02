@@ -509,6 +509,13 @@ export const paymentService = {
   },
 
   /**
+   * Gửi lại email chứa hóa đơn điện tử GTGT cho khách hàng
+   */
+  async resendVatInvoiceEmail(paymentId: string): Promise<ApiResponse<VatInvoiceDto>> {
+    return paymentApiClient.post<VatInvoiceDto>(`/payments/${paymentId}/vat-invoice/resend-email`);
+  },
+
+  /**
    * Tra cứu nhật ký kiểm toán hóa đơn / biên nhận phân trang
    */
   async getInvoiceAuditLogs(params?: InvoiceAuditLogParams): Promise<ApiResponse<PaginatedResult<InvoiceAuditLogDto>>> {

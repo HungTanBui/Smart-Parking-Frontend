@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { notificationService, type NotificationDto } from '@/services/api/notification.service';
+import { subscribeWebPush, unsubscribeWebPush } from '@/services/realtime/web-push.service';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
 
@@ -33,7 +34,9 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
   const pendingFocusRef = useRef<string | null>(null);
 
   const [emailEnabled, setEmailEnabled] = useState<boolean | null>(null);
-  const [isSavingPrefs, setIsSavingPrefs] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
+  const [savingPref, setSavingPref] = useState<'email' | 'push' | null>(null);
+  const isSavingPrefs = savingPref !== null;
   const [prefsMessage, setPrefsMessage] = useState({ text: '', isError: false });
 
   const load = useCallback(
@@ -62,7 +65,10 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
     void load();
     notificationService
       .getPreferences()
-      .then((prefs) => setEmailEnabled(prefs.emailEnabled))
+      .then((prefs) => {
+        setEmailEnabled(prefs.emailEnabled);
+        setPushEnabled(prefs.pushEnabled ?? true);
+      })
       .catch(() => setPrefsMessage({ text: 'Không tải được cài đặt kênh thông báo.', isError: true }));
   }, [status, load]);
 
@@ -147,11 +153,17 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
     if (emailEnabled === null || isSavingPrefs) return;
     const next = !emailEnabled;
     setEmailEnabled(next);
-    setIsSavingPrefs(true);
+    setSavingPref('email');
     setPrefsMessage({ text: '', isError: false });
     try {
-      const saved = await notificationService.updatePreferences({ emailEnabled: next });
+      const saved = await notificationService.updatePreferences({
+        emailEnabled: next,
+        pushEnabled: pushEnabled ?? true,
+      });
       setEmailEnabled(saved.emailEnabled);
+      if (typeof saved.pushEnabled === 'boolean') {
+        setPushEnabled(saved.pushEnabled);
+      }
       setPrefsMessage({
         text: saved.emailEnabled ? 'Đã lưu: bật thông báo qua email.' : 'Đã lưu: tắt thông báo qua email.',
         isError: false,
@@ -160,7 +172,66 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
       setEmailEnabled(!next);
       setPrefsMessage({ text: 'Chưa lưu được cài đặt email. Vui lòng thử lại.', isError: true });
     } finally {
-      setIsSavingPrefs(false);
+      setSavingPref(null);
+    }
+  };
+
+  const togglePush = async () => {
+    if (pushEnabled === null || isSavingPrefs) return;
+    const next = !pushEnabled;
+    setPushEnabled(next);
+    setSavingPref('push');
+    setPrefsMessage({ text: '', isError: false });
+    try {
+      if (next) {
+        const config = await notificationService.getPushConfig();
+        const hasVapid = Boolean(config.webPushEnabled && config.vapidPublicKey);
+        if (hasVapid && config.vapidPublicKey) {
+          const subscription = await subscribeWebPush(config.vapidPublicKey);
+          await notificationService.registerPushDevice({
+            platform: 'WebPush',
+            endpointOrToken: subscription.endpoint,
+            p256dh: subscription.p256dh,
+            auth: subscription.auth,
+            deviceName: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 100) : undefined,
+          });
+        }
+        const saved = await notificationService.updatePreferences({
+          emailEnabled: emailEnabled ?? true,
+          pushEnabled: true,
+        });
+        setEmailEnabled(saved.emailEnabled);
+        setPushEnabled(saved.pushEnabled ?? true);
+        setPrefsMessage({
+          text: hasVapid
+            ? 'Đã lưu: bật thông báo đẩy trên thiết bị.'
+            : 'Đã lưu: bật tùy chọn thông báo đẩy (máy chủ chưa kích hoạt Web Push).',
+          isError: false,
+        });
+      } else {
+        const endpoint = await unsubscribeWebPush().catch(() => null);
+        if (endpoint) {
+          await notificationService.unregisterPushDevice(endpoint).catch(() => undefined);
+        }
+        const saved = await notificationService.updatePreferences({
+          emailEnabled: emailEnabled ?? true,
+          pushEnabled: false,
+        });
+        setEmailEnabled(saved.emailEnabled);
+        setPushEnabled(saved.pushEnabled ?? false);
+        setPrefsMessage({
+          text: 'Đã lưu: tắt thông báo đẩy trên thiết bị.',
+          isError: false,
+        });
+      }
+    } catch (err: unknown) {
+      setPushEnabled(!next);
+      setPrefsMessage({
+        text: errorMessage(err, 'Chưa lưu được cài đặt thông báo đẩy. Vui lòng thử lại.'),
+        isError: true,
+      });
+    } finally {
+      setSavingPref(null);
     }
   };
 
@@ -285,7 +356,7 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
                 aria-describedby="pref-email-desc"
                 disabled={emailEnabled === null}
                 aria-disabled={isSavingPrefs || undefined}
-                aria-busy={isSavingPrefs || undefined}
+                aria-busy={savingPref === 'email' || undefined}
                 onClick={toggleEmail}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait aria-busy:opacity-60 ${
                   emailEnabled ? 'bg-[var(--primary)] border-[var(--primary)]' : 'bg-[var(--bg-surface-2)] border-[var(--text-muted)]'
@@ -295,6 +366,43 @@ export const NotificationsTab: React.FC<{ isActive: boolean }> = ({ isActive }) 
                   aria-hidden="true"
                   className={`inline-block h-4 w-4 rounded-full transition-transform ${
                     emailEnabled ? 'translate-x-5 bg-[var(--bg-surface)]' : 'translate-x-0.5 bg-[var(--text-muted)]'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col">
+              <span id="pref-push-label" className="text-sm font-semibold text-[var(--text-main)]">
+                Thông báo đẩy trên thiết bị (Web Push)
+              </span>
+              <span id="pref-push-desc" className="text-sm text-[var(--text-muted)]">
+                Nhận thông báo tức thì trên trình duyệt về đặt chỗ, thanh toán và xe ra vào.
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span aria-hidden="true" className="text-sm font-semibold text-[var(--text-main)]">
+                {pushEnabled === null ? '' : pushEnabled ? 'Đang bật' : 'Đang tắt'}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={pushEnabled === true}
+                aria-labelledby="pref-push-label"
+                aria-describedby="pref-push-desc"
+                disabled={pushEnabled === null}
+                aria-disabled={isSavingPrefs || undefined}
+                aria-busy={savingPref === 'push' || undefined}
+                onClick={togglePush}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait aria-busy:opacity-60 ${
+                  pushEnabled ? 'bg-[var(--primary)] border-[var(--primary)]' : 'bg-[var(--bg-surface-2)] border-[var(--text-muted)]'
+                } ${focusRing}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                    pushEnabled ? 'translate-x-5 bg-[var(--bg-surface)]' : 'translate-x-0.5 bg-[var(--text-muted)]'
                   }`}
                 />
               </button>

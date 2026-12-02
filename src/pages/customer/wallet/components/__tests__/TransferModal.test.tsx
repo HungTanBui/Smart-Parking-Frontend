@@ -1,3 +1,4 @@
+import { typeWalletPin } from '@/test/typeWalletPin';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
@@ -72,7 +73,7 @@ describe('TransferModal', () => {
 
     // Valid 10-digit lookup
     fireEvent.change(phoneInput, { target: { value: '0912345678' } });
-    expect(await screen.findByText('Trần Thị B')).toBeInTheDocument();
+    expect(await screen.findByText('Người nhận: Trần Thị B')).toBeInTheDocument();
     expect(lookupSpy).toHaveBeenCalledWith('0912345678');
 
     // Amount < 10.000
@@ -83,13 +84,13 @@ describe('TransferModal', () => {
     // Exceeds balance
     fireEvent.change(amountInput, { target: { value: '500000' } });
     expect(screen.getByText('Số tiền chuyển vượt quá số dư ví')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xác nhận chuyển tiền' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
     fireEvent.submit(form);
     expect(toast.error).toHaveBeenCalledWith('Số dư ví không đủ để thực hiện chuyển tiền');
 
     // Failed lookup clears recipient name
     fireEvent.change(phoneInput, { target: { value: '0999888777' } });
-    await waitFor(() => expect(screen.queryByText('Trần Thị B')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Người nhận: Trần Thị B')).not.toBeInTheDocument());
   });
 
   it('submits transfer, shows error on failure, and displays success receipt after transfer finishes', async () => {
@@ -99,25 +100,30 @@ describe('TransferModal', () => {
     });
     const onClose = vi.fn();
 
-    const { container } = render(<TransferModal isOpen onClose={onClose} />);
+    render(<TransferModal isOpen onClose={onClose} />);
     const phoneInput = screen.getByPlaceholderText('VD: 0912 345 678');
     const amountInput = screen.getByPlaceholderText('VD: 50.000');
     const noteInput = screen.getByPlaceholderText('VD: Gửi tiền đỗ xe hôm nay');
-    const pinInput = container.querySelector('input[type="password"]') as HTMLInputElement;
 
     fireEvent.change(phoneInput, { target: { value: '0912345678' } });
-    await screen.findByText('Trần Thị B');
+    await screen.findByText('Người nhận: Trần Thị B');
     fireEvent.change(amountInput, { target: { value: '50000' } });
     fireEvent.change(noteInput, { target: { value: 'Tiền gửi xe' } });
-    fireEvent.change(pinInput, { target: { value: '123456' } });
+    expect(screen.queryByLabelText('Mã PIN Ví SPACEIN')).not.toBeInTheDocument();
 
     // Failure path
     transferMock.mockResolvedValueOnce({
       success: false,
       error: { code: 'PIN_INVALID', message: 'Mã PIN không đúng' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận chuyển tiền' }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Mã PIN không đúng'));
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    const pinInput = screen.getByLabelText('Mã PIN Ví SPACEIN');
+    expect(screen.getByRole('dialog', { name: 'Xác nhận chuyển tiền SPACEIN PAY' }))
+      .toHaveTextContent('Trần Thị B · 0912345678');
+    expect(transferMock).not.toHaveBeenCalled();
+    typeWalletPin(pinInput, '123456');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Mã PIN không đúng');
+    expect(pinInput).toHaveValue('');
 
     // Success path
     transferMock.mockResolvedValueOnce({
@@ -128,12 +134,13 @@ describe('TransferModal', () => {
         amount: -50000,
       },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận chuyển tiền' }));
+    typeWalletPin(pinInput, '123456');
     expect(await screen.findByText('Chuyển tiền thành công!')).toBeInTheDocument();
     expect(screen.getByText('WAL-TF-001')).toBeInTheDocument();
     expect(transferMock).toHaveBeenCalledWith({
       amount: 50000,
       recipientPhone: '0912345678',
+      recipientUserId: 'u-2',
       recipientName: 'Trần Thị B',
       note: 'Tiền gửi xe',
       pin: '123456',
@@ -150,19 +157,22 @@ describe('TransferModal', () => {
     expect(btn).toBeDisabled();
   });
 
-  it('clears the entered PIN when the modal is closed so it is empty on reopen', () => {
-    const onClose = vi.fn();
-    const { container, rerender } = render(<TransferModal isOpen onClose={onClose} />);
-    const pinInput = () => container.querySelector('input[type="password"]') as HTMLInputElement;
-    fireEvent.change(pinInput(), { target: { value: '123456' } });
-    expect(pinInput().value).toBe('123456');
+  it('preserves the transfer form and clears the PIN when going back', async () => {
+    vi.spyOn(walletService, 'lookupRecipient').mockResolvedValue({
+      ok: true, data: { userId: 'u-2', fullName: 'Trần Thị B', maskedPhone: '091****678', isWalletActive: true },
+    });
+    render(<TransferModal isOpen onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('VD: 0912 345 678'), { target: { value: '0912345678' } });
+    fireEvent.change(screen.getByPlaceholderText('VD: 50.000'), { target: { value: '50000' } });
+    await screen.findByText('Người nhận: Trần Thị B');
 
-    // The header close button is the first button of the dialog
-    fireEvent.click(screen.getAllByRole('button')[0]);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    typeWalletPin(screen.getByLabelText('Mã PIN Ví SPACEIN'), '123');
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
 
-    rerender(<TransferModal isOpen={false} onClose={onClose} />);
-    rerender(<TransferModal isOpen onClose={onClose} />);
-    expect(pinInput().value).toBe('');
+    expect(transferMock).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText('VD: 50.000')).toHaveValue('50.000');
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    expect(screen.getByLabelText('Mã PIN Ví SPACEIN')).toHaveValue('');
   });
 });

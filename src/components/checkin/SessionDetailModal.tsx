@@ -21,6 +21,7 @@ import {
   resolveSessionImageUrl,
   SessionDetailData,
   SessionHistoryItem,
+  SlotViolationRecord,
   peakSurchargeNote,
 } from '@/services/api/checkin.service';
 import { formatPeakLines } from '@/services/api/pricing.types';
@@ -37,6 +38,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 }) => {
   const { fullName, userName } = useUserStore();
   const [detail, setDetail] = useState<SessionDetailData | null>(null);
+  const [violations, setViolations] = useState<SlotViolationRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [entryFullError, setEntryFullError] = useState(false);
   const [entryPlateError, setEntryPlateError] = useState(false);
@@ -60,6 +62,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
     }
     if (!session) {
       setDetail(null);
+      setViolations([]);
       return;
     }
 
@@ -70,6 +73,10 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
     let isMounted = true;
     setIsLoading(true);
+
+    checkinService.getSessionViolations?.(session.id)?.then((list) => {
+      if (isMounted) setViolations(list);
+    });
 
     checkinService
       .getSessionDetail(session.id)
@@ -554,6 +561,35 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   </div>
                 </div>
 
+                {violations.length > 0 && (
+                  <div className="sm:col-span-2 flex flex-col gap-1.5 pt-1">
+                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wide">
+                      Lịch sử di dời (Đậu sai vị trí)
+                    </span>
+                    <div className="flex flex-col gap-2">
+                      {violations.map((v) => (
+                        <div
+                          key={v.id}
+                          className="p-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 text-xs flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <span>
+                            Ô gốc <strong>{v.originalSlotCode}</strong> · Đậu sai tại{' '}
+                            <strong>{v.misplacedSlotCode}</strong> → Ô phạt{' '}
+                            <strong>{v.targetPenaltySlotCode}</strong>
+                          </span>
+                          <span className="font-semibold">
+                            {v.status === 'Relocated'
+                              ? 'Đã di dời'
+                              : v.status === 'PendingRelocation'
+                                ? 'Chờ di dời'
+                                : 'Đã hủy'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* 6. Tổng thời gian đỗ */}
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-semibold text-[var(--text-muted)] print:text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
@@ -601,9 +637,15 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   </span>
                   <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
                     <span className="font-semibold text-sm sm:text-base text-[var(--text-main)] print:text-black">
-                      {isActive ? '--' : (data.totalFeeVnd ? `${data.totalFeeVnd.toLocaleString('vi-VN')} ₫` : '0 ₫')}
+                      {isActive || data.feePendingReconciliation ? '--' : `${(data.totalFeeVnd ?? 0).toLocaleString('vi-VN')} ₫`}
                     </span>
                   </div>
+                  {data.checkoutPaymentStatus === 'Wallet' && (
+                    <p className="text-xs text-[var(--status-avail-text)]">Đã thanh toán bằng SPACEIN</p>
+                  )}
+                  {data.checkoutPaymentStatus === 'Pending' && (
+                    <p className="text-xs text-[var(--warning-card-title)]">Đang kiểm tra thanh toán. Vui lòng chờ trước khi thu tiền.</p>
+                  )}
                   {peakNote && (
                     <div data-testid="session-peak-surcharge" className="text-[11px] text-[var(--text-muted)] print:text-slate-700">
                       <span className="block font-semibold">

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { userService, UserProfileData } from '../../../services/api/user.service';
 import { useUserStore, extractSessionIdFromJwt, resolveUnmaskedEmail } from '@/stores/useUserStore';
-import { AlertCircle, BellRing, Camera, Check, CheckCircle2, Circle, CloudOff, Eye, EyeOff, KeyRound, Lock, LogOut, Monitor, Pencil, Smartphone } from 'lucide-react';
+import { Camera, CheckCircle2, Circle, CloudOff, Eye, EyeOff, KeyRound, Lock, LogOut, Monitor, Pencil, Smartphone } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { VneidIdentityCard } from '@/components/auth/VneidIdentityCard';
 
@@ -646,33 +646,18 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                             </div>
                         </div>
 
-                        {/* Feedback Banners */}
                         {successToast && (
-                            <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-                                <CheckCircle2 className="size-[18px] shrink-0" aria-hidden="true" />
-                                <span>{successToast}</span>
-                            </div>
+                            <p role="status" className="text-xs text-[var(--status-avail-text)]">{successToast}</p>
                         )}
                         {errorToast && (
-                            <div className="p-3.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-                                <AlertCircle className="size-[18px] shrink-0" aria-hidden="true" />
-                                <span>{errorToast}</span>
-                            </div>
+                            <p role="alert" className="text-xs text-[var(--danger-text)]">{errorToast}</p>
                         )}
 
                         {/* Save CTA Button */}
                         <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border-main)]">
-                            {unsavedCount > 0 ? (
-                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-semibold shadow-xs">
-                                    <BellRing className="size-4" aria-hidden="true" />
-                                    <span>{unsavedCount} thay đổi chưa lưu</span>
-                                </div>
-                            ) : (
-                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-semibold shadow-xs">
-                                    <Check className="size-4" aria-hidden="true" />
-                                    <span>Đã lưu tất cả thay đổi</span>
-                                </div>
-                            )}
+                            <p role="status" className={`text-xs ${unsavedCount > 0 ? 'text-[var(--warning-card-title)]' : 'text-[var(--text-muted)]'}`}>
+                                {unsavedCount > 0 ? `${unsavedCount} thay đổi chưa lưu` : 'Đã lưu tất cả thay đổi'}
+                            </p>
                             <button
                                 className={`px-5 py-2.5 rounded-xl text-sm font-bold shadow-xs transition-all flex items-center gap-2 ${unsavedCount === 0 || isSaving
                                     ? 'bg-[var(--primary)]/50 text-[var(--on-primary)]/70 cursor-not-allowed opacity-60'
@@ -829,17 +814,11 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                                 </div>
 
                                 {passwordToast && (
-                                    <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-2">
-                                        <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                                        <span>{passwordToast}</span>
-                                    </div>
+                                    <p role="status" className="text-xs text-[var(--status-avail-text)]">{passwordToast}</p>
                                 )}
 
                                 {passwordError && (
-                                    <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-semibold flex items-center gap-2">
-                                        <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-                                        <span>{passwordError}</span>
-                                    </div>
+                                    <p role="alert" className="text-xs text-[var(--danger-text)]">{passwordError}</p>
                                 )}
 
                                 <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-main)]">
@@ -906,10 +885,7 @@ export const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ isActive, onPr
                         </div>
 
                         {devicesToast && (
-                            <div className="p-3 rounded-xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--status-success)] text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-                                <CheckCircle2 size={16} className="shrink-0" />
-                                <span>{devicesToast}</span>
-                            </div>
+                            <p role="status" className="text-xs text-[var(--status-avail-text)]">{devicesToast}</p>
                         )}
 
                         <div className="flex flex-col gap-2.5">

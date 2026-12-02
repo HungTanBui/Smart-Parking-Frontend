@@ -47,14 +47,14 @@ export interface ActiveParkingSession {
   lotId: string;
   lotName: string;
   slotCode: string;
-  zone: string;
-  floor: string;
+  zone?: string;
+  floor?: string;
   entryTime: string;
   durationFormatted: string;
   durationMinutes: number;
-  currentFee: number;
-  gateLpr: string;
-  securityNote: string;
+  currentFee?: number;
+  gateLpr?: string;
+  securityNote?: string;
   coordinates?: { lat: number; lng: number };
 }
 

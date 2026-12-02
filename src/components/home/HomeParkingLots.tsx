@@ -103,12 +103,34 @@ export function HomeParkingLots({ search }: { search?: HomeSearch }) {
               else if (result.value.length) pageMatches.push({ lot: list.items[index], count: result.value.length });
             });
           }
-          const pricedLots = await Promise.all(pageMatches.map(async match => ({
-            ...match,
-            pricing: await ParkingLotService.getCurrentPricing(match.lot.id),
-          })));
-          if (!active) return;
-          matches.push(...pricedLots);
+          // Render lot cards immediately; hydrate current pricing progressively in background
+          matches.push(...pageMatches);
+          setResults([...matches]);
+          setLoading(false);
+
+          if (pageMatches.length > 0) {
+            void Promise.allSettled(pageMatches.map(async match => {
+              const pricing = await ParkingLotService.getCurrentPricing(match.lot.id);
+              return [match.lot.id, pricing] as const;
+            })).then(pricingResults => {
+              if (!active) return;
+              const pricingById: Record<string, LotPricingPolicy | null> = Object.create(null);
+              let hasUpdates = false;
+              for (const pr of pricingResults) {
+                if (pr.status === 'fulfilled') {
+                  pricingById[pr.value[0]] = pr.value[1];
+                  hasUpdates = true;
+                }
+              }
+              if (!hasUpdates) return;
+              setResults(prev => prev.map(item => (
+                Object.prototype.hasOwnProperty.call(pricingById, item.lot.id)
+                  ? { ...item, pricing: pricingById[item.lot.id] }
+                  : item
+              )));
+            });
+          }
+
           if (page >= list.totalPages || !list.items.length) break;
           page++;
         } while (active);
@@ -116,7 +138,6 @@ export function HomeParkingLots({ search }: { search?: HomeSearch }) {
         failed = true;
       }
       if (active) {
-        setResults(matches);
         if (failed) setError(matches.length ? 'Một số bãi chưa trả về kết quả.' : 'Chưa tải được dữ liệu bãi đỗ.');
         setLoading(false);
       }
