@@ -15,6 +15,29 @@ import { ManagerLotBadge, ManagerPageHeader } from '@/components/manager/Manager
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
 import { getAuditLog, listAuditLogs, summarizeAuditLogs, type AuditFilter, type AuditLogDto, type AuditModule, type AuditOutcome, type AuditSummary } from '@/services/api/audit.service';
+import { describeChange } from './auditChangeText';
+
+// Before/after snapshot as plain "label: value" lines instead of raw JSON.
+function ChangeText({ value }: { value: unknown }) {
+  const lines = describeChange(value);
+  if (lines.length === 0) {
+    return (
+      <p className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs text-[var(--text-muted)]">
+        Không có dữ liệu
+      </p>
+    );
+  }
+  return (
+    <dl className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+      {lines.map((line, index) => (
+        <div key={`${line.label}-${index}`} className="contents">
+          <dt className="text-[var(--text-muted)]">{line.label}</dt>
+          <dd className="font-medium tabular-nums break-all">{line.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 const modules: [AuditModule, string][] = [
   ['identity', 'Tài khoản'],
@@ -116,7 +139,8 @@ const filterInputClass =
 const short = (value: string | null) => (value ? value.slice(0, 8) : '—');
 
 const actorLabel = (item: Pick<AuditLogDto, 'actorUserId' | 'actorRole'>) =>
-  item.actorUserId ? `${item.actorRole || '—'} ${short(item.actorUserId)}` : 'Hệ thống';
+  // Internal calls (e.g. cash taken at checkout) may name the person without a role.
+  item.actorUserId ? `${item.actorRole || 'Người dùng'} ${short(item.actorUserId)}` : 'Hệ thống';
 
 const formatTime = (value: string) => {
   const d = new Date(value);
@@ -312,7 +336,7 @@ export default function AuditLogPage() {
           title="Nhật ký thao tác"
           subtitle={
             manager
-              ? 'Theo dõi lịch sử thay đổi cấu hình, bảng giá, chính sách và nhân sự tại bãi.'
+              ? 'Theo dõi thay đổi cấu hình, bảng giá, chính sách, nhân sự, trạng thái phiên đỗ, thanh toán và mở cổng tại bãi.'
               : 'Theo dõi toàn bộ lịch sử thao tác quản trị và vận hành trên hệ thống.'
           }
           actions={
@@ -506,7 +530,7 @@ export default function AuditLogPage() {
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] text-[11px] font-bold uppercase tracking-wider">
-                    {['Thời gian', 'Người thực hiện', 'Hành động', 'Đối tượng', 'Kết quả', 'Lý do', 'IP'].map((heading) => (
+                    {['Thời gian', 'Người thực hiện', 'Hành động', 'Đối tượng', 'Kết quả', 'Lý do'].map((heading) => (
                       <th key={heading} scope="col" className="py-3.5 px-4 whitespace-nowrap">
                         {heading}
                       </th>
@@ -545,7 +569,6 @@ export default function AuditLogPage() {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-[var(--text-muted)]">{item.reason || '—'}</td>
-                        <td className="py-3.5 px-4 whitespace-nowrap tabular-nums text-[var(--text-muted)]">{item.ipAddress || '—'}</td>
                       </tr>
                     );
                   })}
@@ -636,9 +659,7 @@ export default function AuditLogPage() {
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                               {key === 'before' ? 'Trước' : 'Sau'}
                             </h3>
-                            <pre className="p-3.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs overflow-x-auto whitespace-pre-wrap font-['Be_Vietnam_Pro',sans-serif] tabular-nums">
-                              {JSON.stringify(changes?.[key] ?? null, null, 2)}
-                            </pre>
+                            <ChangeText value={changes?.[key]} />
                           </div>
                         ))}
                       </div>
