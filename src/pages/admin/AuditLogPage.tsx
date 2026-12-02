@@ -116,7 +116,8 @@ const filterInputClass =
 const short = (value: string | null) => (value ? value.slice(0, 8) : '—');
 
 const actorLabel = (item: Pick<AuditLogDto, 'actorUserId' | 'actorRole'>) =>
-  item.actorUserId ? `${item.actorRole || '—'} ${short(item.actorUserId)}` : 'Hệ thống';
+  // Internal calls (e.g. cash taken at checkout) may name the person without a role.
+  item.actorUserId ? `${item.actorRole || 'Người dùng'} ${short(item.actorUserId)}` : 'Hệ thống';
 
 const formatTime = (value: string) => {
   const d = new Date(value);
@@ -312,7 +313,7 @@ export default function AuditLogPage() {
           title="Nhật ký thao tác"
           subtitle={
             manager
-              ? 'Theo dõi lịch sử thay đổi cấu hình, bảng giá, chính sách và nhân sự tại bãi.'
+              ? 'Theo dõi thay đổi cấu hình, bảng giá, chính sách, nhân sự, trạng thái phiên đỗ, thanh toán và mở cổng tại bãi.'
               : 'Theo dõi toàn bộ lịch sử thao tác quản trị và vận hành trên hệ thống.'
           }
           actions={

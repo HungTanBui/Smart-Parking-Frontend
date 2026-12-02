@@ -172,7 +172,7 @@ describe('AuditLogPage', () => {
     const totals = await screen.findByRole('region', { name: 'Tổng hợp' });
     expect(totals.textContent).toContain('Nhiều nhất—');
 
-    expect(await screen.findByRole('cell', { name: '— actor123' })).toBeDefined();
+    expect(await screen.findByRole('cell', { name: 'Người dùng actor123' })).toBeDefined();
     expect(screen.getByRole('cell', { name: 'custom.event' })).toBeDefined();
     expect(screen.getByRole('cell', { name: 'Lot —' })).toBeDefined();
     expect(screen.getAllByRole('cell', { name: '—' })).toHaveLength(2);
