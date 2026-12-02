@@ -241,6 +241,61 @@ describe('ExtendBookingModal', () => {
     expect(onExtended).toHaveBeenCalledTimes(1);
   });
 
+  it('tells the driver and refreshes when closing after a failed wallet payment (extension stays, billed at exit)', async () => {
+    vi.useFakeTimers();
+    const booking = makeFutureBooking();
+    const onClose = vi.fn();
+    const onExtended = vi.fn();
+
+    vi.spyOn(bookingService, 'getExtendQuote').mockResolvedValue({
+      reservationId: booking.id,
+      currentEndTime: booking.endTimeIso!,
+      newEndTime: '2026-12-02T08:30:00.000Z',
+      extraMinutes: 60,
+      amountVnd: 25000,
+      available: true,
+    });
+    vi.spyOn(bookingService, 'extendBooking').mockResolvedValue({
+      id: 'ext-fail-1',
+      reservationId: booking.id,
+      oldEndTime: booking.endTimeIso!,
+      newEndTime: '2026-12-02T08:30:00.000Z',
+      amountVnd: 25000,
+      payNow: true,
+      status: 'AwaitingPayment',
+    });
+    vi.spyOn(walletService, 'apiPayBooking').mockResolvedValue({
+      success: false,
+      message: 'Mã PIN không đúng.',
+      data: null,
+    } as never);
+    const confirmSpy = vi.spyOn(bookingService, 'confirmExtensionPayment');
+
+    render(<ExtendBookingModal booking={booking} onClose={onClose} onExtended={onExtended} />);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Thanh toán & Gia hạn' }));
+    await act(async () => {
+      fireEvent.paste(screen.getByLabelText('Mã PIN Ví SPACEIN'), {
+        clipboardData: { getData: () => '000000' },
+      });
+    });
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    // Close the PIN step, then the extension dialog.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(toast.info).toHaveBeenCalledWith(
+      'Đã gia hạn tới 15:30 02/12. Phần chưa thanh toán sẽ được tính khi xe ra cổng.'
+    );
+    expect(onExtended).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('displays backend error message when pay-at-exit extendBooking fails', async () => {
     vi.useFakeTimers();
     const booking = makeFutureBooking();

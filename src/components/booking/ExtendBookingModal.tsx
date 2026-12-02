@@ -116,9 +116,17 @@ export const ExtendBookingModal: React.FC<ExtendBookingModalProps> = ({
   const pendingExtensionRef = useRef<{ requestedIso: string; ext: BookingExtensionDto } | null>(null);
 
   const safeClose = () => {
-    if (!submitting && !showPinModal) {
-      onClose();
+    if (submitting || showPinModal) return;
+    const pending = pendingExtensionRef.current;
+    if (pending) {
+      // The end time already moved on the server; tell the driver and refresh instead of hiding it.
+      toast.info(
+        `Đã gia hạn tới ${formatToastEndTime(pending.ext.newEndTime || pending.requestedIso)}. Phần chưa thanh toán sẽ được tính khi xe ra cổng.`
+      );
+      onExtended();
+      return;
     }
+    onClose();
   };
 
   const dialogRef = useModalA11y<HTMLDivElement>(safeClose);
