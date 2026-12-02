@@ -425,7 +425,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
         const slots = await ParkingSpotService.getSlots(activeFloorIndex, lotId);
         if (!isMounted || !Array.isArray(slots)) return;
 
-        const mapping: Record<string, { status: string; plate?: string | null }> = {};
+        const mapping: Record<string, { status: string; plate?: string | null; isPenaltySlot?: boolean }> = {};
         slots.forEach((s: any) => {
           const raw = s.slotCode || s.code || s.name || s.id || '';
           const clean = raw.replace(/^(\d+|G|F\d+|B1|B2)-/i, '').trim();
@@ -433,6 +433,7 @@ export const UndergroundParkingSVGMap: React.FC<UndergroundParkingSVGMapProps> =
             mapping[clean] = {
               status: normalizeSlotStatus(s.status),
               plate: s.currentPlateNumber,
+              isPenaltySlot: Boolean(s.isPenaltySlot || s.isPenaltyZone),
             };
           }
         });

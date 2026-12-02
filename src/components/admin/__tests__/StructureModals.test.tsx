@@ -122,6 +122,7 @@ describe('StructureModals', () => {
           zoneCode: 'B2',
           zoneName: 'Khu B2',
           description: 'Khu EV',
+          isPenaltyZone: false,
         })
       );
 
