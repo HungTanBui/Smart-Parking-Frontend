@@ -2,6 +2,22 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { encodeQrMatrix, buildQrSvgPath, computeFormatBits } from '../qrCode';
+
+// ISO/IEC 18004 Annex E alignment centres and Table 9 level-M blocks, typed in again here so the decoder shares nothing with the encoder.
+const ALIGN: Record<number, number[]> = {
+  1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46],
+  10: [6, 28, 50], 11: [6, 30, 54], 12: [6, 32, 58], 13: [6, 34, 62], 14: [6, 26, 46, 66], 15: [6, 26, 48, 70],
+};
+// [ecPerBlock, g1 blocks, g1 data, g2 blocks, g2 data]
+const BLOCKS_M: Record<number, number[]> = {
+  1: [10, 1, 16, 0, 0], 2: [16, 1, 28, 0, 0], 3: [26, 1, 44, 0, 0], 4: [18, 2, 32, 0, 0], 5: [24, 2, 43, 0, 0],
+  6: [16, 4, 27, 0, 0], 7: [18, 4, 31, 0, 0], 8: [22, 2, 38, 2, 39], 9: [22, 3, 36, 2, 37], 10: [26, 4, 43, 1, 44],
+  11: [30, 1, 50, 4, 51], 12: [22, 6, 36, 2, 37], 13: [22, 8, 37, 1, 38], 14: [24, 4, 40, 5, 41], 15: [24, 5, 41, 5, 42],
+};
+// ISO/IEC 18004 Annex D version information words.
+const VERSION_INFO: Record<number, number> = {
+  7: 0x07c94, 8: 0x085bc, 9: 0x09a99, 10: 0x0a4d3, 11: 0x0bbf6, 12: 0x0c762, 13: 0x0d847, 14: 0x0e60d, 15: 0x0f928,
+};
 import { QrCodeSvg } from '@/components/common/QrCodeSvg';
 
 /**
@@ -15,7 +31,7 @@ function verifyAndDecodeQrMatrix(modules: boolean[][]): {
 } {
   const size = modules.length;
   const version = (size - 17) / 4;
-  expect(Number.isInteger(version) && version >= 1 && version <= 6).toBe(true);
+  expect(Number.isInteger(version) && version >= 1 && version <= 15).toBe(true);
 
   // 1. Check 3 finder patterns (7x7) and white 1-module separators.
   const finders: Array<[number, number]> = [
@@ -48,16 +64,31 @@ function verifyAndDecodeQrMatrix(modules: boolean[][]): {
   }
   expect(modules[size - 8][8]).toBe(true);
 
-  // 3. Check Version >= 2 alignment pattern at (size - 7, size - 7).
-  const alignCenter = version >= 2 ? size - 7 : null;
-  if (alignCenter !== null) {
+  // 3. Check every alignment pattern (all centre pairs except the three finder corners) and version info (v7+).
+  const al = ALIGN[version];
+  const centres: Array<[number, number]> = [];
+  al.forEach((ar, i) => al.forEach((ac, j) => {
+    const last = al.length - 1;
+    if (!((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0))) centres.push([ar, ac]);
+  }));
+  for (const [ar, ac] of centres) {
     for (let dr = -2; dr <= 2; dr++) {
       for (let dc = -2; dc <= 2; dc++) {
-        expect(modules[alignCenter + dr][alignCenter + dc]).toBe(
-          Math.max(Math.abs(dr), Math.abs(dc)) !== 1
-        );
+        expect(modules[ar + dr][ac + dc]).toBe(Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
       }
     }
+  }
+  if (version >= 7) {
+    let vTopRight = 0;
+    let vBottomLeft = 0;
+    for (let i = 17; i >= 0; i--) {
+      const a = size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      vTopRight = (vTopRight << 1) | (modules[b][a] ? 1 : 0);
+      vBottomLeft = (vBottomLeft << 1) | (modules[a][b] ? 1 : 0);
+    }
+    expect(vTopRight).toBe(VERSION_INFO[version]);
+    expect(vBottomLeft).toBe(VERSION_INFO[version]);
   }
 
   // 4. Read both Format Info copies and check BCH match + consistency.
@@ -88,14 +119,8 @@ function verifyAndDecodeQrMatrix(modules: boolean[][]): {
   const isFn = (r: number, c: number): boolean => {
     if ((r <= 8 && c <= 8) || (r <= 8 && c >= size - 8) || (r >= size - 8 && c <= 8)) return true;
     if (r === 6 || c === 6) return true;
-    if (
-      alignCenter !== null &&
-      Math.abs(r - alignCenter) <= 2 &&
-      Math.abs(c - alignCenter) <= 2
-    ) {
-      return true;
-    }
-    return false;
+    if (version >= 7 && ((r < 6 && c >= size - 11) || (c < 6 && r >= size - 11))) return true;
+    return centres.some(([ar, ac]) => Math.abs(r - ar) <= 2 && Math.abs(c - ac) <= 2);
   };
   const unmaskBit = (m: number, r: number, c: number): boolean => {
     switch (m) {
@@ -111,16 +136,10 @@ function verifyAndDecodeQrMatrix(modules: boolean[][]): {
     }
   };
 
-  const specTable: Record<number, { data: number; ecPerBlock: number; blocks: number }> = {
-    1: { data: 16, ecPerBlock: 10, blocks: 1 },
-    2: { data: 28, ecPerBlock: 16, blocks: 1 },
-    3: { data: 44, ecPerBlock: 26, blocks: 1 },
-    4: { data: 64, ecPerBlock: 18, blocks: 2 },
-    5: { data: 86, ecPerBlock: 24, blocks: 2 },
-    6: { data: 108, ecPerBlock: 16, blocks: 4 },
-  };
-  const spec = specTable[version];
-  const totalCodewords = spec.data + spec.ecPerBlock * spec.blocks;
+  const [ecPerBlock, b1, d1, b2, d2] = BLOCKS_M[version];
+  const blockLens = [...new Array<number>(b1).fill(d1), ...new Array<number>(b2).fill(d2)];
+  const dataTotal = b1 * d1 + b2 * d2;
+  const totalCodewords = dataTotal + ecPerBlock * (b1 + b2);
   const bits: number[] = [];
   let upward = true;
   for (let rightCol = size - 1; rightCol >= 1; rightCol -= 2) {
@@ -155,19 +174,16 @@ function verifyAndDecodeQrMatrix(modules: boolean[][]): {
   }
   for (let i = 255; i < 512; i++) gfExp[i] = gfExp[i - 255];
 
-  const dataPerBlock = spec.data / spec.blocks;
-  const decodedDataBytes: number[] = [];
-  for (let b = 0; b < spec.blocks; b++) {
-    const blockCw: number[] = [];
-    for (let i = 0; i < dataPerBlock; i++) {
-      const cw = codewords[i * spec.blocks + b];
-      blockCw.push(cw);
-      decodedDataBytes.push(cw);
-    }
-    for (let i = 0; i < spec.ecPerBlock; i++) {
-      blockCw.push(codewords[spec.data + i * spec.blocks + b]);
-    }
-    for (let rootIdx = 0; rootIdx < spec.ecPerBlock; rootIdx++) {
+  // Interleaving order: codeword i of every block that has one, then the EC codewords the same way.
+  const blocks: number[][] = blockLens.map(() => []);
+  let idx = 0;
+  for (let i = 0; i < Math.max(...blockLens); i++) {
+    blockLens.forEach((len, bi) => { if (i < len) blocks[bi].push(codewords[idx++]); });
+  }
+  const decodedDataBytes = blocks.flat();
+  for (let i = 0; i < ecPerBlock; i++) blocks.forEach((blk) => blk.push(codewords[idx++]));
+  for (const blockCw of blocks) {
+    for (let rootIdx = 0; rootIdx < ecPerBlock; rootIdx++) {
       const root = gfExp[rootIdx];
       let evalSum = 0;
       for (const coeff of blockCw) {
@@ -188,10 +204,11 @@ function verifyAndDecodeQrMatrix(modules: boolean[][]): {
     return val;
   };
   expect(readBits(0, 4)).toBe(0b0100);
-  const byteLen = readBits(4, 8);
+  const countBits = version < 10 ? 8 : 16;
+  const byteLen = readBits(4, countBits);
   const outBytes = new Uint8Array(byteLen);
   for (let i = 0; i < byteLen; i++) {
-    outBytes[i] = readBits(12 + i * 8, 8);
+    outBytes[i] = readBits(4 + countBits + i * 8, 8);
   }
 
   return {
@@ -219,6 +236,28 @@ describe('qrCode ISO/IEC 18004 encoder', () => {
     }
   });
 
+  it('encodes a real-size PayOS VietQR payload (EMVCo, ~250 chars) at version 11-M and decodes it back', () => {
+    const merchant = '0010A000000727012700069704220113VQRQ0001234560208QRIBFTTA';
+    const info = '62' + '84' + '0880SPACEIN THANH TOAN DAT CHO RES-20261202-123456 BOOKING DEPOSIT PAYOS ORDER 1764681234';
+    const body = `000201010212${'38'}${merchant.length}${merchant}53037045405460005802VN${info}`;
+    const vietQr = `${body.slice(0, 242).padEnd(242, 'X')}6304A1B2`;
+    expect(vietQr).toHaveLength(250);
+
+    const result = encodeQrMatrix(vietQr);
+    expect(result.version).toBe(11);
+    expect(result.size).toBe(17 + 4 * 11);
+    expect(verifyAndDecodeQrMatrix(result.modules).text).toBe(vietQr);
+  });
+
+  it('round-trips payloads across every version boundary up to 15-M and rejects what does not fit', () => {
+    for (const len of [107, 122, 152, 180, 213, 251, 287, 331, 362, 412]) {
+      const text = 'A'.repeat(len);
+      expect(verifyAndDecodeQrMatrix(encodeQrMatrix(text).modules).text).toBe(text);
+    }
+    expect(encodeQrMatrix('A'.repeat(412)).version).toBe(15);
+    expect(() => encodeQrMatrix('A'.repeat(413))).toThrow(/Version 15/);
+  });
+
   it('produces SVG path offset by 4-module quiet zone and renders QrCodeSvg', () => {
     const result = encodeQrMatrix('RES-20261123-123456');
     const path = buildQrSvgPath(result.modules, 4);
@@ -230,5 +269,11 @@ describe('qrCode ISO/IEC 18004 encoder', () => {
     const svg = screen.getByRole('img', { name: /Mã QR vé RES-20261123-123456/i });
     const expectedViewBox = result.size + 8;
     expect(svg).toHaveAttribute('viewBox', `0 0 ${expectedViewBox} ${expectedViewBox}`);
+  });
+
+  it('renders the fallback instead of throwing when the value is too long to encode', () => {
+    render(<QrCodeSvg value={'A'.repeat(600)} fallback={<a href="https://pay.payos.vn/x">Mở trang PayOS</a>} />);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mở trang PayOS' })).toBeInTheDocument();
   });
 });

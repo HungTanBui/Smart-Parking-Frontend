@@ -63,7 +63,46 @@ describe('NaviPaymentCard', () => {
     expect(screen.queryByText(/Đã thanh toán/)).not.toBeInTheDocument();
   });
 
-  it('opens PayOS in a new tab and waits for the Backend', async () => {
+  const payWithPayos = async (qrCode?: string) => {
+    vi.mocked(paymentService.createPayosPaymentUrl).mockResolvedValue({
+      success: true, data: { paymentUrl: 'https://pay.payos.vn/x', qrCode },
+    } as never);
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    open.mockClear();
+    render(<NaviPaymentCard bookingRef="RES-1" />);
+    fireEvent.click(await screen.findByLabelText('VietQR (PayOS)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Thanh toán 46.000đ' }));
+    return open;
+  };
+
+  it('shows the PayOS VietQR in the chat and turns paid once the Backend confirms', async () => {
+    // Arrange
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(bookingService.getMyBookings)
+      .mockResolvedValueOnce({ items: [booking('pending_payment')] } as never)
+      .mockResolvedValueOnce({ items: [booking('pending_payment')] } as never)
+      .mockResolvedValue({ items: [booking('confirmed', 'paid')] } as never);
+
+    // Act
+    const open = await payWithPayos(`000201010212${'9'.repeat(230)}6304A1B2`);
+
+    // Assert
+    expect(await screen.findByRole('img', { name: 'Mã VietQR thanh toán 46.000đ cho đơn RES-1' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Mở trang PayOS/ })).toHaveAttribute('href', 'https://pay.payos.vn/x');
+    expect(open).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await screen.findByText(/Đã thanh toán 46.000đ cho đơn RES-1/)).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('keeps the PayOS link when the QR cannot be drawn', async () => {
+    vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('pending_payment')] } as never);
+    await payWithPayos('9'.repeat(600));
+    expect(await screen.findByRole('link', { name: /Mở trang PayOS/ })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /Mã VietQR/ })).not.toBeInTheDocument();
+  });
+
+  it('opens PayOS in a new tab when no QR is returned and waits for the Backend', async () => {
     // Arrange
     vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('pending_payment')] } as never);
     vi.mocked(paymentService.createPayosPaymentUrl).mockResolvedValue({ success: true, data: { paymentUrl: 'https://pay.payos.vn/x' } } as never);

@@ -6,6 +6,7 @@ import { useWalletStore } from '@/stores/useWalletStore';
 import type { BookingReservation } from '@/domain/entities/booking.entity';
 import { CheckoutPaymentMethods, type CheckoutPaymentMethod } from '@/components/booking/CheckoutPaymentMethods';
 import { WalletPaymentPin } from '@/components/booking/WalletPaymentPin';
+import { QrCodeSvg } from '@/components/common/QrCodeSvg';
 
 const POLL_MS = 4000;
 const POLL_LIMIT_MS = 15 * 60_000;   // the hold lasts 15 minutes; after that the user checks again by hand
@@ -36,6 +37,7 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [method, setMethod] = useState<CheckoutPaymentMethod>('wallet');
   const [confirmWallet, setConfirmWallet] = useState(false);
+  const [qr, setQr] = useState<{ code: string; url: string } | null>(null);
   const reported = useRef(false);
 
   const load = useCallback(async (): Promise<BookingReservation | null> => {
@@ -152,8 +154,10 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
         });
       const url = safePaymentUrl(res.data?.paymentUrl);
       if (!res.success || !url) { setPhase('ready'); setMessage(res.message || 'Chưa tạo được liên kết thanh toán.'); return; }
-      // A new tab keeps the chat open; the card watches the booking until it is paid
-      window.open(url, '_blank', 'noopener,noreferrer');
+      const qrCode = (res.data as { qrCode?: string | null } | undefined)?.qrCode;
+      // PayOS gives a VietQR: show it in the chat so the user scans without leaving; otherwise a new tab keeps the chat open
+      if (qrCode) setQr({ code: qrCode, url });
+      else window.open(url, '_blank', 'noopener,noreferrer');
       setPhase('waiting');
     } catch {
       setPhase('ready');
@@ -189,10 +193,19 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
           walletUnavailableMessage={walletMessage || undefined}
         />
         {message && <p role="alert" className="text-xs text-[var(--status-error)]">{message}</p>}
+        {phase === 'waiting' && qr && (
+          <div className="flex flex-col items-center gap-1.5 rounded-xl border border-[var(--border-main)] p-2 text-xs">
+            <QrCodeSvg value={qr.code} className="w-44 h-44 max-w-full" ariaLabel={`Mã VietQR thanh toán ${money(amount)} cho đơn ${booking.bookingCode}`} />
+            <p className="text-center">Quét bằng app ngân hàng · <strong className="tabular-nums">{money(amount)}</strong> · đơn <strong>{booking.bookingCode}</strong></p>
+            <a href={qr.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] underline">
+              Mở trang PayOS <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          </div>
+        )}
         {phase === 'waiting' ? (
           <p role="status" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
             <Loader2 size={13} className="animate-spin" /> Đang chờ hệ thống xác nhận thanh toán…
-            {method !== 'wallet' && <ExternalLink size={12} aria-hidden="true" />}
+            {method !== 'wallet' && !qr && <ExternalLink size={12} aria-hidden="true" />}
           </p>
         ) : (
           <button
