@@ -40,11 +40,28 @@ export interface AuditFilter {
   lotId?: string;
   actorUserId?: string;
   action?: string;
+  /** Keeps actions starting with this text, e.g. "gate." */
+  actionPrefix?: string;
+  /** Keeps actions ending with this text, e.g. ".status.change" */
+  actionSuffix?: string;
   entityType?: string;
   entityId?: string;
   outcome?: AuditOutcome;
   beforeId?: number;
   pageSize?: number;
+}
+
+export interface AuditActionCount {
+  action: string;
+  outcome: AuditOutcome;
+  count: number;
+}
+
+export interface AuditSummary {
+  fromUtc: string;
+  toUtc: string;
+  total: number;
+  items: AuditActionCount[];
 }
 
 // Each service owns its audit table, so each module is read through that service's client (direct or via gateway per .env).
@@ -57,12 +74,16 @@ const CLIENTS = {
   workforce: workforceApiClient,
 } as const;
 
-export async function listAuditLogs(module: AuditModule, filter: AuditFilter = {}): Promise<AuditPage> {
+function toQuery(filter: AuditFilter): string {
   const query = new URLSearchParams();
   Object.entries(filter).forEach(([key, value]) => {
     if (value !== undefined && value !== '') query.set(key, String(value));
   });
-  const qs = query.toString();
+  return query.toString();
+}
+
+export async function listAuditLogs(module: AuditModule, filter: AuditFilter = {}): Promise<AuditPage> {
+  const qs = toQuery(filter);
   const res = await CLIENTS[module].get<AuditPage>(`/audit-logs/${module}${qs ? `?${qs}` : ''}`);
   if (!res.success || !res.data) throw new Error(res.message || 'Không thể tải nhật ký');
   return res.data;
@@ -71,5 +92,13 @@ export async function listAuditLogs(module: AuditModule, filter: AuditFilter = {
 export async function getAuditLog(module: AuditModule, id: number): Promise<AuditLogDto> {
   const res = await CLIENTS[module].get<AuditLogDto>(`/audit-logs/${module}/${id}`);
   if (!res.success || !res.data) throw new Error(res.message || 'Không thể tải chi tiết');
+  return res.data;
+}
+
+export async function summarizeAuditLogs(module: AuditModule, filter: AuditFilter = {}): Promise<AuditSummary> {
+  const { beforeId: _beforeId, pageSize: _pageSize, ...rest } = filter;
+  const qs = toQuery(rest);
+  const res = await CLIENTS[module].get<AuditSummary>(`/audit-logs/${module}/summary${qs ? `?${qs}` : ''}`);
+  if (!res.success || !res.data) throw new Error(res.message || 'Không thể tải thống kê nhật ký');
   return res.data;
 }
