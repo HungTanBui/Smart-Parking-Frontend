@@ -86,4 +86,5 @@ export interface UpdateSlotRequest {
   positionY?: number | null;
   positionZ?: number | null;
   rotationY?: number | null;
+  isPenaltySlot?: boolean;
 }

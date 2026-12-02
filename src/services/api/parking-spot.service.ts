@@ -30,6 +30,8 @@ export interface ParkingSlotApiDto {
   currentPlateNumber?: string | null;
   /** Also carried by SignalR SlotStatusChanged, used to ignore events of other lots. */
   parkingLotId?: string | null;
+  isPenaltyZone?: boolean;
+  isPenaltySlot?: boolean;
   lastStatusChangedAt: string;
 }
 

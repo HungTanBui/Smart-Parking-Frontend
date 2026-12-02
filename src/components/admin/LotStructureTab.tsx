@@ -164,9 +164,14 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({ lotId, canMana
                   }`}
                 >
                   <button type="button" className="flex-1 text-left cursor-pointer" onClick={() => setSelectedZoneId(z.id)}>
-                    <div className="font-semibold text-sm">
-                      <span className="font-bold mr-1.5">{z.zoneCode}</span>
-                      {z.zoneName}
+                    <div className="font-semibold text-sm flex items-center gap-1.5 flex-wrap">
+                      <span className="font-bold">{z.zoneCode}</span>
+                      <span>{z.zoneName}</span>
+                      {z.isPenaltyZone && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                          Khu phạt
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-[var(--text-muted)]">{z.slotCount} ô{z.description ? ` · ${z.description}` : ''}</div>
                   </button>

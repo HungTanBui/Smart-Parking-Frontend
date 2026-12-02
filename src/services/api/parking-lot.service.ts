@@ -922,6 +922,7 @@ export const parkingLotAdminService = {
       zoneCode: values.zoneCode?.trim().toUpperCase(),
       zoneName: values.zoneName.trim(),
       description: blankToNull(values.description),
+      isPenaltyZone: values.isPenaltyZone ?? false,
     }));
   },
 
@@ -929,6 +930,7 @@ export const parkingLotAdminService = {
     return unwrap(await parkingApi.put<LotZone>(`${lotUrl(lotId)}/zones/${encodeURIComponent(zoneId)}`, {
       zoneName: values.zoneName.trim(),
       description: blankToNull(values.description),
+      ...(values.isPenaltyZone !== undefined ? { isPenaltyZone: values.isPenaltyZone } : {}),
     }));
   },
 
@@ -954,6 +956,7 @@ export const parkingLotAdminService = {
     return unwrap(await parkingApi.put<LotSlot>(`${lotUrl(lotId)}/slots/${encodeURIComponent(slotId)}`, {
       slotType: values.slotType,
       isNearElevator: values.isNearElevator,
+      ...(values.isPenaltySlot !== undefined ? { isPenaltySlot: values.isPenaltySlot } : {}),
     }));
   },
 

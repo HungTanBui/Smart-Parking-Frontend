@@ -227,6 +227,8 @@ const toLayoutSpot = (
     height: defaults?.length ?? rs?.height ?? canonicalSlot?.length ?? 5.0,
     plateNumber: rs?.currentPlateNumber || canonicalSlot?.vehicle?.plate || undefined,
     isNearElevator: rs?.isNearElevator ?? canonicalSlot?.isNearElevator ?? false,
+    isPenaltySlot: rs?.isPenaltySlot ?? false,
+    isPenaltyZone: rs?.isPenaltyZone ?? false,
     sensorId: rs?.sensorId || `SNS-${slotCode}`,
     cameraId: rs?.cameraId || undefined,
     orientation:

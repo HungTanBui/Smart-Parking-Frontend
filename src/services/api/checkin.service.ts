@@ -851,4 +851,104 @@ export const checkinService = {
       return null;
     }
   },
+
+  /**
+   * Bước 1: Ghi nhận xe đậu sai slot và chỉ định 1 ô trống trong khu vực phạt.
+   */
+  async reportWrongSlot(payload: ReportWrongSlotPayload): Promise<SlotViolationRecord> {
+    const res = await sessionApiClient.post<SlotViolationRecord>('/api/v1/sessions/violations/wrong-slot', payload);
+    if (!res.success || !res.data) {
+      throw new ApiError(res.message || 'Không thể ghi nhận xe đậu sai vị trí.', 400, res.errors);
+    }
+    return res.data;
+  },
+
+  /**
+   * Bước 2: Xác nhận nhân viên đã di dời xe vào ô phạt được chỉ định.
+   */
+  async confirmRelocation(violationId: string, lotId?: string, notes?: string): Promise<SlotViolationRecord> {
+    const query = lotId ? `?lotId=${encodeURIComponent(lotId)}` : '';
+    const res = await sessionApiClient.post<SlotViolationRecord>(
+      `/api/v1/sessions/violations/${encodeURIComponent(violationId)}/confirm-relocation${query}`,
+      { notes: notes?.trim() || null },
+    );
+    if (!res.success || !res.data) {
+      throw new ApiError(res.message || 'Không thể xác nhận di dời xe.', 400, res.errors);
+    }
+    return res.data;
+  },
+
+  /**
+   * Hủy báo cáo đậu sai slot đang chờ di dời và giải phóng ô phạt tạm giữ.
+   */
+  async cancelWrongSlotReport(violationId: string, lotId?: string, reason?: string): Promise<SlotViolationRecord> {
+    const query = lotId ? `?lotId=${encodeURIComponent(lotId)}` : '';
+    const res = await sessionApiClient.post<SlotViolationRecord>(
+      `/api/v1/sessions/violations/${encodeURIComponent(violationId)}/cancel${query}`,
+      { reason: reason?.trim() || null },
+    );
+    if (!res.success || !res.data) {
+      throw new ApiError(res.message || 'Không thể hủy báo cáo.', 400, res.errors);
+    }
+    return res.data;
+  },
+
+  /**
+   * Lấy danh sách vi phạm đậu sai slot của bãi đỗ (mặc định có thể lọc theo trạng thái).
+   */
+  async getSlotViolations(lotId: string, status?: ViolationRelocationStatus): Promise<SlotViolationRecord[]> {
+    try {
+      const q = new URLSearchParams({ lotId });
+      if (status) q.append('status', status);
+      const res = await sessionApiClient.get<SlotViolationRecord[]>(`/api/v1/sessions/violations?${q.toString()}`);
+      return res.data ?? [];
+    } catch {
+      return [];
+    }
+  },
+
+  /**
+   * Lấy lịch sử vi phạm đậu sai slot của một phiên gửi xe.
+   */
+  async getSessionViolations(sessionId: string): Promise<SlotViolationRecord[]> {
+    try {
+      const res = await sessionApiClient.get<SlotViolationRecord[]>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/violations`,
+      );
+      return res.data ?? [];
+    } catch {
+      return [];
+    }
+  },
 };
+
+export type ViolationRelocationStatus = 'PendingRelocation' | 'Relocated' | 'Cancelled';
+
+export interface SlotViolationRecord {
+  id: string;
+  parkingLotId: string;
+  sessionId: string;
+  sessionCode: string;
+  licensePlate: string;
+  originalSlotId: string;
+  originalSlotCode: string;
+  misplacedSlotId: string;
+  misplacedSlotCode: string;
+  targetPenaltySlotId: string;
+  targetPenaltySlotCode: string;
+  status: ViolationRelocationStatus;
+  reportedByStaffId: string;
+  reportedByStaffName?: string | null;
+  reportedAtUtc: string;
+  relocatedByStaffId?: string | null;
+  relocatedByStaffName?: string | null;
+  relocatedAtUtc?: string | null;
+  notes?: string | null;
+}
+
+export interface ReportWrongSlotPayload {
+  parkingLotId: string;
+  misplacedSlotCode: string;
+  licensePlate: string;
+  notes?: string;
+}
