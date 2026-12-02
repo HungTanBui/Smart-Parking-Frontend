@@ -96,7 +96,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   }
 
   let ownParkedSlotCodes = options.ownParkedSlotCodes || [];
-  slotBuilder.setTheme?.(theme);
+  slotBuilder.setTheme?.(currentTheme);
   slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
 
   sceneManager.onUpdate((time) => {
