@@ -15,6 +15,7 @@ vi.mock('sonner', () => ({
   toast: {
     info: vi.fn(),
     warning: vi.fn(),
+    error: vi.fn(),
   },
 }));
 
@@ -60,7 +61,7 @@ describe('NotificationListener', () => {
     expect(startNotificationHub).not.toHaveBeenCalled();
   });
 
-  it('whenLoggedIn_UsesToastInfoForNormalAndToastWarningForHighPriority', async () => {
+  it('whenLoggedIn_UsesToastInfoForNormalAndToastErrorForHighPriority', async () => {
     useUserStore.getState().login({ name: 'User', role: 'user', accessToken: 'tok' });
 
     const { unmount } = render(<NotificationListener />);
@@ -74,21 +75,23 @@ describe('NotificationListener', () => {
       handlers.onReceived(makeNotification({ id: 'n-normal', priority: 'Normal' }));
     });
     expect(toast.info).toHaveBeenCalledWith('Đặt chỗ thành công', { description: 'Mã BK-1 đã xác nhận' });
-    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
 
     act(() => {
       handlers.onReceived(
         makeNotification({
           id: 'n-high',
+          category: 'Violation',
           priority: 'High',
           title: 'Cảnh báo **quá giờ**',
-          body: 'Vui lòng thanh toán phí phát sinh',
+          body: 'Vui lòng dời xe sang khu vực phạt',
         })
       );
     });
-    expect(toast.warning).toHaveBeenCalledWith('Cảnh báo quá giờ', {
-      description: 'Vui lòng thanh toán phí phát sinh',
+    expect(toast.error).toHaveBeenCalledWith('Cảnh báo quá giờ', {
+      description: 'Vui lòng dời xe sang khu vực phạt',
     });
+    expect(toast.warning).not.toHaveBeenCalled();
 
     vi.mocked(notificationService.getUnreadCount).mockResolvedValueOnce(7);
     act(() => {

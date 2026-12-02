@@ -12,6 +12,7 @@ export interface SlotVisualOptions {
   isHovered?: boolean;
   isBatchSelected?: boolean;
   isAdmin?: boolean;
+  isOwnParkedCar?: boolean;
   liveData?: {
     status?: string | number;
     plate?: string | null;
@@ -33,6 +34,7 @@ export interface SlotVisuals {
   isReserved: boolean;
   isMaintenance: boolean;
   isUnavailable: boolean;
+  isPenalty: boolean;
   /** True on customer/staff views where deactivated slots appear as empty dashed outlines. */
   isGhostUnavailable: boolean;
   isPending: boolean;
@@ -124,19 +126,18 @@ export function getSlotVisuals(
   );
   const isAvailable = !isOccupied && !isReserved && !isMaintenance && !isUnavailable;
 
+  const isSelected = Boolean(options.isSelected);
+  const isBatchSelected = Boolean(options.isBatchSelected);
+  const isHovered = Boolean(options.isHovered);
+  const isOwnParkedCar = Boolean(options.isOwnParkedCar);
+  const isAdmin = Boolean(options.isAdmin || adminLotStatus || adminLotState);
+  const isGhostUnavailable = isUnavailable && !isAdmin;
+
   let fillColor = 'var(--status-avail)';
   let fillOpacity = 0.45;
   let textColor = 'var(--slot-avail-text, var(--text-main))';
 
-  if (isOccupied) {
-    fillColor = 'var(--status-occ)';
-    fillOpacity = 0.45;
-    textColor = 'var(--slot-occ-text, #881337)';
-  } else if (isReserved) {
-    fillColor = 'var(--status-res)';
-    fillOpacity = 0.45;
-    textColor = 'var(--slot-res-text, #78350f)';
-  } else if (isMaintenance) {
+  if (isMaintenance) {
     fillColor = 'var(--status-maint)';
     fillOpacity = 0.85;
     textColor = 'var(--slot-maint-text, #ffffff)';
@@ -145,16 +146,19 @@ export function getSlotVisuals(
     fillOpacity = 0.55;
     textColor = 'var(--slot-unavail-text, #f8fafc)';
   } else if (isPenalty) {
-    fillColor = 'var(--slot-penalty-fill, #64748b)';
-    fillOpacity = 0.72;
-    textColor = 'var(--slot-penalty-text, #ffffff)';
+    // Keep distinct penalty colour on both free and occupied penalty slots for every role.
+    fillColor = 'var(--status-penalty)';
+    fillOpacity = isOccupied ? 0.65 : 0.35;
+    textColor = 'var(--slot-penalty-text, #F5F3FF)';
+  } else if (isOccupied) {
+    fillColor = 'var(--status-occ)';
+    fillOpacity = 0.45;
+    textColor = 'var(--slot-occ-text, #881337)';
+  } else if (isReserved) {
+    fillColor = 'var(--status-res)';
+    fillOpacity = 0.45;
+    textColor = 'var(--slot-res-text, #78350f)';
   }
-
-  const isSelected = Boolean(options.isSelected);
-  const isBatchSelected = Boolean(options.isBatchSelected);
-  const isHovered = Boolean(options.isHovered);
-  const isAdmin = Boolean(options.isAdmin || adminLotStatus || adminLotState);
-  const isGhostUnavailable = isUnavailable && !isAdmin;
 
   if (isGhostUnavailable) {
     // On user lot views, deactivated spots show only a dashed perimeter without background or text.
@@ -176,6 +180,10 @@ export function getSlotVisuals(
     strokeColor = '#94a3b8';
     strokeWidth = 0.3;
     strokeDasharray = '0.6 0.6';
+  } else if (isOwnParkedCar) {
+    strokeColor = 'var(--slot-selected-stroke)';
+    strokeWidth = 0.48;
+    filter = 'url(#select-glow)';
   } else if (isSelected || isBatchSelected) {
     strokeColor = '#facc15';
     strokeWidth = isAdmin ? 0.45 : 0.35;
@@ -191,6 +199,9 @@ export function getSlotVisuals(
   } else if (isHovered) {
     strokeColor = isAdmin ? '#38bdf8' : 'rgba(255, 255, 255, 0.75)';
     strokeWidth = isAdmin ? 0.25 : 0.2;
+  } else if (isPenalty) {
+    strokeColor = 'var(--status-penalty)';
+    strokeWidth = isOccupied ? 0.32 : 0.28;
   }
 
   return {
@@ -206,6 +217,7 @@ export function getSlotVisuals(
     isReserved,
     isMaintenance,
     isUnavailable,
+    isPenalty,
     isGhostUnavailable,
     isPending,
     lotState,

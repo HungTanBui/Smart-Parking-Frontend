@@ -175,7 +175,7 @@ describe('Admin Portal Pages & Components', () => {
 
       fireEvent.click(screen.getByRole('menuitemradio', { name: /Đóng cửa/i }));
       expect(await screen.findByText(/Đã cập nhật trạng thái bãi đỗ thành "Đóng cửa"/i)).toBeDefined();
-      await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('lot-central', 'Closed'));
+      await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('lot-central', 'Closed', undefined, { throwOnError: true }));
     });
 
     it('rolls the status back and reports error when the backend refuses the change', async () => {

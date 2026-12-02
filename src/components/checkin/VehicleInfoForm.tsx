@@ -16,7 +16,7 @@ import {
   RecognitionState,
   peakSurchargeNote,
 } from '@/services/api/checkin.service';
-import { formatPeakLines } from '@/services/api/pricing.types';
+import { formatPeakLines, formatPenaltySurchargeLabel } from '@/services/api/pricing.types';
 
 export interface VehicleInfoFormProps {
   mode: CheckInOutMode;
@@ -96,6 +96,7 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
   const hasFee = mode === 'checkout' && !isEmpty && !isProcessing && !showFeeUnavailable &&
     (Boolean(data.sessionId) || data.estimatedFee > 0);
   const peakSurchargeVnd = hasFee ? Math.max(0, data.peakSurchargeVnd ?? 0) : 0;
+  const penaltySurchargeVnd = hasFee ? Math.max(0, data.penaltySurchargeVnd ?? 0) : 0;
   // Prepaid and monthly tickets get the surcharge of the whole stay, before the prepaid part is taken off.
   const peakNote = hasFee ? peakSurchargeNote({ ...data, fee: data.estimatedFee }) : null;
   const peakRows = peakNote ? formatPeakLines(data.peakLines ?? []) : [];
@@ -604,6 +605,17 @@ export const VehicleInfoForm: React.FC<VehicleInfoFormProps> = ({
                             {row.label}: {row.amount.toLocaleString('vi-VN')} ₫
                           </span>
                         ))}
+                      </div>
+                    )}
+                    {penaltySurchargeVnd > 0 && (
+                      <div
+                        data-testid="checkout-penalty-surcharge"
+                        className="pt-1 border-t border-dashed border-[var(--border-main)] flex items-center justify-between gap-2 text-[var(--danger-text)] font-medium"
+                      >
+                        <span>{formatPenaltySurchargeLabel(data.penaltyStartUtc)}</span>
+                        <span className="tabular-nums font-semibold">
+                          {penaltySurchargeVnd.toLocaleString('vi-VN')} ₫
+                        </span>
                       </div>
                     )}
                   </div>

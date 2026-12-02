@@ -13,6 +13,8 @@ export class SlotBuilder {
       occupied: new THREE.Color('#ef4444'),  // Red
       reserved: new THREE.Color('#f59e0b'),  // Amber
       maintenance: new THREE.Color('#94a3b8'), // Silver/Slate Gray bảo trì rõ nét
+      unavailable: new THREE.Color('#475569'),
+      penalty: new THREE.Color('#7c3aed'),   // Deep purple penalty zone
       ev: new THREE.Color('#3b82f6'),        // Blue (Sạc EV đồng bộ legend)
       hover: new THREE.Color('#ffffff'),     // Bright White
       selected: new THREE.Color('#3b82f6')   // Vivid Blue
@@ -35,6 +37,25 @@ export class SlotBuilder {
     this.turnLeftArrowGeo = this._createTurnLeftArrowGeometry(1.3, 0.26, 0.66, 0.59);
     this.padMeshes = [];
     this.statusColorsVisible = false;
+    this.penaltyOverlayObjects = [];
+    this.ownCarHighlightMaterials = [];
+    this._lastSlotsRef = [];
+    this._lastOwnCodes = [];
+    this._penaltyPadDims = [2.36, 4.8];
+  }
+
+  resolveSlotColor(slot, statusOverride) {
+    const status = statusOverride ?? slot?.status ?? 'available';
+    if (status === 'maintenance' || status === 'unavailable') {
+      return this.colorMap[status] || this.colorMap.maintenance;
+    }
+    if (slot?.isPenaltySlot || slot?.isPenaltyZone || status === 'penalty') {
+      return this.colorMap.penalty;
+    }
+    if ((slot?.isEV || slot?.type === 'ev' || slot?.slotType === 'ev' || slot?.slotType === 3) && status === 'available') {
+      return this.colorMap.ev;
+    }
+    return this.colorMap[status] || this.colorMap.available;
   }
 
   /**
@@ -183,10 +204,8 @@ export class SlotBuilder {
       dummy.updateMatrix();
       padInstancedMesh.setMatrixAt(idx, dummy.matrix);
 
-      // Color based on status
-      const col = (slot.isEV || slot.type === 'ev' || slot.slotType === 'ev' || slot.slotType === 3) && slot.status === 'available'
-        ? this.colorMap.ev 
-        : (this.colorMap[slot.status] || this.colorMap.available);
+      // Color based on status (penalty slots keep penalty colour whether free or occupied)
+      const col = this.resolveSlotColor(slot);
       padInstancedMesh.setColorAt(idx, col);
 
       // 3. Concrete Wheel Stop (at back of stall using vector rotation)
@@ -313,14 +332,171 @@ export class SlotBuilder {
   /**
    * Updates color of a slot instance dynamically (luôn giữ màu trạng thái status của ô đỗ)
    */
-  updateSlotColor(padMesh, instanceId, status) {
+  updateSlotColor(padMesh, instanceId, status, slot = null) {
     if (!padMesh) return;
-    const col = this.colorMap[status] || this.colorMap.available;
+    const resolvedSlot = slot || padMesh.userData?.floorSlots?.[instanceId] || null;
+    const col = this.resolveSlotColor(resolvedSlot, status);
 
     padMesh.setColorAt(instanceId, col);
     if (padMesh.instanceColor) {
       padMesh.instanceColor.needsUpdate = true;
     }
+  }
+
+  setTheme(theme) {
+    this.colorMap.penalty.set(theme === 'dark' ? '#a78bfa' : '#7c3aed');
+    this.padMeshes.forEach((padMesh) => {
+      const floorSlots = padMesh.userData?.floorSlots;
+      if (!Array.isArray(floorSlots)) return;
+      let dirty = false;
+      floorSlots.forEach((s, idx) => {
+        if (s?.isPenaltySlot || s?.isPenaltyZone) {
+          padMesh.setColorAt(idx, this.resolveSlotColor(s));
+          dirty = true;
+        }
+      });
+      if (dirty && padMesh.instanceColor) {
+        padMesh.instanceColor.needsUpdate = true;
+      }
+    });
+    if (this._lastSlotsRef.length) {
+      this.refreshPenaltyOverlays(this._lastSlotsRef, this._lastOwnCodes);
+    }
+  }
+
+  _normalizeSlotCode(code) {
+    if (!code) return '';
+    return String(code)
+      .trim()
+      .replace(/^(\d+|G|F\d+|B\d+)-/i, '')
+      .replace(/[-\s]+/g, '')
+      .toUpperCase();
+  }
+
+  disposePenaltyOverlays() {
+    this.penaltyOverlayObjects.forEach((obj) => {
+      obj.parent?.remove(obj);
+      obj.traverse?.((child) => {
+        if (child.isMesh) {
+          child.geometry?.dispose?.();
+          if (Array.isArray(child.material)) {
+            child.material.forEach((m) => m?.dispose?.());
+          } else {
+            child.material?.dispose?.();
+          }
+        }
+      });
+    });
+    this.penaltyOverlayObjects = [];
+    this.ownCarHighlightMaterials = [];
+  }
+
+  /**
+   * Renders always-visible purple pads for penalty slots (independent of statusColorsVisible)
+   * plus a pulsing yellow highlight border if the logged-in driver's own car sits on one.
+   */
+  refreshPenaltyOverlays(slots = [], ownParkedSlotCodes = []) {
+    this._lastSlotsRef = slots;
+    this._lastOwnCodes = ownParkedSlotCodes || [];
+    this.disposePenaltyOverlays();
+
+    const normalizedOwn = new Set(
+      (ownParkedSlotCodes || []).map((c) => this._normalizeSlotCode(c)).filter(Boolean)
+    );
+    const dummy = new THREE.Object3D();
+
+    this.padMeshes.forEach((padMesh) => {
+      const parent = padMesh.parent;
+      const floorSlots = padMesh.userData?.floorSlots;
+      if (!parent || !Array.isArray(floorSlots)) return;
+
+      const penaltySlots = floorSlots.filter((s) => Boolean(s?.isPenaltySlot || s?.isPenaltyZone));
+      if (penaltySlots.length === 0) return;
+
+      const [padW, padL] = this._penaltyPadDims || [2.36, 4.8];
+      const padGeo = new THREE.PlaneGeometry(padW, padL);
+      padGeo.rotateX(-Math.PI / 2);
+      const padMat = new THREE.MeshBasicMaterial({
+        color: this.colorMap.penalty.clone(),
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -8,
+        polygonOffsetUnits: -8
+      });
+      const inst = new THREE.InstancedMesh(padGeo, padMat, penaltySlots.length);
+      inst.name = 'penalty_slots_overlay';
+      inst.raycast = () => {};
+      penaltySlots.forEach((slot, idx) => {
+        dummy.position.set(slot.position.x, 0.052, slot.position.z);
+        dummy.rotation.set(0, slot.rotationY || 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      parent.add(inst);
+      this.penaltyOverlayObjects.push(inst);
+
+      if (normalizedOwn.size > 0) {
+        penaltySlots.forEach((slot) => {
+          const normId = this._normalizeSlotCode(slot.id || slot.code);
+          if (!normalizedOwn.has(normId)) return;
+          const borderGroup = new THREE.Group();
+          borderGroup.name = 'own_penalty_slot_highlight';
+          const mat = new THREE.MeshBasicMaterial({
+            color: 0xfacc15,
+            transparent: true,
+            opacity: 0.95,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -14,
+            polygonOffsetUnits: -14
+          });
+          this.ownCarHighlightMaterials.push(mat);
+
+          const w = 2.68;
+          const l = 5.1;
+          const s = 0.22;
+          const addStrip = (sw, sl, sx, sz) => {
+            const g = new THREE.PlaneGeometry(sw, sl);
+            g.rotateX(-Math.PI / 2);
+            const m = new THREE.Mesh(g, mat);
+            m.position.set(sx, 0, sz);
+            m.raycast = () => {};
+            borderGroup.add(m);
+          };
+          addStrip(s, l, -w / 2 + s / 2, 0);
+          addStrip(s, l, w / 2 - s / 2, 0);
+          addStrip(w, s, 0, -l / 2 + s / 2);
+          addStrip(w, s, 0, l / 2 - s / 2);
+
+          borderGroup.position.set(slot.position.x, 0.095, slot.position.z);
+          borderGroup.rotation.set(0, slot.rotationY || 0, 0);
+          parent.add(borderGroup);
+          this.penaltyOverlayObjects.push(borderGroup);
+        });
+      }
+    });
+  }
+
+  updatePenaltyPulse(timeSeconds) {
+    if (!this.ownCarHighlightMaterials.length) return;
+    const opacity = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(timeSeconds * 4));
+    this.ownCarHighlightMaterials.forEach((mat) => {
+      mat.opacity = opacity;
+    });
+  }
+
+  dispose() {
+    this.disposePenaltyOverlays();
+    this.stallFrameGeo?.dispose?.();
+    this.straightArrowGeo?.dispose?.();
+    this.turnLeftArrowGeo?.dispose?.();
+    this.whiteOutlineMat?.dispose?.();
   }
 
   /**

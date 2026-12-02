@@ -480,7 +480,7 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
                   onClick={() => onChangeBatchPenaltySlot((prev) => (prev === 'penalty' ? 'keep' : 'penalty'))}
                   className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer border disabled:opacity-50 ${
                     batchPenaltySlot === 'penalty'
-                      ? 'bg-[var(--bg-surface)] border-amber-500 text-amber-600 dark:text-amber-400 shadow-xs'
+                      ? 'bg-[var(--bg-surface)] border-[var(--status-penalty)] text-[var(--status-penalty-text)] shadow-xs'
                       : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
                   }`}
                 >
@@ -641,13 +641,13 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
               disabled={readOnly}
               checked={Boolean(selectedSpot.isPenaltySlot)}
               onChange={(e) => onUpdateSelectedSpot({ isPenaltySlot: e.target.checked })}
-              className="mt-0.5 h-4 w-4 rounded border-[var(--border-main)] accent-amber-500 disabled:opacity-50"
+              className="mt-0.5 h-4 w-4 rounded border-[var(--border-main)] accent-[var(--status-penalty)] disabled:opacity-50"
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">
                 <span>Ô đỗ dành cho xe bị phạt (Penalty Slot)</span>
                 {selectedSpot.isPenaltyZone && !selectedSpot.isPenaltySlot && (
-                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[var(--bg-surface)] border border-[var(--status-penalty)] text-[var(--status-penalty-text)]">
                     Theo Khu phạt
                   </span>
                 )}

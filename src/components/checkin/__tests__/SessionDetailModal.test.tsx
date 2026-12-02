@@ -302,4 +302,58 @@ describe('SessionDetailModal', () => {
       URL.revokeObjectURL = origRevokeObjectURL;
     }
   });
+
+  it('renders penalty surcharge row only when completed session has penaltySurchargeVnd > 0', async () => {
+    vi.mocked(checkinService.getSessionDetail)
+      .mockResolvedValueOnce({
+        id: 'sess-pen',
+        sessionCode: 'SES-PEN',
+        parkingLotId: 'lot-1',
+        slotId: 's-1',
+        slotCode: 'A01',
+        vehicleType: 'Car',
+        status: 'Completed',
+        entryLicensePlate: '29A-12345',
+        entryConfidence: 98,
+        entryDate: '28-10-2026',
+        entryTime: '10:00:00',
+        entryFullImageUrl: '',
+        totalDuration: '06h 00m',
+        totalFeeVnd: 110000,
+        penaltySurchargeVnd: 60000,
+        penaltyStartUtc: '2026-10-28T08:30:00Z', // 15:30 VN time
+      } as SessionDetailData)
+      .mockResolvedValueOnce({
+        id: 'sess-no-pen',
+        sessionCode: 'SES-NOPEN',
+        parkingLotId: 'lot-1',
+        slotId: 's-1',
+        slotCode: 'A01',
+        vehicleType: 'Car',
+        status: 'Completed',
+        entryLicensePlate: '29A-12345',
+        entryConfidence: 98,
+        entryDate: '28-10-2026',
+        entryTime: '10:00:00',
+        entryFullImageUrl: '',
+        totalDuration: '01h 00m',
+        totalFeeVnd: 30000,
+        penaltySurchargeVnd: 0,
+        penaltyStartUtc: null,
+      } as SessionDetailData);
+
+    const { rerender } = render(<SessionDetailModal session={mockSession} onClose={vi.fn()} />);
+    expect(await screen.findByTestId('session-penalty-surcharge')).toHaveTextContent(
+      'Phí phạt (×2 từ 15:30): 60.000 ₫'
+    );
+
+    rerender(
+      <SessionDetailModal
+        session={{ ...mockSession, id: 'sess-no-pen' }}
+        onClose={vi.fn()}
+      />
+    );
+    await waitFor(() => expect(screen.getByText('SES-NOPEN')).toBeInTheDocument());
+    expect(screen.queryByTestId('session-penalty-surcharge')).not.toBeInTheDocument();
+  });
 });

@@ -19,6 +19,8 @@ export interface AdminParkingLot {
   reservedSlots: number;
   maintenanceSlots: number;
   unavailableSlots?: number;
+  penaltySlotCount?: number;
+  availablePenaltySlotCount?: number;
   floorsCount: number;
   floors: {
     id: string;

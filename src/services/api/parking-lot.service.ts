@@ -287,7 +287,8 @@ export class ParkingLotService {
   static async changeLotStatus(
     lotId: string,
     status: ParkingLotStatus,
-    reason?: string | null
+    reason?: string | null,
+    options?: { throwOnError?: boolean }
   ): Promise<ParkingLot | null> {
     try {
       const payload: ChangeParkingLotStatusRequest = { status, reason };
@@ -295,6 +296,7 @@ export class ParkingLotService {
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] changeLotStatus(${lotId}, ${status}) error:`, err);
+      if (options?.throwOnError) throw err;
       return null;
     }
   }
@@ -641,13 +643,15 @@ export class ParkingLotService {
   static async updateSlot(
     lotId: string,
     slotId: string,
-    data: UpdateSlotRequest
+    data: UpdateSlotRequest,
+    options?: { throwOnError?: boolean }
   ): Promise<ManagedSlotDto | null> {
     try {
       const res = await parkingApiClient.put<ManagedSlotDto>(`${MANAGER_LOTS}/${lotId}/slots/${slotId}`, data);
       return res.data || null;
     } catch (err) {
       console.warn(`[ParkingLotService] updateSlot error:`, err);
+      if (options?.throwOnError) throw err;
       return null;
     }
   }

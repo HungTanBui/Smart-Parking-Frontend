@@ -294,4 +294,40 @@ describe('VehicleInfoForm', () => {
     fireEvent.change(screen.getByLabelText('Biển Số Xe Ra'), { target: { value: '51k-222.33' } });
     expect(onChange).toHaveBeenCalledWith({ licensePlate: '51K-222.33', status: 'needs_review' });
   });
+
+  it('renders checkout penalty fee line in fee detail popover only when penaltySurchargeVnd > 0', () => {
+    const { rerender } = render(
+      <VehicleInfoForm
+        mode="checkout"
+        uiState="success"
+        data={baseData({
+          estimatedFee: 110000,
+          penaltySurchargeVnd: 60000,
+          penaltyStartUtc: '2026-10-28T08:30:00Z',
+        })}
+        onChange={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết phí gửi xe' }));
+    const penaltyRow = screen.getByTestId('checkout-penalty-surcharge');
+    expect(penaltyRow).toHaveTextContent('Phí phạt (×2 từ 15:30)');
+    expect(penaltyRow).toHaveTextContent('60.000 ₫');
+
+    rerender(
+      <VehicleInfoForm
+        mode="checkout"
+        uiState="success"
+        data={baseData({
+          estimatedFee: 30000,
+          penaltySurchargeVnd: 0,
+          penaltyStartUtc: null,
+        })}
+        onChange={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết phí gửi xe' }));
+    expect(screen.queryByTestId('checkout-penalty-surcharge')).not.toBeInTheDocument();
+  });
 });

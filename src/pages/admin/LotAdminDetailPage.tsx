@@ -21,6 +21,7 @@ import LotFormModal from '@/components/admin/LotFormModal';
 import LotStatusModal from '@/components/admin/LotStatusModal';
 import LotInfoTab from '@/components/admin/LotInfoTab';
 import LotStructureTab from '@/components/admin/LotStructureTab';
+import PenaltyAreaWarningBanner from '@/components/admin/PenaltyAreaWarningBanner';
 import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 type TabId = 'info' | 'structure';
@@ -139,8 +140,20 @@ export const LotAdminDetailPage: React.FC = () => {
         })}
       </div>
 
-      {tab === 'info' && <LotInfoTab lot={lot} />}
-      {tab === 'structure' && <LotStructureTab lotId={lot.id} canManage={canManage} onChanged={reload} />}
+      {tab === 'info' && (
+        <>
+          <PenaltyAreaWarningBanner penaltySlotCount={lot.penaltySlotCount} className="mb-4" />
+          <LotInfoTab lot={lot} />
+        </>
+      )}
+      {tab === 'structure' && (
+        <LotStructureTab
+          lotId={lot.id}
+          canManage={canManage}
+          penaltySlotCount={lot.penaltySlotCount}
+          onChanged={reload}
+        />
+      )}
 
       {dialog === 'edit' && <LotFormModal lot={lot} onClose={() => setDialog(null)} onSubmit={handleEdit} />}
       {dialog === 'status' && <LotStatusModal lot={lot} onClose={() => setDialog(null)} onSubmit={handleStatus} />}
