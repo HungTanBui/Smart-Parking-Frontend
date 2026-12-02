@@ -1,7 +1,8 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Download,
   RefreshCw,
   ScrollText,
   ShieldAlert,
@@ -13,7 +14,7 @@ import { Card, Notice, SecondaryButton, SelectInput, Spinner } from '@/component
 import { ManagerLotBadge, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
-import { getAuditLog, listAuditLogs, type AuditLogDto, type AuditModule, type AuditOutcome } from '@/services/api/audit.service';
+import { getAuditLog, listAuditLogs, summarizeAuditLogs, type AuditFilter, type AuditLogDto, type AuditModule, type AuditOutcome, type AuditSummary } from '@/services/api/audit.service';
 
 const modules: [AuditModule, string][] = [
   ['identity', 'Tài khoản'],
@@ -51,6 +52,31 @@ const actions: Record<string, string> = {
   'payroll.mark_paid': 'Đánh dấu đã trả lương',
   'payroll.approve': 'Duyệt kỳ lương',
   'payroll.finalize': 'Chốt kỳ lương',
+  'payment.wallet.auto_pay': 'Tự trừ ví khi xe ra',
+  'session.status.change': 'Đổi trạng thái phiên đỗ',
+  'reservation.status.change': 'Đổi trạng thái đặt chỗ',
+  'subscription.status.change': 'Đổi trạng thái vé tháng',
+  'subscription_order.status.change': 'Đổi trạng thái đơn vé tháng',
+  'payment.status.change': 'Đổi trạng thái thanh toán',
+  'wallet.status.change': 'Đổi trạng thái giao dịch ví',
+  'gate.entry.open': 'Mở cổng vào tự động',
+  'gate.entry.hold': 'Giữ xe ở cổng vào',
+  'gate.entry.manual': 'Nhân viên cho xe vào',
+  'gate.exit.open': 'Mở cổng ra',
+};
+
+// Groups map to server filters; payment and gate events live in one service each, so picking them also picks that tab.
+type Group = '' | 'status' | 'payment' | 'gate';
+const groups: [Group, string][] = [['', 'Tất cả'], ['status', 'Đổi trạng thái'], ['payment', 'Thanh toán'], ['gate', 'Mở cổng']];
+const groupModule: Partial<Record<Group, AuditModule>> = { payment: 'payment', gate: 'session' };
+const groupFilter = (group: Group): Pick<AuditFilter, 'actionPrefix' | 'actionSuffix'> =>
+  group === 'status' ? { actionSuffix: '.status.change' } : group === 'gate' ? { actionPrefix: 'gate.' } : {};
+
+// Leading = + - @ (or a tab / CR that spreadsheets strip first) would run as a formula when the file is opened.
+const csvCell = (value: unknown) => {
+  const text = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
 };
 
 const outcomes: Record<AuditOutcome, string> = {
@@ -89,6 +115,9 @@ const filterInputClass =
 
 const short = (value: string | null) => (value ? value.slice(0, 8) : '—');
 
+const actorLabel = (item: Pick<AuditLogDto, 'actorUserId' | 'actorRole'>) =>
+  item.actorUserId ? `${item.actorRole || '—'} ${short(item.actorUserId)}` : 'Hệ thống';
+
 const formatTime = (value: string) => {
   const d = new Date(value);
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -111,6 +140,8 @@ export default function AuditLogPage() {
   const [to, setTo] = useState(() => dateValue(0));
   const [action, setAction] = useState('');
   const [outcome, setOutcome] = useState('');
+  const [group, setGroup] = useState<Group>('');
+  const [summary, setSummary] = useState<AuditSummary | null>(null);
   const [items, setItems] = useState<AuditLogDto[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -153,14 +184,25 @@ export default function AuditLogPage() {
       setLoading(true);
       setError('');
       try {
-        const page = await listAuditLogs(module, {
+        const filter: AuditFilter = {
           fromUtc: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
           toUtc: to ? new Date(`${to}T23:59:59.999`).toISOString() : undefined,
           lotId: lotId || undefined,
           action: action || undefined,
           outcome: (outcome || undefined) as AuditOutcome | undefined,
-          beforeId,
-        });
+          ...groupFilter(group),
+        };
+        if (beforeId === undefined) {
+          setSummary(null);
+          void summarizeAuditLogs(module, filter)
+            .then((result) => {
+              if (isCurrent()) setSummary(result);
+            })
+            .catch(() => {
+              if (isCurrent()) setSummary(null);
+            });
+        }
+        const page = await listAuditLogs(module, { ...filter, beforeId });
         if (isCurrent()) {
           setItems((old) => (beforeId === undefined ? page.items : [...old, ...page.items]));
           setNext(page.nextBeforeId);
@@ -171,7 +213,7 @@ export default function AuditLogPage() {
         if (isCurrent()) setLoading(false);
       }
     },
-    [module, from, to, lotId, action, outcome, manager]
+    [module, from, to, lotId, action, outcome, group, manager]
   );
 
   useEffect(() => {
@@ -205,6 +247,50 @@ export default function AuditLogPage() {
       setDetailLoading(false);
     }
   };
+
+  const pickGroup = (value: Group) => {
+    setGroup(value);
+    const target = groupModule[value];
+    if (target) setModule(target);
+  };
+
+  const pickModule = (id: AuditModule) => {
+    setModule(id);
+    setGroup((g) => (groupModule[g] && groupModule[g] !== id ? '' : g));
+  };
+
+  const exportCsv = () => {
+    const header = ['Thời gian', 'Vai trò', 'Người thực hiện', 'Hành động', 'Mã hành động', 'Đối tượng', 'Mã đối tượng', 'Bãi đỗ', 'Kết quả', 'Lý do', 'IP'];
+    const rows = items.map((item) => [
+      formatTime(item.occurredAtUtc),
+      item.actorRole,
+      item.actorUserId ?? 'Hệ thống',
+      actions[item.action] || item.action,
+      item.action,
+      item.entityType,
+      item.entityId,
+      item.lotId,
+      outcomes[item.outcome],
+      item.reason,
+      item.ipAddress,
+    ]);
+    // The BOM lets spreadsheet apps read the Vietnamese text as UTF-8.
+    const blob = new Blob(['\uFEFF' + [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `nhat-ky-${module}-${from}-${to}.csv`;
+    link.click();
+    // Revoking in the same tick can cancel the download in some browsers.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
+  const countBy = (value: AuditOutcome) => summary?.items.filter((x) => x.outcome === value).reduce((sum, x) => sum + x.count, 0) ?? 0;
+  const topActions = summary
+    ? Object.entries(summary.items.reduce<Record<string, number>>((acc, x) => ({ ...acc, [x.action]: (acc[x.action] ?? 0) + x.count }), {}))
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+    : [];
 
   let changes: { before?: unknown; after?: unknown; truncated?: boolean } | null = null;
   try {
@@ -253,7 +339,7 @@ export default function AuditLogPage() {
                   key={id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => setModule(id)}
+                  onClick={() => pickModule(id)}
                   className={`px-3.5 py-2 rounded-xl text-xs whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-xs'
@@ -271,7 +357,17 @@ export default function AuditLogPage() {
             <SlidersHorizontal size={14} className="text-[var(--primary)]" aria-hidden="true" />
             <span>Bộ lọc</span>
           </div>
-          <div className={`grid gap-3 sm:grid-cols-2 ${showLotFilter ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
+          <div className={`grid gap-3 sm:grid-cols-2 ${showLotFilter ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-muted)]">
+              <span>Nhóm sự kiện</span>
+              <SelectInput value={group} onChange={(e) => pickGroup(e.target.value as Group)}>
+                {groups.map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </SelectInput>
+            </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-muted)]">
               <span>Từ ngày</span>
               <input aria-label="Từ ngày" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={dateInputClass} />
@@ -320,6 +416,32 @@ export default function AuditLogPage() {
             )}
           </div>
         </Card>
+
+        {summary && (
+          <section aria-label="Tổng hợp" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {([['Tổng số sự kiện', summary.total], ['Thành công', countBy('Success')], ['Bị chặn', countBy('Denied')], ['Lỗi', countBy('Failed')]] as const).map(([label, value]) => (
+              <Card key={label} className="p-4">
+                <p className="text-xs font-semibold text-[var(--text-muted)]">{label}</p>
+                <p className="text-2xl font-bold tabular-nums text-[var(--text-main)]">{value.toLocaleString('vi-VN')}</p>
+              </Card>
+            ))}
+            <Card className="p-4">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">Nhiều nhất</p>
+              {topActions.length === 0 ? (
+                <p>—</p>
+              ) : (
+                <ul className="text-xs mt-1 space-y-0.5">
+                  {topActions.map(([code, count]) => (
+                    <li key={code} className="flex justify-between gap-2">
+                      <span>{actions[code] || code}</span>
+                      <span className="tabular-nums font-bold">{count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </section>
+        )}
 
         {lotError && (
           <div className="flex flex-wrap items-center gap-2">
@@ -371,7 +493,13 @@ export default function AuditLogPage() {
                   {items.length} bản ghi
                 </span>
               </span>
-              <span className="text-[11px] text-[var(--text-muted)]">Bấm vào dòng để xem chi tiết</span>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-[var(--text-muted)]">Bấm vào dòng để xem chi tiết</span>
+                <SecondaryButton onClick={exportCsv}>
+                  <Download size={14} aria-hidden="true" />
+                  Xuất CSV ({items.length} dòng đã tải)
+                </SecondaryButton>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -404,7 +532,7 @@ export default function AuditLogPage() {
                       >
                         <td className="py-3.5 px-4 whitespace-nowrap tabular-nums font-medium">{formatTime(item.occurredAtUtc)}</td>
                         <td className="py-3.5 px-4 whitespace-nowrap tabular-nums">
-                          {item.actorRole || '—'} {short(item.actorUserId)}
+                          {actorLabel(item)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold text-[var(--text-main)]">{actions[item.action] || item.action}</td>
                         <td className="py-3.5 px-4 whitespace-nowrap tabular-nums text-[var(--text-muted)]">
@@ -481,7 +609,7 @@ export default function AuditLogPage() {
                       </div>
                       <div>
                         <dt className="text-[var(--text-muted)]">Người thực hiện</dt>
-                        <dd className="font-medium tabular-nums mt-0.5">{selected.actorRole || '—'} {short(selected.actorUserId)}</dd>
+                        <dd className="font-medium tabular-nums mt-0.5">{actorLabel(selected)}</dd>
                       </div>
                       <div>
                         <dt className="text-[var(--text-muted)]">Đối tượng</dt>
