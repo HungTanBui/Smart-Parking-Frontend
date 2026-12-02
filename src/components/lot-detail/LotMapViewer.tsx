@@ -24,6 +24,7 @@ interface LotMapViewerProps {
   batchSelectedSpotIds?: string[];
   slotStatusOverrides?: Record<string, string> | null;
   showSlotStatusColors?: boolean;
+  ownParkedSlotCodes?: string[];
   onSlotSelect?: (slot: any, kind: LotLayoutKind) => void;
   className?: string;
 }
@@ -48,6 +49,7 @@ const LotMapViewer: React.FC<LotMapViewerProps> = ({
   batchSelectedSpotIds = [],
   slotStatusOverrides = null,
   showSlotStatusColors = false,
+  ownParkedSlotCodes = [],
   onSlotSelect,
   className = 'w-full h-full',
 }) => {
@@ -80,6 +82,8 @@ const LotMapViewer: React.FC<LotMapViewerProps> = ({
             showSlotStatusColors={showSlotStatusColors}
             slotStatusOverrides={slotStatusOverrides}
             isEditable={isEditable}
+            isStaff={isStaff}
+            ownParkedSlotCodes={ownParkedSlotCodes}
             onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
           />
         </Suspense>
@@ -98,6 +102,7 @@ const LotMapViewer: React.FC<LotMapViewerProps> = ({
           isEditable={isEditable}
           isStaff={isStaff}
           slotStatusOverrides={slotStatusOverrides}
+          ownParkedSlotCodes={ownParkedSlotCodes}
           className="w-full h-full"
           onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
         />
@@ -111,6 +116,7 @@ const LotMapViewer: React.FC<LotMapViewerProps> = ({
           isEditable={isEditable}
           isStaff={isStaff}
           slotStatusOverrides={slotStatusOverrides}
+          ownParkedSlotCodes={ownParkedSlotCodes}
           className="w-full h-full"
           onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
         />
@@ -124,6 +130,7 @@ const LotMapViewer: React.FC<LotMapViewerProps> = ({
           isEditable={isEditable}
           isStaff={isStaff}
           slotStatusOverrides={slotStatusOverrides}
+          ownParkedSlotCodes={ownParkedSlotCodes}
           className="w-full h-full"
           onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
         />
@@ -137,6 +144,7 @@ const LotMapViewer: React.FC<LotMapViewerProps> = ({
           isEditable={isEditable}
           isStaff={isStaff}
           slotStatusOverrides={slotStatusOverrides}
+          ownParkedSlotCodes={ownParkedSlotCodes}
           className="w-full h-full"
           onSlotSelect={(slot) => onSlotSelect?.(slot, kind)}
         />

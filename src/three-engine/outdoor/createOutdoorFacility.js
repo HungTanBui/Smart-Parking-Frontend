@@ -35,6 +35,8 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
   let hud = null;
   let raycastSystem = null;
   let lightingSystem = null;
+  let slotBuilderRef = null;
+  let ownParkedSlotCodes = [];
   let vehicleMeshMap = new Map();
   let slots = [];
   let isMounted = false;
@@ -87,6 +89,9 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       const lotBuilder = new OutdoorLotBuilder(OUTDOOR_LOT_CONFIG, slots);
       const { root: lotRoot, slotPadMeshes, slotBuilder, floorVehicleGroups, canopyLedMat, streetLightsGroup, setVehicleParked } = lotBuilder.build();
       scene.add(lotRoot);
+      slotBuilderRef = slotBuilder;
+      ownParkedSlotCodes = options.ownParkedSlotCodes || [];
+      slotBuilder.setTheme?.(options.theme || 'dark');
 
       lightingSystem.registerMaterials({ canopyLedMat, streetLightsGroup });
 
@@ -97,8 +102,9 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
         flyDuration: 1.4
       });
 
-      sceneManager.onUpdate(() => {
+      sceneManager.onUpdate((time) => {
         hotspotSystem.update();
+        slotBuilder.updatePenaltyPulse?.(time);
       });
 
       // 5. Raycast System
@@ -128,7 +134,9 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
             if (apiSlot) {
               const statusStr = normalizeSlotStatus(apiSlot.status);
               slot.status = statusStr;
-              slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr);
+              slot.isPenaltySlot = Boolean(apiSlot.isPenaltySlot || apiSlot.isPenaltyZone);
+              slot.isPenaltyZone = Boolean(apiSlot.isPenaltyZone);
+              slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr, slot);
               if (statusStr === 'occupied') {
                 slot.vehicle = {
                   type: 'sedan',
@@ -145,9 +153,15 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
               }
             }
           });
+          slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
           hud?.updateStats?.();
         })
         .catch(() => {});
+
+      listen('ui:own-parked-slots', (codes) => {
+        ownParkedSlotCodes = Array.isArray(codes) ? codes : [];
+        slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+      });
 
       // 9. Lắng nghe cập nhật thời gian thực từ SignalR
       const unsubSignalR = SignalRService.onSlotStatusChanged((updatedSlot) => {
@@ -155,7 +169,12 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
         if (slot) {
           const statusStr = normalizeSlotStatus(updatedSlot.status);
           slot.status = statusStr;
-          slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr);
+          if (updatedSlot.isPenaltySlot !== undefined || updatedSlot.isPenaltyZone !== undefined) {
+            slot.isPenaltySlot = Boolean(updatedSlot.isPenaltySlot || updatedSlot.isPenaltyZone);
+            slot.isPenaltyZone = Boolean(updatedSlot.isPenaltyZone);
+            slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+          }
+          slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr, slot);
           if (statusStr === 'occupied') {
             slot.vehicle = {
               type: 'sedan',
@@ -411,6 +430,8 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       autoTourSystem = null;
 
       raycastSystem?.dispose?.();
+      slotBuilderRef?.dispose?.();
+      slotBuilderRef = null;
       lightingSystem?.dispose?.();
 
       facility.sceneManager = null;
@@ -427,6 +448,7 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
 
     setTheme(theme) {
       lightingSystem?.setTheme?.(theme);
+      slotBuilderRef?.setTheme?.(theme);
     },
 
     getStats() {

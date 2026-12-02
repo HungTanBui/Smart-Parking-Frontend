@@ -3,6 +3,7 @@ import { MousePointer, RotateCw, Check, X, ShieldAlert, Eye, Car, Clock, AlertTr
 import { SpotInfo } from '@/components/lot-detail/SelectedSpotCard';
 import { SlotBookedInterval } from '@/services/api/booking.service';
 import { formatBookedInterval } from '@/utils/bookingDuration';
+import { PENALTY_SLOT_BOOKING_TOOLTIP } from './penaltyMapUtils';
 
 export interface MapLegendProps {
   selectedSpot?: SpotInfo | null;
@@ -92,6 +93,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
   const isReserved = selectedSpot?.status === 'reserved';
   const isMaintenance = selectedSpot?.status === 'maintenance';
   const isUnavailable = selectedSpot?.status === 'unavailable';
+  const isPenalty = Boolean(selectedSpot?.isPenaltySlot || selectedSpot?.isPenaltyZone);
   const isBlockedForTimeFilter = Boolean(isTimeFilterActive && (isReserved || isConflictingWithFilter));
 
   return (
@@ -120,6 +122,10 @@ export const MapLegend: React.FC<MapLegendProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-unavail)] border border-slate-500/40" />
             Vô hiệu
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-penalty)]" />
+            Khu phạt
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0284c7]/20 border border-[#0284c7]" />
@@ -162,6 +168,12 @@ export const MapLegend: React.FC<MapLegendProps> = ({
             )}
 
             {/* Trạng thái slot */}
+            {isPenalty && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--bg-surface-2)] text-[var(--status-penalty-text)] border border-[var(--status-penalty)] inline-flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-penalty)]" />
+                Khu phạt
+              </span>
+            )}
             {isAvailable && (
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)] inline-flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
@@ -294,9 +306,11 @@ export const MapLegend: React.FC<MapLegendProps> = ({
             {!isStaff && (
               <button
                 onClick={() => onConfirmSpot?.(selectedSpot.id)}
-                disabled={isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter}
+                disabled={isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter || isPenalty}
+                aria-disabled={isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter || isPenalty ? 'true' : undefined}
+                title={isPenalty ? PENALTY_SLOT_BOOKING_TOOLTIP : undefined}
                 className={`flex-1 sm:flex-initial justify-center px-4.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
-                  isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter
+                  isOccupied || isMaintenance || isUnavailable || isBlockedForTimeFilter || isPenalty
                     ? 'bg-[var(--bg-surface-2)] text-[var(--text-dim)] border border-[var(--border-main)] cursor-not-allowed opacity-60'
                     : 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer shadow-[var(--primary-glow)] hover:scale-[1.02] active:scale-[0.98]'
                 }`}

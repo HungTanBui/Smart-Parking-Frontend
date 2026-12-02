@@ -26,6 +26,8 @@ export function createUndergroundFacility(initialContainer = null, initialOption
   let sceneManager = null;
   let lighting = null;
   let raycastSystem = null;
+  let slotBuilderRef = null;
+  let ownParkedSlotCodes = [];
   let hotspotSystem = null;
   let autoTour = null;
   let unsubs = [];
@@ -90,6 +92,9 @@ export function createUndergroundFacility(initialContainer = null, initialOption
         slotBuilder
       } = builder.build();
       scene.add(root);
+      slotBuilderRef = slotBuilder;
+      ownParkedSlotCodes = options.ownParkedSlotCodes || [];
+      slotBuilder.setTheme?.(options.theme || 'dark');
 
       // 4. Prewarm shaders và geometry cho xe instanced
       prewarmVehicles(sceneManager.renderer, scene, camera, floorVehicleGroups);
@@ -112,8 +117,9 @@ export function createUndergroundFacility(initialContainer = null, initialOption
       blockSlotHitsBehind(raycastSystem.raycaster, collectOccluders(siteGroup, floorGroups));
 
       // 8. Vòng lặp cập nhật theo camera
-      sceneManager.onUpdate(() => {
+      sceneManager.onUpdate((time) => {
         hotspotSystem.update();
+        slotBuilder.updatePenaltyPulse?.(time);
 
         const p = camera.position;
         const inBasement =
@@ -158,6 +164,8 @@ export function createUndergroundFacility(initialContainer = null, initialOption
             if (apiSlot) {
               const statusStr = normalizeSlotStatus(apiSlot.status);
               slot.status = statusStr;
+              slot.isPenaltySlot = Boolean(apiSlot.isPenaltySlot || apiSlot.isPenaltyZone);
+              slot.isPenaltyZone = Boolean(apiSlot.isPenaltyZone);
               if (statusStr === 'occupied') {
                 slot.vehicle = {
                   type: 'sedan',
@@ -178,10 +186,16 @@ export function createUndergroundFacility(initialContainer = null, initialOption
               slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr, slot);
             }
           });
+          slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
         })
         .catch((err) => {
           console.warn('[UndergroundFacility] Không thể tải trạng thái từ API, dùng dữ liệu mẫu:', err);
         });
+
+      listen('ui:own-parked-slots', (codes) => {
+        ownParkedSlotCodes = Array.isArray(codes) ? codes : [];
+        slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+      });
 
       // 11. Event routing
       listen('ui:isolate-floor', (floorIndex) => view.isolateFloor(floorIndex));
@@ -242,6 +256,8 @@ export function createUndergroundFacility(initialContainer = null, initialOption
       hotspotSystem = null;
       raycastSystem?.dispose();
       facility.raycastSystem = null;
+      slotBuilderRef?.dispose?.();
+      slotBuilderRef = null;
       lighting?.dispose();
       facility.lightingSystem = null;
       sceneManager?.dispose();
@@ -259,6 +275,7 @@ export function createUndergroundFacility(initialContainer = null, initialOption
 
     setTheme(theme) {
       lighting?.setTheme?.(theme);
+      slotBuilderRef?.setTheme?.(theme);
     },
 
     getStats() {

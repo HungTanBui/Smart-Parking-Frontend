@@ -237,6 +237,33 @@ export interface ReservationQuote {
   blocks: FeeBlock[];
 }
 
+export interface ExtendBookingQuote {
+  reservationId: string;
+  currentEndTime: string;
+  newEndTime: string;
+  extraMinutes: number;
+  amountVnd: number;
+  available: boolean;
+  reason?: string | null;
+}
+
+export type BookingExtensionStatus = 'AwaitingPayment' | 'Paid' | 'PayAtExit';
+
+export interface ExtendBookingRequest {
+  newEndTime: string;
+  payNow: boolean;
+}
+
+export interface BookingExtensionDto {
+  id: string;
+  reservationId: string;
+  oldEndTime: string;
+  newEndTime: string;
+  amountVnd: number;
+  payNow: boolean;
+  status: BookingExtensionStatus;
+}
+
 const toFiniteNumber = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
@@ -1066,6 +1093,62 @@ export const bookingService = {
       throw new Error(res.message || 'Không thể hủy đơn đặt chỗ.');
     }
     return toBooking(res.data);
+  },
+
+  /**
+   * Quote for extending a booking (GET /api/v1/reservations/{id}/extend-quote?newEndTime=...).
+   */
+  async getExtendQuote(
+    reservationId: string,
+    newEndTimeIso: string,
+    signal?: AbortSignal
+  ): Promise<ExtendBookingQuote> {
+    const params = new URLSearchParams({ newEndTime: newEndTimeIso });
+    const res = await apiClient.get<ExtendBookingQuote>(
+      `/reservations/${encodeURIComponent(reservationId)}/extend-quote?${params.toString()}`,
+      signal ? { signal } : undefined
+    );
+    if (res?.success === false || !res?.data) {
+      throw new Error(res?.message || 'Không lấy được báo giá gia hạn.');
+    }
+    return {
+      ...res.data,
+      available: Boolean(res.data.available),
+      reason: res.data.reason ?? null,
+    };
+  },
+
+  /**
+   * Extends a booking; the end time moves at once in both payment modes (POST /api/v1/reservations/{id}/extend).
+   */
+  async extendBooking(
+    reservationId: string,
+    payload: ExtendBookingRequest
+  ): Promise<BookingExtensionDto> {
+    const res = await apiClient.post<BookingExtensionDto>(
+      `/reservations/${encodeURIComponent(reservationId)}/extend`,
+      payload
+    );
+    if (res?.success === false || !res?.data) {
+      throw new Error(res?.message || 'Không thể gia hạn đặt chỗ.');
+    }
+    return res.data;
+  },
+
+  /**
+   * Confirms an extension after the wallet charge (POST /api/v1/reservations/{id}/extensions/{extensionId}/confirm-payment).
+   */
+  async confirmExtensionPayment(
+    reservationId: string,
+    extensionId: string
+  ): Promise<BookingExtensionDto> {
+    const res = await apiClient.post<BookingExtensionDto>(
+      `/reservations/${encodeURIComponent(reservationId)}/extensions/${encodeURIComponent(extensionId)}/confirm-payment`
+    );
+    if (res?.success === false || !res?.data) {
+      throw new Error(res?.message || 'Không thể xác nhận thanh toán gia hạn.');
+    }
+    return res.data;
   },
 
   /**

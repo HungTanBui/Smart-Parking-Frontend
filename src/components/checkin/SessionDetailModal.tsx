@@ -24,7 +24,7 @@ import {
   SlotViolationRecord,
   peakSurchargeNote,
 } from '@/services/api/checkin.service';
-import { formatPeakLines } from '@/services/api/pricing.types';
+import { formatPeakLines, formatPenaltySurchargeLabel } from '@/services/api/pricing.types';
 import { useUserStore } from '@/stores/useUserStore';
 
 export interface SessionDetailModalProps {
@@ -114,6 +114,8 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               reservationId: session.reservationId,
               ticketType: session.ticketType,
               peakSurchargeVnd: session.peakSurchargeVnd,
+              penaltySurchargeVnd: session.penaltySurchargeVnd,
+              penaltyStartUtc: session.penaltyStartUtc,
             });
           }
         }
@@ -170,10 +172,13 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
     reservationId: session.reservationId,
     ticketType: session.ticketType,
     peakSurchargeVnd: session.peakSurchargeVnd,
+    penaltySurchargeVnd: session.penaltySurchargeVnd,
+    penaltyStartUtc: session.penaltyStartUtc,
   };
 
   const isActive = data.status.toLowerCase() === 'active';
   const peakSurchargeVnd = isActive ? 0 : Math.max(0, data.peakSurchargeVnd ?? 0);
+  const penaltySurchargeVnd = isActive ? 0 : Math.max(0, data.penaltySurchargeVnd ?? 0);
   const peakNote = isActive ? null : peakSurchargeNote({ ...data, fee: data.totalFeeVnd ?? 0 });
   // Lines exist only for completed sessions; the list item carries the amount alone.
   const peakRows = peakNote && 'peakLines' in data ? formatPeakLines(data.peakLines ?? []) : [];
@@ -573,9 +578,13 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                           className="p-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 text-xs flex flex-wrap items-center justify-between gap-2"
                         >
                           <span>
-                            Ô gốc <strong>{v.originalSlotCode}</strong> · Đậu sai tại{' '}
-                            <strong>{v.misplacedSlotCode}</strong> → Ô phạt{' '}
-                            <strong>{v.targetPenaltySlotCode}</strong>
+                            Ô gốc <strong>{v.originalSlotCode}</strong> ·{' '}
+                            {v.type === 'Overstay' ? (
+                              <>Quá giờ tại <strong>{v.misplacedSlotCode || v.originalSlotCode}</strong></>
+                            ) : (
+                              <>Đậu sai tại <strong>{v.misplacedSlotCode}</strong></>
+                            )}{' '}
+                            → Ô phạt <strong>{v.targetPenaltySlotCode}</strong>
                           </span>
                           <span className="font-semibold">
                             {v.status === 'Relocated'
@@ -658,6 +667,16 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                           {row.label}: {row.amount.toLocaleString('vi-VN')} ₫
                         </span>
                       ))}
+                    </div>
+                  )}
+                  {penaltySurchargeVnd > 0 && (
+                    <div
+                      data-testid="session-penalty-surcharge"
+                      className="text-[11px] text-[var(--danger-text)] print:text-slate-700"
+                    >
+                      <span className="block font-semibold tabular-nums">
+                        {formatPenaltySurchargeLabel(data.penaltyStartUtc)}: {penaltySurchargeVnd.toLocaleString('vi-VN')} ₫
+                      </span>
                     </div>
                   )}
                 </div>

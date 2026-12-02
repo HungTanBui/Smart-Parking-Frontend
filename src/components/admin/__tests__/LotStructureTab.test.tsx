@@ -211,6 +211,20 @@ describe('LotStructureTab', () => {
     render(<LotStructureTab lotId="L-serr" canManage onChanged={vi.fn()} />);
     expect(await screen.findByText('Lỗi tải ô')).toBeInTheDocument();
   });
+
+  it('shows red penalty warning banner only when penaltySlotCount is 0 and includes "Khu phạt" legend', async () => {
+    const { rerender } = render(<LotStructureTab lotId="L" canManage penaltySlotCount={0} onChanged={vi.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bãi chưa có khu vực phạt. Hãy đánh dấu một khu hoặc một dãy ô là khu vực phạt – bãi không mở cửa được khi chưa có.'
+    );
+    expect(screen.getByText('Khu phạt')).toBeInTheDocument();
+
+    rerender(<LotStructureTab lotId="L" canManage penaltySlotCount={3} onChanged={vi.fn()} />);
+    expect(screen.queryByTestId('penalty-area-warning-banner')).not.toBeInTheDocument();
+
+    rerender(<LotStructureTab lotId="L" canManage penaltySlotCount={undefined} onChanged={vi.fn()} />);
+    expect(screen.queryByTestId('penalty-area-warning-banner')).not.toBeInTheDocument();
+  });
 });
 
 function withinDialogButton(name: string) {

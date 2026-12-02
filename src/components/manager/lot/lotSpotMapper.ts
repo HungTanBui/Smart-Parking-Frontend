@@ -17,6 +17,7 @@ export interface SpotCounts {
   reserved: number;
   maintenance: number;
   unavailable: number;
+  penalty: number;
 }
 
 /** Xác định trạng thái đỗ xe thực tế của ô đỗ ('free' | 'occupied' | 'registered'). */
@@ -47,10 +48,13 @@ export const computeSpotCounts = (spots: LayoutGridSpot[]): SpotCounts => {
   let reserved = 0;
   let maintenance = 0;
   let unavailable = 0;
+  let penalty = 0;
 
   for (const s of spots) {
     const occupancy = resolveSpotOccupancy(s);
     const opState = resolveSpotOperationalState(s);
+
+    if (s.isPenaltySlot || s.isPenaltyZone) penalty += 1;
 
     if (occupancy === 'occupied') occupied += 1;
     else if (occupancy === 'registered') reserved += 1;
@@ -71,6 +75,7 @@ export const computeSpotCounts = (spots: LayoutGridSpot[]): SpotCounts => {
     reserved,
     maintenance,
     unavailable,
+    penalty,
   };
 };
 

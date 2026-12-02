@@ -604,3 +604,81 @@ describe('walkFacing (Navi heading on the 2D map)', () => {
     expect(walkFacing(0, 0)).toBeNull();
   });
 });
+
+describe('ParkingSVGMap penalty slots', () => {
+  beforeEach(() => {
+    useUserStore.setState({ role: 'user', isLoggedIn: true });
+    vi.spyOn(SignalRService, 'onSlotStatusChanged').mockImplementation(() => () => {});
+  });
+
+  afterEach(() => {
+    useUserStore.setState({ role: 'guest', isLoggedIn: false });
+  });
+
+  it('renders var(--status-penalty), "Khu phạt" label, car icon when occupied, and blocks driver selection', async () => {
+    (ParkingSpotService.getSlots as any).mockResolvedValue([
+      { slotCode: 'G-D01', status: 0, isPenaltySlot: true, currentPlateNumber: null },
+      { slotCode: 'G-D02', status: 2, isPenaltySlot: true, currentPlateNumber: '51A-999.99' },
+    ]);
+    const onSlotSelect = vi.fn();
+    const { container } = render(
+      <ParkingSVGMap
+        lotId="lot-central"
+        floorId={0}
+        onSlotSelect={onSlotSelect}
+        ownParkedSlotCodes={['D02']}
+      />
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-slot-id="D01"][data-penalty-slot="true"]')).toBeInTheDocument();
+    });
+
+    const freePenaltySlot = container.querySelector('[data-slot-id="D01"]') as HTMLElement;
+    const occPenaltySlot = container.querySelector('[data-slot-id="D02"]') as HTMLElement;
+
+    expect(freePenaltySlot.querySelector('rect[fill="var(--status-penalty)"]')).toBeInTheDocument();
+    expect(occPenaltySlot.querySelector('rect[fill="var(--status-penalty)"]')).toBeInTheDocument();
+    expect(occPenaltySlot.querySelector('[data-slot-car-icon="true"]')).toBeInTheDocument();
+    expect(occPenaltySlot).toHaveAttribute('data-own-penalty-slot', 'true');
+    expect(occPenaltySlot.querySelector('.slot-own-penalty-pulse')).toBeInTheDocument();
+    expect(screen.getByText('Khu phạt')).toBeInTheDocument();
+
+    expect(freePenaltySlot).toHaveAttribute('aria-disabled', 'true');
+    expect(freePenaltySlot.querySelector('title')?.textContent).toBe('Ô thuộc khu vực phạt, không đặt được');
+
+    fireEvent.click(freePenaltySlot);
+    expect(onSlotSelect).not.toHaveBeenCalled();
+  });
+
+  it('allows manager (isEditable) to select a penalty slot', async () => {
+    const onSlotSelect = vi.fn();
+    const spots = [
+      {
+        id: 'spot-d01',
+        code: 'D01',
+        row: 1,
+        col: 1,
+        type: 'car' as const,
+        status: 'available' as const,
+        isPenaltySlot: true,
+      },
+    ];
+    const { container } = render(
+      <ParkingSVGMap
+        lotId="lot-central"
+        floorId={0}
+        spots={spots}
+        isEditable={true}
+        onSlotSelect={onSlotSelect}
+      />
+    );
+
+    const penaltySlot = container.querySelector('[data-slot-id="D01"][data-penalty-slot="true"]') as HTMLElement;
+    expect(penaltySlot).toBeInTheDocument();
+    expect(penaltySlot).not.toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(penaltySlot);
+    expect(onSlotSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'spot-d01', isPenaltySlot: true }));
+  });
+});

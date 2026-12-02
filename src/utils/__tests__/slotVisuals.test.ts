@@ -152,4 +152,23 @@ describe('getSlotVisuals', () => {
     expect(adminHover.strokeColor).toBe('#38bdf8');
     expect(adminHover.strokeWidth).toBe(0.25);
   });
+
+  it('uses --status-penalty for both free and occupied penalty slots and highlights own parked car', () => {
+    const freePenalty = getSlotVisuals({ status: 'available', isPenaltySlot: true });
+    expect(freePenalty.isPenalty).toBe(true);
+    expect(freePenalty.fillColor).toBe('var(--status-penalty)');
+    expect(freePenalty.strokeColor).toBe('var(--status-penalty)');
+
+    const occPenalty = getSlotVisuals({ status: 'occupied', isPenaltySlot: true });
+    expect(occPenalty.isPenalty).toBe(true);
+    expect(occPenalty.isOccupied).toBe(true);
+    expect(occPenalty.fillColor).toBe('var(--status-penalty)');
+
+    const ownCarPenalty = getSlotVisuals(
+      { status: 'occupied', isPenaltyZone: true },
+      { isOwnParkedCar: true }
+    );
+    expect(ownCarPenalty.strokeColor).toBe('var(--slot-selected-stroke)');
+    expect(ownCarPenalty.filter).toBe('url(#select-glow)');
+  });
 });

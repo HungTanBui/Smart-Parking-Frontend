@@ -40,6 +40,8 @@ export interface ManagedParkingLot {
   supportedVehicleTypes: string[];
   totalFloors: number;
   slots: LotSlotStats;
+  penaltySlotCount?: number;
+  availablePenaltySlotCount?: number;
   createdAt: string;
   createdBy: string | null;
   updatedAt: string | null;
@@ -119,6 +121,8 @@ export interface LotSlot {
   status: SlotStatusName;
   slotType: SlotTypeName;
   isNearElevator: boolean;
+  isPenaltySlot?: boolean;
+  isPenaltyZone?: boolean;
   positionX: number;
   positionY: number;
   positionZ: number;

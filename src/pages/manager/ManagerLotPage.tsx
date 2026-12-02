@@ -4,7 +4,9 @@ import { Building2, Cuboid, Info, Layers, LayoutGrid, MapPin, Tag } from 'lucide
 import { toast } from 'sonner';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Card, Notice, Spinner } from '@/components/admin/AdminUi';
+import { toApiErrorInfo } from '@/components/admin/adminHelpers';
 import LotInfoPanel from '@/components/admin/LotInfoPanel';
+import PenaltyAreaWarningBanner from '@/components/admin/PenaltyAreaWarningBanner';
 import LotMapViewer from '@/components/lot-detail/LotMapViewer';
 import { ManagerEmptyLotState, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
 import LotOverviewStrip from '@/components/manager/lot/LotOverviewStrip';
@@ -69,6 +71,8 @@ const toAdminLot = (item: ParkingLot): AdminParkingLot => {
     reservedSlots: reserved,
     maintenanceSlots: maintenance,
     unavailableSlots: unavailable,
+    penaltySlotCount: item.penaltySlotCount,
+    availablePenaltySlotCount: item.availablePenaltySlotCount,
     floorsCount: item.totalFloors ?? 0,
     floors: [],
     vehicleBreakdown: {
@@ -444,22 +448,43 @@ export const ManagerLotPage: React.FC = () => {
     });
   };
 
+  const refreshLotPenaltyCounts = async (lotId: string) => {
+    const fresh = await ParkingLotService.getManagedLot(lotId);
+    if (!fresh) return;
+    setLots((prev) =>
+      prev.map((l) =>
+        l.id === lotId
+          ? {
+              ...l,
+              penaltySlotCount: fresh.penaltySlotCount,
+              availablePenaltySlotCount: fresh.availablePenaltySlotCount,
+            }
+          : l
+      )
+    );
+  };
+
   const handleSaveSpotChanges = async () => {
     if (!selectedSpot) return;
-    setPersistedSpots((prev) => prev.map((s) => (s.id === selectedSpot.id ? { ...selectedSpot } : s)));
-    toast.success(`Đã lưu cập nhật cho ô ${selectedSpot.code} thành công!`);
+    const previousPersisted = persistedSpots;
+    const updatedSingleSpots = spots.map((s) => (s.id === selectedSpot.id ? { ...selectedSpot } : s));
 
     try {
-      if (selectedSpot.id && selectedLot?.id && activeFloor?.id) {
-        await ParkingLotService.updateSlot(selectedLot.id, selectedSpot.id, {
-          slotType: selectedSpot.type === 'ev' ? 'EV' : 'Standard',
-          isNearElevator: Boolean(selectedSpot.isNearElevator),
-          isPenaltySlot: Boolean(selectedSpot.isPenaltySlot),
-          positionX: selectedSpot.positionX,
-          positionY: selectedSpot.positionY,
-          positionZ: selectedSpot.positionZ,
-          rotationY: selectedSpot.rotationY,
-        });
+      if (selectedSpot.id && selectedLot?.id) {
+        await ParkingLotService.updateSlot(
+          selectedLot.id,
+          selectedSpot.id,
+          {
+            slotType: selectedSpot.type === 'ev' ? 'EV' : 'Standard',
+            isNearElevator: Boolean(selectedSpot.isNearElevator),
+            isPenaltySlot: Boolean(selectedSpot.isPenaltySlot),
+            positionX: selectedSpot.positionX,
+            positionY: selectedSpot.positionY,
+            positionZ: selectedSpot.positionZ,
+            rotationY: selectedSpot.rotationY,
+          },
+          { throwOnError: true }
+        );
 
         const occ = resolveSpotOccupancy(selectedSpot);
         const opState = resolveSpotOperationalState(selectedSpot);
@@ -470,15 +495,25 @@ export const ManagerLotPage: React.FC = () => {
           lotId: selectedLot.id,
         });
       }
+
+      setPersistedSpots(updatedSingleSpots);
+      toast.success(`Đã lưu cập nhật cho ô ${selectedSpot.code} thành công!`);
+      if (selectedLot?.id) {
+        void refreshLotPenaltyCounts(selectedLot.id);
+      }
     } catch (err) {
-      console.warn('[ManagerLotPage] Không lưu được trạng thái ô đỗ:', err);
-      toast.error('Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.');
+      setSpots(previousPersisted);
+      setPersistedSpots(previousPersisted);
+      toast.error(
+        toApiErrorInfo(err, 'Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.').message
+      );
     }
   };
 
   const handleApplyBatchEdit = async () => {
     if (batchSelectedSpotIds.length === 0) return;
 
+    const previousPersisted = persistedSpots;
     let safetySwitchCount = 0;
     const updatedSpots = spots.map((s) => {
       if (!batchSelectedSpotIds.includes(s.id)) return s;
@@ -533,20 +568,6 @@ export const ManagerLotPage: React.FC = () => {
     const shouldUpdateSlotProps = batchVehicleType !== 'keep' || batchPenaltySlot !== 'keep';
     const shouldUpdateSlotStatus = batchLotState !== 'keep';
 
-    setSpots(updatedSpots);
-    setPersistedSpots(updatedSpots);
-    setBatchVehicleType('keep');
-    setBatchLotState('keep');
-    setBatchPenaltySlot('keep');
-
-    if (safetySwitchCount > 0) {
-      toast.success(
-        `Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí (${safetySwitchCount} vị trí kích hoạt Khóa an toàn)!`
-      );
-    } else {
-      toast.success(`Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí thành công!`);
-    }
-
     try {
       if (selectedLot?.id) {
         await Promise.all(
@@ -564,15 +585,20 @@ export const ManagerLotPage: React.FC = () => {
                 ? 4
                 : 0;
             if (shouldUpdateSlotProps) {
-              await ParkingLotService.updateSlot(selectedLot.id, spot.id, {
-                slotType: spot.type === 'ev' ? 'EV' : 'Standard',
-                isNearElevator: Boolean(spot.isNearElevator),
-                isPenaltySlot: Boolean(spot.isPenaltySlot),
-                positionX: spot.positionX,
-                positionY: spot.positionY,
-                positionZ: spot.positionZ,
-                rotationY: spot.rotationY,
-              });
+              await ParkingLotService.updateSlot(
+                selectedLot.id,
+                spot.id,
+                {
+                  slotType: spot.type === 'ev' ? 'EV' : 'Standard',
+                  isNearElevator: Boolean(spot.isNearElevator),
+                  isPenaltySlot: Boolean(spot.isPenaltySlot),
+                  positionX: spot.positionX,
+                  positionY: spot.positionY,
+                  positionZ: spot.positionZ,
+                  rotationY: spot.rotationY,
+                },
+                { throwOnError: true }
+              );
             }
             if (shouldUpdateSlotStatus) {
               await ParkingSpotService.updateSlotStatus(spot.id, statusNum, spot.plateNumber, {
@@ -582,9 +608,30 @@ export const ManagerLotPage: React.FC = () => {
           })
         );
       }
+
+      setSpots(updatedSpots);
+      setPersistedSpots(updatedSpots);
+      setBatchVehicleType('keep');
+      setBatchLotState('keep');
+      setBatchPenaltySlot('keep');
+
+      if (safetySwitchCount > 0) {
+        toast.success(
+          `Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí (${safetySwitchCount} vị trí kích hoạt Khóa an toàn)!`
+        );
+      } else {
+        toast.success(`Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí thành công!`);
+      }
+
+      if (selectedLot?.id && batchPenaltySlot !== 'keep') {
+        void refreshLotPenaltyCounts(selectedLot.id);
+      }
     } catch (err) {
-      console.warn('[ManagerLotPage] Không đồng bộ được chỉnh sửa hàng loạt:', err);
-      toast.error('Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.');
+      setSpots(previousPersisted);
+      setPersistedSpots(previousPersisted);
+      toast.error(
+        toApiErrorInfo(err, 'Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.').message
+      );
     }
   };
 
@@ -598,14 +645,21 @@ export const ManagerLotPage: React.FC = () => {
 
     const statusText = newStatus === 'active' ? 'Mở cửa' : newStatus === 'closed' ? 'Đóng cửa' : 'Bảo trì';
     const backendStatus = newStatus === 'active' ? 'Open' : newStatus === 'closed' ? 'Closed' : 'Maintenance';
-    const updated = await ParkingLotService.changeLotStatus(selectedLot.id, backendStatus);
-    if (!updated) {
-      setLots((prev) => prev.map((l) => (l.id === selectedLot.id ? { ...l, status: previousStatus } : l)));
-      toast.error('Không đổi được trạng thái. Vui lòng thử lại.');
-      return;
-    }
+    try {
+      const updated = await ParkingLotService.changeLotStatus(selectedLot.id, backendStatus, undefined, {
+        throwOnError: true,
+      });
+      if (!updated) {
+        setLots((prev) => prev.map((l) => (l.id === selectedLot.id ? { ...l, status: previousStatus } : l)));
+        toast.error('Không đổi được trạng thái. Vui lòng thử lại.');
+        return;
+      }
 
-    toast.success(`Đã cập nhật trạng thái bãi đỗ thành "${statusText}".`);
+      toast.success(`Đã cập nhật trạng thái bãi đỗ thành "${statusText}".`);
+    } catch (err) {
+      setLots((prev) => prev.map((l) => (l.id === selectedLot.id ? { ...l, status: previousStatus } : l)));
+      toast.error(toApiErrorInfo(err, 'Không đổi được trạng thái. Vui lòng thử lại.').message);
+    }
   };
 
   if (isUnauthorizedLoggedIn) {
@@ -640,7 +694,7 @@ export const ManagerLotPage: React.FC = () => {
                   to={`/manager/lots/${selectedLot.id}?tab=structure`}
                   className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs"
                 >
-                  <Layers size={14} className="text-amber-500" aria-hidden="true" />
+                  <Layers size={14} className="text-[var(--status-penalty-text)]" aria-hidden="true" />
                   <span>Cấu trúc &amp; Khu phạt</span>
                 </Link>
                 <Link
@@ -669,6 +723,8 @@ export const ManagerLotPage: React.FC = () => {
                 text="Admin đã ngừng hoạt động bãi này. Liên hệ Admin để mở lại."
               />
             )}
+
+            <PenaltyAreaWarningBanner penaltySlotCount={selectedLot.penaltySlotCount} />
 
             {/* Lot Overview Strip */}
             <LotOverviewStrip
@@ -763,6 +819,10 @@ export const ManagerLotPage: React.FC = () => {
                       <span className="inline-flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-unavail)]" />
                         Vô hiệu ({floorCounts.unavailable})
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-penalty)]" />
+                        Khu phạt ({floorCounts.penalty})
                       </span>
                     </div>
 

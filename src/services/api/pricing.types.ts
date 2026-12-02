@@ -129,3 +129,14 @@ export const formatPeakLines = (lines: PeakLine[]): PeakLineRow[] => {
     amount: line.amount,
   }));
 };
+
+/** Formats a session penalty row label, e.g. "Phí phạt (×2 từ 14:30)". */
+export const formatPenaltySurchargeLabel = (penaltyStartUtc?: string | null): string => {
+  if (!penaltyStartUtc) return 'Phí phạt (×2)';
+  const time = Date.parse(penaltyStartUtc);
+  if (Number.isNaN(time)) return 'Phí phạt (×2)';
+  const vn = new Date(time + VIETNAM_OFFSET_MS);
+  const hh = String(vn.getUTCHours()).padStart(2, '0');
+  const mm = String(vn.getUTCMinutes()).padStart(2, '0');
+  return `Phí phạt (×2 từ ${hh}:${mm})`;
+};

@@ -16,6 +16,14 @@ import { useUserStore } from '@/stores/useUserStore';
 import { LayoutGridSpot } from '@/domain/entities';
 import { buildAdminSpotsLookup, resolveAdminSpot, matchesAdminSelection } from '@/utils/lotLayoutKind';
 import { useMapPanZoom } from '@/hooks/useMapPanZoom';
+import {
+  PENALTY_SLOT_BOOKING_TOOLTIP,
+  OWN_PENALTY_SLOT_TOOLTIP,
+  isSlotInList,
+  computePenaltyZoneLabels,
+  OccupiedCarGlyph,
+  PenaltyZoneLabelsOverlay,
+} from './penaltyMapUtils';
 
 // Kept here so existing imports of the lot A map keep working
 export { walkFacing } from './naviRoute';
@@ -32,6 +40,8 @@ interface ParkingSVGMapProps {
   isStaff?: boolean;
   /** Optional status overrides (e.g. from time-range availability filter) */
   slotStatusOverrides?: Record<string, string> | null;
+  /** Slot codes where the logged-in driver's own vehicle is currently parked */
+  ownParkedSlotCodes?: string[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -130,12 +140,14 @@ FloorStaticOverlay.displayName = 'FloorStaticOverlay';
 // ─────────────────────────────────────────────────────────────────────────────
 interface ParkingSlotItemProps {
   slot: any;
-  liveData?: { status: string; plate?: string | null };
+  liveData?: { status: string; plate?: string | null; isPenaltySlot?: boolean; isPenaltyZone?: boolean };
   adminSpot?: LayoutGridSpot;
   isSelected: boolean;
   isBatchSelected?: boolean;
   isHovered: boolean;
   isEditable?: boolean;
+  isDriverMode?: boolean;
+  isOwnParkedCar?: boolean;
   onSelect: (slot: any) => void;
   onHover: (id: string) => void;
   onLeave: (id: string) => void;
@@ -149,6 +161,8 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   isBatchSelected = false,
   isHovered,
   isEditable = false,
+  isDriverMode = false,
+  isOwnParkedCar = false,
   onSelect,
   onHover,
   onLeave,
@@ -161,8 +175,10 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
     strokeDasharray,
     textColor,
     filter,
+    isOccupied,
     isMaintenance,
     isUnavailable,
+    isPenalty,
     isGhostUnavailable,
     isPending,
   } = getSlotVisuals(adminSpot || slot, {
@@ -170,6 +186,7 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
     isHovered,
     isBatchSelected,
     isAdmin: Boolean(adminSpot || isEditable),
+    isOwnParkedCar: isOwnParkedCar && Boolean(liveData?.isPenaltySlot || liveData?.isPenaltyZone || adminSpot?.isPenaltySlot || adminSpot?.isPenaltyZone || slot?.isPenaltySlot || slot?.isPenaltyZone),
     liveData,
   });
 
@@ -187,7 +204,17 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   const displayTop = cleanRowCode || cleanId.replace(/[0-9]/g, '');
   const isVerticalSlot = Math.abs(Math.cos(slot.rotationY)) > 0.5;
   const isDeactivatedForUser = isGhostUnavailable || (isUnavailable && !isEditable);
-  const isBlockedForUser = !isEditable && (isMaintenance || isUnavailable);
+  const isPenaltyBlockedForDriver = isDriverMode && isPenalty;
+  const isBlockedForUser = (!isEditable && (isMaintenance || isUnavailable)) || isPenaltyBlockedForDriver;
+  const isOwnPenaltyCar = isPenalty && isOwnParkedCar;
+  const slotTitle = isOwnPenaltyCar
+    ? OWN_PENALTY_SLOT_TOOLTIP
+    : isPenaltyBlockedForDriver
+      ? PENALTY_SLOT_BOOKING_TOOLTIP
+      : isPenalty
+        ? `${cleanId} • Khu phạt`
+        : cleanId;
+  const slotAriaLabel = `Ô ${cleanId}${isPenalty ? ', Khu phạt' : ''}, ${slotStatusLabel(adminSpot?.status ?? liveData?.status ?? slot.status)}${isPenaltyBlockedForDriver ? ', không đặt được' : ''}${isOwnPenaltyCar ? ', xe của bạn đang đỗ tại đây' : ''}`;
 
   return (
     <g
@@ -195,12 +222,14 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
       data-parking-slot="true"
       data-slot-id={cleanId}
       data-slot-status={isDeactivatedForUser ? 'unavailable' : undefined}
+      data-penalty-slot={isPenalty ? 'true' : undefined}
+      data-own-penalty-slot={isOwnPenaltyCar ? 'true' : undefined}
       role={isDeactivatedForUser ? undefined : 'button'}
       aria-pressed={isDeactivatedForUser ? undefined : isSelected}
       aria-hidden={isDeactivatedForUser || undefined}
       tabIndex={isDeactivatedForUser ? undefined : isBlockedForUser ? -1 : 0}
       aria-disabled={isDeactivatedForUser ? undefined : isBlockedForUser || undefined}
-      aria-label={isDeactivatedForUser ? undefined : `Ô ${cleanId}, ${slotStatusLabel(adminSpot?.status ?? liveData?.status ?? slot.status)}`}
+      aria-label={isDeactivatedForUser ? undefined : slotAriaLabel}
       className={
         isDeactivatedForUser
           ? 'pointer-events-none select-none outline-none'
@@ -218,7 +247,7 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
           : (e) => {
               e.stopPropagation();
               if (isBlockedForUser) return;
-              onSelect(isEditable && adminSpot ? adminSpot : { ...slot, id: cleanId });
+              onSelect(isEditable && adminSpot ? adminSpot : { ...slot, id: cleanId, isPenaltySlot: isPenalty });
             }
       }
       onKeyDown={
@@ -228,11 +257,24 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
               if (isBlockedForUser || (e.key !== 'Enter' && e.key !== ' ')) return;
               e.preventDefault();
               e.stopPropagation();
-              onSelect(isEditable && adminSpot ? adminSpot : { ...slot, id: cleanId });
+              onSelect(isEditable && adminSpot ? adminSpot : { ...slot, id: cleanId, isPenaltySlot: isPenalty });
             }
       }
     >
-      {!isDeactivatedForUser && <title>{cleanId}</title>}
+      {!isDeactivatedForUser && <title>{slotTitle}</title>}
+      {!isDeactivatedForUser && isOwnPenaltyCar && (
+        <rect
+          x={-w / 2 - 0.2}
+          y={-h / 2 - 0.2}
+          width={w + 0.4}
+          height={h + 0.4}
+          fill="none"
+          stroke="var(--slot-selected-stroke)"
+          rx="0.42"
+          className="slot-own-penalty-pulse"
+          pointerEvents="none"
+        />
+      )}
       <rect
         x={-w / 2}
         y={-h / 2}
@@ -245,6 +287,9 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
         strokeDasharray={strokeDasharray}
         rx="0.3"
       />
+      {!isDeactivatedForUser && isPenalty && isOccupied && (
+        <OccupiedCarGlyph cx={0} cy={0} w={w} h={h} />
+      )}
       {!isDeactivatedForUser && isPending && (
         <g>
           <circle cx={w / 2 - 0.35} cy={-h / 2 + 0.35} r="0.25" fill="#f59e0b" stroke="#ffffff" strokeWidth="0.06" />
@@ -292,6 +337,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   isEditable = false,
   isStaff = false,
   slotStatusOverrides = null,
+  ownParkedSlotCodes = [],
 }) => {
   // 1. Nguồn dữ liệu slot đồng bộ 100% với mô hình 3D
   const allSlots = useMemo(() => generateBuildingSlots(), []);
@@ -304,7 +350,9 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
   }, [allSlots, activeFloorIndex]);
 
   // 3. Trạng thái thực tế tải từ Database API
-  const [liveSlotsMap, setLiveSlotsMap] = useState<Record<string, { status: string; plate?: string | null }>>({});
+  const [liveSlotsMap, setLiveSlotsMap] = useState<
+    Record<string, { status: string; plate?: string | null; isPenaltySlot?: boolean; isPenaltyZone?: boolean }>
+  >({});
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
   const [hoveredSlotId, setHoveredSlotId] = useState<string | null>(null);
   const [suppressedHoverId, setSuppressedHoverId] = useState<string | null>(null);
@@ -392,21 +440,36 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
       if (!isSlotEventForLot(updatedSlot, lotId)) return;
       const statusStr = normalizeSlotStatus(updatedSlot.status);
       const clean = updatedSlot.slotCode.includes('-') ? updatedSlot.slotCode.split('-')[1] : updatedSlot.slotCode;
-      const info = {
-        status: statusStr,
-        plate: updatedSlot.currentPlateNumber,
-      };
-      setLiveSlotsMap((prev) => ({
-        ...prev,
-        [updatedSlot.slotCode]: info,
-        [clean]: info,
-      }));
+      setLiveSlotsMap((prev) => {
+        const prevEntry = prev[updatedSlot.slotCode] || prev[clean];
+        const nextPenaltySlot =
+          updatedSlot.isPenaltySlot !== undefined || updatedSlot.isPenaltyZone !== undefined
+            ? Boolean(updatedSlot.isPenaltySlot || updatedSlot.isPenaltyZone)
+            : prevEntry?.isPenaltySlot;
+        const nextPenaltyZone =
+          updatedSlot.isPenaltyZone !== undefined ? Boolean(updatedSlot.isPenaltyZone) : prevEntry?.isPenaltyZone;
+        const info = {
+          status: statusStr,
+          plate: updatedSlot.currentPlateNumber,
+          ...(nextPenaltySlot !== undefined ? { isPenaltySlot: nextPenaltySlot } : {}),
+          ...(nextPenaltyZone !== undefined ? { isPenaltyZone: nextPenaltyZone } : {}),
+        };
+        return {
+          ...prev,
+          [updatedSlot.slotCode]: info,
+          [clean]: info,
+        };
+      });
     });
 
     return () => {
       unsub();
     };
   }, [lotId]);
+
+  const userRole = useUserStore((s) => s.role);
+  const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
+  const isDriverMode = !isEditable && !isEffectiveStaff;
 
   // Trạng thái Zoom & Pan tối ưu qua DOM compositor
   const {
@@ -446,11 +509,14 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
       const base = liveSlotsMap[cleanId] || liveSlotsMap[slot.id];
       const live = resolveEffectiveSlotData(base, slotStatusOverrides, cleanId, activeFloorIndex);
       const effStatus = live ? live.status : (slot.status || 'available');
+      const isPenalty = Boolean(live?.isPenaltySlot || live?.isPenaltyZone || slot?.isPenaltySlot || slot?.isPenaltyZone);
       if (!isEditable && effStatus === 'unavailable') return;
+      if (isDriverMode && isPenalty) return;
       const eff = {
         ...slot,
         id: cleanId,
         status: effStatus,
+        isPenaltySlot: isPenalty,
         vehicle: live?.plate
           ? { ...(slot.vehicle || {}), plate: live.plate }
           : effStatus === 'available'
@@ -459,7 +525,7 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
       };
       onSlotSelect?.(eff);
     }
-  }, [activeSelectedId, activeFloorIndex, handleClearSelection, isEditable, liveSlotsMap, slotStatusOverrides, onSlotSelect, spots, shouldIgnoreDragClick]);
+  }, [activeSelectedId, activeFloorIndex, handleClearSelection, isDriverMode, isEditable, liveSlotsMap, slotStatusOverrides, onSlotSelect, spots, shouldIgnoreDragClick]);
 
   // Xử lý hover vào slot
   const handleHover = useCallback((id: string) => {
@@ -480,13 +546,42 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
 
   const svgRef = useRef<SVGSVGElement>(null);
   const guidePathRef = useRef<SVGPathElement>(null);
-  const userRole = useUserStore((s) => s.role);
-  const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   const guideTarget = floorSlots.find((s: any) => {
     const eff = resolveEffectiveSlotData(liveSlotsMap[s.id], slotStatusOverrides, s.id, activeFloorIndex);
     return s.id === activeSelectedId && (eff?.status ?? s.status) === 'available';
   });
   const shouldShowNavi = !isEffectiveStaff && !isEditable && Boolean(guideTarget);
+
+  const penaltyZoneBoxes = useMemo(() => {
+    const items: Array<{ x: number; y: number; w: number; h: number; groupKey: string }> = [];
+    for (const slot of floorSlots) {
+      const cleanId = (slot.id && slot.id.includes('-') ? slot.id.split('-')[1] : slot.id) || `${slot.rowCode}${String(slot.col).padStart(2, '0')}`;
+      const adminSpot = resolveAdminSpot(adminSpotsMap, slot.id, cleanId);
+      const live = liveSlotsMap[slot.id] || liveSlotsMap[cleanId];
+      const isPenalty = Boolean(
+        adminSpot?.isPenaltySlot ||
+          adminSpot?.isPenaltyZone ||
+          live?.isPenaltySlot ||
+          live?.isPenaltyZone ||
+          slot?.isPenaltySlot ||
+          slot?.isPenaltyZone
+      );
+      if (!isPenalty) continue;
+      const isRotated90 = Math.abs(Math.sin(slot.rotationY || 0)) > 0.5;
+      const rawW = (slot.width || 2.5) - 0.1;
+      const rawH = (slot.length || 5.0) - 0.1;
+      const effW = isRotated90 ? rawH : rawW;
+      const effH = isRotated90 ? rawW : rawH;
+      items.push({
+        x: slot.position.x - effW / 2,
+        y: slot.position.z - effH / 2,
+        w: effW,
+        h: effH,
+        groupKey: String(adminSpot?.zoneCode || slot.zoneCode || slot.rowCode || 'penalty'),
+      });
+    }
+    return computePenaltyZoneLabels(items);
+  }, [floorSlots, adminSpotsMap, liveSlotsMap]);
 
   const handleEmptyCanvasClick = useCallback(() => {
     if (shouldIgnoreDragClick()) return;
@@ -597,22 +692,27 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
           {floorSlots.map((slot: any) => {
             const cleanId = (slot.id && slot.id.includes('-') ? slot.id.split('-')[1] : slot.id) || `${slot.rowCode}${String(slot.col).padStart(2, '0')}`;
             const adminSpot = resolveAdminSpot(adminSpotsMap, slot.id, cleanId);
+            const isOwnParkedCar = isSlotInList(cleanId, ownParkedSlotCodes, activeFloorIndex);
             return (
               <ParkingSlotItem
                 key={slot.id}
                 slot={slot}
-                liveData={resolveEffectiveSlotData(liveSlotsMap[slot.id], slotStatusOverrides, slot.id, activeFloorIndex)}
+                liveData={resolveEffectiveSlotData(liveSlotsMap[slot.id] || liveSlotsMap[cleanId], slotStatusOverrides, slot.id, activeFloorIndex)}
                 adminSpot={adminSpot}
                 isSelected={matchesAdminSelection(activeSelectedId, slot.id, cleanId, adminSpot)}
                 isBatchSelected={matchesAdminSelection(batchSelectedSpotIds, slot.id, cleanId, adminSpot)}
                 isHovered={hoveredSlotId === slot.id && suppressedHoverId !== slot.id}
                 isEditable={isEditable}
+                isDriverMode={isDriverMode}
+                isOwnParkedCar={isOwnParkedCar}
                 onSelect={handleSlotClick}
                 onHover={handleHover}
                 onLeave={handleLeave}
               />
             );
           })}
+
+          <PenaltyZoneLabelsOverlay boxes={penaltyZoneBoxes} />
 
           {shouldShowNavi && guideTarget && (
             <NaviGuide route={buildGuideRoute(activeFloorIndex, guideTarget)} slotLength={guideTarget.length} pathRef={guidePathRef} slotLabel={guideTarget.id} />
