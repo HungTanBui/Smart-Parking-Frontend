@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { ChevronRight, ShieldAlert } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { todayVnDate } from '@/utils/dateTime';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
+import { useMyActiveParkingSessions } from '@/hooks/useMyActiveParkingSessions';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { WrongSlotRelocationPanel } from '@/components/staff/WrongSlotRelocationPanel';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
@@ -93,7 +94,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isLoggedIn, role, assignedLots } = useUserStore();
+  const { isLoggedIn, role, assignedLots, accessToken } = useUserStore();
   const activeLotId = useParkingLotStore((s) => s.activeLotId);
   const setActiveLot = useParkingLotStore((s) => s.setActiveLot);
   const setRememberedLotPath = useParkingLotStore((s) => s.setRememberedLotPath);
@@ -158,6 +159,35 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
   const [lotPricing, setLotPricing] = useState<LotPricingPolicy | null | undefined>(undefined);
   const [physicalSlots, setPhysicalSlots] = useState<ParkingSlotApiDto[]>([]);
   const [floorNumberById, setFloorNumberById] = useState<Record<string, number>>({});
+  const myActiveSessions = useMyActiveParkingSessions(
+    Boolean(isLoggedIn && !isStaff && accessToken),
+    accessToken
+  );
+
+  const ownParkedSlotCodes = useMemo(() => {
+    if (!myActiveSessions || myActiveSessions.length === 0) return [];
+    const lotCandidates = [
+      facilityInfo?.id,
+      facilityInfo?.code,
+      lotId,
+      initialRouteLotCode,
+    ]
+      .filter((v): v is string => Boolean(v))
+      .map((v) => v.trim().toLowerCase());
+    const facilityNameLower = facilityInfo?.name?.trim().toLowerCase();
+
+    return myActiveSessions
+      .filter((session) => {
+        const sLot = session.lotId?.trim().toLowerCase();
+        const sName = session.lotName?.trim().toLowerCase();
+        return (
+          (sLot && lotCandidates.includes(sLot)) ||
+          (facilityNameLower && sName && sName === facilityNameLower)
+        );
+      })
+      .map((session) => session.slotCode)
+      .filter((code): code is string => Boolean(code && code.trim()));
+  }, [myActiveSessions, facilityInfo?.id, facilityInfo?.code, facilityInfo?.name, lotId, initialRouteLotCode]);
 
   const isDiagonal =
     lotId === 'lot-diagonal' ||
@@ -1287,6 +1317,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               theme={theme}
               isStaff={isStaff}
               slotStatusOverrides={effectiveSlotStatusOverrides}
+              ownParkedSlotCodes={ownParkedSlotCodes}
               className="w-full h-full"
               onSlotSelect={(slot, kind) => {
                 if (!slot) {
@@ -1294,6 +1325,22 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   return;
                 }
                 if (slot.status === 'unavailable') {
+                  return;
+                }
+
+                const selectedFloor = slot.floorIndex ?? currentFloor ?? 0;
+                const cleanSelected = cleanSlotCode(slot.id || '');
+                const resolvedBackendId = resolvePhysicalSlotIdFrom(physicalSlots, cleanSelected, selectedFloor);
+                const matchedPhysical = resolvedBackendId
+                  ? physicalSlots.find((ps) => ps.id === resolvedBackendId)
+                  : physicalSlots.find((ps) => slotCodeMatchesTarget(ps.slotCode, cleanSelected, selectedFloor));
+                const isSlotPenalty = Boolean(
+                  slot.isPenaltySlot ||
+                    slot.isPenaltyZone ||
+                    matchedPhysical?.isPenaltySlot ||
+                    matchedPhysical?.isPenaltyZone
+                );
+                if (!isStaff && isSlotPenalty) {
                   return;
                 }
 
@@ -1326,6 +1373,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                     zone: rowLabel,
                     pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
                     isNearElevator: slot.col <= 4,
+                    isPenaltySlot: isSlotPenalty,
                     status: eff?.status ?? slot.status,
                     vehicle: eff?.status === 'available' ? null : slot.vehicle,
                   });
@@ -1342,6 +1390,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                     zone: slot.zoneName || `Zone ${slot.zoneCode || ''}`,
                     pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
                     isNearElevator: false,
+                    isPenaltySlot: isSlotPenalty,
                     status: slot.status,
                     vehicle: slot.vehicle,
                   });
@@ -1364,6 +1413,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                     zone: rowLabel,
                     pricePer90Min: slot.isEV ? '25.000 đ' : '20.000 đ',
                     isNearElevator: slot.col <= 4 || ((slot.rowCode === 'A' || slot.zoneCode === 'I') && Math.abs(slot.position?.x ?? 0) < 8),
+                    isPenaltySlot: isSlotPenalty,
                     status: slot.status,
                     vehicle: slot.vehicle,
                   });
@@ -1386,6 +1436,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                     zone: cleanZone,
                     pricePer90Min: slot.isEV ? '35.000 đ' : '30.000 đ',
                     isNearElevator: false,
+                    isPenaltySlot: isSlotPenalty,
                     status: slot.status,
                     vehicle: slot.vehicle,
                   });
@@ -1409,6 +1460,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
                   zone: rowLabel,
                   pricePer90Min: '30.000 đ',
                   isNearElevator: slot.col <= 4,
+                  isPenaltySlot: isSlotPenalty,
                   status: slot.status,
                   vehicle: slot.vehicle,
                 });

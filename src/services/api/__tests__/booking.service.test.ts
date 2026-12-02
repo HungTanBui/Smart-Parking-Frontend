@@ -2214,4 +2214,100 @@ import { bookingApiClient, parkingApiClient } from '../apiClient';
         expect(getSpy.mock.calls[0][0]).toBe('/reservations/lookup?lotId=lot-1');
       });
     });
+
+    describe('Booking extension endpoints', () => {
+      it('requests extend quote with AbortSignal and throws server message on failure', async () => {
+        const controller = new AbortController();
+        const getSpy = vi.spyOn(bookingApiClient, 'get').mockResolvedValueOnce({
+          success: true,
+          message: 'OK',
+          data: {
+            reservationId: 'res-1',
+            currentEndTime: '2026-12-02T05:00:00Z',
+            newEndTime: '2026-12-02T06:00:00Z',
+            extraMinutes: 60,
+            amountVnd: 20000,
+            available: true,
+            reason: null,
+          },
+        });
+
+        const quote = await bookingService.getExtendQuote('res/1', '2026-12-02T06:00:00Z', controller.signal);
+        expect(getSpy).toHaveBeenCalledWith(
+          '/reservations/res%2F1/extend-quote?newEndTime=2026-12-02T06%3A00%3A00Z',
+          { signal: controller.signal }
+        );
+        expect(quote.available).toBe(true);
+        expect(quote.amountVnd).toBe(20000);
+
+        getSpy.mockResolvedValueOnce({ success: false, message: 'Không thể gia hạn.', data: undefined } as any);
+        await expect(bookingService.getExtendQuote('res-1', '2026-12-02T06:00:00Z')).rejects.toThrow(
+          'Không thể gia hạn.'
+        );
+      });
+
+      it('posts booking extension request and confirms extension payment', async () => {
+        const postSpy = vi
+          .spyOn(bookingApiClient, 'post')
+          .mockResolvedValueOnce({
+            success: true,
+            message: 'OK',
+            data: {
+              id: 'ext-1',
+              reservationId: 'res-1',
+              oldEndTime: '2026-12-02T05:00:00Z',
+              newEndTime: '2026-12-02T06:00:00Z',
+              amountVnd: 20000,
+              payNow: true,
+              status: 'AwaitingPayment',
+            },
+          })
+          .mockResolvedValueOnce({
+            success: true,
+            message: 'Paid',
+            data: {
+              id: 'ext-1',
+              reservationId: 'res-1',
+              oldEndTime: '2026-12-02T05:00:00Z',
+              newEndTime: '2026-12-02T06:00:00Z',
+              amountVnd: 20000,
+              payNow: true,
+              status: 'Paid',
+            },
+          });
+
+        const ext = await bookingService.extendBooking('res/1', {
+          newEndTime: '2026-12-02T06:00:00Z',
+          payNow: true,
+        });
+        expect(postSpy).toHaveBeenNthCalledWith(1, '/reservations/res%2F1/extend', {
+          newEndTime: '2026-12-02T06:00:00Z',
+          payNow: true,
+        });
+        expect(ext.status).toBe('AwaitingPayment');
+
+        const confirmed = await bookingService.confirmExtensionPayment('res/1', 'ext/1');
+        expect(postSpy).toHaveBeenNthCalledWith(
+          2,
+          '/reservations/res%2F1/extensions/ext%2F1/confirm-payment'
+        );
+        expect(confirmed.status).toBe('Paid');
+      });
+
+      it('throws server message when extendBooking or confirmExtensionPayment fails', async () => {
+        const postSpy = vi
+          .spyOn(bookingApiClient, 'post')
+          .mockResolvedValueOnce({ success: false, message: 'Trùng lịch đặt kế tiếp.' } as any)
+          .mockResolvedValueOnce({ success: false, message: 'Chưa thanh toán ví.' } as any);
+
+        await expect(
+          bookingService.extendBooking('res-1', { newEndTime: '2026-12-02T06:00:00Z', payNow: false })
+        ).rejects.toThrow('Trùng lịch đặt kế tiếp.');
+
+        await expect(bookingService.confirmExtensionPayment('res-1', 'ext-1')).rejects.toThrow(
+          'Chưa thanh toán ví.'
+        );
+        expect(postSpy).toHaveBeenCalledTimes(2);
+      });
+    });
   });

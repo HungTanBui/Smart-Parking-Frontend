@@ -5,6 +5,8 @@ import {
   checkinService,
   type SlotViolationRecord,
 } from '@/services/api/checkin.service';
+import { useNotificationStore } from '@/stores/useNotificationStore';
+import { formatVnDateTime } from '@/utils/dateTime';
 
 export interface WrongSlotRelocationPanelProps {
   lotId: string;
@@ -34,6 +36,16 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
 
   useEffect(() => {
     loadPending();
+  }, [loadPending]);
+
+  useEffect(() => {
+    return useNotificationStore.subscribe((state, prev) => {
+      const pushed = state.lastReceived;
+      if (!pushed || pushed === prev.lastReceived) return;
+      if (pushed.category === 'Violation') {
+        void loadPending();
+      }
+    });
   }, [loadPending]);
 
   const openModal = () => {
@@ -107,6 +119,17 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
 
   return (
     <>
+      {pendingList.length > 0 && (
+        <div
+          role="alert"
+          data-testid="relocation-alert-banner"
+          className="px-4 py-2 bg-[var(--status-error-bg)] border-b border-[var(--status-error-border)] text-[var(--danger-text)] flex items-center gap-2 text-xs font-bold"
+        >
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          <span>{pendingList.length} xe cần dời sang khu vực phạt</span>
+        </div>
+      )}
+
       <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-main)] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
           <button
@@ -124,46 +147,75 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
 
           {pendingList.length > 0 && (
             <span className="text-[var(--text-muted)] font-medium">
-              Đang chờ di dời: <strong className="text-[var(--text-main)]">{pendingList.length}</strong> xe
+              Đang chờ di dời: <strong className="text-[var(--text-main)] tabular-nums">{pendingList.length}</strong> xe
             </span>
           )}
         </div>
 
         {pendingList.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            {pendingList.map((item) => (
-              <div
-                key={item.id}
-                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-main)]"
-              >
-                <span className="font-bold text-[var(--text-main)]">{item.licensePlate}</span>
-                <span className="text-[var(--text-muted)]">
-                  sai tại <strong>{item.misplacedSlotCode}</strong>
-                </span>
-                <ArrowRight className="size-3 text-amber-500" />
-                <span className="font-bold text-amber-600 dark:text-amber-400">
-                  Ô phạt {item.targetPenaltySlotCode}
-                </span>
-                <button
-                  type="button"
-                  disabled={actingId === item.id}
-                  onClick={() => handleConfirmRelocation(item)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-50 cursor-pointer"
+            {pendingList.map((item) => {
+              const isOverstay = item.type === 'Overstay';
+              const slotOrigin = item.originalSlotCode || item.misplacedSlotCode;
+              const showMisplacedNote =
+                !isOverstay &&
+                Boolean(item.misplacedSlotCode) &&
+                item.misplacedSlotCode !== item.originalSlotCode;
+
+              return (
+                <div
+                  key={item.id}
+                  className="inline-flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--status-error-border)]"
                 >
-                  <CheckCircle2 className="size-3" />
-                  <span>Đã di dời</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={actingId === item.id}
-                  onClick={() => handleCancelReport(item)}
-                  title="Hủy báo cáo"
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 disabled:opacity-50 cursor-pointer"
-                >
-                  <XCircle className="size-3.5" />
-                </button>
-              </div>
-            ))}
+                  {isOverstay ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-red-600 text-white">
+                      Quá giờ
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--status-res)] text-white">
+                      Đỗ sai chỗ
+                    </span>
+                  )}
+                  <span className="font-bold text-[var(--text-main)] tabular-nums">
+                    {item.licensePlate}
+                  </span>
+                  <span className="text-[var(--text-main)] font-medium tabular-nums">
+                    {slotOrigin}
+                    {showMisplacedNote && (
+                      <span className="text-[var(--text-muted)]">
+                        {' '}(đỗ tại {item.misplacedSlotCode})
+                      </span>
+                    )}
+                  </span>
+                  <ArrowRight className="size-3 text-[var(--danger-text)] shrink-0" aria-hidden="true" />
+                  <span className="font-bold text-[var(--danger-text)] tabular-nums">
+                    Ô phạt {item.targetPenaltySlotCode}
+                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                    {formatVnDateTime(item.reportedAtUtc, { showSeconds: false })} · {item.reportedByStaffName || 'Nhân viên'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={actingId === item.id}
+                    onClick={() => handleConfirmRelocation(item)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle2 className="size-3" />
+                    <span>Đã di dời</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actingId === item.id}
+                    onClick={() => handleCancelReport(item)}
+                    aria-label="Hủy báo cáo"
+                    title="Hủy báo cáo"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[var(--text-muted)] hover:text-[var(--danger-text)] hover:bg-[var(--status-error-bg)] disabled:opacity-50 cursor-pointer"
+                  >
+                    <XCircle className="size-3.5" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

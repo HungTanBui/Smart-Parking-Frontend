@@ -189,6 +189,8 @@
   --staff-exit-lane-bg: #991B1B;
   --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
   --status-unavail: #475569;
+  --status-penalty: #A78BFA;
+  --status-penalty-text: #C4B5FD;
   /* Readable error text on the surfaces (>= 4.5:1), status-occ is too light for small text on white */
   --danger-text: #FB7185;
 
@@ -200,6 +202,7 @@
   --slot-unavail-fill: #475569;
   --slot-unavail-text: #F8FAFC;
   --slot-unavail-stroke: #94A3B8;
+  --slot-penalty-text: #F5F3FF;
   --slot-selected-stroke: #FACC15;
   --slot-hover-stroke: #38BDF8;
   --slot-pending-stroke: #F59E0B;
@@ -285,6 +288,8 @@
   --status-res-text: #B45309;
   --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
   --status-unavail: #475569;
+  --status-penalty: #7C3AED;
+  --status-penalty-text: #6D28D9;
   /* Readable error text on the surfaces (>= 4.5:1), status-occ is too light for small text on white */
   --danger-text: #BE123C;
 
@@ -296,6 +301,7 @@
   --slot-unavail-fill: #475569;
   --slot-unavail-text: #F8FAFC;
   --slot-unavail-stroke: #94A3B8;
+  --slot-penalty-text: #4C1D95;
   --slot-selected-stroke: #FACC15;
   --slot-hover-stroke: #38BDF8;
   --slot-pending-stroke: #F59E0B;
@@ -319,15 +325,19 @@
 .slot-status-palette {
   --status-avail: #10B981;
   --status-res: #F59E0B;
+  --status-penalty: #A78BFA;
   --status-avail-text: #10B981;
   --status-res-text: #F59E0B;
+  --status-penalty-text: #C4B5FD;
 }
 
 [data-theme="light"] .slot-status-palette {
   --status-avail: #10B981;
   --status-res: #F59E0B;
+  --status-penalty: #7C3AED;
   --status-avail-text: #047857;
   --status-res-text: #B45309;
+  --status-penalty-text: #6D28D9;
 }
 
 /* Đậm hóa màu button xanh lá ở Dark Mode mà vẫn giữ chữ/icon xanh rõ trên nền tối */
@@ -742,12 +752,28 @@ html {
   transform: translateY(0) scale(0.97);
 }
 
+@keyframes ownPenaltySlotPulse {
+  0%, 100% {
+    stroke-opacity: 1;
+    stroke-width: 0.48;
+  }
+  50% {
+    stroke-opacity: 0.35;
+    stroke-width: 0.85;
+  }
+}
+
+.slot-own-penalty-pulse {
+  animation: ownPenaltySlotPulse 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bounce-subtle,
   .animate-pbot-float,
   .animate-pbot-hop,
   .animate-pbot-wiggle,
-  .animate-magnifier-blink {
+  .animate-magnifier-blink,
+  .slot-own-penalty-pulse {
     animation: none;
   }
 

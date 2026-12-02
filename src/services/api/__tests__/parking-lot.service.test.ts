@@ -606,6 +606,13 @@ describe('ParkingLotService', () => {
       expect(await ParkingLotService.bulkCreateSlots('lot-1', 'z-1', {} as any)).toBeNull();
       expect(await ParkingLotService.updateSlot('lot-1', 's-1', {} as any)).toBeNull();
       expect(await ParkingLotService.deleteSlot('lot-1', 's-1')).toBe(false);
+
+      await expect(
+        ParkingLotService.changeLotStatus('lot-1', 'Open', undefined, { throwOnError: true })
+      ).rejects.toThrow('fail');
+      await expect(
+        ParkingLotService.updateSlot('lot-1', 's-1', {} as any, { throwOnError: true })
+      ).rejects.toThrow('fail');
     });
   });
 

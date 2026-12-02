@@ -1,6 +1,11 @@
 import { extractSlotFloorNumber, normalizeBookingSlotCode } from '@/services/api/booking.service';
 
-export type LiveSlotSnapshot = { status: string; plate?: string | null };
+export type LiveSlotSnapshot = {
+  status: string;
+  plate?: string | null;
+  isPenaltySlot?: boolean;
+  isPenaltyZone?: boolean;
+};
 
 export function isPhysicalSlotBlocked(status?: string): boolean {
   return status === 'occupied' || status === 'maintenance' || status === 'unavailable';
@@ -65,16 +70,24 @@ export function resolveEffectiveSlotData(
 
   if (!overrideStatus) return baseLive;
 
+  const penaltyFields = baseLive
+    ? {
+        ...(baseLive.isPenaltySlot !== undefined ? { isPenaltySlot: baseLive.isPenaltySlot } : {}),
+        ...(baseLive.isPenaltyZone !== undefined ? { isPenaltyZone: baseLive.isPenaltyZone } : {}),
+      }
+    : {};
+
   if (overrideStatus === 'reserved_if_available') {
     if (baseLive?.status && baseLive.status !== 'available') {
       return baseLive;
     }
-    return { status: 'reserved', plate: null };
+    return { status: 'reserved', plate: null, ...penaltyFields };
   }
 
   return {
     status: overrideStatus,
     // Hide occupied plate when previewing future time-range availability
     plate: overrideStatus === 'available' || overrideStatus === 'reserved' ? null : baseLive?.plate,
+    ...penaltyFields,
   };
 }

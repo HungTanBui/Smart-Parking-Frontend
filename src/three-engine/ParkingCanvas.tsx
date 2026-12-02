@@ -23,6 +23,10 @@ interface ParkingCanvasProps {
   slotStatusOverrides?: Record<string, string> | null;
   /** True inside Manager layout editor where deactivated slots remain interactive. */
   isEditable?: boolean;
+  /** True when viewed by staff/manager (allows clicking penalty slots). */
+  isStaff?: boolean;
+  /** Slot codes where the logged-in driver's own vehicle is parked. */
+  ownParkedSlotCodes?: string[];
 }
 
 const lotJsonConfigCache: Record<string, any> = {};
@@ -41,6 +45,8 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   showSlotStatusColors = false,
   slotStatusOverrides = null,
   isEditable = false,
+  isStaff = false,
+  ownParkedSlotCodes = [],
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
@@ -125,6 +131,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             theme,
             ui,
             lotId: lotId || 'lot-diagonal',
+            ownParkedSlotCodes,
           });
           viewerRef.current = viewer;
         } catch (err) {
@@ -156,6 +163,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             theme,
             ui,
             lotId: lotId || 'lot-outdoor',
+            ownParkedSlotCodes,
           });
           viewerRef.current = viewer;
         } catch (err) {
@@ -183,6 +191,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             theme,
             ui,
             lotId: lotId || 'lot-underground',
+            ownParkedSlotCodes,
           });
           viewerRef.current = viewer;
 
@@ -238,6 +247,8 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             if (apiSlot) {
               const statusStr = normalizeSlotStatus(apiSlot.status);
               slot.status = statusStr;
+              slot.isPenaltySlot = Boolean(apiSlot.isPenaltySlot || apiSlot.isPenaltyZone);
+              slot.isPenaltyZone = Boolean(apiSlot.isPenaltyZone);
               const slotTypeStr = normalizeSlotType(apiSlot.slotType);
               slot.isEV = slotTypeStr === 'ev' || Boolean((apiSlot as any).isEV);
               if (statusStr === 'occupied') {
@@ -268,6 +279,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           lotId,
           buildingConfig: lotJsonConfig,
           slots,
+          ownParkedSlotCodes,
         });
         viewerRef.current = viewer;
 
@@ -342,6 +354,24 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       bus.emit('ui:allow-unavailable', Boolean(isEditable));
     }
   }, [isEditable, isLoading]);
+
+  // Allow selecting penalty slots for staff/manager, block for drivers
+  useEffect(() => {
+    if (!isLoading) {
+      const allowPenalty = Boolean(isEditable || isStaff);
+      if (viewerRef.current?.raycastSystem) {
+        viewerRef.current.raycastSystem.allowPenalty = allowPenalty;
+      }
+      bus.emit('ui:allow-penalty', allowPenalty);
+    }
+  }, [isEditable, isStaff, isLoading]);
+
+  // Highlight driver's own parked car when sitting on a penalty slot
+  useEffect(() => {
+    if (!isLoading) {
+      bus.emit('ui:own-parked-slots', ownParkedSlotCodes);
+    }
+  }, [ownParkedSlotCodes, isLoading]);
 
   // Pause/resume 3D render loop when switching between 3D and 2D view
   useEffect(() => {

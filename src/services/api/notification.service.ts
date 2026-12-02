@@ -5,7 +5,7 @@ export const NOTIFICATION_API_URL = import.meta.env.VITE_NOTIFICATION_API_URL ||
 
 const notificationApi = createApiClient(NOTIFICATION_API_URL);
 
-export type NotificationCategory = 'Booking' | 'Payment' | 'Session';
+export type NotificationCategory = 'Booking' | 'Payment' | 'Session' | 'Violation';
 
 export interface NotificationDto {
   id: string;

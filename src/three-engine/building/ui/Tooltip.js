@@ -27,15 +27,20 @@ export class Tooltip {
   show(slot, x, y) {
     if (!slot) return;
 
-    this.el.textContent = slot.id;
+    if (slot.isPenaltyBlocked) {
+      this.el.textContent = `${slot.id} · Ô thuộc khu vực phạt, không đặt được`;
+    } else if (slot.isPenaltySlot || slot.isPenaltyZone) {
+      this.el.textContent = `${slot.id} · Khu phạt`;
+    } else {
+      this.el.textContent = slot.id;
+    }
 
     // Position tooltip offset from cursor
     const pad = 12;
     let left = x + pad;
     let top = y + pad;
 
-    // Compact dimensions for slot name only
-    const width = 80;
+    const width = slot.isPenaltyBlocked ? 260 : slot.isPenaltySlot || slot.isPenaltyZone ? 150 : 80;
     const height = 28;
     if (left + width > window.innerWidth) {
       left = x - width - pad;

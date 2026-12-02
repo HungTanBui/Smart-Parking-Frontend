@@ -155,14 +155,15 @@ describe('BookingHistoryView status-based actions and modals', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('shows QR and Invoice actions (without Extend or Huỷ vé) for active booking and opens QR dialog', async () => {
+  it('shows QR, Invoice and Extend actions (without Huỷ vé) for active booking and opens QR dialog', async () => {
     load([mk({ id: 'a1', bookingCode: 'RES-ACT', status: 'active', paymentStatus: 'paid', ...at(-30 * 60_000) })]);
 
     render(<BookingHistoryView onContinuePayment={vi.fn()} />);
 
     const qrBtn = await screen.findByRole('button', { name: 'Xem mã QR RES-ACT' });
     expect(screen.getByRole('button', { name: 'Xem hoá đơn RES-ACT' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: /Gia hạn/i })).toBeNull();
+    // Drivers may extend while parked as long as the booked end is still ahead (task 21).
+    expect(screen.getByRole('button', { name: 'Gia hạn RES-ACT' })).toBeDefined();
     expect(screen.queryByRole('button', { name: /huỷ vé/i })).toBeNull();
 
     fireEvent.click(qrBtn);

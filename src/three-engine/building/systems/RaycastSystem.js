@@ -31,6 +31,7 @@ export class RaycastSystem {
     this.selectedSlot = null;
     this.enabled = true;
     this.allowUnavailable = false;
+    this.allowPenalty = false;
 
     // Pointer drag detection
     this._pointerDownPos = { x: 0, y: 0 };
@@ -132,6 +133,10 @@ export class RaycastSystem {
     this._unsubAllowUnavailable = bus.on('ui:allow-unavailable', (allowed) => {
       this.allowUnavailable = Boolean(allowed);
     });
+
+    this._unsubAllowPenalty = bus.on('ui:allow-penalty', (allowed) => {
+      this.allowPenalty = Boolean(allowed);
+    });
   }
 
   _onPointerMove(event) {
@@ -199,6 +204,21 @@ export class RaycastSystem {
 
       if (slot && this.hoveredSlot !== slot) {
         this.hoveredSlot = slot;
+        const isPenaltyBlocked = Boolean((slot.isPenaltySlot || slot.isPenaltyZone) && !this.allowPenalty);
+
+        if (isPenaltyBlocked) {
+          if (this.hoverIndicator) {
+            this.hoverIndicator.visible = false;
+          }
+          this.domElement.style.cursor = 'not-allowed';
+          bus.emit('slot:hover', {
+            slot: { ...slot, isPenaltyBlocked: true },
+            clientX: pos.clientX,
+            clientY: pos.clientY
+          });
+          return;
+        }
+
         audio.playHover();
 
         // Hiển thị khung viền 3D màu vàng quanh ô đang hover (không làm mất màu status của slot)
@@ -293,7 +313,8 @@ export class RaycastSystem {
       const instanceId = hit.instanceId;
       const slot = mesh.userData.floorSlots ? mesh.userData.floorSlots[instanceId] : null;
 
-      if (slot && (this.allowUnavailable || slot.status !== 'unavailable')) {
+      const isPenaltyBlocked = Boolean((slot?.isPenaltySlot || slot?.isPenaltyZone) && !this.allowPenalty);
+      if (slot && !isPenaltyBlocked && (this.allowUnavailable || slot.status !== 'unavailable')) {
         audio.playClick();
         this.setSelectedSlot(slot);
         bus.emit('slot:selected', slot);
@@ -340,6 +361,7 @@ export class RaycastSystem {
     this.domElement.removeEventListener('pointerdown', this._onPointerDown);
     this.domElement.removeEventListener('pointerup', this._onPointerUp);
     this._unsubAllowUnavailable?.();
+    this._unsubAllowPenalty?.();
 
     if (this.scene) {
       if (this.hoverIndicator) this.scene.remove(this.hoverIndicator);
