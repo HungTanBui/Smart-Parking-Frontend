@@ -108,6 +108,8 @@ export interface LayoutGridSpot {
   positionZ?: number;
   rotationY?: number;
   isNearElevator?: boolean;
+  isPenaltySlot?: boolean;
+  isPenaltyZone?: boolean;
 }
 
 

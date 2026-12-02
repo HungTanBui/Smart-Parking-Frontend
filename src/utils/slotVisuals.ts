@@ -12,7 +12,12 @@ export interface SlotVisualOptions {
   isHovered?: boolean;
   isBatchSelected?: boolean;
   isAdmin?: boolean;
-  liveData?: { status?: string | number; plate?: string | null } | null;
+  liveData?: {
+    status?: string | number;
+    plate?: string | null;
+    isPenaltySlot?: boolean;
+    isPenaltyZone?: boolean;
+  } | null;
 }
 
 export interface SlotVisuals {
@@ -110,6 +115,13 @@ export function getSlotVisuals(
   const isReserved = lotStatus === 'registered';
   const isMaintenance = lotState === 'maintenance' && !isOccupied;
   const isUnavailable = lotState === 'unavailable' && !isOccupied;
+  const isPenalty = Boolean(
+    options.liveData?.isPenaltySlot ||
+      options.liveData?.isPenaltyZone ||
+      (spotOrStatus &&
+        typeof spotOrStatus === 'object' &&
+        (spotOrStatus.isPenaltySlot || spotOrStatus.isPenaltyZone))
+  );
   const isAvailable = !isOccupied && !isReserved && !isMaintenance && !isUnavailable;
 
   let fillColor = 'var(--status-avail)';
@@ -132,6 +144,10 @@ export function getSlotVisuals(
     fillColor = 'var(--slot-unavail-fill, #475569)';
     fillOpacity = 0.55;
     textColor = 'var(--slot-unavail-text, #f8fafc)';
+  } else if (isPenalty) {
+    fillColor = 'var(--slot-penalty-fill, #64748b)';
+    fillOpacity = 0.72;
+    textColor = 'var(--slot-penalty-text, #ffffff)';
   }
 
   const isSelected = Boolean(options.isSelected);
