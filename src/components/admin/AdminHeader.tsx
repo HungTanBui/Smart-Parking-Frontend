@@ -34,7 +34,6 @@ const ADMIN_NAV = [
 const MANAGER_NAV = [
   { id: 'overview' as const, label: 'Tổng quan', path: '/manager' },
   { id: 'lots' as const, label: 'Bãi đỗ', path: '/manager/lots' },
-  { id: 'layout-editor' as const, label: 'Sơ đồ', path: '/manager/layout-editor' },
   { id: 'pricing' as const, label: 'Bảng giá', path: '/manager/pricing' },
   { id: 'policy' as const, label: 'Chính sách', path: '/manager/policy' },
   { id: 'staff' as const, label: 'Nhân viên', path: '/manager/staff' },
@@ -72,14 +71,14 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ activeTab: propActiveT
 
   // Automatically determine active tab if not explicitly given
   const currentTab =
-    propActiveTab === 'design-import'
-      ? 'layout-editor'
+    propActiveTab === 'layout-editor' || propActiveTab === 'design-import'
+      ? 'lots'
       : propActiveTab !== undefined
         ? propActiveTab
         : location.pathname.includes('/audit-logs')
           ? 'audit-logs'
         : location.pathname.includes('/layout-editor') || location.pathname.includes('/design-import')
-          ? 'layout-editor'
+          ? 'lots'
           : location.pathname.includes('/pricing')
             ? 'pricing'
             : location.pathname.includes('/manager/policy')

@@ -3,9 +3,11 @@ import { render, screen, fireEvent, within, waitFor } from '@testing-library/rea
 import '@testing-library/jest-dom/vitest';
 import { BrowserRouter } from 'react-router-dom';
 import StaffReservationsPage from '../StaffReservationsPage';
+import { ApiError } from '@/services/api/apiClient';
 import { bookingService, BackendReservationDto } from '@/services/api/booking.service';
 import { useUserStore } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { STAFF_SHIFT_GATE_DEMO_KEY } from '@/utils/staffDemoBypass';
 
 const sampleStaffRow: BackendReservationDto = {
   id: 'res-staff-1',
@@ -25,6 +27,7 @@ const sampleStaffRow: BackendReservationDto = {
 describe('StaffReservationsPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.sessionStorage.clear();
     useUserStore.setState({
       role: 'staff',
       userId: 'staff-1',
@@ -107,5 +110,32 @@ describe('StaffReservationsPage', () => {
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith('lot-1', 1, '30F-883', expect.any(AbortSignal));
     });
+  });
+
+  it('offers Bỏ qua (Demo) on 403 off-shift error and reloads reservations in demo mode', async () => {
+    const spy = vi
+      .spyOn(bookingService, 'getStaffReservations')
+      .mockRejectedValueOnce(new ApiError('Bạn không trong ca làm việc tại Bãi xe Trung tâm nên chưa thao tác được.', 403))
+      .mockResolvedValue({
+        items: [sampleStaffRow],
+        totalCount: 1,
+        totalPages: 1,
+      });
+
+    render(
+      <BrowserRouter>
+        <StaffReservationsPage />
+      </BrowserRouter>
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/không trong ca làm việc/i);
+    expect(screen.getByRole('link', { name: 'Check-in' })).toHaveAttribute('href', '/staff/shifts');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua (Demo)' }));
+
+    expect(window.sessionStorage.getItem(STAFF_SHIFT_GATE_DEMO_KEY)).toBe('true');
+    expect(await screen.findByText('RES-20261123-415192')).toBeInTheDocument();
+    expect(screen.getByText(/Đang xem danh sách đặt chỗ ở chế độ Demo/)).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 });

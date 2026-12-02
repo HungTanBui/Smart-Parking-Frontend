@@ -30,11 +30,11 @@ export const StaffLotMapPage: React.FC = () => {
 
   if (isStaffWithoutLot) {
     return (
-      <div className="min-h-screen w-full flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors">
+      <div className="min-h-screen w-full flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors">
         <LotDetailHeader activeTab="map" />
-        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-6 flex flex-col items-center justify-center">
-          <div className="w-full max-w-2xl flex flex-col items-center justify-center p-8 sm:p-12 text-center bg-[var(--bg-surface)] border border-[var(--border-main)] rounded-2xl my-6 shadow-sm animate-in fade-in duration-200">
-            <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4 shadow-xs">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col items-center justify-center">
+          <div className="w-full max-w-2xl flex flex-col items-center justify-center p-8 sm:p-12 text-center bg-[var(--bg-surface)] border border-dashed border-[var(--border-main)] rounded-2xl my-6 shadow-xs animate-in fade-in duration-200">
+            <div className="w-16 h-16 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] flex items-center justify-center text-[var(--status-res-text)] mb-4 shadow-xs">
               <ShieldAlert className="size-8" />
             </div>
             <h2 className="text-xl font-bold text-[var(--text-main)] mb-2">Chưa Được Phân Công Bãi Trực</h2>

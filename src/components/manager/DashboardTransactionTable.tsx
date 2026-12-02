@@ -22,12 +22,15 @@ export interface DashboardTransactionTableProps {
   payments: DashboardPaymentItem[];
   /** Chế độ bảng: `compact` (4 cột cho 5 dòng gần nhất) hoặc `expanded` (6 cột cho bảng lịch sử mở rộng). */
   variant?: 'compact' | 'expanded';
+  /** Khi `true`, bỏ khung viền ngoài để ghép liền mạch với thanh phân trang trong cùng một container. */
+  embedded?: boolean;
 }
 
 /** Bảng giao dịch thanh toán dùng chung cho khung 5 dòng gần nhất (4 cột) và mục mở rộng phân trang (6 cột). */
 export const DashboardTransactionTable: React.FC<DashboardTransactionTableProps> = ({
   payments,
   variant = 'compact',
+  embedded = false,
 }) => {
   const isExpanded = variant === 'expanded';
   const headerPad = isExpanded ? 'py-3 px-3.5' : 'py-2.5 px-3';
@@ -36,7 +39,7 @@ export const DashboardTransactionTable: React.FC<DashboardTransactionTableProps>
   const otherColWidthClass = isExpanded ? 'w-[15%]' : 'w-[20%]';
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--border-main)]">
+    <div className={embedded ? 'overflow-x-auto' : 'overflow-x-auto rounded-xl border border-[var(--border-main)]'}>
       <table className={`w-full table-fixed ${isExpanded ? 'min-w-[840px]' : 'min-w-[520px]'} text-xs sm:text-sm`}>
         <colgroup>
           <col className={idColWidthClass} />

@@ -24,6 +24,58 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   year: 'numeric',
 });
 
+export interface ClockInTimingStatus {
+  kind: 'onTime' | 'early' | 'late';
+  minutes: number;
+  message: string | null;
+}
+
+export interface ClockOutTimingStatus {
+  kind: 'onTime' | 'early' | 'after';
+  minutes: number;
+  message: string | null;
+}
+
+/** Đánh giá sớm / đúng giờ / trễ theo phút hiển thị HH:mm so với giờ bắt đầu ca. */
+export const evaluateClockInTiming = (
+  startsAtIso: string,
+  nowMs: number = Date.now(),
+): ClockInTimingStatus => {
+  const startsAtMs = Date.parse(startsAtIso);
+  if (Number.isNaN(startsAtMs)) {
+    return { kind: 'onTime', minutes: 0, message: null };
+  }
+  const diffMinutes = Math.floor(nowMs / 60_000) - Math.floor(startsAtMs / 60_000);
+  if (diffMinutes < 0) {
+    const minutes = Math.abs(diffMinutes);
+    return { kind: 'early', minutes, message: `Bạn đã đến sớm ${minutes} phút` };
+  }
+  if (diffMinutes > 0) {
+    return { kind: 'late', minutes: diffMinutes, message: `Bạn đã đến trễ ${diffMinutes} phút` };
+  }
+  return { kind: 'onTime', minutes: 0, message: null };
+};
+
+/** Đánh giá sớm / đúng giờ / sau giờ kết thúc ca theo phút hiển thị HH:mm. */
+export const evaluateClockOutTiming = (
+  endsAtIso: string,
+  nowMs: number = Date.now(),
+): ClockOutTimingStatus => {
+  const endsAtMs = Date.parse(endsAtIso);
+  if (Number.isNaN(endsAtMs)) {
+    return { kind: 'onTime', minutes: 0, message: null };
+  }
+  const diffMinutes = Math.floor(nowMs / 60_000) - Math.floor(endsAtMs / 60_000);
+  if (diffMinutes < 0) {
+    const minutes = Math.abs(diffMinutes);
+    return { kind: 'early', minutes, message: `Bạn đang kết thúc ca sớm ${minutes} phút` };
+  }
+  if (diffMinutes > 0) {
+    return { kind: 'after', minutes: diffMinutes, message: `Đã qua giờ kết thúc ca ${diffMinutes} phút` };
+  }
+  return { kind: 'onTime', minutes: 0, message: null };
+};
+
 /** ISO UTC → "15:04" (giờ VN). */
 export const formatTime = (iso: string | null | undefined): string => {
   if (!iso) return '--:--';
@@ -185,7 +237,7 @@ export interface ShiftError {
  */
 const ERROR_CODE_HINTS: Record<string, string> = {
   ATTENDANCE_OUTSIDE_WINDOW:
-    'Ngoài khung giờ chấm công: vào ca mở từ 15 phút trước giờ bắt đầu, kết thúc ca muộn nhất 2 giờ sau giờ kết thúc. Quá hạn thì gửi Giải trình ở mục Lịch sử chấm công.',
+    'Ngoài khung giờ chấm công: vào ca mở từ 15 phút trước giờ bắt đầu cho đến trước giờ kết thúc ca (vẫn cho phép vào ca trễ trong giờ ca), kết thúc ca muộn nhất 2 giờ sau giờ kết thúc. Quá hạn thì gửi Giải trình ở mục Lịch sử chấm công.',
   ATTENDANCE_ALREADY_CLOCKED_IN: 'Bạn đã vào ca này rồi – chỉ cần Kết thúc ca khi hết ca.',
   ATTENDANCE_NOT_CLOCKED_IN: 'Bạn chưa vào ca nên chưa thể kết thúc ca.',
   ATTENDANCE_ALREADY_CLOCKED_OUT: 'Ca này đã được kết thúc trước đó. Nếu giờ ra sai, hãy gửi Giải trình.',

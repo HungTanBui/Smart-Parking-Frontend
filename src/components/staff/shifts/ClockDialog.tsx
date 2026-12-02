@@ -1,13 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Camera, Loader2, MapPin, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  Camera,
+  CheckCircle2,
+  Clock3,
+  Loader2,
+  MapPin,
+  ScanFace,
+  X,
+} from 'lucide-react';
 import GuidedFaceCapture from '@/components/staff/GuidedFaceCapture';
 import { ShiftService } from '@/services/api/shift.service';
 import type { FaceChallenge, ShiftAssignment } from '@/domain/entities/shift.entity';
 import { isGeofenceEnabled, requestLocation, type LocationResult } from './geolocation';
 import type { ClockAction } from './CurrentShiftCard';
-import { describeShiftError, isTerminalShiftError, type ShiftError } from './shiftFormat';
+import {
+  describeShiftError,
+  evaluateClockInTiming,
+  evaluateClockOutTiming,
+  formatTime,
+  formatWorkDate,
+  isTerminalShiftError,
+  type ShiftError,
+} from './shiftFormat';
 
-type Stage = 'preparing' | 'capture' | 'sending' | 'error';
+type Stage = 'confirm' | 'preparing' | 'capture' | 'sending' | 'error';
 
 export interface ClockDialogProps {
   assignment: ShiftAssignment;
@@ -18,11 +36,13 @@ export interface ClockDialogProps {
 }
 
 /**
- * Luồng chấm công: hỏi vị trí (10 giây, chỉ khi bật geofence) → lấy thử thách quay đầu → chụp khuôn mặt có hướng dẫn → gửi vào / ra ca.
- * Từ chối vị trí vẫn chấm công được (kèm cảnh báo), ảnh và toạ độ chỉ gửi cho máy chủ Parking.
+ * Luồng chấm công 2 bước:
+ * 1. Hiển thị giờ ca đã sắp xếp + trạng thái sớm/đúng giờ/trễ theo thời điểm hiện tại để nhân viên bấm Xác nhận.
+ * 2. Hỏi vị trí (nếu bật geofence) → lấy thử thách quay đầu → xác thực khuôn mặt → bắt đầu / kết thúc ca.
  */
 export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, onClose, onDone }) => {
-  const [stage, setStage] = useState<Stage>('preparing');
+  const [stage, setStage] = useState<Stage>('confirm');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [location, setLocation] = useState<LocationResult>({});
   const [challenge, setChallenge] = useState<FaceChallenge | null>(null);
   const [errorState, setErrorState] = useState<ShiftError | null>(null);
@@ -53,12 +73,18 @@ export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, on
 
   useEffect(() => {
     closeRef.current?.focus();
-    void prepare();
     return () => {
       runIdRef.current += 1;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chuẩn bị một lần cho mỗi lần mở
   }, []);
+
+  useEffect(() => {
+    if (stage !== 'confirm') return;
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [stage]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -96,6 +122,11 @@ export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, on
     onClose();
   };
 
+  const nowIso = new Date(nowMs).toISOString();
+  const inTiming = action === 'clockIn' ? evaluateClockInTiming(assignment.startsAt, nowMs) : null;
+  const outTiming = action === 'clockOut' ? evaluateClockOutTiming(assignment.endsAt, nowMs) : null;
+  const stepTwoActive = stage === 'preparing' || stage === 'capture' || stage === 'sending';
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
@@ -131,7 +162,135 @@ export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, on
         </div>
 
         <div className="flex flex-col gap-3 overflow-y-auto px-5 py-4">
-          {geofence && (
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 font-semibold ${
+                stage === 'confirm'
+                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                  : 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-avail-text)]'
+              }`}
+            >
+              {stage !== 'confirm' ? (
+                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>1. Xác nhận giờ ca</span>
+            </div>
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 font-semibold ${
+                stepTwoActive
+                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                  : 'border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
+              }`}
+            >
+              <ScanFace className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>2. Xác thực khuôn mặt</span>
+            </div>
+          </div>
+
+          {stage === 'confirm' && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] p-4">
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-[var(--text-muted)]">Giờ ca đã sắp xếp</span>
+                  <p className="text-2xl font-bold tabular-nums tracking-tight text-[var(--text-main)]">
+                    {formatTime(assignment.startsAt)} – {formatTime(assignment.endsAt)}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {formatWorkDate(assignment.workDate)} · {assignment.position}
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-3 text-sm">
+                  {action === 'clockOut' && (
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[var(--text-muted)]">Giờ vào ca</span>
+                      <span className="font-semibold tabular-nums text-[var(--text-main)]">
+                        {formatTime(assignment.attendance?.clockInAt)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)]">Thời gian hiện tại</span>
+                    <span className="text-sm font-bold tabular-nums text-[var(--text-main)]">
+                      {formatTime(nowIso)}
+                    </span>
+                  </div>
+
+                  {inTiming && inTiming.kind === 'onTime' && (
+                    <p className="inline-flex items-center gap-2 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-2 text-xs font-semibold text-[var(--status-avail-text)]">
+                      <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                      Đúng giờ vào ca
+                    </p>
+                  )}
+                  {inTiming && inTiming.kind === 'early' && inTiming.message && (
+                    <p className="inline-flex items-center gap-2 rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-3 py-2 text-xs font-semibold tabular-nums text-[var(--status-info)]">
+                      <Clock3 className="size-4 shrink-0" aria-hidden="true" />
+                      {inTiming.message}
+                    </p>
+                  )}
+                  {inTiming && inTiming.kind === 'late' && inTiming.message && (
+                    <p
+                      className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold tabular-nums ${
+                        inTiming.minutes > 5
+                          ? 'border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-[var(--danger-text)]'
+                          : 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-res-text)]'
+                      }`}
+                    >
+                      <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                      {inTiming.message}
+                    </p>
+                  )}
+
+                  {outTiming && outTiming.kind === 'onTime' && (
+                    <p className="inline-flex items-center gap-2 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-2 text-xs font-semibold text-[var(--status-avail-text)]">
+                      <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                      Đúng giờ kết thúc ca
+                    </p>
+                  )}
+                  {outTiming && outTiming.kind === 'early' && outTiming.message && (
+                    <p className="inline-flex items-center gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-xs font-semibold tabular-nums text-[var(--status-res-text)]">
+                      <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                      {outTiming.message}
+                    </p>
+                  )}
+                  {outTiming && outTiming.kind === 'after' && outTiming.message && (
+                    <p className="inline-flex items-center gap-2 rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-3 py-2 text-xs font-semibold tabular-nums text-[var(--status-info)]">
+                      <Clock3 className="size-4 shrink-0" aria-hidden="true" />
+                      {outTiming.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                {action === 'clockIn'
+                  ? 'Nhấn Xác nhận để tiến hành xác thực khuôn mặt và bắt đầu ca làm.'
+                  : 'Nhấn Xác nhận để tiến hành xác thực khuôn mặt và kết thúc ca làm.'}
+              </p>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  className="cursor-pointer rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--text-main)] transition-colors hover:bg-[var(--bg-surface-2)]"
+                >
+                  Huỷ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void prepare()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-hover)]"
+                >
+                  <ScanFace className="size-4" aria-hidden="true" />
+                  Xác nhận
+                </button>
+              </div>
+            </div>
+          )}
+
+          {stage !== 'confirm' && geofence && (
             <p className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
               <MapPin className="size-3.5" aria-hidden="true" />
               {location.latitude != null
@@ -139,7 +298,7 @@ export const ClockDialog: React.FC<ClockDialogProps> = ({ assignment, action, on
                 : 'Đang hỏi vị trí…'}
             </p>
           )}
-          {location.notice && (
+          {stage !== 'confirm' && location.notice && (
             <p role="status" className="inline-flex items-start gap-1.5 rounded-lg bg-[var(--bg-surface-2)] px-3 py-2 text-xs text-[var(--status-res-text)]">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               {location.notice}

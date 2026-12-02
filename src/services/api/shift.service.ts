@@ -28,6 +28,7 @@ import type {
   LotPosition,
   LotPositionFormValues,
   LotSchedule,
+  ManagerStaffProfile,
   ReplacementCandidate,
   Shift,
   ShiftAssignment,
@@ -495,6 +496,14 @@ export class ShiftService {
     const res = await workforceApiClient.post<FaceEnrollmentInfo>(
       `${enrollmentUrl(lotId)}/${encodeURIComponent(enrollmentId)}/reject`,
       { reason }
+    );
+    return res.data ?? null;
+  }
+
+  /** Hồ sơ chi tiết nhân viên tại bãi cho quản lý (thông tin tài khoản, ảnh khuôn mặt, thống kê ca trực). */
+  static async getManagerStaffProfile(lotId: string, staffUserId: string): Promise<ManagerStaffProfile | null> {
+    const res = await workforceApiClient.get<ManagerStaffProfile>(
+      `${lotUrl(lotId)}/shifts/staff/${encodeURIComponent(staffUserId)}/profile`
     );
     return res.data ?? null;
   }

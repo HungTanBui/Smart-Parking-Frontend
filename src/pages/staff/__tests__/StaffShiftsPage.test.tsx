@@ -145,7 +145,7 @@ describe('StaffShiftsPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Ca làm của tôi' })).toBeInTheDocument();
     expect(await screen.findByText('Ca hiện tại')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /Vào ca/ })).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'Vào ca' })).toBeInTheDocument();
 
     const week = await screen.findByRole('region', { name: 'Ca làm tuần này' });
     expect(within(week).getAllByText(/Ca sáng/).length).toBeGreaterThan(0);
@@ -207,10 +207,12 @@ describe('StaffShiftsPage', () => {
 
     vi.stubEnv('VITE_ATTENDANCE_GEOFENCE_ENABLED', 'true');
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Vào ca/ }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Vào ca' }));
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'Vào ca' })).toBeInTheDocument();
+    expect(within(dialog).getByText('08:00 – 16:00')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
     // No geolocation in jsdom → continue without coordinates and say so.
     expect(await within(dialog).findByText(/Không lấy được vị trí|không hỗ trợ định vị/)).toBeInTheDocument();
 
@@ -225,7 +227,7 @@ describe('StaffShiftsPage', () => {
 
     expect(await screen.findByText(/Chờ quản lý duyệt/)).toBeInTheDocument();
     expect(screen.getByText(/Lý do chờ duyệt: vị trí vào ca ngoài phạm vi bãi/)).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /Kết thúc ca/ })).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'Kết thúc ca' })).toBeInTheDocument();
   });
 
   it('does not ask for the location when the geofence is off (default)', async () => {
@@ -234,8 +236,9 @@ describe('StaffShiftsPage', () => {
     Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: getPosition } });
 
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Vào ca/ }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Vào ca' }));
     const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
 
     await waitForCaptureDone(() => expect(clockIn).toHaveBeenCalledTimes(1));
     expect(getPosition).not.toHaveBeenCalled();
@@ -265,9 +268,10 @@ describe('StaffShiftsPage', () => {
       .mockRejectedValue(new ApiError('Đã quá thời gian kết thúc ca, vui lòng gửi giải trình.', 400, undefined, 'ATTENDANCE_OUTSIDE_WINDOW'));
 
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Kết thúc ca/ }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Kết thúc ca' }));
 
     const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
     await waitForCaptureDone(() => expect(clockOut).toHaveBeenCalledTimes(1));
     expect(
       await within(dialog).findByText('Đã quá thời gian kết thúc ca, vui lòng gửi giải trình.')
@@ -301,7 +305,7 @@ describe('StaffShiftsPage', () => {
     expect(await screen.findByText(/Đã gửi giải trình/)).toBeInTheDocument();
   });
 
-  it('enrolls a face after the Nghị định 13/2023 consent checkbox', async () => {
+  it('enrolls a face with preview before submitting and locks while pending', async () => {
     const enroll = vi
       .spyOn(ShiftService, 'enrollFace')
       .mockResolvedValue({ id: 'face-2', status: 'PendingApproval', createdAt: '2026-11-04T02:00:00Z', reviewedAt: null, rejectReason: null, hasApprovedTemplate: false });
@@ -316,23 +320,24 @@ describe('StaffShiftsPage', () => {
     fireEvent.click(consent);
     fireEvent.click(continueButton);
 
-    await waitForCaptureDone(() => expect(enroll).toHaveBeenCalledTimes(1));
+    await screen.findByAltText('Xem trước khuôn mặt đã chụp', undefined, { timeout: 8000 });
+    expect(enroll).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    await waitFor(() => expect(enroll).toHaveBeenCalledTimes(1));
     expect(enroll).toHaveBeenCalledWith(expect.arrayContaining([expect.stringContaining('data:image/jpeg')]), 'turnLeft', true);
     expect(enroll.mock.calls[0][0]).toHaveLength(5);
     expect(await screen.findByText(/Đã gửi đăng ký khuôn mặt/)).toBeInTheDocument();
-    expect(await screen.findByText('Chờ duyệt')).toBeInTheDocument();
+    expect(await screen.findByText('Chờ quản lý duyệt')).toBeInTheDocument();
   });
 
-  it('withdraws consent from an approved enrollment', async () => {
+  it('shows only "Đã đăng ký" when the face enrollment is approved', async () => {
     vi.spyOn(ShiftService, 'getMyFace').mockResolvedValue(approvedFace());
-    const withdraw = vi.spyOn(ShiftService, 'withdrawFace').mockResolvedValue(undefined);
 
     renderPage();
-    expect(await screen.findByText('Đã đăng ký – đang dùng để chấm công')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Thu hồi đồng ý/ }));
-
-    await waitFor(() => expect(withdraw).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(/Đã thu hồi đồng ý/)).toBeInTheDocument();
-    expect(await screen.findByText('Chưa đăng ký khuôn mặt')).toBeInTheDocument();
+    expect(await screen.findByText('Đã đăng ký')).toBeInTheDocument();
+    const faceSection = screen.getByRole('region', { name: 'Khuôn mặt của tôi' });
+    expect(within(faceSection).queryByRole('button')).not.toBeInTheDocument();
   });
 });

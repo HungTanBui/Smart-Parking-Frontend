@@ -3,9 +3,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import ManagerStaffPage from '../ManagerStaffPage';
 import { ParkingLotService } from '@/services/api/parking-lot.service';
+import { ShiftService } from '@/services/api/shift.service';
 import { ApiError } from '@/services/api/apiClient';
 import { useUserStore } from '@/stores/useUserStore';
 import type { LotStaff } from '@/domain/entities/lot-staff.entity';
+import type { LotSchedule, ManagerStaffProfile, ShiftAssignment } from '@/domain/entities/shift.entity';
 
 const lots = (items: { id: string; name: string; isActive?: boolean }[]) => ({
   items: items.map((l) => ({ isActive: true, ...l })),
@@ -29,6 +31,54 @@ const STAFF: Record<string, LotStaff> = {
 
 const TWO_LOTS = lots([{ id: 'lot-a', name: 'Bãi A' }, { id: 'lot-b', name: 'Bãi B' }]);
 
+const sampleProfile = (overrides: Partial<ManagerStaffProfile> = {}): ManagerStaffProfile => ({
+  staffUserId: 's1',
+  lotId: 'lot-a',
+  fullName: 'Nguyễn An',
+  phoneNumber: '0900000002',
+  isActive: true,
+  accountCreatedAt: '2026-10-01T02:00:00Z',
+  avatarUrl: null,
+  assignedFrom: '2026-10-28T08:14:00Z',
+  directoryAvailable: true,
+  faceEnrollment: {
+    id: 'enr-1',
+    status: 'Approved',
+    createdAt: '2026-10-29T01:00:00Z',
+    reviewedAt: '2026-10-29T02:30:00Z',
+    rejectReason: null,
+    hasApprovedTemplate: true,
+    photos: ['data:image/jpeg;base64,FACEPHOTO'],
+  },
+  shiftStats: {
+    totalShifts: 12,
+    completedShifts: 9,
+    upcomingShifts: 2,
+    workingNow: true,
+    totalWorkedMinutes: 2730,
+    lateCount: 1,
+    absentCount: 0,
+    missingClockOutCount: 0,
+  },
+  recentShifts: [
+    {
+      assignmentId: 'asg-1',
+      workDate: '2026-12-01',
+      shiftName: 'Ca sáng',
+      position: 'Cổng vào',
+      startsAt: '2026-11-30T23:00:00Z',
+      endsAt: '2026-12-01T07:00:00Z',
+      phase: 'Working',
+      clockInAt: '2026-11-30T23:05:00Z',
+      clockOutAt: null,
+      isLate: false,
+      lateMinutes: 0,
+      workedMinutes: 0,
+    },
+  ],
+  ...overrides,
+});
+
 const renderPage = () =>
   render(
     <MemoryRouter>
@@ -38,15 +88,52 @@ const renderPage = () =>
 
 const tableRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
 
+const emptySchedule = (): LotSchedule => ({
+  from: '2026-11-30',
+  to: '2026-12-01',
+  staff: [],
+  assignments: [],
+});
+
+const workingShiftFor = (staffUserId: string, overrides: Partial<ShiftAssignment> = {}): ShiftAssignment => ({
+  id: `asg-${staffUserId}`,
+  shiftId: 'sh-1',
+  shiftName: 'Ca sáng',
+  staffUserId,
+  workDate: '2026-12-01',
+  positionId: 'pos-1',
+  position: 'Cổng vào',
+  note: null,
+  startsAt: '2026-12-01T01:00:00Z',
+  endsAt: '2026-12-01T09:00:00Z',
+  breakMinutes: 0,
+  breakStartsAt: null,
+  breakEndsAt: null,
+  lotId: 'lot-a',
+  lotName: null,
+  attendance: null,
+  phase: 'Working',
+  isLate: false,
+  lateMinutes: 0,
+  isEarlyLeave: false,
+  earlyLeaveMinutes: 0,
+  ...overrides,
+});
+
 describe('ManagerStaffPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     useUserStore.getState().login({ name: 'Chủ bãi', role: 'manager' });
+    vi.spyOn(ShiftService, 'getManagerStaffProfile').mockResolvedValue(sampleProfile());
+    vi.spyOn(ShiftService, 'getSchedule').mockResolvedValue(emptySchedule());
   });
 
-  it('shows the summary cards and one table row per staff member, like the admin staff page', async () => {
+  it('shows the summary cards and one table row per staff member with accurate on-duty / off-duty status', async () => {
     vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TWO_LOTS as any);
     const getStaff = vi.spyOn(ParkingLotService, 'getLotStaff').mockImplementation(async (id) => STAFF[id]);
+    vi.spyOn(ShiftService, 'getSchedule').mockImplementation(async (lotId) =>
+      lotId === 'lot-a' ? { ...emptySchedule(), assignments: [workingShiftFor('s1')] } : emptySchedule()
+    );
 
     renderPage();
 
@@ -54,19 +141,22 @@ describe('ManagerStaffPage', () => {
     expect(getStaff).toHaveBeenCalledWith('lot-a');
     expect(getStaff).toHaveBeenCalledWith('lot-b');
     expect(rows).toHaveLength(3);
+    expect(screen.getByRole('columnheader', { name: 'Trạng thái' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Trực từ' })).toBeInTheDocument();
 
     const an = within(tableRows()[0]);
     expect(an.getByRole('rowheader', { name: /Nguyễn An/ })).toBeInTheDocument();
     expect(an.getByText('Ca sáng')).toBeInTheDocument();
+    expect(an.getByText('Đang trực')).toBeInTheDocument();
     expect(an.getByText('0900000002')).toBeInTheDocument();
     expect(an.getByText('Bãi A')).toBeInTheDocument();
     expect(an.getByText('28/10/2026 15:14')).toBeInTheDocument();
     expect(within(tableRows()[1]).getByText('Tài khoản đã khoá')).toBeInTheDocument();
 
     expect(screen.getByText('Tổng số nhân viên').parentElement?.parentElement).toHaveTextContent('2');
-    expect(screen.getByText('Bãi có người trực').parentElement?.parentElement).toHaveTextContent('1/ 2 bãi');
-    expect(screen.getByText('Bãi chưa có người').parentElement?.parentElement).toHaveTextContent('Bãi B');
+    expect(screen.getAllByText('Đang trực')[0].parentElement?.parentElement).toHaveTextContent('1/ 2 nhân viên');
+    expect(screen.getByText('Tạm nghỉ').parentElement?.parentElement).toHaveTextContent('0nhân viên');
+    expect(screen.queryByText('Đang hoạt động')).not.toBeInTheDocument();
 
     // The owner assigns / re-notes / unassigns at their lots, but never edits accounts or sees emails
     expect(screen.getByRole('button', { name: 'Phân công nhân viên' })).toBeInTheDocument();
@@ -74,6 +164,59 @@ describe('ManagerStaffPage', () => {
     expect(screen.queryByRole('button', { name: /Điều chuyển|Chỉnh sửa|Mật khẩu/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/@/)).not.toBeInTheDocument();
     expect(document.title).toBe('Nhân viên – SPACEIN');
+  });
+
+  it('shows "Tạm nghỉ" in table and detail modal when active staff has checked out or is not in an active shift', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-a', name: 'Bãi A' }]) as any);
+    vi.spyOn(ParkingLotService, 'getLotStaff').mockResolvedValue({
+      lotId: 'lot-a',
+      directoryAvailable: true,
+      staff: [
+        { staffUserId: 's1', fullName: 'Nguyễn An', phoneNumber: '0900000002', isActive: true, assignedFrom: '2026-10-28T08:14:00Z', note: null },
+        { staffUserId: 's3', fullName: 'Lê Cúc', phoneNumber: '0900000005', isActive: true, assignedFrom: '2026-10-29T08:00:00Z', note: null },
+      ],
+    });
+    vi.spyOn(ShiftService, 'getSchedule').mockResolvedValue({
+      ...emptySchedule(),
+      assignments: [
+        workingShiftFor('s1'),
+        workingShiftFor('s3', { id: 'asg-s3', phase: 'Finished' }),
+      ],
+    });
+    vi.spyOn(ShiftService, 'getManagerStaffProfile').mockResolvedValue(
+      sampleProfile({
+        staffUserId: 's3',
+        fullName: 'Lê Cúc',
+        phoneNumber: '0900000005',
+        isActive: true,
+        shiftStats: {
+          totalShifts: 5,
+          completedShifts: 5,
+          upcomingShifts: 0,
+          workingNow: false,
+          totalWorkedMinutes: 1200,
+          lateCount: 0,
+          absentCount: 0,
+          missingClockOutCount: 0,
+        },
+      })
+    );
+
+    renderPage();
+
+    const anRow = await screen.findByText('Nguyễn An');
+    expect(within(anRow.closest('tr')!).getByText('Đang trực')).toBeInTheDocument();
+
+    const cucRow = screen.getByText('Lê Cúc').closest('tr')!;
+    expect(within(cucRow).getByText('Tạm nghỉ')).toBeInTheDocument();
+    expect(within(cucRow).queryByText('Đang trực')).not.toBeInTheDocument();
+    expect(screen.queryByText('Đang hoạt động')).not.toBeInTheDocument();
+
+    fireEvent.click(within(cucRow).getByText('Lê Cúc'));
+    const dialog = await screen.findByRole('dialog', { name: 'Thông tin nhân viên' });
+    expect(await within(dialog).findByText('Tạm nghỉ')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Đang hoạt động')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Đang trực')).not.toBeInTheDocument();
   });
 
   it('searches without accents and filters by lot', async () => {
@@ -112,9 +255,40 @@ describe('ManagerStaffPage', () => {
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Đóng' })).toHaveFocus();
 
+    expect(await within(dialog).findByText('01/10/2026 09:00')).toBeInTheDocument();
+    expect(within(dialog).getByAltText('Ảnh khuôn mặt đã đăng ký của Nguyễn An')).toHaveAttribute(
+      'src',
+      'data:image/jpeg;base64,FACEPHOTO'
+    );
+    expect(within(dialog).getByText('Đã duyệt')).toBeInTheDocument();
+    expect(within(dialog).getByText('Đang trực')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Đang hoạt động')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('12')).toBeInTheDocument();
+    expect(within(dialog).getByText('45g 30p công')).toBeInTheDocument();
+
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(open).toHaveFocus();
+  });
+
+  it('opens the detailed profile dialog when clicking directly on a staff row and retries on error', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TWO_LOTS as any);
+    vi.spyOn(ParkingLotService, 'getLotStaff').mockImplementation(async (id) => STAFF[id]);
+    const getProfile = vi
+      .spyOn(ShiftService, 'getManagerStaffProfile')
+      .mockRejectedValueOnce(new ApiError('Không tải được hồ sơ.', 500))
+      .mockResolvedValueOnce(sampleProfile());
+
+    renderPage();
+    const nameCell = await screen.findByText('Nguyễn An');
+    fireEvent.click(nameCell);
+
+    const dialog = screen.getByRole('dialog', { name: 'Thông tin nhân viên' });
+    expect(await within(dialog).findByText('Không tải được hồ sơ.')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thử lại' }));
+    expect(await within(dialog).findByAltText('Ảnh khuôn mặt đã đăng ký của Nguyễn An')).toBeInTheDocument();
+    expect(getProfile).toHaveBeenCalledTimes(2);
   });
 
   it('copies the phone number', async () => {
@@ -142,9 +316,30 @@ describe('ManagerStaffPage', () => {
     expect(screen.getByText('Không tìm thấy nhân viên nào phù hợp.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xóa lọc' }));
 
+    vi.spyOn(ShiftService, 'getManagerStaffProfile').mockResolvedValue(
+      sampleProfile({
+        staffUserId: 's2',
+        fullName: 'Trần Bình',
+        phoneNumber: null,
+        isActive: false,
+        faceEnrollment: null,
+        shiftStats: {
+          totalShifts: 0,
+          completedShifts: 0,
+          upcomingShifts: 0,
+          workingNow: false,
+          totalWorkedMinutes: 0,
+          lateCount: 0,
+          absentCount: 0,
+          missingClockOutCount: 0,
+        },
+        recentShifts: [],
+      })
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Xem thông tin Trần Bình' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Tài khoản đã khoá')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Nhân viên chưa gửi đăng ký khuôn mặt.')).toBeInTheDocument();
     fireEvent.click(dialog.parentElement!);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 

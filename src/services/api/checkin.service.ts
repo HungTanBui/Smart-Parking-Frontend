@@ -804,6 +804,8 @@ export const checkinService = {
     lotId?: string;
     page?: number;
     pageSize?: number;
+    sortBy?: 'entryTime' | 'exitTime' | 'duration' | 'fee';
+    sortDir?: 'asc' | 'desc';
   }): Promise<PagedSessionHistory> {
     try {
       const q = new URLSearchParams();
@@ -812,6 +814,8 @@ export const checkinService = {
       if (params?.lotId) q.append('lotId', params.lotId);
       if (params?.page) q.append('page', String(params.page));
       if (params?.pageSize) q.append('pageSize', String(params.pageSize));
+      if (params?.sortBy) q.append('sortBy', params.sortBy);
+      if (params?.sortDir) q.append('sortDir', params.sortDir);
 
       const queryStr = q.toString() ? `?${q.toString()}` : '';
       const res = await sessionApiClient.get<PagedSessionHistory>(`/api/v1/sessions/history${queryStr}`);
