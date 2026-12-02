@@ -44,6 +44,7 @@ import { NavigationService } from '@/services/api/navigation.service';
 import { useVehicleLocation } from '@/hooks/useVehicleLocation';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import type { LotPricingPolicy } from '@/domain/entities/pricing-policy.entity';
+import type { ParkingLot } from '@/domain/entities/parking-lot.entity';
 import { monthlySubscriptionRoute } from '@/utils/monthlySubscriptionRoute';
 
 const firstBlockText = (p: LotPricingPolicy) => `${p.firstBlockPrice.toLocaleString('vi-VN')} đ/${p.firstBlockMinutes} phút`;
@@ -52,6 +53,7 @@ export interface ParkingLotSummary {
   id: string;
   name: string;
   distance: string;
+  distanceKind?: string;
   distanceMeters: number;
   availableSpots: number;
   totalSpots: number;
@@ -222,6 +224,15 @@ const loadMapStylesheet = (href: string) => {
   document.head.appendChild(link);
 };
 
+const ensurePreconnect = (href: string) => {
+  if (typeof document === 'undefined' || document.querySelector(`link[rel="preconnect"][href="${href}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'preconnect';
+  link.href = href;
+  link.crossOrigin = 'anonymous';
+  document.head.appendChild(link);
+};
+
 const GOONG_MAPTILES_KEY = import.meta.env.VITE_GOONG_MAPTILES_KEY || '';
 
 const addMapLayer = (L: any, map: any, currentTheme: string) => {
@@ -232,7 +243,22 @@ const addMapLayer = (L: any, map: any, currentTheme: string) => {
       ? `https://tiles.goong.io/assets/goong_map_dark.json?api_key=${GOONG_MAPTILES_KEY}`
       : `https://tiles.goong.io/assets/goong_map_web.json?api_key=${GOONG_MAPTILES_KEY}`;
     try {
-      return L.maplibreGL({ style: styleUrl }).addTo(map);
+      return L.maplibreGL({
+        style: styleUrl,
+        fadeDuration: 0,
+        maxTileCacheSize: 50,
+        collectResourceTiming: false,
+        transformRequest: (url: string, resourceType?: string) => {
+          if (
+            (resourceType === 'SpriteImage' || resourceType === 'SpriteJSON') &&
+            url.includes('tiles.goong.io') &&
+            url.includes('@2x.')
+          ) {
+            return { url: url.replace('@2x.', '.') };
+          }
+          return { url };
+        },
+      }).addTo(map);
     } catch (error) {
       console.warn('[FindParkingPage] Vector map unavailable:', error);
     }
@@ -288,11 +314,12 @@ export default function FindParkingPage() {
   const theme = useThemeStore((state) => state.theme);
 
   const urlQuery = searchParams.get('q') || searchParams.get('search') || '';
+  const urlLotId = searchParams.get('lotId')?.trim().toLowerCase() || '';
   const savedState = useMemo(() => getSavedFindState(), []);
 
   // Search & Filter State (tự động đồng bộ với ô tìm kiếm ngoài Landing Page và khôi phục khi quay lại)
   const [searchQuery, setSearchQuery] = useState(() => {
-    if (urlQuery) return urlQuery;
+    if (urlQuery || urlLotId) return urlQuery;
     return savedState?.searchQuery ?? '';
   });
   const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'available' | 'canopy' | 'ev' | 'indoor'>(savedState?.activeFilter ?? 'all');
@@ -326,8 +353,8 @@ export default function FindParkingPage() {
 
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
-  const [selectedLotId, setSelectedLotId] = useState<string | null>(savedState?.selectedLotId ?? null);
-  const [isDetailOpen, setIsDetailOpen] = useState(savedState?.isDetailOpen ?? false);
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(urlLotId ? null : savedState?.selectedLotId ?? null);
+  const [isDetailOpen, setIsDetailOpen] = useState(!urlLotId && (savedState?.isDetailOpen ?? false));
   const [isDetailExiting, setIsDetailExiting] = useState(false);
   const exitTimeoutRef = useRef<any>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -356,7 +383,7 @@ export default function FindParkingPage() {
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
-    if (urlQuery) return true;
+    if (urlQuery || urlLotId) return true;
     return savedState?.isSidebarOpen ?? false;
   });
 
@@ -370,11 +397,11 @@ export default function FindParkingPage() {
   // Khi URL search query thay đổi (từ landing page hoặc navigation ngoài)
   useEffect(() => {
     const q = searchParams.get('q') || searchParams.get('search');
-    if (q !== null && q !== undefined) {
-      setSearchQuery(q);
+    if (q !== null || urlLotId) {
+      setSearchQuery(q || '');
       openSidebar();
     }
-  }, [searchParams, openSidebar]);
+  }, [searchParams, openSidebar, urlLotId]);
   const filterChipBase = 'min-h-9 px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all border rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-accent)] inline-flex items-center';
   const inactiveFilterChip = 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-main)]';
   const activeFilterChip = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold shadow-2xs';
@@ -470,6 +497,33 @@ export default function FindParkingPage() {
   const [pricingMap, setPricingMap] = useState<Record<string, LotPricingPolicy>>({});
   // Card id -> backend lot id (Guid), needed to ask whether the lot is raising its price
   const [apiLotIds, setApiLotIds] = useState<Record<string, string>>({});
+  const [linkedLot, setLinkedLot] = useState<{
+    lot: ParkingLot;
+    facility: ParkingFacilityInfoDto | null;
+    pricing: LotPricingPolicy | null;
+  } | null>(null);
+  const configuredLot = urlLotId ? PARKING_LOTS.find(lot =>
+    [lot.id, lot.routeId, FACILITY_CODES[lot.id as FacilityLotId], facilityInfoMap[lot.id]?.id, apiLotIds[lot.id]]
+      .some(id => id?.toLowerCase() === urlLotId)
+  ) : undefined;
+  const linkedLotData = !configuredLot && linkedLot?.lot.id.toLowerCase() === urlLotId ? linkedLot : null;
+  useEffect(() => {
+    if (configuredLot || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(urlLotId)) return;
+    let disposed = false;
+    void Promise.allSettled([
+      ParkingLotService.getLotById(urlLotId),
+      ParkingSpotService.getFacilityInfo(urlLotId),
+      ParkingLotService.getCurrentPricing(urlLotId),
+    ]).then(([lot, facility, pricing]) => {
+      if (disposed || lot.status !== 'fulfilled' || lot.value?.id.toLowerCase() !== urlLotId) return;
+      setLinkedLot({
+        lot: lot.value,
+        facility: facility.status === 'fulfilled' && facility.value?.id.toLowerCase() === urlLotId ? facility.value : null,
+        pricing: pricing.status === 'fulfilled' ? pricing.value : null,
+      });
+    });
+    return () => { disposed = true; };
+  }, [configuredLot, urlLotId]);
   const [loadedEta, setLoadedEta] = useState<{ lat: number; lng: number; values: LotEtaMap }>();
   const etaOriginLat = userLocation?.lat ?? 10.7760;
   const etaOriginLng = userLocation?.lng ?? 106.7000;
@@ -481,7 +535,7 @@ export default function FindParkingPage() {
   const syncedLots = useMemo(() => {
     const origin = userLocation;
 
-    return PARKING_LOTS.map((lot) => {
+    const lots = PARKING_LOTS.map<ParkingLotSummary>((lot) => {
       const dbInfo = facilityInfoMap[lot.id];
       const eta = etaMap[lot.id];
 
@@ -533,7 +587,30 @@ export default function FindParkingPage() {
         status: (liveAvailable > 0 ? 'available' : 'occupied') as 'available' | 'occupied',
       };
     });
-  }, [facilityInfoMap, pricingMap, etaMap, userLocation]);
+    if (linkedLotData) {
+      const { lot, facility, pricing } = linkedLotData;
+      const total = facility?.totalCapacity ?? lot.slots?.total ?? lot.totalCapacity;
+      const available = facility?.availableSlots ?? lot.slots?.available ?? 0;
+      const isOpen = lot.isActive && lot.status === 'Open';
+      const meters = origin ? NavigationService.calculateHaversineDistance(
+        origin.lat, origin.lng, lot.latitude, lot.longitude,
+      ) : lot.distanceMeters ?? 0;
+      lots.push({
+        id: lot.id, routeId: lot.id, name: lot.name, address: lot.address,
+        lat: lot.latitude, lng: lot.longitude, availableSpots: available, totalSpots: total,
+        distance: origin ? NavigationService.formatDistance(meters) : lot.distanceText || '—',
+        distanceMeters: meters, capacityText: `${total} ô`,
+        priceDisplay: pricing ? firstBlockText(pricing) : 'Chưa cập nhật',
+        unitPrice: '', hourlyPrice: lot.hourlyPrice,
+        openingHours: lot.is24Hours ? '24/7' : [lot.openTime, lot.closeTime].filter(Boolean).join(' – '),
+        rating: facility?.rating ?? 0, reviewsCount: facility?.reviewCount ?? 0,
+        thumbnail: facility?.imageUrl || '/parking_cctv.jpg',
+        hasCanopy: lot.isCovered, isIndoor: lot.isCovered, hasEV: lot.hasEvCharging ?? false,
+        isOpen, status: !isOpen ? 'closed' : available > 0 ? 'available' : 'occupied', tags: [],
+      });
+    }
+    return lots;
+  }, [facilityInfoMap, pricingMap, etaMap, userLocation, linkedLotData]);
 
   // Selected Lot object
   const selectedLot = useMemo<ParkingLotSummary | null>(() => {
@@ -558,6 +635,7 @@ export default function FindParkingPage() {
     let refreshAll = false;
     let disposed = false;
     let inFlight = false;
+    let hasLoadedOnce = false;
     let timer: number | undefined;
 
     const scheduleRefresh = () => {
@@ -575,6 +653,8 @@ export default function FindParkingPage() {
         if (lotId) pending.add(lotId);
         else refreshAll = true;
       }
+      const isSignalRRefresh = hasLoadedOnce;
+      hasLoadedOnce = true;
       const requested = refreshAll ? lotIds : [...pending];
       pending.clear();
       pendingFloors.clear();
@@ -582,15 +662,35 @@ export default function FindParkingPage() {
 
       inFlight = true;
       let hasFacilityInfo = false;
-      await Promise.allSettled(requested.map(async (id) => {
-        const info = await ParkingSpotService.getFacilityInfo(FACILITY_CODES[id]);
-        if (disposed || !info) return;
+      const canBatch = requested.length > 1 && typeof ParkingSpotService.getBatchFacilityInfo === 'function';
+      if (canBatch) {
+        const codes = requested.map((id) => FACILITY_CODES[id]);
+        const batchResult = await ParkingSpotService.getBatchFacilityInfo(codes, { bypassCache: isSignalRRefresh });
+        if (!disposed) {
+          const updates: Record<string, ParkingFacilityInfoDto> = {};
+          for (const id of requested) {
+            const info = batchResult[FACILITY_CODES[id]] ?? batchResult[id];
+            if (!info) continue;
+            if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
+            hasFacilityInfo = true;
+            updates[id] = info;
+          }
+          if (hasFacilityInfo) {
+            setFacilityError(false);
+            setFacilityInfoMap((prev) => ({ ...prev, ...updates }));
+          }
+        }
+      } else {
+        await Promise.allSettled(requested.map(async (id) => {
+          const info = await ParkingSpotService.getFacilityInfo(FACILITY_CODES[id]);
+          if (disposed || !info) return;
 
-        if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
-        hasFacilityInfo = true;
-        setFacilityError(false);
-        setFacilityInfoMap((prev) => ({ ...prev, [id]: info }));
-      }));
+          if (info.id) lotByServerId.set(info.id.toLowerCase(), id);
+          hasFacilityInfo = true;
+          setFacilityError(false);
+          setFacilityInfoMap((prev) => ({ ...prev, [id]: info }));
+        }));
+      }
       inFlight = false;
       if (disposed) return;
 
@@ -632,19 +732,33 @@ export default function FindParkingPage() {
     };
   }, []);
 
+  const facilityInfoRef = useRef(facilityInfoMap);
+  facilityInfoRef.current = facilityInfoMap;
+
   useEffect(() => {
     if (!hasOpenedSidebar) return;
     let disposed = false;
+    const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const loadPrices = async () => {
-      const res = await ParkingLotService.getParkingLots({ includeInactive: false });
-      if (disposed) return;
-      const matches = PARKING_LOTS.flatMap((lot) => {
-        const item = res?.items?.find((entry) =>
-          entry.id === lot.id || entry.code === lot.routeId ||
-          entry.code === FACILITY_CODES[lot.id as FacilityLotId] || entry.name === lot.name
-        );
-        return item ? [[lot.id, item.id] as const] : [];
+      // Reuse GUIDs already fetched by facility-info so we avoid an extra /parking-lots request
+      let matches: Array<readonly [string, string]> = PARKING_LOTS.flatMap((lot) => {
+        const id = facilityInfoRef.current[lot.id]?.id;
+        return id && guidRe.test(id) ? [[lot.id, id] as const] : [];
       });
+
+      if (matches.length < PARKING_LOTS.length) {
+        const res = await ParkingLotService.getParkingLots({ includeInactive: false });
+        if (disposed) return;
+        matches = PARKING_LOTS.flatMap((lot) => {
+          const item = res?.items?.find((entry) =>
+            entry.id === lot.id || entry.code === lot.routeId ||
+            entry.code === FACILITY_CODES[lot.id as FacilityLotId] || entry.name === lot.name
+          );
+          return item ? [[lot.id, item.id] as const] : [];
+        });
+      }
+
+      if (disposed) return;
       setApiLotIds(Object.fromEntries(matches));
       const results = await Promise.allSettled(matches.map(async ([id, serverId]) =>
         [id, await ParkingLotService.getCurrentPricing(serverId)] as const
@@ -664,16 +778,28 @@ export default function FindParkingPage() {
   useEffect(() => {
     if (!hasOpenedSidebar) return;
     let disposed = false;
-    void Promise.allSettled(PARKING_LOTS.map(async (lot) =>
-      [lot.id, await NavigationService.calculateEta(etaOriginLat, etaOriginLng, lot.lat, lot.lng)] as const
-    )).then((results) => {
-      if (disposed) return;
-      const next: LotEtaMap = {};
-      for (const result of results) {
-        if (result.status === 'fulfilled' && result.value[1]?.distanceText) next[result.value[0]] = result.value[1];
-      }
-      setLoadedEta({ lat: etaOriginLat, lng: etaOriginLng, values: next });
-    });
+    if (typeof NavigationService.calculateEtaBatch === 'function') {
+      void NavigationService.calculateEtaBatch(
+        etaOriginLat,
+        etaOriginLng,
+        PARKING_LOTS.map((lot) => ({ id: lot.id, lat: lot.lat, lng: lot.lng })),
+      ).then((next) => {
+        if (!disposed) {
+          setLoadedEta({ lat: etaOriginLat, lng: etaOriginLng, values: next });
+        }
+      });
+    } else {
+      void Promise.allSettled(PARKING_LOTS.map(async (lot) =>
+        [lot.id, await NavigationService.calculateEta(etaOriginLat, etaOriginLng, lot.lat, lot.lng)] as const
+      )).then((results) => {
+        if (disposed) return;
+        const next: LotEtaMap = {};
+        for (const result of results) {
+          if (result.status === 'fulfilled' && result.value[1]?.distanceText) next[result.value[0]] = result.value[1];
+        }
+        setLoadedEta({ lat: etaOriginLat, lng: etaOriginLng, values: next });
+      });
+    }
     return () => { disposed = true; };
   }, [hasOpenedSidebar, etaOriginLat, etaOriginLng]);
 
@@ -709,7 +835,8 @@ export default function FindParkingPage() {
       selectedLot.id?.includes('underground') ||
       selectedLot.name.toLowerCase().includes('ngầm');
 
-    const dbInfo = facilityInfoMap[selectedLot.id];
+    const linked = linkedLotData?.lot.id === selectedLot.id ? linkedLotData : null;
+    const dbInfo = facilityInfoMap[selectedLot.id] ?? linked?.facility;
     const hasLiveCapacity = Boolean(dbInfo);
 
     const name = dbInfo?.name || selectedLot.name;
@@ -719,17 +846,17 @@ export default function FindParkingPage() {
     const occupiedSlots = dbInfo ? dbInfo.occupiedSlots : null;
     const reservedSlots = dbInfo ? dbInfo.reservedSlots : null;
     const maintenanceSlots = dbInfo ? (dbInfo.maintenanceSlots ?? 0) : null;
-    const totalFloors = dbInfo?.totalFloors || (isUnderground ? 2 : (isDiagonal || isOutdoor) ? 1 : 4);
-    const width = dbInfo?.width || (isDiagonal ? 116 : isUnderground ? 88 : isOutdoor ? 120 : 86);
-    const depth = dbInfo?.depth || (isDiagonal ? 120 : isUnderground ? 49.2 : isOutdoor ? 60 : 42);
-    const floorHeight = dbInfo?.floorHeight || (isUnderground ? 3.6 : (isDiagonal || isOutdoor) ? 0 : 3.8);
+    const totalFloors = dbInfo?.totalFloors || linked?.lot.totalFloors || (isUnderground ? 2 : (isDiagonal || isOutdoor) ? 1 : 4);
+    const width = dbInfo?.width || linked?.lot.width || (isDiagonal ? 116 : isUnderground ? 88 : isOutdoor ? 120 : 86);
+    const depth = dbInfo?.depth || linked?.lot.depth || (isDiagonal ? 120 : isUnderground ? 49.2 : isOutdoor ? 60 : 42);
+    const floorHeight = dbInfo?.floorHeight || linked?.lot.floorHeight || (isUnderground ? 3.6 : (isDiagonal || isOutdoor) ? 0 : 3.8);
     const imageUrl =
       dbInfo?.imageUrl || selectedLot.thumbnail || (isDiagonal ? '/lot-outdoor-d.jpg' : isUnderground ? '/lot-underground.jpg' : isOutdoor ? '/lot-outdoor-b.jpg' : '/parking_cctv.jpg');
     const rating = dbInfo?.rating ?? selectedLot.rating ?? (isOutdoor ? 4.8 : 4.9);
     const reviewCount = dbInfo?.reviewCount ?? selectedLot.reviewsCount ?? (isOutdoor ? 342 : 875);
-    const pricing = pricingMap[selectedLot.id];
-    const basePrice = pricing ? `${pricing.firstBlockPrice.toLocaleString('vi-VN')} đ` : (isDiagonal || isOutdoor) ? '25.000 đ' : '30.000 đ';
-    const areaSubtext = isDiagonal
+    const pricing = pricingMap[selectedLot.id] ?? linked?.pricing;
+    const basePrice = pricing ? `${pricing.firstBlockPrice.toLocaleString('vi-VN')} đ` : linked ? 'Chưa cập nhật' : (isDiagonal || isOutdoor) ? '25.000 đ' : '30.000 đ';
+    const areaSubtext = linked ? linked.lot.address : isDiagonal
       ? 'Linh Chiểu, TP. Thủ Đức • 1 Võ Văn Ngân'
       : isOutdoor
       ? 'Nhiêu Lộc, TP. Hồ Chí Minh • 550 Cách Mạng Tháng Tám'
@@ -785,7 +912,7 @@ export default function FindParkingPage() {
       resPercent,
       maintPercent,
     };
-  }, [selectedLot, facilityInfoMap, pricingMap, etaMap]);
+  }, [selectedLot, facilityInfoMap, pricingMap, etaMap, linkedLotData]);
 
   // Navi's "Bảng giá" chip asks about the lot shown in the detail panel
   const setActiveLot = useParkingLotStore((st) => st.setActiveLot);
@@ -976,23 +1103,52 @@ export default function FindParkingPage() {
     flyToLotWithOffset(lot, openDetail);
   }, [flyToLotWithOffset, openSidebar]);
 
+  const linkedSelection = useRef<{ key: string; centered: boolean } | null>(null);
+  useEffect(() => {
+    if (!urlLotId) {
+      linkedSelection.current = null;
+      return;
+    }
+    const id = configuredLot?.id ?? linkedLotData?.lot.id;
+    const lot = syncedLots.find(item => item.id === id);
+    if (!lot) return;
+
+    const key = `${urlLotId}:${lot.id}`;
+    const current = linkedSelection.current;
+    if (current?.key !== key) {
+      linkedSelection.current = { key, centered: isMapReady };
+      handleSelectLot(lot);
+    } else if (!current.centered && isMapReady && selectedLotId === lot.id) {
+      current.centered = true;
+      flyToLotWithOffset(lot);
+    }
+  }, [urlLotId, configuredLot, linkedLotData, syncedLots, isMapReady, selectedLotId, handleSelectLot, flyToLotWithOffset]);
+
   // Tự động định vị đến bãi đỗ xe phù hợp đầu tiên khi tìm kiếm từ Landing Page sang
   const hasAutoCenteredUrlQueryRef = useRef(false);
   useEffect(() => {
-    if (!hasAutoCenteredUrlQueryRef.current && urlQuery && displayedLots.length > 0 && mapInstanceRef.current && isMapReady) {
+    if (!urlLotId && !hasAutoCenteredUrlQueryRef.current && urlQuery && displayedLots.length > 0 && mapInstanceRef.current && isMapReady) {
       hasAutoCenteredUrlQueryRef.current = true;
       const first = displayedLots[0];
       flyToLotWithOffset(first, false);
     }
-  }, [urlQuery, displayedLots, isMapReady, flyToLotWithOffset]);
+  }, [urlLotId, urlQuery, displayedLots, isMapReady, flyToLotWithOffset]);
 
   // ── Leaflet Dynamic Loader & Real Map Initialization ──────────────────────
   useEffect(() => {
     let isCancelled = false;
+    let rafId = 0;
+    let idleId = 0;
+    let timeoutId = 0;
 
     // In non-browser / test environments (e.g. jsdom), skip Leaflet injection
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return;
+    }
+
+    ensurePreconnect('https://unpkg.com');
+    if (GOONG_MAPTILES_KEY) {
+      ensurePreconnect('https://tiles.goong.io');
     }
 
     const loadLeafletAssets = async () => {
@@ -1036,13 +1192,36 @@ export default function FindParkingPage() {
       }
     };
 
-    loadLeafletAssets().catch((err) => {
-      if (!isCancelled) setIsMapUnavailable(true);
-      console.warn('[FindParkingPage] Could not initialize Leaflet:', err);
+    const startMapInit = () => {
+      if (isCancelled) return;
+      loadLeafletAssets().catch((err) => {
+        if (!isCancelled) setIsMapUnavailable(true);
+        console.warn('[FindParkingPage] Could not initialize Leaflet:', err);
+      });
+    };
+
+    // Yield first paint so search shell & facility batch API aren't blocked by map script/style downloads
+    rafId = window.requestAnimationFrame(() => {
+      if (isCancelled) return;
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(startMapInit, { timeout: 120 });
+      } else {
+        timeoutId = window.setTimeout(startMapInit, 0);
+      }
     });
 
     return () => {
       isCancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      const win = window as Window & { cancelIdleCallback?: (id: number) => void };
+      if (idleId && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timeoutId) window.clearTimeout(timeoutId);
       if (vehicleMarkerRef.current) {
         vehicleMarkerRef.current.remove();
         vehicleMarkerRef.current = null;

@@ -62,18 +62,19 @@ describe('MonthPickerButton', () => {
 
   it('handles invalid value fallback, right alignment, next year button, close button, and maxMonth before today', () => {
     const onChange = vi.fn();
-    const { container } = render(
+    render(
       <MonthPickerButton value="" maxMonth="2025-05" align="right" onChange={onChange} />
     );
 
     const trigger = screen.getByRole('button', { name: 'Tháng thống kê' });
     // Toggle open & close via trigger click
     fireEvent.click(trigger);
-    expect(container.querySelector('.right-0.left-auto')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Lịch chọn tháng thống kê' });
+    expect(dialog.parentElement).toBe(document.body);
+    expect(dialog.style.position).toBe('fixed');
     expect(screen.getByRole('button', { name: 'Tháng hiện tại' })).toBeDisabled();
 
     // Inside click and non-Escape key do not close
-    const dialog = screen.getByRole('dialog', { name: 'Lịch chọn tháng thống kê' });
     fireEvent.mouseDown(dialog);
     fireEvent.keyDown(document, { key: 'Enter' });
     expect(dialog).toBeInTheDocument();

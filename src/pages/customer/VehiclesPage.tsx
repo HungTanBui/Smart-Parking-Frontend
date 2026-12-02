@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { WalletPaymentPin } from '@/components/booking/WalletPaymentPin';
+import { walletService } from '@/services/api/wallet.service';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import {
   Car,
+  Fuel,
   Zap,
   Leaf,
+  ChevronDown,
   Plus,
   RefreshCw,
   Camera,
@@ -16,14 +20,8 @@ import {
   CalendarCheck,
   Receipt,
   ArrowRight,
-  ShieldCheck,
-  Navigation,
-  LogOut,
   X,
-  AlertTriangle,
-  Info,
   Share2,
-  Clock,
 } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import AdminHeader from '@/components/admin/AdminHeader';
@@ -32,9 +30,11 @@ import OwnershipConflictModal from '@/components/vehicle/OwnershipConflictModal'
 import DeleteVehicleModal from '@/components/vehicle/DeleteVehicleModal';
 import ShareVehicleModal from '@/components/vehicle/ShareVehicleModal';
 import EditNicknameModal, { EditVehiclePayload } from '@/components/vehicle/EditNicknameModal';
+import { VehicleParkingSessions } from '@/components/vehicle/VehicleParkingSessions';
 import {
   Vehicle,
   getVehicleTypeLabel,
+  normalizePlate,
 } from '@/domain/entities/vehicle.entity';
 import {
   vehicleService,
@@ -42,20 +42,20 @@ import {
 } from '@/services/api/vehicle.service';
 import { useUserStore, extractRoleFromJwt } from '@/stores/useUserStore';
 import { bookingService } from '@/services/api/booking.service';
+import { useMyActiveParkingSessions } from '@/hooks/useMyActiveParkingSessions';
 import { BookingReservation } from '@/domain/entities/booking.entity';
 import StaffVehicleLookupView from '@/components/vehicle/StaffVehicleLookupView';
 import ManagerVehicleApprovalView from '@/components/vehicle/ManagerVehicleApprovalView';
 
-const renderEngineIcon = (type?: string, className = 'size-4') => {
-  switch (type) {
-    case 'ev':
-      return <Zap className={className} />;
-    case 'hybrid':
-      return <Leaf className={className} />;
-    default:
-      return <Car className={className} />;
-  }
-};
+function VehicleEngineIndicator({ type }: { type?: Vehicle['type'] }) {
+  const Icon = type === 'ev' ? Zap : type === 'hybrid' ? Leaf : Fuel;
+  const label = getVehicleTypeLabel(type);
+  return (
+    <span role="img" aria-label={label} title={label} className="absolute right-3 top-3 text-black dark:text-[var(--text-main)]">
+      <Icon aria-hidden="true" className="size-4" />
+    </span>
+  );
+}
 
 const getVehiclePrimaryName = (v: Vehicle): string => {
   const brandModel = [v.brand, v.model].filter(Boolean).join(' ').trim();
@@ -80,14 +80,15 @@ export const VehiclesPage: React.FC = () => {
   const isManagerView = role === 'manager';
 
   // State
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [vehicleRecords, setVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'mine' | 'shared'>('mine');
-  const [notice, setNotice] = useState<{ text: string; type: 'info' | 'warning' } | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [vehicleImageMap, setVehicleImageMap] = useState<Record<string, string>>({});
   const [isUpdatingAutoPayment, setIsUpdatingAutoPayment] = useState(false);
+  const [autoPayVehicle, setAutoPayVehicle] = useState<Vehicle | null>(null);
+  const [autoPayFeedback, setAutoPayFeedback] = useState<{ vehicleId: string; message: string } | null>(null);
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -99,6 +100,34 @@ export const VehiclesPage: React.FC = () => {
   
 
   const [userBookings, setUserBookings] = useState<BookingReservation[]>([]);
+
+  const activeSessions = useMyActiveParkingSessions(isLoggedIn && !isStaffView && !isManagerView, accessToken);
+
+  const vehicles = useMemo(() => {
+    if (!activeSessions) return vehicleRecords;
+    const sessionsByPlate = new Map(activeSessions.map(session => [normalizePlate(session.licensePlate), session]));
+    return vehicleRecords.map(vehicle => {
+      if (vehicle.isShared) return vehicle;
+      const session = sessionsByPlate.get(normalizePlate(vehicle.licensePlate));
+      if (!session || (vehicle.vehicleCode && session.vehicleCode && vehicle.vehicleCode !== session.vehicleCode)) {
+        const status = vehicle.status === 'parked' ? 'available' : vehicle.status;
+        return { ...vehicle, activeParking: undefined, status } satisfies Vehicle;
+      }
+
+      return {
+        ...vehicle,
+        status: 'parked',
+        activeParking: {
+          lotId: session.lotId,
+          lotName: session.lotName || 'Bãi đỗ',
+          slotCode: session.slotCode,
+          entryTime: `${session.entryTime.slice(0, 5)} · ${session.entryDate}`,
+          durationFormatted: session.durationFormatted,
+          durationMinutes: session.durationMinutes,
+        },
+      } satisfies Vehicle;
+    });
+  }, [activeSessions, vehicleRecords]);
 
   useEffect(() => {
     if (isStaffView || isManagerView) return;
@@ -196,7 +225,7 @@ export const VehiclesPage: React.FC = () => {
 
   // Selected vehicle
   const selectedVehicle =
-    vehicles.find((v) => v.id === selectedVehicleId) || displayedVehicles[0] || vehicles[0] || null;
+    displayedVehicles.find((v) => v.id === selectedVehicleId) || displayedVehicles[0] || null;
 
   // Auto-switch selected vehicle if current tab doesn't contain it
   useEffect(() => {
@@ -303,33 +332,43 @@ export const VehiclesPage: React.FC = () => {
     showToast('Đã cập nhật thông tin phương tiện thành công.');
   };
 
-  // Toggle Auto-Payment
-  const handleToggleAutoPayment = async (vehicle: Vehicle) => {
-    if (isUpdatingAutoPayment) return;
-    if (vehicle.isShared) {
-      showToast('Tính năng Tự động thanh toán chỉ dành cho chủ sở hữu phương tiện.');
-      return;
+  const saveAutoPayment = async (vehicle: Vehicle, enabled: boolean, pin?: string) => {
+    const result = await vehicleService.editVehicle(vehicle.id, {
+      autoPayment: enabled,
+      ...(pin ? { autoPaymentPin: pin } : {}),
+    });
+    if (!result.success || !result.vehicle) {
+      return result.error || 'Không thể cập nhật Auto-pay.';
     }
+
+    const updated = result.vehicle;
+    setVehicles(prev => prev.map(item => item.id === vehicle.id ? { ...item, ...updated } : item));
+    return undefined;
+  };
+
+  const handleToggleAutoPayment = async (vehicle: Vehicle) => {
+    if (isUpdatingAutoPayment || vehicle.isShared) return;
     setIsUpdatingAutoPayment(true);
-    const newStatus = !vehicle.autoPayment;
+    setAutoPayFeedback(null);
+    const report = (message: string) => setAutoPayFeedback({ vehicleId: vehicle.id, message });
     try {
-      const res = await vehicleService.editVehicle(vehicle.id, {
-        autoPayment: newStatus,
-      });
-      if (res.success && res.vehicle) {
-        setVehicles((prev) =>
-          prev.map((v) => (v.id === vehicle.id ? { ...v, ...res.vehicle } : v))
-        );
-        showToast(
-          newStatus
-            ? `Đã kích hoạt Tự động thanh toán (Auto-Pay) cho xe ${vehicle.licensePlate}!`
-            : `Đã tắt Tự động thanh toán cho xe ${vehicle.licensePlate}.`
-        );
-      } else {
-        showToast(res.error || 'Không thể cập nhật cấu hình thanh toán.');
+      if (vehicle.autoPayment) {
+        const error = await saveAutoPayment(vehicle, false);
+        if (error) report(error);
+        return;
       }
-    } catch (err: any) {
-      showToast(err.message || 'Lỗi kết nối khi cập nhật cài đặt.');
+      const result = await walletService.getWallet();
+      if (!result.ok) {
+        report('Chưa thể kiểm tra ví SPACEIN. Vui lòng thử lại.');
+      } else if (result.data.balance < 50_000) {
+        report('Cần ít nhất 50.000 ₫ trong ví SPACEIN để bật Auto-pay.');
+      } else if (result.data.status !== 'active' || !result.data.hasPin) {
+        report('Cần ví SPACEIN đang hoạt động và đã cài mã PIN để bật Auto-pay.');
+      } else {
+        setAutoPayVehicle(vehicle);
+      }
+    } catch {
+      report('Chưa thể cập nhật Auto-pay. Vui lòng thử lại.');
     } finally {
       setIsUpdatingAutoPayment(false);
     }
@@ -465,16 +504,6 @@ export const VehiclesPage: React.FC = () => {
     }
   };
 
-  // Navigate to active booking / checkout guidance (real checkout occurs at exit gate or booking session)
-  const handleCheckoutParking = () => {
-    if (!selectedVehicle || !selectedVehicle.activeParking) return;
-    setNotice({
-      type: 'info',
-      text: `Phiên đỗ xe tại ${selectedVehicle.activeParking.lotName} (cổng ${selectedVehicle.activeParking.gateLpr}) sẽ được thanh toán khi xe ra cổng hoặc tại trang Đặt chỗ.`,
-    });
-    navigate('/bookings');
-  };
-
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] transition-colors selection:bg-[var(--primary)] selection:text-[var(--on-primary)]">
 
@@ -491,7 +520,7 @@ export const VehiclesPage: React.FC = () => {
       />
 
       {/* Main Container */}
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-10">
+      <main className="flex-1 w-full min-w-0 max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 lg:pb-10">
 
         {isStaffView ? (
           <StaffVehicleLookupView />
@@ -499,31 +528,6 @@ export const VehiclesPage: React.FC = () => {
           <ManagerVehicleApprovalView />
         ) : (
           <>
-            {/* Notice Banner */}
-            {notice && (
-              <div className={`w-full mb-5 p-3.5 rounded-2xl flex items-center justify-between gap-3 border ${notice.type === 'warning'
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-300'
-                : 'bg-[var(--bg-surface)] border-[var(--border-main)] text-[var(--text-main)]'
-                }`}>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {notice.type === 'warning' ? (
-                    <AlertTriangle className="size-4.5 text-amber-500 shrink-0" />
-                  ) : (
-                    <Info className="size-4.5 text-[var(--primary)] shrink-0" />
-                  )}
-                  <span className="text-xs sm:text-sm font-medium">{notice.text}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setNotice(null)}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-lg cursor-pointer"
-                  aria-label="Đóng thông báo"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            )}
-
             {loadError && !isLoading && (
               <div
                 role="alert"
@@ -562,19 +566,19 @@ export const VehiclesPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <div className="space-y-5">
+              <div className="space-y-3.5 sm:space-y-5">
                 {/* Clean Page Header Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                   <div>
                     <div className="flex items-center gap-2.5">
                       <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] tracking-tight">
                         Xe của tôi
                       </h1>
-                      <span className="text-xs font-medium text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-main)] px-2.5 py-0.5 rounded-full tabular-nums">
+                      <span className="hidden min-[375px]:inline text-xs font-medium text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-main)] px-2.5 py-0.5 rounded-full tabular-nums">
                         {vehicles.length}/10 xe
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+                    <p className="mt-0.5 hidden text-sm text-[var(--text-muted)] sm:block">
                       Quản lý thông tin xe, thanh toán tự động và chia sẻ quyền ra vào bãi
                     </p>
                   </div>
@@ -584,7 +588,7 @@ export const VehiclesPage: React.FC = () => {
                       type="button"
                       onClick={loadVehicles}
                       disabled={isLoading}
-                      className="p-2 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer disabled:opacity-50"
+                      className="grid size-11 place-items-center rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer disabled:opacity-50 sm:size-9"
                       title="Làm mới danh sách xe"
                       aria-label="Làm mới danh sách xe"
                     >
@@ -600,7 +604,7 @@ export const VehiclesPage: React.FC = () => {
                         }
                         setIsAddModalOpen(true);
                       }}
-                      className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs sm:text-sm font-semibold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                      className="min-h-11 px-3 sm:min-h-9 sm:px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs sm:text-sm font-semibold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
                     >
                       <Plus className="size-4" />
                       <span>Thêm xe</span>
@@ -609,15 +613,16 @@ export const VehiclesPage: React.FC = () => {
                 </div>
 
                 {/* TWO-COLUMN WORKSPACE */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
 
                   {/* LEFT COLUMN: Filter Tabs + Vehicle List (4 cols) */}
-                  <aside className="lg:col-span-4 flex flex-col gap-3">
+                  <aside className="min-w-0 lg:col-span-4 flex flex-col gap-2.5 sm:gap-3">
                     <div className="grid grid-cols-2 p-1 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-main)]">
                       <button
                         type="button"
                         onClick={() => setActiveTab('mine')}
-                        className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors text-center cursor-pointer ${activeTab === 'mine'
+                        aria-pressed={activeTab === 'mine'}
+                        className={`min-h-11 lg:min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors text-center cursor-pointer ${activeTab === 'mine'
                           ? 'bg-[var(--bg-surface-2)] text-[var(--text-main)] shadow-xs border border-[var(--border-main)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                           }`}
@@ -627,7 +632,8 @@ export const VehiclesPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setActiveTab('shared')}
-                        className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors text-center cursor-pointer ${activeTab === 'shared'
+                        aria-pressed={activeTab === 'shared'}
+                        className={`min-h-11 lg:min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors text-center cursor-pointer ${activeTab === 'shared'
                           ? 'bg-[var(--bg-surface-2)] text-[var(--text-main)] shadow-xs border border-[var(--border-main)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                           }`}
@@ -643,7 +649,23 @@ export const VehiclesPage: React.FC = () => {
                           : 'Bạn chưa có xe cá nhân nào.'}
                       </div>
                     ) : (
-                      <div className="flex lg:flex-col overflow-x-auto lg:overflow-x-visible gap-2.5 pb-2 lg:pb-0 snap-x snap-mandatory filter-chip-scrollbar">
+                      <>
+                      <div className="relative lg:hidden">
+                        <select
+                          aria-label="Chọn xe"
+                          value={selectedVehicle?.id ?? ''}
+                          onChange={event => setSelectedVehicleId(event.target.value)}
+                          className="min-h-12 w-full appearance-none truncate rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] pl-3.5 pr-10 text-base font-medium text-[var(--text-main)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                        >
+                          {displayedVehicles.map(vehicle => (
+                            <option key={vehicle.id} value={vehicle.id}>
+                              {vehicle.licensePlate} · {getVehiclePrimaryName(vehicle)}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                      </div>
+                      <div className="hidden flex-col gap-2.5 lg:flex">
                         {displayedVehicles.map((vehicle) => {
                           const isSelected = selectedVehicle?.id === vehicle.id;
                           const isParked = vehicle.status === 'parked';
@@ -657,11 +679,13 @@ export const VehiclesPage: React.FC = () => {
                               key={vehicle.id}
                               type="button"
                               onClick={() => setSelectedVehicleId(vehicle.id)}
-                              className={`min-w-[235px] sm:min-w-[255px] lg:min-w-0 w-full text-left shrink-0 snap-start p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${isSelected
-                                ? 'bg-[var(--bg-surface)] border-[var(--primary)] ring-1 ring-[var(--border-accent)] shadow-xs'
-                                : 'bg-[var(--bg-surface)]/70 border-[var(--border-main)] hover:border-[var(--primary)]/40 hover:bg-[var(--bg-surface)]'
+                              aria-pressed={isSelected}
+                              className={`relative min-w-0 w-full text-left p-3.5 pr-9 rounded-2xl border border-[var(--border-main)] transition-all cursor-pointer flex items-center justify-between gap-3 ${isSelected
+                                ? 'bg-[var(--bg-surface)] ring-1 ring-[var(--border-main)] shadow-xs'
+                                : 'bg-[var(--bg-surface)]/70 hover:bg-[var(--bg-surface)]'
                                 }`}
                             >
+                              <VehicleEngineIndicator type={vehicle.type} />
                               <div className="flex items-center gap-3 min-w-0">
                                 {vehicleImg ? (
                                   <img
@@ -676,7 +700,7 @@ export const VehiclesPage: React.FC = () => {
                                       : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]'
                                       }`}
                                   >
-                                    {renderEngineIcon(vehicle.type, 'size-5')}
+                                    <Car aria-hidden="true" className="size-5" />
                                   </div>
                                 )}
 
@@ -697,7 +721,7 @@ export const VehiclesPage: React.FC = () => {
 
                               <div className="shrink-0 flex flex-col items-end gap-1">
                                 {isParked ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[10px] font-semibold border border-[var(--border-accent)]">
+                                  <span className="text-[10px] font-semibold text-[var(--status-avail-text)]">
                                     Đang đỗ
                                   </span>
                                 ) : isReserved ? (
@@ -708,50 +732,48 @@ export const VehiclesPage: React.FC = () => {
                                   <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-muted)] text-[10px] font-medium border border-[var(--border-main)]">
                                     Chia sẻ
                                   </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-muted)] text-[10px] font-medium">
-                                    {getVehicleTypeLabel(vehicle.type)}
-                                  </span>
-                                )}
+                                ) : null}
                               </div>
                             </button>
                           );
                         })}
                       </div>
+                      </>
                     )}
                   </aside>
 
                   {/* RIGHT COLUMN: Vehicle Detail (8 cols) */}
                   {selectedVehicle && (
-                    <section className="lg:col-span-8 flex flex-col gap-5">
+                    <section className="min-w-0 lg:col-span-8 flex flex-col gap-3.5 sm:gap-5">
 
                       {/* 1. Primary Vehicle Card */}
-                      <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-main)] shadow-xs overflow-hidden">
-                        <div className="p-5 sm:p-6 flex flex-col sm:flex-row gap-5 items-start">
+                      <div className="relative bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-main)] shadow-xs overflow-hidden">
+                        <VehicleEngineIndicator type={selectedVehicle.type} />
+                        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-3.5 sm:flex sm:gap-5 sm:p-6">
 
                           {/* Vehicle Photo Slot (Clean proportioned frame) */}
                           {selectedVehicle.hasImage && vehicleImageMap[selectedVehicle.id] ? (
-                            <div className="relative w-full sm:w-52 h-44 sm:h-36 rounded-xl overflow-hidden border border-[var(--border-main)] bg-[var(--bg-surface-2)] shrink-0">
+                            <div className="relative size-[88px] sm:w-52 sm:h-36 rounded-xl overflow-hidden border border-[var(--border-main)] bg-[var(--bg-surface-2)] shrink-0">
                               <img
                                 src={vehicleImageMap[selectedVehicle.id]}
                                 alt={selectedVehicle.model || selectedVehicle.brand}
                                 className="w-full h-full object-cover"
                               />
                               {!selectedVehicle.isShared && (
-                                <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                <div className="absolute right-2 top-2 hidden items-center gap-1.5 lg:flex">
                                   <button
                                     type="button"
                                     onClick={() => quickFileInputRef.current?.click()}
-                                    className="px-2.5 py-1 rounded-lg bg-black/65 hover:bg-black/80 backdrop-blur-sm border border-white/15 text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                                    className="flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg bg-black/65 px-1.5 text-[11px] font-medium text-white backdrop-blur-sm border border-white/15 transition-colors cursor-pointer hover:bg-black/80 sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-1"
                                     title="Thay đổi ảnh xe"
                                   >
                                     <Camera className="size-3.5" />
-                                    <span>Đổi ảnh</span>
+                                    <span className="hidden sm:inline">Đổi ảnh</span>
                                   </button>
                                   <button
                                     type="button"
                                     onClick={handleQuickImageDelete}
-                                    className="p-1.5 rounded-lg bg-black/65 hover:bg-rose-600 backdrop-blur-sm border border-white/15 text-white transition-colors cursor-pointer"
+                                    className="grid size-9 place-items-center rounded-lg bg-black/65 hover:bg-rose-600 backdrop-blur-sm border border-white/15 text-white transition-colors cursor-pointer sm:size-7"
                                     title="Xóa ảnh"
                                   >
                                     <Trash2 className="size-3.5" />
@@ -760,33 +782,35 @@ export const VehiclesPage: React.FC = () => {
                               )}
                             </div>
                           ) : !selectedVehicle.isShared ? (
-                            <button
-                              type="button"
-                              onClick={() => quickFileInputRef.current?.click()}
-                              className="w-full sm:w-44 h-32 rounded-xl border border-dashed border-[var(--border-main)] hover:border-[var(--primary)] bg-[var(--bg-surface-2)]/50 hover:bg-[var(--bg-surface-hover)] flex flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-pointer shrink-0 p-3"
-                            >
-                              <div className="w-9 h-9 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)]">
-                                <Camera className="size-4.5" />
+                            <>
+                              <div className="flex size-[88px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-[var(--text-muted)] sm:h-32 sm:w-44 lg:hidden">
+                                <Car aria-hidden="true" className="size-7 opacity-60" />
                               </div>
-                              <span className="text-xs font-medium text-[var(--text-main)]">+ Thêm ảnh xe</span>
-                              <span className="text-[10px] text-[var(--text-muted)]">JPG, PNG ≤ 5MB</span>
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => quickFileInputRef.current?.click()}
+                                aria-label="Thêm ảnh xe"
+                                className="hidden lg:flex w-44 h-32 rounded-xl border border-dashed border-[var(--border-main)] hover:border-[var(--primary)] bg-[var(--bg-surface-2)]/50 hover:bg-[var(--bg-surface-hover)] flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-pointer shrink-0 p-3"
+                              >
+                                <div className="w-9 h-9 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)]">
+                                  <Camera className="size-4.5" />
+                                </div>
+                                <span className="text-xs font-medium text-[var(--text-main)]">+ Thêm ảnh xe</span>
+                                <span className="text-[10px] text-[var(--text-muted)]">JPG, PNG ≤ 5MB</span>
+                              </button>
+                            </>
                           ) : (
-                            <div className="w-full sm:w-36 h-28 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
-                              {renderEngineIcon(selectedVehicle.type, 'size-8 opacity-60')}
+                            <div className="size-[88px] sm:w-36 sm:h-28 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
+                              <Car aria-hidden="true" className="size-8 opacity-60" />
                             </div>
                           )}
 
                           {/* Identity & Controls */}
-                          <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
-                            <div className="space-y-1.5">
+                          <div className="contents sm:flex sm:flex-1 sm:min-w-0 sm:w-full sm:flex-col sm:justify-between sm:gap-4">
+                            <div className="min-w-0 space-y-1.5 pr-5">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xl sm:text-2xl font-semibold tracking-wider text-[var(--text-main)] uppercase font-sans tabular-nums">
                                   {selectedVehicle.licensePlate}
-                                </span>
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
-                                  {renderEngineIcon(selectedVehicle.type, 'size-3')}
-                                  <span>{selectedVehicle.typeLabel || getVehicleTypeLabel(selectedVehicle.type)}</span>
                                 </span>
                               </div>
 
@@ -802,9 +826,9 @@ export const VehiclesPage: React.FC = () => {
                             </div>
 
                             {/* Action Row */}
-                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <div className="col-span-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1.5 pt-1 sm:flex sm:flex-wrap sm:gap-2">
                               {selectedVehicle.isShared ? (
-                                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs text-[var(--text-muted)] font-medium">
+                                <div className="col-span-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs text-[var(--text-muted)] font-medium">
                                   <Share2 className="size-3.5 text-[var(--primary)]" />
                                   <span>Được chia sẻ bởi {selectedVehicle.sharedBy || 'chủ sở hữu'}</span>
                                 </div>
@@ -813,7 +837,7 @@ export const VehiclesPage: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => setIsEditModalOpen(true)}
-                                    className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                                    className="min-h-11 px-2 sm:min-h-0 sm:px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                                   >
                                     <Pencil className="size-3.5" />
                                     <span>Chỉnh sửa</span>
@@ -821,7 +845,7 @@ export const VehiclesPage: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => setIsShareModalOpen(true)}
-                                    className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                                    className="min-h-11 px-2 sm:min-h-0 sm:px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                                   >
                                     <UserPlus className="size-3.5" />
                                     <span>Chia sẻ xe</span>
@@ -829,7 +853,7 @@ export const VehiclesPage: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => setIsDeleteModalOpen(true)}
-                                    className="px-3.5 py-1.5 rounded-xl hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 text-xs font-medium text-rose-500 transition-colors flex items-center gap-1.5 cursor-pointer sm:ml-auto"
+                                    className="min-h-11 px-2 sm:min-h-0 sm:px-3.5 py-1.5 rounded-xl hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 text-xs font-medium text-rose-500 transition-colors flex items-center justify-center gap-1.5 cursor-pointer sm:ml-auto"
                                   >
                                     <Trash2 className="size-3.5" />
                                     <span>Xóa xe</span>
@@ -841,7 +865,7 @@ export const VehiclesPage: React.FC = () => {
                         </div>
 
                         {/* Auto-Pay Strip + Secondary Metadata Footer */}
-                        <div className="border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 px-5 sm:px-6 py-4 space-y-3.5">
+                        <div className="border-t border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 px-3.5 sm:px-6 py-3.5 sm:py-4 space-y-3.5">
                           <div className="flex items-center justify-between gap-4">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
@@ -874,12 +898,18 @@ export const VehiclesPage: React.FC = () => {
                                   ? 'Không áp dụng cho người dùng được chia sẻ'
                                   : selectedVehicle.autoPayment
                                   ? 'Tự động trừ tiền qua ví khi xe ra khỏi bãi'
-                                  : 'Cần xác nhận thanh toán cho mỗi lượt gửi xe'}
+                                  : 'Cần ít nhất 50.000 ₫ trong ví SPACEIN để bật'}
                               </p>
+                              {autoPayFeedback?.vehicleId === selectedVehicle.id && (
+                                <p role="status" className="mt-1 text-xs text-[var(--danger-text)]">{autoPayFeedback.message}</p>
+                              )}
                             </div>
 
                             <button
                               type="button"
+                              role="switch"
+                              aria-checked={selectedVehicle.autoPayment && !selectedVehicle.isShared}
+                              aria-label="Tự động thanh toán"
                               disabled={isUpdatingAutoPayment || selectedVehicle.isShared}
                               onClick={() => handleToggleAutoPayment(selectedVehicle)}
                               className={`w-11 h-6 rounded-full transition-colors relative p-0.5 shrink-0 ${
@@ -916,86 +946,12 @@ export const VehiclesPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* 2. ACTIVE PARKING SESSION (When parked) */}
-                      {selectedVehicle.activeParking && (
-                        <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-accent)] shadow-xs flex flex-col gap-4">
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--border-accent)]">
-                                <Clock className="size-4.5" />
-                              </div>
-                              <div>
-                                <span className="text-[11px] font-medium text-[var(--primary)] block">
-                                  Đang gửi xe
-                                </span>
-                                <h3 className="text-base font-semibold text-[var(--text-main)]">
-                                  {selectedVehicle.activeParking.lotName}
-                                </h3>
-                              </div>
-                            </div>
-
-                            <span className="px-3 py-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-xs text-[var(--text-muted)]">
-                              Ô đỗ: <span className="font-semibold text-[var(--primary)]">{selectedVehicle.activeParking.slotCode}</span>
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)]">
-                              <span className="text-[11px] text-[var(--text-muted)] block">Giờ vào</span>
-                              <span className="text-xs font-semibold text-[var(--text-main)] mt-0.5 block tabular-nums">
-                                {selectedVehicle.activeParking.entryTime}
-                              </span>
-                            </div>
-
-                            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)]">
-                              <span className="text-[11px] text-[var(--text-muted)] block">Thời lượng</span>
-                              <span className="text-xs font-semibold text-[var(--primary)] mt-0.5 block tabular-nums">
-                                {selectedVehicle.activeParking.durationFormatted}
-                              </span>
-                            </div>
-
-                            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)]">
-                              <span className="text-[11px] text-[var(--text-muted)] block">Tạm tính</span>
-                              <span className="text-xs font-semibold text-[var(--text-main)] mt-0.5 block tabular-nums">
-                                {selectedVehicle.activeParking.currentFee.toLocaleString('vi-VN')} ₫
-                              </span>
-                            </div>
-
-                            <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-main)]">
-                              <span className="text-[11px] text-[var(--text-muted)] block">Cổng vào</span>
-                              <span className="text-xs font-semibold text-[var(--text-main)] mt-0.5 block">
-                                {selectedVehicle.activeParking.gateLpr}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-main)]">
-                            <span className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
-                              <ShieldCheck className="size-4 text-[var(--primary)] shrink-0" />
-                              <span>{selectedVehicle.activeParking.securityNote}</span>
-                            </span>
-
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => navigate('/find')}
-                                className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-xs font-medium text-[var(--text-main)] transition-colors flex items-center gap-1.5 cursor-pointer"
-                              >
-                                <Navigation className="size-3.5" />
-                                <span>Tìm bãi đỗ</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={handleCheckoutParking}
-                                className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-semibold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
-                              >
-                                <LogOut className="size-3.5" />
-                                <span>Thanh toán &amp; Ra bãi</span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
+                      {!selectedVehicle.isShared && (
+                        <VehicleParkingSessions
+                          key={selectedVehicle.id + selectedVehicle.licensePlate}
+                          plate={selectedVehicle.licensePlate}
+                          active={selectedVehicle.activeParking}
+                        />
                       )}
 
                       {/* 3. SHARING MANAGER SECTION (BR-VEH-03) */}
@@ -1096,9 +1052,9 @@ export const VehiclesPage: React.FC = () => {
                         </div>
 
                         <div className="flex flex-col gap-2">
-                          {vehicleBookings.length === 0 && selectedVehicle.parkingHistory.length === 0 ? (
+                          {vehicleBookings.length === 0 ? (
                             <p className="text-xs text-[var(--text-muted)] py-3 text-center bg-[var(--bg-surface-2)]/40 rounded-xl border border-dashed border-[var(--border-main)]">
-                              Chưa có lượt đặt chỗ hoặc gửi xe nào cho xe này.
+                              Chưa có lượt đặt chỗ nào cho xe này.
                             </p>
                           ) : (
                             <>
@@ -1160,48 +1116,6 @@ export const VehiclesPage: React.FC = () => {
                                 </div>
                               ))}
 
-                              {selectedVehicle.parkingHistory.map((item) => (
-                                <div
-                                  key={item.id}
-                                  className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] transition-colors flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
-                                >
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-semibold text-xs border border-[var(--border-accent)] shrink-0">
-                                      P
-                                    </div>
-                                    <div className="min-w-0">
-                                      <span className="text-xs font-semibold text-[var(--text-main)] block">
-                                        {item.lotName}
-                                      </span>
-                                      <span className="text-[11px] text-[var(--text-muted)] block mt-0.5 tabular-nums">
-                                        {item.timeRange} ({item.duration})
-                                      </span>
-                                    </div>
-                                  </div>
-
-                                  <div className="flex items-center gap-3">
-                                    <div className="text-right">
-                                      <span className="text-xs font-semibold text-[var(--text-main)] block tabular-nums">
-                                        {item.fee.toLocaleString('vi-VN')} ₫
-                                      </span>
-                                      <span className="text-[10px] text-[var(--primary)] font-medium block">
-                                        {item.paymentStatus} ({item.paymentMethod})
-                                      </span>
-                                    </div>
-
-                                    {item.hasVatInvoice && (
-                                      <button
-                                        type="button"
-                                        onClick={() => toast.info(`Đang mở hóa đơn điện tử VAT cho giao dịch ${item.id}`)}
-                                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
-                                        title="Xem hóa đơn VAT"
-                                      >
-                                        <Receipt className="size-4" />
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
                             </>
                           )}
                         </div>
@@ -1214,6 +1128,14 @@ export const VehiclesPage: React.FC = () => {
           </>
         )}
       </main>
+
+      {autoPayVehicle && (
+        <WalletPaymentPin
+          vehiclePlate={autoPayVehicle.licensePlate}
+          onConfirm={pin => saveAutoPayment(autoPayVehicle, true, pin)}
+          onClose={() => setAutoPayVehicle(null)}
+        />
+      )}
 
       {/* MODALS */}
       <AddVehicleModal
@@ -1234,7 +1156,6 @@ export const VehiclesPage: React.FC = () => {
         onClose={() => setIsDeleteModalOpen(false)}
         vehicle={selectedVehicle}
         onConfirmDelete={handleDeleteVehicle}
-        onNavigateToPayment={handleCheckoutParking}
       />
 
       <ShareVehicleModal
@@ -1249,7 +1170,14 @@ export const VehiclesPage: React.FC = () => {
         onClose={() => setIsEditModalOpen(false)}
         vehicle={selectedVehicle}
         onSave={handleSaveNickname}
-        onImageUpdated={(updated) => {
+        onImageUpdated={(updated, previewUrl) => {
+          setVehicleImageMap(prev => {
+            const next = { ...prev };
+            if (previewUrl) next[updated.id] = previewUrl;
+            else delete next[updated.id];
+            return next;
+          });
+          if (!previewUrl) requestedImageIdsRef.current.delete(updated.id);
           setVehicles((prev) =>
             prev.map((v) => (v.id === updated.id ? { ...v, ...updated } : v))
           );

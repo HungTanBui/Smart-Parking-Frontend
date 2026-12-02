@@ -217,7 +217,7 @@ export const WalletPage: React.FC = () => {
       </main>
 
       {/* Modals */}
-      <SetWalletPinModal isOpen={isSetPinOpen} onClose={() => setIsSetPinOpen(false)} />
+      {isSetPinOpen && <SetWalletPinModal isOpen onClose={() => setIsSetPinOpen(false)} />}
       <TopupModal isOpen={isTopupOpen} onClose={() => setIsTopupOpen(false)} />
       <TransferModal isOpen={isTransferOpen} onClose={() => setIsTransferOpen(false)} />
       <WalletQrModal

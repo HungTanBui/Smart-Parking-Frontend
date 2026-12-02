@@ -1,3 +1,4 @@
+import { WalletPaymentPin } from '@/components/booking/WalletPaymentPin';
 import { BookingVehiclePicker, isEvVehicle } from '@/components/booking/BookingVehiclePicker';
 import { CheckoutPaymentMethods } from '@/components/booking/CheckoutPaymentMethods';
 import { VerifiedProfileContactCard } from '@/components/booking/VerifiedProfileContactCard';
@@ -31,7 +32,6 @@ import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
 import { useUserStore } from '@/stores/useUserStore';
 import { useWalletStore } from '@/stores/useWalletStore';
 import {
-  mockParkingVouchers,
   evaluateParkingVoucher,
   redeemedVoucherToParkingVoucher,
   type ParkingVoucher,
@@ -1134,8 +1134,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
     return 'payos';
   });
   const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
-  const [walletPin, setWalletPin] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
+  const [confirmWallet, setConfirmWallet] = useState(false);
   const [selectedVoucherCode, setSelectedVoucherCode] = useState<string | null>(null);
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
   const [voucherInput, setVoucherInput] = useState('');
@@ -1178,7 +1177,8 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
       .map(redeemedVoucherToParkingVoucher);
   }, [vouchers]);
   const allAccountVouchers = useMemo(
-    () => [...accountRedeemedVouchers, ...mockParkingVouchers],
+    // Only vouchers the account really holds: sample codes were offered at checkout (real data only, Khôi 28/11)
+    () => accountRedeemedVouchers,
     [accountRedeemedVouchers]
   );
   const voucherOptions = useMemo(
@@ -1213,6 +1213,9 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
   const totalAmountText = hasNoValidTotal ? '—' : formattedDisplayedTotal;
 
   const handleSelectPaymentMethod = (nextMethod: 'payos' | 'wallet' | 'vnpay') => {
+    if (nextMethod !== paymentMethod) {
+      setConfirmWallet(false);
+    }
     if (lockedBookingVoucherCode) {
       if (lockedBookingVoucherCode.toUpperCase() === 'VNPAY5K' && nextMethod !== 'wallet') {
         toast.info('Voucher VNPAY5K đã áp dụng cho đơn này chỉ hỗ trợ thanh toán bằng Ví SPACEIN.');
@@ -1312,17 +1315,14 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
   const hasSufficientBalance = (wallet?.balance ?? 0) >= payableTotalFee;
   const missingAmount = Math.max(0, payableTotalFee - (wallet?.balance ?? 0));
   const topupDefaultAmount = Math.max(10000, missingAmount);
-  const requiresWalletPin = Boolean(
-    wallet && wallet.limits.perTransaction > 0 && payableTotalFee > wallet.limits.perTransaction
-  );
 
   // Move focus to the price change note so screen reader and keyboard users meet it before paying.
   useEffect(() => {
-    if (activePriceChange) priceChangeNoteRef.current?.focus();
-  }, [activePriceChange]);
+    if (activePriceChange && !confirmWallet) priceChangeNoteRef.current?.focus();
+  }, [activePriceChange, confirmWallet]);
 
   // Create the reservation once, then immediately start the selected payment method.
-  const handleProceedToPayment = async () => {
+  const handleProceedToPayment = async (walletPin?: string) => {
     if (!pendingPaymentBooking && quoteInvalidReason) {
       toast.error(quoteInvalidReason);
       return;
@@ -1358,6 +1358,17 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
     if (paymentMethod === 'wallet' && !hasSufficientBalance) {
       setIsTopupModalOpen(true);
       return;
+    }
+
+    if (paymentMethod === 'wallet') {
+      if (wallet?.hasPin === false) {
+        toast.error('Vui lòng thiết lập mã PIN ví trước khi thanh toán.');
+        return;
+      }
+      if (!walletPin) {
+        setConfirmWallet(true);
+        return;
+      }
     }
 
     // The amount on screen at the press; a booking that costs more is never paid without a second press.
@@ -1451,12 +1462,6 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
           setIsTopupModalOpen(true);
           return;
         }
-        if (wallet && wallet.limits.perTransaction > 0 && finalPayableAmount > wallet.limits.perTransaction && walletPin.trim().length !== 6) {
-          const msg = 'Giao dịch vượt hạn mức thanh toán nhanh. Vui lòng nhập mã PIN 6 chữ số của Ví SPACEIN.';
-          setPinError(msg);
-          toast.error(msg);
-          return;
-        }
 
         const payRes = await pay({
           amount: finalPayableAmount,
@@ -1465,11 +1470,13 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
           description: `Thanh toán giữ chỗ ${booking.slotCode} tại ${lotName}${appliedVoucherCodeForPay ? ` (Voucher ${appliedVoucherCodeForPay})` : ''}`,
           lotName,
           plateNumber: booking.licensePlate,
-          pin: walletPin.trim() || undefined,
+          pin: walletPin,
         });
 
         if (!payRes.success) {
-          if (walletPin) setPinError(payRes.error?.message || 'Mã PIN không hợp lệ.');
+          if (payRes.error?.code === 'PIN_INVALID') {
+            return payRes.error.message;
+          }
           toast.error(payRes.error?.message || 'Thanh toán Ví SPACEIN thất bại. Đơn đặt chỗ đang được giữ 15 phút để bạn thử lại.');
           return;
         }
@@ -1484,7 +1491,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
         if (payRes.transaction?.status === 'pending') {
           setPendingPaymentBooking(null);
           setIsResumingExistingBooking(false);
-          setWalletPin('');
+          setConfirmWallet(false);
           usePendingBookingStore.getState().clearPendingBooking();
           clearBookingDraft(draftOwnerKey, rawLotId, rawSlotCode);
           toast.info('Đã trừ tiền ví và đang xác nhận đặt chỗ. Hệ thống sẽ tự động cập nhật trong giây lát.');
@@ -1509,7 +1516,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
 
         setPendingPaymentBooking(null);
         setIsResumingExistingBooking(false);
-        setWalletPin('');
+        setConfirmWallet(false);
         usePendingBookingStore.getState().clearPendingBooking();
         clearBookingDraft(draftOwnerKey, rawLotId, rawSlotCode);
         toast.success(`Thanh toán thành công ${finalPayableAmount.toLocaleString('vi-VN')} đ bằng Ví SPACEIN!`);
@@ -2181,7 +2188,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
           <button
             type="button"
             disabled={isSubmitting || isActionLoading || (!selectedVehicle && !pendingPaymentBooking)}
-            onClick={handleProceedToPayment}
+            onClick={() => void handleProceedToPayment()}
             aria-label={
               paymentMethod === 'payos'
                 ? 'Thanh toán & Hiển thị mã QR'
@@ -2780,10 +2787,6 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
                       wallet={wallet}
                       hasSufficientBalance={hasSufficientBalance}
                       missingAmount={missingAmount}
-                      requiresWalletPin={requiresWalletPin}
-                      walletPin={walletPin}
-                      setWalletPin={(pin) => { setWalletPin(pin); setPinError(null); }}
-                      pinError={pinError}
                       onTopUp={() => setIsTopupModalOpen(true)}
                     />
 
@@ -2927,7 +2930,7 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
               data-testid="mobile-checkout-pay-btn"
               aria-label="Xác nhận thanh toán (di động)"
               disabled={isSubmitting || isActionLoading || (!selectedVehicle && !pendingPaymentBooking)}
-              onClick={handleProceedToPayment}
+              onClick={() => void handleProceedToPayment()}
               className="px-5 py-2.5 rounded-full bg-[var(--checkout-action)] hover:bg-[var(--checkout-action-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm shadow-sm transition-all shrink-0 cursor-pointer"
             >
               {isSubmitting || isActionLoading
@@ -3235,6 +3238,12 @@ const BookingCheckoutView: React.FC<{ draftOwnerKey: string }> = ({ draftOwnerKe
             </div>
           </AccessibleDialog>
         </div>
+      )}
+
+      {confirmWallet && paymentMethod === 'wallet' && (
+        <WalletPaymentPin amount={payableTotalFee}
+          onClose={() => setConfirmWallet(false)}
+          onConfirm={handleProceedToPayment} />
       )}
 
       {/* Modal nạp tiền trực tiếp tại trang Đặt chỗ */}

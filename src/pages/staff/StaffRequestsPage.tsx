@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { FileText } from 'lucide-react';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import { Notice } from '@/components/admin/AdminUi';
+import { ManagerLotBadge, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
 import StaffPayrollSection from '@/components/staff/payroll/StaffPayrollSection';
+import { useUserStore } from '@/stores/useUserStore';
+import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { attendanceHistoryRange, describeShiftError, vnWeekRange } from '@/components/staff/shifts/shiftFormat';
 import type { ShiftAssignment } from '@/domain/entities/shift.entity';
 import { ShiftService } from '@/services/api/shift.service';
@@ -40,23 +44,25 @@ const StaffRequestsPage: React.FC = () => {
     };
   }, []);
 
+  const { assignedLots } = useUserStore();
+  const { activeLotId } = useParkingLotStore();
+  const currentLot = assignedLots?.find((l) => l.id === activeLotId || l.code === activeLotId) || assignedLots?.[0];
+
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors">
       <LotDetailHeader activeTab="requests" />
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-6 flex flex-col gap-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center" aria-hidden="true">
-            <FileText size={20} />
-          </div>
-          <div>
-            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text-main)]">Đơn từ &amp; Lương</h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">Phiếu lương, đơn làm thêm giờ, nghỉ phép và đổi ca của bạn.</p>
-          </div>
-        </div>
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8 flex flex-col gap-5">
+        <ManagerPageHeader
+          icon={<FileText size={20} />}
+          title="Đơn từ & Lương"
+          subtitle="Phiếu lương, đơn làm thêm giờ, nghỉ phép và đổi ca của bạn."
+          actions={currentLot && <ManagerLotBadge name={currentLot.name} />}
+        />
         {error && (
-          <p role="alert" className="rounded-xl border border-[var(--status-occ)]/30 bg-[var(--status-occ)]/10 px-3 py-2 text-xs text-[var(--status-occ)]">
-            {error} Vẫn xem được phiếu lương và đơn đã gửi; muốn chọn ca để xin làm thêm hoặc đổi ca thì tải lại trang.
-          </p>
+          <Notice
+            type="error"
+            text={`${error} Vẫn xem được phiếu lương và đơn đã gửi; muốn chọn ca để xin làm thêm hoặc đổi ca thì tải lại trang.`}
+          />
         )}
         <StaffPayrollSection shifts={shifts} />
       </main>

@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import StaffSessionHistoryPage from '../StaffSessionHistoryPage';
+import { ApiError } from '@/services/api/apiClient';
 import { checkinService, SessionHistoryItem } from '@/services/api/checkin.service';
 import { useUserStore } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { STAFF_SHIFT_GATE_DEMO_KEY } from '@/utils/staffDemoBypass';
 
 const mockItems: SessionHistoryItem[] = [
   {
@@ -55,6 +57,7 @@ const mockItems: SessionHistoryItem[] = [
 
 describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)', () => {
   beforeEach(() => {
+    window.sessionStorage.clear();
     useUserStore.setState({
       role: 'staff',
       userId: 'staff-user-1',
@@ -215,5 +218,106 @@ describe('StaffSessionHistoryPage (Staff Vehicle History Table & Detail Modal)',
     expect(within(regularRow).queryByText('Mất vé')).toBeNull();
     expect(within(lostTicketRow).getByText('Mất vé')).toBeDefined();
     expect(within(lostTicketRow).getByText('Đã ra bãi')).toBeDefined();
+  });
+
+  it('offers Bỏ qua (Demo) on 403 off-shift error and reloads history in demo mode', async () => {
+    const spy = vi
+      .spyOn(checkinService, 'getSessionHistory')
+      .mockRejectedValueOnce(new ApiError('Bạn không trong ca làm việc tại Bãi xe Trung tâm nên chưa thao tác được.', 403))
+      .mockResolvedValue({
+        items: mockItems,
+        totalCount: 2,
+        page: 1,
+        pageNumber: 1,
+        pageSize: 15,
+        totalPages: 1,
+      });
+
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/không trong ca làm việc/i);
+    expect(screen.getByRole('link', { name: 'Check-in' })).toHaveAttribute('href', '/staff/shifts');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua (Demo)' }));
+
+    expect(window.sessionStorage.getItem(STAFF_SHIFT_GATE_DEMO_KEY)).toBe('true');
+    expect(await screen.findByText('27F-222.27')).toBeDefined();
+    expect(screen.getByText(/Đang xem lịch sử ở chế độ Demo/)).toBeDefined();
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses filled colored pills for Đang đỗ and Mất vé filters and supports sorting by entry, exit, duration, and fee', async () => {
+    const spy = vi.spyOn(checkinService, 'getSessionHistory').mockResolvedValue({
+      items: mockItems,
+      totalCount: 30,
+      page: 1,
+      pageNumber: 1,
+      pageSize: 15,
+      totalPages: 2,
+    });
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText('27F-222.27')).toBeDefined());
+
+    const activeBtn = screen.getByRole('button', { name: 'Đang đỗ' });
+    fireEvent.click(activeBtn);
+    expect(activeBtn.className).toContain('bg-[var(--status-info)]');
+    expect(activeBtn.className).toContain('text-[var(--on-primary)]');
+
+    const lostBtn = screen.getByRole('button', { name: 'Mất vé' });
+    fireEvent.click(lostBtn);
+    expect(lostBtn.className).toContain('bg-[var(--status-error)]');
+    expect(lostBtn.className).toContain('text-[var(--on-primary)]');
+
+    await waitFor(() =>
+      expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'LostTicket', page: 1 }))
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Sau/i })).not.toBeDisabled()
+    );
+
+    // Move to page 2 first to confirm sorting resets to page 1
+    fireEvent.click(screen.getByRole('button', { name: /Sau/i }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'LostTicket', page: 2 }))
+    );
+
+    const sortSelect = screen.getByLabelText('Sắp xếp lịch sử');
+    fireEvent.change(sortSelect, { target: { value: 'fee:desc' } });
+    await waitFor(() =>
+      expect(spy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: 'LostTicket', page: 1, sortBy: 'fee', sortDir: 'desc' })
+      )
+    );
+
+    // Click column header "Phí gửi" toggles desc -> asc
+    fireEvent.click(screen.getByRole('button', { name: 'Phí gửi' }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, sortBy: 'fee', sortDir: 'asc' })
+      )
+    );
+
+    // Click column headers "Thời gian vào", "Thời gian ra", "Thời lượng"
+    fireEvent.click(screen.getByRole('button', { name: 'Thời gian vào' }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, sortBy: 'entryTime', sortDir: 'desc' })
+      )
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thời gian ra' }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, sortBy: 'exitTime', sortDir: 'desc' })
+      )
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thời lượng' }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, sortBy: 'duration', sortDir: 'desc' })
+      )
+    );
   });
 });

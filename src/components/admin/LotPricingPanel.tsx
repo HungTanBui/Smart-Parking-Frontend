@@ -190,31 +190,35 @@ const PricingDetailsGrid: React.FC<PricingDetailsGridProps> = ({ policy, previou
     {detailItems(policy, previous).map((d) => (
       <div
         key={d.key}
-        className={`p-2.5 rounded-xl bg-[var(--bg-surface)] border ${d.previous !== undefined ? 'border-[var(--status-res)]/60 bg-[var(--status-res)]/5' : 'border-[var(--border-main)]'}`}
+        className={`p-3 rounded-xl border ${
+          d.previous !== undefined
+            ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]'
+            : 'border-[var(--border-main)] bg-[var(--bg-surface-2)]/60'
+        }`}
         data-changed={d.previous !== undefined ? 'true' : undefined}
       >
         <div className="text-[11px] text-[var(--text-muted)]">{d.label}</div>
-        <div className="font-bold text-[var(--text-main)] whitespace-normal" data-testid={`${testIdPrefix}-${d.key}`}>
+        <div className="font-bold text-[var(--text-main)] tabular-nums whitespace-normal mt-0.5" data-testid={`${testIdPrefix}-${d.key}`}>
           {d.value}
         </div>
         {d.previous !== undefined && (
-          <div className="text-[10px] font-semibold text-[var(--text-muted)] mt-0.5 whitespace-normal">
+          <div className="text-[10px] font-semibold text-[var(--text-muted)] tabular-nums mt-0.5 whitespace-normal">
             Trước: {d.previous}
           </div>
         )}
       </div>
     ))}
-    <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+    <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
       <div className="text-[11px] text-[var(--text-muted)]">Áp dụng từ</div>
-      <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(policy.effectiveFrom)}</div>
+      <div className="font-bold text-[var(--text-main)] tabular-nums mt-0.5">{formatVnDateTime(policy.effectiveFrom)}</div>
     </div>
     {policy.createdAt && (
-      <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+      <div className="p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
         <div className="text-[11px] text-[var(--text-muted)]">Tạo lúc</div>
-        <div className="font-bold text-[var(--text-main)]">{formatVnDateTime(policy.createdAt)}</div>
+        <div className="font-bold text-[var(--text-main)] tabular-nums mt-0.5">{formatVnDateTime(policy.createdAt)}</div>
       </div>
     )}
-    <div className="col-span-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)]">
+    <div className="col-span-full p-3 rounded-xl bg-[var(--bg-surface-2)]/60 border border-[var(--border-main)]">
       <PeakWeekChart windows={effectivePeakWindows(policy)} sharedMultiplier={policy.peakMultiplier ?? 1.2} testIdPrefix={`${testIdPrefix}-week`} />
     </div>
   </div>
@@ -315,18 +319,20 @@ const inputClass =
 
 const versionBadge = (p: LotPricingPolicy) =>
   p.isCurrent
-    ? { text: 'Đang áp dụng', className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' }
+    ? { text: 'Đang áp dụng', className: 'bg-[var(--status-success-bg)] text-[var(--status-avail-text)] border-[var(--status-success-border)]' }
     : p.isScheduled
-      ? { text: 'Hẹn giờ', className: 'bg-sky-500/10 text-sky-500 border-sky-500/30' }
-      : { text: 'Hết hiệu lực', className: 'bg-slate-500/10 text-slate-400 border-slate-500/30' };
+      ? { text: 'Hẹn giờ', className: 'bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]' }
+      : { text: 'Hết hiệu lực', className: 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] border-[var(--border-main)]' };
 
 interface LotPricingPanelProps {
   lotId: string;
+  /** Hiển thị như trang chính độc lập thay vì panel nhúng trong chi tiết bãi. */
+  standalone?: boolean;
   /** Gọi sau khi tạo phiên bản mới (để trang cha cập nhật giá hiển thị). */
   onPricingChanged?: (created: LotPricingPolicy) => void;
 }
 
-export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPricingChanged }) => {
+export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, standalone = false, onPricingChanged }) => {
   // Chủ bãi (Manager) đổi giá và xem lịch sử; vai trò khác chỉ xem giá hiện hành
   const canEdit = useUserStore((s) => s.role) === 'manager';
   const [data, setData] = useState<PricingData | null>(null);
@@ -423,17 +429,20 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
   };
 
   return (
-    <div className="mt-4 p-4 sm:p-5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/60 shadow-xs text-xs" data-testid="lot-pricing-panel">
+    <div
+      className={`${standalone ? '' : 'mt-4 '}p-4 sm:p-5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs text-xs`}
+      data-testid="lot-pricing-panel"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3.5 border-b border-[var(--border-main)]">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
+          <div className="p-2 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
             <DollarSign size={18} />
           </div>
           <div>
             <h4 className="font-bold text-xs sm:text-sm text-[var(--text-main)] flex items-center gap-2">
               Bảng giá dịch vụ
               {current && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-main)]">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)] tabular-nums">
                   phiên bản {current.version}
                 </span>
               )}
@@ -445,7 +454,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
         </div>
         <div className="flex items-center gap-2">
           {notice && (
-            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-[var(--status-avail-text)] flex items-center gap-1.5">
               <CheckCircle2 size={14} className="shrink-0" />
               <span>{notice}</span>
             </span>
@@ -454,7 +463,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
             <button
               type="button"
               onClick={startEdit}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold shadow-xs hover:brightness-110 transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold shadow-xs transition-colors cursor-pointer"
             >
               <Pencil size={13} />
               <span>Đổi giá</span>
@@ -464,7 +473,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
       </div>
 
       {!data && <p className="text-[var(--text-muted)]">Đang tải bảng giá...</p>}
-      {data && !current && <p className="text-red-500">Không tải được bảng giá của bãi này.</p>}
+      {data && !current && <p className="text-[var(--danger-text)]">Không tải được bảng giá của bãi này.</p>}
 
       {/* Bảng giá đang áp dụng */}
       {current && !form && <PricingDetailsGrid policy={current} testIdPrefix="price" />}
@@ -474,7 +483,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
       {form && (
         <form ref={formRef} onSubmit={handleSave} noValidate className="space-y-3" aria-label="Đổi giá">
           {serverError && (
-            <div role="alert" className="p-2.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-500 font-semibold">
+            <div role="alert" className="p-2.5 rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-[var(--danger-text)] font-semibold">
               {serverError}
             </div>
           )}
@@ -482,7 +491,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
             {FIELDS.map((spec) => (
               <div key={spec.key}>
                 <label htmlFor={`pricing-${spec.key}`} className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                  {spec.label} <span className="text-red-500">*</span>
+                  {spec.label} <span className="text-[var(--danger-text)]">*</span>
                 </label>
                 <input
                   id={`pricing-${spec.key}`}
@@ -490,10 +499,10 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                   value={form.values[spec.key]}
                   onChange={(e) => setValue(spec.key, e.target.value)}
                   aria-invalid={errors[spec.key] ? true : undefined}
-                  className={`${inputClass} ${errors[spec.key] ? 'border-red-500' : 'border-[var(--border-main)]'}`}
+                  className={`${inputClass} ${errors[spec.key] ? 'border-[var(--danger-text)]' : 'border-[var(--border-main)]'}`}
                 />
                 {errors[spec.key] ? (
-                  <span className="text-[11px] text-red-500" role="alert">{errors[spec.key]}</span>
+                  <span className="text-[11px] text-[var(--danger-text)]" role="alert">{errors[spec.key]}</span>
                 ) : (
                   spec.hint && <span className="text-[10px] text-[var(--text-muted)]">{spec.hint}</span>
                 )}
@@ -502,7 +511,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
             {TIME_FIELDS.map(({ key, label, placeholder }) => (
               <div key={key}>
                 <label htmlFor={`pricing-${key}`} className="text-[11px] font-semibold text-[var(--text-muted)] block mb-1">
-                  {label} <span className="text-red-500">*</span>
+                  {label} <span className="text-[var(--danger-text)]">*</span>
                 </label>
                 <input
                   id={`pricing-${key}`}
@@ -510,9 +519,9 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                   value={form[key]}
                   onChange={(e) => setForm((f) => (f ? { ...f, [key]: e.target.value } : f))}
                   aria-invalid={errors[key] ? true : undefined}
-                  className={`${inputClass} ${errors[key] ? 'border-red-500' : 'border-[var(--border-main)]'}`}
+                  className={`${inputClass} ${errors[key] ? 'border-[var(--danger-text)]' : 'border-[var(--border-main)]'}`}
                 />
-                {errors[key] && <span className="text-[11px] text-red-500" role="alert">{errors[key]}</span>}
+                {errors[key] && <span className="text-[11px] text-[var(--danger-text)]" role="alert">{errors[key]}</span>}
               </div>
             ))}
           </div>
@@ -556,9 +565,9 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                   value={form.effectiveLocal}
                   onChange={(e) => setForm((f) => (f ? { ...f, effectiveLocal: e.target.value } : f))}
                   aria-invalid={errors.effectiveFrom ? true : undefined}
-                  className={`${inputClass} w-auto ${errors.effectiveFrom ? 'border-red-500' : 'border-[var(--border-main)]'}`}
+                  className={`${inputClass} w-auto ${errors.effectiveFrom ? 'border-[var(--danger-text)]' : 'border-[var(--border-main)]'}`}
                 />
-                {errors.effectiveFrom && <span className="text-[11px] text-red-500" role="alert">{errors.effectiveFrom}</span>}
+                {errors.effectiveFrom && <span className="text-[11px] text-[var(--danger-text)]" role="alert">{errors.effectiveFrom}</span>}
               </div>
             )}
             <div className="ml-auto flex items-center gap-2">
@@ -566,14 +575,14 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                 type="button"
                 onClick={cancelEdit}
                 disabled={saving}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] cursor-pointer disabled:opacity-50"
               >
                 <X size={13} /> Hủy
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-bold shadow-xs hover:brightness-110 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
               >
                 <Save size={13} /> {saving ? 'Đang lưu...' : 'Lưu phiên bản mới'}
               </button>
@@ -584,23 +593,26 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
 
       {/* Lịch sử phiên bản (Admin) */}
       {canEdit && data && data.history.length > 0 && (
-        <div className="mt-4">
-          <div className="flex items-center gap-2 font-bold text-[var(--text-main)] mb-2">
+        <div className="mt-5 pt-4 border-t border-[var(--border-main)]">
+          <div className="flex items-center gap-2 font-bold text-[var(--text-main)] mb-2.5">
             <History size={14} className="text-[var(--primary)]" />
-            Lịch sử phiên bản ({data.history.length})
+            <span>Lịch sử phiên bản</span>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-main)] tabular-nums">
+              {data.history.length}
+            </span>
           </div>
           <div className="overflow-x-auto rounded-xl border border-[var(--border-main)]">
             <table className="w-full text-left whitespace-nowrap" aria-label="Lịch sử bảng giá">
-              <thead className="bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)]">
+              <thead className="bg-[var(--bg-surface-2)] text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 <tr>
-                  <th className="px-3 py-2">Phiên bản</th>
-                  <th className="px-3 py-2">Áp dụng từ (giờ VN)</th>
-                  <th className="px-3 py-2">Trạng thái</th>
-                  <th className="px-3 py-2">Block đầu</th>
-                  <th className="px-3 py-2">Mỗi giờ</th>
-                  <th className="px-3 py-2">Qua đêm</th>
-                  <th className="px-3 py-2">Vé tháng</th>
-                  <th className="px-3 py-2">Hệ số</th>
+                  <th className="px-3.5 py-2.5">Phiên bản</th>
+                  <th className="px-3.5 py-2.5">Áp dụng từ (giờ VN)</th>
+                  <th className="px-3.5 py-2.5">Trạng thái</th>
+                  <th className="px-3.5 py-2.5">Block đầu</th>
+                  <th className="px-3.5 py-2.5">Mỗi giờ</th>
+                  <th className="px-3.5 py-2.5">Qua đêm</th>
+                  <th className="px-3.5 py-2.5">Vé tháng</th>
+                  <th className="px-3.5 py-2.5">Hệ số</th>
                 </tr>
               </thead>
               <tbody>
@@ -610,10 +622,10 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                   return (
                     <tr
                       key={p.id}
-                      className={`border-t border-[var(--border-main)] ${expanded ? 'bg-[var(--primary)]/5' : ''}`}
+                      className={`border-t border-[var(--border-main)] hover:bg-[var(--bg-surface-hover)] transition-colors ${expanded ? 'bg-[var(--primary-soft)]/50' : ''}`}
                       data-testid={`pricing-version-${p.version}`}
                     >
-                      <td className="px-3 py-2">
+                      <td className="px-3.5 py-2.5">
                         {/* First column, so the toggle stays visible when the table scrolls sideways on phones */}
                         <button
                           type="button"
@@ -621,7 +633,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                           aria-expanded={expanded}
                           aria-controls={expanded ? 'pricing-version-detail' : undefined}
                           aria-label={`${expanded ? 'Ẩn' : 'Xem'} chi tiết phiên bản ${p.version}`}
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer hover:border-[var(--primary)] hover:text-[var(--primary)] ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold tabular-nums cursor-pointer hover:border-[var(--primary)] hover:text-[var(--primary)] ${
                             expanded
                               ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--bg-surface)]'
                               : 'border-[var(--border-main)] text-[var(--text-main)] bg-[var(--bg-surface)]'
@@ -631,15 +643,15 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
                           {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                         </button>
                       </td>
-                      <td className="px-3 py-2">{formatVnDateTime(p.effectiveFrom)}</td>
-                      <td className="px-3 py-2">
-                        <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.className}`}>{badge.text}</span>
+                      <td className="px-3.5 py-2.5 tabular-nums">{formatVnDateTime(p.effectiveFrom)}</td>
+                      <td className="px-3.5 py-2.5">
+                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badge.className}`}>{badge.text}</span>
                       </td>
-                      <td className="px-3 py-2 font-medium">{formatMinutes(p.firstBlockMinutes)} · {formatVnd(p.firstBlockPrice)}</td>
-                      <td className="px-3 py-2 font-medium">{formatVnd(p.hourlyPrice)}</td>
-                      <td className="px-3 py-2 font-medium">{formatVnd(p.overnightFee)}</td>
-                      <td className="px-3 py-2 font-medium">{formatVnd(p.monthlyFee)}</td>
-                      <td className="px-3 py-2 font-medium">{formatMultiplier(p.maxDynamicMultiplier)}</td>
+                      <td className="px-3.5 py-2.5 font-medium tabular-nums">{formatMinutes(p.firstBlockMinutes)} · {formatVnd(p.firstBlockPrice)}</td>
+                      <td className="px-3.5 py-2.5 font-medium tabular-nums">{formatVnd(p.hourlyPrice)}</td>
+                      <td className="px-3.5 py-2.5 font-medium tabular-nums">{formatVnd(p.overnightFee)}</td>
+                      <td className="px-3.5 py-2.5 font-medium tabular-nums">{formatVnd(p.monthlyFee)}</td>
+                      <td className="px-3.5 py-2.5 font-medium tabular-nums">{formatMultiplier(p.maxDynamicMultiplier)}</td>
                     </tr>
                   );
                 })}
@@ -653,7 +665,7 @@ export const LotPricingPanel: React.FC<LotPricingPanelProps> = ({ lotId, onPrici
             <section
               id="pricing-version-detail"
               aria-label={`Chi tiết phiên bản ${expandedVersion.version}`}
-              className="mt-3 p-3 rounded-xl border border-[var(--primary)]/40 bg-[var(--bg-surface)]/60"
+              className="mt-3 p-3.5 rounded-xl border border-[var(--border-accent)] bg-[var(--bg-surface)]"
               data-testid={`pricing-version-detail-${expandedVersion.version}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2 mb-2">

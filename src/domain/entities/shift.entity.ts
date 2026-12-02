@@ -307,6 +307,61 @@ export interface FaceEnrollmentInfo {
   photos?: string[] | null;
 }
 
+/** Hồ sơ khuôn mặt chi tiết của nhân viên khi quản lý xem hồ sơ. */
+export interface StaffFaceProfile {
+  id: string;
+  status: FaceEnrollmentStatus;
+  createdAt: string;
+  reviewedAt: string | null;
+  rejectReason: string | null;
+  hasApprovedTemplate: boolean;
+  photos: string[];
+}
+
+/** Thống kê ca trực của nhân viên tại bãi. */
+export interface StaffShiftStats {
+  totalShifts: number;
+  completedShifts: number;
+  upcomingShifts: number;
+  workingNow: boolean;
+  totalWorkedMinutes: number;
+  lateCount: number;
+  absentCount: number;
+  missingClockOutCount: number;
+}
+
+/** Một ca trực gần đây hoặc sắp tới trong hồ sơ nhân viên. */
+export interface StaffRecentShift {
+  assignmentId: string;
+  workDate: string;
+  shiftName: string;
+  position: string;
+  startsAt: string;
+  endsAt: string;
+  phase: AttendancePhase;
+  clockInAt: string | null;
+  clockOutAt: string | null;
+  isLate: boolean;
+  lateMinutes: number;
+  workedMinutes: number;
+}
+
+/** Hồ sơ chi tiết nhân viên trực tại bãi dành cho chủ bãi. */
+export interface ManagerStaffProfile {
+  staffUserId: string;
+  lotId: string;
+  fullName: string | null;
+  phoneNumber: string | null;
+  isActive: boolean;
+  accountCreatedAt: string | null;
+  avatarUrl: string | null;
+  assignedFrom: string;
+  directoryAvailable: boolean;
+  faceEnrollment: StaffFaceProfile | null;
+  shiftStats: StaffShiftStats;
+  recentShifts: StaffRecentShift[];
+}
+
 // ── Nhãn tiếng Việt ─────────────────────────────────────────────────────
 
 export const ATTENDANCE_PHASE_LABELS: Record<AttendancePhase, string> = {

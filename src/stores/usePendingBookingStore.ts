@@ -21,7 +21,7 @@ interface PendingBookingState {
   fetchPendingBooking: (force?: boolean) => Promise<BookingReservation | null>;
 }
 
-const CACHE_TTL_MS = 15_000;
+const CACHE_TTL_MS = 30_000;
 let inFlightPendingFetch: Promise<BookingReservation | null> | null = null;
 
 export const usePendingBookingStore = create<PendingBookingState>((set, get) => ({

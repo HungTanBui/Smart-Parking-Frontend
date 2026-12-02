@@ -213,16 +213,13 @@ describe('[BugRepro][A11Y-04] focus management and PIN error semantics', () => {
     expect(document.activeElement, 'A11Y-04: focus fell to <body> after step change').not.toBe(document.body);
   });
 
-  it('marks the wallet PIN input aria-invalid after a PIN-required payment is rejected', async () => {
+  it('moves focus to the wallet PIN input before creating a booking', async () => {
     useWalletStore.setState({ wallet: wallet({ limits: { perTransaction: 1, perDay: 50_000_000 } }) as never });
     await goToPayment('/booking?lotId=bai-xe-nguyen-hue&slotCode=A-01&payment=wallet');
     fireEvent.click(screen.getByRole('button', { name: /Thanh toán bằng Ví SPACEIN/i }));
-    await waitFor(() => expect(bookingService.createBooking).toHaveBeenCalled());
-    await act(async () => {});
-    expect(
-      screen.getByLabelText('Mã PIN Ví SPACEIN'),
-      'A11Y-04: PIN input lacks aria-invalid after error'
-    ).toHaveAttribute('aria-invalid', 'true');
+    expect(bookingService.createBooking).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Mã PIN Ví SPACEIN')).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Xác nhận thanh toán' })).not.toBeInTheDocument();
   });
 });
 

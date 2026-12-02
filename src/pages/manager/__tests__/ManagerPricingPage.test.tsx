@@ -70,6 +70,17 @@ describe('ManagerPricingPage', () => {
     await waitFor(() => expect(ParkingLotService.getCurrentPricing).toHaveBeenCalledWith('lot-1'));
   });
 
+  it('shows the header lot badge without a lot switcher when managing a single lot', async () => {
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi Duy Nhất', hourlyPrice: 10000 }]) as any);
+
+    renderPage();
+
+    expect(await screen.findByText('Bãi Duy Nhất')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Chọn bãi' })).not.toBeInTheDocument();
+    expect(await screen.findByTestId('lot-pricing-panel')).toBeInTheDocument();
+    await waitFor(() => expect(ParkingLotService.getCurrentPricing).toHaveBeenCalledWith('lot-1'));
+  });
+
   it('switches to another lot', async () => {
     vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(lots([{ id: 'lot-1', name: 'Bãi A' }, { id: 'lot-2', name: 'Bãi B' }]) as any);
 

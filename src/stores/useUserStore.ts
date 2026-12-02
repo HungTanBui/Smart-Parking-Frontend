@@ -8,6 +8,7 @@ import { useWalletStore } from './useWalletStore';
 import { useNotificationStore } from './useNotificationStore';
 import { usePendingBookingStore } from './usePendingBookingStore';
 import { vehicleService } from '@/services/api/vehicle.service';
+import { setStaffDemoBypassEnabled } from '@/utils/staffDemoBypass';
 import { clearAllBookingDrafts, purgeLegacyBookingDrafts } from '@/utils/bookingDraft';
 
 const USER_FETCH_TTL_MS = 60_000;
@@ -510,6 +511,7 @@ export const useUserStore = create<UserState>((set) => ({
 
   logout: (options) => {
     clearAllBookingDrafts();
+    setStaffDemoBypassEnabled(false);
     if (typeof window !== 'undefined') {
       // Must run before the token is removed: the request reads it synchronously.
       if (options?.remote !== false && localStorage.getItem('spacein_access_token')) {

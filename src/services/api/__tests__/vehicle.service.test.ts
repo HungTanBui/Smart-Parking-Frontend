@@ -122,10 +122,10 @@ describe('vehicle response mapping and cache updates', () => {
   it('uses default update values for a vehicle absent from the cache', async () => {
     const put = vi.spyOn(vehicleApiClient, 'put').mockResolvedValue({ data: raw } as any);
     expect((await vehicleService.editVehicle('vehicle', {})).success).toBe(true);
-    expect(put).toHaveBeenCalledWith('/vehicles/vehicle', { licensePlate: '', vehicleType: 'Car', engineType: 'gas/oil', vehicleBrand: '', vehicleModel: '', customName: '', vehicleColor: '', autoPayment: true });
+    expect(put).toHaveBeenCalledWith('/vehicles/vehicle', { licensePlate: '', vehicleType: 'Car', engineType: 'gas/oil', vehicleBrand: '', vehicleModel: '', customName: '', vehicleColor: '' });
     put.mockResolvedValueOnce({ data: { ...raw, vehicleModel: 'Vios' } } as any);
     expect((await vehicleService.editVehicle('vehicle', {})).success).toBe(true);
-    expect(put).toHaveBeenLastCalledWith('/vehicles/vehicle', expect.objectContaining({ vehicleBrand: 'Toyota', autoPayment: false }));
+    expect(put).toHaveBeenLastCalledWith('/vehicles/vehicle', expect.objectContaining({ vehicleBrand: 'Toyota' }));
   });
 
   const failures = [
@@ -459,7 +459,7 @@ describe('vehicle.service - full API & business logic', () => {
         vehicleBrand: 'Toyota',
         customName: 'Xe Toyota',
         vehicleColor: 'Màu tiêu chuẩn',
-        autoPayment: true,
+        autoPayment: false,
       })
     );
 

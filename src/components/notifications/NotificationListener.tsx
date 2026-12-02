@@ -28,7 +28,8 @@ export const NotificationListener: React.FC = () => {
     void startNotificationHub({
       onReceived: (notification) => {
         store.received(notification);
-        toast.info(stripHighlight(notification.title), { description: stripHighlight(notification.body) });
+        const toastFn = notification.priority === 'High' ? toast.warning : toast.info;
+        toastFn(stripHighlight(notification.title), { description: stripHighlight(notification.body) });
       },
       onResync: sync,
     });

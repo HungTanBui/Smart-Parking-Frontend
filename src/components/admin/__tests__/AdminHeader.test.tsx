@@ -33,7 +33,6 @@ describe('AdminHeader responsive layout', () => {
     const tabs = [
       'Tổng quan',
       'Bãi đỗ',
-      'Sơ đồ',
       'Bảng giá',
       'Chính sách',
       'Nhân viên',
@@ -47,7 +46,7 @@ describe('AdminHeader responsive layout', () => {
       expect(link.className).toContain('shrink-0');
     }
 
-    const activeLink = screen.getByRole('link', { name: 'Sơ đồ' });
+    const activeLink = screen.getByRole('link', { name: 'Bãi đỗ' });
     expect(activeLink).toHaveAttribute('aria-current', 'page');
     expect(activeLink).toHaveAttribute('data-active', 'true');
     expect(activeLink.className).toContain('text-[var(--text-main)]');
@@ -73,7 +72,7 @@ describe('AdminHeader responsive layout', () => {
 
     fireEvent.click(menuButton);
     const mobileNav = screen.getByRole('navigation', { name: 'Điều hướng di động' });
-    expect(within(mobileNav).getAllByRole('link')).toHaveLength(8);
+    expect(within(mobileNav).getAllByRole('link')).toHaveLength(7);
     expect(within(mobileNav).getByRole('link', { name: 'Bãi đỗ' })).toHaveAttribute('aria-current', 'page');
     expect(within(mobileNav).queryByRole('link', { name: 'Hồ sơ của tôi' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đóng menu điều hướng' })).toHaveAttribute(
@@ -172,11 +171,13 @@ describe('AdminHeader responsive layout', () => {
     unmount();
 
     // 2. Auto-detect remaining manager/admin paths & design-import prop + empty name User icon + non-nav role fallback
-    const routeChecks: Array<{ path: string; role: 'manager' | 'admin'; expectedLabel: string; propTab?: 'design-import' }> = [
+    const routeChecks: Array<{ path: string; role: 'manager' | 'admin'; expectedLabel: string; propTab?: 'design-import' | 'layout-editor' }> = [
       { path: '/manager', role: 'manager', expectedLabel: 'Tổng quan' },
       { path: '/manager/lots', role: 'manager', expectedLabel: 'Bãi đỗ' },
-      { path: '/manager/design-import', role: 'manager', expectedLabel: 'Sơ đồ' },
-      { path: '/manager', role: 'manager', expectedLabel: 'Sơ đồ', propTab: 'design-import' },
+      { path: '/manager/layout-editor', role: 'manager', expectedLabel: 'Bãi đỗ' },
+      { path: '/manager/design-import', role: 'manager', expectedLabel: 'Bãi đỗ' },
+      { path: '/manager', role: 'manager', expectedLabel: 'Bãi đỗ', propTab: 'design-import' },
+      { path: '/manager', role: 'manager', expectedLabel: 'Bãi đỗ', propTab: 'layout-editor' },
       { path: '/manager/pricing', role: 'manager', expectedLabel: 'Bảng giá' },
       { path: '/manager/policy', role: 'manager', expectedLabel: 'Chính sách' },
       { path: '/manager/staff', role: 'manager', expectedLabel: 'Nhân viên' },

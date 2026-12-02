@@ -8,11 +8,11 @@ import {
   ArrowRight,
   ShieldCheck,
   Loader2,
-  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { TopupPackage, TopupSession } from '@/domain/entities/wallet.entity';
+import { PaymentType } from '@/services/api/payment.service';
 import { walletService } from '@/services/api/wallet.service';
 import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 
@@ -32,7 +32,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
   const [selectedAmount, setSelectedAmount] = useState<number>(defaultAmount);
   const [customAmountStr, setCustomAmountStr] = useState<string>('');
   const [isCustom, setIsCustom] = useState<boolean>(false);
-  const [selectedMethod, setSelectedMethod] = useState<'vietqr' | 'vnpay'>('vietqr');
+  const [pendingMethod, setPendingMethod] = useState<'vietqr' | 'vnpay' | null>(null);
   const [session, setSession] = useState<TopupSession | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number>(900); // 15 mins
@@ -65,21 +65,22 @@ export const TopupModal: React.FC<TopupModalProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen && !isActionLoading) {
+      if (e.key === 'Escape' && isOpen && !isActionLoading && !pendingMethod) {
         handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isActionLoading]);
+  }, [isOpen, isActionLoading, pendingMethod]);
 
   // The user cannot dismiss the dialog while a top-up request is running.
   const handleDismiss = () => {
-    if (!isActionLoading) handleClose();
+    if (!isActionLoading && !pendingMethod) handleClose();
   };
 
   if (!isOpen) return null;
 
+  const isOpeningGateway = pendingMethod !== null;
   const activeAmount = isCustom ? Number(customAmountStr.replace(/\D/g, '')) || 0 : selectedAmount;
 
   const handleCopy = (text: string, fieldName: string) => {
@@ -89,18 +90,49 @@ export const TopupModal: React.FC<TopupModalProps> = ({
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  const handleCreateSession = async () => {
+  const handleCreateSession = async (method: 'vietqr' | 'vnpay') => {
+    if (isOpeningGateway || useWalletStore.getState().isActionLoading) return;
     if (activeAmount < 10000) {
       toast.error('Số tiền nạp tối thiểu là 10.000 đ');
       return;
     }
+    if (!Number.isSafeInteger(activeAmount)) {
+      toast.error('Số tiền nạp không hợp lệ.');
+      return;
+    }
 
-    const sess = await initiateTopup(activeAmount, selectedMethod, 0);
-    if (sess) {
-      setSession(sess);
-      setCountdown(900);
-    } else {
-      toast.error(useWalletStore.getState().error || 'Không tạo được giao dịch nạp tiền. Vui lòng thử lại.');
+    setPendingMethod(method);
+    try {
+      const nextSession = await initiateTopup(activeAmount, method, 0);
+      if (!nextSession) {
+        toast.error(useWalletStore.getState().error || 'Không tạo được giao dịch nạp tiền. Vui lòng thử lại.');
+        return;
+      }
+
+      if (nextSession.paymentUrl) {
+        try {
+          sessionStorage.setItem('payment_context', JSON.stringify({
+            paymentType: PaymentType.WalletTopup,
+            redirectAfterSuccess: '/wallet',
+            sourceTitle: 'Nạp tiền vào Ví SPACEIN',
+          }));
+        } catch {
+          // The payment gateway sends transaction details back in its return URL.
+        }
+        window.location.assign(nextSession.paymentUrl);
+        handleClose();
+        return;
+      }
+
+      if (nextSession.qrUrl || nextSession.accountNumber) {
+        setSession(nextSession);
+        setCountdown(900);
+      } else {
+        cancelTopup();
+        toast.error('Cổng thanh toán chưa trả về liên kết. Vui lòng thử lại.');
+      }
+    } finally {
+      setPendingMethod(null);
     }
   };
 
@@ -138,7 +170,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
       <AccessibleDialog
         label="Nạp tiền vào Ví SPACEIN"
         onClose={() => {
-          if (!isActionLoading) handleClose();
+          if (!isActionLoading && !pendingMethod) handleClose();
         }}
         className="relative w-full max-w-lg rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-main)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
@@ -157,6 +189,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
 
           <button
             onClick={handleDismiss}
+            disabled={isActionLoading || isOpeningGateway}
             className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)] transition-colors cursor-pointer"
             aria-label="Đóng hộp thoại"
           >
@@ -181,6 +214,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                       <div key={pkg.id} className="relative pt-4">
                         <button
                           type="button"
+                          disabled={isOpeningGateway}
                           onClick={() => {
                             setSelectedAmount(pkg.amount);
                             setIsCustom(false);
@@ -204,6 +238,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                 <div className="mt-3">
                   <button
                     type="button"
+                    disabled={isOpeningGateway}
                     onClick={() => setIsCustom(true)}
                     className={`text-xs font-medium cursor-pointer mb-2 flex items-center gap-1 ${
                       isCustom ? 'text-[var(--primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -216,6 +251,7 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                     <div className="relative">
                       <input
                         type="text"
+                        disabled={isOpeningGateway}
                         value={customAmountStr}
                         onChange={(e) => {
                           const val = e.target.value.replace(/\D/g, '');
@@ -248,90 +284,34 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                   2. Chọn phương thức thanh toán
                 </label>
                 <div className="space-y-2">
-                  {/* VietQR */}
-                  <label
-                    onClick={() => setSelectedMethod('vietqr')}
-                    className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
-                      selectedMethod === 'vietqr'
-                        ? 'bg-[var(--primary)]/10 border-[var(--primary)]'
-                        : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] hover:border-[var(--border-accent)]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5 shadow-sm">
-                        <img src="/payments/vietqr-logo.png" alt="VietQR" className="w-full h-full object-contain" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-medium text-[var(--text-main)] flex items-center gap-2">
-                          <span>Chuyển khoản VietQR nhanh</span>
-                          <span className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-[9px] font-medium text-[var(--primary)]">
-                            Tự động 24/7
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-[var(--text-muted)]">
-                          Quét mã QR qua mọi ứng dụng ngân hàng &amp; ví điện tử
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        selectedMethod === 'vietqr'
-                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                          : 'border-[var(--border-main)]'
-                      }`}
+                  {([
+                    { method: 'vietqr', name: 'Chuyển khoản VietQR nhanh', logo: 'vietqr-logo.png', alt: 'VietQR', description: 'Quét mã QR qua ứng dụng ngân hàng trên PayOS' },
+                    { method: 'vnpay', name: 'Cổng thanh toán VNPay', logo: 'vnpay-logo.png', alt: 'VNPay', description: 'Thẻ ATM nội địa, QR-Pay, thẻ quốc tế' },
+                  ] as const).map(({ method, name, logo, alt, description }) => (
+                    <button
+                      key={method}
+                      type="button"
+                      disabled={isActionLoading || isOpeningGateway}
+                      onClick={() => void handleCreateSession(method)}
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] p-3.5 text-left transition-colors enabled:cursor-pointer enabled:hover:border-[var(--primary)] disabled:opacity-60"
                     >
-                      {selectedMethod === 'vietqr' && <Check size={12} strokeWidth={3} />}
-                    </div>
-                  </label>
-
-                  {/* VNPay */}
-                  <label
-                    onClick={() => setSelectedMethod('vnpay')}
-                    className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
-                      selectedMethod === 'vnpay'
-                        ? 'bg-[var(--primary)]/10 border-[var(--primary)]'
-                        : 'bg-[var(--bg-surface-2)] border-[var(--border-main)] hover:border-[var(--border-accent)]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1.5 shadow-sm">
-                        <img src="/payments/vnpay-logo.png" alt="VNPay" className="w-full h-full object-contain" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-medium text-[var(--text-main)]">Cổng thanh toán VNPay</div>
-                        <div className="text-[11px] text-[var(--text-muted)]">Thẻ ATM nội địa, QR-Pay, Thẻ quốc tế</div>
-                      </div>
-                    </div>
-                    <div
-                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        selectedMethod === 'vnpay'
-                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                          : 'border-[var(--border-main)]'
-                      }`}
-                    >
-                      {selectedMethod === 'vnpay' && <Check size={12} strokeWidth={3} />}
-                    </div>
-                  </label>
-
+                      <span className="flex items-center gap-3">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm">
+                          <img src={'/payments/' + logo} alt={alt} className="size-full object-contain" />
+                        </span>
+                        <span>
+                          <span className="block text-xs font-medium text-[var(--text-main)]">{name}</span>
+                          <span className="block text-[11px] text-[var(--text-muted)]">{description}</span>
+                        </span>
+                      </span>
+                      {pendingMethod === method
+                        ? <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin text-[var(--primary)]" />
+                        : <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-[var(--text-muted)]" />}
+                    </button>
+                  ))}
+                  {isOpeningGateway && <p role="status" className="text-xs text-[var(--text-muted)]">Đang mở cổng thanh toán…</p>}
                 </div>
               </div>
-
-              {/* Nút Tiếp tục */}
-              <button
-                type="button"
-                disabled={isActionLoading || activeAmount <= 0}
-                onClick={handleCreateSession}
-                className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs flex items-center justify-center gap-2 shadow-lg shadow-[var(--primary-glow)] transition-all cursor-pointer disabled:opacity-50"
-              >
-                {isActionLoading ? (
-                  <Loader2 size={18} className="animate-spin" />
-                ) : (
-                  <>
-                    <span>Tiếp tục thanh toán ({activeAmount.toLocaleString('vi-VN')} ₫)</span>
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
             </>
           ) : (
             /* Bước 2: Hiển thị VietQR hoặc Cổng xác nhận */
@@ -423,19 +403,8 @@ export const TopupModal: React.FC<TopupModalProps> = ({
                 </div>
               )}
 
-              {/* Nút mở cổng thanh toán / kiểm tra lại kết quả */}
+              {/* Kiểm tra kết quả nạp qua QR */}
               <div className="space-y-2 pt-1">
-                {session.paymentUrl && (
-                  <a
-                    href={session.paymentUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all cursor-pointer"
-                  >
-                    <ExternalLink size={18} />
-                    <span>Mở cổng thanh toán để tiếp tục</span>
-                  </a>
-                )}
                 <button
                   type="button"
                   disabled={isActionLoading}

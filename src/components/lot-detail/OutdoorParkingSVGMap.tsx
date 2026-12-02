@@ -28,7 +28,7 @@ interface OutdoorParkingSVGMapProps {
   slotStatusOverrides?: Record<string, string> | null;
 }
 
-type LiveSlot = { status: string; plate?: string | null };
+type LiveSlot = { status: string; plate?: string | null; isPenaltySlot?: boolean };
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -528,6 +528,7 @@ const OutdoorParkingSVGMap: React.FC<OutdoorParkingSVGMapProps> = ({
           next[slot.slotCode] = {
             status: normalizeSlotStatus(slot.status),
             plate: slot.currentPlateNumber,
+            isPenaltySlot: Boolean(slot.isPenaltySlot || slot.isPenaltyZone),
           };
         });
         setLiveSlots((current) => ({ ...current, ...next }));

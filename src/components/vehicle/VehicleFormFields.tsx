@@ -1,5 +1,5 @@
 import React from 'react';
-import { Fuel, Zap, Leaf, Palette, Tag, Wallet } from 'lucide-react';
+import { Fuel, Zap, Leaf, Palette, Tag } from 'lucide-react';
 import { VehicleType } from '@/domain/entities/vehicle.entity';
 
 export const MAX_VEHICLE_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -217,54 +217,5 @@ export const NicknameField: React.FC<NicknameFieldProps> = ({ id, value, onChang
       placeholder="VD: Xe gia đình, Xe đi làm..."
       className="w-full h-10 rounded-xl px-3 text-sm font-normal text-[var(--text-main)] bg-[var(--bg-surface-2)]/70 focus:bg-[var(--bg-surface)] border border-[var(--border-main)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-soft)] focus:outline-none transition-all"
     />
-  </div>
-);
-
-interface AutoPaymentToggleFieldProps {
-  checked: boolean;
-  onToggle: () => void;
-}
-
-export const AutoPaymentToggleField: React.FC<AutoPaymentToggleFieldProps> = ({
-  checked,
-  onToggle,
-}) => (
-  <div className="p-3 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/50 flex items-center justify-between gap-3">
-    <div className="flex items-center gap-2.5 min-w-0">
-      <div
-        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
-          checked
-            ? 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--border-accent)]'
-            : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-main)]'
-        }`}
-      >
-        <Wallet className="size-4" />
-      </div>
-      <div className="min-w-0">
-        <span className="text-xs font-semibold text-[var(--text-main)] block">
-          Tự động trừ tiền qua ví
-        </span>
-        <span className="text-[11px] font-normal text-[var(--text-muted)] block truncate">
-          Mở cổng tự động khi ra bãi, không cần quét mã thanh toán
-        </span>
-      </div>
-    </div>
-
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label="Tự động trừ tiền qua ví"
-      onClick={onToggle}
-      className={`w-11 h-6 rounded-full transition-colors relative p-0.5 shrink-0 cursor-pointer ${
-        checked ? 'bg-[var(--primary)]' : 'bg-slate-300 dark:bg-slate-700'
-      }`}
-    >
-      <div
-        className={`w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-          checked ? 'translate-x-5' : 'translate-x-0'
-        }`}
-      />
-    </button>
   </div>
 );

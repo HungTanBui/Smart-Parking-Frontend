@@ -165,13 +165,17 @@ describe('MapToolbar', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('should call onSelectOptimalSpot when AI button is clicked', () => {
+  it('should call onSelectOptimalSpot when AI button is clicked and render blinking magnifier', () => {
     // Arrange
     const onSelectOptimalSpot = vi.fn();
     render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} onSelectOptimalSpot={onSelectOptimalSpot} />);
 
     // Act
     const aiBtn = screen.getByRole('button', { name: /Chỗ tối ưu \(AI\)/i });
+    const magnifier = screen.getByTestId('ai-optimal-magnifier-icon');
+    expect(aiBtn.className).toContain('btn-ai-optimal');
+    expect(magnifier.getAttribute('class')).toContain('animate-magnifier-blink');
+
     fireEvent.click(aiBtn);
 
     // Assert
@@ -192,6 +196,34 @@ describe('MapToolbar', () => {
 
     // Assert
     expect(screen.queryByRole('button', { name: /Chỗ tối ưu \(AI\)/i })).not.toBeInTheDocument();
+  });
+
+  it('starts collapsed on mobile (<768px), opens downward on click, and hides the row when closed again', () => {
+    const originalWidth = window.innerWidth;
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
+      render(<MapToolbar viewMode="3d" onViewModeChange={vi.fn()} />);
+
+      const drawer = screen.getByTestId('map-3d-tools-drawer');
+      expect(drawer).toHaveAttribute('aria-hidden', 'true');
+      expect(drawer.className).toContain('max-h-0');
+
+      const expandBtn = screen.getByTitle('Mở rộng danh sách công cụ');
+      expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(expandBtn);
+
+      expect(drawer).toHaveAttribute('aria-hidden', 'false');
+      expect(drawer.className).toContain('max-h-14');
+
+      const collapseBtn = screen.getByTitle('Thu gọn danh sách công cụ');
+      expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(collapseBtn);
+
+      expect(drawer).toHaveAttribute('aria-hidden', 'true');
+      expect(drawer.className).toContain('max-h-0');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
   });
 
   it('should expand and collapse toolbar on chevron button click', () => {

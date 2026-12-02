@@ -19,6 +19,7 @@ import AdminHeader from '@/components/admin/AdminHeader';
 import { Notice, Spinner } from '@/components/admin/AdminUi';
 import { useApiQuery } from '@/components/admin/adminHelpers';
 import LotSelectorCombobox from '@/components/manager/LotSelectorCombobox';
+import { ManagerEmptyLotState, ManagerLotBadge, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
 import AttendanceTab from '@/components/manager/shifts/AttendanceTab';
 import CorrectionsSummaryTab from '@/components/manager/shifts/CorrectionsSummaryTab';
 import FaceEnrollmentTab from '@/components/manager/shifts/FaceEnrollmentTab';
@@ -154,46 +155,43 @@ export const ManagerShiftsPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif]">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] transition-colors">
       <AdminHeader activeTab="shifts" />
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-main)]">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <CalendarClock size={20} />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Ca &amp; chấm công</h1>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">Quản lý ca làm, lịch phân công và chấm công của nhân viên tại bãi.</p>
-            </div>
-          </div>
-          {lots.length > 0 && (
-            <LotSelectorCombobox
-              lots={lots}
-              value={lotId ?? ''}
-              align="right"
-              onChange={selectLot}
-              className="w-full sm:w-[260px]"
-            />
-          )}
-        </div>
+        <ManagerPageHeader
+          icon={<CalendarClock size={20} />}
+          title="Ca & chấm công"
+          subtitle="Quản lý ca làm, lịch phân công và chấm công của nhân viên tại bãi."
+          actions={
+            lots.length === 1 ? (
+              <ManagerLotBadge name={lots[0].name} isActive={lots[0].isActive} />
+            ) : lots.length > 1 ? (
+              <LotSelectorCombobox
+                lots={lots}
+                value={lotId ?? ''}
+                align="right"
+                onChange={selectLot}
+                className="w-full sm:w-[260px]"
+              />
+            ) : undefined
+          }
+        />
 
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
 
         {!lotsQuery.data && !lotsQuery.error ? (
           <Spinner text="Đang tải danh sách bãi..." />
         ) : lots.length === 0 ? (
-          <div className="p-16 rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-surface)] text-center text-sm text-[var(--text-muted)]">
-            Bạn chưa được giao bãi đỗ nào. Liên hệ Admin để được giao bãi.
-          </div>
+          <ManagerEmptyLotState />
         ) : (
           lotId && (
             <>
-              <div className="flex gap-1 overflow-x-auto pb-1 border-b border-[var(--border-main)]" role="tablist" aria-label="Ca và chấm công">
+              <div
+                className="flex items-center gap-1 overflow-x-auto p-1.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs"
+                role="tablist"
+                aria-label="Ca và chấm công"
+              >
                 {TABS.map((t) => {
                   const active = t.id === tab;
                   return (
@@ -205,15 +203,21 @@ export const ManagerShiftsPage: React.FC = () => {
                       aria-selected={active}
                       aria-controls={`shifts-panel-${t.id}`}
                       onClick={() => selectTab(t.id)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                        active ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-2)]'
                       }`}
                     >
                       {t.icon}
                       {t.label}
                       {t.id === 'approvals' && pendingTotal > 0 && (
                         <span
-                          className="min-w-[18px] rounded-full bg-[var(--primary)] px-1.5 text-[10px] leading-[18px] text-white"
+                          className={`min-w-[18px] rounded-full px-1.5 text-[10px] leading-[18px] font-bold tabular-nums ${
+                            active
+                              ? 'bg-[var(--on-primary)]/20 text-[var(--on-primary)]'
+                              : 'bg-[var(--primary)] text-[var(--on-primary)]'
+                          }`}
                           aria-label={`${pendingTotal} đang chờ`}
                         >
                           {pendingTotal}

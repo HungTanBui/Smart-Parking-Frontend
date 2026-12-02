@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'sonner';
 import { NotificationsTab } from '../NotificationsTab';
 import { notificationService, type NotificationDto } from '@/services/api/notification.service';
+import { subscribeWebPush, unsubscribeWebPush } from '@/services/realtime/web-push.service';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
@@ -15,10 +16,21 @@ vi.mock('@/services/api/notification.service', async () => ({
     markAllRead: vi.fn(),
     getPreferences: vi.fn(),
     updatePreferences: vi.fn(),
+    getPushConfig: vi.fn(),
+    registerPushDevice: vi.fn(),
+    unregisterPushDevice: vi.fn(),
   },
+}));
+vi.mock('@/services/realtime/web-push.service', () => ({
+  subscribeWebPush: vi.fn(),
+  unsubscribeWebPush: vi.fn(),
 }));
 
 const svc = vi.mocked(notificationService);
+const pushSvc = {
+  subscribeWebPush: vi.mocked(subscribeWebPush),
+  unsubscribeWebPush: vi.mocked(unsubscribeWebPush),
+};
 
 const make = (id: string, over: Partial<NotificationDto> = {}): NotificationDto => ({
   id,
@@ -44,7 +56,16 @@ describe('NotificationsTab', () => {
   beforeEach(() => {
     useNotificationStore.getState().reset();
     svc.list.mockResolvedValue(page([]));
-    svc.getPreferences.mockResolvedValue({ emailEnabled: true });
+    svc.getPreferences.mockResolvedValue({ emailEnabled: true, pushEnabled: true });
+    svc.getPushConfig.mockResolvedValue({ webPushEnabled: true, vapidPublicKey: 'VAPID-KEY' });
+    svc.registerPushDevice.mockResolvedValue(null);
+    svc.unregisterPushDevice.mockResolvedValue();
+    pushSvc.subscribeWebPush.mockResolvedValue({
+      endpoint: 'https://push.example/1',
+      p256dh: 'p256dh-val',
+      auth: 'auth-val',
+    });
+    pushSvc.unsubscribeWebPush.mockResolvedValue('https://push.example/1');
     svc.markRead.mockResolvedValue();
     svc.markAllRead.mockResolvedValue();
   });
@@ -278,14 +299,15 @@ describe('NotificationsTab', () => {
 
   describe('email preference switch', () => {
     it('shouldExposeSwitchRole_InsideFieldset_AndToggle', async () => {
-      svc.updatePreferences.mockResolvedValue({ emailEnabled: false });
+      svc.updatePreferences.mockResolvedValue({ emailEnabled: false, pushEnabled: true });
       renderTab();
 
       const group = screen.getByRole('group', { name: 'Kênh nhận thông báo' });
       const toggle = within(group).getByRole('switch', { name: 'Email' });
+      const emailRow = toggle.closest('div.flex.items-center.justify-between') as HTMLElement;
       await waitFor(() => expect(toggle).toBeEnabled());
       expect(toggle).toHaveAttribute('aria-checked', 'true');
-      expect(screen.getByText('Đang bật')).toBeVisible();
+      expect(within(emailRow).getByText('Đang bật')).toBeVisible();
       expect(toggle).toHaveAccessibleDescription(/email của bạn/);
       // A native <button> gets Enter/Space activation and tab focus from the browser
       expect(toggle.tagName).toBe('BUTTON');
@@ -295,14 +317,14 @@ describe('NotificationsTab', () => {
       fireEvent.click(toggle);
 
       await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
-      expect(screen.getByText('Đang tắt')).toBeVisible();
-      expect(svc.updatePreferences).toHaveBeenCalledWith({ emailEnabled: false });
+      expect(within(emailRow).getByText('Đang tắt')).toBeVisible();
+      expect(svc.updatePreferences).toHaveBeenCalledWith({ emailEnabled: false, pushEnabled: true });
       expect(within(group).getByRole('status')).toHaveTextContent('Đã lưu: tắt thông báo qua email.');
       expect(screen.queryByText(/Khuyến mãi/)).not.toBeInTheDocument();
     });
 
     it('turningOn_ShouldAnnounceSaved', async () => {
-      svc.getPreferences.mockResolvedValue({ emailEnabled: false });
+      svc.getPreferences.mockResolvedValue({ emailEnabled: false, pushEnabled: false });
       svc.updatePreferences.mockResolvedValue({ emailEnabled: true });
       renderTab();
       const toggle = screen.getByRole('switch', { name: 'Email' });
@@ -312,6 +334,7 @@ describe('NotificationsTab', () => {
 
       await waitFor(() => expect(screen.getByText('Đã lưu: bật thông báo qua email.')).toBeInTheDocument());
       expect(toggle).toHaveAttribute('aria-checked', 'true');
+      expect(svc.updatePreferences).toHaveBeenCalledWith({ emailEnabled: true, pushEnabled: false });
     });
 
     it('saveFailure_ShouldRevert_AndAnnounceSpecificError', async () => {
@@ -359,6 +382,148 @@ describe('NotificationsTab', () => {
       const toggle = screen.getByRole('switch', { name: 'Email' });
       expect(toggle).toBeDisabled();
       expect(toggle).toHaveAttribute('aria-checked', 'false');
+      const pushToggle = screen.getByRole('switch', { name: /Thông báo đẩy trên thiết bị/ });
+      expect(pushToggle).toBeDisabled();
+      expect(pushToggle).toHaveAttribute('aria-checked', 'false');
+    });
+  });
+
+  describe('web push preference switch', () => {
+    it('turningOff_ShouldUnsubscribeUnregisterAndSave', async () => {
+      svc.updatePreferences.mockResolvedValue({ emailEnabled: true, pushEnabled: false });
+      renderTab();
+
+      const group = screen.getByRole('group', { name: 'Kênh nhận thông báo' });
+      const toggle = within(group).getByRole('switch', { name: /Thông báo đẩy trên thiết bị/ });
+      const pushRow = toggle.closest('div.flex.items-center.justify-between') as HTMLElement;
+      await waitFor(() => expect(toggle).toBeEnabled());
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+      expect(within(pushRow).getByText('Đang bật')).toBeVisible();
+
+      fireEvent.click(toggle);
+
+      await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+      expect(within(pushRow).getByText('Đang tắt')).toBeVisible();
+      expect(pushSvc.unsubscribeWebPush).toHaveBeenCalledTimes(1);
+      expect(svc.unregisterPushDevice).toHaveBeenCalledWith('https://push.example/1');
+      expect(svc.updatePreferences).toHaveBeenCalledWith({ emailEnabled: true, pushEnabled: false });
+      expect(within(group).getByRole('status')).toHaveTextContent('Đã lưu: tắt thông báo đẩy trên thiết bị.');
+    });
+
+    it('turningOff_WhenUnsubscribeReturnsNullOrRejects_ShouldStillUpdatePreferences', async () => {
+      pushSvc.unsubscribeWebPush.mockRejectedValueOnce(new Error('sw fail'));
+      svc.updatePreferences.mockResolvedValue({ emailEnabled: true });
+      renderTab();
+
+      const toggle = screen.getByRole('switch', { name: /Thông báo đẩy trên thiết bị/ });
+      await waitFor(() => expect(toggle).toBeEnabled());
+
+      fireEvent.click(toggle);
+
+      await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+      expect(svc.unregisterPushDevice).not.toHaveBeenCalled();
+      expect(svc.updatePreferences).toHaveBeenCalledWith({ emailEnabled: true, pushEnabled: false });
+    });
+
+    it('turningOn_WithVapidConfig_ShouldSubscribeRegisterAndSave', async () => {
+      svc.getPreferences.mockResolvedValue({ emailEnabled: true, pushEnabled: false });
+      svc.updatePreferences.mockResolvedValue({ emailEnabled: true, pushEnabled: true });
+      renderTab();
+
+      const toggle = screen.getByRole('switch', { name: /Thông báo đẩy trên thiết bị/ });
+      await waitFor(() => expect(toggle).toBeEnabled());
+
+      fireEvent.click(toggle);
+
+      await waitFor(() =>
+        expect(screen.getByText('Đã lưu: bật thông báo đẩy trên thiết bị.')).toBeInTheDocument()
+      );
+      expect(svc.getPushConfig).toHaveBeenCalledTimes(1);
+      expect(pushSvc.subscribeWebPush).toHaveBeenCalledWith('VAPID-KEY');
+      expect(svc.registerPushDevice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          platform: 'WebPush',
+          endpointOrToken: 'https://push.example/1',
+          p256dh: 'p256dh-val',
+          auth: 'auth-val',
+        })
+      );
+      expect(svc.updatePreferences).toHaveBeenCalledWith({ emailEnabled: true, pushEnabled: true });
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('turningOn_WhenServerDisabledWebPush_ShouldSavePreferenceGracefully', async () => {
+      svc.getPreferences.mockResolvedValue({ emailEnabled: true, pushEnabled: false });
+      svc.getPushConfig.mockResolvedValue({ webPushEnabled: false, vapidPublicKey: null });
+      svc.updatePreferences.mockResolvedValue({ emailEnabled: true });
+      renderTab();
+
+      const toggle = screen.getByRole('switch', { name: /Thông báo đẩy trên thiết bị/ });
+      await waitFor(() => expect(toggle).toBeEnabled());
+
+      fireEvent.click(toggle);
+
+      await waitFor(() =>
+        expect(
+          screen.getByText('Đã lưu: bật tùy chọn thông báo đẩy (máy chủ chưa kích hoạt Web Push).')
+        ).toBeInTheDocument()
+      );
+      expect(pushSvc.subscribeWebPush).not.toHaveBeenCalled();
+      expect(svc.registerPushDevice).not.toHaveBeenCalled();
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('turningOn_WhenPermissionDenied_ShouldRollbackAndShowFriendlyError', async () => {
+      svc.getPreferences.mockResolvedValue({ emailEnabled: true, pushEnabled: false });
+      pushSvc.subscribeWebPush.mockRejectedValue(
+        new Error('Bạn chưa cấp quyền hiển thị thông báo trên trình duyệt. Vui lòng cho phép trong cài đặt trình duyệt.')
+      );
+      renderTab();
+
+      const toggle = screen.getByRole('switch', { name: /Thông báo đẩy trên thiết bị/ });
+      await waitFor(() => expect(toggle).toBeEnabled());
+
+      fireEvent.click(toggle);
+
+      const status = within(screen.getByRole('group', { name: 'Kênh nhận thông báo' })).getByRole('status');
+      await waitFor(() => expect(status).toHaveTextContent(/chưa cấp quyền hiển thị thông báo/));
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+      expect(svc.updatePreferences).not.toHaveBeenCalled();
+    });
+
+    it('turningOff_WhenSaveFailsWithNonError_ShouldRollbackAndShowFallback', async () => {
+      svc.updatePreferences.mockRejectedValue('boom');
+      renderTab();
+
+      const toggle = screen.getByRole('switch', { name: /Thông báo đẩy trên thiết bị/ });
+      await waitFor(() => expect(toggle).toBeEnabled());
+
+      fireEvent.click(toggle);
+
+      const status = within(screen.getByRole('group', { name: 'Kênh nhận thông báo' })).getByRole('status');
+      await waitFor(() =>
+        expect(status).toHaveTextContent('Chưa lưu được cài đặt thông báo đẩy. Vui lòng thử lại.')
+      );
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('whileSavingPush_ShouldMarkBusyAndIgnoreRepeatClicks', async () => {
+      let resolveSave: (v: { emailEnabled: boolean; pushEnabled: boolean }) => void = () => {};
+      svc.updatePreferences.mockReturnValue(new Promise((res) => (resolveSave = res)));
+      renderTab();
+
+      const toggle = screen.getByRole('switch', { name: /Thông báo đẩy trên thiết bị/ });
+      await waitFor(() => expect(toggle).toBeEnabled());
+      toggle.focus();
+
+      fireEvent.click(toggle);
+      await waitFor(() => expect(toggle).toHaveAttribute('aria-busy', 'true'));
+      expect(toggle).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(toggle);
+      expect(svc.updatePreferences).toHaveBeenCalledTimes(1);
+
+      await act(async () => resolveSave({ emailEnabled: true, pushEnabled: false }));
+      expect(toggle).not.toHaveAttribute('aria-busy');
     });
   });
 });

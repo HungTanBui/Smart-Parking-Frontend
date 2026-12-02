@@ -10,6 +10,9 @@ export interface LotStaffMember {
   /** ISO UTC with Z */
   assignedFrom: string;
   note: string | null;
+  /** ISO UTC with Z when the account was created */
+  accountCreatedAt?: string | null;
+  avatarUrl?: string | null;
 }
 
 /** A staff account the owner can assign (active Staff, on duty nowhere): GET /api/v1/manager/staff/available */
