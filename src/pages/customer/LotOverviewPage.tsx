@@ -6,6 +6,7 @@ import { todayVnDate } from '@/utils/dateTime';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { useUserStore } from '@/stores/useUserStore';
 import LotDetailHeader from '@/components/lot-detail/LotDetailHeader';
+import { WrongSlotRelocationPanel } from '@/components/staff/WrongSlotRelocationPanel';
 import LotDetailSidebar from '@/components/lot-detail/LotDetailSidebar';
 import { monthlySubscriptionRoute } from '@/utils/monthlySubscriptionRoute';
 import PendingBookingBanner from '@/components/booking/PendingBookingBanner';
@@ -988,6 +989,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
     }
     const cleanId = cleanSlotCode(spotId);
     const floorIndex = currentFloor ?? 0;
+    const matchedPhysicalSlot = physicalSlots.find((slot) =>
+      slotCodeMatchesTarget(slot.slotCode, cleanId, floorIndex),
+    );
+    if (matchedPhysicalSlot?.isPenaltySlot || matchedPhysicalSlot?.isPenaltyZone) {
+      toast.error(`Ô ${cleanId} thuộc khu vực phạt, không thể đặt trước.`);
+      return;
+    }
     const floorName = floorList.find((f) => f.index === floorIndex)?.label || `Tầng ${floorIndex}`;
     const isEV = selectedSpot?.id === cleanId
       ? selectedSpot.slotType === 'ev'
@@ -1118,6 +1126,13 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
             isIoTSimulatorOpen={isIoTSimulatorOpen}
             onToggleIoTSimulator={() => setIsIoTSimulatorOpen((prev) => !prev)}
           />
+
+          {isStaff && isUuid(resolvedLotLookupKey) && (
+            <WrongSlotRelocationPanel
+              lotId={resolvedLotLookupKey}
+              prefilledSlotCode={selectedSpot?.id}
+            />
+          )}
 
           {/* Thanh lọc chỗ trống theo ngày & khung giờ cho khách */}
           {!isStaff && (

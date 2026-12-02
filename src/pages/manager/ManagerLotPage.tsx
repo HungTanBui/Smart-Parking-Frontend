@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { Building2, Cuboid, Info, LayoutGrid, MapPin, Tag } from 'lucide-react';
+import { Building2, Cuboid, Info, Layers, LayoutGrid, MapPin, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Card, Notice, Spinner } from '@/components/admin/AdminUi';
@@ -151,6 +151,7 @@ export const ManagerLotPage: React.FC = () => {
   const [batchSearchQuery, setBatchSearchQuery] = useState('');
   const [batchVehicleType, setBatchVehicleType] = useState<LayoutGridSpot['type'] | 'keep'>('keep');
   const [batchLotState, setBatchLotState] = useState<'available' | 'maintenance' | 'unavailable' | 'keep'>('keep');
+  const [batchPenaltySlot, setBatchPenaltySlot] = useState<'keep' | 'penalty' | 'normal'>('keep');
 
   // 1. Tải bãi đỗ của Manager
   useEffect(() => {
@@ -332,13 +333,16 @@ export const ManagerLotPage: React.FC = () => {
       selectedSpot.type !== persistedSpot.type ||
       selectedSpot.lotState !== persistedSpot.lotState ||
       selectedSpot.pendingState !== persistedSpot.pendingState ||
-      selectedSpot.plateNumber !== persistedSpot.plateNumber
+      selectedSpot.plateNumber !== persistedSpot.plateNumber ||
+      Boolean(selectedSpot.isPenaltySlot) !== Boolean(persistedSpot.isPenaltySlot)
     );
   }, [selectedSpot, persistedSpot]);
 
   const hasUnsavedBatchChanges = useMemo(
-    () => batchSelectedSpotIds.length > 0 && (batchVehicleType !== 'keep' || batchLotState !== 'keep'),
-    [batchSelectedSpotIds.length, batchVehicleType, batchLotState]
+    () =>
+      batchSelectedSpotIds.length > 0 &&
+      (batchVehicleType !== 'keep' || batchLotState !== 'keep' || batchPenaltySlot !== 'keep'),
+    [batchSelectedSpotIds.length, batchVehicleType, batchLotState, batchPenaltySlot]
   );
 
   const floorCounts = useMemo(() => computeSpotCounts(spots), [spots]);
@@ -352,6 +356,7 @@ export const ManagerLotPage: React.FC = () => {
   const handleRevertBatchChanges = () => {
     setBatchVehicleType('keep');
     setBatchLotState('keep');
+    setBatchPenaltySlot('keep');
     setSpots(persistedSpots);
   };
 
@@ -449,6 +454,7 @@ export const ManagerLotPage: React.FC = () => {
         await ParkingLotService.updateSlot(selectedLot.id, selectedSpot.id, {
           slotType: selectedSpot.type === 'ev' ? 'EV' : 'Standard',
           isNearElevator: Boolean(selectedSpot.isNearElevator),
+          isPenaltySlot: Boolean(selectedSpot.isPenaltySlot),
           positionX: selectedSpot.positionX,
           positionY: selectedSpot.positionY,
           positionZ: selectedSpot.positionZ,
@@ -509,9 +515,13 @@ export const ManagerLotPage: React.FC = () => {
         newStatus = batchLotState;
       }
 
+      const newPenaltySlot =
+        batchPenaltySlot === 'keep' ? Boolean(s.isPenaltySlot) : batchPenaltySlot === 'penalty';
+
       return {
         ...s,
         type: newType,
+        isPenaltySlot: newPenaltySlot,
         lotState: newLotState,
         lotStatus: occ,
         pendingState: newPendingState,
@@ -520,10 +530,14 @@ export const ManagerLotPage: React.FC = () => {
       };
     });
 
+    const shouldUpdateSlotProps = batchVehicleType !== 'keep' || batchPenaltySlot !== 'keep';
+    const shouldUpdateSlotStatus = batchLotState !== 'keep';
+
     setSpots(updatedSpots);
     setPersistedSpots(updatedSpots);
     setBatchVehicleType('keep');
     setBatchLotState('keep');
+    setBatchPenaltySlot('keep');
 
     if (safetySwitchCount > 0) {
       toast.success(
@@ -549,9 +563,22 @@ export const ManagerLotPage: React.FC = () => {
                 : spot.lotState === 'unavailable'
                 ? 4
                 : 0;
-            await ParkingSpotService.updateSlotStatus(spot.id, statusNum, spot.plateNumber, {
-              lotId: selectedLot.id,
-            });
+            if (shouldUpdateSlotProps) {
+              await ParkingLotService.updateSlot(selectedLot.id, spot.id, {
+                slotType: spot.type === 'ev' ? 'EV' : 'Standard',
+                isNearElevator: Boolean(spot.isNearElevator),
+                isPenaltySlot: Boolean(spot.isPenaltySlot),
+                positionX: spot.positionX,
+                positionY: spot.positionY,
+                positionZ: spot.positionZ,
+                rotationY: spot.rotationY,
+              });
+            }
+            if (shouldUpdateSlotStatus) {
+              await ParkingSpotService.updateSlotStatus(spot.id, statusNum, spot.plateNumber, {
+                lotId: selectedLot.id,
+              });
+            }
           })
         );
       }
@@ -609,6 +636,13 @@ export const ManagerLotPage: React.FC = () => {
             selectedLot && (
               <>
                 <LotStatusControl status={selectedLot.status} onChange={handleChangeLotStatus} />
+                <Link
+                  to={`/manager/lots/${selectedLot.id}?tab=structure`}
+                  className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs"
+                >
+                  <Layers size={14} className="text-amber-500" aria-hidden="true" />
+                  <span>Cấu trúc &amp; Khu phạt</span>
+                </Link>
                 <Link
                   to={`/manager/pricing?lotId=${selectedLot.id}`}
                   className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs"
@@ -796,6 +830,8 @@ export const ManagerLotPage: React.FC = () => {
                   onChangeBatchVehicleType={setBatchVehicleType}
                   batchLotState={batchLotState}
                   onChangeBatchLotState={setBatchLotState}
+                  batchPenaltySlot={batchPenaltySlot}
+                  onChangeBatchPenaltySlot={setBatchPenaltySlot}
                   hasUnsavedBatchChanges={hasUnsavedBatchChanges}
                   onSelectAllFloorSpots={handleSelectAllFloorSpots}
                   onRevertBatchChanges={handleRevertBatchChanges}

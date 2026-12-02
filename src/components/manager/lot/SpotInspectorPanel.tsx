@@ -49,6 +49,8 @@ export interface SpotInspectorPanelProps {
   onChangeBatchLotState: React.Dispatch<
     React.SetStateAction<'available' | 'maintenance' | 'unavailable' | 'keep'>
   >;
+  batchPenaltySlot?: 'keep' | 'penalty' | 'normal';
+  onChangeBatchPenaltySlot?: React.Dispatch<React.SetStateAction<'keep' | 'penalty' | 'normal'>>;
   hasUnsavedBatchChanges: boolean;
   onSelectAllFloorSpots: () => void;
   onRevertBatchChanges: () => void;
@@ -92,6 +94,8 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
   onChangeBatchVehicleType,
   batchLotState,
   onChangeBatchLotState,
+  batchPenaltySlot = 'keep',
+  onChangeBatchPenaltySlot,
   hasUnsavedBatchChanges,
   onSelectAllFloorSpots,
   onRevertBatchChanges,
@@ -452,6 +456,52 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
             </div>
           </div>
 
+          {/* Batch Penalty Slot */}
+          {onChangeBatchPenaltySlot && (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="font-bold text-[var(--text-main)]">Ô đỗ phạt áp dụng</span>
+                {batchPenaltySlot !== 'keep' ? (
+                  <button
+                    type="button"
+                    onClick={() => onChangeBatchPenaltySlot('keep')}
+                    className="text-[11px] text-[var(--primary)] hover:underline font-semibold cursor-pointer"
+                  >
+                    Giữ nguyên
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-[var(--text-muted)] italic">Giữ nguyên</span>
+                )}
+              </div>
+              <div className="p-1 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  disabled={readOnly}
+                  onClick={() => onChangeBatchPenaltySlot((prev) => (prev === 'penalty' ? 'keep' : 'penalty'))}
+                  className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer border disabled:opacity-50 ${
+                    batchPenaltySlot === 'penalty'
+                      ? 'bg-[var(--bg-surface)] border-amber-500 text-amber-600 dark:text-amber-400 shadow-xs'
+                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
+                  }`}
+                >
+                  <span className="truncate">Đặt làm ô phạt</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={readOnly}
+                  onClick={() => onChangeBatchPenaltySlot((prev) => (prev === 'normal' ? 'keep' : 'normal'))}
+                  className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer border disabled:opacity-50 ${
+                    batchPenaltySlot === 'normal'
+                      ? 'bg-[var(--bg-surface)] border-[var(--primary)] text-[var(--text-main)] shadow-xs'
+                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
+                  }`}
+                >
+                  <span className="truncate">Bỏ ô phạt</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="pt-3 space-y-2.5 border-t border-[var(--border-main)]">
             {hasUnsavedBatchChanges && (
               <div className="p-2.5 rounded-xl bg-[var(--warning-card-bg)] border border-[var(--warning-card-border)] text-[var(--warning-card-text)] text-xs font-semibold flex items-center justify-between gap-2">
@@ -583,6 +633,30 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
               })}
             </div>
           </div>
+
+          {/* Penalty Slot Toggle */}
+          <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              disabled={readOnly}
+              checked={Boolean(selectedSpot.isPenaltySlot)}
+              onChange={(e) => onUpdateSelectedSpot({ isPenaltySlot: e.target.checked })}
+              className="mt-0.5 h-4 w-4 rounded border-[var(--border-main)] accent-amber-500 disabled:opacity-50"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">
+                <span>Ô đỗ dành cho xe bị phạt (Penalty Slot)</span>
+                {selectedSpot.isPenaltyZone && !selectedSpot.isPenaltySlot && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    Theo Khu phạt
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] leading-snug mt-0.5">
+                Chỉ dùng chứa xe đậu sai vị trí sau khi nhân viên di dời; không cấp phát cho khách thường hoặc đặt trước.
+              </div>
+            </div>
+          </label>
 
           {/* Operational Mode */}
           <div>

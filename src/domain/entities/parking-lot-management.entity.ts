@@ -105,6 +105,7 @@ export interface LotZone {
   zoneName: string;
   description: string | null;
   slotCount: number;
+  isPenaltyZone?: boolean;
 }
 
 export interface LotSlot {
@@ -138,6 +139,7 @@ export interface ZoneFormValues {
   zoneCode?: string;
   zoneName: string;
   description?: string | null;
+  isPenaltyZone?: boolean;
 }
 
 export interface BulkSlotsValues {
@@ -154,6 +156,7 @@ export interface BulkSlotsResult {
 export interface SlotFormValues {
   slotType: SlotTypeName;
   isNearElevator: boolean;
+  isPenaltySlot?: boolean;
 }
 
 // ── Nhãn tiếng Việt ─────────────────────────────────────────────────────
