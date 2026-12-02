@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
+  aggregateRevenueByMonth,
+  aggregateTrafficByMonth,
   computeCapacityMetrics,
   currentMonthVn,
+  currentQuarterVn,
+  currentYearVn,
   dashboardExcelFileName,
+  filterPaymentsInRange,
   formatHourRange,
   formatMinutes,
   formatNumber,
@@ -17,14 +22,17 @@ import {
   monthRange,
   paymentMethodLabel,
   paymentTypeLabel,
+  quarterRange,
   resolveDailyRevenue,
   resolvePaymentPlate,
+  resolveRevenueByMethodInRange,
   resolveRevenueByType,
   slotTypeLabel,
   todayVn,
   topHeatmapPeaks,
   transactionTypeLabel,
   vehicleTypeLabel,
+  yearRange,
 } from '../dashboardData';
 import { sampleDashboard, sampleHeatmap } from './fixtures';
 
@@ -215,5 +223,104 @@ describe('dashboardData', () => {
     expect(zeroCap.availabilityRate).toBe(0);
     expect(zeroCap.turnoverRate).toBe(0);
     expect(zeroCap.avgRevenuePerTx).toBe(0);
+  });
+
+  it('computes Vietnam quarters, full years, period-scoped payments/methods, and monthly rollups', () => {
+    const refNow = new Date('2026-11-21T03:00:00Z');
+    expect(currentQuarterVn(refNow)).toBe('2026-Q4');
+    expect(currentYearVn(refNow)).toBe(2026);
+    expect(quarterRange('2026-Q1', refNow)).toEqual({ from: '2026-01-01', to: '2026-03-31' });
+    expect(quarterRange('2024-Q1', refNow)).toEqual({ from: '2024-01-01', to: '2024-03-31' });
+    expect(quarterRange('2026-Q2', refNow)).toEqual({ from: '2026-04-01', to: '2026-06-30' });
+    expect(quarterRange('2026-Q3', refNow)).toEqual({ from: '2026-07-01', to: '2026-09-30' });
+    expect(quarterRange('2026-Q4', refNow)).toEqual({ from: '2026-10-01', to: '2026-12-31' });
+    expect(quarterRange('invalid', refNow)).toEqual({ from: '2026-10-01', to: '2026-12-31' });
+
+    expect(yearRange(2025, refNow)).toEqual({ from: '2025-01-01', to: '2025-12-31' });
+    expect(yearRange(1990, refNow)).toEqual({ from: '2026-01-01', to: '2026-12-31' });
+
+    const payments = [
+      ...sampleDashboard().revenue!.recentPayments,
+      {
+        id: 'pay-nov19',
+        transactionReference: 'TXN-19',
+        amount: 40_000,
+        refundedAmount: 0,
+        paymentMethod: 'Cash',
+        paymentType: 'SessionFee',
+        orderReferenceId: 'S-19',
+        paidAtUtc: '2026-11-19T05:00:00Z',
+        orderInfo: '',
+      },
+      {
+        id: 'pay-custom',
+        transactionReference: 'TXN-CUSTOM',
+        amount: 25_000,
+        refundedAmount: 5_000,
+        paymentMethod: 'Momo',
+        paymentType: 'SessionFee',
+        orderReferenceId: 'S-C',
+        paidAtUtc: '2026-11-20T09:00:00Z',
+        orderInfo: '',
+      },
+      {
+        id: 'pay-invalid',
+        transactionReference: 'TXN-INV',
+        amount: 10_000,
+        refundedAmount: 0,
+        paymentMethod: 'Cash',
+        paymentType: 'SessionFee',
+        orderReferenceId: 'S-I',
+        paidAtUtc: 'not-a-date',
+        orderInfo: '',
+      },
+    ];
+
+    const nov20Only = filterPaymentsInRange(payments, '2026-11-20', '2026-11-20');
+    expect(nov20Only.map((p) => p.id)).toEqual(['pay-1', 'pay-2', 'pay-custom']);
+
+    const methodsNov20 = resolveRevenueByMethodInRange(payments, '2026-11-20', '2026-11-20', []);
+    expect(methodsNov20).toEqual([
+      { method: 'Wallet', amount: 90_000, count: 1 },
+      { method: 'PayOs', amount: 150_000, count: 1 },
+      { method: 'Vnpay', amount: 0, count: 0 },
+      { method: 'Cash', amount: 0, count: 0 },
+      { method: 'Momo', amount: 20_000, count: 1 },
+    ]);
+
+    const fallbackMethods = [{ method: 'Wallet', amount: 500_000, count: 5 }];
+    expect(resolveRevenueByMethodInRange([], '2026-11-01', '2026-11-30', fallbackMethods, 500_000)).toEqual(
+      fallbackMethods
+    );
+
+    const monthlyTraffic = aggregateTrafficByMonth(
+      [
+        { date: '2026-01-05', checkIns: 10, checkOuts: 8 },
+        { date: '2026-01-20', checkIns: 5, checkOuts: 4 },
+        { date: '2026-11-03', checkIns: 12, checkOuts: 11 },
+        { date: '2025-01-01', checkIns: 99, checkOuts: 99 },
+      ],
+      2026
+    );
+    expect(monthlyTraffic).toHaveLength(12);
+    expect(monthlyTraffic[0]).toEqual({ label: 'Thg 1', title: 'Tháng 01/2026', a: 15, b: 12 });
+    expect(monthlyTraffic[10]).toEqual({ label: 'Thg 11', title: 'Tháng 11/2026', a: 12, b: 11 });
+
+    const monthlyRevenue = aggregateRevenueByMonth(
+      [
+        { date: '2026-02-01', netRevenue: 100_000, refundedAmount: 10_000, transactionCount: 2 },
+        { date: '2026-02-15', netRevenue: 200_000, refundedAmount: 0, transactionCount: 3 },
+        { date: '2025-02-01', netRevenue: 999_000, refundedAmount: 0, transactionCount: 1 },
+      ],
+      2026
+    );
+    expect(monthlyRevenue).toHaveLength(12);
+    expect(monthlyRevenue[1]).toEqual({
+      label: 'Thg 2',
+      title: 'Tháng 02/2026',
+      netRevenue: 300_000,
+      refundedAmount: 10_000,
+      transactionCount: 5,
+    });
   });
 });

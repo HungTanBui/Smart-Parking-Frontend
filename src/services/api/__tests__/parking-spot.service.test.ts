@@ -236,6 +236,43 @@ describe('ParkingSpotService and status enum mappings', () => {
     });
   });
 
+  describe('ParkingSpotService.getBatchFacilityInfo', () => {
+    it('should fetch multiple lots in a single batch call and map aliases cleanly', async () => {
+      const lots = [
+        { id: 'g-1', code: 'bai-xe-nguyen-hue', name: 'Bãi A', availableSlots: 10 },
+        { id: 'g-2', code: 'lot-outdoor', name: 'Bãi B', availableSlots: 20 },
+      ];
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, data: lots }),
+      });
+
+      const res = await ParkingSpotService.getBatchFacilityInfo(['lot-central', 'lot-outdoor', 'lot-central']);
+
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/slots/facility-info/batch?lotIds=')
+      );
+      expect(res['lot-central']).toEqual(lots[0]);
+      expect(res['lot-outdoor']).toEqual(lots[1]);
+    });
+
+    it('should fall back to single getFacilityInfo calls when batch endpoint fails', async () => {
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+      const singleSpy = vi
+        .spyOn(ParkingSpotService, 'getFacilityInfo')
+        .mockResolvedValue({ id: 'g-1', code: 'lot-outdoor', name: 'Fallback' } as any);
+
+      try {
+        const res = await ParkingSpotService.getBatchFacilityInfo(['lot-outdoor']);
+        expect(singleSpy).toHaveBeenCalledWith('lot-outdoor', undefined);
+        expect(res['lot-outdoor']?.name).toBe('Fallback');
+      } finally {
+        singleSpy.mockRestore();
+      }
+    });
+  });
+
   describe('ParkingSpotService.updateSlotStatus', () => {
     it('should PATCH through the authenticated client with status and plate number only', async () => {
       // Arrange

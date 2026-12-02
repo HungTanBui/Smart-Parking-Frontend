@@ -17,6 +17,10 @@ export interface YearPickerButtonProps {
   align?: 'left' | 'right';
   /** Nhãn trợ năng (ARIA label) cho nút bấm. */
   label?: string;
+  /** Tiêu đề hiển thị trên phần đầu popup chọn năm. */
+  dialogTitle?: string;
+  /** Nhãn trợ năng (ARIA label) cho popup danh sách năm. */
+  dialogAriaLabel?: string;
   className?: string;
 }
 
@@ -31,6 +35,8 @@ export const YearPickerButton: React.FC<YearPickerButtonProps> = ({
   disabled = false,
   align = 'left',
   label = 'Chọn năm xuất báo cáo',
+  dialogTitle = 'Năm có dữ liệu',
+  dialogAriaLabel = 'Danh sách năm xuất báo cáo',
   className = '',
 }) => {
   const sortedYears = useMemo(
@@ -64,7 +70,7 @@ export const YearPickerButton: React.FC<YearPickerButtonProps> = ({
         ref={popoverRef}
         id={dialogId}
         role="dialog"
-        aria-label="Danh sách năm xuất báo cáo"
+        aria-label={dialogAriaLabel}
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         style={
@@ -80,7 +86,7 @@ export const YearPickerButton: React.FC<YearPickerButtonProps> = ({
       >
         {/* Tiêu đề popup */}
         <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--border-main)] bg-[var(--bg-surface-2)]">
-          <span className="text-xs font-bold text-[var(--text-main)]">Năm có dữ liệu</span>
+          <span className="text-xs font-bold text-[var(--text-main)]">{dialogTitle}</span>
           <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
             {sortedYears.length} năm
           </span>

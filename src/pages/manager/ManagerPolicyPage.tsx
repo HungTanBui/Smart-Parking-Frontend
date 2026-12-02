@@ -30,6 +30,7 @@ import {
   Maximize2,
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { ManagerEmptyLotState, ManagerLotBadge, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
 import {
   Card,
   ConfirmDialog,
@@ -167,13 +168,22 @@ export const ManagerPolicyPage: React.FC = () => {
   const [editorDirty, setEditorDirty] = useState(false);
   const [pendingLotId, setPendingLotId] = useState<string | null>(null);
 
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Chính sách – SPACEIN';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
   if (isUnauthorizedLoggedIn) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
   }
 
   const lotParam = searchParams.get('lotId');
   const lotId = lots.some((l) => l.id === lotParam) ? lotParam : lots[0]?.id ?? null;
-  const lotName = lots.find((l) => l.id === lotId)?.name ?? '';
+  const activeLot = lots.find((l) => l.id === lotId) ?? null;
+  const lotName = activeLot?.name ?? '';
 
   const switchLot = (nextLotId: string) => {
     setPendingLotId(null);
@@ -188,63 +198,51 @@ export const ManagerPolicyPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col transition-colors">
       <AdminHeader activeTab="policy" />
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
-        <div className="flex items-center gap-3 pb-4 border-b border-[var(--border-main)]">
-          <div
-            className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
-            aria-hidden="true"
-          >
-            <ShieldCheck size={20} />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Chính sách bãi đỗ</h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Khách đặt chỗ lần đầu tại bãi phải đồng ý chính sách đang áp dụng. Bãi chưa có chính sách riêng dùng chính sách SPACEIN.
-            </p>
-          </div>
-        </div>
+        <ManagerPageHeader
+          icon={<ShieldCheck size={20} />}
+          title="Chính sách bãi đỗ"
+          subtitle="Khách đặt chỗ lần đầu tại bãi phải đồng ý chính sách đang áp dụng. Bãi chưa có chính sách riêng dùng chính sách SPACEIN."
+          actions={lots.length === 1 ? <ManagerLotBadge name={lots[0].name} isActive={lots[0].isActive} /> : undefined}
+        />
 
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
 
         {!lotsQuery.data && !lotsQuery.error ? (
           <Spinner />
         ) : lots.length === 0 ? (
-          !lotsQuery.error && (
-            <Card className="p-10 text-center text-sm text-[var(--text-muted)]">
-              Bạn chưa được giao bãi đỗ nào. Liên hệ Admin để được giao bãi.
-            </Card>
-          )
+          !lotsQuery.error && <ManagerEmptyLotState />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] 2xl:grid-cols-[300px_1fr] gap-4 items-start">
-            <Card className="overflow-hidden">
-              <ul aria-label="Chọn bãi">
-                {lots.map((lot) => {
-                  const selected = lot.id === lotId;
-                  return (
-                    <li key={lot.id} className="border-b border-[var(--border-main)] last:border-0">
-                      <button
-                        type="button"
-                        aria-current={selected ? 'true' : undefined}
-                        onClick={() => selectLot(lot.id)}
-                        className={`w-full text-left px-4 py-3 cursor-pointer transition-colors ${
-                          selected ? 'bg-[var(--primary-soft)]' : 'hover:bg-[var(--bg-surface-2)]'
-                        }`}
-                      >
-                        <span className={`block text-sm font-semibold truncate ${selected ? 'text-[var(--primary)]' : ''}`}>{lot.name}</span>
-                        {!lot.isActive && (
-                          <span className="block text-xs text-[var(--text-muted)] truncate">
-                            Ngừng hoạt động
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
+          <div className="flex flex-col gap-4">
+            {lots.length > 1 && (
+              <Card className="p-2">
+                <ul aria-label="Chọn bãi" className="flex flex-wrap gap-1.5">
+                  {lots.map((lot) => {
+                    const selected = lot.id === lotId;
+                    return (
+                      <li key={lot.id}>
+                        <button
+                          type="button"
+                          aria-current={selected ? 'true' : undefined}
+                          onClick={() => selectLot(lot.id)}
+                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                            selected
+                              ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                              : 'bg-[var(--bg-surface-2)] text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)]'
+                          }`}
+                        >
+                          <span className="truncate">{lot.name}</span>
+                          {!lot.isActive && <span className="text-[10px] opacity-80">(Ngừng hoạt động)</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            )}
 
             {lotId && <LotPolicyPanel key={lotId} lotId={lotId} lotName={lotName} onDirtyChange={setEditorDirty} />}
           </div>
@@ -407,7 +405,7 @@ const PolicySummaryCard: React.FC<{ policy: ManagerLotPolicy; lotName: string; h
             )}
           </div>
           <h2 className="text-lg sm:text-xl font-bold leading-snug break-words">{inForce.title}</h2>
-          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)]" aria-label="Thông tin chính sách">
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)] tabular-nums" aria-label="Thông tin chính sách">
             {inForce.publishedAt && (
               <li className="inline-flex items-center gap-1.5">
                 <CalendarCheck className="size-3.5 shrink-0" />
@@ -890,7 +888,7 @@ const PolicyEditor: React.FC<{
   const segmentClass = (active: boolean) =>
     `min-h-10 px-3 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer ${focusRing} ${
       active
-        ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-sm'
+        ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
         : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
     }`;
 
@@ -1406,16 +1404,16 @@ const PolicyHistoryCard: React.FC<{
                     >
                       <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold break-words">
+                          <span className="text-sm font-bold tabular-nums break-words">
                             v{item.versionNumber} · {item.title}
                           </span>
                           {current && (
-                            <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)]">
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-avail-text)]">
                               Đang áp dụng
                             </span>
                           )}
                         </span>
-                        <span className="text-xs text-[var(--text-muted)]">
+                        <span className="text-xs text-[var(--text-muted)] tabular-nums">
                           Công bố {formatPolicyDate(item.publishedAt, true)}
                           {!current && (item.supersededAt ? ` · Thay ngày ${formatPolicyDate(item.supersededAt, true)}` : ' · Đã được thay')}
                           {` · ${item.clauseCount} điều khoản · ${item.acceptanceCount} khách đã đồng ý`}

@@ -16,7 +16,7 @@ const UserProfilePage = lazy(() => import('./pages/customer/UserProfilePage'));
 const VehiclesPage = lazy(() => import('./pages/customer/VehiclesPage'));
 const LotOverviewPage = lazy(() => import('./pages/customer/LotOverviewPage'));
 const AdminLotsPage = lazy(() => import('./pages/admin/AdminLotsPage'));
-const LotManagementPage = lazy(() => import('./pages/admin/LotManagementPage'));
+const ManagerLotPage = lazy(() => import('./pages/manager/ManagerLotPage'));
 const ManagerDashboardPage = lazy(() => import('./pages/manager/ManagerDashboardPage'));
 const ManagerPricingPage = lazy(() => import('./pages/manager/ManagerPricingPage'));
 const ManagerPolicyPage = lazy(() => import('./pages/manager/ManagerPolicyPage'));
@@ -25,7 +25,6 @@ const ManagerShiftsPage = lazy(() => import('./pages/manager/ManagerShiftsPage')
 const AdminPayrollPage = lazy(() => import('./pages/admin/AdminPayrollPage'));
 const StaffManagementPage = lazy(() => import('./pages/admin/StaffManagementPage'));
 const LotAdminDetailPage = lazy(() => import('./pages/admin/LotAdminDetailPage'));
-const LotLayoutEditorPage = lazy(() => import('./pages/admin/LotLayoutEditorPage'));
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
 const UserManagementPage = lazy(() => import('./pages/admin/UserManagementPage'));
 const LoginPage = lazy(() => import('./pages/customer/LoginPage'));
@@ -62,6 +61,11 @@ const HistoryRoute: React.FC = () => {
 const LotsIndexRoute: React.FC = () => {
   const rememberedLotPath = useParkingLotStore((s) => s.rememberedLotPath);
   return <Navigate to={rememberedLotPath || '/find'} replace />;
+};
+
+const LegacyLayoutEditorRedirect: React.FC = () => {
+  const { search } = useLocation();
+  return <Navigate to={`/manager/lots${search}`} replace />;
 };
 
 /**
@@ -334,7 +338,7 @@ export const AppRoutes: React.FC = () => (
       path="/manager/lots"
       element={
         <ProtectedRoute allowedRoles={['manager']}>
-          <LotManagementPage />
+          <ManagerLotPage />
         </ProtectedRoute>
       }
     />
@@ -382,7 +386,7 @@ export const AppRoutes: React.FC = () => (
       path="/manager/layout-editor"
       element={
         <ProtectedRoute allowedRoles={['manager']}>
-          <LotLayoutEditorPage />
+          <LegacyLayoutEditorRedirect />
         </ProtectedRoute>
       }
     />

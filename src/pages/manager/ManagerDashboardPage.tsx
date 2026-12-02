@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
-  Building2,
+  CalendarRange,
   Clock,
   CreditCard,
   FileSpreadsheet,
+  LayoutDashboard,
   Tag,
   Timer,
   TrendingUp,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { Card, Notice, Pagination, SecondaryButton, Spinner } from '@/components/admin/AdminUi';
+import { ManagerEmptyLotState, ManagerLotBadge, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
 import { toApiErrorInfo, useApiQuery } from '@/components/admin/adminHelpers';
 import {
   DonutChart,
@@ -28,13 +30,22 @@ import {
 } from '@/components/manager/DashboardCharts';
 import DashboardExportDialog, { type DashboardExportSelection } from '@/components/manager/DashboardExportDialog';
 import DashboardTransactionTable from '@/components/manager/DashboardTransactionTable';
+import DatePickerButton from '@/components/manager/DatePickerButton';
 import MonthPickerButton from '@/components/manager/MonthPickerButton';
+import QuarterPickerButton from '@/components/manager/QuarterPickerButton';
+import YearPickerButton from '@/components/manager/YearPickerButton';
 import OperationalHeatmap from '@/components/manager/OperationalHeatmap';
 import { useVizColors, type VizColors } from '@/components/manager/vizColors';
 import {
+  aggregateRevenueByMonth,
+  aggregateTrafficByMonth,
   computeCapacityMetrics,
   currentMonthVn,
+  currentQuarterVn,
+  currentYearVn,
   dashboardExcelFileName,
+  filterPaymentsInRange,
+  formatFullDate,
   formatHourRange,
   formatMinutes,
   formatNumber,
@@ -44,11 +55,14 @@ import {
   lastDaysRange,
   monthRange,
   paymentMethodLabel,
+  quarterRange,
   resolveDailyRevenue,
+  resolveRevenueByMethodInRange,
   resolveRevenueByType,
   slotTypeLabel,
   todayVn,
   transactionTypeLabel,
+  yearRange,
 } from '@/components/manager/dashboardData';
 import type { LotDashboard } from '@/domain/entities/lot-dashboard.entity';
 import type { LotSlotCounts } from '@/domain/entities/parking-lot.entity';
@@ -59,19 +73,26 @@ import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useU
 const fetchMyLots = () => ParkingLotService.getMyLots();
 const fetchDashboard = (lotId: string, from: string, to: string) => ParkingLotService.getDashboard(lotId, from, to);
 
-type TrafficFilterMode = '7d' | '30d' | 'month';
+type DashboardFilterMode = 'day' | '7d' | '30d' | 'month' | 'quarter' | 'year';
 
-interface TrafficFilterProps {
-  filterMode: TrafficFilterMode;
+interface PeriodFilterProps {
+  filterMode: DashboardFilterMode;
+  selectedDate: string;
   selectedMonth: string;
+  selectedQuarter: string;
+  selectedYear: number;
+  selectableYears: number[];
   loading: boolean;
   error?: string;
-  onSelectMode: (mode: TrafficFilterMode) => void;
+  onSelectMode: (mode: DashboardFilterMode) => void;
+  onChangeDate: (date: string) => void;
   onChangeMonth: (month: string) => void;
+  onChangeQuarter: (quarter: string) => void;
+  onChangeYear: (year: number) => void;
 }
 
-/** Cập nhật riêng nhóm số liệu theo kỳ (Lưu lượng, Doanh thu theo kỳ, Bản đồ nhiệt) mà không làm thay đổi KPI tức thời/bảng giá. */
-const mergeTrafficSnapshot = (prev: LotDashboard, next: LotDashboard): LotDashboard => ({
+/** Cập nhật toàn bộ số liệu theo kỳ (Lưu lượng, Doanh thu theo kỳ, Phương thức, Giao dịch, Bản đồ nhiệt) mà không ghi đè KPI tổng/bảng giá. */
+const mergePeriodSnapshot = (prev: LotDashboard, next: LotDashboard): LotDashboard => ({
   ...prev,
   fromDate: next.fromDate,
   toDate: next.toDate,
@@ -90,15 +111,17 @@ const mergeTrafficSnapshot = (prev: LotDashboard, next: LotDashboard): LotDashbo
           rangeRevenue: next.revenue.rangeRevenue,
           dailyBreakdown: next.revenue.dailyBreakdown,
           byPaymentType: next.revenue.byPaymentType,
+          byMethod: next.revenue.byMethod,
+          recentPayments: next.revenue.recentPayments,
         }
       : prev.revenue,
 });
 
 /** Hợp nhất dữ liệu realtime từ SignalR cho toàn bộ dashboard, trừ bảng giá hiện tại (`pricing`). */
-const mergeRealtimeSnapshot = (prev: LotDashboard, next: LotDashboard, includeTraffic: boolean): LotDashboard => {
+const mergeRealtimeSnapshot = (prev: LotDashboard, next: LotDashboard, includePeriod: boolean): LotDashboard => {
   const mergedHeatmap =
     next.heatmap != null
-      ? includeTraffic || !prev.heatmap
+      ? includePeriod || !prev.heatmap
         ? next.heatmap
         : {
             ...next.heatmap,
@@ -118,7 +141,7 @@ const mergeRealtimeSnapshot = (prev: LotDashboard, next: LotDashboard, includeTr
     heatmap: mergedHeatmap,
     pricing: prev.pricing,
   };
-  return includeTraffic ? mergeTrafficSnapshot(updated, next) : updated;
+  return includePeriod ? mergePeriodSnapshot(updated, next) : updated;
 };
 
 /** Tạo danh sách phân đoạn màu trạng thái chỗ đỗ cho DonutChart và StackedBar. */
@@ -197,69 +220,264 @@ interface TransactionHistoryControlsProps {
   onChangePage: (page: number) => void;
 }
 
-/** Nội dung chính của Manager Dashboard: lưu lượng inline (có bộ lọc ngày riêng) + tình trạng 3 cột + doanh thu & bảng giá thu gọn. */
+/** Tạo danh sách nhãn mô tả ngắn cho kỳ thống kê đang chọn. */
+const resolvePeriodLabel = (filter: PeriodFilterProps): string => {
+  switch (filter.filterMode) {
+    case 'day':
+      return `Ngày ${formatFullDate(filter.selectedDate)}`;
+    case '7d':
+      return '7 ngày qua';
+    case '30d':
+      return '30 ngày qua';
+    case 'month':
+      return `Tháng ${filter.selectedMonth.slice(5, 7)}/${filter.selectedMonth.slice(0, 4)}`;
+    case 'quarter':
+      return `Quý ${filter.selectedQuarter.slice(6)}/${filter.selectedQuarter.slice(0, 4)}`;
+    case 'year':
+      return `Năm ${filter.selectedYear}`;
+  }
+};
+
+/** Tiêu đề động cho thẻ Doanh thu theo kỳ trên dải KPI đầu trang. */
+const resolvePeriodRevenueTitle = (filter: PeriodFilterProps, todayStr: string): string => {
+  switch (filter.filterMode) {
+    case 'day':
+      return filter.selectedDate === todayStr ? 'Doanh thu hôm nay' : 'Doanh thu theo ngày';
+    case '7d':
+      return 'Doanh thu 7 ngày';
+    case '30d':
+      return 'Doanh thu 30 ngày';
+    case 'month':
+      return 'Doanh thu theo tháng';
+    case 'quarter':
+      return 'Doanh thu theo quý';
+    case 'year':
+      return 'Doanh thu theo năm';
+  }
+};
+
+/** Nội dung chính của Manager Dashboard: thanh lọc toàn trang (ngày / 7 ngày / 30 ngày / tháng / quý / năm) + KPI + biểu đồ & giao dịch đồng bộ theo kỳ. */
 const DashboardBody: React.FC<{
   d: LotDashboard;
-  trafficFilter: TrafficFilterProps;
+  periodFilter: PeriodFilterProps;
   txControls: TransactionHistoryControlsProps;
-}> = ({ d, trafficFilter, txControls }) => {
+}> = ({ d, periodFilter, txControls }) => {
   const c = useVizColors();
   const o = d.occupancy;
   const inOut: [string, string] = [c.s1, c.s2];
   const names: [string, string] = ['Vào', 'Ra'];
-  const hourly = d.hourly.map((h) => ({
-    label: String(h.hour).padStart(2, '0'),
-    title: formatHourRange(h.hour),
-    a: h.checkIns,
-    b: h.checkOuts,
-  }));
-  const daily = d.daily.map((x) => ({
-    label: formatShortDate(x.date),
-    title: x.date.split('-').reverse().join('/'),
-    a: x.checkIns,
-    b: x.checkOuts,
-  }));
+  const isYearMode = periodFilter.filterMode === 'year';
+
+  const hourly = useMemo(
+    () =>
+      d.hourly.map((h) => ({
+        label: String(h.hour).padStart(2, '0'),
+        title: formatHourRange(h.hour),
+        a: h.checkIns,
+        b: h.checkOuts,
+      })),
+    [d.hourly]
+  );
+  const daily = useMemo(
+    () =>
+      d.daily.map((x) => ({
+        label: formatShortDate(x.date),
+        title: formatFullDate(x.date),
+        a: x.checkIns,
+        b: x.checkOuts,
+      })),
+    [d.daily]
+  );
+  const monthlyTraffic = useMemo(
+    () => (isYearMode ? aggregateTrafficByMonth(d.daily, periodFilter.selectedYear) : []),
+    [d.daily, isYearMode, periodFilter.selectedYear]
+  );
+
   const slotTypes = d.slotTypes.filter((s) => s.total > 0);
   const hasUnavailable = d.floors.some((f) => f.unavailable > 0);
   const rev = d.revenue;
-  const totalMethodAmount = rev ? rev.byMethod.reduce((sum, m) => sum + Math.max(0, m.amount), 0) : 0;
+  const periodPayments = useMemo(
+    () => (rev ? filterPaymentsInRange(rev.recentPayments, d.fromDate, d.toDate) : []),
+    [rev, d.fromDate, d.toDate]
+  );
+  const periodByMethod = useMemo(
+    () =>
+      rev
+        ? resolveRevenueByMethodInRange(rev.recentPayments, d.fromDate, d.toDate, rev.byMethod, rev.rangeRevenue)
+        : [],
+    [rev, d.fromDate, d.toDate]
+  );
+  const totalMethodAmount = periodByMethod.reduce((sum, m) => sum + Math.max(0, m.amount), 0);
   const capacity = computeCapacityMetrics(d);
-  const dailyRevenuePoints = resolveDailyRevenue(d).map((pt) => ({
-    label: formatShortDate(pt.date),
-    title: pt.date.split('-').reverse().join('/'),
-    netRevenue: pt.netRevenue,
-    refundedAmount: pt.refundedAmount,
-    transactionCount: pt.transactionCount,
-  }));
-  const revenueByTypeItems = resolveRevenueByType(d).map((item, idx) => ({
-    key: item.paymentType,
-    label: transactionTypeLabel(item.paymentType, item.paymentType),
-    value: item.amount,
-    subLabel: `(${formatNumber(item.count)} GD)`,
-    color: idx === 0 ? c.primary : idx === 1 ? c.s2 : idx === 2 ? c.revenue : c.reserved,
-  }));
-  const floorCapacityItems = d.floors.map((f) => ({
-    key: f.floorId,
-    label: `${f.name} · ${formatNumber(f.total)} ô`,
-    value: f.occupied + f.reserved,
-    maxValue: Math.max(f.total, 1),
-    subLabel: `(${formatPercent(f.occupancyRate)})`,
-    color: f.occupancyRate >= 85 ? c.occupied : f.occupancyRate >= 60 ? c.reserved : c.primary,
-    badge: f.occupancyRate >= 85 ? 'Cao tải' : undefined,
-  }));
+  const dailyRevenueRaw = useMemo(() => resolveDailyRevenue(d), [d]);
+  const dailyRevenuePoints = useMemo(
+    () =>
+      dailyRevenueRaw.map((pt) => ({
+        label: formatShortDate(pt.date),
+        title: formatFullDate(pt.date),
+        netRevenue: pt.netRevenue,
+        refundedAmount: pt.refundedAmount,
+        transactionCount: pt.transactionCount,
+      })),
+    [dailyRevenueRaw]
+  );
+  const monthlyRevenuePoints = useMemo(
+    () => (isYearMode ? aggregateRevenueByMonth(dailyRevenueRaw, periodFilter.selectedYear) : []),
+    [dailyRevenueRaw, isYearMode, periodFilter.selectedYear]
+  );
+  const periodTxCount = useMemo(() => {
+    if (!rev) return 0;
+    if (rev.dailyBreakdown && rev.dailyBreakdown.length > 0) {
+      return rev.dailyBreakdown.reduce((sum, pt) => sum + pt.transactionCount, 0);
+    }
+    return periodPayments.length;
+  }, [rev, periodPayments]);
+  const periodAvgRevenuePerTx = rev && periodTxCount > 0 ? Math.round(rev.rangeRevenue / periodTxCount) : 0;
+
+  const revenueByTypeItems = useMemo(
+    () =>
+      resolveRevenueByType(d).map((item, idx) => ({
+        key: item.paymentType,
+        label: transactionTypeLabel(item.paymentType, item.paymentType),
+        value: item.amount,
+        subLabel: `(${formatNumber(item.count)} GD)`,
+        color: idx === 0 ? c.primary : idx === 1 ? c.s2 : idx === 2 ? c.revenue : c.reserved,
+      })),
+    [d, c.primary, c.s2, c.revenue, c.reserved]
+  );
+  const floorCapacityItems = useMemo(
+    () =>
+      d.floors.map((f) => ({
+        key: f.floorId,
+        label: `${f.name} · ${formatNumber(f.total)} ô`,
+        value: f.occupied + f.reserved,
+        maxValue: Math.max(f.total, 1),
+        subLabel: `(${formatPercent(f.occupancyRate)})`,
+        color: f.occupancyRate >= 85 ? c.occupied : f.occupancyRate >= 60 ? c.reserved : c.primary,
+        badge: f.occupancyRate >= 85 ? 'Cao tải' : undefined,
+      })),
+    [d.floors, c.occupied, c.reserved, c.primary]
+  );
+
   const todayStr = todayVn();
-  const todayDisplay = todayStr.split('-').reverse().join('/');
-  const monthStartDisplay = `01/${todayStr.slice(5, 7)}/${todayStr.slice(0, 4)}`;
-  const expandedTotalCount = rev ? rev.recentPayments.length : 0;
+  const currentMonthBounds = monthRange(currentMonthVn());
+  const monthStartDisplay = formatFullDate(currentMonthBounds.from);
+  const monthEndDisplay = formatFullDate(currentMonthBounds.to);
+  const periodLabel = resolvePeriodLabel(periodFilter);
+  const periodRevenueTitle = resolvePeriodRevenueTitle(periodFilter, todayStr);
+  const rangeDisplayText =
+    d.fromDate === d.toDate
+      ? `Ngày ${formatFullDate(d.fromDate)}`
+      : `${formatFullDate(d.fromDate)} – ${formatFullDate(d.toDate)}`;
+
+  const expandedTotalCount = periodPayments.length;
   const expandedTotalPages = Math.max(1, Math.ceil(expandedTotalCount / TRANSACTIONS_PAGE_SIZE));
   const safeTxPage = Math.min(Math.max(1, txControls.page), expandedTotalPages);
-  const pagedPayments = rev
-    ? rev.recentPayments.slice((safeTxPage - 1) * TRANSACTIONS_PAGE_SIZE, safeTxPage * TRANSACTIONS_PAGE_SIZE)
-    : [];
+  const pagedPayments = periodPayments.slice(
+    (safeTxPage - 1) * TRANSACTIONS_PAGE_SIZE,
+    safeTxPage * TRANSACTIONS_PAGE_SIZE
+  );
 
   return (
     <>
-      {/* Dải chỉ số vận hành & doanh thu trực tiếp ở trên cùng */}
+      {/* Thanh lọc thời gian dùng chung cho toàn bộ dashboard */}
+      <section
+        aria-label="Bộ lọc thời gian toàn dashboard"
+        className="flex flex-col gap-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-3 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)] mr-0.5">
+              <CalendarRange size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+              <span>Kỳ thống kê</span>
+            </span>
+
+            <div
+              className="flex flex-wrap p-0.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]"
+              role="group"
+              aria-label="Khoảng thời gian"
+            >
+              {(
+                [
+                  { mode: 'day', label: 'Chọn ngày' },
+                  { mode: '7d', label: '7 ngày' },
+                  { mode: '30d', label: '30 ngày' },
+                  { mode: 'month', label: 'Theo tháng' },
+                  { mode: 'quarter', label: 'Theo quý' },
+                  { mode: 'year', label: 'Theo năm' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.mode}
+                  type="button"
+                  aria-pressed={periodFilter.filterMode === item.mode}
+                  onClick={() => periodFilter.onSelectMode(item.mode)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                    periodFilter.filterMode === item.mode
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-2xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {periodFilter.filterMode === 'day' && (
+              <DatePickerButton
+                variant="toolbar"
+                align="left"
+                value={periodFilter.selectedDate}
+                maxDate={todayStr}
+                label="Ngày thống kê"
+                dialogAriaLabel="Lịch chọn ngày thống kê"
+                buttonText={`Ngày ${formatFullDate(periodFilter.selectedDate)}`}
+                onChange={periodFilter.onChangeDate}
+              />
+            )}
+
+            {periodFilter.filterMode === 'month' && (
+              <MonthPickerButton
+                value={periodFilter.selectedMonth}
+                maxMonth={currentMonthVn()}
+                onChange={periodFilter.onChangeMonth}
+              />
+            )}
+
+            {periodFilter.filterMode === 'quarter' && (
+              <QuarterPickerButton
+                value={periodFilter.selectedQuarter}
+                maxQuarter={currentQuarterVn()}
+                onChange={periodFilter.onChangeQuarter}
+              />
+            )}
+
+            {periodFilter.filterMode === 'year' && (
+              <YearPickerButton
+                value={periodFilter.selectedYear}
+                availableYears={periodFilter.selectableYears}
+                label="Năm thống kê"
+                dialogTitle="Chọn năm thống kê"
+                dialogAriaLabel="Danh sách năm thống kê"
+                onChange={periodFilter.onChangeYear}
+              />
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {periodFilter.loading && (
+              <span className="text-xs font-medium text-[var(--text-muted)] animate-pulse">Đang cập nhật...</span>
+            )}
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] tabular-nums">
+              {rangeDisplayText}
+            </span>
+          </div>
+        </div>
+
+        {periodFilter.error && <Notice type="error" text={periodFilter.error} />}
+      </section>
+
+      {/* Dải chỉ số vận hành & doanh thu theo kỳ */}
       <section aria-label="Tổng quan vận hành hôm nay" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
           <div className="text-xs text-[var(--text-muted)] font-medium">Lấp đầy hiện tại</div>
@@ -284,13 +502,35 @@ const DashboardBody: React.FC<{
           <div className="text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1 tabular-nums">
             {formatNumber(d.checkIns)} / {formatNumber(d.checkOuts)}
           </div>
-          <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-            Lượt vào / lượt ra
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate tabular-nums">
+            Lượt vào / ra · {periodLabel}
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+          <div className="text-xs text-[var(--text-muted)] font-medium truncate">{periodRevenueTitle}</div>
+          <div
+            className={`text-lg sm:text-xl font-bold text-[var(--text-main)] mt-1 tabular-nums ${
+              periodFilter.loading ? 'opacity-60' : ''
+            }`}
+          >
+            {!rev ? '–' : formatVnd(rev.rangeRevenue)}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate tabular-nums">
+            {rev ? `${periodLabel} · ${formatNumber(periodTxCount)} GD` : 'Chờ dữ liệu'}
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
+          <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu tháng này</div>
+          <div className="text-lg sm:text-xl font-bold text-[var(--status-info)] mt-1 tabular-nums">
+            {rev ? formatVnd(rev.monthlyRevenue) : '–'}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+            Từ {monthStartDisplay} đến {monthEndDisplay}
           </div>
         </div>
         <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
           <div className="text-xs text-[var(--text-muted)] font-medium">Tổng doanh thu</div>
-          <div className="text-lg sm:text-xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+          <div className="text-lg sm:text-xl font-bold text-[var(--status-res-text)] mt-1 tabular-nums">
             {rev ? formatVnd(rev.totalRevenue) : '–'}
           </div>
           <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
@@ -301,110 +541,48 @@ const DashboardBody: React.FC<{
               : 'Chờ dữ liệu'}
           </div>
         </div>
-        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
-          <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu tháng này</div>
-          <div className="text-lg sm:text-xl font-bold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
-            {rev ? formatVnd(rev.monthlyRevenue) : '–'}
-          </div>
-          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
-            Từ {monthStartDisplay} đến {todayDisplay}
-          </div>
-        </div>
-        <div className="p-3.5 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] shadow-xs">
-          <div className="text-xs text-[var(--text-muted)] font-medium">Doanh thu hôm nay</div>
-          <div className="text-lg sm:text-xl font-bold text-black dark:text-white mt-1 tabular-nums">
-            {rev ? formatVnd(rev.dailyRevenue) : '–'}
-          </div>
-          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
-            Ngày {todayDisplay}
-          </div>
-        </div>
       </section>
 
-      {/* Hàng 1: Lưu lượng vào / ra + header thiết kế lại + bộ lọc ngày tích hợp + 2 thẻ chỉ số inline */}
+      {/* Hàng 1: Lưu lượng vào / ra theo kỳ đã chọn */}
       <Card className="p-4 sm:p-5 flex flex-col gap-4">
-        <div className="flex flex-col gap-3.5 pb-4 border-b border-[var(--border-main)]">
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
-            <div className="flex items-start sm:items-center gap-3">
-              <span
-                className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
-                aria-hidden="true"
-              >
-                <Activity size={17} />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm sm:text-base font-bold">Lưu lượng vào / ra</h2>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] tabular-nums">
-                    {d.fromDate.split('-').reverse().join('/')} – {d.toDate.split('-').reverse().join('/')}
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
-                  {formatNumber(d.checkIns)} lượt vào · {formatNumber(d.checkOuts)} lượt ra trong kỳ thống kê
-                </p>
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 pb-4 border-b border-[var(--border-main)]">
+          <div className="flex items-start sm:items-center gap-3">
+            <span
+              className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <Activity size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm sm:text-base font-bold">Lưu lượng vào / ra</h2>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] tabular-nums">
+                  {rangeDisplayText}
+                </span>
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-stretch gap-2.5">
-              <InlineStatBox
-                icon={<Clock size={15} />}
-                label="Giờ cao điểm"
-                value={d.peakHour === null ? '–' : `${String(d.peakHour).padStart(2, '0')}h`}
-                sub={d.peakHour === null ? 'Chưa có lượt vào' : `${formatNumber(d.peakHourCheckIns)} lượt vào`}
-              />
-              <InlineStatBox
-                icon={<Timer size={15} />}
-                label="Đỗ trung bình"
-                value={formatMinutes(d.averageParkingMinutes)}
-                sub={d.averageParkingMinutes === null ? 'Chưa đủ dữ liệu' : 'Thời gian mỗi lượt'}
-              />
+              <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+                {formatNumber(d.checkIns)} lượt vào · {formatNumber(d.checkOuts)} lượt ra trong kỳ thống kê
+              </p>
             </div>
           </div>
 
-          {/* Bộ lọc chuyển chế độ: 7 ngày / 30 ngày không kèm input ngày; Chọn tháng mở lịch tùy biến bằng full-button */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-[var(--bg-surface-2)]/55 border border-[var(--border-main)]">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex p-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-main)]" role="group" aria-label="Khoảng thời gian">
-                {(
-                  [
-                    { mode: '7d', label: '7 ngày' },
-                    { mode: '30d', label: '30 ngày' },
-                    { mode: 'month', label: 'Chọn tháng' },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.mode}
-                    type="button"
-                    aria-pressed={trafficFilter.filterMode === item.mode}
-                    onClick={() => trafficFilter.onSelectMode(item.mode)}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${trafficFilter.filterMode === item.mode
-                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-2xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                      }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              {trafficFilter.filterMode === 'month' && (
-                <MonthPickerButton
-                  value={trafficFilter.selectedMonth}
-                  maxMonth={currentMonthVn()}
-                  onChange={trafficFilter.onChangeMonth}
-                />
-              )}
-            </div>
-
-            {trafficFilter.loading && (
-              <span className="text-xs font-medium text-[var(--text-muted)] animate-pulse">Đang cập nhật...</span>
-            )}
+          <div className="flex flex-wrap items-stretch gap-2.5">
+            <InlineStatBox
+              icon={<Clock size={15} />}
+              label="Giờ cao điểm"
+              value={d.peakHour === null ? '–' : `${String(d.peakHour).padStart(2, '0')}h`}
+              sub={d.peakHour === null ? 'Chưa có lượt vào' : `${formatNumber(d.peakHourCheckIns)} lượt vào`}
+            />
+            <InlineStatBox
+              icon={<Timer size={15} />}
+              label="Đỗ trung bình"
+              value={formatMinutes(d.averageParkingMinutes)}
+              sub={d.averageParkingMinutes === null ? 'Chưa đủ dữ liệu' : 'Thời gian mỗi lượt'}
+            />
           </div>
         </div>
 
-        {trafficFilter.error && <Notice type="error" text={trafficFilter.error} />}
-
-        <div className={`${trafficFilter.loading ? 'opacity-65' : 'opacity-100'} transition-opacity grid grid-cols-1 lg:grid-cols-2 gap-4`}>
+        <div className={`${periodFilter.loading ? 'opacity-65' : 'opacity-100'} transition-opacity grid grid-cols-1 lg:grid-cols-2 gap-4`}>
           <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="text-xs sm:text-sm font-bold">Lượt vào / ra theo giờ</h3>
@@ -415,10 +593,18 @@ const DashboardBody: React.FC<{
 
           <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 className="text-xs sm:text-sm font-bold">Lượt vào / ra theo ngày</h3>
+              <h3 className="text-xs sm:text-sm font-bold">
+                {isYearMode ? 'Lượt vào / ra theo tháng' : 'Lượt vào / ra theo ngày'}
+              </h3>
               <Legend line items={[{ label: 'Vào', color: c.s1 }, { label: 'Ra', color: c.s2 }]} />
             </div>
-            <PairedLineChart data={daily} colors={inOut} names={names} ariaLabel="Lượt vào và ra theo ngày" surface={c.surface} />
+            <PairedLineChart
+              data={isYearMode ? monthlyTraffic : daily}
+              colors={inOut}
+              names={names}
+              ariaLabel={isYearMode ? 'Lượt vào và ra theo tháng' : 'Lượt vào và ra theo ngày'}
+              surface={c.surface}
+            />
           </div>
         </div>
       </Card>
@@ -526,21 +712,21 @@ const DashboardBody: React.FC<{
         </Panel>
       </div>
 
-      {/* Hàng 2.5: Biểu đồ doanh thu theo ngày, cơ cấu dịch vụ & so sánh công suất */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      {/* Hàng 2.5: Biểu đồ doanh thu theo ngày/tháng, cơ cấu dịch vụ & so sánh công suất */}
+      <div className={`${periodFilter.loading ? 'opacity-65' : 'opacity-100'} transition-opacity grid grid-cols-1 xl:grid-cols-12 gap-4`}>
         <Panel
-          title="Biểu đồ doanh thu theo ngày"
+          title={isYearMode ? 'Biểu đồ doanh thu theo tháng' : 'Biểu đồ doanh thu theo ngày'}
           className="xl:col-span-8"
           right={
             rev && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 tabular-nums">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-res-text)] tabular-nums">
                   <TrendingUp size={13} aria-hidden="true" />
                   Trong kỳ: {formatVnd(rev.rangeRevenue)}
                 </span>
-                {capacity.avgRevenuePerTx > 0 && (
+                {periodAvgRevenuePerTx > 0 && (
                   <span className="inline-flex items-center px-2.5 py-1 rounded-full font-medium bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-muted)] tabular-nums">
-                    TB/GD: {formatVnd(capacity.avgRevenuePerTx)}
+                    TB/GD: {formatVnd(periodAvgRevenuePerTx)}
                   </span>
                 )}
               </div>
@@ -551,10 +737,10 @@ const DashboardBody: React.FC<{
             <div className="flex flex-col gap-3">
               <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)]/35 p-3 sm:p-4">
                 <RevenueTrendChart
-                  data={dailyRevenuePoints}
+                  data={isYearMode ? monthlyRevenuePoints : dailyRevenuePoints}
                   color={c.revenue}
                   surface={c.surface}
-                  ariaLabel="Biểu đồ doanh thu thuần theo ngày"
+                  ariaLabel={isYearMode ? 'Biểu đồ doanh thu thuần theo tháng' : 'Biểu đồ doanh thu thuần theo ngày'}
                 />
               </div>
               {(!rev.dailyBreakdown || rev.dailyBreakdown.length === 0) && rev.totalTransactions > rev.recentPayments.length && (
@@ -594,158 +780,155 @@ const DashboardBody: React.FC<{
       </div>
 
       {/* Hàng 2.8: Bản đồ nhiệt vận hành (Thời gian 7x24 & Không gian Khu/Ô) */}
-      <OperationalHeatmap dashboard={d} colors={c} loading={trafficFilter.loading} />
+      <OperationalHeatmap dashboard={d} colors={c} loading={periodFilter.loading} />
 
-      {/* Hàng 3: Lịch sử giao dịch + Phương thức thanh toán + Bảng giá thu gọn */}
+      {/* Hàng 3: Phương thức thanh toán + Bảng giá hiện tại cân đối 2 cột */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <Panel
-          title="Lịch sử giao dịch"
-          className="xl:col-span-8"
-          right={
-            rev && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] tabular-nums">
-                {formatNumber(rev.totalTransactions)} giao dịch
-              </span>
-            )
-          }
+          title="Phương thức thanh toán"
+          className={`xl:col-span-7 ${periodFilter.loading ? 'opacity-65' : 'opacity-100'} transition-opacity`}
+          right={<CreditCard size={15} className="text-[var(--text-muted)]" aria-hidden="true" />}
         >
           {rev ? (
-            <div className="flex flex-col gap-4">
-              {pagedPayments.length === 0 ? (
-                <div className="p-8 rounded-xl border border-dashed border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
-                  Chưa có giao dịch thanh toán nào được ghi nhận tại bãi này.
-                </div>
-              ) : (
-                <div className="flex flex-col">
-                  <DashboardTransactionTable payments={pagedPayments} variant="expanded" />
-                  <div className="mt-3 rounded-xl border border-[var(--border-main)] overflow-hidden">
-                    <Pagination
-                      page={safeTxPage}
-                      totalPages={expandedTotalPages}
-                      totalCount={expandedTotalCount}
-                      pageSize={TRANSACTIONS_PAGE_SIZE}
-                      unitLabel="giao dịch"
-                      onChange={txControls.onChangePage}
-                    />
-                  </div>
-                </div>
-              )}
+            <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] items-center gap-5">
+              <PieChart
+                ariaLabel={`Phương thức thanh toán tổng thu ${formatVnd(totalMethodAmount)}`}
+                segments={periodByMethod.map((m) => ({
+                  key: m.method,
+                  label: paymentMethodLabel(m.method),
+                  value: Math.max(0, m.amount),
+                  color: methodBarColor(m.method, c),
+                }))}
+                valueFormatter={formatVnd}
+                surface={c.surface}
+              />
+              <ul className="space-y-3">
+                {periodByMethod.map((m) => {
+                  const pct = totalMethodAmount > 0 ? Math.round((Math.max(0, m.amount) / totalMethodAmount) * 100) : 0;
+                  const barColor = methodBarColor(m.method, c);
+                  return (
+                    <li key={m.method}>
+                      <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
+                          <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: barColor }} aria-hidden="true" />
+                          <span>{paymentMethodLabel(m.method)}</span>
+                          <span className="text-[11px] font-normal text-[var(--text-muted)] tabular-nums">
+                            ({formatNumber(m.count)} GD · {pct}%)
+                          </span>
+                        </span>
+                        <span className="font-bold tabular-nums">{formatVnd(m.amount)}</span>
+                      </div>
+                      <Meter
+                        value={Math.max(0, m.amount)}
+                        total={totalMethodAmount}
+                        color={barColor}
+                        label={`${paymentMethodLabel(m.method)}: ${formatVnd(m.amount)}`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center text-center gap-2.5 py-8">
-              <span
-                className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center"
-                aria-hidden="true"
-              >
-                <Wallet size={24} />
-              </span>
-              <div className="text-base font-bold text-[var(--text-main)]">Chờ dữ liệu thanh toán</div>
-              <p className="text-xs text-[var(--text-muted)] max-w-[300px]">{d.revenueNote}</p>
-            </div>
+            <p className="text-xs text-[var(--text-muted)]">{d.revenueNote}</p>
           )}
         </Panel>
 
-        <div className="xl:col-span-4 flex flex-col gap-4">
-          <Panel
-            title="Phương thức thanh toán"
-            right={<CreditCard size={15} className="text-[var(--text-muted)]" aria-hidden="true" />}
-          >
-            {rev ? (
-              <div className="space-y-4">
-                <PieChart
-                  ariaLabel={`Phương thức thanh toán tổng thu ${formatVnd(totalMethodAmount)}`}
-                  segments={rev.byMethod.map((m) => ({
-                    key: m.method,
-                    label: paymentMethodLabel(m.method),
-                    value: Math.max(0, m.amount),
-                    color: methodBarColor(m.method, c),
-                  }))}
-                  valueFormatter={formatVnd}
-                  surface={c.surface}
-                />
-                <ul className="space-y-3">
-                  {rev.byMethod.map((m) => {
-                    const pct = totalMethodAmount > 0 ? Math.round((Math.max(0, m.amount) / totalMethodAmount) * 100) : 0;
-                    const barColor = methodBarColor(m.method, c);
-                    return (
-                      <li key={m.method}>
-                        <div className="flex items-center justify-between gap-2 text-xs mb-1">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-main)]">
-                            <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: barColor }} aria-hidden="true" />
-                            <span>{paymentMethodLabel(m.method)}</span>
-                            <span className="text-[11px] font-normal text-[var(--text-muted)] tabular-nums">
-                              ({formatNumber(m.count)} GD · {pct}%)
-                            </span>
-                          </span>
-                          <span className="font-bold tabular-nums">{formatVnd(m.amount)}</span>
-                        </div>
-                        <Meter
-                          value={Math.max(0, m.amount)}
-                          total={totalMethodAmount}
-                          color={barColor}
-                          label={`${paymentMethodLabel(m.method)}: ${formatVnd(m.amount)}`}
-                        />
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : (
-              <p className="text-xs text-[var(--text-muted)]">{d.revenueNote}</p>
-            )}
-          </Panel>
-
-          <Panel
-            title="Bảng giá hiện tại"
-            right={
-              d.pricing ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)]">
-                  <Tag size={11} aria-hidden="true" />
-                  v{d.pricing.version}
-                </span>
-              ) : undefined
-            }
-          >
-            {d.pricing ? (
-              <div className="flex flex-col gap-3">
-                <dl className="divide-y divide-[var(--border-main)] text-xs sm:text-sm">
-                  <div className="py-2 flex items-center justify-between gap-3">
-                    <dt className="text-[var(--text-muted)]">{d.pricing.firstBlockMinutes} phút đầu</dt>
-                    <dd className="font-bold tabular-nums">{formatVnd(d.pricing.firstBlockPrice)}</dd>
-                  </div>
-                  <div className="py-2 flex items-center justify-between gap-3">
-                    <dt className="text-[var(--text-muted)]">Mỗi giờ tiếp</dt>
-                    <dd className="font-bold tabular-nums">{formatVnd(d.pricing.hourlyPrice)}</dd>
-                  </div>
-                  <div className="py-2 flex items-center justify-between gap-3">
-                    <dt className="text-[var(--text-muted)]">Qua đêm</dt>
-                    <dd className="font-bold tabular-nums">{formatVnd(d.pricing.overnightFee)}</dd>
-                  </div>
-                  <div className="py-2 flex items-center justify-between gap-3">
-                    <dt className="text-[var(--text-muted)]">Vé tháng</dt>
-                    <dd className="font-bold tabular-nums">{formatVnd(d.pricing.monthlyFee)}</dd>
-                  </div>
-                </dl>
-                <div className="text-xs">
-                  <Link
-                    to={`/manager/pricing?lotId=${d.lotId}`}
-                    className="text-[var(--primary)] hover:underline underline-offset-2 font-semibold"
-                  >
-                    Xem / sửa bảng giá →
-                  </Link>
+        <Panel
+          title="Bảng giá hiện tại"
+          className="xl:col-span-5"
+          right={
+            d.pricing ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)]">
+                <Tag size={11} aria-hidden="true" />
+                v{d.pricing.version}
+              </span>
+            ) : undefined
+          }
+        >
+          {d.pricing ? (
+            <div className="flex flex-col justify-between gap-3">
+              <dl className="divide-y divide-[var(--border-main)] text-xs sm:text-sm">
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <dt className="text-[var(--text-muted)]">{d.pricing.firstBlockMinutes} phút đầu</dt>
+                  <dd className="font-bold tabular-nums">{formatVnd(d.pricing.firstBlockPrice)}</dd>
                 </div>
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <dt className="text-[var(--text-muted)]">Mỗi giờ tiếp</dt>
+                  <dd className="font-bold tabular-nums">{formatVnd(d.pricing.hourlyPrice)}</dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <dt className="text-[var(--text-muted)]">Qua đêm</dt>
+                  <dd className="font-bold tabular-nums">{formatVnd(d.pricing.overnightFee)}</dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <dt className="text-[var(--text-muted)]">Vé tháng</dt>
+                  <dd className="font-bold tabular-nums">{formatVnd(d.pricing.monthlyFee)}</dd>
+                </div>
+              </dl>
+              <div className="text-xs pt-1">
+                <Link
+                  to={`/manager/pricing?lotId=${d.lotId}`}
+                  className="text-[var(--primary)] hover:underline underline-offset-2 font-semibold"
+                >
+                  Xem / sửa bảng giá →
+                </Link>
               </div>
-            ) : (
-              <p className="text-xs text-[var(--text-muted)]">Bãi chưa thiết lập bảng giá.</p>
-            )}
-          </Panel>
-        </div>
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)]">Bãi chưa thiết lập bảng giá.</p>
+          )}
+        </Panel>
       </div>
+
+      {/* Hàng 4: Lịch sử giao dịch toàn chiều rộng, lọc theo kỳ đã chọn */}
+      <Panel
+        title="Lịch sử giao dịch"
+        className={`${periodFilter.loading ? 'opacity-65' : 'opacity-100'} transition-opacity`}
+        right={
+          rev && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] tabular-nums">
+              {formatNumber(periodPayments.length)} giao dịch
+            </span>
+          )
+        }
+      >
+        {rev ? (
+          pagedPayments.length === 0 ? (
+            <div className="p-8 rounded-xl border border-dashed border-[var(--border-main)] text-center text-xs text-[var(--text-muted)]">
+              Chưa có giao dịch thanh toán nào trong kỳ đã chọn.
+            </div>
+          ) : (
+            <div className="rounded-xl border border-[var(--border-main)] overflow-hidden">
+              <DashboardTransactionTable payments={pagedPayments} variant="expanded" embedded />
+              <Pagination
+                page={safeTxPage}
+                totalPages={expandedTotalPages}
+                totalCount={expandedTotalCount}
+                pageSize={TRANSACTIONS_PAGE_SIZE}
+                unitLabel="giao dịch"
+                onChange={txControls.onChangePage}
+              />
+            </div>
+          )
+        ) : (
+          <div className="flex flex-col items-center justify-center text-center gap-2.5 py-8">
+            <span
+              className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center"
+              aria-hidden="true"
+            >
+              <Wallet size={24} />
+            </span>
+            <div className="text-base font-bold text-[var(--text-main)]">Chờ dữ liệu thanh toán</div>
+            <p className="text-xs text-[var(--text-muted)] max-w-[300px]">{d.revenueNote}</p>
+          </div>
+        )}
+      </Panel>
     </>
   );
 };
 
-/** Dashboard của chủ bãi (Manager): chọn bãi, lưu lượng vào/ra có bộ lọc ngày riêng, cập nhật realtime SignalR (trừ bảng giá). */
+/** Dashboard của chủ bãi (Manager): chọn bãi, bộ lọc kỳ toàn trang (ngày / 7 ngày / 30 ngày / tháng / quý / năm), cập nhật realtime SignalR (trừ bảng giá). */
 export const ManagerDashboardPage: React.FC = () => {
   const { isLoggedIn, role: storeRole, accessToken } = useUserStore();
   const effectiveRole = isLoggedIn ? (extractRoleFromJwt(accessToken) ?? storeRole) : storeRole;
@@ -759,16 +942,19 @@ export const ManagerDashboardPage: React.FC = () => {
   const activeLot = lots.find((l) => l.id === lotParam) ?? lots[0] ?? null;
   const lotId = activeLot?.id ?? null;
 
-  const [filterMode, setFilterMode] = useState<TrafficFilterMode>('7d');
+  const [filterMode, setFilterMode] = useState<DashboardFilterMode>('7d');
+  const [selectedDate, setSelectedDate] = useState(() => todayVn());
   const [selectedMonth, setSelectedMonth] = useState(() => currentMonthVn());
+  const [selectedQuarter, setSelectedQuarter] = useState(() => currentQuarterVn());
+  const [selectedYear, setSelectedYear] = useState(() => currentYearVn());
   const [range, setRange] = useState(() => lastDaysRange(7));
   const [txPage, setTxPage] = useState(1);
 
   const [dashboard, setDashboard] = useState<LotDashboard | null>(null);
   const [fullLoading, setFullLoading] = useState(false);
-  const [trafficLoading, setTrafficLoading] = useState(false);
+  const [periodLoading, setPeriodLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | undefined>();
-  const [trafficError, setTrafficError] = useState<string | undefined>();
+  const [periodError, setPeriodError] = useState<string | undefined>();
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | undefined>();
@@ -784,6 +970,14 @@ export const ManagerDashboardPage: React.FC = () => {
   const floorIdsRef = useRef<Set<string>>(new Set());
   const lastCommittedRef = useRef<{ lotId: string; from: string; to: string } | null>(null);
   const realtimeTimerRef = useRef<number | undefined>(undefined);
+  const rangeCacheRef = useRef(new Map<string, LotDashboard>());
+
+  const clearLotCaches = useCallback((targetLotId: string) => {
+    const prefix = `${targetLotId}:`;
+    for (const key of Array.from(rangeCacheRef.current.keys())) {
+      if (key.startsWith(prefix)) rangeCacheRef.current.delete(key);
+    }
+  }, []);
 
   useEffect(() => {
     rangeRef.current = range;
@@ -794,40 +988,54 @@ export const ManagerDashboardPage: React.FC = () => {
     floorIdsRef.current = new Set((dashboard?.floors ?? []).map((f) => f.floorId));
   }, [dashboard?.floors]);
 
-  // Tải đầy đủ (lần đầu hoặc khi chọn bãi) hoặc chỉ tải lại Lưu lượng vào / ra khi đổi bộ lọc ngày.
+  // Tải đầy đủ (lần đầu hoặc khi chọn bãi) hoặc cập nhật đồng bộ các khối theo kỳ khi đổi bộ lọc toàn trang.
   useEffect(() => {
     if (isUnauthorizedLoggedIn || !lotId) return;
 
     const committed = lastCommittedRef.current;
-    const isTrafficOnly = committed !== null && committed.lotId === lotId;
+    const isPeriodSwitch = committed !== null && committed.lotId === lotId;
+    const cacheKey = `${lotId}:${range.from}:${range.to}`;
     let cancelled = false;
 
-    if (isTrafficOnly) {
-      setTrafficLoading(true);
-      setTrafficError(undefined);
+    if (isPeriodSwitch) {
+      const cached = rangeCacheRef.current.get(cacheKey);
+      if (cached) {
+        lastCommittedRef.current = { lotId, from: range.from, to: range.to };
+        setPeriodError(undefined);
+        setPeriodLoading(false);
+        setDashboard((prev) => (prev && prev.lotId === lotId ? mergePeriodSnapshot(prev, cached) : cached));
+        return () => {
+          cancelled = true;
+        };
+      }
+
+      setPeriodLoading(true);
+      setPeriodError(undefined);
       fetchDashboard(lotId, range.from, range.to)
         .then((next) => {
           if (cancelled || !next) {
-            if (!cancelled) setTrafficLoading(false);
+            if (!cancelled) setPeriodLoading(false);
             return;
           }
+          rangeCacheRef.current.set(cacheKey, next);
           lastCommittedRef.current = { lotId, from: range.from, to: range.to };
-          setDashboard((prev) => (prev && prev.lotId === lotId ? mergeTrafficSnapshot(prev, next) : next));
-          setTrafficLoading(false);
+          setDashboard((prev) => (prev && prev.lotId === lotId ? mergePeriodSnapshot(prev, next) : next));
+          setPeriodLoading(false);
         })
         .catch((error) => {
           if (cancelled) return;
-          setTrafficError(toApiErrorInfo(error, 'Không tải được lưu lượng vào / ra.').message);
-          setTrafficLoading(false);
+          setPeriodError(toApiErrorInfo(error, 'Không tải được dữ liệu kỳ thống kê.').message);
+          setPeriodLoading(false);
         });
     } else {
       setFullLoading(true);
       setDashboardError(undefined);
-      setTrafficError(undefined);
+      setPeriodError(undefined);
       fetchDashboard(lotId, range.from, range.to)
         .then((next) => {
           if (cancelled) return;
           if (next) {
+            rangeCacheRef.current.set(cacheKey, next);
             lastCommittedRef.current = { lotId, from: range.from, to: range.to };
           }
           setDashboard(next);
@@ -851,6 +1059,9 @@ export const ManagerDashboardPage: React.FC = () => {
     fetchDashboard(targetLotId, reqRange.from, reqRange.to)
       .then((next) => {
         if (!next || lotIdRef.current !== targetLotId) return;
+        clearLotCaches(targetLotId);
+        rangeCacheRef.current.set(`${targetLotId}:${reqRange.from}:${reqRange.to}`, next);
+
         const sameRange = rangeRef.current.from === reqRange.from && rangeRef.current.to === reqRange.to;
         setDashboard((prev) => {
           if (!prev || prev.lotId !== targetLotId) return prev;
@@ -860,7 +1071,7 @@ export const ManagerDashboardPage: React.FC = () => {
       .catch(() => {
         // Bỏ qua lỗi tạm thời trong lúc đồng bộ nền qua SignalR để không làm mất dữ liệu đang xem.
       });
-  }, []);
+  }, [clearLotCaches]);
 
   useEffect(() => {
     if (isUnauthorizedLoggedIn || !lotId) {
@@ -963,29 +1174,75 @@ export const ManagerDashboardPage: React.FC = () => {
     };
   }, [exportDialogOpen, lotId]);
 
+  const activeDashboard = dashboard && dashboard.lotId === lotId ? dashboard : null;
+
+  const selectableYears = useMemo(() => {
+    const curYear = currentYearVn();
+    const fallbackYears = [curYear, curYear - 1, curYear - 2, curYear - 3, curYear - 4];
+    const reported = activeDashboard?.availableReportYears ?? activeDashboard?.revenue?.availableYears ?? [];
+    return Array.from(new Set([...fallbackYears, ...reported])).sort((a, b) => b - a);
+  }, [activeDashboard]);
+
   if (isUnauthorizedLoggedIn) {
     return <Navigate to={homePathForRole(effectiveRole)} replace />;
   }
 
-  const activeDashboard = dashboard && dashboard.lotId === lotId ? dashboard : null;
-
-  /** Đổi chế độ lọc ngày của biểu đồ Lưu lượng vào / ra (`7d`, `30d` hoặc `month`). */
-  const handleSelectMode = (mode: TrafficFilterMode) => {
+  /** Đổi chế độ lọc kỳ cho toàn bộ dashboard (`day`, `7d`, `30d`, `month`, `quarter`, `year`). */
+  const handleSelectMode = (mode: DashboardFilterMode) => {
     setFilterMode(mode);
-    if (mode === '7d') {
-      setRange(lastDaysRange(7));
-    } else if (mode === '30d') {
-      setRange(lastDaysRange(30));
-    } else {
-      setRange(monthRange(selectedMonth));
+    setTxPage(1);
+    switch (mode) {
+      case 'day':
+        setRange({ from: selectedDate, to: selectedDate });
+        break;
+      case '7d':
+        setRange(lastDaysRange(7));
+        break;
+      case '30d':
+        setRange(lastDaysRange(30));
+        break;
+      case 'month':
+        setRange(monthRange(selectedMonth));
+        break;
+      case 'quarter':
+        setRange(quarterRange(selectedQuarter));
+        break;
+      case 'year':
+        setRange(yearRange(selectedYear));
+        break;
     }
   };
 
-  /** Áp dụng tháng mới từ hộp lịch MonthPickerButton cho riêng biểu đồ Lưu lượng vào / ra. */
+  /** Áp dụng ngày mới từ DatePickerButton cho toàn bộ dashboard. */
+  const handleChangeDate = (date: string) => {
+    setFilterMode('day');
+    setSelectedDate(date);
+    setTxPage(1);
+    setRange({ from: date, to: date });
+  };
+
+  /** Áp dụng tháng mới từ MonthPickerButton cho toàn bộ dashboard. */
   const handleChangeMonth = (month: string) => {
     setFilterMode('month');
     setSelectedMonth(month);
+    setTxPage(1);
     setRange(monthRange(month));
+  };
+
+  /** Áp dụng quý mới từ QuarterPickerButton cho toàn bộ dashboard. */
+  const handleChangeQuarter = (quarter: string) => {
+    setFilterMode('quarter');
+    setSelectedQuarter(quarter);
+    setTxPage(1);
+    setRange(quarterRange(quarter));
+  };
+
+  /** Áp dụng năm mới từ YearPickerButton cho toàn bộ dashboard. */
+  const handleChangeYear = (year: number) => {
+    setFilterMode('year');
+    setSelectedYear(year);
+    setTxPage(1);
+    setRange(yearRange(year));
   };
 
   /** Tải tệp Excel (.xlsx) Báo Cáo Doanh Thu theo lựa chọn từ hộp thoại. */
@@ -1010,38 +1267,33 @@ export const ManagerDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] font-['Be_Vietnam_Pro',sans-serif] flex flex-col transition-colors">
       <AdminHeader activeTab="overview" />
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Tổng quan</h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Theo dõi lưu lượng vào ra, tình trạng chỗ đỗ và doanh thu của bãi xe.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {(activeLot?.name || activeDashboard?.lotName) && (
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs sm:text-sm font-semibold text-[var(--text-main)] shadow-2xs">
-                <Building2 size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
-                <span>{activeLot?.name ?? activeDashboard?.lotName}</span>
-              </div>
-            )}
-            <SecondaryButton
-              onClick={() => {
-                setExportError(undefined);
-                setExportOptionsLoading(true);
-                setExportDialogOpen(true);
-              }}
-              disabled={!activeDashboard}
-            >
-              <FileSpreadsheet size={15} />
-              Xuất Báo Cáo Doanh Thu
-            </SecondaryButton>
-          </div>
-        </div>
+        <ManagerPageHeader
+          icon={<LayoutDashboard size={20} />}
+          title="Tổng quan"
+          subtitle="Theo dõi lưu lượng vào ra, tình trạng chỗ đỗ và doanh thu của bãi xe."
+          actions={
+            <>
+              {(activeLot?.name || activeDashboard?.lotName) && (
+                <ManagerLotBadge name={activeLot?.name ?? activeDashboard?.lotName ?? ''} isActive={activeLot?.isActive} />
+              )}
+              <SecondaryButton
+                onClick={() => {
+                  setExportError(undefined);
+                  setExportOptionsLoading(true);
+                  setExportDialogOpen(true);
+                }}
+                disabled={!activeDashboard}
+              >
+                <FileSpreadsheet size={15} />
+                Xuất Báo Cáo Doanh Thu
+              </SecondaryButton>
+            </>
+          }
+        />
 
         {lotsQuery.error && <Notice type="error" text={lotsQuery.error} />}
         {dashboardError && <Notice type="error" text={dashboardError} />}
@@ -1049,20 +1301,25 @@ export const ManagerDashboardPage: React.FC = () => {
         {!lotsQuery.data && !lotsQuery.error ? (
           <Spinner />
         ) : lotsQuery.data && lots.length === 0 ? (
-          <Card className="p-10 text-center text-sm text-[var(--text-muted)]">
-            Bạn chưa được giao bãi đỗ nào. Liên hệ Admin để được giao bãi.
-          </Card>
+          <ManagerEmptyLotState />
         ) : activeDashboard ? (
           <div className={`${fullLoading ? 'opacity-65' : 'opacity-100'} transition-opacity flex flex-col gap-5`}>
             <DashboardBody
               d={activeDashboard}
-              trafficFilter={{
+              periodFilter={{
                 filterMode,
+                selectedDate,
                 selectedMonth,
-                loading: trafficLoading,
-                error: trafficError,
+                selectedQuarter,
+                selectedYear,
+                selectableYears,
+                loading: periodLoading,
+                error: periodError,
                 onSelectMode: handleSelectMode,
+                onChangeDate: handleChangeDate,
                 onChangeMonth: handleChangeMonth,
+                onChangeQuarter: handleChangeQuarter,
+                onChangeYear: handleChangeYear,
               }}
               txControls={{
                 page: txPage,
@@ -1076,8 +1333,8 @@ export const ManagerDashboardPage: React.FC = () => {
 
         {lots.length > 0 && lotId && (
           <div className="text-xs text-[var(--text-muted)]">
-            <Link to={`/manager/layout-editor?lotId=${lotId}`} className="hover:text-[var(--text-main)] underline-offset-2 hover:underline">
-              Sửa sơ đồ và thông tin bãi →
+            <Link to={`/manager/lots?lotId=${lotId}`} className="hover:text-[var(--text-main)] underline-offset-2 hover:underline">
+              Quản lý bãi đỗ →
             </Link>
           </div>
         )}

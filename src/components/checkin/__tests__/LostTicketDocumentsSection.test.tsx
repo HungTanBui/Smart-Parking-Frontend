@@ -160,6 +160,19 @@ describe('LostTicketDocumentsSection', () => {
     expect(listSpy).toHaveBeenCalledTimes(2);
   });
 
+  it('hides the section cleanly when the lost-ticket documents endpoint returns 404', async () => {
+    vi.spyOn(checkinService, 'getLostTicketDocuments').mockRejectedValueOnce(
+      new ApiError('Lỗi máy chủ (404)', 404)
+    );
+
+    const { container } = render(<LostTicketDocumentsSection sessionId="sess-404" />);
+
+    await waitFor(() => {
+      expect(container).toBeEmptyDOMElement();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows an inline error card when one image fails to download while keeping others visible', async () => {
     vi.spyOn(checkinService, 'getLostTicketDocuments').mockResolvedValueOnce([
       makeDoc({ id: 'doc-ok' }),
