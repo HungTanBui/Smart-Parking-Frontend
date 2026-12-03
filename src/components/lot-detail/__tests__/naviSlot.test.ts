@@ -4,6 +4,7 @@ import {
   askNavi,
   listenForSlot,
   selectSlotOnPage,
+  slotBookingLink,
   slotLink,
   slotOf,
   type SlotRequest,
@@ -72,6 +73,15 @@ describe('naviSlot – Navi chat ↔ lot map page', () => {
       '/lots/lot-outdoor?view=3d&slot=EV04&floor=0',
     );
     expect(slotLink({ lotCode: 'bai-xe-thao-dien', slotCode: 'G-A01', floorNumber: 0 })).toBeNull();
+  });
+
+  it('slotBookingLink builds a prefilled booking route with encoded params', () => {
+    expect(slotBookingLink({ lotCode: 'bai-xe-nguyen-hue', slotCode: '2-E03', floorNumber: 2 })).toBe(
+      '/booking?lotId=bai-xe-nguyen-hue&slotCode=2-E03&floor=2',
+    );
+    expect(slotBookingLink({ lotCode: 'lot-diagonal', slotCode: 'EV 01', floorNumber: 0 })).toBe(
+      '/booking?lotId=lot-diagonal&slotCode=EV%2001&floor=0',
+    );
   });
 
   it('the map page of that lot takes the slot; nobody else does', () => {

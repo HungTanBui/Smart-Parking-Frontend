@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react';
+import { ApiError } from '@/services/api/apiClient';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService, PaymentType } from '@/services/api/payment.service';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -42,6 +43,7 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [method, setMethod] = useState<CheckoutPaymentMethod>('wallet');
   const [confirmWallet, setConfirmWallet] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [qr, setQr] = useState<{ code: string; url: string } | null>(null);
   const reported = useRef(false);
   const busy = useRef(false);
@@ -65,6 +67,33 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
     }
     return true;
   }, []);
+
+  const stopWaiting = useCallback(async () => {
+    if (switching) return;
+    setSwitching(true);
+    try {
+      const latest = await load();
+      if (settle(latest)) return;
+      if (!isOpen(latest)) {
+        setQr(null);
+        setPhase('error');
+        setMessage(GONE);
+        return;
+      }
+      setQr(null);
+      setConfirmWallet(false);
+      setMessage(null);
+      setPhase('ready');
+    } catch {
+      // Transient check failure: return to method selection anyway; submit() re-verifies before charging
+      setQr(null);
+      setConfirmWallet(false);
+      setMessage(null);
+      setPhase('ready');
+    } finally {
+      setSwitching(false);
+    }
+  }, [load, settle, switching]);
 
   useEffect(() => {
     let alive = true;
@@ -184,22 +213,37 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
       if (qrCode) setQr({ code: qrCode, url });
       else window.open(url, '_blank', 'noopener,noreferrer');
       setPhase('waiting');
-    } catch {
+    } catch (err) {
       setPhase('ready');
-      setMessage('Chưa thanh toán được. Bạn thử lại nhé.');
+      // Surface localized 4xx Backend validation errors without leaking 5xx or network internals.
+      setMessage(err instanceof ApiError && err.status && err.status < 500 && err.message
+        ? err.message
+        : 'Chưa thanh toán được. Bạn thử lại nhé.');
     }
   };
 
   if (phase === 'stale') {
     return (
-      <button type="button" onClick={() => {
-        void load()
-          .then((b) => { if (settle(b)) return; if (isOpen(b)) setPhase('waiting'); else { setPhase('error'); setMessage(GONE); } })
-          .catch(() => undefined);   // still stale: the user can press again
-      }}
-        className="mt-2.5 px-3 py-1.5 rounded-lg border border-[var(--border-main)] text-xs font-semibold cursor-pointer">
-        Kiểm tra lại thanh toán
-      </button>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <button type="button" onClick={() => {
+          void load()
+            .then((b) => { if (settle(b)) return; if (isOpen(b)) setPhase('waiting'); else { setPhase('error'); setMessage(GONE); } })
+            .catch(() => undefined);   // still stale: the user can press again
+        }}
+          className="px-3 py-1.5 rounded-lg border border-[var(--border-main)] text-xs font-semibold cursor-pointer">
+          Kiểm tra lại thanh toán
+        </button>
+        {method !== 'wallet' && (
+          <button
+            type="button"
+            disabled={switching}
+            onClick={() => { void stopWaiting(); }}
+            className="px-3 py-1.5 rounded-lg border border-[var(--border-main)] text-xs font-semibold disabled:opacity-50 cursor-pointer"
+          >
+            {switching ? 'Đang kiểm tra đơn…' : 'Chọn phương thức khác'}
+          </button>
+        )}
+      </div>
     );
   }
 
@@ -237,10 +281,22 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
           </div>
         )}
         {phase === 'waiting' ? (
-          <p role="status" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <Loader2 size={13} className="animate-spin" aria-hidden="true" /> Đang chờ hệ thống xác nhận thanh toán…
-            {method !== 'wallet' && !qr && <ExternalLink size={12} aria-hidden="true" />}
-          </p>
+          <div className="space-y-1.5">
+            <p role="status" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <Loader2 size={13} className="animate-spin" aria-hidden="true" /> Đang chờ hệ thống xác nhận thanh toán…
+              {method !== 'wallet' && !qr && <ExternalLink size={12} aria-hidden="true" />}
+            </p>
+            {method !== 'wallet' && (
+              <button
+                type="button"
+                disabled={switching}
+                onClick={() => { void stopWaiting(); }}
+                className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-main)] hover:bg-[var(--bg-muted,rgba(0,0,0,0.04))] text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {switching ? 'Đang kiểm tra đơn…' : 'Ngắt & chọn phương thức khác'}
+              </button>
+            )}
+          </div>
         ) : (
           <button
             type="submit"
