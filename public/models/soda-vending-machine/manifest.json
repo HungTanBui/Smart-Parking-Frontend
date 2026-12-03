@@ -1,0 +1,74 @@
+{
+  "meshes": [
+    {
+      "name": "meshId0",
+      "material": "body",
+      "vertexCount": 5200,
+      "indexCount": 16878,
+      "posOffset": 0,
+      "posBytes": 62400,
+      "normOffset": 62400,
+      "normBytes": 62400,
+      "uvOffset": 124800,
+      "uvBytes": 41600,
+      "idxOffset": 166400,
+      "idxBytes": 67512
+    },
+    {
+      "name": "meshId1",
+      "material": "drinks",
+      "vertexCount": 166591,
+      "indexCount": 656208,
+      "posOffset": 233912,
+      "posBytes": 1999092,
+      "normOffset": 2233004,
+      "normBytes": 1999092,
+      "uvOffset": 4232096,
+      "uvBytes": 1332728,
+      "idxOffset": 5564824,
+      "idxBytes": 2624832
+    },
+    {
+      "name": "meshId2",
+      "material": "buttons",
+      "vertexCount": 11440,
+      "indexCount": 26514,
+      "posOffset": 8189656,
+      "posBytes": 137280,
+      "normOffset": 8326936,
+      "normBytes": 137280,
+      "uvOffset": 8464216,
+      "uvBytes": 91520,
+      "idxOffset": 8555736,
+      "idxBytes": 106056
+    },
+    {
+      "name": "meshId3",
+      "material": "lambert1",
+      "vertexCount": 24109,
+      "indexCount": 41817,
+      "posOffset": 8661792,
+      "posBytes": 289308,
+      "normOffset": 8951100,
+      "normBytes": 289308,
+      "uvOffset": 9240408,
+      "uvBytes": 192872,
+      "idxOffset": 9433280,
+      "idxBytes": 167268
+    },
+    {
+      "name": "meshId4",
+      "material": "glass",
+      "vertexCount": 48,
+      "indexCount": 72,
+      "posOffset": 9600548,
+      "posBytes": 576,
+      "normOffset": 9601124,
+      "normBytes": 576,
+      "uvOffset": 9601700,
+      "uvBytes": 384,
+      "idxOffset": 9602084,
+      "idxBytes": 288
+    }
+  ]
+}

@@ -1,0 +1,5598 @@
+{
+  "id": "lot-outdoor",
+  "name": "Bãi xe ngoài trời B",
+  "code": "OUTDOOR-B01",
+  "title": "BÃI XE NGOÀI TRỜI B",
+  "subtitle": "BÃI XE NGOÀI TRỜI B - 232 Ô ĐỖ (MÁI CHE SOLAR)",
+  "facilityType": "outdoor_solar",
+  "address": "Khu Công nghệ Cao TP.HCM, TP. Thủ Đức, TP. Hồ Chí Minh",
+  "totalSpots": 232,
+  "dimensions": {
+    "lotWidth": 100,
+    "lotDepth": 120,
+    "stallWidth": 2.7,
+    "stallLength": 5.2,
+    "boulevardWidth": 7.2,
+    "crossAisleWidth": 8,
+    "canopyLength": 28,
+    "canopyWidth": 12
+  },
+  "canopies": [
+    {
+      "id": "C5",
+      "code": "A",
+      "name": "Zone A (Mái Che Tây Nam Ngoài)",
+      "x": -28.8,
+      "z": 22.5,
+      "slotsCount": 20
+    },
+    {
+      "id": "C6",
+      "code": "B",
+      "name": "Zone B (Mái Che Tây Nam Trong)",
+      "x": -9.6,
+      "z": 22.5,
+      "slotsCount": 20
+    },
+    {
+      "id": "C7",
+      "code": "C",
+      "name": "Zone C (Mái Che Đông Nam Trong)",
+      "x": 9.6,
+      "z": 22.5,
+      "slotsCount": 20
+    },
+    {
+      "id": "C8",
+      "code": "D",
+      "name": "Zone D (Mái Che Đông Nam Ngoài)",
+      "x": 28.8,
+      "z": 22.5,
+      "slotsCount": 20
+    },
+    {
+      "id": "C4",
+      "code": "G",
+      "name": "Zone G (Mái Che Đông Bắc Ngoài)",
+      "x": 28.8,
+      "z": -22.5,
+      "slotsCount": 20
+    },
+    {
+      "id": "C3",
+      "code": "H",
+      "name": "Zone H (Mái Che Đông Bắc Trong)",
+      "x": 9.6,
+      "z": -22.5,
+      "slotsCount": 20
+    },
+    {
+      "id": "C2",
+      "code": "I",
+      "name": "Zone I (Mái Che Tây Bắc Trong)",
+      "x": -9.6,
+      "z": -22.5,
+      "slotsCount": 20
+    },
+    {
+      "id": "C1",
+      "code": "J",
+      "name": "Zone J (Mái Che Tây Bắc Ngoài)",
+      "x": -28.8,
+      "z": -22.5,
+      "slotsCount": 20
+    }
+  ],
+  "uncoveredRows": [
+    {
+      "id": "EDGE_W",
+      "code": "W",
+      "name": "Dãy Viền Tây",
+      "x": -44.5,
+      "slotsCount": 20,
+      "northZoneCode": "K",
+      "northZoneName": "Zone K (Dãy Viền Tây Bắc)",
+      "southZoneCode": "EV",
+      "southZoneName": "Khu Vực Xe Điện (EV Charging)"
+    },
+    {
+      "id": "EDGE_E",
+      "code": "E",
+      "name": "Dãy Viền Đông",
+      "x": 44.5,
+      "slotsCount": 20,
+      "northZoneCode": "F",
+      "northZoneName": "Zone F (Dãy Viền Đông Bắc)",
+      "southZoneCode": "E",
+      "southZoneName": "Zone E (Dãy Viền Đông Nam)"
+    }
+  ],
+  "northRow": {
+    "id": "EDGE_N",
+    "code": "L",
+    "name": "Zone L (Dãy Viền Bắc Trải Dài)",
+    "z": -48.4,
+    "slotsCount": 32
+  },
+  "gates": {
+    "inboundBooth": {
+      "x": -7.2,
+      "z": 52,
+      "title": "XIN CHÀO",
+      "subTitle": "WELCOME"
+    },
+    "outboundBooth": {
+      "x": 7.2,
+      "z": 52,
+      "title": "CẢM ƠN",
+      "subTitle": "THANK YOU"
+    },
+    "centerIsland": {
+      "x": 0,
+      "z": 52.5,
+      "lengthZ": 12,
+      "widthX": 1.8
+    }
+  },
+  "hotspots": [
+    {
+      "id": 1,
+      "name": "Khu vực cổng check-in, check-out",
+      "shortName": "Cổng Check-in / Check-out",
+      "subName": "Gate Plaza",
+      "description": "Cụm cổng kiểm soát thông minh: làn vào Check-in và làn ra Check-out tích hợp bốt bảo vệ, camera nhận diện biển số ANPR tự động, barie điện tử và bảng LED hướng dẫn.",
+      "position": {
+        "x": 0,
+        "y": 4.5,
+        "z": 49.5
+      },
+      "cameraPos": {
+        "x": 0,
+        "y": 12,
+        "z": 74
+      },
+      "cameraTarget": {
+        "x": 0,
+        "y": 1.8,
+        "z": 49
+      }
+    },
+    {
+      "id": 2,
+      "name": "Khu vực dưới mái tôn",
+      "shortName": "Dưới Mái Tôn",
+      "subName": "Under Solar Canopy",
+      "description": "Không gian bên dưới hệ mái tôn canopy: các Zone từ A, B, C, D (dãy Nam) đến G, H, I, J (dãy Bắc) với biển báo 2 mặt rõ nét, dải đèn LED chiếu sáng và xe đỗ có trật tự.",
+      "position": {
+        "x": -9.6,
+        "y": 3.2,
+        "z": 22
+      },
+      "cameraPos": {
+        "x": -3.8,
+        "y": 2.2,
+        "z": 30
+      },
+      "cameraTarget": {
+        "x": -9.6,
+        "y": 2,
+        "z": 18
+      }
+    },
+    {
+      "id": 3,
+      "name": "Khu vực nhà vệ sinh",
+      "shortName": "Nhà Vệ Sinh",
+      "subName": "Public Restroom",
+      "description": "Khu tiện ích vệ sinh công cộng đạt chuẩn kiến trúc: ốp tường gạch đồng bộ, mái bê tông phẳng bo viền đá, bồn rửa tay ngoài trời, vườn hoa tiểu cảnh và lối tiếp cận xe lăn.",
+      "position": {
+        "x": -44.5,
+        "y": 4.8,
+        "z": 0
+      },
+      "cameraPos": {
+        "x": -31,
+        "y": 5.5,
+        "z": 7
+      },
+      "cameraTarget": {
+        "x": -44.5,
+        "y": 2.2,
+        "z": 0
+      }
+    },
+    {
+      "id": 4,
+      "name": "Khu vực xe điện",
+      "shortName": "Khu Vực Xe Điện",
+      "subName": "EV Fast Charging Zone",
+      "description": "Dãy 10 trạm sạc xe điện DC Fast Charging 150kW: trang bị trụ sạc thông minh với màn hình kỹ thuật số, dải LED hiển thị trạng thái và bảng chỉ dẫn EV Zone Totem.",
+      "position": {
+        "x": -44.5,
+        "y": 3.8,
+        "z": 24
+      },
+      "cameraPos": {
+        "x": -31.5,
+        "y": 7.2,
+        "z": 34
+      },
+      "cameraTarget": {
+        "x": -44.5,
+        "y": 1.6,
+        "z": 22.5
+      }
+    },
+    {
+      "id": 5,
+      "name": "Khu vực toàn cảnh",
+      "shortName": "Toàn Cảnh Bãi Xe",
+      "subName": "Aerial Overview",
+      "description": "Góc nhìn toàn cảnh bao quát toàn bộ khuôn viên bãi đỗ xe: hệ thống mái che solar năng lượng mặt trời, đại lộ trung tâm, khu cổng kiểm soát, trạm sạc EV và khu phụ trợ.",
+      "position": {
+        "x": 0,
+        "y": 15,
+        "z": 5
+      },
+      "cameraPos": {
+        "x": 0,
+        "y": 36,
+        "z": 116
+      },
+      "cameraTarget": {
+        "x": 0,
+        "y": 2,
+        "z": 11
+      }
+    }
+  ],
+  "floors": [
+    {
+      "id": "outdoor_lot_ground",
+      "index": 0,
+      "name": "Bãi Xe Năng Lượng Mặt Trời (Mặt Đất)",
+      "shortName": "Ground",
+      "elevation": 0,
+      "isRooftop": false,
+      "slotPrefix": "SP"
+    }
+  ],
+  "slots": [
+    {
+      "id": "A01",
+      "code": "A01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A11",
+      "code": "A11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A02",
+      "code": "A02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A12",
+      "code": "A12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A03",
+      "code": "A03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A13",
+      "code": "A13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A04",
+      "code": "A04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A14",
+      "code": "A14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A05",
+      "code": "A05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A15",
+      "code": "A15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A06",
+      "code": "A06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A16",
+      "code": "A16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A07",
+      "code": "A07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A17",
+      "code": "A17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A08",
+      "code": "A08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A18",
+      "code": "A18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A09",
+      "code": "A09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A19",
+      "code": "A19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "A10",
+      "code": "A10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "A20",
+      "code": "A20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "A",
+      "zoneName": "Ngoài trời - Zone A",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B01",
+      "code": "B01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B11",
+      "code": "B11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B02",
+      "code": "B02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B12",
+      "code": "B12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B03",
+      "code": "B03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B13",
+      "code": "B13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B04",
+      "code": "B04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B14",
+      "code": "B14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B05",
+      "code": "B05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B15",
+      "code": "B15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B06",
+      "code": "B06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B16",
+      "code": "B16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B07",
+      "code": "B07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B17",
+      "code": "B17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B08",
+      "code": "B08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B18",
+      "code": "B18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B09",
+      "code": "B09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B19",
+      "code": "B19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "B10",
+      "code": "B10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "B20",
+      "code": "B20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "B",
+      "zoneName": "Ngoài trời - Zone B",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C01",
+      "code": "C01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C11",
+      "code": "C11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C02",
+      "code": "C02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C12",
+      "code": "C12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C03",
+      "code": "C03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C13",
+      "code": "C13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C04",
+      "code": "C04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C14",
+      "code": "C14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C05",
+      "code": "C05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C15",
+      "code": "C15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C06",
+      "code": "C06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C16",
+      "code": "C16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C07",
+      "code": "C07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C17",
+      "code": "C17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C08",
+      "code": "C08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C18",
+      "code": "C18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C09",
+      "code": "C09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C19",
+      "code": "C19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "C10",
+      "code": "C10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "C20",
+      "code": "C20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "C",
+      "zoneName": "Ngoài trời - Zone C",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D01",
+      "code": "D01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D11",
+      "code": "D11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D02",
+      "code": "D02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D12",
+      "code": "D12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D03",
+      "code": "D03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D13",
+      "code": "D13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D04",
+      "code": "D04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D14",
+      "code": "D14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D05",
+      "code": "D05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D15",
+      "code": "D15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D06",
+      "code": "D06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D16",
+      "code": "D16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D07",
+      "code": "D07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D17",
+      "code": "D17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D08",
+      "code": "D08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D18",
+      "code": "D18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D09",
+      "code": "D09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D19",
+      "code": "D19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "D10",
+      "code": "D10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "D20",
+      "code": "D20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "D",
+      "zoneName": "Ngoài trời - Zone D",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G01",
+      "code": "G01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G11",
+      "code": "G11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G02",
+      "code": "G02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G12",
+      "code": "G12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G03",
+      "code": "G03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G13",
+      "code": "G13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G04",
+      "code": "G04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G14",
+      "code": "G14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G05",
+      "code": "G05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G15",
+      "code": "G15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G06",
+      "code": "G06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G16",
+      "code": "G16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G07",
+      "code": "G07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G17",
+      "code": "G17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G08",
+      "code": "G08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G18",
+      "code": "G18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G09",
+      "code": "G09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G19",
+      "code": "G19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "G10",
+      "code": "G10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 26,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": 25.19,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "G20",
+      "code": "G20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "G",
+      "zoneName": "Ngoài trời - Zone G",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 31.6,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": 30.79,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H01",
+      "code": "H01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H11",
+      "code": "H11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H02",
+      "code": "H02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H12",
+      "code": "H12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H03",
+      "code": "H03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H13",
+      "code": "H13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H04",
+      "code": "H04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H14",
+      "code": "H14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H05",
+      "code": "H05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H15",
+      "code": "H15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H06",
+      "code": "H06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H16",
+      "code": "H16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H07",
+      "code": "H07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H17",
+      "code": "H17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H08",
+      "code": "H08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H18",
+      "code": "H18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H09",
+      "code": "H09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H19",
+      "code": "H19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "H10",
+      "code": "H10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.8,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": 6.53,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "H20",
+      "code": "H20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "H",
+      "zoneName": "Ngoài trời - Zone H",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 12.399999999999999,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": 12.13,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I01",
+      "code": "I01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I11",
+      "code": "I11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I02",
+      "code": "I02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I12",
+      "code": "I12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I03",
+      "code": "I03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I13",
+      "code": "I13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I04",
+      "code": "I04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I14",
+      "code": "I14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I05",
+      "code": "I05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I15",
+      "code": "I15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I06",
+      "code": "I06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I16",
+      "code": "I16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I07",
+      "code": "I07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I17",
+      "code": "I17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I08",
+      "code": "I08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I18",
+      "code": "I18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I09",
+      "code": "I09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I19",
+      "code": "I19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "I10",
+      "code": "I10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -12.399999999999999,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": -12.13,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "I20",
+      "code": "I20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "I",
+      "zoneName": "Ngoài trời - Zone I",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.8,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": -6.53,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J01",
+      "code": "J01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J11",
+      "code": "J11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J02",
+      "code": "J02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J12",
+      "code": "J12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J03",
+      "code": "J03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J13",
+      "code": "J13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J04",
+      "code": "J04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J14",
+      "code": "J14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J05",
+      "code": "J05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J15",
+      "code": "J15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J06",
+      "code": "J06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J16",
+      "code": "J16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J07",
+      "code": "J07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J17",
+      "code": "J17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J08",
+      "code": "J08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J18",
+      "code": "J18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J09",
+      "code": "J09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J19",
+      "code": "J19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "J10",
+      "code": "J10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -31.6,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": -30.79,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "J20",
+      "code": "J20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "J",
+      "zoneName": "Ngoài trời - Zone J",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -26,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": -25.19,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K01",
+      "code": "K01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K02",
+      "code": "K02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K03",
+      "code": "K03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K04",
+      "code": "K04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K05",
+      "code": "K05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K06",
+      "code": "K06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K07",
+      "code": "K07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K08",
+      "code": "K08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K09",
+      "code": "K09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "K10",
+      "code": "K10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "K",
+      "zoneName": "Ngoài trời - Zone K",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV01",
+      "code": "EV01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 1,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV02",
+      "code": "EV02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 2,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV03",
+      "code": "EV03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 3,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV04",
+      "code": "EV04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 4,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV05",
+      "code": "EV05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 5,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV06",
+      "code": "EV06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 6,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV07",
+      "code": "EV07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 7,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV08",
+      "code": "EV08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 8,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV09",
+      "code": "EV09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 9,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "EV10",
+      "code": "EV10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "EV",
+      "zoneName": "Ngoài trời - Zone EV",
+      "col": 10,
+      "isEV": true,
+      "status": "available",
+      "position3D": {
+        "x": -44.5,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": -43.85,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": 1.5707963267948966
+    },
+    {
+      "id": "F01",
+      "code": "F01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -34.65
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F02",
+      "code": "F02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -31.95
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F03",
+      "code": "F03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -29.25
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F04",
+      "code": "F04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -26.549999999999997
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -20.949999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F05",
+      "code": "F05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -23.849999999999998
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F06",
+      "code": "F06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -21.15
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F07",
+      "code": "F07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -18.449999999999996
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -12.849999999999996
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F08",
+      "code": "F08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -15.749999999999996
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -10.149999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F09",
+      "code": "F09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -13.049999999999997
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -7.4499999999999975
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "F10",
+      "code": "F10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "F",
+      "zoneName": "Ngoài trời - Zone F",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": -10.349999999999998
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": -4.749999999999998
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E01",
+      "code": "E01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 10.35
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 4.75
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E02",
+      "code": "E02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 13.05
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 7.450000000000001
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E03",
+      "code": "E03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 15.75
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 10.15
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E04",
+      "code": "E04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 18.450000000000003
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 12.850000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E05",
+      "code": "E05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 21.15
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 15.549999999999999
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E06",
+      "code": "E06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 23.85
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 18.25
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E07",
+      "code": "E07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 26.550000000000004
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 20.950000000000003
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E08",
+      "code": "E08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 29.25
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 23.65
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E09",
+      "code": "E09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 31.950000000000003
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 26.35
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "E10",
+      "code": "E10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "E",
+      "zoneName": "Ngoài trời - Zone E",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 44.5,
+        "y": 0.02,
+        "z": 34.65
+      },
+      "position2D": {
+        "x": 43.85,
+        "z": 29.049999999999997
+      },
+      "width2D": 4.75,
+      "length2D": 2.35,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "L01",
+      "code": "L01",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 1,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -40.300000000000004,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -40.300000000000004,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L02",
+      "code": "L02",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 2,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -37.7,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -37.7,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L03",
+      "code": "L03",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 3,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -35.1,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -35.1,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L04",
+      "code": "L04",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 4,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -32.5,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -32.5,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L05",
+      "code": "L05",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 5,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -29.900000000000006,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -29.900000000000006,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L06",
+      "code": "L06",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 6,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -27.300000000000004,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -27.300000000000004,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L07",
+      "code": "L07",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 7,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -24.700000000000003,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -24.700000000000003,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L08",
+      "code": "L08",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 8,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -22.100000000000005,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -22.100000000000005,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L09",
+      "code": "L09",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 9,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -19.500000000000004,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -19.500000000000004,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L10",
+      "code": "L10",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 10,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -16.900000000000002,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -16.900000000000002,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L11",
+      "code": "L11",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 11,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -14.300000000000004,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -14.300000000000004,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L12",
+      "code": "L12",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 12,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -11.700000000000003,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -11.700000000000003,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L13",
+      "code": "L13",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 13,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -9.100000000000001,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -9.100000000000001,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L14",
+      "code": "L14",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 14,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -6.5,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -6.5,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L15",
+      "code": "L15",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 15,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -3.9000000000000057,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -3.9000000000000057,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L16",
+      "code": "L16",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 16,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": -1.3000000000000043,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": -1.3000000000000043,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L17",
+      "code": "L17",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 17,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 1.2999999999999972,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 1.2999999999999972,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L18",
+      "code": "L18",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 18,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 3.8999999999999986,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 3.8999999999999986,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L19",
+      "code": "L19",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 19,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 6.5,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 6.5,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L20",
+      "code": "L20",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 20,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 9.099999999999994,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 9.099999999999994,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L21",
+      "code": "L21",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 21,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 11.699999999999996,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 11.699999999999996,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L22",
+      "code": "L22",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 22,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 14.299999999999997,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 14.299999999999997,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L23",
+      "code": "L23",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 23,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 16.9,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 16.9,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L24",
+      "code": "L24",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 24,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 19.5,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 19.5,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L25",
+      "code": "L25",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 25,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 22.1,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 22.1,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L26",
+      "code": "L26",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 26,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 24.699999999999996,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 24.699999999999996,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L27",
+      "code": "L27",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 27,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 27.300000000000004,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 27.300000000000004,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L28",
+      "code": "L28",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 28,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 29.9,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 29.9,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L29",
+      "code": "L29",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 29,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 32.49999999999999,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 32.49999999999999,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L30",
+      "code": "L30",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 30,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 35.1,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 35.1,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L31",
+      "code": "L31",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 31,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 37.699999999999996,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 37.699999999999996,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    },
+    {
+      "id": "L32",
+      "code": "L32",
+      "floorIndex": 0,
+      "floorName": "Ngoài trời (Mặt đất)",
+      "zoneCode": "L",
+      "zoneName": "Ngoài trời - Zone L",
+      "col": 32,
+      "isEV": false,
+      "status": "available",
+      "position3D": {
+        "x": 40.300000000000004,
+        "y": 0.02,
+        "z": -48.4
+      },
+      "position2D": {
+        "x": 40.300000000000004,
+        "z": -35.8
+      },
+      "width2D": 2.35,
+      "length2D": 4.75,
+      "rotationY": 0
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+/**
+ * Domain Entities & Types for Admin Portal & Digital Twin Studio
+ * SPACEIN Smart Parking System
+ */
+
+export interface AdminParkingLot {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  district: string;
+  city: string;
+  lat: number;
+  lng: number;
+  status: 'active' | 'busy' | 'maintenance' | 'closed' | 'inactive';
+  totalCapacity: number;
+  occupiedSlots: number;
+  availableSlots: number;
+  reservedSlots: number;
+  maintenanceSlots: number;
+  unavailableSlots?: number;
+  penaltySlotCount?: number;
+  availablePenaltySlotCount?: number;
+  floorsCount: number;
+  floors: {
+    id: string;
+    floorNumber: number;
+    name: string;
+    totalSlots: number;
+    availableSlots: number;
+    occupiedSlots: number;
+  }[];
+  vehicleBreakdown: {
+    car: { total: number; occupied: number };
+    evCharging: { total: number; occupied: number };
+  };
+  pricing: {
+    hourlyCar: number;
+    overnightCar: number;
+    peakMultiplier: number;
+    gracePeriodMinutes: number;
+  };
+  gatesCount: number;
+  camerasCount: number;
+  todayRevenue: number | null;
+  todayCheckins: number;
+  lastUpdated: string;
+}
+
+export const DEFAULT_ADMIN_LOT: AdminParkingLot = {
+  id: '',
+  code: '',
+  name: '',
+  address: '',
+  district: '',
+  city: '',
+  lat: 0,
+  lng: 0,
+  status: 'inactive',
+  totalCapacity: 0,
+  occupiedSlots: 0,
+  availableSlots: 0,
+  reservedSlots: 0,
+  maintenanceSlots: 0,
+  floorsCount: 0,
+  floors: [],
+  vehicleBreakdown: {
+    car: { total: 0, occupied: 0 },
+    evCharging: { total: 0, occupied: 0 },
+  },
+  pricing: {
+    hourlyCar: 0,
+    overnightCar: 0,
+    peakMultiplier: 1.0,
+    gracePeriodMinutes: 0,
+  },
+  gatesCount: 0,
+  camerasCount: 0,
+  todayRevenue: 0,
+  todayCheckins: 0,
+  lastUpdated: '',
+};
+
+export type LotOperationalState = 'available' | 'maintenance' | 'unavailable';
+export type LotOccupancyStatus = 'free' | 'occupied' | 'registered';
+
+export interface LayoutGridSpot {
+  id: string;
+  code: string;
+  row: number;
+  col: number;
+  type: 'car' | 'ev';
+  status: 'available' | 'occupied' | 'reserved' | 'maintenance' | 'unavailable';
+  lotState?: LotOperationalState;
+  lotStatus?: LotOccupancyStatus;
+  pendingState?: LotOperationalState | null;
+  plateNumber?: string;
+  sensorId?: string;
+  cameraId?: string;
+  width?: number;
+  height?: number;
+  orientation?: 'horizontal' | 'vertical';
+  slotNumber?: number;
+  zoneCode?: string;
+  zoneName?: string;
+  physicalRow?: string;
+  position?: { x: number; y: number; z: number };
+  positionX?: number;
+  positionY?: number;
+  positionZ?: number;
+  rotationY?: number;
+  isNearElevator?: boolean;
+  isPenaltySlot?: boolean;
+  isPenaltyZone?: boolean;
+}
+
+
