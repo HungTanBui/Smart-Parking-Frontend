@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import {
   checkinService,
   type SlotViolationRecord,
+  type ParkingSessionSummary,
 } from '@/services/api/checkin.service';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { formatVnDateTime } from '@/utils/dateTime';
@@ -19,10 +20,12 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
   prefilledSlotCode,
   onRelocationChanged,
 }) => {
+  const [releaseQueue, setReleaseQueue] = useState<SlotViolationRecord[]>([]);
   const [pendingList, setPendingList] = useState<SlotViolationRecord[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [misplacedSlotCode, setMisplacedSlotCode] = useState('');
   const [licensePlate, setLicensePlate] = useState('');
+  const [reviewedSession, setReviewedSession] = useState<ParkingSessionSummary | null>(null);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -30,8 +33,12 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
 
   const loadPending = useCallback(async () => {
     if (!lotId) return;
-    const list = await checkinService.getSlotViolations(lotId, 'PendingRelocation');
-    setPendingList(list);
+    const [legacy, releases] = await Promise.all([
+      checkinService.getSlotViolations(lotId, 'PendingRelocation'),
+      checkinService.getSlotViolations(lotId, 'PendingSlotRelease'),
+    ]);
+    setPendingList(legacy.filter((item) => item.status === 'PendingRelocation'));
+    setReleaseQueue(releases.filter((item) => item.status === 'PendingSlotRelease'));
   }, [lotId]);
 
   useEffect(() => {
@@ -52,6 +59,7 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
     setMisplacedSlotCode(prefilledSlotCode && prefilledSlotCode !== 'Chưa chọn' ? prefilledSlotCode : '');
     setLicensePlate('');
     setNotes('');
+    setReviewedSession(null);
     setErrorMsg(null);
     setIsModalOpen(true);
   };
@@ -70,22 +78,54 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
     setSubmitting(true);
     setErrorMsg(null);
     try {
+      if (!reviewedSession) {
+        const session = await checkinService.lookupActiveSessionByPlate(licensePlate, lotId, { throwOnError: true });
+        if (!session?.assignedSlotCode || session.assignedSlotCode === 'Chưa chọn') {
+          setErrorMsg('Không tìm thấy lượt gửi xe đang gán ô cho biển số này.');
+          return;
+        }
+        setReviewedSession(session);
+        return;
+      }
       const created = await checkinService.reportWrongSlot({
         parkingLotId: lotId,
         misplacedSlotCode: misplacedSlotCode.trim().toUpperCase(),
         licensePlate: licensePlate.trim().toUpperCase(),
         notes: notes.trim() || undefined,
+        expectedSessionId: reviewedSession.id,
+        expectedSlotCode: reviewedSession.assignedSlotCode,
       });
       toast.success(
-        `Đã ghi nhận xe ${created.licensePlate} đậu sai tại ${created.misplacedSlotCode}. Di dời vào ô phạt ${created.targetPenaltySlotCode}.`,
+        `Xe ${created.licensePlate} đã ghi nhận phạt. Ô ${created.originalSlotCode} trở về Trống.`,
       );
       setIsModalOpen(false);
       await loadPending();
       onRelocationChanged?.();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể ghi nhận xe đậu sai vị trí.');
+      await loadPending();
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const retrySlotRelease = async (item: SlotViolationRecord) => {
+    setActingId(item.id);
+    try {
+      await checkinService.reportWrongSlot({
+        parkingLotId: lotId,
+        expectedSessionId: item.sessionId,
+        expectedSlotCode: item.originalSlotCode,
+        misplacedSlotCode: item.misplacedSlotCode,
+        licensePlate: item.licensePlate,
+      });
+      toast.success(`Đã gỡ ô ${item.originalSlotCode} và ghi nhận phạt.`);
+      onRelocationChanged?.();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Chưa thể hoàn tất gỡ ô.');
+    } finally {
+      setActingId(null);
+      await loadPending();
     }
   };
 
@@ -119,6 +159,19 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
 
   return (
     <>
+      {releaseQueue.length > 0 && (
+        <ul aria-label="Yêu cầu gỡ ô đang xử lý" className="space-y-2 px-4 py-2 text-sm">
+          {releaseQueue.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center gap-3">
+              <span>{item.licensePlate} · Gỡ ô {item.originalSlotCode}</span>
+              <button type="button" disabled={actingId !== null} onClick={() => void retrySlotRelease(item)}
+                className="rounded-lg border border-[var(--border-main)] px-2 py-1 text-xs font-semibold">
+                Thử lại
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {pendingList.length > 0 && (
         <div
           role="alert"
@@ -141,7 +194,7 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
             <span>
               {prefilledSlotCode && prefilledSlotCode !== 'Chưa chọn'
                 ? `Báo đậu sai (${prefilledSlotCode})`
-                : 'Báo đậu sai slot'}
+                : 'Báo đậu sai ô'}
             </span>
           </button>
 
@@ -255,7 +308,7 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
                   id="wrong-slot-code"
                   type="text"
                   value={misplacedSlotCode}
-                  onChange={(e) => setMisplacedSlotCode(e.target.value.toUpperCase())}
+                  onChange={(e) => { setMisplacedSlotCode(e.target.value.toUpperCase()); setReviewedSession(null); }}
                   placeholder="Ví dụ: G-A05"
                   className="px-3 py-2 rounded-lg border border-[var(--border-main)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                 />
@@ -269,7 +322,7 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
                   id="wrong-slot-plate"
                   type="text"
                   value={licensePlate}
-                  onChange={(e) => setLicensePlate(e.target.value.toUpperCase())}
+                  onChange={(e) => { setLicensePlate(e.target.value.toUpperCase()); setReviewedSession(null); }}
                   placeholder="Ví dụ: 51A-123.45"
                   className="px-3 py-2 rounded-lg border border-[var(--border-main)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                 />
@@ -289,6 +342,13 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
                 />
               </div>
 
+              {reviewedSession && (
+                <p role="status" className="rounded-lg border border-[var(--border-main)] p-3 text-sm text-[var(--text-main)]">
+                  Xe {reviewedSession.entryLicensePlate} được cấp ô <strong>{reviewedSession.assignedSlotCode}</strong> và đang đậu tại <strong>{misplacedSlotCode}</strong>.
+                  Chỉ xác nhận sau khi kiểm tra ô được cấp thực tế đang trống.
+                </p>
+              )}
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -302,7 +362,7 @@ export const WrongSlotRelocationPanel: React.FC<WrongSlotRelocationPanelProps> =
                   disabled={submitting}
                   className="px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
-                  {submitting ? 'Đang xử lý...' : 'Ghi nhận & Chỉ định ô phạt'}
+                  {submitting ? 'Đang xử lý...' : reviewedSession ? 'Gỡ ô và ghi nhận phạt' : 'Tra cứu lượt gửi xe'}
                 </button>
               </div>
             </form>

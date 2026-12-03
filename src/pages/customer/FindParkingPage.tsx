@@ -845,7 +845,7 @@ export default function FindParkingPage() {
     const availableSlots = dbInfo ? dbInfo.availableSlots : null;
     const occupiedSlots = dbInfo ? dbInfo.occupiedSlots : null;
     const reservedSlots = dbInfo ? dbInfo.reservedSlots : null;
-    const maintenanceSlots = dbInfo ? (dbInfo.maintenanceSlots ?? 0) : null;
+    const maintenanceSlots = dbInfo ? (dbInfo.maintenanceSlots ?? 0) + (dbInfo.unavailableSlots ?? 0) : null;
     const totalFloors = dbInfo?.totalFloors || linked?.lot.totalFloors || (isUnderground ? 2 : (isDiagonal || isOutdoor) ? 1 : 4);
     const width = dbInfo?.width || linked?.lot.width || (isDiagonal ? 116 : isUnderground ? 88 : isOutdoor ? 120 : 86);
     const depth = dbInfo?.depth || linked?.lot.depth || (isDiagonal ? 120 : isUnderground ? 49.2 : isOutdoor ? 60 : 42);
@@ -2889,8 +2889,8 @@ export default function FindParkingPage() {
                             />
                             <div
                               style={{ width: `${lotDetails.maintPercent}%` }}
-                              className="bg-[var(--status-maint)] h-full"
-                              title={`Bảo trì: ${lotDetails.maintenanceSlots ?? '—'}`}
+                              className="bg-[var(--status-unavail)] h-full"
+                              title={`Vô hiệu: ${lotDetails.maintenanceSlots ?? '—'}`}
                             />
                           </div>
 
@@ -2925,8 +2925,8 @@ export default function FindParkingPage() {
                             </div>
                             <div className="flex items-center justify-between text-[var(--text-muted)]">
                               <span className="flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-[var(--status-maint)] shrink-0" />
-                                Bảo trì:
+                                <span className="w-2 h-2 rounded-full slot-unavailable-swatch shrink-0" />
+                                Vô hiệu:
                               </span>
                               <span className="font-bold text-[var(--text-main)]">
                                 {lotDetails.maintenanceSlots ?? '—'}

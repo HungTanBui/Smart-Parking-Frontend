@@ -656,6 +656,19 @@ export class ParkingLotService {
     }
   }
 
+  static async updateSelectedSlots(lotId: string, request: {
+    slotIds: string[];
+    slotType?: 'EV' | 'Standard';
+    status?: 'Available' | 'Maintenance' | 'Unavailable';
+  }) {
+    const response = await parkingApiClient.patch<{ updatedCount: number; safetySwitchArmedCount: number }>(
+      `${MANAGER_LOTS}/${lotId}/slots/batch`,
+      { ...request, applySafetySwitch: true }
+    );
+    if (!response.data) throw new Error('Không nhận được kết quả cập nhật ô đỗ.');
+    return response.data;
+  }
+
   /**
    * Xóa mềm ô đỗ (Admin only). Từ chối nếu ô đang Occupied hoặc Reserved.
    */

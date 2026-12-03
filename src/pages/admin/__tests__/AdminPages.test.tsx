@@ -233,31 +233,35 @@ describe('Admin Portal Pages & Components', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /Xe điện có trạm sạc/i }));
 
-      // Click "Bảo trì" while slot-1 is occupied -> Activates Safety Switch!
-      fireEvent.click(screen.getByRole('button', { name: /Bảo trì/i }));
-      expect(screen.getByText(/Khóa an toàn đang kích hoạt \(Safety Switch\)/i)).toBeDefined();
+      expect(screen.queryByRole('button', { name: /Bảo trì/i })).toBeNull();
 
-      // Release Safety Switch -> transitions to maintenance
-      fireEvent.click(screen.getByRole('button', { name: /Trả về Trống & Áp dụng ngay/i }));
-      expect(screen.getByText(/Chặn người dùng sử dụng ô đỗ này, vẫn hiển thị trên sơ đồ bãi đỗ/i)).toBeDefined();
-
-      // Switch to Vô hiệu
+      // Click "Vô hiệu" while slot-1 is occupied -> Activates Safety Switch!
       fireEvent.click(screen.getByRole('button', { name: /Vô hiệu/i }));
-      expect(screen.getByText(/hiển thị màu xám trên sơ đồ quản trị và ẩn hoàn toàn trên sơ đồ của khách hàng/i)).toBeDefined();
+      expect(screen.getByText(/Khóa an toàn đang kích hoạt \(Safety Switch\)/i)).toBeDefined();
+      expect(screen.getByText('Khóa an toàn → Vô hiệu')).toBeDefined();
 
+      // Release Safety Switch -> transitions to Vô hiệu
+      fireEvent.click(screen.getByRole('button', { name: /Trả về Trống & Áp dụng ngay/i }));
+      expect(screen.getByText(/hiển thị màu xám sọc chéo/i)).toBeDefined();
+
+      const confirmDiscard = vi.spyOn(window, 'confirm').mockReturnValue(true);
       // Click empty map wrapper to unselect spot
       const mapWrapper = document.getElementById('arch-map-wrapper');
       if (mapWrapper) {
         fireEvent.click(mapWrapper);
       }
       await waitFor(() => {
-        expect(screen.getByText('Chưa chọn ô đỗ nào')).toBeDefined();
+        expect(screen.getByText(/Chưa chọn ô đỗ nào/)).toBeDefined();
       });
+      confirmDiscard.mockRestore();
     });
 
     it('supports batch selection, search filter, and saving batch changes', async () => {
       vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue(TEST_LOTS_RESPONSE as any);
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue(TEST_SLOTS_RESPONSE as any);
+
+      const save = vi.spyOn(ParkingLotService, 'updateSelectedSlots')
+        .mockResolvedValue({ updatedCount: 2, safetySwitchArmedCount: 1 });
 
       renderWithRouter(<ManagerLotPage />);
 
@@ -265,10 +269,10 @@ describe('Admin Portal Pages & Components', () => {
         expect(screen.getByText('Chi tiết vị trí')).toBeDefined();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Batch Edit/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Thêm ô$/i }));
       fireEvent.click(screen.getByRole('button', { name: /^Chọn tất cả/i }));
 
-      expect(screen.getByText(/Chỉnh sửa hàng loạt/i)).toBeDefined();
+      expect(screen.getByText(/Chỉnh sửa ô đã chọn/i)).toBeDefined();
       expect(screen.getByText(/2 vị trí trên sơ đồ/i)).toBeDefined();
 
       const searchInput = screen.getByPlaceholderText(/Nhập mã ô để tìm/i);
@@ -277,9 +281,12 @@ describe('Admin Portal Pages & Components', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /^Chọn tất cả/i }));
       fireEvent.click(screen.getByRole('button', { name: /Xe điện có trạm sạc/i }));
-      fireEvent.click(screen.getByRole('button', { name: /Bảo trì/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Vô hiệu/i }));
       fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
-    }, 15000);
+      await waitFor(() => expect(save).toHaveBeenCalledWith(expect.any(String), {
+        slotIds: ['slot-1', 'slot-2'], slotType: 'EV', status: 'Unavailable',
+      }));
+    });
 
     it('renders outdoor lot with calibrated outdoor markings and 2D zoom controls', async () => {
       const OUTDOOR_LOTS_RESPONSE = {

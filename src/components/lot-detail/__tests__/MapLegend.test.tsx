@@ -13,7 +13,8 @@ describe('MapLegend', () => {
     expect(screen.getByText('Còn trống')).toBeInTheDocument();
     expect(screen.getByText('Đang đỗ')).toBeInTheDocument();
     expect(screen.getByText('Đã đặt trước')).toBeInTheDocument();
-    expect(screen.getByText('Bảo trì')).toBeInTheDocument();
+    expect(screen.getByText('Vô hiệu')).toBeInTheDocument();
+    expect(screen.queryByText('Bảo trì')).not.toBeInTheDocument();
   });
 
   it('should render selected spot bar and trigger onConfirmSpot and onClearSpot', () => {
@@ -70,7 +71,7 @@ describe('MapLegend', () => {
     const confirmBtn = screen.getByRole('button', { name: /Xác nhận đặt/i });
     expect(confirmBtn).toBeDisabled();
 
-    // Act: Rerender with maintenance status
+    // Act: Rerender with legacy maintenance status -> unified as Vô hiệu
     rerender(
       <MapLegend
         selectedSpot={{ id: 'B-11', status: 'maintenance' }}
@@ -79,7 +80,7 @@ describe('MapLegend', () => {
     );
 
     // Assert
-    expect(screen.getByText(/Đang bảo trì/i)).toBeInTheDocument();
+    expect(screen.getAllByText('Vô hiệu').length).toBeGreaterThanOrEqual(2);
     expect(confirmBtn).toBeDisabled();
   });
 
@@ -243,8 +244,7 @@ describe('MapLegend', () => {
     const unavailableSpot: SpotInfo = { id: 'U-01', status: 'unavailable' };
     const { rerender } = render(<MapLegend selectedSpot={unavailableSpot} isLoadingSchedules={true} />);
 
-    expect(screen.getByText('Tạm khóa')).toBeInTheDocument();
-    expect(screen.getByText('Vô hiệu hóa')).toBeInTheDocument();
+    expect(screen.getAllByText('Vô hiệu').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Đang tải lịch đặt...')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Xác nhận đặt/i })).toBeDisabled();
 
@@ -274,7 +274,7 @@ describe('MapLegend', () => {
     expect(onOpenStaffDetail).toHaveBeenCalledTimes(1);
   });
 
-  it('includes "Khu phạt" legend entry and disables booking confirmation for penalty slot', () => {
+  it('omits "Khu phạt" from the legend while still disabling booking confirmation for legacy penalty slots', () => {
     render(
       <MapLegend
         selectedSpot={{ id: 'P-01', status: 'available', isPenaltySlot: true }}
@@ -282,7 +282,7 @@ describe('MapLegend', () => {
       />
     );
 
-    expect(screen.getAllByText('Khu phạt').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Khu phạt')).toHaveLength(1);
     const confirmBtn = screen.getByRole('button', { name: /Xác nhận đặt/i });
     expect(confirmBtn).toBeDisabled();
     expect(confirmBtn).toHaveAttribute('aria-disabled', 'true');

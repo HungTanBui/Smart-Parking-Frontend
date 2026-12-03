@@ -6,7 +6,6 @@ import AdminHeader from '@/components/admin/AdminHeader';
 import { Card, Notice, Spinner } from '@/components/admin/AdminUi';
 import { toApiErrorInfo } from '@/components/admin/adminHelpers';
 import LotInfoPanel from '@/components/admin/LotInfoPanel';
-import PenaltyAreaWarningBanner from '@/components/admin/PenaltyAreaWarningBanner';
 import LotMapViewer from '@/components/lot-detail/LotMapViewer';
 import { ManagerEmptyLotState, ManagerPageHeader } from '@/components/manager/ManagerPageHeader';
 import LotOverviewStrip from '@/components/manager/lot/LotOverviewStrip';
@@ -16,6 +15,7 @@ import {
   buildCanonicalSlotMap,
   computeSpotCounts,
   mapBackendSlotsToLayoutSpots,
+  resolvePendingSlotState,
   resolveSpotOccupancy,
   resolveSpotOperationalState,
 } from '@/components/manager/lot/lotSpotMapper';
@@ -147,15 +147,16 @@ export const ManagerLotPage: React.FC = () => {
 
   const [spots, setSpots] = useState<LayoutGridSpot[]>([]);
   const [persistedSpots, setPersistedSpots] = useState<LayoutGridSpot[]>([]);
-  const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
 
-  const [inspectorTab, setInspectorTab] = useState<'single' | 'batch'>('single');
+  const [addToSelection, setAddToSelection] = useState(false);
+  const [isSavingSpots, setIsSavingSpots] = useState(false);
   const [canvasViewMode, setCanvasViewMode] = useState<'2d' | '3d'>('2d');
   const [batchSelectedSpotIds, setBatchSelectedSpotIds] = useState<string[]>([]);
   const [batchSearchQuery, setBatchSearchQuery] = useState('');
   const [batchVehicleType, setBatchVehicleType] = useState<LayoutGridSpot['type'] | 'keep'>('keep');
-  const [batchLotState, setBatchLotState] = useState<'available' | 'maintenance' | 'unavailable' | 'keep'>('keep');
-  const [batchPenaltySlot, setBatchPenaltySlot] = useState<'keep' | 'penalty' | 'normal'>('keep');
+  const [batchLotState, setBatchLotState] = useState<'available' | 'unavailable' | 'keep'>('keep');
+  const [failedSlots, setFailedSlots] = useState<Array<{ id: string; code: string; reason: string }>>([]);
+  const selectedSpotId = batchSelectedSpotIds.length === 1 ? batchSelectedSpotIds[0] : null;
 
   // 1. Tải bãi đỗ của Manager
   useEffect(() => {
@@ -247,6 +248,10 @@ export const ManagerLotPage: React.FC = () => {
   // 3. Tải danh sách ô đỗ theo tầng
   useEffect(() => {
     let isMounted = true;
+    setBatchSelectedSpotIds([]);
+    setFailedSlots([]);
+    setSpots([]);
+    setPersistedSpots([]);
     if (!selectedLot?.id) return;
 
     const floorNum =
@@ -266,18 +271,13 @@ export const ManagerLotPage: React.FC = () => {
         });
         setSpots(mappedSpots);
         setPersistedSpots(mappedSpots);
-        if (mappedSpots.length > 0) {
-          setSelectedSpotId((prev) => (prev && mappedSpots.some((s) => s.id === prev) ? prev : mappedSpots[0].id));
-        } else {
-          setSelectedSpotId(null);
-        }
+        setBatchSelectedSpotIds(mappedSpots.length ? [mappedSpots[0].id] : []);
       })
       .catch((err) => {
         console.warn('[ManagerLotPage] Không tải được danh sách ô đỗ:', err);
         if (isMounted) {
           setSpots([]);
           setPersistedSpots([]);
-          setSelectedSpotId(null);
         }
       });
 
@@ -296,7 +296,11 @@ export const ManagerLotPage: React.FC = () => {
       const nextLotStatus: LayoutGridSpot['lotStatus'] =
         statusStr === 'occupied' ? 'occupied' : statusStr === 'reserved' ? 'registered' : 'free';
       const nextLotState: LayoutGridSpot['lotState'] =
-        statusStr === 'maintenance' ? 'maintenance' : statusStr === 'unavailable' ? 'unavailable' : 'available';
+        statusStr === 'maintenance' || statusStr === 'unavailable' ? 'unavailable' : 'available';
+      const hasPendingField = 'pendingStatus' in updatedSlot;
+      const nextPendingFromEvent = hasPendingField
+        ? resolvePendingSlotState(updatedSlot.pendingStatus)
+        : undefined;
 
       const applyPatch = (list: LayoutGridSpot[]) =>
         list.map((s) => {
@@ -304,11 +308,18 @@ export const ManagerLotPage: React.FC = () => {
             s.code === updatedSlot.slotCode ||
             (targetCompact && normalizeBookingSlotCode(s.code) === targetCompact);
           if (!matches) return s;
+          const nextPendingState =
+            nextPendingFromEvent !== undefined
+              ? nextPendingFromEvent
+              : nextLotStatus === 'free'
+                ? null
+                : s.pendingState;
           return {
             ...s,
-            status: statusStr,
+            status: statusStr === 'maintenance' ? 'unavailable' : statusStr,
             lotStatus: nextLotStatus,
             lotState: nextLotState,
+            pendingState: nextPendingState,
             plateNumber: updatedSlot.currentPlateNumber ?? (statusStr === 'available' ? undefined : s.plateNumber),
           };
         });
@@ -337,16 +348,15 @@ export const ManagerLotPage: React.FC = () => {
       selectedSpot.type !== persistedSpot.type ||
       selectedSpot.lotState !== persistedSpot.lotState ||
       selectedSpot.pendingState !== persistedSpot.pendingState ||
-      selectedSpot.plateNumber !== persistedSpot.plateNumber ||
-      Boolean(selectedSpot.isPenaltySlot) !== Boolean(persistedSpot.isPenaltySlot)
+      selectedSpot.plateNumber !== persistedSpot.plateNumber
     );
   }, [selectedSpot, persistedSpot]);
 
   const hasUnsavedBatchChanges = useMemo(
     () =>
       batchSelectedSpotIds.length > 0 &&
-      (batchVehicleType !== 'keep' || batchLotState !== 'keep' || batchPenaltySlot !== 'keep'),
-    [batchSelectedSpotIds.length, batchVehicleType, batchLotState, batchPenaltySlot]
+      (batchVehicleType !== 'keep' || batchLotState !== 'keep'),
+    [batchSelectedSpotIds.length, batchVehicleType, batchLotState]
   );
 
   const floorCounts = useMemo(() => computeSpotCounts(spots), [spots]);
@@ -360,54 +370,56 @@ export const ManagerLotPage: React.FC = () => {
   const handleRevertBatchChanges = () => {
     setBatchVehicleType('keep');
     setBatchLotState('keep');
-    setBatchPenaltySlot('keep');
+    setFailedSlots([]);
     setSpots(persistedSpots);
   };
 
-  const handleChangeInspectorTab = (tab: 'single' | 'batch') => {
-    if (tab === 'single') {
-      handleRevertBatchChanges();
-    } else {
-      revertSingleIfDirty();
-    }
-    setInspectorTab(tab);
+  const updateSelection = (next: React.SetStateAction<string[]>) => {
+    if (isSavingSpots) return false;
+    const ids = typeof next === 'function' ? next(batchSelectedSpotIds) : next;
+    if (ids.length === batchSelectedSpotIds.length && ids.every((id) => batchSelectedSpotIds.includes(id))) return true;
+    if ((hasUnsavedSingleChanges || hasUnsavedBatchChanges) &&
+        !window.confirm('Bỏ thay đổi chưa lưu?')) return false;
+    if (hasUnsavedSingleChanges) revertSingleIfDirty();
+    if (hasUnsavedBatchChanges) handleRevertBatchChanges();
+    setFailedSlots([]);
+    setBatchSelectedSpotIds(ids);
+    return true;
   };
 
-  const handleSpotClick = (spot: LayoutGridSpot | null) => {
-    if (!spot) {
-      if (inspectorTab === 'single') {
-        revertSingleIfDirty();
-        setSelectedSpotId(null);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || batchSelectedSpotIds.length === 0) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.closest('[role="dialog"]'))
+      ) {
+        return;
       }
-      return;
-    }
+      updateSelection([]);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
-    if (inspectorTab === 'batch') {
-      setBatchSelectedSpotIds((prev) =>
-        prev.includes(spot.id) ? prev.filter((id) => id !== spot.id) : [...prev, spot.id]
-      );
-      return;
-    }
-
-    if (selectedSpotId && selectedSpotId !== spot.id) {
-      revertSingleIfDirty();
-    }
-    setSelectedSpotId(spot.id);
-  };
+  useEffect(() => {
+    if (!hasUnsavedSingleChanges && !hasUnsavedBatchChanges) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedSingleChanges, hasUnsavedBatchChanges]);
 
   const handleSelectAllFloorSpots = () => {
-    setInspectorTab('batch');
     const q = batchSearchQuery.trim().toLowerCase();
-    if (q) {
-      const matched = spots.filter((s) => s.code.toLowerCase().includes(q));
-      setBatchSelectedSpotIds((prev) => {
-        const nextSet = new Set(prev);
-        matched.forEach((s) => nextSet.add(s.id));
-        return Array.from(nextSet);
-      });
-    } else {
-      setBatchSelectedSpotIds(spots.map((s) => s.id));
-    }
+    updateSelection((prev) => [...new Set([...prev, ...spots
+      .filter((spot) => spot.code.toLowerCase().includes(q))
+      .map((spot) => spot.id)])]);
   };
 
   const handleUpdateSelectedSpot = (updates: Partial<LayoutGridSpot>) => {
@@ -415,7 +427,7 @@ export const ManagerLotPage: React.FC = () => {
     setSpots((prev) => prev.map((s) => (s.id === selectedSpotId ? { ...s, ...updates } : s)));
   };
 
-  const handleUpdateLotState = (newState: 'available' | 'maintenance' | 'unavailable') => {
+  const handleUpdateLotState = (newState: 'available' | 'unavailable') => {
     if (!selectedSpot) return;
     const currentOccupancy = resolveSpotOccupancy(selectedSpot);
 
@@ -448,30 +460,15 @@ export const ManagerLotPage: React.FC = () => {
     });
   };
 
-  const refreshLotPenaltyCounts = async (lotId: string) => {
-    const fresh = await ParkingLotService.getManagedLot(lotId);
-    if (!fresh) return;
-    setLots((prev) =>
-      prev.map((l) =>
-        l.id === lotId
-          ? {
-              ...l,
-              penaltySlotCount: fresh.penaltySlotCount,
-              availablePenaltySlotCount: fresh.availablePenaltySlotCount,
-            }
-          : l
-      )
-    );
-  };
-
   const handleSaveSpotChanges = async () => {
-    if (!selectedSpot) return;
+    if (!selectedSpot || !persistedSpot || isSavingSpots) return;
+    setIsSavingSpots(true);
     const previousPersisted = persistedSpots;
     const updatedSingleSpots = spots.map((s) => (s.id === selectedSpot.id ? { ...selectedSpot } : s));
 
     try {
       if (selectedSpot.id && selectedLot?.id) {
-        await ParkingLotService.updateSlot(
+        if (selectedSpot.type !== persistedSpot.type) await ParkingLotService.updateSlot(
           selectedLot.id,
           selectedSpot.id,
           {
@@ -489,149 +486,151 @@ export const ManagerLotPage: React.FC = () => {
         const occ = resolveSpotOccupancy(selectedSpot);
         const opState = resolveSpotOperationalState(selectedSpot);
         const statusNum =
-          occ === 'occupied' ? 2 : occ === 'registered' ? 1 : opState === 'maintenance' ? 3 : opState === 'unavailable' ? 4 : 0;
+          occ === 'occupied' ? 2 : occ === 'registered' ? 1 : opState === 'unavailable' ? 4 : 0;
 
-        await ParkingSpotService.updateSlotStatus(selectedSpot.id, statusNum, selectedSpot.plateNumber, {
-          lotId: selectedLot.id,
-        });
+        const statusChanged =
+          selectedSpot.status !== persistedSpot.status ||
+          selectedSpot.pendingState !== persistedSpot.pendingState ||
+          selectedSpot.plateNumber !== persistedSpot.plateNumber;
+
+        if (statusChanged) {
+          // Disarming Safety Switch on an occupied/reserved slot via batch endpoint keeps booking/hold metadata intact.
+          if (occ !== 'free' && !selectedSpot.pendingState && persistedSpot.pendingState) {
+            await ParkingLotService.updateSelectedSlots(selectedLot.id, {
+              slotIds: [selectedSpot.id],
+              status: 'Available',
+            });
+            if (selectedSpot.plateNumber !== persistedSpot.plateNumber) {
+              await ParkingSpotService.updateSlotStatus(selectedSpot.id, statusNum, selectedSpot.plateNumber, {
+                lotId: selectedLot.id,
+              });
+            }
+          } else {
+            await ParkingSpotService.updateSlotStatus(
+              selectedSpot.id,
+              selectedSpot.pendingState ? 4 : statusNum,
+              selectedSpot.plateNumber,
+              { lotId: selectedLot.id }
+            );
+          }
+        }
       }
 
       setPersistedSpots(updatedSingleSpots);
       toast.success(`Đã lưu cập nhật cho ô ${selectedSpot.code} thành công!`);
-      if (selectedLot?.id) {
-        void refreshLotPenaltyCounts(selectedLot.id);
-      }
     } catch (err) {
       setSpots(previousPersisted);
       setPersistedSpots(previousPersisted);
       toast.error(
         toApiErrorInfo(err, 'Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.').message
       );
+    } finally {
+      setIsSavingSpots(false);
     }
   };
 
   const handleApplyBatchEdit = async () => {
-    if (batchSelectedSpotIds.length === 0) return;
-
-    const previousPersisted = persistedSpots;
-    let safetySwitchCount = 0;
-    const updatedSpots = spots.map((s) => {
-      if (!batchSelectedSpotIds.includes(s.id)) return s;
-
-      const occ = resolveSpotOccupancy(s);
-      const newType = batchVehicleType === 'keep' ? s.type : batchVehicleType;
-      let newLotState = resolveSpotOperationalState(s);
-      let newPendingState: LayoutGridSpot['pendingState'] = s.pendingState || null;
-      let newStatus: LayoutGridSpot['status'] = s.status;
-
-      if (batchLotState === 'keep') {
-        newStatus =
-          occ === 'occupied'
-            ? 'occupied'
-            : occ === 'registered'
-            ? 'reserved'
-            : newLotState === 'maintenance'
-            ? 'maintenance'
-            : newLotState === 'unavailable'
-            ? 'unavailable'
-            : 'available';
-      } else if (batchLotState === 'available') {
-        newLotState = 'available';
-        newPendingState = null;
-        newStatus = occ === 'occupied' ? 'occupied' : occ === 'registered' ? 'reserved' : 'available';
-      } else if (occ === 'occupied' || occ === 'registered') {
-        safetySwitchCount += 1;
-        newLotState = 'available';
-        newPendingState = batchLotState;
-        newStatus = occ === 'occupied' ? 'occupied' : 'reserved';
-      } else {
-        newLotState = batchLotState;
-        newPendingState = null;
-        newStatus = batchLotState;
+    if (!selectedLot || !hasUnsavedBatchChanges || isSavingSpots) return;
+    setIsSavingSpots(true);
+    setFailedSlots([]);
+    const floorNum = lotKind === 'outdoor' || lotKind === 'diagonal' ? null : activeFloor?.floorNumber ?? activeFloorIndex;
+    const reloadFloorSpots = async () => {
+      try {
+        const realSlots = await ParkingSpotService.getSlots(floorNum, selectedLot.id);
+        const fresh = mapBackendSlotsToLayoutSpots({ lotKind, realSlots, canonicalSlotMap, activeFloorIndex, floorNum });
+        setSpots(fresh);
+        setPersistedSpots(fresh);
+      } catch {
+        toast.error('Đã lưu nhưng chưa tải lại được sơ đồ.');
       }
-
-      const newPenaltySlot =
-        batchPenaltySlot === 'keep' ? Boolean(s.isPenaltySlot) : batchPenaltySlot === 'penalty';
-
-      return {
-        ...s,
-        type: newType,
-        isPenaltySlot: newPenaltySlot,
-        lotState: newLotState,
-        lotStatus: occ,
-        pendingState: newPendingState,
-        status: newStatus,
-        plateNumber: occ === 'occupied' ? s.plateNumber : undefined,
-      };
-    });
-
-    const shouldUpdateSlotProps = batchVehicleType !== 'keep' || batchPenaltySlot !== 'keep';
-    const shouldUpdateSlotStatus = batchLotState !== 'keep';
+    };
 
     try {
-      if (selectedLot?.id) {
-        await Promise.all(
-          batchSelectedSpotIds.map(async (spotId) => {
-            const spot = updatedSpots.find((s) => s.id === spotId);
-            if (!spot) return;
-            const statusNum =
-              spot.lotStatus === 'occupied'
-                ? 2
-                : spot.lotStatus === 'registered'
-                ? 1
-                : spot.lotState === 'maintenance'
-                ? 3
-                : spot.lotState === 'unavailable'
-                ? 4
-                : 0;
-            if (shouldUpdateSlotProps) {
-              await ParkingLotService.updateSlot(
-                selectedLot.id,
-                spot.id,
-                {
-                  slotType: spot.type === 'ev' ? 'EV' : 'Standard',
-                  isNearElevator: Boolean(spot.isNearElevator),
-                  isPenaltySlot: Boolean(spot.isPenaltySlot),
-                  positionX: spot.positionX,
-                  positionY: spot.positionY,
-                  positionZ: spot.positionZ,
-                  rotationY: spot.rotationY,
-                },
-                { throwOnError: true }
-              );
-            }
-            if (shouldUpdateSlotStatus) {
-              await ParkingSpotService.updateSlotStatus(spot.id, statusNum, spot.plateNumber, {
-                lotId: selectedLot.id,
-              });
-            }
-          })
-        );
-      }
-
-      setSpots(updatedSpots);
-      setPersistedSpots(updatedSpots);
+      const result = await ParkingLotService.updateSelectedSlots(selectedLot.id, {
+        slotIds: batchSelectedSpotIds,
+        slotType: batchVehicleType === 'keep' ? undefined : batchVehicleType === 'ev' ? 'EV' : 'Standard',
+        status: batchLotState === 'keep' ? undefined : batchLotState === 'available' ? 'Available' : 'Unavailable',
+      });
       setBatchVehicleType('keep');
       setBatchLotState('keep');
-      setBatchPenaltySlot('keep');
-
-      if (safetySwitchCount > 0) {
-        toast.success(
-          `Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí (${safetySwitchCount} vị trí kích hoạt Khóa an toàn)!`
-        );
-      } else {
-        toast.success(`Đã lưu thay đổi cho ${batchSelectedSpotIds.length} vị trí thành công!`);
-      }
-
-      if (selectedLot?.id && batchPenaltySlot !== 'keep') {
-        void refreshLotPenaltyCounts(selectedLot.id);
-      }
+      toast.success(result.safetySwitchArmedCount
+        ? `Đã lưu ${result.updatedCount} ô. ${result.safetySwitchArmedCount} ô chờ khóa khi trống.`
+        : `Đã lưu ${result.updatedCount} ô.`);
+      await reloadFloorSpots();
     } catch (err) {
-      setSpots(previousPersisted);
-      setPersistedSpots(previousPersisted);
-      toast.error(
-        toApiErrorInfo(err, 'Không lưu được trạng thái ô đỗ lên hệ thống. Vui lòng kiểm tra kết nối và thử lại.').message
-      );
+      if (batchSelectedSpotIds.length <= 1) {
+        toast.error(toApiErrorInfo(err, 'Không lưu được ô đã chọn. Vui lòng thử lại.').message);
+        return;
+      }
+
+      // Isolate per-slot failures so succeeded items persist and failed slots remain selected for retry.
+      const targetSpots = spots.filter((s) => batchSelectedSpotIds.includes(s.id));
+      const failures: Array<{ id: string; code: string; reason: string }> = [];
+      let succeededCount = 0;
+
+      for (const spot of targetSpots) {
+        try {
+          if (batchVehicleType !== 'keep') {
+            await ParkingLotService.updateSlot(
+              selectedLot.id,
+              spot.id,
+              {
+                slotType: batchVehicleType === 'ev' ? 'EV' : 'Standard',
+                isNearElevator: Boolean(spot.isNearElevator),
+                isPenaltySlot: Boolean(spot.isPenaltySlot),
+                positionX: spot.positionX,
+                positionY: spot.positionY,
+                positionZ: spot.positionZ,
+                rotationY: spot.rotationY,
+              },
+              { throwOnError: true }
+            );
+          }
+
+          if (batchLotState !== 'keep') {
+            const occ = resolveSpotOccupancy(spot);
+            const statusNum =
+              batchLotState === 'unavailable'
+                ? 4
+                : occ === 'occupied'
+                ? 2
+                : occ === 'registered'
+                ? 1
+                : 0;
+            await ParkingSpotService.updateSlotStatus(spot.id, statusNum, spot.plateNumber, {
+              lotId: selectedLot.id,
+            });
+          }
+
+          succeededCount++;
+        } catch (slotErr) {
+          failures.push({
+            id: spot.id,
+            code: spot.code,
+            reason: toApiErrorInfo(slotErr, 'Không lưu được ô này.').message,
+          });
+        }
+      }
+
+      if (failures.length === 0) {
+        setBatchVehicleType('keep');
+        setBatchLotState('keep');
+        toast.success(`Đã lưu ${succeededCount} ô.`);
+      } else {
+        setFailedSlots(failures);
+        setBatchSelectedSpotIds(failures.map((f) => f.id));
+        if (succeededCount > 0) {
+          toast.warning(`Đã lưu ${succeededCount} ô. ${failures.length} ô lỗi được giữ lại để thử lại.`);
+        } else {
+          toast.error(toApiErrorInfo(err, 'Không lưu được các ô đã chọn. Vui lòng thử lại.').message);
+        }
+      }
+
+      if (succeededCount > 0) {
+        await reloadFloorSpots();
+      }
+    } finally {
+      setIsSavingSpots(false);
     }
   };
 
@@ -694,8 +693,8 @@ export const ManagerLotPage: React.FC = () => {
                   to={`/manager/lots/${selectedLot.id}?tab=structure`}
                   className="px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs"
                 >
-                  <Layers size={14} className="text-[var(--status-penalty-text)]" aria-hidden="true" />
-                  <span>Cấu trúc &amp; Khu phạt</span>
+                  <Layers size={14} className="text-[var(--primary)]" aria-hidden="true" />
+                  <span>Cấu trúc bãi</span>
                 </Link>
                 <Link
                   to={`/manager/pricing?lotId=${selectedLot.id}`}
@@ -724,7 +723,6 @@ export const ManagerLotPage: React.FC = () => {
               />
             )}
 
-            <PenaltyAreaWarningBanner penaltySlotCount={selectedLot.penaltySlotCount} />
 
             {/* Lot Overview Strip */}
             <LotOverviewStrip
@@ -750,10 +748,8 @@ export const ManagerLotPage: React.FC = () => {
                             key={fl.id}
                             type="button"
                             onClick={() => {
-                              revertSingleIfDirty();
-                              setActiveFloorIndex(idx);
-                              setSelectedSpotId(null);
-                            }}
+                              if (idx !== activeFloorIndex && updateSelection([])) setActiveFloorIndex(idx);
+                                                }}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                               activeFloorIndex === idx
                                 ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
@@ -813,22 +809,14 @@ export const ManagerLotPage: React.FC = () => {
                         Đặt trước ({floorCounts.reserved})
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-maint)]" />
-                        Bảo trì ({floorCounts.maintenance})
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-unavail)]" />
+                        <span className="w-2.5 h-2.5 rounded-full slot-unavailable-swatch" />
                         Vô hiệu ({floorCounts.unavailable})
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-penalty)]" />
-                        Khu phạt ({floorCounts.penalty})
                       </span>
                     </div>
 
                     <span className="hidden xl:inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
                       <Info size={12} aria-hidden="true" />
-                      Nhấp ô đỗ để chỉnh sửa · Nhấp khoảng trống để bỏ chọn
+                      Ctrl/Cmd + bấm để thêm hoặc bỏ ô · Shift + kéo để khoanh vùng
                     </span>
                   </div>
 
@@ -839,17 +827,27 @@ export const ManagerLotPage: React.FC = () => {
                       lotId={canonicalLotCode || selectedLot.id}
                       lotCode={selectedLot.code}
                       lotName={selectedLot.name}
-                      floorNumber={lotKind === 'outdoor' || lotKind === 'diagonal' ? 0 : activeFloorIndex}
+                      floorNumber={lotKind === 'outdoor' || lotKind === 'diagonal' ? 0 : lotKind === 'underground' ? activeFloorIndex : activeFloor?.floorNumber ?? activeFloorIndex}
                       floorName={activeFloor?.name}
-                      selectedSlotId={selectedSpotId}
+                      selectedSlotId={null}
                       theme={theme}
+                      showSlotStatusColors
                       spots={spots}
-                      batchSelectedSpotIds={inspectorTab === 'batch' ? batchSelectedSpotIds : []}
+                      batchSelectedSpotIds={batchSelectedSpotIds}
                       isEditable={!isDeactivated}
                       className="w-full h-full"
-                      onSlotSelect={(spot) => {
+                      on3DError={() => {
+                        setCanvasViewMode('2d');
+                        toast.error('Không mở được bản đồ 3D. Đã chuyển sang 2D.');
+                      }}
+                      onSelectionClear={() => updateSelection([])}
+                      onBoxSelect={(codes) => {
+                        const ids = spots.filter((spot) => codes.has(normalizeBookingSlotCode(spot.code))).map((spot) => spot.id);
+                        updateSelection((prev) => [...new Set([...prev, ...ids])]);
+                      }}
+                      onSlotSelect={(spot, _kind, additive) => {
                         if (!spot) {
-                          handleSpotClick(null);
+                          if (!addToSelection && !additive) updateSelection([]);
                           return;
                         }
                         const compactTarget = normalizeBookingSlotCode(spot.code || spot.id);
@@ -860,7 +858,10 @@ export const ManagerLotPage: React.FC = () => {
                             s.code === spot.code ||
                             (compactTarget && normalizeBookingSlotCode(s.code) === compactTarget)
                         );
-                        handleSpotClick(found || spot);
+                        if (!found) return;
+                        updateSelection((prev) => addToSelection || additive
+                          ? prev.includes(found.id) ? prev.filter((id) => id !== found.id) : [...prev, found.id]
+                          : [found.id]);
                       }}
                     />
                   </div>
@@ -870,12 +871,19 @@ export const ManagerLotPage: React.FC = () => {
               {/* Right: Spot Inspector */}
               <div className="lg:col-span-4 min-w-0">
                 <SpotInspectorPanel
-                  inspectorTab={inspectorTab}
-                  onChangeTab={handleChangeInspectorTab}
+                  showGroupTools={addToSelection || failedSlots.length > 0 || batchSelectedSpotIds.length !== 1}
+                  addToSelection={addToSelection}
+                  onToggleAdd={() => {
+                    if (addToSelection && hasUnsavedBatchChanges && batchSelectedSpotIds.length === 1) {
+                      if (!window.confirm('Bỏ thay đổi chưa lưu?')) return;
+                      handleRevertBatchChanges();
+                    }
+                    setAddToSelection((prev) => !prev);
+                  }}
                   spots={spots}
                   selectedSpot={selectedSpot}
                   activeFloorName={activeFloor?.name || 'Tầng G (Trệt)'}
-                  readOnly={isDeactivated}
+                  readOnly={isDeactivated || isSavingSpots}
                   hasUnsavedSingleChanges={hasUnsavedSingleChanges}
                   onUpdateSelectedSpot={handleUpdateSelectedSpot}
                   onUpdateLotState={handleUpdateLotState}
@@ -883,16 +891,15 @@ export const ManagerLotPage: React.FC = () => {
                   onRevertSingleSpot={revertSingleIfDirty}
                   onSaveSingleSpot={handleSaveSpotChanges}
                   batchSelectedSpotIds={batchSelectedSpotIds}
-                  onChangeBatchSelectedIds={setBatchSelectedSpotIds}
+                  onChangeBatchSelectedIds={updateSelection}
                   batchSearchQuery={batchSearchQuery}
                   onChangeBatchSearchQuery={setBatchSearchQuery}
                   batchVehicleType={batchVehicleType}
                   onChangeBatchVehicleType={setBatchVehicleType}
                   batchLotState={batchLotState}
                   onChangeBatchLotState={setBatchLotState}
-                  batchPenaltySlot={batchPenaltySlot}
-                  onChangeBatchPenaltySlot={setBatchPenaltySlot}
                   hasUnsavedBatchChanges={hasUnsavedBatchChanges}
+                  failedSlots={failedSlots}
                   onSelectAllFloorSpots={handleSelectAllFloorSpots}
                   onRevertBatchChanges={handleRevertBatchChanges}
                   onApplyBatchEdit={handleApplyBatchEdit}

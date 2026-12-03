@@ -299,12 +299,12 @@ describe('UndergroundParkingSVGMap (SPACEIN Tower Bãi xe ngầm C)', () => {
       />
     );
 
-    // Unavailable slot A01 is deactivated for regular users (no button role, pointer-events none)
+    // Unavailable slot A01 remains visible to regular users with booking disabled
     await waitFor(() => {
       const deactivated = container.querySelector('[data-slot-id="A01"]');
       expect(deactivated).toHaveAttribute('data-slot-status', 'unavailable');
       expect(deactivated).not.toHaveAttribute('role');
-      expect(deactivated).toHaveAttribute('aria-hidden', 'true');
+      expect(deactivated?.querySelector('rect')).toHaveAttribute('fill', 'url(#UndergroundParkingSVGMap-unavailable)');
     });
 
     // SignalR updates using code, id, and missing key

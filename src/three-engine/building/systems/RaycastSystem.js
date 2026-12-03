@@ -197,7 +197,7 @@ export class RaycastSystem {
       const instanceId = hit.instanceId;
       const slot = mesh.userData.floorSlots ? mesh.userData.floorSlots[instanceId] : null;
 
-      if (slot && !this.allowUnavailable && slot.status === 'unavailable') {
+      if (slot && !this.allowUnavailable && (slot.status === 'unavailable' || slot.status === 'maintenance')) {
         this._clearSlotHover();
         return;
       }
@@ -314,11 +314,11 @@ export class RaycastSystem {
       const slot = mesh.userData.floorSlots ? mesh.userData.floorSlots[instanceId] : null;
 
       const isPenaltyBlocked = Boolean((slot?.isPenaltySlot || slot?.isPenaltyZone) && !this.allowPenalty);
-      if (slot && !isPenaltyBlocked && (this.allowUnavailable || slot.status !== 'unavailable')) {
+      if (slot && !isPenaltyBlocked && (this.allowUnavailable || (slot.status !== 'unavailable' && slot.status !== 'maintenance'))) {
         audio.playClick();
         this.setSelectedSlot(slot);
         bus.emit('slot:selected', slot);
-        bus.emit('camera:fly-to-slot', slot);
+        if (!this.controlledSelection) bus.emit('camera:fly-to-slot', slot);
       }
     }
   }
@@ -346,6 +346,37 @@ export class RaycastSystem {
     }
   }
 
+  setSelectedSlots(codes, normalizeCode, activeFloorIndex = null) {
+    this.controlledSelection = true;
+    this.clearSelection();
+    for (const marker of this.groupIndicators || []) marker.removeFromParent();
+    this.groupIndicators = [];
+    if (!this.selectedIndicator) return;
+    for (const slot of this.slots) {
+      if (
+        activeFloorIndex !== null &&
+        activeFloorIndex !== undefined &&
+        slot.floorIndex !== undefined &&
+        slot.floorIndex !== activeFloorIndex
+      ) {
+        continue;
+      }
+      if (!codes.has(normalizeCode(slot.code || slot.id))) continue;
+      this.setSelectedSlot(slot);
+      const marker = this.selectedIndicator.clone();
+      // Parenting to the floor keeps selection hidden when another floor is isolated.
+      const floor = this.floorGroups?.find((group) => group.userData.floorIndex === slot.floorIndex);
+      if (floor) {
+        marker.position.y -= floor.position.y;
+        floor.add(marker);
+      } else {
+        this.scene.add(marker);
+      }
+      this.groupIndicators.push(marker);
+    }
+    this.clearSelection();
+  }
+
   clearSelection() {
     this.selectedSlot = null;
     if (this.selectedIndicator) {
@@ -357,6 +388,7 @@ export class RaycastSystem {
   }
 
   dispose() {
+    for (const marker of this.groupIndicators || []) marker.removeFromParent();
     this.domElement.removeEventListener('pointermove', this._onPointerMove);
     this.domElement.removeEventListener('pointerdown', this._onPointerDown);
     this.domElement.removeEventListener('pointerup', this._onPointerUp);

@@ -6,9 +6,9 @@ describe('slotStatusLabel', () => {
     expect(slotStatusLabel('available')).toBe('còn trống');
     expect(slotStatusLabel('OCCUPIED')).toBe('đã có xe');
     expect(slotStatusLabel('Reserved')).toBe('đã đặt trước');
-    expect(slotStatusLabel('maintenance')).toBe('đang bảo trì');
+    expect(slotStatusLabel('maintenance')).toBe('vô hiệu');
     expect(slotStatusLabel(null)).toBe('còn trống');
     expect(slotStatusLabel(undefined)).toBe('còn trống');
-    expect(slotStatusLabel('unavailable')).toBe('unavailable');
+    expect(slotStatusLabel('unavailable')).toBe('vô hiệu');
   });
 });

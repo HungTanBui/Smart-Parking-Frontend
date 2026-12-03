@@ -936,7 +936,7 @@ export const checkinService = {
   },
 };
 
-export type ViolationRelocationStatus = 'PendingRelocation' | 'Relocated' | 'Cancelled';
+export type ViolationRelocationStatus = 'PendingRelocation' | 'Relocated' | 'Cancelled' | 'PendingSlotRelease' | 'Penalized';
 export type SlotViolationType = 'WrongSlot' | 'Overstay';
 
 export interface SlotViolationRecord {
@@ -963,6 +963,8 @@ export interface SlotViolationRecord {
 }
 
 export interface ReportWrongSlotPayload {
+  expectedSessionId: string;
+  expectedSlotCode: string;
   parkingLotId: string;
   misplacedSlotCode: string;
   licensePlate: string;

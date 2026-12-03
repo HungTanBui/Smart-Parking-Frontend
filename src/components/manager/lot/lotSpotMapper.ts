@@ -29,24 +29,37 @@ export const resolveSpotOccupancy = (
   return 'free';
 };
 
-/** Xác định chế độ vận hành của ô đỗ ('available' | 'maintenance' | 'unavailable'). */
+/** Xác định chế độ vận hành của ô đỗ ('available' | 'unavailable'). */
 export const resolveSpotOperationalState = (
   spot: Pick<LayoutGridSpot, 'lotState' | 'status'>
-): 'available' | 'maintenance' | 'unavailable' => {
-  if (spot.lotState === 'maintenance' || spot.lotState === 'unavailable' || spot.lotState === 'available') {
-    return spot.lotState;
+): 'available' | 'unavailable' => {
+  if (
+    spot.lotState === 'maintenance' ||
+    spot.lotState === 'unavailable' ||
+    spot.status === 'maintenance' ||
+    spot.status === 'unavailable'
+  ) {
+    return 'unavailable';
   }
-  if (spot.status === 'maintenance') return 'maintenance';
-  if (spot.status === 'unavailable') return 'unavailable';
   return 'available';
 };
 
-/** Tính tổng hợp số lượng ô đỗ theo 5 trạng thái hiển thị trên mặt bằng. */
+/** Chuẩn hóa trạng thái Khóa an toàn (PendingStatus) từ API hoặc SignalR sang 'unavailable' | null. */
+export const resolvePendingSlotState = (
+  pendingStatus: number | string | null | undefined
+): LayoutGridSpot['pendingState'] => {
+  if (pendingStatus === null || pendingStatus === undefined || pendingStatus === '') {
+    return null;
+  }
+  const normalized = normalizeSlotStatus(pendingStatus);
+  return normalized === 'maintenance' || normalized === 'unavailable' ? 'unavailable' : null;
+};
+
+/** Tính tổng hợp số lượng ô đỗ theo 4 trạng thái hiển thị trên mặt bằng. */
 export const computeSpotCounts = (spots: LayoutGridSpot[]): SpotCounts => {
   let available = 0;
   let occupied = 0;
   let reserved = 0;
-  let maintenance = 0;
   let unavailable = 0;
   let penalty = 0;
 
@@ -60,10 +73,11 @@ export const computeSpotCounts = (spots: LayoutGridSpot[]): SpotCounts => {
     else if (occupancy === 'registered') reserved += 1;
     else if (opState === 'available') available += 1;
 
-    if ((opState === 'maintenance' && occupancy === 'free') || s.pendingState === 'maintenance') {
-      maintenance += 1;
-    }
-    if ((opState === 'unavailable' && occupancy === 'free') || s.pendingState === 'unavailable') {
+    if (
+      (opState === 'unavailable' && occupancy === 'free') ||
+      s.pendingState === 'maintenance' ||
+      s.pendingState === 'unavailable'
+    ) {
       unavailable += 1;
     }
   }
@@ -73,7 +87,7 @@ export const computeSpotCounts = (spots: LayoutGridSpot[]): SpotCounts => {
     available,
     occupied,
     reserved,
-    maintenance,
+    maintenance: 0,
     unavailable,
     penalty,
   };
@@ -199,9 +213,8 @@ const toLayoutSpot = (
   const spotLotStatus: LayoutGridSpot['lotStatus'] =
     statusStr === 'occupied' ? 'occupied' : statusStr === 'reserved' ? 'registered' : 'free';
   const spotLotState: LayoutGridSpot['lotState'] =
-    statusStr === 'maintenance' ? 'maintenance' : statusStr === 'unavailable' ? 'unavailable' : 'available';
-  const pendingState: LayoutGridSpot['pendingState'] =
-    rs?.pendingStatus === 3 ? 'maintenance' : rs?.pendingStatus === 4 ? 'unavailable' : null;
+    statusStr === 'maintenance' || statusStr === 'unavailable' ? 'unavailable' : 'available';
+  const pendingState: LayoutGridSpot['pendingState'] = resolvePendingSlotState(rs?.pendingStatus);
 
   return {
     id: rs?.id || defaults?.id || slotCode,
@@ -209,7 +222,7 @@ const toLayoutSpot = (
     row: rs?.row ?? defaults?.row ?? canonicalSlot?.row ?? Math.floor(index / 20) * 2 + 1,
     col: rs?.col ?? defaults?.col ?? canonicalSlot?.col ?? (index % 20) + 1,
     type: typeStr,
-    status: statusStr,
+    status: statusStr === 'maintenance' ? 'unavailable' : statusStr,
     lotStatus: spotLotStatus,
     lotState: spotLotState,
     pendingState,
@@ -274,6 +287,7 @@ export const mapBackendSlotsToLayoutSpots = ({
   if (lotKind === 'outdoor') {
     const rawSlots = generateOutdoorSlots();
     const realSlotMap = realSlots?.length ? buildRealSlotLookup(realSlots) : new Map<string, any>();
+    const usePositionalFallback = (realSlots?.length ?? 0) === rawSlots.length;
     return rawSlots.map((slot: any, index: number) => {
       const canonicalSlot = canonicalSlotMap.get(slot.id) || slot;
       const rs =
@@ -281,7 +295,7 @@ export const mapBackendSlotsToLayoutSpots = ({
         realSlotMap.get(slot.code) ||
         realSlotMap.get(`${slot.zoneCode}${slot.col}`) ||
         realSlotMap.get(`${slot.zoneCode}${String(slot.col).padStart(2, '0')}`) ||
-        realSlotMap.get(`idx-${index}`);
+        (usePositionalFallback ? realSlotMap.get(`idx-${index}`) : undefined);
       return toLayoutSpot(rs, canonicalSlot, index, activeFloorIndex, {
         id: slot.id,
         code: slot.id,
@@ -299,13 +313,14 @@ export const mapBackendSlotsToLayoutSpots = ({
 
   if (lotKind === 'diagonal') {
     const realSlotMap = realSlots?.length ? buildRealSlotLookup(realSlots) : new Map<string, any>();
+    const usePositionalFallback = (realSlots?.length ?? 0) === DIAGONAL_2D_SLOTS.length;
     return DIAGONAL_2D_SLOTS.map((slot, index) => {
       const norm = normalizeBookingSlotCode(slot.id);
       const rs =
         realSlotMap.get(slot.id) ||
         realSlotMap.get(slot.code) ||
         realSlotMap.get(norm) ||
-        realSlotMap.get(`idx-${index}`);
+        (usePositionalFallback ? realSlotMap.get(`idx-${index}`) : undefined);
       return toLayoutSpot(rs, slot, index, activeFloorIndex, {
         id: slot.id,
         code: slot.id,

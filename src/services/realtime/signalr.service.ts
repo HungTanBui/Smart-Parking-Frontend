@@ -63,21 +63,11 @@ export class SignalRService {
             .build();
 
           // Lắng nghe sự kiện thay đổi trạng thái ô đỗ
-          this.connection.on('SlotStatusChanged', (slot: ParkingSlotApiDto) => {
-            this.slotListeners.forEach((listener) => {
-              try {
-                listener(slot);
-              } catch (err) {
-                console.error('[SignalRService] Lỗi trong slot listener:', err);
-              }
-            });
-
-            // Phát ra EventBus toàn cục để 3D engine và các component nhận được
-            bus.emit('slot:realtime-updated', slot);
-          });
+          this.connection.on('SlotStatusChanged', (slot: ParkingSlotApiDto) => this.publishSlotUpdate(slot));
 
           // Lắng nghe sự kiện cập nhật hàng loạt ô đỗ
           this.connection.on('SlotsBatchUpdated', (lotId: string, floorId: string, slots: ParkingSlotApiDto[]) => {
+            slots.forEach((slot) => this.publishSlotUpdate(slot));
             this.slotsBatchListeners.forEach((listener) => {
               try {
                 listener(lotId, floorId, slots);
@@ -183,6 +173,17 @@ export class SignalRService {
     return () => {
       this.slotListeners.delete(listener);
     };
+  }
+
+  private static publishSlotUpdate(slot: ParkingSlotApiDto) {
+    this.slotListeners.forEach((listener) => {
+      try {
+        listener(slot);
+      } catch (err) {
+        console.error('[SignalRService] Lỗi trong slot listener:', err);
+      }
+    });
+    bus.emit('slot:realtime-updated', slot);
   }
 
   /**

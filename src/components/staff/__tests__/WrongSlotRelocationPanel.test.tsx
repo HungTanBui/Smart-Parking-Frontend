@@ -16,6 +16,7 @@ vi.mock('@/services/api/checkin.service', () => ({
   checkinService: {
     getSlotViolations: vi.fn(),
     reportWrongSlot: vi.fn(),
+    lookupActiveSessionByPlate: vi.fn(),
     confirmRelocation: vi.fn(),
     cancelWrongSlotReport: vi.fn(),
   },
@@ -23,7 +24,8 @@ vi.mock('@/services/api/checkin.service', () => ({
 
 describe('WrongSlotRelocationPanel', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    vi.mocked(checkinService.getSlotViolations).mockResolvedValue([]);
     useNotificationStore.getState().reset();
   });
 
@@ -64,6 +66,9 @@ describe('WrongSlotRelocationPanel', () => {
 
   it('submits wrong-slot report modal with prefilled slot code', async () => {
     vi.mocked(checkinService.getSlotViolations).mockResolvedValue([]);
+    vi.mocked(checkinService.lookupActiveSessionByPlate).mockResolvedValue({
+      id: 's-2', assignedSlotCode: 'G-A03', entryLicensePlate: '51B-999.99',
+    } as never);
     vi.mocked(checkinService.reportWrongSlot).mockResolvedValue({
       id: 'v-2',
       parkingLotId: 'lot-1',
@@ -75,8 +80,8 @@ describe('WrongSlotRelocationPanel', () => {
       misplacedSlotId: 'slot-mis',
       misplacedSlotCode: 'G-A05',
       targetPenaltySlotId: 'slot-pen',
-      targetPenaltySlotCode: 'G-P02',
-      status: 'PendingRelocation',
+      targetPenaltySlotCode: '',
+      status: 'Penalized',
       reportedByStaffId: 'staff-1',
       reportedAtUtc: '2026-12-02T03:05:00Z',
     });
@@ -89,7 +94,8 @@ describe('WrongSlotRelocationPanel', () => {
     expect(slotInput.value).toBe('G-A05');
 
     fireEvent.change(screen.getByLabelText(/Biển số xe đậu sai/i), { target: { value: '51B-999.99' } });
-    fireEvent.click(screen.getByRole('button', { name: /Ghi nhận & Chỉ định ô phạt/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tra cứu lượt gửi xe' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Gỡ ô và ghi nhận phạt' }));
 
     await waitFor(() => {
       expect(checkinService.reportWrongSlot).toHaveBeenCalledWith({
@@ -97,6 +103,8 @@ describe('WrongSlotRelocationPanel', () => {
         misplacedSlotCode: 'G-A05',
         licensePlate: '51B-999.99',
         notes: undefined,
+        expectedSessionId: 's-2',
+        expectedSlotCode: 'G-A03',
       });
     });
   });
@@ -166,8 +174,69 @@ describe('WrongSlotRelocationPanel', () => {
     });
 
     await waitFor(() => {
-      expect(checkinService.getSlotViolations).toHaveBeenCalledTimes(2);
+      expect(checkinService.getSlotViolations).toHaveBeenCalledTimes(4);
       expect(screen.queryByTestId('relocation-alert-banner')).not.toBeInTheDocument();
+    });
+  });
+
+  it('allows cancelling before confirmation without calling reportWrongSlot', async () => {
+    vi.mocked(checkinService.lookupActiveSessionByPlate).mockResolvedValue({
+      id: 's-cancel', assignedSlotCode: 'A01', entryLicensePlate: '51A-111.11',
+    } as never);
+
+    render(<WrongSlotRelocationPanel lotId="lot-1" />);
+    fireEvent.click(screen.getByRole('button', { name: /Báo đậu sai ô/i }));
+    fireEvent.change(screen.getByLabelText(/Vị trí ô đỗ bị đậu sai/i), { target: { value: 'B02' } });
+    fireEvent.change(screen.getByLabelText(/Biển số xe đậu sai/i), { target: { value: '51A-111.11' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tra cứu lượt gửi xe' }));
+    expect(await screen.findByRole('button', { name: 'Gỡ ô và ghi nhận phạt' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(checkinService.reportWrongSlot).not.toHaveBeenCalled();
+  });
+
+  it('displays error and lets staff retry a PendingSlotRelease queue item', async () => {
+    const pendingItem = {
+      id: 'v-retry',
+      parkingLotId: 'lot-1',
+      sessionId: 's-retry',
+      sessionCode: 'SS-RETRY',
+      licensePlate: '51A-222.22',
+      originalSlotId: 'slot-a1',
+      originalSlotCode: 'A01',
+      misplacedSlotId: 'slot-b2',
+      misplacedSlotCode: 'B02',
+      targetPenaltySlotId: '',
+      targetPenaltySlotCode: '',
+      status: 'PendingSlotRelease' as const,
+      reportedByStaffId: 'staff-1',
+      reportedAtUtc: '2026-12-03T03:00:00Z',
+    };
+
+    vi.mocked(checkinService.getSlotViolations)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([pendingItem])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([pendingItem]);
+    vi.mocked(checkinService.reportWrongSlot)
+      .mockRejectedValueOnce(new Error('Dịch vụ Parking tạm bận'))
+      .mockResolvedValueOnce({ ...pendingItem, status: 'Penalized' });
+
+    render(<WrongSlotRelocationPanel lotId="lot-1" />);
+
+    const retryBtn = await screen.findByRole('button', { name: 'Thử lại' });
+    fireEvent.click(retryBtn);
+
+    await waitFor(() => {
+      expect(checkinService.reportWrongSlot).toHaveBeenCalledTimes(1);
+    });
+
+    // Retry again after transient failure
+    vi.mocked(checkinService.getSlotViolations).mockResolvedValue([pendingItem]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
+
+    await waitFor(() => {
+      expect(checkinService.reportWrongSlot).toHaveBeenCalledTimes(2);
     });
   });
 });

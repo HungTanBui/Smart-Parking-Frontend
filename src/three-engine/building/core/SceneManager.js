@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CONFIG, COLORS } from '../data/colors.js';
 import { CameraController } from './CameraController.js';
 
-// Lưu trữ tọa độ camera và điểm nhìn controls target toàn cục để bảo toàn góc nhìn
+// Lưu trữ tọa độ camera và điểm nhìn controls target theo từng bãi xe
+let savedLotId = null;
 let savedCameraPosition = null;
 let savedControlsTarget = null;
 
@@ -14,6 +15,12 @@ export class SceneManager {
   constructor(container, options = {}) {
     this.container = container;
     this.options = options;
+    const nextLotId = options?.lotId ?? null;
+    if (nextLotId !== savedLotId) {
+      savedLotId = nextLotId;
+      savedCameraPosition = null;
+      savedControlsTarget = null;
+    }
     this.width = container.clientWidth || window.innerWidth;
     this.height = container.clientHeight || window.innerHeight;
 
@@ -26,6 +33,7 @@ export class SceneManager {
     this.isRunning = false;
     this._resizeObserver = null;
     this._onWindowResize = null;
+    this._resizeTimeout = null;
 
     this._init();
     this._bindResize();
@@ -82,7 +90,6 @@ export class SceneManager {
   }
 
   _bindResize() {
-    let resizeTimeout = null;
     const handleResize = (w, h) => {
       this.width = w || this.container.clientWidth || window.innerWidth;
       this.height = h || this.container.clientHeight || window.innerHeight;
@@ -93,8 +100,8 @@ export class SceneManager {
       this.camera.updateProjectionMatrix();
 
       // Debounce renderer.setSize để tránh reallocate WebGL drawing buffers liên tục trong animation trượt (300ms)
-      if (resizeTimeout) clearTimeout(resizeTimeout);
-      resizeTimeout = setTimeout(() => {
+      if (this._resizeTimeout) clearTimeout(this._resizeTimeout);
+      this._resizeTimeout = setTimeout(() => {
         if (this.renderer && this.isRunning) {
           const finalW = this.container.clientWidth || this.width;
           const finalH = this.container.clientHeight || this.height;
@@ -176,6 +183,10 @@ export class SceneManager {
 
     this.stop();
 
+    if (this._resizeTimeout) {
+      clearTimeout(this._resizeTimeout);
+      this._resizeTimeout = null;
+    }
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
       this._resizeObserver = null;

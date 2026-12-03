@@ -154,7 +154,7 @@ export function useMapPanZoom(options: UseMapPanZoomOptions = {}) {
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       dragDistanceRef.current = 0;
-      if (e.button !== 0 || zoomRef.current <= 1.0) return;
+      if (e.button !== 0 || e.shiftKey || zoomRef.current <= 1.0) return;
       if ((e.target as HTMLElement).closest('button')) return;
 
       endWindowListeners();

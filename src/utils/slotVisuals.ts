@@ -106,17 +106,15 @@ export function getSlotVisuals(
         : 'free');
 
   const lotState: 'available' | 'maintenance' | 'unavailable' =
-    adminLotState ||
-    (rawStatus === 'maintenance'
-      ? 'maintenance'
-      : rawStatus === 'unavailable'
-        ? 'unavailable'
-        : 'available');
+    adminLotState === 'maintenance' || adminLotState === 'unavailable'
+      ? 'unavailable'
+      : adminLotState ||
+        (rawStatus === 'maintenance' || rawStatus === 'unavailable' ? 'unavailable' : 'available');
 
   const isOccupied = lotStatus === 'occupied';
   const isReserved = lotStatus === 'registered';
   const isMaintenance = lotState === 'maintenance' && !isOccupied;
-  const isUnavailable = lotState === 'unavailable' && !isOccupied;
+  const isUnavailable = (lotState === 'unavailable' || lotState === 'maintenance') && !isOccupied;
   const isPenalty = Boolean(
     options.liveData?.isPenaltySlot ||
       options.liveData?.isPenaltyZone ||
@@ -137,11 +135,7 @@ export function getSlotVisuals(
   let fillOpacity = 0.45;
   let textColor = 'var(--slot-avail-text, var(--text-main))';
 
-  if (isMaintenance) {
-    fillColor = 'var(--status-maint)';
-    fillOpacity = 0.85;
-    textColor = 'var(--slot-maint-text, #ffffff)';
-  } else if (isUnavailable) {
+  if (isUnavailable) {
     fillColor = 'var(--slot-unavail-fill, #475569)';
     fillOpacity = 0.55;
     textColor = 'var(--slot-unavail-text, #f8fafc)';
@@ -160,14 +154,9 @@ export function getSlotVisuals(
     textColor = 'var(--slot-res-text, #78350f)';
   }
 
-  if (isGhostUnavailable) {
-    // On user lot views, deactivated spots show only a dashed perimeter without background or text.
-    fillColor = 'none';
-    fillOpacity = 0;
-    textColor = 'transparent';
-  } else if ((isSelected || isBatchSelected) && !isMaintenance) {
+  if (!isGhostUnavailable && (isSelected || isBatchSelected)) {
     fillOpacity = isUnavailable ? 0.75 : 0.85;
-  } else if (isHovered && !isMaintenance) {
+  } else if (!isGhostUnavailable && isHovered) {
     fillOpacity = 0.65;
   }
 
@@ -176,15 +165,11 @@ export function getSlotVisuals(
   let strokeDasharray: string | undefined = undefined;
   let filter: string | undefined = undefined;
 
-  if (isGhostUnavailable) {
-    strokeColor = '#94a3b8';
-    strokeWidth = 0.3;
-    strokeDasharray = '0.6 0.6';
-  } else if (isOwnParkedCar) {
+  if (isOwnParkedCar) {
     strokeColor = 'var(--slot-selected-stroke)';
     strokeWidth = 0.48;
     filter = 'url(#select-glow)';
-  } else if (isSelected || isBatchSelected) {
+  } else if (!isGhostUnavailable && (isSelected || isBatchSelected)) {
     strokeColor = '#facc15';
     strokeWidth = isAdmin ? 0.45 : 0.35;
     filter = 'url(#select-glow)';
@@ -197,8 +182,8 @@ export function getSlotVisuals(
     strokeWidth = 0.35;
     strokeDasharray = '0.6 0.6';
   } else if (isHovered) {
-    strokeColor = isAdmin ? '#38bdf8' : 'rgba(255, 255, 255, 0.75)';
-    strokeWidth = isAdmin ? 0.25 : 0.2;
+    strokeColor = 'var(--slot-hover-stroke)';
+    strokeWidth = 0.25;
   } else if (isPenalty) {
     strokeColor = 'var(--status-penalty)';
     strokeWidth = isOccupied ? 0.32 : 0.28;
@@ -223,4 +208,44 @@ export function getSlotVisuals(
     lotState,
     lotStatus,
   };
+}
+
+export interface SlotHoverTitleOptions {
+  slotCode: string;
+  zoneName?: string | null;
+  statusLabel: string;
+  isEV?: boolean;
+  isPenalty?: boolean;
+  plateNumber?: string | null;
+  isStaffOrAdmin?: boolean;
+}
+
+/**
+ * Formats a consistent hover tooltip for all 2D SVG maps across User, Staff, and Manager roles.
+ * Plate numbers are included only for Staff and Manager views.
+ */
+export function formatSlotHoverTitle({
+  slotCode,
+  zoneName,
+  statusLabel,
+  isEV = false,
+  isPenalty = false,
+  plateNumber,
+  isStaffOrAdmin = false,
+}: SlotHoverTitleOptions): string {
+  const parts = [
+    slotCode,
+    statusLabel,
+    isEV ? 'Xe điện (EV)' : 'Ô tô tiêu chuẩn',
+  ];
+  if (zoneName) {
+    parts.push(zoneName);
+  }
+  if (isPenalty) {
+    parts.push('Khu phạt');
+  }
+  if (isStaffOrAdmin && plateNumber) {
+    parts.push(plateNumber);
+  }
+  return parts.join(' · ');
 }

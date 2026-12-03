@@ -7,7 +7,6 @@ import {
   type ManagedParkingLot,
 } from '@/domain/entities/parking-lot-management.entity';
 import { ActiveBadge, Card, LotStatusBadge } from './AdminUi';
-import { formatPenaltySlotSummary } from './PenaltyAreaWarningBanner';
 
 const StatCard: React.FC<{ label: string; value: React.ReactNode; color?: string }> = ({ label, value, color }) => (
   <Card className="p-4 flex flex-col gap-1">
@@ -43,7 +42,6 @@ const coordinates = (lat: number | null, lng: number | null) =>
 /** Tab "Thông tin": thông tin bãi + thống kê chỗ (tính từ các ô đỗ). */
 export const LotInfoTab: React.FC<{ lot: ManagedParkingLot }> = ({ lot }) => {
   const { slots } = lot;
-  const penaltySummary = formatPenaltySlotSummary(lot.penaltySlotCount, lot.availablePenaltySlotCount);
 
   return (
     <div className="slot-status-palette flex flex-col gap-5">
@@ -52,7 +50,7 @@ export const LotInfoTab: React.FC<{ lot: ManagedParkingLot }> = ({ lot }) => {
         <StatCard label="Còn trống" value={slots.available} color="var(--status-avail)" />
         <StatCard label="Đã đặt trước" value={slots.reserved} color="var(--status-res)" />
         <StatCard label="Đang đỗ" value={slots.occupied} color="var(--status-occ)" />
-        <StatCard label="Bảo trì" value={slots.maintenance} color="var(--status-maint)" />
+        <StatCard label="Vô hiệu" value={slots.maintenance + (slots.unavailable ?? 0)} color="var(--status-unavail)" />
         <StatCard
           label="Tỷ lệ lấp đầy"
           value={
@@ -82,14 +80,6 @@ export const LotInfoTab: React.FC<{ lot: ManagedParkingLot }> = ({ lot }) => {
           <Row label="Giờ hoạt động">{formatOpeningHours(lot)}</Row>
           <Row label="Điện thoại">{lot.contactPhone || '—'}</Row>
           <Row label="Số tầng">{lot.totalFloors}</Row>
-          {penaltySummary && (
-            <Row label="Khu vực phạt">
-              <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-penalty)]" aria-hidden="true" />
-                <span>{penaltySummary}</span>
-              </span>
-            </Row>
-          )}
           <Row label="Giới hạn chiều cao">{lot.heightLimitMeters != null ? `${lot.heightLimitMeters.toLocaleString('vi-VN')} m` : '—'}</Row>
           <Row label="Mái che">{lot.isCovered ? 'Có' : 'Không'}</Row>
           <Row label="Tiện ích">{lot.amenities.length ? lot.amenities.map((a) => AMENITY_LABELS[a] ?? a).join(', ') : '—'}</Row>

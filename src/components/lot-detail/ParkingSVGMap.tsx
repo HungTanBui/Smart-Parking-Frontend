@@ -10,7 +10,7 @@ import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import { buildGuideRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { slotStatusLabel } from './slotStatusLabel';
-import { getSlotVisuals } from '@/utils/slotVisuals';
+import { formatSlotHoverTitle, getSlotVisuals } from '@/utils/slotVisuals';
 import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 import { useUserStore } from '@/stores/useUserStore';
 import { LayoutGridSpot } from '@/domain/entities';
@@ -207,35 +207,42 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
   const isPenaltyBlockedForDriver = isDriverMode && isPenalty;
   const isBlockedForUser = (!isEditable && (isMaintenance || isUnavailable)) || isPenaltyBlockedForDriver;
   const isOwnPenaltyCar = isPenalty && isOwnParkedCar;
+  const statusStr = String(adminSpot?.status ?? liveData?.status ?? slot.status ?? 'available');
+  const baseTitle = formatSlotHoverTitle({
+    slotCode: cleanId,
+    zoneName: slot.zoneName || (slot.rowCode ? `Khu ${displayTop}` : undefined),
+    statusLabel: slotStatusLabel(statusStr),
+    isEV: Boolean(slot.isEV || adminSpot?.type === 'ev' || cleanId.toUpperCase().includes('EV')),
+    isPenalty,
+    plateNumber: adminSpot?.plateNumber ?? liveData?.plate,
+    isStaffOrAdmin: !isDriverMode,
+  });
   const slotTitle = isOwnPenaltyCar
     ? OWN_PENALTY_SLOT_TOOLTIP
     : isPenaltyBlockedForDriver
       ? PENALTY_SLOT_BOOKING_TOOLTIP
-      : isPenalty
-        ? `${cleanId} • Khu phạt`
-        : cleanId;
-  const slotAriaLabel = `Ô ${cleanId}${isPenalty ? ', Khu phạt' : ''}, ${slotStatusLabel(adminSpot?.status ?? liveData?.status ?? slot.status)}${isPenaltyBlockedForDriver ? ', không đặt được' : ''}${isOwnPenaltyCar ? ', xe của bạn đang đỗ tại đây' : ''}`;
+      : baseTitle;
+  const slotAriaLabel = `Ô ${cleanId}${isPenalty ? ', Khu phạt' : ''}, ${slotStatusLabel(statusStr)}${isPenaltyBlockedForDriver ? ', không đặt được' : ''}${isOwnPenaltyCar ? ', xe của bạn đang đỗ tại đây' : ''}`;
 
   return (
     <g
       id={slot.id}
       data-parking-slot="true"
       data-slot-id={cleanId}
-      data-slot-status={isDeactivatedForUser ? 'unavailable' : undefined}
+      data-slot-status={isUnavailable ? 'unavailable' : undefined}
       data-penalty-slot={isPenalty ? 'true' : undefined}
       data-own-penalty-slot={isOwnPenaltyCar ? 'true' : undefined}
       role={isDeactivatedForUser ? undefined : 'button'}
       aria-pressed={isDeactivatedForUser ? undefined : isSelected}
-      aria-hidden={isDeactivatedForUser || undefined}
       tabIndex={isDeactivatedForUser ? undefined : isBlockedForUser ? -1 : 0}
       aria-disabled={isDeactivatedForUser ? undefined : isBlockedForUser || undefined}
-      aria-label={isDeactivatedForUser ? undefined : slotAriaLabel}
+      aria-label={slotAriaLabel}
       className={
         isDeactivatedForUser
-          ? 'pointer-events-none select-none outline-none'
+          ? 'cursor-not-allowed select-none outline-none'
           : `${isBlockedForUser ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'} outline-none focus-visible:[&>rect]:stroke-sky-500 focus-visible:[&>rect]:[stroke-width:3px] focus-visible:[&>rect]:[vector-effect:non-scaling-stroke]`
       }
-      pointerEvents={isDeactivatedForUser ? 'none' : undefined}
+
       style={isUnavailable && isEditable ? { opacity: 0.8 } : undefined}
       transform={`translate(${x}, ${y}) rotate(${-rotationDeg})`}
       filter={isDeactivatedForUser ? undefined : filter}
@@ -261,7 +268,7 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
             }
       }
     >
-      {!isDeactivatedForUser && <title>{slotTitle}</title>}
+      <title>{slotTitle}</title>
       {!isDeactivatedForUser && isOwnPenaltyCar && (
         <rect
           x={-w / 2 - 0.2}
@@ -280,8 +287,8 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
         y={-h / 2}
         width={w}
         height={h}
-        fill={isDeactivatedForUser ? 'none' : fillColor}
-        fillOpacity={isDeactivatedForUser ? 0 : fillOpacity}
+        fill={isUnavailable ? 'url(#ParkingSVGMap-unavailable)' : fillColor}
+        fillOpacity={isUnavailable ? 1 : fillOpacity}
         stroke={strokeColor}
         strokeWidth={strokeWidth}
         strokeDasharray={strokeDasharray}
@@ -295,7 +302,7 @@ const ParkingSlotItem = React.memo<ParkingSlotItemProps>(({
           <circle cx={w / 2 - 0.35} cy={-h / 2 + 0.35} r="0.25" fill="#f59e0b" stroke="#ffffff" strokeWidth="0.06" />
         </g>
       )}
-      {!isDeactivatedForUser && (
+      {(
         <text
           x="0"
           y="0"
@@ -663,6 +670,10 @@ export const ParkingSVGMap: React.FC<ParkingSVGMapProps> = ({
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
+            <pattern id="ParkingSVGMap-unavailable" width="0.72" height="0.72" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="0.72" height="0.72" fill="var(--slot-unavail-fill)" />
+              <rect width="0.20" height="0.72" fill="var(--slot-unavail-stripe)" />
+            </pattern>
             <filter id="select-glow" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="0" stdDeviation="0.4" floodColor="#facc15" floodOpacity="0.8" />
             </filter>

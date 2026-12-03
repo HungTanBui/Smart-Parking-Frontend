@@ -99,7 +99,13 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
 
               {isParked && (
                 <p className="leading-relaxed">
-                  Phương tiện đang có phiên đỗ xe diễn ra tại <strong>{vehicle.activeParking?.lotName}</strong> (Vị trí ô <strong>{vehicle.activeParking?.slotCode}</strong>). Bạn bắt buộc phải thanh toán và cho xe rời bãi trước khi có thể gỡ xe khỏi tài khoản.
+                  Phương tiện đang có phiên đỗ xe diễn ra tại <strong>{vehicle.activeParking?.lotName}</strong>{' '}
+                  {vehicle.activeParking?.slotCode ? (
+                    <>(Vị trí ô <strong>{vehicle.activeParking.slotCode}</strong>)</>
+                  ) : (
+                    <>(chưa gán ô - bị phạt)</>
+                  )}
+                  . Bạn bắt buộc phải thanh toán và cho xe rời bãi trước khi có thể gỡ xe khỏi tài khoản.
                 </p>
               )}
 

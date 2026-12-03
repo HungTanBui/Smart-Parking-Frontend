@@ -4,7 +4,7 @@
 
 export type LotStatus = 'Open' | 'Closed' | 'Maintenance';
 export type LotAmenity = 'EvCharging' | 'AccessibleSlots' | 'Security24h' | 'Camera';
-export type SlotStatusName = 'Available' | 'Reserved' | 'Occupied' | 'Maintenance';
+export type SlotStatusName = 'Available' | 'Reserved' | 'Occupied' | 'Maintenance' | 'Unavailable';
 export type SlotTypeName = 'Standard' | 'EV';
 
 export interface LotSlotStats {
@@ -13,6 +13,7 @@ export interface LotSlotStats {
   reserved: number;
   occupied: number;
   maintenance: number;
+  unavailable?: number;
   occupancyRate: number;
 }
 
@@ -193,7 +194,8 @@ export const SLOT_STATUS_LABELS: Record<SlotStatusName, string> = {
   Available: 'Còn trống',
   Reserved: 'Đã đặt trước',
   Occupied: 'Đang đỗ',
-  Maintenance: 'Bảo trì',
+  Maintenance: 'Vô hiệu',
+  Unavailable: 'Vô hiệu',
 };
 
 /** Màu trạng thái ô giống bản đồ 2D/3D (biến CSS --status-*). */
@@ -201,7 +203,8 @@ export const SLOT_STATUS_COLORS: Record<SlotStatusName, string> = {
   Available: 'var(--status-avail)',
   Reserved: 'var(--status-res)',
   Occupied: 'var(--status-occ)',
-  Maintenance: 'var(--status-maint)',
+  Maintenance: 'var(--status-unavail)',
+  Unavailable: 'var(--status-unavail)',
 };
 
 // ── Định dạng ───────────────────────────────────────────────────────────
