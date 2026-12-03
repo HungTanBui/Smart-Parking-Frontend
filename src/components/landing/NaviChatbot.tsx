@@ -50,6 +50,7 @@ interface Message {
   timestamp: string;
   actions?: AssistantAction[];
   pendingActions?: PendingAction[];
+  supersededActions?: PendingAction[];
   degraded?: boolean;
   isError?: boolean;
   isNote?: boolean;
@@ -122,7 +123,7 @@ export const loadHistory = (key: string): Message[] => {
 
 export const saveHistory = (key: string, messages: Message[]) => {
   try {
-    const kept = messages.slice(-MAX_SAVED_MESSAGES).map(({ pendingActions: _drafts, ...m }) => m);
+    const kept = messages.slice(-MAX_SAVED_MESSAGES).map(({ pendingActions: _drafts, supersededActions: _superseded, ...m }) => m);
     localStorage.setItem(key, JSON.stringify(kept));
   } catch {
     // storage full or blocked: the chat still works, it just is not kept
@@ -162,6 +163,29 @@ const toNaviMessage = (data: ChatReply): Message => ({
   pendingActions: data.pendingActions ?? undefined,
   degraded: data.degraded,
 });
+
+// Server supersedes older drafts of the same type; mark them inactive locally so stale buttons cannot be clicked.
+const supersede = (prev: Message[], items: Message[]): Message[] => {
+  const newTypes = new Set(items.flatMap((m) => m.pendingActions?.map((p) => p.type) ?? []));
+  if (newTypes.size === 0) return prev;
+  return prev.map((m) => {
+    if (!m.pendingActions?.length) return m;
+    const moved = m.pendingActions.filter((p) => newTypes.has(p.type));
+    if (moved.length === 0) return m;
+    const remaining = m.pendingActions.filter((p) => !newTypes.has(p.type));
+    return {
+      ...m,
+      pendingActions: remaining,
+      supersededActions: [...(m.supersededActions ?? []), ...moved],
+    };
+  });
+};
+
+/** A 4xx whose body still carries a reply (e.g. lot policy not accepted) is shown like an answer: text, buttons and the draft again. */
+const errorReply = (err: unknown): Partial<ChatReply> | null => {
+  const data = err instanceof ApiError && err.data && typeof err.data === 'object' ? (err.data as Partial<ChatReply>) : null;
+  return data && (data.reply || data.actions?.length || data.pendingActions?.length) ? data : null;
+};
 
 const errorText = (err: unknown) =>
   // 4xx carries the server's Vietnamese message (e.g. message too long); 5xx/network/timeout get a generic one
@@ -420,7 +444,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
   };
 
   const push = (...items: Message[]) => {
-    setMessages((prev) => [...prev, ...items]);
+    setMessages((prev) => [...supersede(prev, items), ...items]);
     if (!atBottom.current && items.every((m) => m.sender === 'navi')) setHasUnseen(true);
   };
 
@@ -482,8 +506,13 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
         }
       }
     } catch (err) {
-      const failure: Message =
-        controller.signal.aborted && !(err instanceof ApiError && err.status)
+      const body = errorReply(err);
+      const failure: Message = body
+        ? {
+          id: newId(), sender: 'navi', text: body.reply || errorText(err), timestamp: now(),
+          actions: body.actions ?? undefined, pendingActions: body.pendingActions ?? undefined,
+        }
+        : controller.signal.aborted && !(err instanceof ApiError && err.status)
           ? { id: newId(), sender: 'navi', text: 'Đã huỷ câu hỏi.', timestamp: now(), isNote: true, retry: options.retry }
           : { id: newId(), sender: 'navi', text: errorText(err), timestamp: now(), isError: true, retry: options.retry };
       push(failure);
@@ -964,6 +993,25 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                     </button>
                                   );
                                 }
+                                if (a.type === 'open_lot_policy') {
+                                  // The user reads and ticks the policy on the booking page; Navi never accepts it for them
+                                  // Only the lot code: the booking page cannot resolve Navi's numeric lotId
+                                  const lot = a.lotCode;
+                                  return lot ? (
+                                    <button
+                                      key={i}
+                                      type="button"
+                                      onClick={() => {
+                                        navigate(`/booking?lotId=${encodeURIComponent(lot)}`);
+                                        setIsOpen(false);
+                                      }}
+                                      className="px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"
+                                    >
+                                      <span className="flex-1">{a.label}</span>
+                                      <ChevronRight size={14} aria-hidden="true" />
+                                    </button>
+                                  ) : null;
+                                }
                                 return safeUrl(a.url) ? (
                                   <a
                                     key={i}
@@ -1010,6 +1058,25 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                 >
                                   <X size={14} /> Huỷ
                                 </button>
+                              </div>
+                            </div>
+                          ))}
+
+                          {msg.supersededActions?.map((p) => (
+                            <div key={p.id} className="pt-2.5 mt-2.5 border-t border-[var(--border-main)] space-y-2">
+                              <p className="font-semibold text-[var(--text-muted)] opacity-60">{p.summary}</p>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled
+                                  aria-describedby={`superseded-${p.id}`}
+                                  className="px-3 py-1.5 rounded-lg bg-[var(--primary)] disabled:opacity-40 text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1 cursor-not-allowed"
+                                >
+                                  <Check size={14} /> Xác nhận
+                                </button>
+                                <span id={`superseded-${p.id}`} className="text-[11px] text-[var(--text-muted)]">
+                                  Đã thay bằng bản mới
+                                </span>
                               </div>
                             </div>
                           ))}
