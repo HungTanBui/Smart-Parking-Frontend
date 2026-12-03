@@ -34,6 +34,8 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
   let hud = null;
   let raycastSystem = null;
   let lightingSystem = null;
+  let slotBuilderRef = null;
+  let ownParkedSlotCodes = [];
   let slots = [];
   let isMounted = false;
 
@@ -93,6 +95,9 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
         streetLightsGroup
       } = lotBuilder.build();
       scene.add(lotRoot);
+      slotBuilderRef = slotBuilder;
+      ownParkedSlotCodes = options.ownParkedSlotCodes || [];
+      slotBuilder.setTheme?.(options.theme || 'dark');
 
       lightingSystem.registerMaterials({ streetLightsGroup });
       prewarmVehicles(sceneManager.renderer, scene, camera, floorVehicleGroups);
@@ -104,8 +109,9 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
         flyDuration: 1.2
       });
 
-      sceneManager.onUpdate(() => {
+      sceneManager.onUpdate((time) => {
         hotspotSystem.update();
+        slotBuilder.updatePenaltyPulse?.(time);
       });
 
       // 5. Raycast System
@@ -132,6 +138,8 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
             if (apiSlot) {
               const statusStr = normalizeSlotStatus(apiSlot.status);
               slot.status = statusStr;
+              slot.isPenaltySlot = Boolean(apiSlot.isPenaltySlot || apiSlot.isPenaltyZone);
+              slot.isPenaltyZone = Boolean(apiSlot.isPenaltyZone);
               slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr, slot);
               if (statusStr === 'occupied') {
                 slot.vehicle = {
@@ -152,9 +160,15 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
               }
             }
           });
+          slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
           hud?.updateStats?.();
         })
         .catch(() => {});
+
+      listen('ui:own-parked-slots', (codes) => {
+        ownParkedSlotCodes = Array.isArray(codes) ? codes : [];
+        slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+      });
 
       // 8. Lắng nghe cập nhật thời gian thực từ SignalR
       const unsubSignalR = SignalRService.onSlotStatusChanged((updatedSlot) => {
@@ -162,6 +176,11 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
         if (slot) {
           const statusStr = normalizeSlotStatus(updatedSlot.status);
           slot.status = statusStr;
+          if (updatedSlot.isPenaltySlot !== undefined || updatedSlot.isPenaltyZone !== undefined) {
+            slot.isPenaltySlot = Boolean(updatedSlot.isPenaltySlot || updatedSlot.isPenaltyZone);
+            slot.isPenaltyZone = Boolean(updatedSlot.isPenaltyZone);
+            slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+          }
           slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr, slot);
           if (statusStr === 'occupied') {
             slot.vehicle = {
@@ -414,6 +433,8 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
       autoTourSystem?.dispose?.();
       hotspotSystem?.dispose?.();
       raycastSystem?.dispose?.();
+      slotBuilderRef?.dispose?.();
+      slotBuilderRef = null;
       lightingSystem?.dispose?.();
       autoTourSystem = null;
       hotspotSystem = null;
@@ -442,6 +463,7 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
 
     setTheme(theme) {
       lightingSystem?.setTheme?.(theme);
+      slotBuilderRef?.setTheme?.(theme);
     },
 
     getStats() {

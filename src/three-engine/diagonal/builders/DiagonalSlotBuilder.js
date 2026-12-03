@@ -15,6 +15,7 @@ import {
 export class DiagonalSlotBuilder extends SlotBuilder {
   constructor(materials) {
     super(materials);
+    this._penaltyPadDims = [2.24, 4.10];
 
     // Vạch kẻ ô đỗ xe màu trắng sáng rõ nét trên nền bê tông/nhựa đường
     this.whiteOutlineMat = new THREE.MeshBasicMaterial({
@@ -81,9 +82,7 @@ export class DiagonalSlotBuilder extends SlotBuilder {
       dummy.updateMatrix();
       padInstancedMesh.setMatrixAt(idx, dummy.matrix);
 
-      const col = slot.isEV && slot.status === 'available'
-        ? this.colorMap.ev
-        : (this.colorMap[slot.status] || this.colorMap.available);
+      const col = this.resolveSlotColor(slot);
       padInstancedMesh.setColorAt(idx, col);
 
       // Dark Wheel Stop (đặt tại local z = -1.95m để nằm gọn trước trục xương sống)

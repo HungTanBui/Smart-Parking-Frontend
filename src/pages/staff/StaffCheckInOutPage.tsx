@@ -836,6 +836,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       autoPayEligible: undefined,
       feeUnavailable: false,
       isParkedInOtherLot: false,
+      penaltySurchargeVnd: undefined,
+      penaltyStartUtc: null,
     }));
 
     if (plate.length < 5) return;
@@ -855,6 +857,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         checkInTime: found.checkInTime,
         assignedSlot: found.assignedSlotCode,
         totalDuration: found.totalDuration,
+        penaltySurchargeVnd: found.penaltySurchargeVnd ?? undefined,
+        penaltyStartUtc: found.penaltyStartUtc ?? null,
         // Active lookup has no amount due. Use the checkout result when there is no recognition quote.
         feeUnavailable: true,
       }));
@@ -911,6 +915,8 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
         checkOutTime: curr.checkOutTime && curr.checkOutTime !== '--:--:--' ? curr.checkOutTime : nowVn.time,
         assignedSlot: found.assignedSlotCode,
         totalDuration: found.totalDuration,
+        penaltySurchargeVnd: found.penaltySurchargeVnd ?? undefined,
+        penaltyStartUtc: found.penaltyStartUtc ?? null,
         feeUnavailable: true,
         autoPayEligible: undefined,
         isParkedInOtherLot: false,

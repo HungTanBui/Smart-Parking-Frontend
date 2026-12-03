@@ -95,11 +95,16 @@ export function createBuildingViewer(appContainer, options = {}) {
     window.__AUTO_TOUR__ = autoTourSystem;
   }
 
+  let ownParkedSlotCodes = options.ownParkedSlotCodes || [];
+  slotBuilder.setTheme?.(theme);
+  slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+
   sceneManager.onUpdate((time) => {
     if (updateElevator) {
       updateElevator(time);
     }
     hotspotSystem.update();
+    slotBuilder.updatePenaltyPulse?.(time);
   });
 
   // 5. Initialize Animation System (GSAP Exploded View & Isolate Floor)
@@ -177,6 +182,11 @@ export function createBuildingViewer(appContainer, options = {}) {
     slotBuilder.setStatusColorsVisible(visible);
   });
 
+  listen('ui:own-parked-slots', (codes) => {
+    ownParkedSlotCodes = Array.isArray(codes) ? codes : [];
+    slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+  });
+
   listen('camera:preset', (presetName) => {
     animationSystem.cancelTour();
     animationSystem.setCameraPreset(presetName);
@@ -226,7 +236,7 @@ export function createBuildingViewer(appContainer, options = {}) {
    * Update slot color when status changes (from modal actions)
    */
   listen('slot:updated', (updatedSlot) => {
-    slotBuilder.updateSlotColor(updatedSlot.padMesh, updatedSlot.instanceId, updatedSlot.status);
+    slotBuilder.updateSlotColor(updatedSlot.padMesh, updatedSlot.instanceId, updatedSlot.status, updatedSlot);
     if (raycastSystem.selectedSlot && raycastSystem.selectedSlot.id === updatedSlot.id) {
       raycastSystem.selectedSlot.status = updatedSlot.status;
     }
@@ -244,7 +254,12 @@ export function createBuildingViewer(appContainer, options = {}) {
     const statusString = normalizeSlotStatus(slotDto.status);
 
     targetSlot.status = statusString;
-    slotBuilder.updateSlotColor(targetSlot.padMesh, targetSlot.instanceId, statusString);
+    if (slotDto.isPenaltySlot !== undefined || slotDto.isPenaltyZone !== undefined) {
+      targetSlot.isPenaltySlot = Boolean(slotDto.isPenaltySlot || slotDto.isPenaltyZone);
+      targetSlot.isPenaltyZone = Boolean(slotDto.isPenaltyZone);
+      slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+    }
+    slotBuilder.updateSlotColor(targetSlot.padMesh, targetSlot.instanceId, statusString, targetSlot);
 
     if (statusString === 'occupied') {
       targetSlot.vehicle = {
@@ -333,8 +348,9 @@ export function createBuildingViewer(appContainer, options = {}) {
     raycastSystem.clearSelection();
   });
 
-  listen('ui:theme', (theme) => {
-    lightingSystem.setTheme(theme);
+  listen('ui:theme', (t) => {
+    lightingSystem.setTheme(t);
+    slotBuilder.setTheme?.(t);
   });
 
   // 9. Start Render Loop
@@ -347,10 +363,12 @@ export function createBuildingViewer(appContainer, options = {}) {
     sceneManager,
     buildingRoot,
     slots,
+    raycastSystem,
     lightingSystem,
     animationSystem,
     setTheme(t) {
       lightingSystem.setTheme(t);
+      slotBuilder.setTheme?.(t);
     },
     dispose() {
       // 1. Stop auto tour & timers
@@ -367,6 +385,7 @@ export function createBuildingViewer(appContainer, options = {}) {
 
       // 3. Dispose raycasting & lighting & audio
       raycastSystem.dispose?.();
+      slotBuilder.dispose?.();
       lightingSystem.dispose?.();
       audio.dispose?.();
 

@@ -46,6 +46,8 @@ export interface ParkingLot {
   supportedVehicleTypes?: SupportedVehicleType[] | string[] | number; // Loại phương tiện
   totalFloors: number; // Tổng số tầng
   totalCapacity: number; // Tổng công suất ô đỗ
+  penaltySlotCount?: number;
+  availablePenaltySlotCount?: number;
   width: number; // Chiều rộng 3D (m) - trục X (mặc định 86f)
   depth: number; // Chiều sâu 3D (m) - trục Z (mặc định 42f)
   floorHeight: number; // Chiều cao mỗi tầng (m) - trục Y (mặc định 3.8f)

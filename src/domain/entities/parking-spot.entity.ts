@@ -18,6 +18,8 @@ export interface ManagedSlotDto {
   pendingStatus?: SlotStatusString | number | null; // Khóa an toàn (Safety Switch)
   slotType: SlotTypeString | number;
   isNearElevator: boolean;
+  isPenaltySlot?: boolean;
+  isPenaltyZone?: boolean;
   row?: number;
   col?: number;
   orientation?: 'vertical' | 'horizontal';
@@ -48,6 +50,8 @@ export interface ParkingSpot {
   status: SlotStatusString | number;
   slotType?: SlotTypeString | number;
   isNearElevator?: boolean;
+  isPenaltySlot?: boolean;
+  isPenaltyZone?: boolean;
   position: {
     x: number;
     y: number;

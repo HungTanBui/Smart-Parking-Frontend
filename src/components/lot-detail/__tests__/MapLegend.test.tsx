@@ -273,4 +273,19 @@ describe('MapLegend', () => {
     fireEvent.click(screen.getByRole('button', { name: /Chi tiết/i }));
     expect(onOpenStaffDetail).toHaveBeenCalledTimes(1);
   });
+
+  it('includes "Khu phạt" legend entry and disables booking confirmation for penalty slot', () => {
+    render(
+      <MapLegend
+        selectedSpot={{ id: 'P-01', status: 'available', isPenaltySlot: true }}
+        onConfirmSpot={vi.fn()}
+      />
+    );
+
+    expect(screen.getAllByText('Khu phạt').length).toBeGreaterThanOrEqual(2);
+    const confirmBtn = screen.getByRole('button', { name: /Xác nhận đặt/i });
+    expect(confirmBtn).toBeDisabled();
+    expect(confirmBtn).toHaveAttribute('aria-disabled', 'true');
+    expect(confirmBtn).toHaveAttribute('title', 'Ô thuộc khu vực phạt, không đặt được');
+  });
 });

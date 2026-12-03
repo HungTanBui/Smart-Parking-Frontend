@@ -3,6 +3,7 @@ const LABELS: Record<string, string> = {
   occupied: 'đã có xe',
   reserved: 'đã đặt trước',
   maintenance: 'đang bảo trì',
+  penalty: 'khu phạt',
 };
 
 /** Vietnamese slot status for screen readers; unknown values pass through untouched. */
