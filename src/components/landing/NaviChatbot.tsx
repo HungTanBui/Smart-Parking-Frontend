@@ -50,6 +50,7 @@ interface Message {
   timestamp: string;
   actions?: AssistantAction[];
   pendingActions?: PendingAction[];
+  supersededActions?: PendingAction[];
   degraded?: boolean;
   isError?: boolean;
   isNote?: boolean;
@@ -122,7 +123,7 @@ export const loadHistory = (key: string): Message[] => {
 
 export const saveHistory = (key: string, messages: Message[]) => {
   try {
-    const kept = messages.slice(-MAX_SAVED_MESSAGES).map(({ pendingActions: _drafts, ...m }) => m);
+    const kept = messages.slice(-MAX_SAVED_MESSAGES).map(({ pendingActions: _drafts, supersededActions: _superseded, ...m }) => m);
     localStorage.setItem(key, JSON.stringify(kept));
   } catch {
     // storage full or blocked: the chat still works, it just is not kept
@@ -162,6 +163,23 @@ const toNaviMessage = (data: ChatReply): Message => ({
   pendingActions: data.pendingActions ?? undefined,
   degraded: data.degraded,
 });
+
+// Server supersedes older drafts of the same type; mark them inactive locally so stale buttons cannot be clicked.
+const supersede = (prev: Message[], items: Message[]): Message[] => {
+  const newTypes = new Set(items.flatMap((m) => m.pendingActions?.map((p) => p.type) ?? []));
+  if (newTypes.size === 0) return prev;
+  return prev.map((m) => {
+    if (!m.pendingActions?.length) return m;
+    const moved = m.pendingActions.filter((p) => newTypes.has(p.type));
+    if (moved.length === 0) return m;
+    const remaining = m.pendingActions.filter((p) => !newTypes.has(p.type));
+    return {
+      ...m,
+      pendingActions: remaining,
+      supersededActions: [...(m.supersededActions ?? []), ...moved],
+    };
+  });
+};
 
 /** A 4xx whose body still carries a reply (e.g. lot policy not accepted) is shown like an answer: text, buttons and the draft again. */
 const errorReply = (err: unknown): Partial<ChatReply> | null => {
@@ -426,7 +444,7 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
   };
 
   const push = (...items: Message[]) => {
-    setMessages((prev) => [...prev, ...items]);
+    setMessages((prev) => [...supersede(prev, items), ...items]);
     if (!atBottom.current && items.every((m) => m.sender === 'navi')) setHasUnseen(true);
   };
 
@@ -1040,6 +1058,25 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                 >
                                   <X size={14} /> Huỷ
                                 </button>
+                              </div>
+                            </div>
+                          ))}
+
+                          {msg.supersededActions?.map((p) => (
+                            <div key={p.id} className="pt-2.5 mt-2.5 border-t border-[var(--border-main)] space-y-2">
+                              <p className="font-semibold text-[var(--text-muted)] opacity-60">{p.summary}</p>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled
+                                  aria-describedby={`superseded-${p.id}`}
+                                  className="px-3 py-1.5 rounded-lg bg-[var(--primary)] disabled:opacity-40 text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1 cursor-not-allowed"
+                                >
+                                  <Check size={14} /> Xác nhận
+                                </button>
+                                <span id={`superseded-${p.id}`} className="text-[11px] text-[var(--text-muted)]">
+                                  Đã thay bằng bản mới
+                                </span>
                               </div>
                             </div>
                           ))}

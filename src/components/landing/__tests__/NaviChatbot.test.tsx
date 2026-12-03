@@ -356,6 +356,72 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(screen.queryByRole('button', { name: /Xác nhận/ })).not.toBeInTheDocument();
   });
 
+  it('marks an older draft as superseded when a newer draft of the same type arrives', async () => {
+    const resolve = vi.mocked(assistantService.resolveAction);
+    resolve.mockReset();
+    chat
+      .mockResolvedValueOnce(
+        reply({
+          reply: 'Mình giữ ô A01 nhé?',
+          pendingActions: [{ id: 'p1', type: 'book', summary: 'Giữ ô A01', expiresAt: '' }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        reply({
+          reply: 'Mình giữ ô B02 nhé?',
+          pendingActions: [{ id: 'p2', type: 'book', summary: 'Giữ ô B02', expiresAt: '' }],
+        }),
+      );
+    render(<NaviChatbot />);
+
+    act(() => askNavi('Đặt ô A01'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Xác nhận/ })).toBeEnabled());
+
+    act(() => askNavi('Đổi sang ô B02'));
+    await screen.findByText('Giữ ô B02');
+
+    const confirmButtons = screen.getAllByRole('button', { name: /Xác nhận/ });
+    expect(confirmButtons).toHaveLength(2);
+    expect(confirmButtons[0]).toBeDisabled();
+    expect(confirmButtons[0]).toHaveAttribute('aria-describedby', 'superseded-p1');
+    expect(confirmButtons[1]).toBeEnabled();
+    expect(confirmButtons[1].parentElement?.parentElement).toHaveTextContent('Giữ ô B02');
+    expect(screen.getByText('Đã thay bằng bản mới')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /Huỷ/ })).toHaveLength(1);
+
+    fireEvent.click(confirmButtons[0]);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('keeps an older draft active when a newer draft has a different type', async () => {
+    chat
+      .mockResolvedValueOnce(
+        reply({
+          reply: 'Mình giữ ô A01 nhé?',
+          pendingActions: [{ id: 'p1', type: 'book', summary: 'Giữ ô A01', expiresAt: '' }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        reply({
+          reply: 'Bạn muốn huỷ đặt chỗ #1 không?',
+          pendingActions: [{ id: 'p2', type: 'cancel', summary: 'Huỷ đặt chỗ #1', expiresAt: '' }],
+        }),
+      );
+    render(<NaviChatbot />);
+
+    act(() => askNavi('Đặt ô A01'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Xác nhận/ })).toBeEnabled());
+
+    act(() => askNavi('Huỷ đặt chỗ #1'));
+    await screen.findByText('Huỷ đặt chỗ #1');
+
+    const confirmButtons = screen.getAllByRole('button', { name: /Xác nhận/ });
+    expect(confirmButtons).toHaveLength(2);
+    expect(confirmButtons[0]).toBeEnabled();
+    expect(confirmButtons[1]).toBeEnabled();
+    expect(screen.queryByText('Đã thay bằng bản mới')).not.toBeInTheDocument();
+  });
+
   it('lifts the launcher above the lot page bottom bar', () => {
     render(<NaviChatbot launcherLifted />);
 
