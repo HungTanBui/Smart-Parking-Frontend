@@ -163,6 +163,12 @@ const toNaviMessage = (data: ChatReply): Message => ({
   degraded: data.degraded,
 });
 
+/** A 4xx whose body still carries a reply (e.g. lot policy not accepted) is shown like an answer: text, buttons and the draft again. */
+const errorReply = (err: unknown): Partial<ChatReply> | null => {
+  const data = err instanceof ApiError && err.data && typeof err.data === 'object' ? (err.data as Partial<ChatReply>) : null;
+  return data && (data.reply || data.actions?.length || data.pendingActions?.length) ? data : null;
+};
+
 const errorText = (err: unknown) =>
   // 4xx carries the server's Vietnamese message (e.g. message too long); 5xx/network/timeout get a generic one
   err instanceof ApiError && err.status && err.status < 500
@@ -482,8 +488,13 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
         }
       }
     } catch (err) {
-      const failure: Message =
-        controller.signal.aborted && !(err instanceof ApiError && err.status)
+      const body = errorReply(err);
+      const failure: Message = body
+        ? {
+          id: newId(), sender: 'navi', text: body.reply || errorText(err), timestamp: now(),
+          actions: body.actions ?? undefined, pendingActions: body.pendingActions ?? undefined,
+        }
+        : controller.signal.aborted && !(err instanceof ApiError && err.status)
           ? { id: newId(), sender: 'navi', text: 'Đã huỷ câu hỏi.', timestamp: now(), isNote: true, retry: options.retry }
           : { id: newId(), sender: 'navi', text: errorText(err), timestamp: now(), isError: true, retry: options.retry };
       push(failure);
@@ -963,6 +974,24 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                       <ChevronRight size={14} />
                                     </button>
                                   );
+                                }
+                                if (a.type === 'open_lot_policy') {
+                                  // The user reads and ticks the policy on the booking page; Navi never accepts it for them
+                                  const lot = a.lotCode ?? (a.lotId != null ? String(a.lotId) : null);
+                                  return lot ? (
+                                    <button
+                                      key={i}
+                                      type="button"
+                                      onClick={() => {
+                                        navigate(`/booking?lotId=${encodeURIComponent(lot)}`);
+                                        setIsOpen(false);
+                                      }}
+                                      className="px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"
+                                    >
+                                      <span className="flex-1">{a.label}</span>
+                                      <ChevronRight size={14} aria-hidden="true" />
+                                    </button>
+                                  ) : null;
                                 }
                                 return safeUrl(a.url) ? (
                                   <a

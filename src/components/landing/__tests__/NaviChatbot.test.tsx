@@ -4,6 +4,7 @@ import { NaviChatbot } from '../NaviChatbot';
 import { askNavi, listenForSlot } from '@/components/lot-detail/naviSlot';
 import { assistantService, type ChatReply } from '@/services/api/assistant.service';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
+import { ApiError } from '@/services/api/apiClient';
 
 vi.mock('@/services/api/assistant.service', () => ({
   assistantService: { chat: vi.fn(), resolveAction: vi.fn(), endConversation: vi.fn() },
@@ -302,6 +303,45 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(document.querySelector('a[href*="evil.example"]')).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Trợ lý ảo Navi' })).toBeInTheDocument();
+  });
+
+  it('shows the policy button and the draft again when confirming fails for an unaccepted lot policy, without accepting it', async () => {
+    // Arrange
+    navigate.mockReset();
+    const draft = { id: 'p1', type: 'book', summary: 'Giữ ô A01', expiresAt: '' };
+    chat.mockResolvedValue(reply({ reply: 'Mình giữ ô A01 nhé?', pendingActions: [draft] }));
+    const resolve = vi.mocked(assistantService.resolveAction);
+    resolve.mockReset();
+    resolve.mockRejectedValue(new ApiError('Bad request', 400, undefined, 'POLICY_NOT_ACCEPTED', undefined, {
+      reply: 'Bạn cần đọc và đồng ý chính sách bãi trước khi giữ chỗ.',
+      actions: [{ type: 'open_lot_policy', label: 'Xem chính sách bãi', lotCode: 'LOT A&B', lotId: 7 }],
+      pendingActions: [{ ...draft, id: 'p2' }],
+    }));
+    render(<NaviChatbot />);
+    act(() => askNavi('Đặt chỗ trước giúp mình'));
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận/ }));
+
+    // Assert
+    expect(await screen.findByText('Bạn cần đọc và đồng ý chính sách bãi trước khi giữ chỗ.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xác nhận/ })).toBeInTheDocument();
+    expect(resolve).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chính sách bãi' }));
+    expect(navigate).toHaveBeenCalledWith('/booking?lotId=LOT%20A%26B');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument());
+  });
+
+  it('still shows only the error text when a failed confirm has no data', async () => {
+    chat.mockResolvedValue(reply({ pendingActions: [{ id: 'p1', type: 'book', summary: 'Giữ ô A01', expiresAt: '' }] }));
+    vi.mocked(assistantService.resolveAction).mockRejectedValue(new ApiError('Bản nháp đã hết hạn.', 400));
+    render(<NaviChatbot />);
+    act(() => askNavi('Đặt chỗ trước giúp mình'));
+
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận/ }));
+
+    expect(await screen.findByText('Bản nháp đã hết hạn.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xác nhận/ })).not.toBeInTheDocument();
   });
 
   it('lifts the launcher above the lot page bottom bar', () => {
