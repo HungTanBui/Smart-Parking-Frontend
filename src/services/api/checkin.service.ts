@@ -48,6 +48,8 @@ export interface RecognitionResult {
   /** Exit mode only: peak surcharge of the whole stay's time fee, before prepaid/monthly deductions. */
   peakSurchargeVnd?: number;
   peakLines?: PeakLine[];
+  penaltySurchargeVnd?: number | null;
+  penaltyStartUtc?: string | null;
 }
 
 export interface MyActiveParkingSession {
@@ -71,6 +73,8 @@ export interface MyVehicleParkingHistoryItem {
   exitTimeUtc: string | null;
   duration: string;
   feeVnd: number | null;
+  penaltySurchargeVnd?: number | null;
+  penaltyStartUtc?: string | null;
 }
 
 export interface MyVehicleParkingHistory {
@@ -159,6 +163,8 @@ export interface ParkingSessionSummary {
   /** Peak surcharge in the time fee; null while the car is still parked. */
   peakSurchargeVnd?: number | null;
   peakLines?: PeakLine[];
+  penaltySurchargeVnd?: number | null;
+  penaltyStartUtc?: string | null;
 }
 
 /** Vé gửi xe của một phiên, để hiện hoặc in cho khách vãng lai lúc vào (US-5.5). */
@@ -211,6 +217,8 @@ export interface SessionHistoryItem {
   reservationId?: string;
   ticketType?: string;
   peakSurchargeVnd?: number | null;
+  penaltySurchargeVnd?: number | null;
+  penaltyStartUtc?: string | null;
   hasLostTicket?: boolean;
 }
 
@@ -268,6 +276,8 @@ export interface SessionDetailData {
   ticketType?: string;
   peakSurchargeVnd?: number | null;
   peakLines?: PeakLine[];
+  penaltySurchargeVnd?: number | null;
+  penaltyStartUtc?: string | null;
 }
 
 /** How a stored peak surcharge relates to the fee shown next to it. */
@@ -345,6 +355,8 @@ function mapActiveSession(s: any, fallbackSlot = ''): ParkingSessionSummary {
     // Left undefined when the API has no peak fields (older Session API), so nothing is shown.
     peakSurchargeVnd: typeof s.peakSurchargeVnd === 'number' ? s.peakSurchargeVnd : undefined,
     peakLines: s.peakLines ? normalizePeakLines(s.peakLines) : undefined,
+    penaltySurchargeVnd: typeof s.penaltySurchargeVnd === 'number' ? s.penaltySurchargeVnd : undefined,
+    penaltyStartUtc: typeof s.penaltyStartUtc === 'string' ? s.penaltyStartUtc : null,
   };
 }
 
@@ -418,6 +430,8 @@ export const checkinService = {
       entryCroppedPlateUrl: resolveSessionImageUrl(data.entryCroppedPlateUrl),
       peakSurchargeVnd: typeof data.peakSurchargeVnd === 'number' ? data.peakSurchargeVnd : undefined,
       peakLines: data.peakLines ? normalizePeakLines(data.peakLines) : undefined,
+      penaltySurchargeVnd: typeof data.penaltySurchargeVnd === 'number' ? data.penaltySurchargeVnd : undefined,
+      penaltyStartUtc: typeof data.penaltyStartUtc === 'string' ? data.penaltyStartUtc : null,
     };
   },
 
@@ -923,6 +937,7 @@ export const checkinService = {
 };
 
 export type ViolationRelocationStatus = 'PendingRelocation' | 'Relocated' | 'Cancelled';
+export type SlotViolationType = 'WrongSlot' | 'Overstay';
 
 export interface SlotViolationRecord {
   id: string;
@@ -930,6 +945,7 @@ export interface SlotViolationRecord {
   sessionId: string;
   sessionCode: string;
   licensePlate: string;
+  type?: SlotViolationType;
   originalSlotId: string;
   originalSlotCode: string;
   misplacedSlotId: string;

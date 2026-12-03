@@ -6,6 +6,8 @@ interface QrCodeSvgProps {
   className?: string;
   quietZone?: number;
   ariaLabel?: string;
+  /** Rendered instead of the code when the value cannot be encoded (e.g. too long). */
+  fallback?: React.ReactNode;
 }
 
 /**
@@ -16,15 +18,23 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({
   className = 'w-40 h-40',
   quietZone = 4,
   ariaLabel,
+  fallback = null,
 }) => {
-  const { viewBoxSize, pathData, version } = useMemo(() => {
-    const encoded = encodeQrMatrix(value);
-    return {
-      viewBoxSize: encoded.size + quietZone * 2,
-      pathData: buildQrSvgPath(encoded.modules, quietZone),
-      version: encoded.version,
-    };
+  const qr = useMemo(() => {
+    try {
+      const encoded = encodeQrMatrix(value);
+      return {
+        viewBoxSize: encoded.size + quietZone * 2,
+        pathData: buildQrSvgPath(encoded.modules, quietZone),
+        version: encoded.version,
+      };
+    } catch {
+      // An unencodable value must not take down the page that shows it
+      return null;
+    }
   }, [value, quietZone]);
+  if (!qr) return <>{fallback}</>;
+  const { viewBoxSize, pathData, version } = qr;
 
   return (
     <svg

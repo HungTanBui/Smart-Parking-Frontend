@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { AccessibleDialog } from '@/components/common/AccessibleDialog';
 import type { ActiveParkingSession } from '@/domain/entities/vehicle.entity';
 import { checkinService, type MyVehicleParkingHistory } from '@/services/api/checkin.service';
+import { formatPenaltySurchargeLabel } from '@/services/api/pricing.types';
 import { formatVnDateTime, formatVnd } from '@/utils/dateTime';
 import './vehicle-parking-sessions.css';
 
@@ -23,6 +24,8 @@ interface ParkingSessionDetails {
   duration: string;
   fee: string;
   status: string;
+  penaltySurchargeVnd?: number;
+  penaltyStartUtc?: string | null;
 }
 
 const cell = 'min-w-0 break-words text-left xl:px-3 xl:py-3 xl:whitespace-nowrap';
@@ -57,6 +60,10 @@ export function VehicleParkingSessions({ plate, active }: VehicleParkingSessions
     duration: session.duration,
     fee: session.feeVnd == null ? '—' : formatVnd(session.feeVnd, '₫'),
     status: 'Đã ra bãi',
+    penaltySurchargeVnd: typeof session.penaltySurchargeVnd === 'number' && session.penaltySurchargeVnd > 0
+      ? session.penaltySurchargeVnd
+      : undefined,
+    penaltyStartUtc: session.penaltyStartUtc ?? null,
   } satisfies ParkingSessionDetails)) ?? [];
   const rows = activeSession && page === 1 ? [activeSession, ...completed] : completed;
 
@@ -177,6 +184,16 @@ export function VehicleParkingSessions({ plate, active }: VehicleParkingSessions
                   <dd className="mt-0.5 font-medium tabular-nums">{value}</dd>
                 </div>
               ))}
+              {(selectedSession.penaltySurchargeVnd ?? 0) > 0 && (
+                <div className="col-span-2" data-testid="vehicle-session-penalty-surcharge">
+                  <dt className="text-[var(--danger-text)] font-medium">
+                    {formatPenaltySurchargeLabel(selectedSession.penaltyStartUtc)}
+                  </dt>
+                  <dd className="mt-0.5 font-semibold text-[var(--danger-text)] tabular-nums">
+                    {formatVnd(selectedSession.penaltySurchargeVnd, '₫')}
+                  </dd>
+                </div>
+              )}
             </dl>
             <Link to={`/find?${new URLSearchParams(selectedSession.lotId ? { lotId: selectedSession.lotId } : { q: selectedSession.lot })}`} className="mt-5 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-medium text-[var(--on-primary)] hover:bg-[var(--primary-hover)]">
               <Navigation aria-hidden="true" className="size-4" />

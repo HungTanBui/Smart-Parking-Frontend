@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, Layers, Tag } from 'lucide-react';
 import { Card } from '@/components/admin/AdminUi';
+import { formatPenaltySlotSummary } from '@/components/admin/PenaltyAreaWarningBanner';
 import { formatNumber, formatVnd } from '@/components/manager/dashboardData';
 import type { AdminParkingLot } from '@/domain/entities';
 
@@ -23,6 +24,7 @@ export const LotOverviewStrip: React.FC<LotOverviewStripProps> = ({
   );
   const used = lot.occupiedSlots + lot.reservedSlots;
   const fillPercent = total > 0 ? Math.round((used / total) * 100) : 0;
+  const penaltySummary = formatPenaltySlotSummary(lot.penaltySlotCount, lot.availablePenaltySlotCount);
 
   const segments = [
     { key: 'occupied', label: 'Đang đỗ', value: lot.occupiedSlots, bgClass: 'bg-[var(--status-occ)]', textClass: 'text-[var(--danger-text)]' },
@@ -70,6 +72,12 @@ export const LotOverviewStrip: React.FC<LotOverviewStripProps> = ({
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-main)] text-[var(--text-main)] font-semibold tabular-nums">
               <Clock size={13} className="text-[var(--primary)]" aria-hidden="true" />
               <span>{operatingHoursLabel}</span>
+            </span>
+          )}
+          {penaltySummary && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--status-penalty)] text-[var(--status-penalty-text)] font-semibold tabular-nums">
+              <span className="w-2 h-2 rounded-full bg-[var(--status-penalty)]" aria-hidden="true" />
+              <span>{penaltySummary}</span>
             </span>
           )}
         </div>

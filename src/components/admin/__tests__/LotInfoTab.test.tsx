@@ -69,5 +69,12 @@ describe('LotInfoTab', () => {
     // Unknown amenity falls back to raw amenity code
     rerender(<LotInfoTab lot={{ ...lot, amenities: ['Valet' as never] }} />);
     expect(screen.getByText('Valet')).toBeInTheDocument();
+    expect(screen.queryByText(/Khu phạt:/)).not.toBeInTheDocument();
+  });
+
+  it('shows penalty slot summary when counts exist and hides when missing', () => {
+    const lotWithPenalty = makeLot({ penaltySlotCount: 4, availablePenaltySlotCount: 2 });
+    render(<LotInfoTab lot={lotWithPenalty} />);
+    expect(screen.getByText('Khu phạt: 4 ô (2 trống)')).toBeInTheDocument();
   });
 });

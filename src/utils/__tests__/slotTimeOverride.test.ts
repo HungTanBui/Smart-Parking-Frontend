@@ -101,5 +101,23 @@ describe('slotTimeOverride', () => {
         status: 'available',
       });
     });
+
+    it('preserves penalty flags when resolving time-range overrides', () => {
+      const overrides: Record<string, string> = {};
+      setSlotOverrideKeys(overrides, 'A05', 'reserved_if_available');
+
+      expect(
+        resolveEffectiveSlotData(
+          { status: 'available', isPenaltySlot: true, isPenaltyZone: true },
+          overrides,
+          'A05'
+        )
+      ).toEqual({
+        status: 'reserved',
+        plate: null,
+        isPenaltySlot: true,
+        isPenaltyZone: true,
+      });
+    });
   });
 });

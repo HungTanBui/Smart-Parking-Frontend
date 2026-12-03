@@ -1,5 +1,5 @@
 /**
- * Pure TypeScript ISO/IEC 18004 QR Code encoder (Byte mode, Error Correction Level M, Versions 1–6).
+ * Pure TypeScript ISO/IEC 18004 QR Code encoder (Byte mode, Error Correction Level M, Versions 1–15).
  * Generates real, scannable QR matrices with standard finder patterns, alignment patterns,
  * timing patterns, Reed-Solomon ECC, BCH format info, and minimum-penalty data masking.
  */
@@ -7,21 +7,55 @@
 interface QrVersionSpec {
   version: number;
   size: number;
-  totalCodewords: number;
   dataCodewords: number;
   ecPerBlock: number;
-  blocks: number;
-  alignmentCenter: number | null;
+  /** Data codewords of each Reed-Solomon block, in order (ISO/IEC 18004 Table 9, level M). */
+  blockData: number[];
+  /** Row/column centres of alignment patterns (ISO/IEC 18004 Annex E). */
+  alignment: number[];
 }
 
-const VERSION_SPECS: QrVersionSpec[] = [
-  { version: 1, size: 21, totalCodewords: 26, dataCodewords: 16, ecPerBlock: 10, blocks: 1, alignmentCenter: null },
-  { version: 2, size: 25, totalCodewords: 44, dataCodewords: 28, ecPerBlock: 16, blocks: 1, alignmentCenter: 18 },
-  { version: 3, size: 29, totalCodewords: 70, dataCodewords: 44, ecPerBlock: 26, blocks: 1, alignmentCenter: 22 },
-  { version: 4, size: 33, totalCodewords: 100, dataCodewords: 64, ecPerBlock: 18, blocks: 2, alignmentCenter: 26 },
-  { version: 5, size: 37, totalCodewords: 134, dataCodewords: 86, ecPerBlock: 24, blocks: 2, alignmentCenter: 30 },
-  { version: 6, size: 41, totalCodewords: 172, dataCodewords: 108, ecPerBlock: 16, blocks: 4, alignmentCenter: 34 },
+// [version, ecPerBlock, group1 blocks, group1 data, group2 blocks, group2 data, alignment centres]
+const LEVEL_M: Array<[number, number, number, number, number, number, number[]]> = [
+  [1, 10, 1, 16, 0, 0, []],
+  [2, 16, 1, 28, 0, 0, [6, 18]],
+  [3, 26, 1, 44, 0, 0, [6, 22]],
+  [4, 18, 2, 32, 0, 0, [6, 26]],
+  [5, 24, 2, 43, 0, 0, [6, 30]],
+  [6, 16, 4, 27, 0, 0, [6, 34]],
+  [7, 18, 4, 31, 0, 0, [6, 22, 38]],
+  [8, 22, 2, 38, 2, 39, [6, 24, 42]],
+  [9, 22, 3, 36, 2, 37, [6, 26, 46]],
+  [10, 26, 4, 43, 1, 44, [6, 28, 50]],
+  [11, 30, 1, 50, 4, 51, [6, 30, 54]],
+  [12, 22, 6, 36, 2, 37, [6, 32, 58]],
+  [13, 22, 8, 37, 1, 38, [6, 34, 62]],
+  [14, 24, 4, 40, 5, 41, [6, 26, 46, 66]],
+  [15, 24, 5, 41, 5, 42, [6, 26, 48, 70]],
 ];
+
+const VERSION_SPECS: QrVersionSpec[] = LEVEL_M.map(([version, ecPerBlock, b1, d1, b2, d2, alignment]) => {
+  const blockData = [...new Array<number>(b1).fill(d1), ...new Array<number>(b2).fill(d2)];
+  return {
+    version,
+    size: 17 + version * 4,
+    dataCodewords: blockData.reduce((a, b) => a + b, 0),
+    ecPerBlock,
+    blockData,
+    alignment,
+  };
+});
+
+const charCountBits = (version: number) => (version < 10 ? 8 : 16);
+
+/** 18-bit version information (BCH(18,6), generator 0x1F25), required from version 7. */
+export function computeVersionBits(version: number): number {
+  let rem = version << 12;
+  for (let bit = 17; bit >= 12; bit--) {
+    if ((rem >> bit) & 1) rem ^= 0x1f25 << (bit - 12);
+  }
+  return (version << 12) | rem;
+}
 
 const GF_EXP = new Uint8Array(512);
 const GF_LOG = new Uint8Array(256);
@@ -91,13 +125,13 @@ export function computeFormatBits(maskPattern: number): number {
 
 function selectVersion(byteLength: number): QrVersionSpec {
   for (const spec of VERSION_SPECS) {
-    // Byte mode consumes 4 bits mode indicator + 8 bits character count indicator (Versions 1..9).
-    const maxBytes = Math.floor((spec.dataCodewords * 8 - 12) / 8);
+    // Byte mode header: 4-bit mode indicator + 8-bit (v1-9) or 16-bit (v10+) character count.
+    const maxBytes = Math.floor((spec.dataCodewords * 8 - 4 - charCountBits(spec.version)) / 8);
     if (byteLength <= maxBytes) {
       return spec;
     }
   }
-  throw new Error(`QR payload (${byteLength} bytes) exceeds Version 6 EC Level M capacity.`);
+  throw new Error(`QR payload (${byteLength} bytes) exceeds Version 15 EC Level M capacity.`);
 }
 
 function encodeDataCodewords(payload: Uint8Array, spec: QrVersionSpec): Uint8Array {
@@ -110,7 +144,7 @@ function encodeDataCodewords(payload: Uint8Array, spec: QrVersionSpec): Uint8Arr
   };
 
   pushBits(0b0100, 4); // Byte mode
-  pushBits(payload.length, 8);
+  pushBits(payload.length, charCountBits(spec.version));
   for (const byte of payload) {
     pushBits(byte, 8);
   }
@@ -138,23 +172,25 @@ function encodeDataCodewords(payload: Uint8Array, spec: QrVersionSpec): Uint8Arr
 
 function buildCodewordBitStream(payload: Uint8Array, spec: QrVersionSpec): number[] {
   const data = encodeDataCodewords(payload, spec);
-  const dataPerBlock = Math.floor(spec.dataCodewords / spec.blocks);
   const dataBlocks: Uint8Array[] = [];
   const ecBlocks: Uint8Array[] = [];
 
-  for (let b = 0; b < spec.blocks; b++) {
-    const start = b * dataPerBlock;
-    const blockData = data.subarray(start, start + dataPerBlock);
+  let start = 0;
+  for (const len of spec.blockData) {
+    const blockData = data.subarray(start, start + len);
+    start += len;
     dataBlocks.push(blockData);
     ecBlocks.push(computeReedSolomonEc(blockData, spec.ecPerBlock));
   }
 
+  // Shorter blocks run out first; longer (group 2) blocks contribute their last codeword alone.
   const interleaved: number[] = [];
-  for (let i = 0; i < dataPerBlock; i++) {
-    for (let b = 0; b < spec.blocks; b++) interleaved.push(dataBlocks[b][i]);
+  const maxData = Math.max(...spec.blockData);
+  for (let i = 0; i < maxData; i++) {
+    for (const block of dataBlocks) if (i < block.length) interleaved.push(block[i]);
   }
   for (let i = 0; i < spec.ecPerBlock; i++) {
-    for (let b = 0; b < spec.blocks; b++) interleaved.push(ecBlocks[b][i]);
+    for (const block of ecBlocks) interleaved.push(block[i]);
   }
 
   const bits: number[] = [];
@@ -170,7 +206,7 @@ function createFunctionGrid(spec: QrVersionSpec): {
   modules: boolean[][];
   isFunction: boolean[][];
 } {
-  const { size, alignmentCenter } = spec;
+  const { size, alignment } = spec;
   const modules = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
   const isFunction = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
 
@@ -197,14 +233,18 @@ function createFunctionGrid(spec: QrVersionSpec): {
   drawFinder(0, size - 7);
   drawFinder(size - 7, 0);
 
-  if (alignmentCenter !== null) {
-    for (let dr = -2; dr <= 2; dr++) {
-      for (let dc = -2; dc <= 2; dc++) {
-        const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
-        setFn(alignmentCenter + dr, alignmentCenter + dc, dark);
+  const last = alignment.length - 1;
+  alignment.forEach((ar, i) => {
+    alignment.forEach((ac, j) => {
+      // The three corners that coincide with finder patterns carry no alignment pattern.
+      if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return;
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          setFn(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+        }
       }
-    }
-  }
+    });
+  });
 
   for (let i = 8; i < size - 8; i++) {
     setFn(6, i, i % 2 === 0);
@@ -223,6 +263,17 @@ function createFunctionGrid(spec: QrVersionSpec): {
     isFunction[i][8] = true;
   }
   setFn(size - 8, 8, true);
+
+  if (spec.version >= 7) {
+    const vbits = computeVersionBits(spec.version);
+    for (let i = 0; i < 18; i++) {
+      const dark = ((vbits >> i) & 1) === 1;
+      const a = size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      setFn(b, a, dark);
+      setFn(a, b, dark);
+    }
+  }
 
   return { modules, isFunction };
 }

@@ -45,6 +45,7 @@ import { VatInvoiceModal } from '@/components/payment/VatInvoiceModal';
 import { BookingDetailModal } from './BookingDetailModal';
 import { BookingCancelDialog } from './BookingCancelDialog';
 import { BookingFeeBreakdown, buildBookingReceiptPrintHtml } from './BookingFeeBreakdown';
+import { ExtendBookingModal } from './ExtendBookingModal';
 import { formatToDdMmYy } from './DateTimeCombinedBlockPicker';
 import { LOT_MEDIA, resolveLotLayoutInfo } from '@/utils/lotLayoutKind';
 import { toast } from 'sonner';
@@ -254,6 +255,7 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
   const [qrTarget, setQrTarget] = useState<BookingReservation | null>(null);
   const [invoiceTarget, setInvoiceTarget] = useState<BookingReservation | null>(null);
   const [detailTarget, setDetailTarget] = useState<BookingReservation | null>(null);
+  const [extendTarget, setExtendTarget] = useState<BookingReservation | null>(null);
 
   const [vatPaymentId, setVatPaymentId] = useState<string | null>(null);
   const [isCheckingVatPayment, setIsCheckingVatPayment] = useState(false);
@@ -604,6 +606,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
 
     if (effectiveStatus === 'confirmed') {
       const canCancel = isPaidBookingCancellable(b, nowMs);
+      const { endMs } = getBookingTimeRangeMs(b);
+      const canExtend = Number.isFinite(endMs) && endMs > nowMs;
       return (
         <>
           <button
@@ -615,6 +619,17 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           >
             Hoá đơn
           </button>
+          {canExtend && (
+            <button
+              type="button"
+              onClick={() => setExtendTarget(b)}
+              className={secondaryBtnClass}
+              aria-label={`Gia hạn ${b.bookingCode}`}
+              title="Gia hạn thời gian đặt chỗ"
+            >
+              Gia hạn
+            </button>
+          )}
           {canCancel ? (
             <button
               type="button"
@@ -643,6 +658,8 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
     }
 
     if (effectiveStatus === 'active') {
+      const { endMs } = getBookingTimeRangeMs(b);
+      const canExtend = Number.isFinite(endMs) && endMs > nowMs;
       return (
         <>
           <button
@@ -654,6 +671,17 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
           >
             Hoá đơn
           </button>
+          {canExtend && (
+            <button
+              type="button"
+              onClick={() => setExtendTarget(b)}
+              className={secondaryBtnClass}
+              aria-label={`Gia hạn ${b.bookingCode}`}
+              title="Gia hạn thời gian đặt chỗ"
+            >
+              Gia hạn
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setQrTarget(b)}
@@ -1541,6 +1569,19 @@ export const BookingHistoryView: React.FC<BookingHistoryViewProps> = ({
         onContinuePayment={onContinuePayment}
         onRebook={handleTriggerRebook}
       />
+
+      {extendTarget && (
+        <ExtendBookingModal
+          booking={extendTarget}
+          onClose={() => setExtendTarget(null)}
+          onExtended={() => {
+            setExtendTarget(null);
+            void loadData();
+            useWalletStore.getState().fetchWallet?.({ force: true }).catch(() => {});
+            useWalletStore.getState().fetchTransactions?.().catch(() => {});
+          }}
+        />
+      )}
     </div>
   );
 };

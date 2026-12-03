@@ -3,6 +3,8 @@ import { X, Check, Shuffle, LogIn, AlertCircle } from 'lucide-react';
 import { formatZoneLocation } from './MapLegend';
 import { useUserStore } from '@/stores/useUserStore';
 
+import { PENALTY_SLOT_BOOKING_TOOLTIP } from './penaltyMapUtils';
+
 export interface SpotInfo {
   id: string;
   backendSlotId?: string;
@@ -12,6 +14,8 @@ export interface SpotInfo {
   distanceToLift?: string;
   pricePer90Min?: string;
   isNearElevator?: boolean;
+  isPenaltySlot?: boolean;
+  isPenaltyZone?: boolean;
   status?: string;
   vehicle?: any;
 }
@@ -45,6 +49,7 @@ export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
   const isAvailable = !spot.status || spot.status === 'available';
   const isOccupied = spot.status === 'occupied';
   const isReserved = spot.status === 'reserved';
+  const isPenalty = Boolean(spot.isPenaltySlot || spot.isPenaltyZone);
 
   return (
     <div className="absolute bottom-12 right-4 md:right-6 w-84 md:w-92 p-4.5 rounded-2xl bg-[var(--bg-surface)]/95 backdrop-blur-md border border-[var(--border-main)] shadow-2xl z-20 select-none animate-in fade-in slide-in-from-bottom-3 duration-200">
@@ -56,6 +61,11 @@ export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
           </span>
 
           {/* Status Badge */}
+          {isPenalty && (
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--bg-surface-2)] text-[var(--status-penalty-text)] border border-[var(--status-penalty)]">
+              ● Khu phạt
+            </span>
+          )}
           {isAvailable && (
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border-accent)]">
               ● Còn trống
@@ -110,7 +120,17 @@ export const SelectedSpotCard: React.FC<SelectedSpotCardProps> = ({
 
       {/* Actions */}
       <div className="flex items-center gap-2">
-        {isAvailable ? (
+        {isPenalty ? (
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            title={PENALTY_SLOT_BOOKING_TOOLTIP}
+            className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--bg-surface-2)] text-[var(--text-muted)] font-medium text-xs flex items-center justify-center gap-1.5 border border-[var(--border-main)] cursor-not-allowed opacity-75"
+          >
+            Ô khu phạt — Không đặt được
+          </button>
+        ) : isAvailable ? (
           isGuest ? (
             <>
               <button

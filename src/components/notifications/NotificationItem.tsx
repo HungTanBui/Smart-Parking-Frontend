@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Car, ChevronRight, CreditCard, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, Car, ChevronRight, CreditCard, type LucideIcon } from 'lucide-react';
 import { isInternalLink, type NotificationCategory, type NotificationDto } from '@/services/api/notification.service';
 import { HighlightedText } from './HighlightedText';
 import { relativeTime } from './notificationText';
@@ -9,6 +9,7 @@ const CATEGORIES: Record<NotificationCategory, { label: string; Icon: LucideIcon
   Booking: { label: 'Đặt chỗ', Icon: CalendarCheck, className: 'text-[var(--primary-hover)] dark:text-[var(--primary)]' },
   Payment: { label: 'Thanh toán', Icon: CreditCard, className: 'text-amber-700 dark:text-amber-400' },
   Session: { label: 'Gửi xe', Icon: Car, className: 'text-sky-700 dark:text-sky-400' },
+  Violation: { label: 'Vi phạm', Icon: AlertTriangle, className: 'text-[var(--danger-text)]' },
 };
 
 const focusRing = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]';

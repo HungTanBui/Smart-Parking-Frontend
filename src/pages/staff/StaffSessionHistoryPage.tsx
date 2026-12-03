@@ -26,6 +26,7 @@ import {
   SessionHistoryItem,
   peakSurchargeNote,
 } from '@/services/api/checkin.service';
+import { formatPenaltySurchargeLabel } from '@/services/api/pricing.types';
 import { useUserStore } from '@/stores/useUserStore';
 import { useParkingLotStore } from '@/stores/useParkingLotStore';
 import { isStaffDemoBypassEnabled, setStaffDemoBypassEnabled } from '@/utils/staffDemoBypass';
@@ -521,6 +522,11 @@ export const StaffSessionHistoryPage: React.FC = () => {
                           {peakSurchargeNote({ ...item, fee: item.totalFee }) === 'included' && (
                             <span data-testid="history-peak-surcharge" className="ml-1 text-xs font-normal text-[var(--text-muted)]">
                               (gồm phụ thu {(item.peakSurchargeVnd ?? 0).toLocaleString('vi-VN')} ₫)
+                            </span>
+                          )}
+                          {!isActive && (item.penaltySurchargeVnd ?? 0) > 0 && (
+                            <span data-testid="history-penalty-surcharge" className="ml-1 text-xs font-normal text-[var(--danger-text)]">
+                              ({formatPenaltySurchargeLabel(item.penaltyStartUtc)}: {(item.penaltySurchargeVnd ?? 0).toLocaleString('vi-VN')} ₫)
                             </span>
                           )}
                         </td>

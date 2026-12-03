@@ -13,6 +13,13 @@ import { useMapPanZoom } from '@/hooks/useMapPanZoom';
 import { buildDiagonalRoute } from './naviRoute';
 import { NaviGuide, NaviWalker } from './NaviWalker';
 import { slotStatusLabel } from './slotStatusLabel';
+import {
+  PENALTY_SLOT_BOOKING_TOOLTIP,
+  OWN_PENALTY_SLOT_TOOLTIP,
+  isSlotInList,
+  computePenaltyZoneLabels,
+  PenaltyZoneLabelsOverlay,
+} from './penaltyMapUtils';
 
 interface DiagonalParkingSVGMapProps {
   lotId?: string;
@@ -25,9 +32,10 @@ interface DiagonalParkingSVGMapProps {
   isEditable?: boolean;
   isStaff?: boolean;
   slotStatusOverrides?: Record<string, string> | null;
+  ownParkedSlotCodes?: string[];
 }
 
-type LiveSlot = { status: string; plate?: string | null; isPenaltySlot?: boolean };
+type LiveSlot = { status: string; plate?: string | null; isPenaltySlot?: boolean; isPenaltyZone?: boolean };
 
 interface DiagonalFloorStaticOverlayProps {
   onClearSelection: () => void;
@@ -384,12 +392,14 @@ DiagonalFloorStaticOverlay.displayName = 'DiagonalFloorStaticOverlay';
 // ─────────────────────────────────────────────────────────────────────────────
 interface DiagonalSlotItemProps {
   slot: Diagonal2DSlot;
-  liveData?: { status: string; plate?: string | null };
+  liveData?: LiveSlot;
   adminSpot?: LayoutGridSpot;
   isSelected: boolean;
   isBatchSelected?: boolean;
   isHovered: boolean;
   isEditable?: boolean;
+  isDriverMode?: boolean;
+  isOwnParkedCar?: boolean;
   onSelect: (slot: any) => void;
   onHover: (id: string) => void;
   onLeave: (id: string) => void;
@@ -403,12 +413,13 @@ const DiagonalSlotItem = React.memo<DiagonalSlotItemProps>(({
   isBatchSelected = false,
   isHovered,
   isEditable = false,
+  isDriverMode = false,
+  isOwnParkedCar = false,
   onSelect,
   onHover,
   onLeave,
 }) => {
   const currentStatus = liveData ? liveData.status : 'available';
-  const isOccupied = currentStatus === 'occupied';
 
   const {
     fillColor,
@@ -418,7 +429,10 @@ const DiagonalSlotItem = React.memo<DiagonalSlotItemProps>(({
     strokeDasharray,
     textColor,
     filter,
+    isOccupied,
+    isMaintenance,
     isUnavailable,
+    isPenalty,
     isGhostUnavailable,
     isPending,
   } = getSlotVisuals(adminSpot || slot, {
@@ -426,10 +440,21 @@ const DiagonalSlotItem = React.memo<DiagonalSlotItemProps>(({
     isHovered,
     isBatchSelected,
     isAdmin: Boolean(adminSpot || isEditable),
+    isOwnParkedCar: isOwnParkedCar && Boolean(liveData?.isPenaltySlot || liveData?.isPenaltyZone || adminSpot?.isPenaltySlot || adminSpot?.isPenaltyZone),
     liveData,
   });
 
   const isDeactivatedForUser = isGhostUnavailable || (isUnavailable && !isEditable);
+  const isPenaltyBlockedForDriver = isDriverMode && isPenalty;
+  const isBlockedForUser = (!isEditable && (isMaintenance || isUnavailable)) || isPenaltyBlockedForDriver;
+  const isOwnPenaltyCar = isPenalty && isOwnParkedCar;
+  const baseTitle = `${slot.id} · ${slot.zoneName}${isPenalty ? ' · Khu phạt' : ''} · ${adminSpot?.status || currentStatus}${adminSpot?.plateNumber ? ` · ${adminSpot.plateNumber}` : liveData?.plate ? ` · ${liveData.plate}` : ''}`;
+  const slotTitle = isOwnPenaltyCar
+    ? OWN_PENALTY_SLOT_TOOLTIP
+    : isPenaltyBlockedForDriver
+      ? PENALTY_SLOT_BOOKING_TOOLTIP
+      : baseTitle;
+  const slotAriaLabel = `Ô ${slot.id}${isPenalty ? ', Khu phạt' : ''}, ${slotStatusLabel(adminSpot?.status || currentStatus)}, ${slot.zoneName}${isPenaltyBlockedForDriver ? ', không đặt được' : ''}${isOwnPenaltyCar ? ', xe của bạn đang đỗ tại đây' : ''}`;
 
   return (
     <g
@@ -437,41 +462,46 @@ const DiagonalSlotItem = React.memo<DiagonalSlotItemProps>(({
       data-parking-slot="true"
       data-slot-id={slot.id}
       data-slot-status={isDeactivatedForUser ? 'unavailable' : undefined}
+      data-penalty-slot={isPenalty ? 'true' : undefined}
+      data-own-penalty-slot={isOwnPenaltyCar ? 'true' : undefined}
       role={isDeactivatedForUser ? undefined : 'button'}
       aria-pressed={isDeactivatedForUser ? undefined : isSelected}
       aria-hidden={isDeactivatedForUser || undefined}
-      tabIndex={isDeactivatedForUser ? undefined : 0}
-      aria-label={isDeactivatedForUser ? undefined : `Ô ${slot.id}, ${slotStatusLabel(adminSpot?.status || currentStatus)}, ${slot.zoneName}`}
+      tabIndex={isDeactivatedForUser ? undefined : isBlockedForUser ? -1 : 0}
+      aria-disabled={isDeactivatedForUser ? undefined : isBlockedForUser || undefined}
+      aria-label={isDeactivatedForUser ? undefined : slotAriaLabel}
       className={
         isDeactivatedForUser
           ? 'pointer-events-none select-none outline-none'
-          : 'cursor-pointer select-none transition-transform outline-none focus-visible:[&>rect]:stroke-sky-500 focus-visible:[&>rect]:[stroke-width:3px] focus-visible:[&>rect]:[vector-effect:non-scaling-stroke]'
+          : `${isBlockedForUser ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'} select-none transition-transform outline-none focus-visible:[&>rect]:stroke-sky-500 focus-visible:[&>rect]:[stroke-width:3px] focus-visible:[&>rect]:[vector-effect:non-scaling-stroke]`
       }
       pointerEvents={isDeactivatedForUser ? 'none' : undefined}
       filter={isDeactivatedForUser ? undefined : filter}
-      onMouseEnter={isDeactivatedForUser ? undefined : () => onHover(slot.id)}
-      onMouseLeave={isDeactivatedForUser ? undefined : () => onLeave(slot.id)}
+      onMouseEnter={isDeactivatedForUser ? undefined : () => !isBlockedForUser && onHover(slot.id)}
+      onMouseLeave={isDeactivatedForUser ? undefined : () => !isBlockedForUser && onLeave(slot.id)}
       onClick={
         isDeactivatedForUser
           ? undefined
           : (e) => {
             e.stopPropagation();
-            onSelect(adminSpot || slot);
+            if (isBlockedForUser) return;
+            onSelect(adminSpot || { ...slot, isPenaltySlot: isPenalty });
           }
       }
       onKeyDown={
         isDeactivatedForUser
           ? undefined
           : (event) => {
+            if (isBlockedForUser) return;
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              onSelect(adminSpot || slot);
+              onSelect(adminSpot || { ...slot, isPenaltySlot: isPenalty });
             }
           }
       }
     >
       {!isDeactivatedForUser && (
-        <title>{`${slot.id} · ${slot.zoneName} · ${adminSpot?.status || currentStatus}${adminSpot?.plateNumber ? ` · ${adminSpot.plateNumber}` : liveData?.plate ? ` · ${liveData.plate}` : ''}`}</title>
+        <title>{slotTitle}</title>
       )}
 
       {/* Thân chuồng đỗ xe hình bình hành vát chéo chuẩn SVG */}
@@ -483,10 +513,19 @@ const DiagonalSlotItem = React.memo<DiagonalSlotItemProps>(({
         strokeWidth={strokeWidth > 0 ? strokeWidth : 0.22}
         strokeDasharray={strokeDasharray}
       />
+      {!isDeactivatedForUser && isOwnPenaltyCar && (
+        <polygon
+          points={slot.poly}
+          fill="none"
+          stroke="var(--slot-selected-stroke)"
+          className="slot-own-penalty-pulse"
+          pointerEvents="none"
+        />
+      )}
 
       {/* Xe đỗ dạng Top-down kiến trúc nhìn từ trên xuống khi ô đang có xe */}
       {!isDeactivatedForUser && isOccupied && (
-        <g transform={`translate(${slot.cx}, ${slot.cy}) rotate(-29)`} opacity="0.85">
+        <g transform={`translate(${slot.cx}, ${slot.cy}) rotate(-29)`} opacity="0.85" data-slot-car-icon="true">
           {/* Thân xe */}
           <rect
             x="-0.85"
@@ -553,6 +592,7 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
   isEditable = false,
   isStaff = false,
   slotStatusOverrides = null,
+  ownParkedSlotCodes = [],
 }) => {
   const allSlots = useMemo(() => DIAGONAL_2D_SLOTS, []);
 
@@ -606,17 +646,32 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
     };
   }, [lotId, spots]);
 
+  const userRole = useUserStore((s) => s.role);
+  const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
+  const isDriverMode = !isEditable && !isEffectiveStaff;
+
   // Cập nhật trạng thái ô và biển số xe thời gian thực qua SignalR
   useEffect(() => {
     const unsub = SignalRService.onSlotStatusChanged((slot) => {
       if (!isSlotEventForLot(slot, lotId)) return;
-      setLiveSlots((current) => ({
-        ...current,
-        [slot.slotCode]: {
-          status: normalizeSlotStatus(slot.status),
-          plate: slot.currentPlateNumber,
-        },
-      }));
+      setLiveSlots((current) => {
+        const prevEntry = current[slot.slotCode];
+        const nextPenaltySlot =
+          slot.isPenaltySlot !== undefined || slot.isPenaltyZone !== undefined
+            ? Boolean(slot.isPenaltySlot || slot.isPenaltyZone)
+            : prevEntry?.isPenaltySlot;
+        const nextPenaltyZone =
+          slot.isPenaltyZone !== undefined ? Boolean(slot.isPenaltyZone) : prevEntry?.isPenaltyZone;
+        return {
+          ...current,
+          [slot.slotCode]: {
+            status: normalizeSlotStatus(slot.status),
+            plate: slot.currentPlateNumber ?? prevEntry?.plate,
+            ...(nextPenaltySlot !== undefined ? { isPenaltySlot: nextPenaltySlot } : {}),
+            ...(nextPenaltyZone !== undefined ? { isPenaltyZone: nextPenaltyZone } : {}),
+          },
+        };
+      });
     });
     return () => unsub();
   }, [lotId]);
@@ -630,7 +685,9 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
       }
       const live = resolveEffectiveSlotData(liveSlots[slot.id], slotStatusOverrides, slot.id, 0);
       const effStatus = live?.status || slot.status || 'available';
+      const isPenalty = Boolean(live?.isPenaltySlot || live?.isPenaltyZone || slot?.isPenaltySlot || slot?.isPenaltyZone);
       if (!isEditable && effStatus === 'unavailable') return;
+      if (isDriverMode && isPenalty) return;
       const effVehicle = live?.plate
         ? { ...(slot.vehicle || {}), plate: live.plate }
         : effStatus === 'available'
@@ -639,11 +696,43 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
       onSlotSelect?.({
         ...slot,
         status: effStatus,
+        isPenaltySlot: isPenalty,
         vehicle: effVehicle,
       });
     },
-    [liveSlots, slotStatusOverrides, onSlotSelect, spots, isEditable, shouldIgnoreDragClick]
+    [isDriverMode, liveSlots, slotStatusOverrides, onSlotSelect, spots, isEditable, shouldIgnoreDragClick]
   );
+
+  const penaltyZoneBoxes = useMemo(() => {
+    const items: Array<{ x: number; y: number; w: number; h: number; groupKey: string }> = [];
+    for (const slot of allSlots) {
+      const adminSpot = resolveAdminSpot(adminSpotsMap, slot.id, slot.code);
+      const live = liveSlots[slot.id];
+      const isPenalty = Boolean(
+        adminSpot?.isPenaltySlot ||
+          adminSpot?.isPenaltyZone ||
+          live?.isPenaltySlot ||
+          live?.isPenaltyZone
+      );
+      if (!isPenalty) continue;
+      const pts = slot.poly
+        .split(/\s+/)
+        .map((pair) => pair.split(',').map(Number))
+        .filter((xy) => xy.length === 2 && !Number.isNaN(xy[0]) && !Number.isNaN(xy[1]));
+      const minX = pts.length ? Math.min(...pts.map((p) => p[0])) : slot.cx - 2;
+      const maxX = pts.length ? Math.max(...pts.map((p) => p[0])) : slot.cx + 2;
+      const minY = pts.length ? Math.min(...pts.map((p) => p[1])) : slot.cy - 2.5;
+      const maxY = pts.length ? Math.max(...pts.map((p) => p[1])) : slot.cy + 2.5;
+      items.push({
+        x: minX,
+        y: minY,
+        w: Math.max(1, maxX - minX),
+        h: Math.max(1, maxY - minY),
+        groupKey: String(adminSpot?.zoneCode || slot.zoneCode || 'penalty'),
+      });
+    }
+    return computePenaltyZoneLabels(items);
+  }, [allSlots, adminSpotsMap, liveSlots]);
 
   const handleHover = useCallback((id: string) => {
     setHoveredSlotId(id);
@@ -659,8 +748,6 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
   }, [onSlotSelect, shouldIgnoreDragClick]);
 
   // Navi walks from the east entry gate to the selected free slot
-  const userRole = useUserStore((s) => s.role);
-  const isEffectiveStaff = isStaff || userRole === 'staff' || (typeof window !== 'undefined' && window.location.pathname.includes('/staff'));
   const svgRef = useRef<SVGSVGElement>(null);
   const guidePathRef = useRef<SVGPathElement>(null);
   const guideTarget = isEditable
@@ -762,6 +849,7 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
               const isSelected = matchesAdminSelection(activeSelectedId, slot.id, slot.code || slot.id, adminSpot);
               const isBatchSelected = matchesAdminSelection(batchSelectedSpotIds, slot.id, slot.code || slot.id, adminSpot);
               const isHovered = hoveredSlotId === slot.id;
+              const isOwnParkedCar = isSlotInList(slot.id, ownParkedSlotCodes, 0);
 
               return (
                 <DiagonalSlotItem
@@ -773,6 +861,8 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
                   isBatchSelected={isBatchSelected}
                   isHovered={isHovered}
                   isEditable={isEditable}
+                  isDriverMode={isDriverMode}
+                  isOwnParkedCar={isOwnParkedCar}
                   onSelect={handleSlotSelect}
                   onHover={handleHover}
                   onLeave={handleLeave}
@@ -780,6 +870,8 @@ const DiagonalParkingSVGMap: React.FC<DiagonalParkingSVGMapProps> = ({
               );
             })}
           </g>
+
+          <PenaltyZoneLabelsOverlay boxes={penaltyZoneBoxes} />
 
           {/* 3. Dẫn đường Navi sinh động */}
           {shouldShowNavi && guideRoute && guideRoute.length > 1 && (
