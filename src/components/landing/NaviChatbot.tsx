@@ -977,7 +977,8 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                 }
                                 if (a.type === 'open_lot_policy') {
                                   // The user reads and ticks the policy on the booking page; Navi never accepts it for them
-                                  const lot = a.lotCode ?? (a.lotId != null ? String(a.lotId) : null);
+                                  // Only the lot code: the booking page cannot resolve Navi's numeric lotId
+                                  const lot = a.lotCode;
                                   return lot ? (
                                     <button
                                       key={i}

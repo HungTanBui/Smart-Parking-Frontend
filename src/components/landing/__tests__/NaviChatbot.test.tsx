@@ -332,6 +332,18 @@ describe('NaviChatbot quiet slot suggestion', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument());
   });
 
+  it('shows no policy button when only a numeric lotId is given', async () => {
+    chat.mockResolvedValue(reply({
+      reply: 'Bạn cần đồng ý chính sách bãi.',
+      actions: [{ type: 'open_lot_policy', label: 'Xem chính sách bãi', lotId: 7 }],
+    }));
+    render(<NaviChatbot />);
+    openChat();
+    act(() => askNavi('Đặt chỗ trước giúp mình'));
+    expect(await screen.findByText('Bạn cần đồng ý chính sách bãi.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xem chính sách bãi' })).not.toBeInTheDocument();
+  });
+
   it('still shows only the error text when a failed confirm has no data', async () => {
     chat.mockResolvedValue(reply({ pendingActions: [{ id: 'p1', type: 'book', summary: 'Giữ ô A01', expiresAt: '' }] }));
     vi.mocked(assistantService.resolveAction).mockRejectedValue(new ApiError('Bản nháp đã hết hạn.', 400));
