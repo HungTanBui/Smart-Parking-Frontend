@@ -427,6 +427,38 @@ describe('NaviChatbot quiet slot suggestion', () => {
 
     expect(screen.getByTitle('Kéo để di chuyển Navi')).toHaveClass('lg:bottom-24');
   });
+
+  it('adds a "Đặt ô … ngay" button on spot suggestions that navigates to prefilled /booking and closes the chat', async () => {
+    navigate.mockReset();
+    chat.mockResolvedValue(reply());
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý chỗ đỗ tối ưu' }));
+    const bookBtn = await screen.findByRole('button', { name: 'Đặt ô A01 ngay' });
+    fireEvent.click(bookBtn);
+
+    expect(navigate).toHaveBeenCalledWith('/booking?lotId=lot-outdoor&slotCode=A01&floor=0');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('still renders "Đặt ô … ngay" even when the lot has no 2D/3D map page', async () => {
+    navigate.mockReset();
+    chat.mockResolvedValue(reply({
+      actions: [{ type: 'select_slot', label: 'Xem ô G-A01', lotCode: 'bai-xe-thao-dien', slotCode: 'G-A01', floorNumber: 0 }],
+    }));
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý chỗ đỗ tối ưu' }));
+    const bookBtn = await screen.findByRole('button', { name: 'Đặt ô G-A01 ngay' });
+    expect(screen.queryByRole('link', { name: /Xem 3D/ })).not.toBeInTheDocument();
+    fireEvent.click(bookBtn);
+
+    expect(navigate).toHaveBeenCalledWith('/booking?lotId=bai-xe-thao-dien&slotCode=G-A01&floor=0');
+  });
 });
 
 describe('NaviChatbot suggestions', () => {

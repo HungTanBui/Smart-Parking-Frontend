@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react';
+import { ApiError } from '@/services/api/apiClient';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService, PaymentType } from '@/services/api/payment.service';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -184,9 +185,12 @@ export function NaviPaymentCard({ bookingRef, onPaid }: NaviPaymentCardProps) {
       if (qrCode) setQr({ code: qrCode, url });
       else window.open(url, '_blank', 'noopener,noreferrer');
       setPhase('waiting');
-    } catch {
+    } catch (err) {
       setPhase('ready');
-      setMessage('Chưa thanh toán được. Bạn thử lại nhé.');
+      // Surface localized 4xx Backend validation errors without leaking 5xx or network internals.
+      setMessage(err instanceof ApiError && err.status && err.status < 500 && err.message
+        ? err.message
+        : 'Chưa thanh toán được. Bạn thử lại nhé.');
     }
   };
 

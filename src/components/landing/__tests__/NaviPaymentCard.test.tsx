@@ -2,6 +2,7 @@ import { typeWalletPin } from '@/test/typeWalletPin';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { NaviPaymentCard } from '../NaviPaymentCard';
+import { ApiError } from '@/services/api/apiClient';
 import { bookingService } from '@/services/api/booking.service';
 import { paymentService } from '@/services/api/payment.service';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -178,5 +179,31 @@ describe('NaviPaymentCard', () => {
     vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [] } as never);
     render(<NaviPaymentCard bookingRef="RES-404" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Không tìm thấy đơn đặt chỗ này');
+  });
+
+  it('surfaces localized 4xx Backend validation errors when creating a PayOS payment link fails', async () => {
+    vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('pending_payment')] } as never);
+    vi.mocked(paymentService.createPayosPaymentUrl).mockRejectedValue(
+      new ApiError('Địa chỉ quay lại sau thanh toán không hợp lệ.', 400),
+    );
+    render(<NaviPaymentCard bookingRef="RES-1" />);
+    fireEvent.click(await screen.findByLabelText('VietQR (PayOS)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Thanh toán 46.000đ' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Địa chỉ quay lại sau thanh toán không hợp lệ.');
+  });
+
+  it('falls back to a generic retry message on 5xx or unexpected payment errors', async () => {
+    vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('pending_payment')] } as never);
+    vi.mocked(paymentService.createPayosPaymentUrl).mockRejectedValueOnce(new ApiError('Internal crash', 500));
+    render(<NaviPaymentCard bookingRef="RES-1" />);
+    fireEvent.click(await screen.findByLabelText('VietQR (PayOS)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Thanh toán 46.000đ' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa thanh toán được. Bạn thử lại nhé.');
+
+    vi.mocked(paymentService.createPayosPaymentUrl).mockRejectedValueOnce(new Error('network reset'));
+    fireEvent.click(screen.getByRole('button', { name: 'Thanh toán 46.000đ' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa thanh toán được. Bạn thử lại nhé.');
   });
 });
