@@ -1,0 +1,1027 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --color-surface-container-lowest: var(--bg-page);
+  --color-surface-container-low: var(--bg-page);
+  --color-surface-container: var(--bg-surface);
+  --color-surface-container-high: var(--bg-surface-2);
+  --color-surface-container-highest: var(--bg-surface-3);
+  --color-surface: var(--bg-surface);
+  --color-surface-dim: var(--bg-surface-2);
+  --color-surface-bright: var(--bg-surface-3);
+  --color-surface-variant: var(--bg-surface-2);
+  --color-modal: var(--bg-modal);
+  --color-dropdown: var(--bg-dropdown);
+  --color-background: var(--bg-page);
+  --color-on-background: var(--text-main);
+  --color-on-surface: var(--text-main);
+  --color-on-surface-variant: var(--text-muted);
+  --color-outline: var(--text-dim);
+  --color-outline-variant: var(--border-main);
+  --color-primary: var(--primary);
+  --color-primary-container: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-on-primary-container: var(--on-primary);
+  --color-primary-fixed: var(--primary);
+  --color-primary-fixed-dim: var(--primary);
+  --color-on-primary-fixed: var(--on-primary);
+  --color-on-primary-fixed-variant: var(--on-primary);
+  --color-secondary: var(--secondary);
+  --color-secondary-container: var(--bg-surface-2);
+  --color-secondary-fixed: var(--secondary);
+  --color-secondary-fixed-dim: var(--secondary);
+  --color-on-secondary: var(--text-main);
+  --color-on-secondary-container: var(--text-main);
+  --color-on-secondary-fixed: var(--text-main);
+  --color-on-secondary-fixed-variant: var(--text-main);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-container: var(--tertiary);
+  --color-tertiary-fixed: var(--tertiary);
+  --color-tertiary-fixed-dim: var(--tertiary);
+  --color-on-tertiary: #ffffff;
+  --color-on-tertiary-container: #ffffff;
+  --color-on-tertiary-fixed: #ffffff;
+  --color-on-tertiary-fixed-variant: #ffffff;
+  --color-error: var(--status-occ);
+  --color-error-container: rgba(239, 68, 68, 0.15);
+  --color-on-error: #ffffff;
+  --color-on-error-container: var(--status-occ);
+  --color-inverse-primary: var(--primary-hover);
+  --color-inverse-surface: var(--text-main);
+  --color-inverse-on-surface: var(--bg-surface);
+  --color-surface-tint: var(--primary);
+  --spacing-gutter: 1.5rem;
+  --spacing-space-xs: 0.25rem;
+  --spacing-margin-mobile: 1rem;
+  --spacing-margin: 2rem;
+  --spacing-space-md: 1rem;
+  --spacing-space-lg: 1.5rem;
+  --spacing-space-sm: 0.5rem;
+  --spacing-gutter-mobile: 1rem;
+  --spacing-space-xl: 2.5rem;
+  --radius: 0.25rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-full: 9999px;
+  --font-label-numeric: "Be Vietnam Pro", sans-serif;
+  --font-label-code: "Be Vietnam Pro", sans-serif;
+  --font-headline-lg-mobile: "Be Vietnam Pro", sans-serif;
+  --font-body-lg: "Be Vietnam Pro", sans-serif;
+  --font-title-md: "Be Vietnam Pro", sans-serif;
+  --font-headline-md: "Be Vietnam Pro", sans-serif;
+  --font-headline-lg: "Be Vietnam Pro", sans-serif;
+  --font-body-md: "Be Vietnam Pro", sans-serif;
+  --font-display-hero: "Be Vietnam Pro", sans-serif;
+  --font-headline-sm: "Be Vietnam Pro", sans-serif;
+  --font-label-badge: "Be Vietnam Pro", sans-serif;
+  --font-body-sm: "Be Vietnam Pro", sans-serif;
+  --font-display-hero-mobile: "Be Vietnam Pro", sans-serif;
+  --text-label-numeric: 18px;
+  --text-label-numeric--line-height: 24px;
+  --text-label-numeric--font-weight: 700;
+  --text-label-code: 13px;
+  --text-label-code--line-height: 18px;
+  --text-label-code--font-weight: 500;
+  --text-headline-lg-mobile: 24px;
+  --text-headline-lg-mobile--line-height: 32px;
+  --text-headline-lg-mobile--font-weight: 600;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 26px;
+  --text-body-lg--font-weight: 400;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-title-md--font-weight: 600;
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 32px;
+  --text-headline-md--font-weight: 600;
+  --text-headline-lg: 32px;
+  --text-headline-lg--line-height: 40px;
+  --text-headline-lg--font-weight: 600;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+  --text-body-md--font-weight: 400;
+  --text-display-hero: 48px;
+  --text-display-hero--line-height: 56px;
+  --text-display-hero--font-weight: 700;
+  --text-headline-sm: 20px;
+  --text-headline-sm--line-height: 28px;
+  --text-headline-sm--font-weight: 600;
+  --text-label-badge: 11px;
+  --text-label-badge--line-height: 16px;
+  --text-label-badge--font-weight: 600;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--font-weight: 400;
+  --text-display-hero-mobile: 32px;
+  --text-display-hero-mobile--line-height: 40px;
+  --text-display-hero-mobile--font-weight: 700;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* CHẾ ĐỘ TỐI (Facebook Dark Mode neutral charcoal + SPACEIN Emerald Green) */
+  --bg-page: #18191A;
+  --bg-main: var(--bg-page);
+  --bg-surface: #242526;
+  --bg-surface-2: #2E3032;
+  --bg-input: #2E3032;
+  --bg-surface-3: #303133;
+  --bg-modal: #242526;
+  --bg-dropdown: #242526;
+  --bg-surface-hover: #3A3B3C;
+
+  --border-subtle: #383A3E;
+  --border-divider: #424549;
+  --border-main: #46494D;
+  --border-strong: #585B60;
+  --border-hover: #64686E;
+  --border-accent: rgba(16, 185, 129, 0.45);
+  --checkout-price: #ff873c;
+  --checkout-action: #c54a00;
+  --checkout-action-hover: #ab3e00;
+
+  --text-main: #E4E6EB;
+  --text-muted: #B8BCC2;
+  --text-dim: #9BA0A6;
+  --text-placeholder: #9BA0A6;
+  --text-disabled: #6B6E72;
+
+  --primary: #047857;
+  --primary-hover: #065F46;
+  --primary-pressed: #064E3B;
+  --primary-text: #10B981;
+  --primary-disabled: #264A3E;
+  --primary-subtle: #1D352D;
+  --primary-soft: rgba(16, 185, 129, 0.15);
+  --primary-glow: rgba(5, 150, 105, 0.28);
+  --on-primary: #FFFFFF;
+  --on-primary-cta: #FFFFFF;
+
+  --secondary: #34D399;
+  --tertiary: #059669;
+
+  /* Semantic Status (tách biệt Success với Brand Primary) */
+  --status-success: #4ADE80;
+  --status-success-bg: #142E20;
+  --status-success-border: #225438;
+  --status-warning: #FBBF24;
+  --status-warning-bg: #262115;
+  --status-warning-border: #544218;
+  --status-error: #F87171;
+  --status-error-bg: #2C191B;
+  --status-error-border: #5C282C;
+  --status-info: #38BDF8;
+  --status-info-bg: #142834;
+  --status-info-border: #1E4963;
+
+  --status-avail: #047857; /* emerald-700: 5.5:1 with white text */
+  --status-occ: #F43F5E;
+  --status-res: #B45309; /* amber-700: 5.0:1 with white text */
+  /* Text on dark surfaces keeps the bright tones; badge fills above carry white text. */
+  --status-avail-text: #10B981;
+  --status-res-text: #F59E0B;
+  --staff-exit-lane-bg: #991B1B;
+  --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
+  --status-unavail: #475569;
+  --status-penalty: #A78BFA;
+  --status-penalty-text: #C4B5FD;
+  /* Readable error text on the surfaces (>= 4.5:1), status-occ is too light for small text on white */
+  --danger-text: #FB7185;
+
+  /* Đồng bộ mã màu ô đỗ xe trên toàn bộ hệ thống (Dark Theme) */
+  --slot-avail-text: #ECFDF5;
+  --slot-occ-text: #FFE4E6;
+  --slot-res-text: #FEF3C7;
+  --slot-maint-text: #334155;
+  --slot-unavail-fill: #475569;
+  --slot-unavail-text: #F8FAFC;
+  --slot-unavail-stroke: #94A3B8;
+  --slot-penalty-text: #F5F3FF;
+  --slot-selected-stroke: #FACC15;
+  --slot-hover-stroke: #38BDF8;
+  --slot-pending-stroke: #F59E0B;
+
+  /* Quy định an toàn (Warning card): Nền #262115, viền #544218, tiêu đề #FBBF24, chữ #FDE68A */
+  --warning-card-bg: #262115;
+  --warning-card-border: #544218;
+  --warning-card-title: #FBBF24;
+  --warning-card-text: #FDE68A;
+
+  /* Surface-based elevation shadows for dark theme */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--border-main);
+  --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border-main);
+  --shadow-dropdown: 0 10px 28px rgba(0, 0, 0, 0.40), 0 0 0 1px var(--border-strong);
+
+  /* Nền 3D tòa nhà đồng bộ tone slate/navy */
+  --scene-bg: #151D2C;
+  --wallet-card-bg: linear-gradient(135deg, #00A859 0%, #00934C 55%, #007D40 100%);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  /* CHẾ ĐỘ SÁNG: Nền trắng, chữ đen, các nút màu xanh ngọc lục bảo (Emerald), chữ trắng trên nút xanh lá */
+  --bg-page: #f8fafc;
+  --bg-main: var(--bg-page);
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f1f5f9;
+  --bg-input: #ffffff;
+  --bg-surface-3: #ffffff;
+  --bg-modal: #ffffff;
+  --bg-dropdown: #ffffff;
+  --bg-surface-hover: #e2e8f0;
+
+  --border-subtle: #f1f5f9;
+  --border-divider: #e2e8f0;
+  --border-main: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-hover: #cbd5e1;
+  --border-accent: rgba(0, 135, 90, 0.35);
+  --checkout-price: #c54a00;
+  --checkout-action: #c54a00;
+  --checkout-action-hover: #ab3e00;
+
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  --text-placeholder: #64748b;
+  --text-disabled: #94a3b8;
+
+  --primary: #00875a;
+  /* Xanh ngọc lục bảo chuẩn ảnh mẫu Image 1 */
+  --primary-hover: #00734c;
+  --primary-pressed: #005c3d;
+  --primary-text: #00734c;
+  --primary-disabled: #cbd5e1;
+  --primary-subtle: #e6f4ef;
+  --primary-soft: rgba(0, 135, 90, 0.10);
+  --primary-glow: rgba(0, 135, 90, 0.20);
+  --on-primary: #ffffff;
+  --on-primary-cta: #ffffff;
+  /* Chữ trắng trên nền nút xanh lục bảo */
+  --secondary: #059669;
+  --tertiary: #047857;
+
+  /* Semantic Status (Light Mode) */
+  --status-success: #15803d;
+  --status-success-bg: #ecfdf5;
+  --status-success-border: #a7f3d0;
+  --status-warning: #b45309;
+  --status-warning-bg: #fef3c7;
+  --status-warning-border: #fcd34d;
+  --status-error: #dc2626;
+  --status-error-bg: #fef2f2;
+  --status-error-border: #fecaca;
+  --status-info: #0284c7;
+  --status-info-bg: #f0f9ff;
+  --status-info-border: #bae6fd;
+
+  --status-avail: #047857; /* emerald-700: 5.5:1 with white text */
+  --status-occ: #F43F5E;
+  --status-res: #B45309; /* amber-700: 5.0:1 with white text */
+  --status-avail-text: #047857;
+  --status-res-text: #B45309;
+  --status-maint: #94A3B8; /* same grey as the 3D maintenance slots (SlotBuilder.js) */
+  --status-unavail: #475569;
+  --status-penalty: #7C3AED;
+  --status-penalty-text: #6D28D9;
+  /* Readable error text on the surfaces (>= 4.5:1), status-occ is too light for small text on white */
+  --danger-text: #BE123C;
+
+  /* Đồng bộ mã màu ô đỗ xe trên toàn bộ hệ thống (Light Theme - Chuẩn ảnh mẫu Image 1 & Image 2) */
+  --slot-avail-text: var(--text-main, #1E293B);
+  --slot-occ-text: #881337;
+  --slot-res-text: #78350F;
+  --slot-maint-text: #334155;
+  --slot-unavail-fill: #475569;
+  --slot-unavail-text: #F8FAFC;
+  --slot-unavail-stroke: #94A3B8;
+  --slot-penalty-text: #4C1D95;
+  --slot-selected-stroke: #FACC15;
+  --slot-hover-stroke: #38BDF8;
+  --slot-pending-stroke: #F59E0B;
+
+  /* Quy định an toàn (Warning card - Chế độ sáng đúng như ảnh mẫu) */
+  --warning-card-bg: #FEF3C7;
+  --warning-card-border: #FCD34D;
+  --warning-card-title: #B45309;
+  --warning-card-text: #92400E;
+
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border-main);
+  --shadow-modal: 0 20px 48px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--border-main);
+  --shadow-dropdown: 0 10px 25px rgba(15, 23, 42, 0.12), 0 0 0 1px var(--border-main);
+
+  /* Nền 3D tòa nhà luôn giữ màu xám nguyên bản của mô hình */
+  --scene-bg: #38393e;
+  --wallet-card-bg: linear-gradient(135deg, #00A859 0%, #00934C 55%, #007D40 100%);
+}
+
+/* Giữ nguyên mã màu sáng ban đầu cho các ô đỗ xe (slot), chú giải và thanh trạng thái slot */
+.slot-status-palette {
+  --status-avail: #10B981;
+  --status-res: #F59E0B;
+  --status-penalty: #A78BFA;
+  --status-avail-text: #10B981;
+  --status-res-text: #F59E0B;
+  --status-penalty-text: #C4B5FD;
+}
+
+[data-theme="light"] .slot-status-palette {
+  --status-avail: #10B981;
+  --status-res: #F59E0B;
+  --status-penalty: #7C3AED;
+  --status-avail-text: #047857;
+  --status-res-text: #B45309;
+  --status-penalty-text: #6D28D9;
+}
+
+/* Đậm hóa màu button xanh lá ở Dark Mode mà vẫn giữ chữ/icon xanh rõ trên nền tối */
+[data-theme="dark"] .bg-\[var\(--primary\)\] {
+  background-color: #047857;
+}
+
+[data-theme="dark"] .bg-\[var\(--primary\)\]:hover,
+[data-theme="dark"] .hover\:bg-\[var\(--primary-hover\)\]:hover {
+  background-color: #065F46;
+}
+
+[data-theme="dark"] .text-\[var\(--primary\)\],
+[data-theme="dark"] .dark\:text-\[var\(--primary\)\] {
+  color: var(--primary-text);
+}
+
+:root {
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --active-parking-gradient: linear-gradient(125deg, var(--primary-pressed), var(--primary-hover));
+  line-height: 1.5;
+  color-scheme: dark light;
+}
+
+/* Card border & surface harmonization with lot-central */
+.content-section .bg-surface-container {
+  border: 1px solid var(--border-main);
+  border-radius: 1rem;
+}
+
+.content-section .bg-surface-container-high {
+  border: 1px solid var(--border-main);
+}
+
+.content-section .bg-surface-container-low {
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+}
+
+.content-section input:not([type="button"]):not([type="submit"]):not([type="checkbox"]) {
+  border: 1px solid var(--border-main);
+  background-color: var(--bg-surface-2);
+  color: var(--text-main);
+}
+
+.content-section input:focus {
+  border-color: var(--primary);
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  transition: background-color 0.2s ease, color 0.2s ease;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Default inputs follow the active theme's ink token; inputs explicitly inside light `.bg-white` panels keep dark ink */
+input,
+select,
+textarea {
+  color: var(--text-main);
+  caret-color: var(--primary);
+}
+
+option {
+  background-color: var(--bg-dropdown);
+  color: var(--text-main);
+}
+
+.bg-white input,
+.bg-white select,
+.bg-white textarea,
+.bg-white input:focus,
+.bg-white select:focus,
+.bg-white textarea:focus {
+  color: #0b3b2c;
+  -webkit-text-fill-color: #0b3b2c;
+  caret-color: var(--primary);
+}
+
+[data-theme="dark"] input:not(.bg-white),
+[data-theme="dark"] select:not(.bg-white),
+[data-theme="dark"] textarea:not(.bg-white),
+[data-theme="dark"] input:not(.bg-white):focus,
+[data-theme="dark"] input:not(.bg-white):active,
+[data-theme="dark"] select:not(.bg-white):focus,
+[data-theme="dark"] select:not(.bg-white):active,
+[data-theme="dark"] textarea:not(.bg-white):focus,
+[data-theme="dark"] textarea:not(.bg-white):active {
+  color: var(--text-main);
+  -webkit-text-fill-color: var(--text-main);
+  caret-color: var(--primary);
+}
+
+[data-theme="dark"] .auth-container {
+  color-scheme: dark;
+}
+
+[data-theme="dark"] .bg-white input,
+[data-theme="dark"] .bg-white select,
+[data-theme="dark"] .bg-white textarea,
+[data-theme="dark"] .bg-white input:focus,
+[data-theme="dark"] .bg-white select:focus,
+[data-theme="dark"] .bg-white textarea:focus {
+  color: #0b3b2c !important;
+  -webkit-text-fill-color: #0b3b2c !important;
+}
+
+#parking-search-input,
+#parking-search-input:focus {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  caret-color: var(--primary) !important;
+}
+
+#sort-by-select,
+#sort-by-select:focus {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+}
+
+[data-theme="light"] #sort-by-select,
+[data-theme="light"] #sort-by-select:focus {
+  color: var(--status-avail-text) !important;
+  -webkit-text-fill-color: var(--status-avail-text) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-placeholder) !important;
+  -webkit-text-fill-color: var(--text-placeholder) !important;
+  opacity: 1 !important;
+}
+
+.bg-white input::placeholder,
+.bg-white textarea::placeholder,
+input.bg-white::placeholder,
+textarea.bg-white::placeholder {
+  color: #94a3b8 !important;
+  -webkit-text-fill-color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .auth-container input::placeholder,
+[data-theme="dark"] .auth-container textarea::placeholder {
+  color: var(--text-placeholder) !important;
+  -webkit-text-fill-color: var(--text-placeholder) !important;
+}
+
+/* Hide native Edge / IE eye reveal icon for password inputs */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+/* Keep browser-autofilled inputs aligned with the active theme (Light & Dark) */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus,
+input:autofill,
+textarea:autofill,
+select:autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-input) inset !important;
+  box-shadow: 0 0 0 1000px var(--bg-input) inset !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  color: var(--text-main) !important;
+  caret-color: var(--primary) !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+[data-theme="dark"] .auth-container input:-webkit-autofill,
+[data-theme="dark"] .auth-container input:-webkit-autofill:hover,
+[data-theme="dark"] .auth-container input:-webkit-autofill:focus,
+[data-theme="dark"] .auth-container input:-webkit-autofill:active,
+[data-theme="dark"] .auth-container input:autofill {
+  color-scheme: dark !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-input) inset !important;
+  box-shadow: 0 0 0 1000px var(--bg-input) inset !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  color: var(--text-main) !important;
+  caret-color: var(--primary) !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+[data-theme="dark"] .bg-white:not(.auth-container) input:-webkit-autofill,
+[data-theme="dark"] .bg-white:not(.auth-container) input:-webkit-autofill:hover,
+[data-theme="dark"] .bg-white:not(.auth-container) input:-webkit-autofill:focus,
+[data-theme="dark"] .bg-white:not(.auth-container) input:autofill {
+  color-scheme: light !important;
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #0b3b2c !important;
+  color: #0b3b2c !important;
+  caret-color: var(--primary) !important;
+}
+
+/* Đổi con trỏ chuột sang dạng click (pointer) cho toàn bộ button */
+button,
+[role="button"],
+input[type="button"],
+input[type="submit"],
+input[type="reset"] {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"][aria-disabled="true"],
+input[type="button"]:disabled,
+input[type="submit"]:disabled {
+  cursor: not-allowed;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Custom scrollbars matching theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-main);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-dim);
+}
+
+.filter-chip-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.filter-chip-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Animations for simulated map & GPS route */
+@keyframes dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes bounceSubtle {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-bounce-subtle {
+  animation: bounceSubtle 2s ease-in-out infinite;
+}
+
+/* P-Bot Mascot Animations */
+@keyframes pbotFloat {
+
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-8px) rotate(1.5deg);
+  }
+}
+
+@keyframes pbotHop {
+
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+
+  30% {
+    transform: translateY(-14px) scale(0.96, 1.05);
+  }
+
+  60% {
+    transform: translateY(2px) scale(1.05, 0.95);
+  }
+}
+
+@keyframes pbotWiggle {
+
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  25% {
+    transform: rotate(-6deg) scale(1.04);
+  }
+
+  75% {
+    transform: rotate(6deg) scale(1.04);
+  }
+}
+
+.animate-pbot-float {
+  animation: pbotFloat 3.2s ease-in-out infinite;
+}
+
+.animate-pbot-hop {
+  animation: pbotHop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-pbot-wiggle {
+  animation: pbotWiggle 0.6s ease-in-out;
+}
+
+@keyframes magnifierBlink {
+  0%, 42%, 100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  58% {
+    opacity: 0.35;
+    transform: scale(0.9) rotate(-10deg);
+    filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.7));
+  }
+  76% {
+    opacity: 1;
+    transform: scale(1.14) rotate(5deg);
+    filter: drop-shadow(0 0 7px rgba(255, 255, 255, 0.9));
+  }
+}
+
+.animate-magnifier-blink {
+  animation: magnifierBlink 2.3s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.btn-ai-optimal {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--tertiary) 55%, var(--primary-hover) 100%);
+  color: var(--on-primary);
+  border: 1px solid var(--border-accent);
+  box-shadow: 0 2px 10px var(--primary-glow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.2s ease;
+}
+
+.btn-ai-optimal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 48%,
+    transparent 75%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.btn-ai-optimal > * {
+  position: relative;
+  z-index: 1;
+}
+
+.btn-ai-optimal:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 18px var(--primary-glow), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.btn-ai-optimal:hover::before {
+  transform: translateX(120%);
+}
+
+.btn-ai-optimal:active {
+  transform: translateY(0) scale(0.97);
+}
+
+@keyframes ownPenaltySlotPulse {
+  0%, 100% {
+    stroke-opacity: 1;
+    stroke-width: 0.48;
+  }
+  50% {
+    stroke-opacity: 0.35;
+    stroke-width: 0.85;
+  }
+}
+
+.slot-own-penalty-pulse {
+  animation: ownPenaltySlotPulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bounce-subtle,
+  .animate-pbot-float,
+  .animate-pbot-hop,
+  .animate-pbot-wiggle,
+  .animate-magnifier-blink,
+  .slot-own-penalty-pulse {
+    animation: none;
+  }
+
+  .btn-ai-optimal,
+  .btn-ai-optimal::before {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   LANDING PAGE BUTTONS:
+   - Type A (.btn-landing-sweep): Nền trắng, hover quét màu xanh lá từ trái qua,
+     khi đưa chuột ra tiếp tục trôi qua bên phải để biến mất.
+   - Type B (.btn-landing-sweep-white): Giữ nền cũ, hover quét màu trắng từ trái qua,
+     khi đưa chuột ra tiếp tục trôi qua bên phải để biến mất.
+   ========================================================================== */
+
+/* Type A: Nền trắng mặc định, hover quét màu xanh lá chủ đạo (#1b5e20) */
+.btn-landing-sweep {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff !important;
+  color: #1b5e20 !important;
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  isolation: isolate;
+  z-index: 1;
+  transition: color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-sweep::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background: linear-gradient(90deg, #1b5e20 0%, #144718 100%);
+  transform: scaleX(0);
+  transform-origin: right;
+  /* Chuột ra: co tiếp về bên phải */
+  transition: transform 0.42s cubic-bezier(0.25, 1, 0.5, 1);
+  z-index: -1;
+  border-radius: inherit;
+}
+
+.btn-landing-sweep:hover::before {
+  transform: scaleX(1);
+  transform-origin: left;
+  /* Chuột vào: quét từ bên trái qua */
+}
+
+.btn-landing-sweep:hover {
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 8px 24px rgba(27, 94, 32, 0.35);
+}
+
+.btn-landing-sweep *,
+.btn-landing-sweep svg {
+  color: inherit;
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-sweep:hover *,
+.btn-landing-sweep:hover svg {
+  color: #ffffff !important;
+}
+
+.btn-landing-sweep:active {
+  transform: scale(0.97);
+}
+
+/* Type B: Giữ nền cũ, hover quét màu TRẮNG từ trái qua phải, chuột ra tiếp tục trôi sang phải */
+.btn-landing-sweep-white {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 1;
+  transition: color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-sweep-white::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background-color: #ffffff;
+  transform: scaleX(0);
+  transform-origin: right;
+  /* Chuột ra: co tiếp về bên phải */
+  transition: transform 0.42s cubic-bezier(0.25, 1, 0.5, 1);
+  z-index: -1;
+  border-radius: inherit;
+}
+
+.btn-landing-sweep-white:hover::before {
+  transform: scaleX(1);
+  transform-origin: left;
+  /* Chuột vào: quét từ bên trái qua */
+}
+
+.btn-landing-sweep-white:hover {
+  color: #1b5e20 !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 24px rgba(255, 255, 255, 0.22);
+}
+
+.btn-landing-sweep-white *,
+.btn-landing-sweep-white svg {
+  color: inherit;
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-sweep-white:hover *,
+.btn-landing-sweep-white:hover svg {
+  color: #1b5e20 !important;
+}
+
+.btn-landing-sweep-white:active {
+  transform: scale(0.97);
+}
+
+/* Type C: Nền xanh lá chủ đạo mặc định, hover quét màu TRẮNG từ trái qua phải, không viền, tràn đều 100% */
+.btn-landing-green-sweep-white {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #1b5e20 0%, #144718 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(27, 94, 32, 0.25);
+  isolation: isolate;
+  z-index: 1;
+  transition: color 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-green-sweep-white::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background-color: #ffffff;
+  transform: scaleX(0);
+  transform-origin: right;
+  /* Chuột ra: co tiếp về bên phải */
+  transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.3, 1);
+  z-index: -1;
+  border-radius: inherit;
+}
+
+.btn-landing-green-sweep-white:hover::before,
+.btn-landing-green-sweep-white.is-auto-hovering::before {
+  transform: scaleX(1);
+  transform-origin: left;
+  /* Chuột vào: quét từ bên trái qua */
+}
+
+.btn-landing-green-sweep-white:hover,
+.btn-landing-green-sweep-white.is-auto-hovering {
+  color: #1b5e20 !important;
+  border: none !important;
+  box-shadow: 0 8px 24px rgba(27, 94, 32, 0.35);
+  transform: translateY(-2px) scale(1.03);
+}
+
+.btn-landing-green-sweep-white *,
+.btn-landing-green-sweep-white svg {
+  color: inherit;
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-landing-green-sweep-white:hover *,
+.btn-landing-green-sweep-white:hover svg,
+.btn-landing-green-sweep-white.is-auto-hovering *,
+.btn-landing-green-sweep-white.is-auto-hovering svg {
+  color: #1b5e20 !important;
+}
+
+.btn-landing-green-sweep-white.is-auto-hovering .btn-arrow-icon {
+  transform: translateX(4px);
+}
+
+.btn-landing-green-sweep-white:active {
+  transform: scale(0.97);
+}
+/* Match booking checkout, where the order total replaces mobile site navigation. */
+[data-monthly-checkout] ~ [data-bottom-navigation] {
+  display: none;
+}
+
+/* Facebook-style solid filled active icons in BottomNavigationBar with crisp surface-colored inner details */
+[data-bottom-navigation] [data-tab-id="find"][data-active="true"] svg circle {
+  fill: currentColor;
+  fill-opacity: 1;
+}
+
+[data-bottom-navigation] [data-tab-id="find"][data-active="true"] svg path {
+  fill: var(--bg-surface);
+  stroke: var(--bg-surface);
+  stroke-width: 1.8;
+}
+
+[data-bottom-navigation] [data-tab-id="subscriptions"][data-active="true"] svg rect,
+[data-bottom-navigation] [data-tab-id="reservations"][data-active="true"] svg rect {
+  fill: currentColor;
+  fill-opacity: 1;
+}
+
+[data-bottom-navigation] [data-tab-id="subscriptions"][data-active="true"] svg path:nth-of-type(3),
+[data-bottom-navigation] [data-tab-id="subscriptions"][data-active="true"] svg path:nth-of-type(4),
+[data-bottom-navigation] [data-tab-id="reservations"][data-active="true"] svg path:nth-of-type(3),
+[data-bottom-navigation] [data-tab-id="reservations"][data-active="true"] svg path:nth-of-type(4) {
+  fill: none;
+  stroke: var(--bg-surface);
+  stroke-width: 2.2;
+}
+
+[data-bottom-navigation] [data-tab-id="vehicles"][data-active="true"] svg circle {
+  fill: var(--bg-surface);
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+
+[data-bottom-navigation] [data-tab-id="map"][data-active="true"] svg path:nth-of-type(2),
+[data-bottom-navigation] [data-tab-id="map"][data-active="true"] svg path:nth-of-type(3) {
+  fill: none;
+  stroke: var(--bg-surface);
+  stroke-width: 1.9;
+}
+
+[data-bottom-navigation] [data-tab-id="requests"][data-active="true"] svg path:nth-of-type(n+2) {
+  fill: none;
+  stroke: var(--bg-surface);
+  stroke-width: 2;
+}
+
+[data-bottom-navigation] [data-tab-id="shifts"][data-active="true"] svg path:nth-of-type(4) {
+  stroke: var(--bg-surface);
+}
+
+[data-bottom-navigation] [data-tab-id="shifts"][data-active="true"] svg circle {
+  fill: var(--bg-surface);
+  fill-opacity: 0.78;
+}
+
+[data-bottom-navigation] [data-tab-id="history"][data-active="true"] svg path,
+[data-bottom-navigation] [data-tab-id="checkin"][data-active="true"] svg path {
+  fill: none;
+}
