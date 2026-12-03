@@ -13,8 +13,6 @@ import {
   Save,
   Search,
   ShieldAlert,
-  Sliders,
-  Wrench,
   X,
   Zap,
 } from 'lucide-react';
@@ -23,8 +21,9 @@ import type { LayoutGridSpot } from '@/domain/entities';
 import { resolveSpotOccupancy, resolveSpotOperationalState } from './lotSpotMapper';
 
 export interface SpotInspectorPanelProps {
-  inspectorTab: 'single' | 'batch';
-  onChangeTab: (tab: 'single' | 'batch') => void;
+  showGroupTools: boolean;
+  addToSelection: boolean;
+  onToggleAdd: () => void;
   spots: LayoutGridSpot[];
   selectedSpot: LayoutGridSpot | null;
   activeFloorName: string;
@@ -33,7 +32,7 @@ export interface SpotInspectorPanelProps {
   // Single edit
   hasUnsavedSingleChanges: boolean;
   onUpdateSelectedSpot: (updates: Partial<LayoutGridSpot>) => void;
-  onUpdateLotState: (newState: 'available' | 'maintenance' | 'unavailable') => void;
+  onUpdateLotState: (newState: 'available' | 'unavailable') => void;
   onSimulateSafetySwitchRelease: () => void;
   onRevertSingleSpot: () => void;
   onSaveSingleSpot: () => void;
@@ -45,13 +44,12 @@ export interface SpotInspectorPanelProps {
   onChangeBatchSearchQuery: (q: string) => void;
   batchVehicleType: LayoutGridSpot['type'] | 'keep';
   onChangeBatchVehicleType: React.Dispatch<React.SetStateAction<LayoutGridSpot['type'] | 'keep'>>;
-  batchLotState: 'available' | 'maintenance' | 'unavailable' | 'keep';
+  batchLotState: 'available' | 'unavailable' | 'keep';
   onChangeBatchLotState: React.Dispatch<
-    React.SetStateAction<'available' | 'maintenance' | 'unavailable' | 'keep'>
+    React.SetStateAction<'available' | 'unavailable' | 'keep'>
   >;
-  batchPenaltySlot?: 'keep' | 'penalty' | 'normal';
-  onChangeBatchPenaltySlot?: React.Dispatch<React.SetStateAction<'keep' | 'penalty' | 'normal'>>;
   hasUnsavedBatchChanges: boolean;
+  failedSlots?: Array<{ id: string; code: string; reason: string }>;
   onSelectAllFloorSpots: () => void;
   onRevertBatchChanges: () => void;
   onApplyBatchEdit: () => void;
@@ -74,8 +72,9 @@ const inputClass =
 
 /** Bảng thanh tra & chỉnh sửa chi tiết ô đỗ (đơn lẻ hoặc hàng loạt) bên cạnh sơ đồ mặt bằng. */
 export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
-  inspectorTab,
-  onChangeTab,
+  showGroupTools,
+  addToSelection,
+  onToggleAdd,
   spots,
   selectedSpot,
   activeFloorName,
@@ -94,9 +93,8 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
   onChangeBatchVehicleType,
   batchLotState,
   onChangeBatchLotState,
-  batchPenaltySlot = 'keep',
-  onChangeBatchPenaltySlot,
   hasUnsavedBatchChanges,
+  failedSlots = [],
   onSelectAllFloorSpots,
   onRevertBatchChanges,
   onApplyBatchEdit,
@@ -105,6 +103,19 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
   const matchedSpots = normalizedSearchQuery
     ? spots.filter((s) => s.code.toLowerCase().includes(normalizedSearchQuery))
     : spots;
+
+  const selectedGroup = spots.filter((spot) => batchSelectedSpotIds.includes(spot.id));
+  const sharedType = selectedGroup.every((spot) => spot.type === selectedGroup[0]?.type)
+    ? VEHICLE_TYPE_OPTIONS.find((option) => option.value === selectedGroup[0]?.type)?.label
+    : 'Nhiều giá trị';
+  const groupStates = new Set(
+    selectedGroup.map((spot) => {
+      const state = spot.pendingState ?? resolveSpotOperationalState(spot);
+      return state === 'maintenance' ? 'unavailable' : state;
+    })
+  );
+  const sharedState = groupStates.size > 1 ? 'Nhiều giá trị'
+    : groupStates.has('unavailable') ? 'Vô hiệu' : 'Hoạt động';
 
   const zoneCodes = Array.from(
     new Set(spots.map((s) => (s.zoneCode || '').trim()).filter(Boolean))
@@ -129,51 +140,37 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
 
   return (
     <Card className="p-4 sm:p-5 flex flex-col gap-4 lg:sticky lg:top-20 slot-status-palette">
-      {/* Mode Switcher */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)]">
-        <button
-          type="button"
-          onClick={() => onChangeTab('single')}
-          className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-            inspectorTab === 'single'
-              ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs border border-[var(--border-accent)]'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)] border border-transparent'
-          }`}
-        >
-          <Sliders size={14} aria-hidden="true" />
-          <span className="truncate">Chi tiết ô đỗ</span>
-        </button>
-
-        <button
-          type="button"
-          aria-label="Batch Edit"
-          onClick={() => onChangeTab('batch')}
-          className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-            inspectorTab === 'batch'
-              ? 'bg-[var(--bg-surface)] text-[var(--primary)] shadow-xs border border-[var(--border-accent)]'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)] border border-transparent'
-          }`}
-        >
-          <Layers size={14} aria-hidden="true" />
-          <span className="truncate">Chỉnh sửa nhiều ô</span>
-          {batchSelectedSpotIds.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-[var(--primary)] text-[var(--on-primary)]">
-              {batchSelectedSpotIds.length}
-            </span>
-          )}
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-bold text-[var(--text-main)]">Đã chọn {batchSelectedSpotIds.length} ô</span>
+        <div className="flex gap-3">
+          <button type="button" aria-pressed={addToSelection} disabled={readOnly} onClick={onToggleAdd}
+            className="rounded-lg border border-[var(--border-main)] px-2.5 py-1.5 font-semibold aria-pressed:bg-[var(--primary-soft)]">
+            Thêm ô
+          </button>
+          <button type="button" disabled={readOnly || !batchSelectedSpotIds.length}
+            onClick={() => onChangeBatchSelectedIds([])}
+            className="px-2 font-semibold text-[var(--text-muted)] disabled:opacity-50">
+            Bỏ chọn
+          </button>
+        </div>
       </div>
 
-      {inspectorTab === 'batch' ? (
+      {showGroupTools ? (
         /* ── BATCH EDIT MODE ── */
         <div className="space-y-4 text-xs flex flex-col">
+          {selectedGroup.length > 1 && (
+            <dl className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-main)] p-2">
+              <div><dt className="text-[var(--text-muted)]">Loại ô</dt><dd>{sharedType}</dd></div>
+              <div><dt className="text-[var(--text-muted)]">Trạng thái vận hành</dt><dd>{sharedState}</dd></div>
+            </dl>
+          )}
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-main)]">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-[var(--primary-soft)] border border-[var(--border-accent)] text-[var(--primary)] flex items-center justify-center shrink-0">
                 <Layers size={15} aria-hidden="true" />
               </div>
               <div>
-                <h3 className="font-bold text-sm text-[var(--text-main)]">Chỉnh sửa hàng loạt</h3>
+                <h3 className="font-bold text-sm text-[var(--text-main)]">Chỉnh sửa ô đã chọn</h3>
                 <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
                   {batchSelectedSpotIds.length} vị trí trên sơ đồ
                 </p>
@@ -413,7 +410,7 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
                 <span className="text-[11px] text-[var(--text-muted)] italic">Giữ nguyên</span>
               )}
             </div>
-            <div className="p-1 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] grid grid-cols-3 gap-1">
+            <div className="p-1 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] grid grid-cols-2 gap-1">
               <button
                 type="button"
                 disabled={readOnly}
@@ -426,19 +423,6 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
               >
                 <span className="w-2 h-2 rounded-full bg-[var(--status-avail)] shrink-0" />
                 <span className="truncate">Sẵn sàng</span>
-              </button>
-              <button
-                type="button"
-                disabled={readOnly}
-                onClick={() => onChangeBatchLotState((prev) => (prev === 'maintenance' ? 'keep' : 'maintenance'))}
-                className={`py-2 px-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                  batchLotState === 'maintenance'
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs border border-[var(--border-strong)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
-                }`}
-              >
-                <span className="w-2 h-2 rounded-full bg-[var(--status-maint)] shrink-0" />
-                <span className="truncate">Bảo trì</span>
               </button>
               <button
                 type="button"
@@ -456,53 +440,49 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
             </div>
           </div>
 
-          {/* Batch Penalty Slot */}
-          {onChangeBatchPenaltySlot && (
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="font-bold text-[var(--text-main)]">Ô đỗ phạt áp dụng</span>
-                {batchPenaltySlot !== 'keep' ? (
-                  <button
-                    type="button"
-                    onClick={() => onChangeBatchPenaltySlot('keep')}
-                    className="text-[11px] text-[var(--primary)] hover:underline font-semibold cursor-pointer"
-                  >
-                    Giữ nguyên
-                  </button>
-                ) : (
-                  <span className="text-[11px] text-[var(--text-muted)] italic">Giữ nguyên</span>
-                )}
-              </div>
-              <div className="p-1 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  disabled={readOnly}
-                  onClick={() => onChangeBatchPenaltySlot((prev) => (prev === 'penalty' ? 'keep' : 'penalty'))}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer border disabled:opacity-50 ${
-                    batchPenaltySlot === 'penalty'
-                      ? 'bg-[var(--bg-surface)] border-[var(--status-penalty)] text-[var(--status-penalty-text)] shadow-xs'
-                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
-                  }`}
-                >
-                  <span className="truncate">Đặt làm ô phạt</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={readOnly}
-                  onClick={() => onChangeBatchPenaltySlot((prev) => (prev === 'normal' ? 'keep' : 'normal'))}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer border disabled:opacity-50 ${
-                    batchPenaltySlot === 'normal'
-                      ? 'bg-[var(--bg-surface)] border-[var(--primary)] text-[var(--text-main)] shadow-xs'
-                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
-                  }`}
-                >
-                  <span className="truncate">Bỏ ô phạt</span>
-                </button>
-              </div>
-            </div>
-          )}
-
           <div className="pt-3 space-y-2.5 border-t border-[var(--border-main)]">
+            {batchLotState !== 'keep' && (() => {
+              const busySpots = selectedGroup.filter((spot) => resolveSpotOccupancy(spot) !== 'free');
+              if (busySpots.length === 0) return null;
+              return (
+                <div
+                  data-testid="batch-ineligible-preview"
+                  className="p-2.5 rounded-xl bg-[var(--warning-card-bg)] border border-[var(--warning-card-border)] text-[var(--warning-card-text)] text-[11px] space-y-1"
+                >
+                  <div className="font-bold text-[var(--warning-card-title)] flex items-center gap-1.5">
+                    <ShieldAlert size={13} className="shrink-0" aria-hidden="true" />
+                    <span>
+                      {batchLotState === 'available'
+                        ? `${busySpots.length} ô đang có xe/đặt chỗ sẽ giữ nguyên lượt hiện tại:`
+                        : `${busySpots.length} ô đang có xe/đặt chỗ sẽ chờ khóa (Khóa an toàn):`}
+                    </span>
+                  </div>
+                  <div className="font-semibold tabular-nums">
+                    {busySpots.map((s) => s.code).join(', ')}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {failedSlots.length > 0 && (
+              <div
+                role="alert"
+                data-testid="batch-failed-slots"
+                className="p-2.5 rounded-xl bg-[var(--status-error-bg)] border border-[var(--status-error-border)] text-[var(--danger-text)] text-[11px] space-y-1.5"
+              >
+                <div className="font-bold">
+                  {failedSlots.length} ô lưu thất bại (đã giữ lại trong lựa chọn để thử lại):
+                </div>
+                <ul className="space-y-0.5 list-disc pl-4">
+                  {failedSlots.map((item) => (
+                    <li key={item.id} className="tabular-nums">
+                      <strong>{item.code}</strong>: {item.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {hasUnsavedBatchChanges && (
               <div className="p-2.5 rounded-xl bg-[var(--warning-card-bg)] border border-[var(--warning-card-border)] text-[var(--warning-card-text)] text-xs font-semibold flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -634,30 +614,6 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
             </div>
           </div>
 
-          {/* Penalty Slot Toggle */}
-          <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] cursor-pointer select-none">
-            <input
-              type="checkbox"
-              disabled={readOnly}
-              checked={Boolean(selectedSpot.isPenaltySlot)}
-              onChange={(e) => onUpdateSelectedSpot({ isPenaltySlot: e.target.checked })}
-              className="mt-0.5 h-4 w-4 rounded border-[var(--border-main)] accent-[var(--status-penalty)] disabled:opacity-50"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">
-                <span>Ô đỗ dành cho xe bị phạt (Penalty Slot)</span>
-                {selectedSpot.isPenaltyZone && !selectedSpot.isPenaltySlot && (
-                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[var(--bg-surface)] border border-[var(--status-penalty)] text-[var(--status-penalty-text)]">
-                    Theo Khu phạt
-                  </span>
-                )}
-              </div>
-              <div className="text-[11px] text-[var(--text-muted)] leading-snug mt-0.5">
-                Chỉ dùng chứa xe đậu sai vị trí sau khi nhân viên di dời; không cấp phát cho khách thường hoặc đặt trước.
-              </div>
-            </div>
-          </label>
-
           {/* Operational Mode */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -665,12 +621,12 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
               {selectedSpot.pendingState && (
                 <span className="text-[10px] font-bold text-[var(--warning-card-title)] bg-[var(--warning-card-bg)] border border-[var(--warning-card-border)] px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                   <ShieldAlert size={11} aria-hidden="true" />
-                  <span>Khóa an toàn</span>
+                  <span>Khóa an toàn → Vô hiệu</span>
                 </span>
               )}
             </div>
 
-            <div className="p-1 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] grid grid-cols-3 gap-1">
+            <div className="p-1 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-main)] grid grid-cols-2 gap-1">
               <button
                 type="button"
                 disabled={readOnly}
@@ -688,33 +644,16 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
               <button
                 type="button"
                 disabled={readOnly}
-                onClick={() => onUpdateLotState('maintenance')}
-                className={`py-2 px-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                  singleOpState === 'maintenance' || selectedSpot.pendingState === 'maintenance'
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs border border-[var(--border-strong)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
-                }`}
-              >
-                <span className="w-2 h-2 rounded-full bg-[var(--status-maint)] shrink-0" />
-                <span className="truncate">Bảo trì</span>
-                {selectedSpot.pendingState === 'maintenance' && (
-                  <Clock size={11} className="text-[var(--status-res-text)] shrink-0" aria-hidden="true" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={readOnly}
                 onClick={() => onUpdateLotState('unavailable')}
                 className={`py-2 px-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                  singleOpState === 'unavailable' || selectedSpot.pendingState === 'unavailable'
+                  singleOpState === 'unavailable' || Boolean(selectedSpot.pendingState)
                     ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs border border-[var(--border-strong)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]/50'
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-[var(--status-unavail)] shrink-0" />
                 <span className="truncate">Vô hiệu</span>
-                {selectedSpot.pendingState === 'unavailable' && (
+                {selectedSpot.pendingState && (
                   <Clock size={11} className="text-[var(--status-res-text)] shrink-0" aria-hidden="true" />
                 )}
               </button>
@@ -728,7 +667,7 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
                 </div>
                 <p className="text-[11px] leading-relaxed text-[var(--warning-card-text)]">
                   Ô đỗ hiện đang <strong>{singleOccupancy === 'occupied' ? 'Có xe đỗ' : 'Đã đặt chỗ'}</strong> nên tiếp tục phục vụ lượt hiện tại. Khi trả về <strong>Trống</strong>, hệ thống tự động chuyển sang{' '}
-                  <strong>{selectedSpot.pendingState === 'maintenance' ? 'Bảo trì' : 'Vô hiệu'}</strong>.
+                  <strong>Vô hiệu</strong>.
                 </p>
                 <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--warning-card-border)]">
                   <button
@@ -752,27 +691,18 @@ export const SpotInspectorPanel: React.FC<SpotInspectorPanelProps> = ({
               </div>
             ) : (
               <div className="mt-2 p-2.5 rounded-xl bg-[var(--bg-surface-2)]/70 border border-[var(--border-subtle)] text-[11px] leading-relaxed">
-                {singleOpState === 'available' && (
+                {singleOpState === 'available' ? (
                   <div className="flex items-start gap-2 text-[var(--status-avail-text)]">
                     <CheckCircle2 size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
                       <strong>Sẵn sàng:</strong> Ô đỗ đang mở, khách hàng có thể đặt chỗ và đỗ xe.
                     </span>
                   </div>
-                )}
-                {singleOpState === 'maintenance' && (
-                  <div className="flex items-start gap-2 text-[var(--status-res-text)]">
-                    <Wrench size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>
-                      <strong>Bảo trì:</strong> Chặn người dùng sử dụng ô đỗ này, vẫn hiển thị trên sơ đồ bãi đỗ.
-                    </span>
-                  </div>
-                )}
-                {singleOpState === 'unavailable' && (
+                ) : (
                   <div className="flex items-start gap-2 text-[var(--text-muted)]">
                     <EyeOff size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                      <strong>Vô hiệu:</strong> Hiển thị màu xám trên sơ đồ quản trị và ẩn hoàn toàn trên sơ đồ của khách hàng.
+                      <strong>Vô hiệu:</strong> Hiển thị màu xám sọc chéo. Khách không thể đặt hoặc được cấp ô này.
                     </span>
                   </div>
                 )}

@@ -129,7 +129,6 @@ export const ZoneFormModal: React.FC<{
   const [zoneCode, setZoneCode] = useState(zone?.zoneCode ?? '');
   const [zoneName, setZoneName] = useState(zone?.zoneName ?? '');
   const [description, setDescription] = useState(zone?.description ?? '');
-  const [isPenaltyZone, setIsPenaltyZone] = useState(Boolean(zone?.isPenaltyZone));
   const { saving, serverError, fieldErrors, run } = useSubmit();
 
   const submit = (e: React.FormEvent) => {
@@ -142,7 +141,7 @@ export const ZoneFormModal: React.FC<{
     else if (zoneName.trim().length > 100) errors.zoneName = 'Tên khu tối đa 100 ký tự.';
     if (description.trim().length > 255) errors.description = 'Mô tả tối đa 255 ký tự.';
 
-    run(errors, () => onSubmit({ zoneCode, zoneName, description, isPenaltyZone }), 'Không lưu được khu.');
+    run(errors, () => onSubmit({ zoneCode, zoneName, description, ...(zone ? {} : { isPenaltyZone: false }) }), 'Không lưu được khu.');
   };
 
   return (
@@ -168,20 +167,7 @@ export const ZoneFormModal: React.FC<{
         <Field label="Mô tả" htmlFor="zone-description" error={fieldErrors.description}>
           <TextInput id="zone-description" value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
-        <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
-          <input
-            type="checkbox"
-            checked={isPenaltyZone}
-            onChange={(e) => setIsPenaltyZone(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-[var(--border-main)] accent-[var(--primary)]"
-          />
-          <span className="text-sm leading-snug">
-            <span className="font-semibold text-[var(--text-main)]">Khu vực phạt (Penalty Zone)</span>
-            <span className="block text-xs text-[var(--text-muted)]">
-              Chỉ dùng chứa xe đậu sai vị trí sau khi nhân viên di dời; không cấp phát cho khách thường hoặc đặt trước.
-            </span>
-          </span>
-        </label>
+
       </form>
     </Modal>
   );

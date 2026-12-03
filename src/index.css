@@ -200,6 +200,8 @@
   --slot-res-text: #FEF3C7;
   --slot-maint-text: #334155;
   --slot-unavail-fill: #475569;
+  --slot-unavail-stripe: #6b7280;
+  --slot-hover-stroke: #e2e8f0;
   --slot-unavail-text: #F8FAFC;
   --slot-unavail-stroke: #94A3B8;
   --slot-penalty-text: #F5F3FF;
@@ -299,6 +301,8 @@
   --slot-res-text: #78350F;
   --slot-maint-text: #334155;
   --slot-unavail-fill: #475569;
+  --slot-unavail-stripe: #94a3b8;
+  --slot-hover-stroke: #334155;
   --slot-unavail-text: #F8FAFC;
   --slot-unavail-stroke: #94A3B8;
   --slot-penalty-text: #4C1D95;
@@ -1024,4 +1028,8 @@ html {
 [data-bottom-navigation] [data-tab-id="history"][data-active="true"] svg path,
 [data-bottom-navigation] [data-tab-id="checkin"][data-active="true"] svg path {
   fill: none;
+}
+
+.slot-unavailable-swatch {
+  background: repeating-linear-gradient(135deg, var(--slot-unavail-fill) 0 4px, var(--slot-unavail-stripe) 4px 6px);
 }

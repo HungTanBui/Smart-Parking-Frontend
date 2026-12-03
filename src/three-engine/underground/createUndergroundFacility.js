@@ -14,6 +14,8 @@ import { UndergroundLightingSystem } from './systems/UndergroundLightingSystem.j
 import { UndergroundViewSystem } from './systems/UndergroundViewSystem.js';
 import { BasementFloorNavigator } from './ui/BasementFloorNavigator.js';
 import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 
 /**
  * createUndergroundFacility - Standalone factory for SPACEIN Tower Underground Facility (Basement B1/B2)
@@ -59,7 +61,8 @@ export function createUndergroundFacility(initialContainer = null, initialOption
       container.classList.add('pb3d-root');
 
       // 1. Khởi tạo SceneManager
-      sceneManager = new SceneManager(container);
+      const lotId = options.lotId || 'lot-underground';
+      sceneManager = new SceneManager(container, { lotId });
       facility.sceneManager = sceneManager;
       const { scene, camera } = sceneManager;
       const controls = sceneManager.cameraController.getControls();
@@ -154,7 +157,6 @@ export function createUndergroundFacility(initialContainer = null, initialOption
       hotspotModal = new HotspotModal(UNDERGROUND_CONFIG.hotspots, container);
 
       // 10. Đồng bộ trạng thái ô đỗ trực tiếp từ Database API
-      const lotId = options.lotId || 'lot-underground';
       ParkingSpotService.getSlots(null, lotId)
         .then((apiSlots) => {
           if (!apiSlots || !apiSlots.length) return;
@@ -196,6 +198,39 @@ export function createUndergroundFacility(initialContainer = null, initialOption
         ownParkedSlotCodes = Array.isArray(codes) ? codes : [];
         slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
       });
+
+      // Đồng bộ thời gian thực qua SignalR cho bãi ngầm
+      const unsubSignalR = SignalRService.onSlotStatusChanged((updatedSlot) => {
+        if (!updatedSlot || !isSlotEventForLot(updatedSlot, lotId)) return;
+        const slotCode = updatedSlot.slotCode || updatedSlot.id;
+        const slot = slots.find((s) => s.id === slotCode || s.code === slotCode);
+        if (!slot) return;
+
+        const statusStr = normalizeSlotStatus(updatedSlot.status);
+        slot.status = statusStr;
+        if (updatedSlot.isPenaltySlot !== undefined || updatedSlot.isPenaltyZone !== undefined) {
+          slot.isPenaltySlot = Boolean(updatedSlot.isPenaltySlot || updatedSlot.isPenaltyZone);
+          slot.isPenaltyZone = Boolean(updatedSlot.isPenaltyZone);
+          slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
+        }
+        slotBuilder.updateSlotColor(slot.padMesh, slot.instanceId, statusStr, slot);
+        if (statusStr === 'occupied') {
+          slot.vehicle = {
+            type: 'sedan',
+            color: '#f5f5f5',
+            plate: updatedSlot.currentPlateNumber || '',
+            parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+          };
+          carSets[slot.floorIndex]?.setParked(slot.id, true);
+        } else {
+          slot.vehicle = null;
+          carSets[slot.floorIndex]?.setParked(slot.id, false);
+        }
+        if (raycastSystem?.selectedSlot && raycastSystem.selectedSlot.id === slot.id) {
+          raycastSystem.selectedSlot.status = statusStr;
+        }
+      });
+      unsubs.push(unsubSignalR);
 
       // 11. Event routing
       listen('ui:isolate-floor', (floorIndex) => view.isolateFloor(floorIndex));

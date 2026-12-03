@@ -46,13 +46,13 @@ describe('DiagonalParkingSVGMap (Lot D)', () => {
       { slotCode: 'A02', status: 'Available', currentPlateNumber: null },
     ]);
 
-    const { container, unmount } = render(<DiagonalParkingSVGMap lotId="lot-diagonal" />);
+    const { container, unmount } = render(<DiagonalParkingSVGMap lotId="lot-diagonal" isStaff />);
     expect(container.querySelectorAll('[data-parking-slot="true"]')).toHaveLength(144);
     expect(screen.getByText('GARAGE')).toBeInTheDocument();
     expect(screen.getByText('CỔNG VÀO')).toBeInTheDocument();
     expect(screen.getByText('CỔNG RA')).toBeInTheDocument();
 
-    // Occupied slot A01 renders top-down car group and plate in title
+    // Occupied slot A01 renders top-down car group and plate in title for staff
     await waitFor(() => {
       const a01 = container.querySelector('[data-slot-id="A01"]')!;
       expect(a01.querySelector('title')?.textContent).toContain('51H-123.45');
@@ -69,7 +69,7 @@ describe('DiagonalParkingSVGMap (Lot D)', () => {
   it('handles slot selection, keyboard Enter/Space, hover/leave, SignalR updates, and clear selection', async () => {
     const onSlotSelect = vi.fn();
     const { container } = render(
-      <DiagonalParkingSVGMap lotId="lot-diagonal" onSlotSelect={onSlotSelect} />
+      <DiagonalParkingSVGMap lotId="lot-diagonal" isStaff onSlotSelect={onSlotSelect} />
     );
 
     // Foreign lot SignalR ignored; matching lot updates slot B01 to occupied with plate

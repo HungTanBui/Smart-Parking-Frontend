@@ -117,7 +117,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
   const availableSlots = facilityInfo?.availableSlots ?? 0;
   const occupiedSlots = facilityInfo?.occupiedSlots ?? 0;
   const reservedSlots = facilityInfo?.reservedSlots ?? 0;
-  const maintenanceSlots = facilityInfo?.maintenanceSlots ?? 0;
+  const maintenanceSlots = (facilityInfo?.maintenanceSlots ?? 0) + (facilityInfo?.unavailableSlots ?? 0);
   const totalFloors = facilityInfo?.totalFloors ?? 0;
   const width = facilityInfo?.width ?? 0;
   const depth = facilityInfo?.depth ?? 0;
@@ -438,7 +438,7 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                   <div style={{ width: `${availPercent}%` }} className="bg-[var(--status-avail)] h-full" title={`Còn trống: ${availableSlots}`} />
                   <div style={{ width: `${occPercent}%` }} className="bg-[var(--status-occ)] h-full" title={`Đang đỗ: ${occupiedSlots}`} />
                   <div style={{ width: `${resPercent}%` }} className="bg-[var(--status-res)] h-full" title={`Đã đặt trước: ${reservedSlots}`} />
-                  <div style={{ width: `${maintPercent}%` }} className="bg-[var(--status-maint)] h-full" title={`Bảo trì: ${maintenanceSlots}`} />
+                  <div style={{ width: `${maintPercent}%` }} className="bg-[var(--status-unavail)] h-full" title={`Vô hiệu: ${maintenanceSlots}`} />
                 </div>
 
                 {/* 4 trạng thái nhỏ gọn */}
@@ -466,8 +466,8 @@ export const LotDetailSidebar: React.FC<LotDetailSidebarProps> = ({
                   </div>
                   <div className="flex items-center justify-between text-[var(--text-muted)]">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[var(--status-maint)] shrink-0" />
-                      Bảo trì:
+                      <span className="w-2 h-2 rounded-full slot-unavailable-swatch shrink-0" />
+                      Vô hiệu:
                     </span>
                     <span className="font-bold text-[var(--text-main)]">{maintenanceSlots}</span>
                   </div>

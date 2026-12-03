@@ -16,6 +16,7 @@ import { SlotModal } from '../building/ui/SlotModal.js';
 import { HotspotModal } from '../building/ui/HotspotModal.js';
 import { ParkingSpotService, STATUS_ENUM_TO_STRING, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 
 /**
  * createOutdoorFacility - Standalone factory for Outdoor Solar Campus Facility
@@ -63,7 +64,8 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       container.classList.add('pb3d-root');
 
       // 1. Initialize SceneManager
-      sceneManager = new SceneManager(container);
+      const lotId = options.lotId || 'lot-outdoor';
+      sceneManager = new SceneManager(container, { lotId });
       facility.sceneManager = sceneManager;
       const scene = sceneManager.scene;
       const camera = sceneManager.camera;
@@ -124,7 +126,6 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
       hotspotModal = new HotspotModal(OUTDOOR_LOT_CONFIG.hotspots, container);
 
       // 8. Đồng bộ trạng thái ô đỗ trực tiếp từ Database
-      const lotId = options.lotId || 'lot-outdoor';
       ParkingSpotService.getSlots(null, lotId)
         .then((apiSlots) => {
           if (!apiSlots || !apiSlots.length) return;
@@ -165,7 +166,9 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
 
       // 9. Lắng nghe cập nhật thời gian thực từ SignalR
       const unsubSignalR = SignalRService.onSlotStatusChanged((updatedSlot) => {
-        const slot = slots.find((s) => s.id === updatedSlot.slotCode);
+        if (!updatedSlot || !isSlotEventForLot(updatedSlot, lotId)) return;
+        const slotCode = updatedSlot.slotCode || updatedSlot.id;
+        const slot = slots.find((s) => s.id === slotCode || s.code === slotCode);
         if (slot) {
           const statusStr = normalizeSlotStatus(updatedSlot.status);
           slot.status = statusStr;
@@ -182,8 +185,10 @@ export function createOutdoorFacility(initialContainer = null, initialOptions = 
               plate: updatedSlot.currentPlateNumber || '',
               parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
             };
+            setVehicleParked?.(slot.id, true, slot.vehicle);
           } else {
             slot.vehicle = null;
+            setVehicleParked?.(slot.id, false);
           }
           if (raycastSystem?.selectedSlot && raycastSystem.selectedSlot.id === slot.id) {
             raycastSystem.selectedSlot.status = statusStr;

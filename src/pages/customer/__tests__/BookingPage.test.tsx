@@ -443,8 +443,8 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
 
     // Vehicles loaded and split into categories
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Xe điện EV/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Xe tiêu chuẩn/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xe điện \(1\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xe xăng \(1\)/i })).toBeInTheDocument();
       expect(screen.getAllByText('51H-888.88').length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText('51K-999.99').length).toBeGreaterThanOrEqual(1);
     });
@@ -1433,7 +1433,7 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
       });
     });
 
-    it('includes Hybrid in both Standard and EV filter tabs without duplicating in All tab', async () => {
+    it('separates Gas, Electric, and Hybrid into dedicated groups and filter tabs without duplicating in All tab', async () => {
       render(
         <MemoryRouter initialEntries={['/booking?lotId=bai-xe-nguyen-hue&slotType=standard&slotCode=A-01']}>
           <BookingPage />
@@ -1444,21 +1444,26 @@ describe('BookingPage (Traveloka 2-Step Flow: Xem lại & Thanh toán)', () => {
         expect(screen.getByRole('button', { name: /Tất cả \(3\)/i })).toBeInTheDocument();
       });
 
-      // Both gas+hybrid (2) and ev+hybrid (2) include Hybrid
-      expect(screen.getByRole('button', { name: /Xe tiêu chuẩn \(2\)/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Xe điện EV \(2\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xe xăng \(1\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xe điện \(1\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Hybrid \(1\)/i })).toBeInTheDocument();
 
       // In 'All', each vehicle appears only once
       expect(screen.getAllByText('51G-777.77')).toHaveLength(1);
 
-      fireEvent.click(screen.getByRole('button', { name: /Xe tiêu chuẩn \(2\)/i }));
-      expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Xe xăng \(1\)/i }));
       expect(screen.getByText('51H-888.88')).toBeInTheDocument();
+      expect(screen.queryByText('51G-777.77')).not.toBeInTheDocument();
       expect(screen.queryByText('51K-999.99')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /Xe điện EV \(2\)/i }));
-      expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Xe điện \(1\)/i }));
       expect(screen.getByText('51K-999.99')).toBeInTheDocument();
+      expect(screen.queryByText('51G-777.77')).not.toBeInTheDocument();
+      expect(screen.queryByText('51H-888.88')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Hybrid \(1\)/i }));
+      expect(screen.getByText('51G-777.77')).toBeInTheDocument();
+      expect(screen.queryByText('51K-999.99')).not.toBeInTheDocument();
       expect(screen.queryByText('51H-888.88')).not.toBeInTheDocument();
     });
   });

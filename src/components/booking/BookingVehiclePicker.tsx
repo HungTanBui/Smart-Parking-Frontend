@@ -22,11 +22,11 @@ interface BookingVehiclePickerProps {
 export function BookingVehiclePicker({
   vehicles, selectedVehicleId, isLoadingVehicles, selectionDisabled = false, onSelect, onAddVehicle, children,
 }: BookingVehiclePickerProps) {
-  const [vehicleCategoryFilter, setVehicleCategoryFilter] = useState<'all' | 'regular' | 'ev'>('all');
-  const evVehicles = vehicles.filter(isEvVehicle);
-  const hasEvVehicles = evVehicles.length > 0;
-  const regularVehicles = vehicles.filter((vehicle) => !isPureEvVehicle(vehicle));
-  const gasOnlyVehicles = vehicles.filter((vehicle) => !isEvVehicle(vehicle));
+  const [vehicleCategoryFilter, setVehicleCategoryFilter] = useState<'all' | 'gas' | 'ev' | 'hybrid'>('all');
+  const pureEvVehicles = vehicles.filter(isPureEvVehicle);
+  const hybridVehicles = vehicles.filter(isHybridVehicle);
+  const gasOnlyVehicles = vehicles.filter((vehicle) => !isPureEvVehicle(vehicle) && !isHybridVehicle(vehicle));
+  const hasSpecialFuelVehicles = pureEvVehicles.length > 0 || hybridVehicles.length > 0;
 
   const renderVehicleCard = (v: Vehicle) => {
     const isSelected = selectedVehicleId === v.id;
@@ -58,26 +58,26 @@ export function BookingVehiclePicker({
               : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
               }`}
           >
-            {isHybrid ? <Leaf className="size-4 text-emerald-500" /> : isEv ? <Zap className="size-4 text-blue-500" /> : <Car className="size-4" />}
+            {isHybrid ? <Leaf className="size-4" /> : isEv ? <Zap className="size-4" /> : <Car className="size-4" />}
           </div>
           <div className="min-w-0">
-            <div className="font-sans font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+            <div className="font-sans font-bold text-xs sm:text-sm text-[var(--text-main)] truncate">
               {v.licensePlate}
             </div>
             <div className="text-[11px] text-[var(--text-muted)] truncate">
-              {v.brand} {v.model} • {v.color || 'Tiêu chuẩn'}
+              {v.brand} {v.model}{v.color ? ` • ${v.color}` : ''}
             </div>
           </div>
         </div>
 
         <div className="shrink-0 flex items-center gap-1.5 ml-2">
           {isHybrid ? (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/25">
+            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--bg-surface-2)] text-[var(--text-main)] font-semibold border border-[var(--border-main)]">
               Hybrid
             </span>
           ) : isEv ? (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/25">
-              Điện EV
+            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--bg-surface-2)] text-[var(--text-main)] font-semibold border border-[var(--border-main)]">
+              Xe điện
             </span>
           ) : null}
           <div
@@ -147,8 +147,8 @@ export function BookingVehiclePicker({
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Category Filter Tabs when user owns EV vehicles */}
-          {hasEvVehicles && (
+          {/* Category Filter Tabs when user owns Electric or Hybrid vehicles */}
+          {hasSpecialFuelVehicles && (
             <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-main)]/60 pb-3">
               <button
                 type="button"
@@ -162,14 +162,14 @@ export function BookingVehiclePicker({
               </button>
               <button
                 type="button"
-                onClick={() => setVehicleCategoryFilter('regular')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${vehicleCategoryFilter === 'regular'
+                onClick={() => setVehicleCategoryFilter('gas')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${vehicleCategoryFilter === 'gas'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                   : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
               >
                 <Car className="size-3.5" />
-                <span>Xe tiêu chuẩn ({regularVehicles.length})</span>
+                <span>Xe xăng ({gasOnlyVehicles.length})</span>
               </button>
               <button
                 type="button"
@@ -180,22 +180,47 @@ export function BookingVehiclePicker({
                   }`}
               >
                 <Zap className="size-3.5" />
-                <span>Xe điện EV ({evVehicles.length})</span>
+                <span>Xe điện ({pureEvVehicles.length})</span>
               </button>
+              {hybridVehicles.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setVehicleCategoryFilter('hybrid')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${vehicleCategoryFilter === 'hybrid'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                    : 'bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                >
+                  <Leaf className="size-3.5" />
+                  <span>Hybrid ({hybridVehicles.length})</span>
+                </button>
+              )}
             </div>
           )}
 
           {/* Vehicle Cards Grid */}
-          {hasEvVehicles && vehicleCategoryFilter === 'all' ? (
+          {hasSpecialFuelVehicles && vehicleCategoryFilter === 'all' ? (
             <div className="space-y-4">
-              {evVehicles.length > 0 && (
+              {pureEvVehicles.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1.5 uppercase tracking-wide">
-                    <Zap className="size-3.5 text-blue-500" />
-                    <span>Xe điện (EV) &amp; Hybrid</span>
+                  <div className="text-xs font-bold text-[var(--text-muted)] flex items-center gap-1.5 uppercase tracking-wide">
+                    <Zap className="size-3.5" />
+                    <span>Xe điện</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {evVehicles.map(renderVehicleCard)}
+                    {pureEvVehicles.map(renderVehicleCard)}
+                  </div>
+                </div>
+              )}
+
+              {hybridVehicles.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-[var(--text-muted)] flex items-center gap-1.5 uppercase tracking-wide">
+                    <Leaf className="size-3.5" />
+                    <span>Hybrid</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {hybridVehicles.map(renderVehicleCard)}
                   </div>
                 </div>
               )}
@@ -204,7 +229,7 @@ export function BookingVehiclePicker({
                 <div className="space-y-2">
                   <div className="text-xs font-bold text-[var(--text-muted)] flex items-center gap-1.5 uppercase tracking-wide">
                     <Car className="size-3.5" />
-                    <span>Xe xăng (Tiêu chuẩn)</span>
+                    <span>Xe xăng</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {gasOnlyVehicles.map(renderVehicleCard)}
@@ -212,13 +237,17 @@ export function BookingVehiclePicker({
                 </div>
               )}
             </div>
-          ) : hasEvVehicles && vehicleCategoryFilter === 'ev' ? (
+          ) : hasSpecialFuelVehicles && vehicleCategoryFilter === 'ev' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {evVehicles.map(renderVehicleCard)}
+              {pureEvVehicles.map(renderVehicleCard)}
             </div>
-          ) : hasEvVehicles && vehicleCategoryFilter === 'regular' ? (
+          ) : hasSpecialFuelVehicles && vehicleCategoryFilter === 'hybrid' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {regularVehicles.map(renderVehicleCard)}
+              {hybridVehicles.map(renderVehicleCard)}
+            </div>
+          ) : hasSpecialFuelVehicles && vehicleCategoryFilter === 'gas' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {gasOnlyVehicles.map(renderVehicleCard)}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -116,16 +116,8 @@ export const MapLegend: React.FC<MapLegendProps> = ({
             Đã đặt trước
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-maint)]" />
-            Bảo trì
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-unavail)] border border-slate-500/40" />
+            <span className="w-2.5 h-2.5 rounded-full slot-unavailable-swatch border border-[var(--border-strong)]" />
             Vô hiệu
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-penalty)]" />
-            Khu phạt
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0284c7]/20 border border-[#0284c7]" />
@@ -192,22 +184,10 @@ export const MapLegend: React.FC<MapLegendProps> = ({
                 Đã đặt trước
               </span>
             )}
-            {isMaintenance && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--status-maint)]/15 text-[var(--status-maint)] border border-[var(--status-maint)]/30 inline-flex items-center gap-1">
+            {(isMaintenance || isUnavailable) && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--bg-surface-2)] text-[var(--text-muted)] border border-[var(--border-strong)] inline-flex items-center gap-1">
                 <ShieldAlert size={12} />
-                Đang bảo trì
-              </span>
-            )}
-            {isUnavailable && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-black text-white border border-neutral-600 inline-flex items-center gap-1">
-                <ShieldAlert size={12} />
-                Tạm khóa
-              </span>
-            )}
-            {isUnavailable && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30 inline-flex items-center gap-1">
-                <ShieldAlert size={12} />
-                Vô hiệu hóa
+                Vô hiệu
               </span>
             )}
 

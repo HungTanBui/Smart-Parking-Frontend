@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TextureGenerator } from './TextureGenerator.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
@@ -36,6 +37,9 @@ export class SlotBuilder {
     this.straightArrowGeo = this._createStraightArrowGeometry(0.26, 0.98, 0.66, 0.63);
     this.turnLeftArrowGeo = this._createTurnLeftArrowGeometry(1.3, 0.26, 0.66, 0.59);
     this.padMeshes = [];
+    this.unavailablePads = new Map();
+    this.unavailableMaterial = null;
+    this.currentTheme = 'dark';
     this.statusColorsVisible = false;
     this.penaltyOverlayObjects = [];
     this.ownCarHighlightMaterials = [];
@@ -47,7 +51,7 @@ export class SlotBuilder {
   resolveSlotColor(slot, statusOverride) {
     const status = statusOverride ?? slot?.status ?? 'available';
     if (status === 'maintenance' || status === 'unavailable') {
-      return this.colorMap[status] || this.colorMap.maintenance;
+      return this.colorMap.unavailable;
     }
     if (slot?.isPenaltySlot || slot?.isPenaltyZone || status === 'penalty') {
       return this.colorMap.penalty;
@@ -341,9 +345,39 @@ export class SlotBuilder {
     if (padMesh.instanceColor) {
       padMesh.instanceColor.needsUpdate = true;
     }
+    this.setUnavailablePad(padMesh, instanceId, status === 'unavailable' || status === 'maintenance');
+  }
+
+  setUnavailablePad(padMesh, instanceId, unavailable) {
+    const key = `${padMesh.id}:${instanceId}`;
+    const existing = this.unavailablePads.get(key);
+    if (existing) {
+      existing.visible = unavailable;
+      return;
+    }
+    if (!unavailable || !padMesh.parent) return;
+    this.unavailableMaterial ??= new THREE.MeshBasicMaterial({
+      map: TextureGenerator.createUnavailableSlotTexture(this.currentTheme),
+      polygonOffset: true,
+      polygonOffsetFactor: -9,
+      polygonOffsetUnits: -9
+    });
+    const pad = new THREE.Mesh(padMesh.geometry, this.unavailableMaterial);
+    padMesh.getMatrixAt(instanceId, pad.matrix);
+    pad.matrixAutoUpdate = false;
+    pad.raycast = () => {};
+    pad.renderOrder = 2;
+    padMesh.parent.add(pad);
+    this.unavailablePads.set(key, pad);
   }
 
   setTheme(theme) {
+    this.currentTheme = theme === 'light' ? 'light' : 'dark';
+    if (this.unavailableMaterial) {
+      this.unavailableMaterial.map?.dispose?.();
+      this.unavailableMaterial.map = TextureGenerator.createUnavailableSlotTexture(this.currentTheme);
+      this.unavailableMaterial.needsUpdate = true;
+    }
     this.colorMap.penalty.set(theme === 'dark' ? '#a78bfa' : '#7c3aed');
     this.padMeshes.forEach((padMesh) => {
       const floorSlots = padMesh.userData?.floorSlots;
@@ -410,7 +444,10 @@ export class SlotBuilder {
       const floorSlots = padMesh.userData?.floorSlots;
       if (!parent || !Array.isArray(floorSlots)) return;
 
-      const penaltySlots = floorSlots.filter((s) => Boolean(s?.isPenaltySlot || s?.isPenaltyZone));
+      floorSlots.forEach((slot, index) => this.setUnavailablePad(padMesh, index, slot.status === 'unavailable' || slot.status === 'maintenance'));
+      const penaltySlots = floorSlots.filter((s) =>
+        s.status !== 'unavailable' && s.status !== 'maintenance' && Boolean(s.isPenaltySlot || s.isPenaltyZone)
+      );
       if (penaltySlots.length === 0) return;
 
       const [padW, padL] = this._penaltyPadDims || [2.36, 4.8];
@@ -493,6 +530,10 @@ export class SlotBuilder {
 
   dispose() {
     this.disposePenaltyOverlays();
+    for (const pad of this.unavailablePads.values()) pad.removeFromParent();
+    this.unavailablePads.clear();
+    this.unavailableMaterial?.map?.dispose();
+    this.unavailableMaterial?.dispose();
     this.stallFrameGeo?.dispose?.();
     this.straightArrowGeo?.dispose?.();
     this.turnLeftArrowGeo?.dispose?.();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getSlotVisuals } from '../slotVisuals';
+import { formatSlotHoverTitle, getSlotVisuals } from '../slotVisuals';
 
 describe('getSlotVisuals', () => {
   it('returns default visuals for available spot', () => {
@@ -33,9 +33,9 @@ describe('getSlotVisuals', () => {
     expect(res.textColor).toBe('var(--slot-res-text, #78350f)');
 
     const maint = getSlotVisuals({ status: 3 });
-    expect(maint.isMaintenance).toBe(true);
-    expect(maint.fillColor).toBe('var(--status-maint)');
-    expect(maint.textColor).toBe('var(--slot-maint-text, #ffffff)');
+    expect(maint.isUnavailable).toBe(true);
+    expect(maint.fillColor).toBe('var(--slot-unavail-fill, #475569)');
+    expect(maint.textColor).toBe('var(--slot-unavail-text, #f8fafc)');
   });
 
   it('gives priority to liveData status when provided', () => {
@@ -109,7 +109,7 @@ describe('getSlotVisuals', () => {
     expect(visuals.textColor).toBe('var(--slot-unavail-text, #f8fafc)');
   });
 
-  it('handles unavailable state on user lot view with dashed outline only, no background fill, and no hover/selection highlight', () => {
+  it('handles unavailable state on user lot view with gray fill, dashed outline, and no hover or selection highlight', () => {
     const fromString = getSlotVisuals('unavailable', {
       isAdmin: false,
       isSelected: true,
@@ -117,9 +117,9 @@ describe('getSlotVisuals', () => {
     });
     expect(fromString.isUnavailable).toBe(true);
     expect(fromString.isGhostUnavailable).toBe(true);
-    expect(fromString.fillColor).toBe('none');
-    expect(fromString.fillOpacity).toBe(0);
-    expect(fromString.textColor).toBe('transparent');
+    expect(fromString.fillColor).toBe('var(--slot-unavail-fill, #475569)');
+    expect(fromString.fillOpacity).toBe(0.55);
+    expect(fromString.textColor).toBe('var(--slot-unavail-text, #f8fafc)');
     expect(fromString.strokeColor).toBe('#94a3b8');
     expect(fromString.strokeDasharray).toBe('0.6 0.6');
     expect(fromString.filter).toBeUndefined();
@@ -127,8 +127,8 @@ describe('getSlotVisuals', () => {
     const fromNumeric = getSlotVisuals(4, { isAdmin: false });
     expect(fromNumeric.isUnavailable).toBe(true);
     expect(fromNumeric.isGhostUnavailable).toBe(true);
-    expect(fromNumeric.fillColor).toBe('none');
-    expect(fromNumeric.fillOpacity).toBe(0);
+    expect(fromNumeric.fillColor).toBe(fromString.fillColor);
+    expect(fromNumeric.fillOpacity).toBe(fromString.fillOpacity);
   });
 
   it('handles numeric fallback, numeric liveData, hover strokes for admin/user, and selected admin unavailable opacity', () => {
@@ -144,12 +144,12 @@ describe('getSlotVisuals', () => {
 
     const userHover = getSlotVisuals('available', { isHovered: true, isAdmin: false });
     expect(userHover.fillOpacity).toBe(0.65);
-    expect(userHover.strokeColor).toBe('rgba(255, 255, 255, 0.75)');
-    expect(userHover.strokeWidth).toBe(0.2);
+    expect(userHover.strokeColor).toBe('var(--slot-hover-stroke)');
+    expect(userHover.strokeWidth).toBe(0.25);
 
     const adminHover = getSlotVisuals('available', { isHovered: true, isAdmin: true });
     expect(adminHover.fillOpacity).toBe(0.65);
-    expect(adminHover.strokeColor).toBe('#38bdf8');
+    expect(adminHover.strokeColor).toBe('var(--slot-hover-stroke)');
     expect(adminHover.strokeWidth).toBe(0.25);
   });
 
@@ -170,5 +170,30 @@ describe('getSlotVisuals', () => {
     );
     expect(ownCarPenalty.strokeColor).toBe('var(--slot-selected-stroke)');
     expect(ownCarPenalty.filter).toBe('url(#select-glow)');
+  });
+});
+
+describe('formatSlotHoverTitle', () => {
+  it('formats consistent Vietnamese hover text across roles and hides plates from drivers', () => {
+    const driverTitle = formatSlotHoverTitle({
+      slotCode: 'A01',
+      zoneName: 'Khu A',
+      statusLabel: 'đã có xe',
+      isEV: false,
+      plateNumber: '51A-123.45',
+      isStaffOrAdmin: false,
+    });
+    expect(driverTitle).toBe('A01 · đã có xe · Ô tô tiêu chuẩn · Khu A');
+    expect(driverTitle).not.toContain('51A-123.45');
+
+    const staffTitle = formatSlotHoverTitle({
+      slotCode: 'EV01',
+      zoneName: 'Khu EV',
+      statusLabel: 'vô hiệu',
+      isEV: true,
+      plateNumber: '51A-123.45',
+      isStaffOrAdmin: true,
+    });
+    expect(staffTitle).toBe('EV01 · vô hiệu · Xe điện (EV) · Khu EV · 51A-123.45');
   });
 });
