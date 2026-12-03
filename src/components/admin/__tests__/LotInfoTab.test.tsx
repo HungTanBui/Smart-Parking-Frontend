@@ -26,7 +26,7 @@ describe('LotInfoTab', () => {
     expect(screen.getByText('189')).toBeInTheDocument();
     expect(screen.getByText('13')).toBeInTheDocument();
 
-    expect(screen.getByText('bai-xe-nguyen-hue')).toBeInTheDocument();
+    expect(screen.getByText(lot.address)).toBeInTheDocument();
     expect(screen.getByText('Đang hoạt động')).toBeInTheDocument();
     expect(screen.getByText('Bãi trung tâm')).toBeInTheDocument();
     expect(screen.getByText('0901234567')).toBeInTheDocument();
@@ -72,9 +72,9 @@ describe('LotInfoTab', () => {
     expect(screen.queryByText(/Khu phạt:/)).not.toBeInTheDocument();
   });
 
-  it('shows penalty slot summary when counts exist and hides when missing', () => {
+  it('omits the penalty area summary for legacy lots', () => {
     const lotWithPenalty = makeLot({ penaltySlotCount: 4, availablePenaltySlotCount: 2 });
     render(<LotInfoTab lot={lotWithPenalty} />);
-    expect(screen.getByText('Khu phạt: 4 ô (2 trống)')).toBeInTheDocument();
+    expect(screen.queryByText(/Khu phạt:/)).not.toBeInTheDocument();
   });
 });

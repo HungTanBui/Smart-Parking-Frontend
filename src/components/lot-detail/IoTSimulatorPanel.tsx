@@ -450,7 +450,7 @@ export const IoTSimulatorPanel: React.FC<IoTSimulatorPanelProps> = ({
                             ? 'Có xe'
                             : norm === 'reserved'
                               ? 'Đặt trước'
-                              : 'Bảo trì';
+                              : 'Vô hiệu';
                       return (
                         <option key={s.id} value={s.slotCode}>
                           {s.slotCode} ({label})

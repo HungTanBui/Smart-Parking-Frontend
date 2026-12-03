@@ -342,7 +342,7 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     expect(container).toBeInTheDocument();
   });
 
-  it('renders unavailable slots on user lot map as non-interactive dashed outlines without background or number, and prohibits clicking maintenance slots', () => {
+  it('renders unavailable slots on user lot map as non-interactive grey striped slots with a visible code, and prohibits clicking maintenance slots', () => {
     const onSlotSelect = vi.fn();
     const { container } = render(
       <ParkingSVGMap lotId="lot-central" floorId={0} onSlotSelect={onSlotSelect} />
@@ -359,16 +359,17 @@ describe('ParkingSVGMap (AAA Pattern)', () => {
     const unavailSlot = container.querySelector('[data-slot-id="A01"]');
     expect(unavailSlot).not.toBeNull();
     expect(unavailSlot).toHaveAttribute('data-slot-status', 'unavailable');
-    expect(unavailSlot).toHaveAttribute('aria-hidden', 'true');
-    expect(unavailSlot).toHaveAttribute('pointer-events', 'none');
+    expect(unavailSlot).not.toHaveAttribute('aria-hidden');
     expect(unavailSlot).not.toHaveAttribute('role', 'button');
     expect(unavailSlot).not.toHaveAttribute('tabindex');
-    expect(unavailSlot?.querySelector('text')).toBeNull();
-    expect(unavailSlot?.querySelector('title')).toBeNull();
+    expect(unavailSlot).toHaveClass('cursor-not-allowed');
+    expect(unavailSlot).not.toHaveClass('pointer-events-none');
+    expect(unavailSlot?.querySelector('text')).toHaveTextContent('A01');
+    expect(unavailSlot?.querySelector('title')).toHaveTextContent('A01 · vô hiệu · Ô tô tiêu chuẩn');
 
     const rect = unavailSlot?.querySelector('rect');
-    expect(rect).toHaveAttribute('fill', 'none');
-    expect(rect).toHaveAttribute('fill-opacity', '0');
+    expect(rect).toHaveAttribute('fill', 'url(#ParkingSVGMap-unavailable)');
+    expect(rect).toHaveAttribute('fill-opacity', '1');
     expect(rect).toHaveAttribute('stroke', '#94a3b8');
     expect(rect).toHaveAttribute('stroke-dasharray', '0.6 0.6');
 

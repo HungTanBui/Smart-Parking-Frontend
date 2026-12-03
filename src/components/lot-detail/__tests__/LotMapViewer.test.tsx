@@ -148,7 +148,7 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
 
     await waitFor(() => {
       expect(container.querySelector('svg[aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời D"]')).toBeInTheDocument();
-      expect(screen.getByText(/144 vị trí/i)).toBeInTheDocument();
+      expect(container.querySelectorAll('svg[aria-label="Sơ đồ 2D bãi đỗ xe ngoài trời D"] [data-slot-id]')).toHaveLength(144);
     });
     expect(container.querySelector('#architectural-2d-svg')).not.toBeInTheDocument();
 
@@ -368,7 +368,7 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
       shapeTag: 'polygon',
     },
   ])(
-    'renders deactivated slots on user view with dashed outer line only, no background fill, no label, and no action for $label',
+    'renders deactivated slots on user view with grey stripes, a visible label, and no booking action for $label',
     async ({ lotId, lotCode, lotName, apiSlotCode, domSlotId, shapeTag }) => {
       vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue([
         { slotCode: apiSlotCode, status: 4, currentPlateNumber: null } as any,
@@ -393,17 +393,16 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
         expect(ghostSlot).not.toBeNull();
       });
 
-      expect(ghostSlot!).toHaveAttribute('aria-hidden', 'true');
-      expect(ghostSlot!).toHaveAttribute('pointer-events', 'none');
+      expect(ghostSlot!).not.toHaveAttribute('aria-hidden');
       expect(ghostSlot!).not.toHaveAttribute('role', 'button');
       expect(ghostSlot!).not.toHaveAttribute('tabindex');
-      expect(ghostSlot!.querySelector('text')).toBeNull();
-      expect(ghostSlot!.querySelector('title')).toBeNull();
+      expect(ghostSlot!.querySelector('text')).toBeInTheDocument();
+      expect(ghostSlot!.querySelector('title')).toBeInTheDocument();
 
       const shape = ghostSlot!.querySelector(shapeTag);
       expect(shape).not.toBeNull();
-      expect(shape).toHaveAttribute('fill', 'none');
-      expect(shape).toHaveAttribute('fill-opacity', '0');
+      expect(shape).toHaveAttribute('fill', expect.stringMatching(/^url\(#.*-unavailable\)$/));
+      expect(shape).toHaveAttribute('fill-opacity', '1');
       expect(shape).toHaveAttribute('stroke', '#94a3b8');
       expect(shape).toHaveAttribute('stroke-dasharray', '0.6 0.6');
 
@@ -528,5 +527,276 @@ describe('LotMapViewer & Manager Layout Editor Synchronization', () => {
       />
     );
     expect(screen.getByText('100%')).toBeInTheDocument();
+  });
+
+  it('normalizes negative underground floorNumber to 0-based index and shows 3D error card with Quay lại 2D fallback', async () => {
+    const on3DError = vi.fn();
+    const { rerender } = render(
+      <LotMapViewer
+        viewMode="3d"
+        lotId="lot-underground"
+        lotName="Bãi xe ngầm C"
+        floorNumber={-2}
+        on3DError={on3DError}
+      />
+    );
+
+    const canvas = await screen.findByTestId('mock-parking-canvas');
+    expect(canvas).toHaveAttribute('data-floor', '1');
+
+    act(() => {
+      capturedCanvasProps[capturedCanvasProps.length - 1].onLoadError('Trình duyệt đã mất ngữ cảnh WebGL.');
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Trình duyệt đã mất ngữ cảnh WebGL.');
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại 2D' }));
+    expect(on3DError).toHaveBeenCalledTimes(1);
+
+    // Switching floor clears the 3D error card
+    rerender(
+      <LotMapViewer
+        viewMode="3d"
+        lotId="lot-underground"
+        lotName="Bãi xe ngầm C"
+        floorNumber={-1}
+        on3DError={on3DError}
+      />
+    );
+    const resetCanvas = await screen.findByTestId('mock-parking-canvas');
+    expect(resetCanvas).toHaveAttribute('data-floor', '0');
+  });
+
+  it('supports Shift+drag box selection, Ctrl/Cmd+click, Escape clear, and preserves selection across 2D/3D', async () => {
+    const onSlotSelect = vi.fn();
+    const onBoxSelect = vi.fn();
+    const onSelectionClear = vi.fn();
+    const spots: LayoutGridSpot[] = [
+      { id: 's1', code: 'A01', zoneCode: 'A', type: 'car', lotState: 'available', lotStatus: 'free', status: 'available', row: 1, col: 1, orientation: 'vertical' },
+      { id: 's2', code: 'A02', zoneCode: 'A', type: 'ev', lotState: 'available', lotStatus: 'free', status: 'available', row: 1, col: 2, orientation: 'vertical' },
+    ];
+
+    const { container, rerender } = render(
+      <LotMapViewer
+        viewMode="2d"
+        lotId="lot-diagonal"
+        lotCode="lot-diagonal"
+        lotName="Bãi xe ngoài trời D"
+        spots={spots}
+        batchSelectedSpotIds={['s1']}
+        isEditable={true}
+        onSlotSelect={onSlotSelect}
+        onBoxSelect={onBoxSelect}
+        onSelectionClear={onSelectionClear}
+      />
+    );
+
+    const wrapper = container.firstElementChild as HTMLElement;
+    wrapper.setPointerCapture = vi.fn();
+    wrapper.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400, x: 0, y: 0, toJSON: () => {} });
+    const a01 = container.querySelector('[data-slot-id="A01"]') as HTMLElement;
+    const a02 = container.querySelector('[data-slot-id="A02"]') as HTMLElement;
+    a01.getBoundingClientRect = () => ({ left: 10, top: 10, width: 20, height: 20, right: 30, bottom: 30, x: 10, y: 10, toJSON: () => {} });
+    a02.getBoundingClientRect = () => ({ left: 40, top: 10, width: 20, height: 20, right: 60, bottom: 30, x: 40, y: 10, toJSON: () => {} });
+
+    fireEvent.pointerDown(wrapper, { button: 0, shiftKey: true, clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(wrapper, { clientX: 80, clientY: 80 });
+    fireEvent.pointerUp(wrapper, { clientX: 80, clientY: 80 });
+    expect(onBoxSelect).toHaveBeenCalledTimes(1);
+    const boxed = onBoxSelect.mock.calls[0][0] as Set<string>;
+    expect(boxed.has('A01')).toBe(true);
+    expect(boxed.has('A02')).toBe(true);
+
+    // Ctrl/Cmd + click passes additive = true
+    fireEvent.click(a02, { ctrlKey: true });
+    expect(onSlotSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: 's2' }), 'diagonal', true);
+
+    // Escape triggers onSelectionClear
+    fireEvent.keyDown(wrapper, { key: 'Escape' });
+    expect(onSelectionClear).toHaveBeenCalledTimes(1);
+
+    // Switching to 3D preserves selectedSlotCodes
+    rerender(
+      <LotMapViewer
+        viewMode="3d"
+        lotId="lot-diagonal"
+        lotCode="lot-diagonal"
+        lotName="Bãi xe ngoài trời D"
+        spots={spots}
+        batchSelectedSpotIds={['s1', 's2']}
+        isEditable={true}
+        onSlotSelect={onSlotSelect}
+        onBoxSelect={onBoxSelect}
+        onSelectionClear={onSelectionClear}
+      />
+    );
+    await screen.findByTestId('mock-parking-canvas');
+    expect(capturedCanvasProps[capturedCanvasProps.length - 1].selectedSlotCodes).toEqual(['A01', 'A02']);
+  });
+
+  it('shows Nhiều giá trị, pre-save busy slot notice, partial failure recovery, and floor-switch unsaved confirmation in ManagerLotPage', async () => {
+    const lotGuid = '55555555-1111-2222-3333-444444444444';
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue({
+      items: [
+        {
+          id: lotGuid,
+          code: 'lot-diagonal',
+          name: 'Bãi xe ngoài trời D',
+          address: '1 Võ Văn Ngân',
+          latitude: 10.85,
+          longitude: 106.77,
+          status: 'Open',
+          isActive: true,
+          totalFloors: 2,
+          totalCapacity: 2,
+          slots: { total: 2, available: 1, occupied: 1, reserved: 0, maintenance: 0 },
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+    } as any);
+    vi.spyOn(ParkingLotService, 'getFloors').mockResolvedValue([
+      { id: 'f1', floorNumber: 0, name: 'Tầng G', totalSlots: 2 },
+      { id: 'f2', floorNumber: 1, name: 'Tầng 1', totalSlots: 2 },
+    ] as any);
+    vi.spyOn(ParkingLotService, 'getLotById').mockResolvedValue(null as any);
+    vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue([
+      { id: 'slot-1', slotCode: 'A01', status: 4, slotType: 'Standard', zoneCode: 'A', floorId: 'f1' } as any,
+      { id: 'slot-2', slotCode: 'A02', status: 2, slotType: 'EV', zoneCode: 'A', floorId: 'f1', currentPlateNumber: '51A-111.11' } as any,
+    ]);
+    vi.spyOn(ParkingLotService, 'updateSelectedSlots').mockRejectedValueOnce(new Error('Batch failed'));
+    vi.spyOn(ParkingLotService, 'updateSlot')
+      .mockResolvedValueOnce({} as any)
+      .mockRejectedValueOnce(new Error('Ô đang bận'));
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    render(
+      <MemoryRouter initialEntries={[`/manager/lots?lotId=${lotGuid}`]}>
+        <Toaster />
+        <ManagerLotPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Đã chọn 1 ô')).toBeInTheDocument();
+    });
+
+    // Select unavailable Standard spot A01, then add occupied EV spot A02 using Ctrl/Cmd+click
+    const a01El = await waitFor(() => {
+      const el = document.querySelector('[data-slot-id="A01"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    const a02El = document.querySelector('[data-slot-id="A02"]')!;
+    fireEvent.click(a01El);
+    fireEvent.click(a02El, { ctrlKey: true });
+    expect(screen.getByText('Đã chọn 2 ô')).toBeInTheDocument();
+
+    // Mixed vehicle type and operational state show Nhiều giá trị
+    expect(screen.getAllByText('Nhiều giá trị').length).toBeGreaterThanOrEqual(2);
+
+    // Change batch state to Vô hiệu -> shows occupied A02 Safety Switch preview
+    expect(screen.queryByRole('button', { name: 'Bảo trì' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Vô hiệu' }));
+    expect(screen.getByTestId('batch-ineligible-preview')).toHaveTextContent('A02');
+
+    // Switching floor while unsaved asks for confirmation and stays on Tầng G when cancelled
+    fireEvent.click(screen.getByRole('button', { name: 'Tầng 1' }));
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(screen.getByText('Đã chọn 2 ô')).toBeInTheDocument();
+
+    // Clear state change, test vehicle-type partial save failure keeping failed A02 selected
+    fireEvent.click(screen.getByRole('button', { name: 'Vô hiệu' })); // toggles back to keep
+    fireEvent.click(screen.getByRole('button', { name: /Xe điện có trạm sạc/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('batch-failed-slots')).toHaveTextContent('A02');
+      expect(screen.getByText('Đã chọn 1 ô')).toBeInTheDocument();
+    });
+
+    confirmSpy.mockRestore();
+  });
+
+  it('immediately displays the Safety Switch notice and target state when clicking a slot armed on the server', async () => {
+    const lotGuid = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    vi.spyOn(ParkingLotService, 'getMyLots').mockResolvedValue({
+      items: [
+        {
+          id: lotGuid,
+          code: 'lot-diagonal',
+          name: 'Bãi xe ngoài trời D',
+          address: '1 Võ Văn Ngân',
+          latitude: 10.85,
+          longitude: 106.77,
+          status: 'Open',
+          isActive: true,
+          totalFloors: 1,
+          totalCapacity: 2,
+          slots: { total: 2, available: 1, occupied: 1, reserved: 0, maintenance: 0 },
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+    } as any);
+    vi.spyOn(ParkingLotService, 'getFloors').mockResolvedValue([
+      { id: 'f1', floorNumber: 0, name: 'Tầng G', totalSlots: 2 },
+    ] as any);
+    vi.spyOn(ParkingLotService, 'getLotById').mockResolvedValue(null as any);
+    vi.spyOn(ParkingSpotService, 'getSlots').mockResolvedValue([
+      { id: 'slot-1', slotCode: 'A01', status: 'Available', slotType: 'Standard', zoneCode: 'A', floorId: 'f1' } as any,
+      {
+        id: 'slot-2',
+        slotCode: 'A02',
+        status: 'Reserved',
+        pendingStatus: 'Maintenance',
+        slotType: 'Standard',
+        zoneCode: 'A',
+        floorId: 'f1',
+      } as any,
+    ]);
+    const batchSpy = vi.spyOn(ParkingLotService, 'updateSelectedSlots').mockResolvedValue({
+      updatedCount: 1,
+      safetySwitchArmedCount: 0,
+    });
+
+    render(
+      <MemoryRouter initialEntries={[`/manager/lots?lotId=${lotGuid}`]}>
+        <Toaster />
+        <ManagerLotPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Chi tiết vị trí')).toBeInTheDocument();
+    });
+
+    const a02 = await waitFor(() => {
+      const el = document.querySelector('[data-slot-id="A02"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    fireEvent.click(a02);
+
+    // Banner and target status header badge appear right away without clicking Vô hiệu first
+    expect(screen.getByText('Khóa an toàn → Vô hiệu')).toBeInTheDocument();
+    expect(screen.getByText(/Khóa an toàn đang kích hoạt \(Safety Switch\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/tự động chuyển sang/i)).toBeInTheDocument();
+
+    // Disarming with Hủy chờ and saving calls batch endpoint with status Available to keep reservation intact
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy chờ' }));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu Cập Nhật Ô Đỗ/i }));
+
+    await waitFor(() => {
+      expect(batchSpy).toHaveBeenCalledWith(lotGuid, {
+        slotIds: ['slot-2'],
+        status: 'Available',
+      });
+    });
   });
 });

@@ -101,6 +101,7 @@ export interface ParkingFacilityInfoDto {
   occupiedSlots: number;
   reservedSlots: number;
   maintenanceSlots: number;
+  unavailableSlots?: number;
   width: number;
   depth: number;
   floorHeight: number;

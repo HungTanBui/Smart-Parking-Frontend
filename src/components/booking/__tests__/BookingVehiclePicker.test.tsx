@@ -84,7 +84,8 @@ describe('BookingVehiclePicker', () => {
     );
 
     expect(screen.queryByRole('button', { name: /Tất cả/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/Toyota Vios • Tiêu chuẩn/)).toBeInTheDocument();
+    expect(screen.getByText('Toyota Vios')).toBeInTheDocument();
+    expect(screen.queryByText(/Tiêu chuẩn/i)).not.toBeInTheDocument();
 
     const card = screen.getByRole('button', { name: /51A-111\.11/i });
     fireEvent.click(card);
@@ -143,26 +144,35 @@ describe('BookingVehiclePicker', () => {
       />
     );
 
-    // Both EV+Hybrid and Gas headings appear under 'all'
-    expect(screen.getByText('Xe điện (EV) & Hybrid')).toBeInTheDocument();
-    expect(screen.getByText('Xe xăng (Tiêu chuẩn)')).toBeInTheDocument();
-    expect(screen.getAllByText('Điện EV')).toHaveLength(2);
-    expect(screen.getByText('Hybrid')).toBeInTheDocument();
+    // Separate Xe điện, Hybrid, and Xe xăng headings appear under 'all' without EV/Tiêu chuẩn text or blue heading color
+    const evHeading = screen.getByText('Xe điện', { selector: '.uppercase > span' });
+    expect(evHeading.parentElement).toHaveClass('text-[var(--text-muted)]');
+    expect(screen.getByText('Hybrid', { selector: '.uppercase > span' })).toBeInTheDocument();
+    expect(screen.getByText('Xe xăng', { selector: '.uppercase > span' })).toBeInTheDocument();
+    expect(screen.getAllByText('Xe điện')).toHaveLength(3); // 1 group heading + 2 cards
+    expect(screen.queryByText(/Tiêu chuẩn/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\bEV\b/)).not.toBeInTheDocument();
 
-    // Filter to 'regular' (excludes pure EV + VF, keeps hybrid + gas)
-    fireEvent.click(screen.getByRole('button', { name: /Xe tiêu chuẩn \(2\)/i }));
-    expect(screen.getByText('51H-000.03')).toBeInTheDocument();
+    // Filter to 'Xe xăng' (shows only pure gas vehicles)
+    fireEvent.click(screen.getByRole('button', { name: /Xe xăng \(1\)/i }));
     expect(screen.getByText('51G-000.04')).toBeInTheDocument();
+    expect(screen.queryByText('51H-000.03')).not.toBeInTheDocument();
     expect(screen.queryByText('51E-000.01')).not.toBeInTheDocument();
 
-    // Filter to 'ev' (includes EV + VF + Hybrid)
-    fireEvent.click(screen.getByRole('button', { name: /Xe điện EV \(3\)/i }));
+    // Filter to 'Xe điện' (includes EV + VF, excludes Hybrid and Gas)
+    fireEvent.click(screen.getByRole('button', { name: /Xe điện \(2\)/i }));
     expect(screen.getByText('51E-000.01')).toBeInTheDocument();
     expect(screen.getByText('51F-000.02')).toBeInTheDocument();
-    expect(screen.getByText('51H-000.03')).toBeInTheDocument();
+    expect(screen.queryByText('51H-000.03')).not.toBeInTheDocument();
     expect(screen.queryByText('51G-000.04')).not.toBeInTheDocument();
 
-    // Switch back to 'all' with EV-only list (no gasOnlyVehicles section)
+    // Filter to 'Hybrid' (includes only Hybrid)
+    fireEvent.click(screen.getByRole('button', { name: /Hybrid \(1\)/i }));
+    expect(screen.getByText('51H-000.03')).toBeInTheDocument();
+    expect(screen.queryByText('51E-000.01')).not.toBeInTheDocument();
+    expect(screen.queryByText('51G-000.04')).not.toBeInTheDocument();
+
+    // Switch back to 'all' with EV-only list (no Hybrid or Xe xăng sections)
     fireEvent.click(screen.getByRole('button', { name: /Tất cả \(4\)/i }));
     rerender(
       <BookingVehiclePicker
@@ -173,7 +183,8 @@ describe('BookingVehiclePicker', () => {
         onAddVehicle={vi.fn()}
       />
     );
-    expect(screen.getByText('Xe điện (EV) & Hybrid')).toBeInTheDocument();
-    expect(screen.queryByText('Xe xăng (Tiêu chuẩn)')).not.toBeInTheDocument();
+    expect(screen.getByText('Xe điện', { selector: '.uppercase > span' })).toBeInTheDocument();
+    expect(screen.queryByText('Hybrid', { selector: '.uppercase > span' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Xe xăng', { selector: '.uppercase > span' })).not.toBeInTheDocument();
   });
 });

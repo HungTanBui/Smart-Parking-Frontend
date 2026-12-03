@@ -9,6 +9,28 @@ import { COLORS } from '../data/colors.js';
  * - Vẽ noise/loang với độ mờ thấp (alpha tối đa 0.15) để không làm tối màu chính
  */
 export class TextureGenerator {
+  static createUnavailableSlotTexture(theme = 'dark') {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.strokeStyle = theme === 'light' ? '#94a3b8' : '#6b7280';
+    ctx.lineWidth = 6;
+    for (let offset = -64; offset <= 64; offset += 16) {
+      ctx.beginPath();
+      ctx.moveTo(offset, 64);
+      ctx.lineTo(offset + 64, 0);
+      ctx.stroke();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2, 4);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }
+
   /**
    * 2. MẶT SÀN TẦNG MÁI VÀ CÁC TẦNG ĐỖ XE
    * Màu nền bê tông / nhựa đường phong hóa tự nhiên chuẩn theo ảnh người dùng (RGB: 154, 148, 145 - #9a9491)

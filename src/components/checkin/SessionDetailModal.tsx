@@ -25,6 +25,7 @@ import {
   peakSurchargeNote,
 } from '@/services/api/checkin.service';
 import { formatPeakLines, formatPenaltySurchargeLabel } from '@/services/api/pricing.types';
+import { formatVnDateTime } from '@/utils/dateTime';
 import { useUserStore } from '@/stores/useUserStore';
 
 export interface SessionDetailModalProps {
@@ -521,7 +522,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   </span>
                   <div className="h-11 px-3 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] print:border-black print:bg-white flex items-center">
                     <span className="font-semibold text-sm sm:text-base text-[var(--text-main)] print:text-black">
-                      {data.slotCode || '--'}
+                      {data.slotCode || 'Bị phạt · Chưa gán ô'}
                     </span>
                   </div>
                 </div>
@@ -575,24 +576,37 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       {violations.map((v) => (
                         <div
                           key={v.id}
-                          className="p-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 text-xs flex flex-wrap items-center justify-between gap-2"
+                          className="p-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 text-xs flex flex-col gap-1"
                         >
-                          <span>
-                            Ô gốc <strong>{v.originalSlotCode}</strong> ·{' '}
-                            {v.type === 'Overstay' ? (
-                              <>Quá giờ tại <strong>{v.misplacedSlotCode || v.originalSlotCode}</strong></>
-                            ) : (
-                              <>Đậu sai tại <strong>{v.misplacedSlotCode}</strong></>
-                            )}{' '}
-                            → Ô phạt <strong>{v.targetPenaltySlotCode}</strong>
-                          </span>
-                          <span className="font-semibold">
-                            {v.status === 'Relocated'
-                              ? 'Đã di dời'
-                              : v.status === 'PendingRelocation'
-                                ? 'Chờ di dời'
-                                : 'Đã hủy'}
-                          </span>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              Ô gốc <strong>{v.originalSlotCode}</strong> ·{' '}
+                              {v.type === 'Overstay' ? (
+                                <>Quá giờ tại <strong>{v.misplacedSlotCode || v.originalSlotCode}</strong></>
+                              ) : (
+                                <>Đậu sai tại <strong>{v.misplacedSlotCode}</strong></>
+                              )}
+                              {Boolean(v.targetPenaltySlotCode) && (
+                                <> → Ô phạt <strong>{v.targetPenaltySlotCode}</strong></>
+                              )}
+                            </span>
+                            <span className="font-semibold">
+                              {v.status === 'Penalized'
+                                ? 'Bị phạt · Chưa gán ô'
+                                : v.status === 'PendingSlotRelease'
+                                ? 'Đang xử lý gỡ ô'
+                                : v.status === 'Relocated'
+                                ? 'Đã di dời'
+                                : v.status === 'PendingRelocation'
+                                  ? 'Chờ di dời'
+                                  : 'Đã hủy'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                            {v.reportedAtUtc && <span>{formatVnDateTime(v.reportedAtUtc, { showSeconds: false })}</span>}
+                            {v.reportedByStaffName && <span>· {v.reportedByStaffName}</span>}
+                            {v.notes && <span>· Lý do: {v.notes}</span>}
+                          </div>
                         </div>
                       ))}
                     </div>

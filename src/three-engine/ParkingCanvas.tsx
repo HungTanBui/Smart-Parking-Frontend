@@ -3,6 +3,7 @@ import { Loader2, Cuboid, Sparkles } from 'lucide-react';
 // @ts-ignore
 import { bus } from './building/core/EventBus.js';
 import { ParkingSpotService, normalizeSlotStatus, normalizeSlotType } from '@/services/api/parking-spot.service';
+import { normalizeBookingSlotCode } from '@/services/api/booking.service';
 import { resolveEffectiveSlotData } from '@/utils/slotTimeOverride';
 
 interface ParkingCanvasProps {
@@ -13,6 +14,8 @@ interface ParkingCanvasProps {
   className?: string;
   configUrl?: string;
   isActive?: boolean;
+  onLoadError?: (reason?: string) => void;
+  selectedSlotCodes?: string[];
   onSlotSelect?: (slot: any) => void;
   isOutdoor?: boolean;
   /** A slot to select and fly to once the scene is ready (Navi's suggestion); a new object re-focuses the same slot. */
@@ -40,6 +43,8 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   configUrl,
   isActive = true,
   onSlotSelect,
+  onLoadError,
+  selectedSlotCodes,
   isOutdoor: isOutdoorProp,
   focusSlot,
   showSlotStatusColors = false,
@@ -51,6 +56,9 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const onLoadErrorRef = useRef(onLoadError);
+  useEffect(() => { onLoadErrorRef.current = onLoadError; }, [onLoadError]);
 
   const onSlotSelectRef = useRef(onSlotSelect);
   useEffect(() => {
@@ -109,6 +117,21 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
     if (!containerRef.current) return;
 
     let isCancelled = false;
+    let loadErrorReason: string | null = null;
+    let contextLostEl: HTMLCanvasElement | null = null;
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      if (!isCancelled) {
+        onLoadErrorRef.current?.('Trình duyệt đã mất ngữ cảnh WebGL.');
+      }
+    };
+    const attachContextLost = (viewer: any) => {
+      const domEl = viewer?.sceneManager?.getDomElement?.() as HTMLCanvasElement | undefined;
+      if (domEl) {
+        contextLostEl = domEl;
+        domEl.addEventListener('webglcontextlost', onContextLost);
+      }
+    };
     setIsLoading(true);
 
     const initViewer = async () => {
@@ -134,7 +157,9 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             ownParkedSlotCodes,
           });
           viewerRef.current = viewer;
+          attachContextLost(viewer);
         } catch (err) {
+          loadErrorReason = err instanceof Error ? err.message : 'Không thể khởi tạo bãi xe chéo 3D.';
           console.error('[ParkingCanvas] Error initializing diagonal 3D viewer:', err);
         } finally {
           if (!isCancelled) {
@@ -166,7 +191,9 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             ownParkedSlotCodes,
           });
           viewerRef.current = viewer;
+          attachContextLost(viewer);
         } catch (err) {
+          loadErrorReason = err instanceof Error ? err.message : 'Không thể khởi tạo bãi xe ngoài trời 3D.';
           console.error('[ParkingCanvas] Error initializing outdoor 3D viewer:', err);
         } finally {
           if (!isCancelled) {
@@ -194,6 +221,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             ownParkedSlotCodes,
           });
           viewerRef.current = viewer;
+          attachContextLost(viewer);
 
           if (floorId !== undefined && floorId !== null) {
             bus.emit('ui:isolate-floor', floorId);
@@ -201,6 +229,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
             bus.emit('ui:isolate-floor', null);
           }
         } catch (err) {
+          loadErrorReason = err instanceof Error ? err.message : 'Không thể khởi tạo bãi xe ngầm 3D.';
           console.error('[ParkingCanvas] Error initializing underground 3D viewer:', err);
         } finally {
           if (!isCancelled) {
@@ -282,6 +311,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           ownParkedSlotCodes,
         });
         viewerRef.current = viewer;
+        attachContextLost(viewer);
 
         // If floorId was already selected before mount, apply isolation; ngược lại luôn để toàn cảnh và có xe
         if (floorId !== undefined && floorId !== null) {
@@ -291,6 +321,7 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
           bus.emit('ui:toggle-vehicles', true);
         }
       } catch (err) {
+        loadErrorReason = err instanceof Error ? err.message : 'Không thể khởi tạo mô hình 3D.';
         console.error('[ParkingCanvas] Error initializing 3D viewer:', err);
       } finally {
         if (!isCancelled) {
@@ -302,13 +333,19 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
     // Yield control so React & browser paint the new page immediately (0ms router lag)
     const timer = setTimeout(() => {
       requestAnimationFrame(() => {
-        initViewer();
+        void initViewer().finally(() => {
+          if (!isCancelled && !viewerRef.current) {
+            onLoadErrorRef.current?.(loadErrorReason ?? 'Trình duyệt không hỗ trợ WebGL hoặc không thể tải mô hình 3D.');
+          }
+        });
       });
     }, 35);
 
     return () => {
       isCancelled = true;
       clearTimeout(timer);
+      contextLostEl?.removeEventListener('webglcontextlost', onContextLost);
+      contextLostEl = null;
       viewerRef.current?.dispose?.();
       viewerRef.current = null;
     };
@@ -388,6 +425,13 @@ export const ParkingCanvas: React.FC<ParkingCanvasProps> = ({
       }
     }
   }, [isActive]);
+
+  useEffect(() => {
+    const raycast = viewerRef.current?.raycastSystem;
+    if (isLoading || !raycast || selectedSlotCodes === undefined) return;
+    const selected = new Set(selectedSlotCodes.map(normalizeBookingSlotCode));
+    raycast.setSelectedSlots?.(selected, normalizeBookingSlotCode, floorId ?? null);
+  }, [selectedSlotCodes, isLoading, floorId]);
 
   return (
     <div

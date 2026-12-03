@@ -433,8 +433,8 @@ export function FixedSubscriptionSlotMap({
               Đã đặt trước / Không khả dụng
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-[var(--status-maint)]" />
-              Bảo trì
+              <span className="size-2.5 rounded-full slot-unavailable-swatch" />
+              Vô hiệu
             </span>
           </div>
           <span className="font-semibold tabular-nums text-[var(--text-main)]">

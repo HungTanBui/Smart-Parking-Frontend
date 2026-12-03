@@ -1,7 +1,6 @@
 import React from 'react';
 import { Clock, Layers, Tag } from 'lucide-react';
 import { Card } from '@/components/admin/AdminUi';
-import { formatPenaltySlotSummary } from '@/components/admin/PenaltyAreaWarningBanner';
 import { formatNumber, formatVnd } from '@/components/manager/dashboardData';
 import type { AdminParkingLot } from '@/domain/entities';
 
@@ -17,29 +16,26 @@ export const LotOverviewStrip: React.FC<LotOverviewStripProps> = ({
   hourlyPrice,
   operatingHoursLabel,
 }) => {
-  const unavailable = lot.unavailableSlots ?? 0;
+  const unavailable = (lot.maintenanceSlots ?? 0) + (lot.unavailableSlots ?? 0);
   const total = Math.max(
     lot.totalCapacity,
-    lot.availableSlots + lot.occupiedSlots + lot.reservedSlots + lot.maintenanceSlots + unavailable
+    lot.availableSlots + lot.occupiedSlots + lot.reservedSlots + unavailable
   );
   const used = lot.occupiedSlots + lot.reservedSlots;
   const fillPercent = total > 0 ? Math.round((used / total) * 100) : 0;
-  const penaltySummary = formatPenaltySlotSummary(lot.penaltySlotCount, lot.availablePenaltySlotCount);
 
   const segments = [
     { key: 'occupied', label: 'Đang đỗ', value: lot.occupiedSlots, bgClass: 'bg-[var(--status-occ)]', textClass: 'text-[var(--danger-text)]' },
     { key: 'reserved', label: 'Đặt trước', value: lot.reservedSlots, bgClass: 'bg-[var(--status-res)]', textClass: 'text-[var(--status-res-text)]' },
     { key: 'available', label: 'Trống', value: lot.availableSlots, bgClass: 'bg-[var(--status-avail)]', textClass: 'text-[var(--status-avail-text)]' },
-    { key: 'maintenance', label: 'Bảo trì', value: lot.maintenanceSlots, bgClass: 'bg-[var(--status-maint)]', textClass: 'text-[var(--text-muted)]' },
-    { key: 'unavailable', label: 'Tạm khóa', value: unavailable, bgClass: 'bg-[var(--status-unavail)]', textClass: 'text-[var(--text-muted)]' },
+    { key: 'unavailable', label: 'Vô hiệu', value: unavailable, bgClass: 'bg-[var(--status-unavail)]', textClass: 'text-[var(--text-muted)]' },
   ];
 
   const statTiles = [
     { key: 'available', label: 'Trống', value: lot.availableSlots, dotClass: 'bg-[var(--status-avail)]', textClass: 'text-[var(--status-avail-text)]' },
     { key: 'occupied', label: 'Đang đỗ', value: lot.occupiedSlots, dotClass: 'bg-[var(--status-occ)]', textClass: 'text-[var(--danger-text)]' },
     { key: 'reserved', label: 'Đặt trước', value: lot.reservedSlots, dotClass: 'bg-[var(--status-res)]', textClass: 'text-[var(--status-res-text)]' },
-    { key: 'maintenance', label: 'Bảo trì', value: lot.maintenanceSlots, dotClass: 'bg-[var(--status-maint)]', textClass: 'text-[var(--text-main)]' },
-    { key: 'unavailable', label: 'Tạm khóa', value: unavailable, dotClass: 'bg-[var(--status-unavail)]', textClass: 'text-[var(--text-muted)]' },
+    { key: 'unavailable', label: 'Vô hiệu', value: unavailable, dotClass: 'bg-[var(--status-unavail)]', textClass: 'text-[var(--text-muted)]' },
   ];
 
   return (
@@ -74,12 +70,6 @@ export const LotOverviewStrip: React.FC<LotOverviewStripProps> = ({
               <span>{operatingHoursLabel}</span>
             </span>
           )}
-          {penaltySummary && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--status-penalty)] text-[var(--status-penalty-text)] font-semibold tabular-nums">
-              <span className="w-2 h-2 rounded-full bg-[var(--status-penalty)]" aria-hidden="true" />
-              <span>{penaltySummary}</span>
-            </span>
-          )}
         </div>
       </div>
 
@@ -102,8 +92,8 @@ export const LotOverviewStrip: React.FC<LotOverviewStripProps> = ({
           )}
       </div>
 
-      {/* 5-Column Status Breakdown */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      {/* 4-Column Status Breakdown */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {statTiles.map((tile) => (
           <div
             key={tile.key}

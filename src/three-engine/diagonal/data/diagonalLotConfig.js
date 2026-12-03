@@ -351,8 +351,8 @@ export function generateDiagonalSlots() {
         status,
         isEV,
         vehicle,
-        reservedBy: status === 'reserved' ? `User_ID#${9200 + hash}` : null,
-        reservedUntil: status === 'reserved' ? `19:${String((hash * 3) % 60).padStart(2, '0')}` : null,
+        reservedBy: null,
+        reservedUntil: null,
         hourlyRate: isEV ? '$3.00/hr' : '$2.00/hr'
       });
     });

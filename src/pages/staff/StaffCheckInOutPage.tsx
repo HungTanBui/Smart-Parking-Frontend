@@ -925,7 +925,7 @@ export const StaffCheckInOutPage: React.FC<StaffCheckInOutPageProps> = ({
       if (found.sessionCode) {
         setExitCode(found.sessionCode);
       }
-      toast.info(`Đã tìm thấy xe ${found.entryLicensePlate} (Ô ${found.assignedSlotCode}). Đối chiếu biển số thật của xe trước khi xác nhận.`);
+      toast.info(`Đã tìm thấy xe ${found.entryLicensePlate} (${found.assignedSlotCode ? `Ô ${found.assignedSlotCode}` : 'Bị phạt · Chưa gán ô'}). Đối chiếu biển số thật của xe trước khi xác nhận.`);
     } catch (err) {
       if (requestId !== checkoutRequestRef.current || capturedGen !== lotGenerationRef.current) return;
       setTicketLookupError(

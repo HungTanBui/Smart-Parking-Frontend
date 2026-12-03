@@ -15,6 +15,7 @@ import { SlotModal } from '../building/ui/SlotModal.js';
 import { HotspotModal } from '../building/ui/HotspotModal.js';
 import { ParkingSpotService, normalizeSlotStatus } from '@/services/api/parking-spot.service';
 import { SignalRService } from '@/services/realtime/signalr.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 
 /**
  * createDiagonalFacility - Factory quản lý vòng đời cho Bãi Đỗ Xe Ngoài Trời D (144 Chỗ)
@@ -61,7 +62,8 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
       container.classList.add('pb3d-root');
 
       // 1. Initialize SceneManager với FOV 36 độ giảm thiểu tối đa méo phối cảnh (perspective distortion)
-      sceneManager = new SceneManager(container, { fov: 36 });
+      const lotId = options.lotId || 'lot-diagonal';
+      sceneManager = new SceneManager(container, { fov: 36, lotId });
       facility.sceneManager = sceneManager;
       const scene = sceneManager.scene;
       const camera = sceneManager.camera;
@@ -128,7 +130,6 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
       hotspotModal = new HotspotModal(DIAGONAL_LOT_CONFIG.hotspots, container);
 
       // 7. Đồng bộ trạng thái ô đỗ trực tiếp từ Database
-      const lotId = options.lotId || 'lot-diagonal';
       ParkingSpotService.getSlots(null, lotId)
         .then((apiSlots) => {
           if (!apiSlots || !apiSlots.length) return;
@@ -172,7 +173,9 @@ export function createDiagonalFacility(initialContainer = null, initialOptions =
 
       // 8. Lắng nghe cập nhật thời gian thực từ SignalR
       const unsubSignalR = SignalRService.onSlotStatusChanged((updatedSlot) => {
-        const slot = slots.find((s) => s.id === updatedSlot.slotCode);
+        if (!updatedSlot || !isSlotEventForLot(updatedSlot, lotId)) return;
+        const slotCode = updatedSlot.slotCode || updatedSlot.id;
+        const slot = slots.find((s) => s.id === slotCode || s.code === slotCode);
         if (slot) {
           const statusStr = normalizeSlotStatus(updatedSlot.status);
           slot.status = statusStr;

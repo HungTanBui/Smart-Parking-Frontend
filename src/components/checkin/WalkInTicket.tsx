@@ -261,7 +261,7 @@ export const WalkInTicketPanel: React.FC<WalkInTicketPanelProps> = ({ lotId, iss
           {found && (
             <div className="rounded-md border border-[var(--border-main)] p-2 text-xs flex flex-col gap-1.5">
               <div>
-                <span className="font-bold">{found.entryLicensePlate}</span> · Ô {found.assignedSlotCode} · vào {found.checkInTime} {found.checkInDate}
+                <span className="font-bold">{found.entryLicensePlate}</span> · {found.assignedSlotCode ? `Ô ${found.assignedSlotCode}` : 'Bị phạt · Chưa gán ô'} · vào {found.checkInTime} {found.checkInDate}
               </div>
               <div className="text-[var(--text-muted)]">
                 {found.sessionCode} · {found.ticketType ?? WALK_IN}. Đối chiếu biển số thật của xe trước khi cho ra.

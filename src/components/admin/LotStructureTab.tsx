@@ -15,7 +15,6 @@ import { parkingLotAdminService } from '@/services/api/parking-lot.service';
 import { Card, ConfirmDialog, IconButton, Notice, PrimaryButton, SecondaryButton, Spinner } from './AdminUi';
 import { toApiErrorInfo, useApiQuery } from './adminHelpers';
 import { BulkSlotsModal, FloorFormModal, SlotFormModal, ZoneFormModal } from './StructureModals';
-import PenaltyAreaWarningBanner from './PenaltyAreaWarningBanner';
 
 type Dialog =
   | { kind: 'floor'; floor: LotFloor | null }
@@ -27,7 +26,7 @@ type Dialog =
   | { kind: 'deleteSlot'; slot: LotSlot }
   | null;
 
-const SLOT_STATUSES = Object.keys(SLOT_STATUS_LABELS) as SlotStatusName[];
+const SLOT_STATUSES = (Object.keys(SLOT_STATUS_LABELS) as SlotStatusName[]).filter((s) => s !== 'Maintenance');
 
 const fetchFloors = (lotId: string) => parkingLotAdminService.getFloors(lotId);
 const fetchZones = (lotId: string, floorId: string) => parkingLotAdminService.getZones(lotId, floorId);
@@ -36,8 +35,6 @@ const fetchZoneSlots = (lotId: string, zoneId: string) => parkingLotAdminService
 interface LotStructureTabProps {
   lotId: string;
   canManage: boolean;
-  /** Penalty slot count from the BE: 0 shows the red warning, undefined shows nothing. */
-  penaltySlotCount?: number | null;
   /** Gọi sau mỗi thay đổi để trang cha tải lại thống kê / tổng chỗ. */
   onChanged: () => void;
 }
@@ -46,7 +43,6 @@ interface LotStructureTabProps {
 export const LotStructureTab: React.FC<LotStructureTabProps> = ({
   lotId,
   canManage,
-  penaltySlotCount,
   onChanged,
 }) => {
   const [reloadCount, setReloadCount] = useState(0);
@@ -103,7 +99,6 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({
 
   return (
     <div className="slot-status-palette flex flex-col gap-4">
-      <PenaltyAreaWarningBanner penaltySlotCount={penaltySlotCount} />
       {floors.error && <Notice type="error" text={floors.error} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -176,11 +171,6 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({
                     <div className="font-semibold text-sm flex items-center gap-1.5 flex-wrap">
                       <span className="font-bold">{z.zoneCode}</span>
                       <span>{z.zoneName}</span>
-                      {z.isPenaltyZone && (
-                        <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-[var(--bg-surface-2)] text-[var(--status-penalty-text)] border border-[var(--status-penalty)]">
-                          Khu phạt
-                        </span>
-                      )}
                     </div>
                     <div className="text-xs text-[var(--text-muted)]">{z.slotCount} ô{z.description ? ` · ${z.description}` : ''}</div>
                   </button>
@@ -209,36 +199,28 @@ export const LotStructureTab: React.FC<LotStructureTabProps> = ({
           <div className="flex flex-wrap gap-3 text-xs text-[var(--text-muted)]">
             {SLOT_STATUSES.map((s) => (
               <span key={s} className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm" style={{ background: SLOT_STATUS_COLORS[s] }} />
+                <span className={`w-2.5 h-2.5 rounded-sm ${s === 'Unavailable' ? 'slot-unavailable-swatch' : ''}`}
+                  style={s === 'Unavailable' ? undefined : { background: SLOT_STATUS_COLORS[s] }} />
                 {SLOT_STATUS_LABELS[s]}
               </span>
             ))}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--status-penalty)' }} />
-              Khu phạt
-            </span>
           </div>
           {!zone && <p className="text-sm text-[var(--text-muted)]">Chọn hoặc thêm một khu.</p>}
           {slots.error && <Notice type="error" text={slots.error} />}
           {zone && slotList.length === 0 && !slots.loading && <p className="text-sm text-[var(--text-muted)]">Khu chưa có ô nào.</p>}
           <ul className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-6 gap-2" aria-label="Danh sách ô đỗ">
             {slotList.map((s) => {
-              const isPenalty = Boolean(zone?.isPenaltyZone || s.isPenaltySlot || s.isPenaltyZone);
-              const accentColor = isPenalty ? 'var(--status-penalty)' : SLOT_STATUS_COLORS[s.status];
+              const accentColor = SLOT_STATUS_COLORS[s.status];
               return (
               <li
                 key={s.id}
                 data-testid={`slot-${s.slotCode}`}
-                data-penalty-slot={isPenalty ? 'true' : undefined}
                 className="relative p-2 rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface-2)] flex flex-col gap-0.5"
                 style={{ borderLeft: `4px solid ${accentColor}` }}
-                title={`${s.slotCode} – ${SLOT_STATUS_LABELS[s.status]} – ${SLOT_TYPE_LABELS[s.slotType]}${isPenalty ? ' – Khu phạt' : ''}`}
+                title={`${s.slotCode} – ${SLOT_STATUS_LABELS[s.status]} – ${SLOT_TYPE_LABELS[s.slotType]}`}
               >
                 <span className="text-xs font-bold">{s.slotCode}</span>
                 <span className="text-[11px] text-[var(--text-muted)]">{SLOT_STATUS_LABELS[s.status]}</span>
-                {isPenalty && (
-                  <span className="text-[10px] font-bold text-[var(--status-penalty-text)]">Khu phạt</span>
-                )}
                 <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
                   {SLOT_TYPE_LABELS[s.slotType]}
                   {s.isNearElevator && (

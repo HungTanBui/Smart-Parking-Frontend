@@ -2,7 +2,8 @@ const LABELS: Record<string, string> = {
   available: 'còn trống',
   occupied: 'đã có xe',
   reserved: 'đã đặt trước',
-  maintenance: 'đang bảo trì',
+  maintenance: 'vô hiệu',
+  unavailable: 'vô hiệu',
   penalty: 'khu phạt',
 };
 

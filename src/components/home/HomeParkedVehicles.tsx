@@ -30,7 +30,7 @@ function ParkedVehicleCard({ session, vehicle }: { session: MyActiveParkingSessi
   return (
     <article className="home-parked-card">
       <div className="home-parked-identity">
-        <p className="home-parked-status">Đang đỗ</p>
+        <p className="home-parked-status">{session.slotCode ? 'Đang đỗ' : 'Đang đỗ · Bị phạt'}</p>
         <h2>{session.licensePlate}</h2>
         {name && <p className="home-parked-name">{name}</p>}
       </div>
@@ -44,7 +44,7 @@ function ParkedVehicleCard({ session, vehicle }: { session: MyActiveParkingSessi
       <div className="home-parked-location">
         <p><MapPin aria-hidden="true" /> {session.lotName || 'Bãi đỗ'}</p>
         <dl className="home-parked-facts">
-          <div><dt>Ô đỗ</dt><dd>{session.slotCode}</dd></div>
+          <div><dt>Ô đỗ</dt><dd>{session.slotCode || 'Chưa gán ô'}</dd></div>
           <div>
             <dt>Giờ vào</dt>
             <dd>{session.entryTime.slice(0, 5)} <span>{session.entryDate}</span></dd>

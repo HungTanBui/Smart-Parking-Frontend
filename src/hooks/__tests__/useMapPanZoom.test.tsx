@@ -211,4 +211,20 @@ describe('useMapPanZoom', () => {
     });
     expect(result.current.panOffset).toEqual({ x: 20, y: 20 });
   });
+
+  it('ignores Shift + drag mouseDown when zoomed in so box selection does not pan', () => {
+    let latest!: ReturnType<typeof useMapPanZoom>;
+    const { getByTestId } = render(<MapHarness onReady={(api) => (latest = api)} />);
+    const container = getByTestId('map-container');
+
+    act(() => {
+      latest.handleZoomIn();
+    });
+
+    fireEvent.mouseDown(container, { button: 0, shiftKey: true, clientX: 50, clientY: 50 });
+    expect(latest.isDragging).toBe(false);
+    fireEvent.mouseMove(container, { clientX: 120, clientY: 130 });
+    fireEvent.mouseUp(container);
+    expect(latest.panOffset).toEqual({ x: 0, y: 0 });
+  });
 });

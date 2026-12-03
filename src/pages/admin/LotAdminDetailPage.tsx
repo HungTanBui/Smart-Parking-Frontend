@@ -21,7 +21,6 @@ import LotFormModal from '@/components/admin/LotFormModal';
 import LotStatusModal from '@/components/admin/LotStatusModal';
 import LotInfoTab from '@/components/admin/LotInfoTab';
 import LotStructureTab from '@/components/admin/LotStructureTab';
-import PenaltyAreaWarningBanner from '@/components/admin/PenaltyAreaWarningBanner';
 import { useUserStore, homePathForRole, extractRoleFromJwt } from '@/stores/useUserStore';
 
 type TabId = 'info' | 'structure';
@@ -142,7 +141,6 @@ export const LotAdminDetailPage: React.FC = () => {
 
       {tab === 'info' && (
         <>
-          <PenaltyAreaWarningBanner penaltySlotCount={lot.penaltySlotCount} className="mb-4" />
           <LotInfoTab lot={lot} />
         </>
       )}
@@ -150,7 +148,6 @@ export const LotAdminDetailPage: React.FC = () => {
         <LotStructureTab
           lotId={lot.id}
           canManage={canManage}
-          penaltySlotCount={lot.penaltySlotCount}
           onChanged={reload}
         />
       )}

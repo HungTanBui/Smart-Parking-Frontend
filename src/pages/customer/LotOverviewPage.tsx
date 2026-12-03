@@ -1318,6 +1318,7 @@ export const LotOverviewPage: React.FC<LotOverviewPageProps> = ({
               isStaff={isStaff}
               slotStatusOverrides={effectiveSlotStatusOverrides}
               ownParkedSlotCodes={ownParkedSlotCodes}
+              on3DError={() => setViewMode('2d')}
               className="w-full h-full"
               onSlotSelect={(slot, kind) => {
                 if (!slot) {
