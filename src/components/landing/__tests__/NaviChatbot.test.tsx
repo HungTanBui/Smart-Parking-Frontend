@@ -173,6 +173,13 @@ describe('NaviChatbot quiet slot suggestion', () => {
 
   it.each([
     ['needs a confirmation', () => chat.mockResolvedValue(reply({ pendingActions: [{ id: 'p1', type: 'book', summary: 'Giữ ô A01', expiresAt: '' }] }))],
+    ['asks quick-reply choices', () => chat.mockResolvedValue(reply({
+      reply: 'Hôm nay bạn đi loại xe nào?',
+      actions: [
+        { type: 'quick_reply', label: 'Xe điện (có trụ sạc)', detail: 'Gợi ý chỗ đỗ tối ưu cho xe điện' },
+        { type: 'quick_reply', label: 'Xe xăng / dầu (ô thường)', detail: 'Gợi ý chỗ đỗ tối ưu cho xe xăng' },
+      ],
+    }))],
     ['is a fallback answer', () => chat.mockResolvedValue(reply({ degraded: true }))],
     ['fails', () => chat.mockRejectedValue(new Error('network'))],
   ])('opens the chat when the answer %s', async (_, arrange) => {

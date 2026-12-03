@@ -496,8 +496,8 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
         if (options.quiet && !isOpenRef.current) {
           const detail = firstSentence(data.reply);
           setAnnouncement(slot ? `Navi chọn ô ${slot.slotCode}. ${detail}` : detail);
-          // A draft to confirm or a Retry button is only usable inside the chat; never act on the user's behalf
-          if (data.pendingActions?.length || data.degraded) openChat();
+          // A draft to confirm, quick-reply choices, or a Retry button is only usable inside the chat; never act on the user's behalf
+          if (data.pendingActions?.length || data.degraded || data.actions?.some((a) => a.type === 'quick_reply')) openChat();
           else setNotice(slot ? { title: `Navi chọn ô ${slot.slotCode}`, detail } : { title: detail });
         }
         if (options.readAloud) {
