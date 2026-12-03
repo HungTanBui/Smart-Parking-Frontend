@@ -1030,6 +1030,23 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                     </button>
                                   ) : null;
                                 }
+                                if (a.type === 'open_bookings') {
+                                  return (
+                                    <button
+                                      key={i}
+                                      type="button"
+                                      onClick={() => {
+                                        navigate('/bookings');
+                                        setIsOpen(false);
+                                      }}
+                                      className="px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"
+                                    >
+                                      <CalendarCheck size={13} className="shrink-0" aria-hidden="true" />
+                                      <span className="flex-1">{a.label || 'Xem lịch sử đặt chỗ'}</span>
+                                      <ChevronRight size={14} aria-hidden="true" />
+                                    </button>
+                                  );
+                                }
                                 return safeUrl(a.url) ? (
                                   <a
                                     key={i}

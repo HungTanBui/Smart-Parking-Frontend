@@ -531,4 +531,30 @@ describe('NaviChatbot lot suggestions', () => {
     expect(chipQuery('Bảng giá gửi xe')).toBe('Bảng giá các bãi');
     expect(screen.queryByRole('button', { name: /So sánh giá/ })).toBeNull();
   });
+
+  it('opens /bookings and closes chat when clicking an open_bookings action button', async () => {
+    vi.mocked(assistantService.chat).mockResolvedValue({
+      success: true,
+      message: 'Success',
+      data: {
+        conversationId: 'c-cancel',
+        reply: 'Đơn đặt chỗ RES-1 đã được đặt. Bạn xem chi tiết và huỷ tại trang Lịch sử đặt chỗ nhé.',
+        isAiGenerated: false,
+        degraded: false,
+        actions: [{ type: 'open_bookings', label: 'Xem lịch sử đặt chỗ' }],
+      },
+    });
+    setPhoneWidth(false);
+    render(<NaviChatbot />);
+    openChat();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bãi đỗ gần tôi' }));
+    const linkBtn = await screen.findByRole('button', { name: 'Xem lịch sử đặt chỗ' });
+    fireEvent.click(linkBtn);
+
+    expect(navigate).toHaveBeenCalledWith('/bookings');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument();
+    });
+  });
 });

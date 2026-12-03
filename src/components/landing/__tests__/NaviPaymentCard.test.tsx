@@ -206,4 +206,51 @@ describe('NaviPaymentCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thanh toán 46.000đ' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Chưa thanh toán được. Bạn thử lại nhé.');
   });
+
+  it('allows interrupting external payment wait to switch back to another payment method', async () => {
+    vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('pending_payment')] } as never);
+    pay.mockResolvedValue({ success: true });
+    await payWithPayos('000201010212');
+    await screen.findByRole('img', { name: /Mã VietQR/ });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ngắt & chọn phương thức khác' }));
+
+    await waitFor(() => expect(screen.queryByRole('img', { name: /Mã VietQR/ })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Thanh toán 46.000đ' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('SPACEIN PAY (Ví điện tử)'));
+    expect(screen.getByLabelText('SPACEIN PAY (Ví điện tử)')).toBeChecked();
+  });
+
+  it('settles as paid instead of switching method if PayOS confirmed right when user clicks stop', async () => {
+    vi.mocked(bookingService.getMyBookings)
+      .mockResolvedValueOnce({ items: [booking('pending_payment')] } as never)
+      .mockResolvedValueOnce({ items: [booking('pending_payment')] } as never)
+      .mockResolvedValueOnce({ items: [booking('confirmed', 'paid')] } as never);
+    vi.mocked(paymentService.createPayosPaymentUrl).mockResolvedValue({
+      success: true, data: { paymentUrl: 'https://pay.payos.vn/x', qrCode: '000201010212' },
+    } as never);
+    const onPaid = vi.fn();
+    render(<NaviPaymentCard bookingRef="RES-1" onPaid={onPaid} />);
+    fireEvent.click(await screen.findByLabelText('VietQR (PayOS)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Thanh toán 46.000đ' }));
+    await screen.findByRole('img', { name: /Mã VietQR/ });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ngắt & chọn phương thức khác' }));
+
+    expect(await screen.findByText('Đã thanh toán 46.000đ cho đơn RES-1.')).toBeInTheDocument();
+    expect(onPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show the stop-and-switch button while wallet debit confirmation is waiting', async () => {
+    vi.mocked(bookingService.getMyBookings).mockResolvedValue({ items: [booking('pending_payment')] } as never);
+    pay.mockResolvedValue({ success: true });
+    render(<NaviPaymentCard bookingRef="RES-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán 46.000đ' }));
+    typeWalletPin(await screen.findByLabelText('Mã PIN Ví SPACEIN'), '012345');
+
+    expect(await screen.findByText(/Đang chờ hệ thống xác nhận thanh toán/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ngắt & chọn phương thức khác' })).not.toBeInTheDocument();
+  });
 });
