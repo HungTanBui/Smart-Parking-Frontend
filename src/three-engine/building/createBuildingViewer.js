@@ -1,4 +1,5 @@
 import { normalizeSlotStatus } from '@/services/api/parking-spot.service';
+import { isSlotEventForLot } from '@/services/realtime/slotEventLot';
 import './style.css';
 import * as THREE from 'three';
 import gsap from 'gsap';
@@ -39,7 +40,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   const isEmbedded = options.ui === 'embedded';
 
   // 1. Initialize 3D Scene, Camera & Renderer
-  const sceneManager = new SceneManager(appContainer);
+  const sceneManager = new SceneManager(appContainer, { lotId: options.lotId });
   const scene = sceneManager.scene;
   const camera = sceneManager.camera;
   const controls = sceneManager.cameraController.getControls();
@@ -96,7 +97,7 @@ export function createBuildingViewer(appContainer, options = {}) {
   }
 
   let ownParkedSlotCodes = options.ownParkedSlotCodes || [];
-  slotBuilder.setTheme?.(theme);
+  slotBuilder.setTheme?.(currentTheme);
   slotBuilder.refreshPenaltyOverlays?.(slots, ownParkedSlotCodes);
 
   sceneManager.onUpdate((time) => {
@@ -247,6 +248,7 @@ export function createBuildingViewer(appContainer, options = {}) {
    */
   listen('slot:realtime-updated', (slotDto) => {
     if (!slotDto) return;
+    if (options.lotId && !isSlotEventForLot(slotDto, options.lotId)) return;
     const slotCode = slotDto.slotCode || slotDto.id;
     const targetSlot = slots.find((s) => s.id === slotCode || s.code === slotCode);
     if (!targetSlot) return;
@@ -269,7 +271,7 @@ export function createBuildingViewer(appContainer, options = {}) {
         parkedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
       };
       bus.emit('slot:park-vehicle', targetSlot);
-    } else if (statusString === 'available' || statusString === 'maintenance') {
+    } else if (statusString === 'available' || statusString === 'maintenance' || statusString === 'unavailable') {
       bus.emit('slot:vacate-vehicle', targetSlot);
       targetSlot.vehicle = null;
     }
