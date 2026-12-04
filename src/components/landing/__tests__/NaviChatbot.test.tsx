@@ -17,6 +17,14 @@ vi.mock('@/services/voice/naviVoice', () => ({
   unlockAudio: vi.fn(),
 }));
 vi.mock('@/components/mascot/navi/Navi', () => ({ default: () => null }));
+vi.mock('../NaviPolicyCard', () => ({
+  NaviPolicyCard: ({ lotCode, label, onAccepted, onOpenBookingPage }: { lotCode: string; label: string; onAccepted: () => void; onOpenBookingPage: () => void }) => (
+    <div data-testid="policy-card" data-lot={lotCode}>
+      <button type="button" onClick={onOpenBookingPage}>{label}</button>
+      <button type="button" onClick={onAccepted}>accept-policy</button>
+    </div>
+  ),
+}));
 vi.mock('../NaviPaymentCard', () => ({ NaviPaymentCard: ({ bookingRef }: { bookingRef: string }) => <div data-testid="payment-card">{bookingRef}</div> }));
 const navigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -334,9 +342,22 @@ describe('NaviChatbot quiet slot suggestion', () => {
     expect(await screen.findByText('Bạn cần đọc và đồng ý chính sách bãi trước khi giữ chỗ.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Xác nhận/ })).toBeInTheDocument();
     expect(resolve).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('policy-card')).toHaveAttribute('data-lot', 'LOT A&B');
     fireEvent.click(screen.getByRole('button', { name: 'Xem chính sách bãi' }));
     expect(navigate).toHaveBeenCalledWith('/booking?lotId=LOT%20A%26B');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trợ lý ảo Navi' })).not.toBeInTheDocument());
+  });
+
+  it('asks Navi for the kept draft again once the policy is accepted in the chat', async () => {
+    chat.mockResolvedValue(reply({
+      reply: 'Bạn cần đồng ý chính sách bãi.',
+      actions: [{ type: 'open_lot_policy', label: 'Xem chính sách bãi', lotCode: 'LOT-A' }],
+    }));
+    render(<NaviChatbot />);
+    openChat();
+    act(() => askNavi('Đặt chỗ trước giúp mình'));
+    fireEvent.click(await screen.findByRole('button', { name: 'accept-policy' }));
+    await waitFor(() => expect(chat.mock.lastCall?.[0]).toBe('đặt lại'));
   });
 
   it('shows no policy button when only a numeric lotId is given', async () => {
