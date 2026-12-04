@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore, lazy, Suspense } from 'react';
 import { NaviPaymentCard } from './NaviPaymentCard';
+import { NaviPolicyCard } from './NaviPolicyCard';
 import {
   X,
   Send,
@@ -1012,22 +1013,21 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                   );
                                 }
                                 if (a.type === 'open_lot_policy') {
-                                  // The user reads and ticks the policy on the booking page; Navi never accepts it for them
+                                  // The user ticks and accepts the policy here themselves; Navi never accepts it for them.
                                   // Only the lot code: the booking page cannot resolve Navi's numeric lotId
                                   const lot = a.lotCode;
                                   return lot ? (
-                                    <button
+                                    <NaviPolicyCard
                                       key={i}
-                                      type="button"
-                                      onClick={() => {
+                                      lotCode={lot}
+                                      label={a.label}
+                                      // Navi kept the draft for this: "đặt lại" shows it again for the user to confirm
+                                      onAccepted={() => handleSend('đặt lại')}
+                                      onOpenBookingPage={() => {
                                         navigate(`/booking?lotId=${encodeURIComponent(lot)}`);
                                         setIsOpen(false);
                                       }}
-                                      className="px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"
-                                    >
-                                      <span className="flex-1">{a.label}</span>
-                                      <ChevronRight size={14} aria-hidden="true" />
-                                    </button>
+                                    />
                                   ) : null;
                                 }
                                 if (a.type === 'open_bookings') {
