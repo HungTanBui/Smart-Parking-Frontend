@@ -15,6 +15,7 @@ import {
   Minimize2,
   MapPin,
   Box,
+  CalendarCheck,
 } from 'lucide-react';
 import { motion, AnimatePresence, useMotionValue, useDragControls } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -33,6 +34,7 @@ import { isSttSupported, listen, speak, stopSpeaking, unlockAudio } from '@/serv
 import {
   OPEN_NAVI_CHAT,
   selectSlotOnPage,
+  slotBookingLink,
   slotLink,
   slotOf,
   type OpenNaviChatDetail,
@@ -494,8 +496,8 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
         if (options.quiet && !isOpenRef.current) {
           const detail = firstSentence(data.reply);
           setAnnouncement(slot ? `Navi chọn ô ${slot.slotCode}. ${detail}` : detail);
-          // A draft to confirm or a Retry button is only usable inside the chat; never act on the user's behalf
-          if (data.pendingActions?.length || data.degraded) openChat();
+          // A draft to confirm, quick-reply choices, or a Retry button is only usable inside the chat; never act on the user's behalf
+          if (data.pendingActions?.length || data.degraded || data.actions?.some((a) => a.type === 'quick_reply')) openChat();
           else setNotice(slot ? { title: `Navi chọn ô ${slot.slotCode}`, detail } : { title: detail });
         }
         if (options.readAloud) {
@@ -952,27 +954,43 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                 if (a.type === 'quick_reply') return null;
                                 const slot = slotOf(a);
                                 if (slot) {
-                                  if (!slotLink(slot)) return null;
+                                  const mapHref = slotLink({ ...slot, view: '2d' });
                                   // On that lot's map page the slot is selected in place; elsewhere the link opens the page
                                   return (
-                                    <div key={i} className="flex gap-1.5">
-                                      {(['2d', '3d'] as const).map((view) => {
-                                        const target = { ...slot, view };
-                                        return (
-                                          <a
-                                            key={view}
-                                            href={slotLink(target)!}
-                                            onClick={(e) => {
-                                              if (selectSlotOnPage(target)) e.preventDefault();
-                                            }}
-                                            className={`${view === '2d' ? 'flex-1' : ''} px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors`}
-                                          >
-                                            {view === '2d' ? <MapPin size={13} className="shrink-0" /> : <Box size={13} className="shrink-0" />}
-                                            <span className="flex-1">{view === '2d' ? a.label : 'Xem 3D'}</span>
-                                            <ChevronRight size={14} />
-                                          </a>
-                                        );
-                                      })}
+                                    <div key={i} className="flex flex-col gap-1.5">
+                                      {mapHref && (
+                                        <div className="flex gap-1.5">
+                                          {(['2d', '3d'] as const).map((view) => {
+                                            const target = { ...slot, view };
+                                            return (
+                                              <a
+                                                key={view}
+                                                href={slotLink(target)!}
+                                                onClick={(e) => {
+                                                  if (selectSlotOnPage(target)) e.preventDefault();
+                                                }}
+                                                className={`${view === '2d' ? 'flex-1' : ''} px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors`}
+                                              >
+                                                {view === '2d' ? <MapPin size={13} className="shrink-0" /> : <Box size={13} className="shrink-0" />}
+                                                <span className="flex-1">{view === '2d' ? a.label : 'Xem 3D'}</span>
+                                                <ChevronRight size={14} />
+                                              </a>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          navigate(slotBookingLink(slot));
+                                          setIsOpen(false);
+                                        }}
+                                        className="w-full px-3 py-2 rounded-xl border border-[var(--primary)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-hover)] text-[var(--primary-text,var(--primary))] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"
+                                      >
+                                        <CalendarCheck size={13} className="shrink-0" aria-hidden="true" />
+                                        <span className="flex-1">Đặt ô {slot.slotCode} ngay</span>
+                                        <ChevronRight size={14} aria-hidden="true" />
+                                      </button>
                                     </div>
                                   );
                                 }
@@ -1011,6 +1029,23 @@ export const NaviChatbot: React.FC<{ launcherLifted?: boolean; forceLightTheme?:
                                       <ChevronRight size={14} aria-hidden="true" />
                                     </button>
                                   ) : null;
+                                }
+                                if (a.type === 'open_bookings') {
+                                  return (
+                                    <button
+                                      key={i}
+                                      type="button"
+                                      onClick={() => {
+                                        navigate('/bookings');
+                                        setIsOpen(false);
+                                      }}
+                                      className="px-3 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-left"
+                                    >
+                                      <CalendarCheck size={13} className="shrink-0" aria-hidden="true" />
+                                      <span className="flex-1">{a.label || 'Xem lịch sử đặt chỗ'}</span>
+                                      <ChevronRight size={14} aria-hidden="true" />
+                                    </button>
+                                  );
                                 }
                                 return safeUrl(a.url) ? (
                                   <a
