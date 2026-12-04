@@ -42,6 +42,10 @@ export const slotLink = ({ lotCode, slotCode, floorNumber, view = '2d' }: SlotRe
   return route ? `/lots/${route}?view=${view}&slot=${encodeURIComponent(slotCode)}&floor=${floorNumber}` : null;
 };
 
+/** Booking page URL prefilled with the suggested lot, slot and floor. */
+export const slotBookingLink = ({ lotCode, slotCode, floorNumber }: SlotRequest): string =>
+  `/booking?lotId=${encodeURIComponent(lotCode)}&slotCode=${encodeURIComponent(slotCode)}&floor=${floorNumber}`;
+
 /** Asks the open map page to select the slot; true when the page of that lot took it. */
 export const selectSlotOnPage = (slot: SlotRequest): boolean =>
   !window.dispatchEvent(new CustomEvent<SlotRequest>(SELECT_SLOT, { detail: slot, cancelable: true }));

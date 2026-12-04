@@ -6,7 +6,7 @@ const assistantClient = createApiClient(ASSISTANT_URL);
 
 export interface AssistantAction {
   /** quick_reply: a "Ý bạn là …?" chip; tapping it sends `detail` as the next message. open_lot_policy: go read the lot policy of lotCode. */
-  type: 'navigate' | 'start_navigation' | 'route_map' | 'contact_support' | 'select_slot' | 'open_payment' | 'open_lot_policy' | 'quick_reply' | string;
+  type: 'navigate' | 'start_navigation' | 'route_map' | 'contact_support' | 'select_slot' | 'open_payment' | 'open_lot_policy' | 'open_bookings' | 'quick_reply' | string;
   label: string;
   url?: string | null;
   lotId?: number | null;
